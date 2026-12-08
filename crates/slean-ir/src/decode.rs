@@ -51,6 +51,11 @@ pub trait View: Copy {
     fn mpz_limbs(self) -> Result<Vec<u64>>;
     /// The elements of an `Array` object.
     fn array(self) -> Result<Vec<Self>>;
+    /// The address of a heap object of the running process; `None` for scalars and for objects
+    /// read from files.
+    fn live(self) -> Option<usize> {
+        None
+    }
 }
 
 /// A live object of the running process.
@@ -58,6 +63,10 @@ pub trait View: Copy {
 pub struct LiveObj(pub abi::Obj);
 
 impl View for LiveObj {
+    fn live(self) -> Option<usize> {
+        (!abi::lean_is_scalar(self.0)).then_some(self.0 as usize)
+    }
+
     fn is_scalar(self) -> bool {
         abi::lean_is_scalar(self.0)
     }
@@ -271,10 +280,12 @@ impl Decoder {
         })
     }
 
-    fn lit<V: View>(&mut self, o: V) -> Result<LitVal> {
+    fn lit<V: View>(&mut self, o: V) -> Result<(LitVal, LitObj)> {
+        let v = o.field(0)?;
+        let obj = LitObj(v.live().unwrap_or(0));
         match o.tag()? {
-            0 => Ok(LitVal::Num(self.nat(o.field(0)?)?)),
-            1 => Ok(LitVal::Str(o.field(0)?.string()?)),
+            0 => Ok((LitVal::Num(self.nat(v)?), obj)),
+            1 => Ok((LitVal::Str(v.string()?), obj)),
             t => err(format!("invalid LitVal tag {t}")),
         }
     }
@@ -304,7 +315,10 @@ impl Decoder {
             8 => Expr::Ap(self.var(f(0)?)?, self.args(f(1)?)?),
             9 => Expr::Box(self.ir_type(f(0)?)?, self.var(f(1)?)?),
             10 => Expr::Unbox(self.var(f(0)?)?),
-            11 => Expr::Lit(self.lit(f(0)?)?),
+            11 => {
+                let (v, obj) = self.lit(f(0)?)?;
+                Expr::Lit(v, obj)
+            }
             12 => Expr::IsShared(self.var(f(0)?)?),
             t => return err(format!("invalid Expr tag {t}")),
         })

@@ -125,6 +125,26 @@ impl std::fmt::Display for Nat {
     }
 }
 
+/// The address of the Lean object holding a literal's value (a `String`, or a big `Nat`) in a
+/// `Decl` object of the running process, or 0 (IR files, small numbers). Lean's C++ interpreter
+/// returns the IR's own literal objects, and Lean code compares objects by address (`ptrEq`), so
+/// an interpreter matching its allocations must return the same objects. Where the value lives is
+/// not part of the IR: all `LitObj`s compare equal.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct LitObj(pub usize);
+
+impl PartialEq for LitObj {
+    fn eq(&self, _: &LitObj) -> bool {
+        true
+    }
+}
+
+impl Eq for LitObj {}
+
+impl std::hash::Hash for LitObj {
+    fn hash<H: std::hash::Hasher>(&self, _: &mut H) {}
+}
+
 /// `LitVal`.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum LitVal {
@@ -164,7 +184,8 @@ pub enum Expr {
     Ap(VarId, Vec<Arg>),
     Box(IrType, VarId),
     Unbox(VarId),
-    Lit(LitVal),
+    /// A literal, with the Lean object it was decoded from (see [`LitObj`]).
+    Lit(LitVal, LitObj),
     IsShared(VarId),
 }
 

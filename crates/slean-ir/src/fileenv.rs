@@ -318,7 +318,7 @@ impl Env for FileEnv {
         self.code(intern(f)).and_then(|c| c.sorry_dep.clone())
     }
 
-    fn prefer_native(&self) -> bool {
+    fn start_interpreter(&self) -> bool {
         self.prefer_native
     }
 

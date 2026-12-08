@@ -1281,7 +1281,7 @@ impl Translator<'_, '_> {
                 let o = self.get(*x);
                 self.unbox_value(o, t)
             }
-            Expr::Lit(v) => self.lit(v, t)?,
+            Expr::Lit(v, _) => self.lit(v, t)?,
             Expr::IsShared(x) => {
                 let o = self.get(*x);
                 let rc = self.b.ins().load(types::I32, NOTRAP, o, 0);

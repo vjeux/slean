@@ -191,6 +191,8 @@ pub enum Ex {
     Unbox(u32),
     /// A precomputed scalar (as slot bits) or persistent object.
     Lit(u64),
+    /// An object of the IR (see [`LitObj`]), returned with a new reference.
+    LitObj(u64),
     IsShared(u32),
 }
 
@@ -251,6 +253,9 @@ pub struct Code {
     pub is_extern: bool,
     /// The body is `⊥` (`mkDummyExternDecl`).
     pub body_is_unreachable: bool,
+    /// The address of the Lean `Decl` object this code was compiled from (kept alive by the code), or
+    /// 0 for code from IR files.
+    pub origin: usize,
     body: std::sync::OnceLock<Body>,
     source: Option<BodySource>,
 }
@@ -283,7 +288,8 @@ impl Code {
     }
 
     /// A declaration whose body `source` compiles on first use. `params` and `ret` come from the
-    /// declaration's signature.
+    /// declaration's signature; `origin` is the `Decl` object `source` keeps alive (see
+    /// [`Code::origin`]).
     #[allow(clippy::too_many_arguments)]
     pub fn lazy(
         name: Name,
@@ -292,6 +298,7 @@ impl Code {
         sorry_dep: Option<Name>,
         is_extern: bool,
         body_is_unreachable: bool,
+        origin: usize,
         source: BodySource,
     ) -> Result<Code, String> {
         Ok(Code {
@@ -302,8 +309,9 @@ impl Code {
             sorry_dep,
             is_extern,
             body_is_unreachable,
+            origin,
             body: std::sync::OnceLock::new(),
-            source: (!is_extern).then_some(source),
+            source: Some(source),
         })
     }
 }
@@ -355,8 +363,13 @@ impl Compiler<'_> {
 }
 
 /// The slot value of literal `v` of type `t`: scalars as their bits, objects persistent. Needs the
-/// runtime.
+/// runtime. Lean's C++ interpreter uses the IR's own literal objects, so these allocations are not
+/// heartbeats.
 pub fn literal_bits(v: &LitVal, t: Ty) -> Result<u64, String> {
+    abi::without_heartbeats(|| literal_bits_core(v, t))
+}
+
+fn literal_bits_core(v: &LitVal, t: Ty) -> Result<u64, String> {
     // SAFETY: the runtime is loaded whenever code is compiled.
     unsafe {
         match v {
@@ -437,7 +450,8 @@ impl Compiler<'_> {
             Expr::Ap(x, ys) => Ex::Ap(self.slot(*x)?, self.args(ys)?),
             Expr::Box(bt, x) => Ex::Box(ty(bt)?, self.slot(*x)?),
             Expr::Unbox(x) => Ex::Unbox(self.slot(*x)?),
-            Expr::Lit(v) => Ex::Lit(self.lit(v, t)?),
+            Expr::Lit(_, obj) if obj.0 != 0 && t == Ty::Obj => Ex::LitObj(obj.0 as u64),
+            Expr::Lit(v, _) => Ex::Lit(self.lit(v, t)?),
             Expr::IsShared(x) => Ex::IsShared(self.slot(*x)?),
         })
     }
@@ -548,6 +562,7 @@ pub fn compile(d: &Decl) -> Result<Code, String> {
             sorry_dep: None,
             is_extern: true,
             body_is_unreachable: false,
+            origin: 0,
             body: std::sync::OnceLock::new(),
             source: None,
         }),
@@ -562,6 +577,7 @@ pub fn compile(d: &Decl) -> Result<Code, String> {
                 sorry_dep: info.sorry_dep.clone(),
                 is_extern: false,
                 body_is_unreachable: unreachable,
+                origin: 0,
                 body: std::sync::OnceLock::from(compiled),
                 source: None,
             })

@@ -122,7 +122,7 @@ impl Display for Expr {
             Expr::Ap(x, ys) => write!(f, "app x_{x}{}", Args(ys)),
             Expr::Box(_, x) => write!(f, "box x_{x}"),
             Expr::Unbox(x) => write!(f, "unbox x_{x}"),
-            Expr::Lit(v) => write!(f, "{v}"),
+            Expr::Lit(v, _) => write!(f, "{v}"),
             Expr::IsShared(x) => write!(f, "isShared x_{x}"),
         }
     }

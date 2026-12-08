@@ -44,9 +44,12 @@ pub fn catch<R>(f: impl FnOnce() -> R) -> Result<R, String> {
 }
 
 /// What the interpreter needs from Lean's environment (`ir_interpreter.cpp` calls these Lean
-/// functions through `@[export]`s).
+/// functions through `@[export]`s). For heartbeat parity with Lean, an environment over Lean
+/// objects answers each query by calling Lean exactly when `ir_interpreter.cpp` does: what Lean
+/// allocates counts in heartbeats.
 pub trait Env: Send + Sync {
-    /// The code of `f` (`findInterpDecl`); `None` if `f` is unknown.
+    /// The code of `f` (`findInterpDecl`); `None` if `f` is unknown. Called once per
+    /// interpreter and function, as `get_decl` in `lookup_symbol`.
     fn code(&self, f: FnId) -> Option<Arc<Code>>;
     /// The code of `f._boxed`, if any (`findInterpDeclBoxed`).
     fn code_boxed(&self, f: FnId) -> Option<Arc<Code>> {
@@ -54,6 +57,13 @@ pub trait Env: Send + Sync {
     }
     /// `getSymbolStem`: the C symbol of `f` without the boxed suffix.
     fn symbol_stem(&self, f: &Name) -> String;
+    /// The symbol stem of `f` and its boxed version (`get_symbol_stem` then
+    /// `mk_mangled_boxed_name`).
+    fn native_names(&self, f: &Name) -> (String, String) {
+        let stem = self.symbol_stem(f);
+        let boxed = mangled_boxed_name(&stem);
+        (stem, boxed)
+    }
     /// `getExportNameFor?`.
     fn export_name(&self, f: &Name) -> Option<String>;
     /// `[init]` or `[builtin_init]`.
@@ -62,8 +72,9 @@ pub trait Env: Send + Sync {
     fn regular_init_fn_name(&self, f: &Name) -> Option<Name>;
     /// `getSorryDep`.
     fn sorry_dep(&self, f: &Name) -> Option<Name>;
-    /// `interpreter.prefer_native` (default `true`).
-    fn prefer_native(&self) -> bool {
+    /// Called once for each new interpreter, as `with_interpreter` and the interpreter's
+    /// constructor read options; returns `interpreter.prefer_native` (default `true`).
+    fn start_interpreter(&self) -> bool {
         true
     }
     /// Whether `main` has type `IO UInt32` (or `List String → IO UInt32`).
@@ -77,6 +88,25 @@ pub trait Env: Send + Sync {
     /// [`set_lean_env_factory`]), or `(box(i), box(0))` for an environment registered with
     /// [`register_env`].
     fn closure_ctx(&self) -> (Obj, Obj);
+    /// The (owned) third fixed argument of a stub closure over `code`, which identifies its
+    /// declaration: the `Decl` object in `ir_interpreter.cpp`, the boxed function id by default.
+    fn closure_decl(&self, code: &Code) -> Obj {
+        abi::lean_box(code.id as usize)
+    }
+    /// The code a stub closure's third fixed argument `o` (borrowed) identifies: a stub runs its
+    /// declaration directly, without looking it up (`stub_m`).
+    ///
+    /// # Safety
+    /// `o` is a value [`Env::closure_decl`] of this environment returned.
+    unsafe fn stub_code(&self, o: Obj) -> Arc<Code> {
+        let f = abi::lean_unbox(o) as FnId;
+        self.code(f).unwrap_or_else(|| {
+            throw(format!(
+                "(interpreter) unknown declaration '{}'",
+                name_of(f)
+            ))
+        })
+    }
 }
 
 /// A native symbol: its address, and whether it is the boxed version where the IR uses the
@@ -333,7 +363,7 @@ unsafe fn curry(f: *mut c_void, args: &mut [Obj]) -> Obj {
 
 impl Interp {
     pub fn new(env: Arc<dyn Env>) -> Interp {
-        let prefer_native = env.prefer_native();
+        let prefer_native = env.start_interpreter();
         Interp {
             env,
             prefer_native,
@@ -449,8 +479,8 @@ impl Interp {
         }
         let mut r = None;
         if self.prefer_native || code.is_extern || self.env.has_init_attr(&code.name) {
-            let mut mangled = self.env.symbol_stem(&code.name);
-            let p = abi::lookup_symbol(&mangled_boxed_name(&mangled));
+            let (mut mangled, boxed) = self.env.native_names(&code.name);
+            let p = abi::lookup_symbol(&boxed);
             if !p.is_null() {
                 r = Some(Native {
                     addr: p,
@@ -686,6 +716,10 @@ impl Interp {
                 Ex::Box(bt, x) => box_t(self.get(bp, *x), *bt) as u64,
                 Ex::Unbox(x) => unbox_t(self.obj(bp, *x), t),
                 Ex::Lit(v) => *v,
+                Ex::LitObj(o) => {
+                    abi::lean_inc(*o as Obj);
+                    *o
+                }
                 Ex::IsShared(x) => !abi::lean_is_exclusive(self.obj(bp, *x)) as u64,
             }
         }
@@ -705,7 +739,7 @@ impl Interp {
             let (a, b) = self.env.closure_ctx();
             abi::lean_closure_set(cls, 0, a);
             abi::lean_closure_set(cls, 1, b);
-            abi::lean_closure_set(cls, 2, abi::lean_box(code.id as usize));
+            abi::lean_closure_set(cls, 2, self.env.closure_decl(code));
             for (i, x) in args.iter().enumerate() {
                 abi::lean_closure_set(cls, 3 + i, *x);
             }
@@ -803,12 +837,10 @@ impl Interp {
             }
         } else {
             if code.is_extern {
-                let mangled = self.env.symbol_stem(&code.name);
+                let (mangled, boxed) = self.env.native_names(&code.name);
                 throw(format!(
                     "Could not find native implementation of external declaration '{}' (symbols '{}' or '{}').\nFor declarations from `Init`, `Std`, or `Lean`, you need to set `supportInterpreter := true` in the relevant `lean_exe` statement in your `lakefile.lean`.",
-                    code.name,
-                    mangled_boxed_name(&mangled),
-                    mangled
+                    code.name, boxed, mangled
                 ));
             }
             // Evaluate the arguments in the caller's frame, then run in a new one.
@@ -925,9 +957,8 @@ impl Interp {
         }
     }
 
-    /// Runs the code `f` of a stub closure with its owned boxed arguments (`stub_m`).
-    fn run_stub(&self, f: FnId, args: &[Obj]) -> Obj {
-        let (code, _) = self.slot(f);
+    /// Runs the code of a stub closure with its owned boxed arguments (`stub_m`).
+    fn run_stub(&self, code: &Code, args: &[Obj]) -> Obj {
         let bp = self.st().stack.len();
         for a in args {
             self.st().stack.push(*a as u64);
@@ -1086,18 +1117,30 @@ fn env_from_closure(a: Obj, b: Obj) -> Arc<dyn Env> {
     }
 }
 
-/// The entry of every stub closure: `args` holds the closure context, the boxed function id,
-/// then the function's arguments; `n` is their total number when the stub knows it statically
-/// (`stub_m_aux`).
+/// The entry of every stub closure: `args` holds the closure context, the declaration (see
+/// [`Env::closure_decl`]), then the function's arguments, all owned; `n` is their total number
+/// when the stub knows it statically (`stub_m_aux`).
 unsafe fn stub_entry(args: *const Obj, n: Option<usize>) -> Obj {
+    // The context and declaration arguments are released when the call ends, as the C++ stub's
+    // object wrappers do.
+    struct Release([Obj; 3]);
+    impl Drop for Release {
+        fn drop(&mut self) {
+            for o in self.0 {
+                // SAFETY: owned arguments of the stub.
+                unsafe { abi::lean_dec(o) };
+            }
+        }
+    }
     // SAFETY: a stub closure's arguments.
     unsafe {
-        let (a, b) = (*args, *args.add(1));
-        let f = abi::lean_unbox(*args.add(2)) as FnId;
+        let (a, b, d) = (*args, *args.add(1), *args.add(2));
+        let _release = Release([a, b, d]);
         let run = |interp: &Interp| {
-            let n = n.unwrap_or_else(|| 3 + interp.slot(f).0.params.len());
+            let code = interp.env.stub_code(d);
+            let n = n.unwrap_or(3 + code.params.len());
             let all = std::slice::from_raw_parts(args, n);
-            interp.run_stub(f, &all[3..])
+            interp.run_stub(&code, &all[3..])
         };
         let cur = CURRENT.with(|c| c.get());
         if !cur.is_null() && (*cur).env.identity() == (a as usize, b as usize) {

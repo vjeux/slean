@@ -135,6 +135,54 @@ pub fn print_error(msg: &str) {
     eprintln!("{msg}");
 }
 
+type GetHeartbeats = unsafe extern "C" fn() -> u64;
+type SetHeartbeats = unsafe extern "C" fn(u64);
+
+/// Lean's `lean::get_num_heartbeats` and `lean::set_heartbeats` (C++ symbols of the runtime), when
+/// this process exports them.
+fn heartbeat_fns() -> Option<(GetHeartbeats, SetHeartbeats)> {
+    static F: std::sync::OnceLock<Option<(usize, usize)>> = std::sync::OnceLock::new();
+    let f = F.get_or_init(|| {
+        let get = lookup_symbol("_ZN4lean18get_num_heartbeatsEv");
+        let set = lookup_symbol("_ZN4lean14set_heartbeatsEm");
+        (!get.is_null() && !set.is_null()).then_some((get as usize, set as usize))
+    });
+    // SAFETY: the C++ functions `uint64_t get_num_heartbeats()` and `void set_heartbeats(uint64_t)`.
+    f.map(|(g, s)| unsafe {
+        (
+            std::mem::transmute::<usize, GetHeartbeats>(g),
+            std::mem::transmute::<usize, SetHeartbeats>(s),
+        )
+    })
+}
+
+/// This thread's heartbeats, when the process exports Lean's counter.
+pub fn heartbeats() -> Option<u64> {
+    // SAFETY: reading this thread's count.
+    heartbeat_fns().map(|(get, _)| unsafe { get() })
+}
+
+/// Runs `f` without counting its allocations in this thread's heartbeats. For Lean objects
+/// slean-ir allocates where Lean's C++ interpreter allocates none (names for lookups, literal
+/// values), so that heartbeat limits behave exactly as with Lean.
+pub fn without_heartbeats<R>(f: impl FnOnce() -> R) -> R {
+    struct Restore(SetHeartbeats, u64);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            // SAFETY: restoring the count read below.
+            unsafe { (self.0)(self.1) }
+        }
+    }
+    match heartbeat_fns() {
+        Some((get, set)) => {
+            // SAFETY: reading this thread's count.
+            let _restore = Restore(set, unsafe { get() });
+            f()
+        }
+        None => f(),
+    }
+}
+
 const RTLD_NOW: c_int = 2;
 const RTLD_GLOBAL: c_int = 0x100;
 /// `RTLD_DEFAULT` on glibc.
