@@ -30,15 +30,19 @@ pub(crate) fn raw_stderr(bytes: &[u8]) {
     let _ = std::io::stderr().write_all(bytes);
 }
 
-#[abi]
-pub extern "C-unwind" fn lean_internal_panic(msg: *const c_char) -> ! {
-    let msg = unsafe { core::ffi::CStr::from_ptr(msg) };
+/// `lean_internal_panic` as a Rust function (usable without the `abi` feature).
+pub fn internal_panic(msg: &[u8]) -> ! {
     raw_stderr(b"INTERNAL PANIC: ");
-    raw_stderr(msg.to_bytes());
+    raw_stderr(msg);
     raw_stderr(b"\n");
     abort_on_panic();
     crate::io::flush_std_streams();
     std::process::exit(1);
+}
+
+#[abi]
+pub extern "C-unwind" fn lean_internal_panic(msg: *const c_char) -> ! {
+    internal_panic(unsafe { core::ffi::CStr::from_ptr(msg) }.to_bytes())
 }
 
 #[abi]

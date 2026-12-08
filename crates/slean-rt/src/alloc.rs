@@ -84,6 +84,8 @@ struct Segment {
     owner: AtomicUsize,
     heap: *mut Heap,
     next_free_seg: *mut Segment,
+    /// The segment is on its heap's `segs_with_free` list.
+    in_free_list: bool,
     free_pages: *mut Page,
     pages: [Page; PAGES_PER_SEG],
 }
@@ -214,7 +216,7 @@ unsafe fn os_alloc_segment() -> *mut Segment {
             0,
         );
         if p == libc::MAP_FAILED {
-            lean_internal_panic_out_of_memory();
+            crate::object::internal_panic(b"out of memory");
         }
         let start = p as usize;
         let aligned = (start + SEG_SIZE - 1) & !(SEG_SIZE - 1);
@@ -248,6 +250,7 @@ unsafe fn new_segment(heap: *mut Heap) -> *mut Segment {
             free = pg;
         }
         (*seg).free_pages = free;
+        (*seg).in_free_list = true;
         (*seg).next_free_seg = (*heap).segs_with_free;
         (*heap).segs_with_free = seg;
         seg
@@ -259,6 +262,7 @@ unsafe fn alloc_page(heap: *mut Heap, bin: usize) -> *mut Page {
     unsafe {
         let mut seg = (*heap).segs_with_free;
         while !seg.is_null() && (*seg).free_pages.is_null() {
+            (*seg).in_free_list = false;
             seg = (*seg).next_free_seg;
             (*heap).segs_with_free = seg;
         }
@@ -293,10 +297,10 @@ unsafe fn free_page(heap: *mut Heap, pg: *mut Page) {
         (*pg).free = null_mut();
         (*pg).bump = null_mut();
         (*pg).end = null_mut();
-        let was_empty = (*seg).free_pages.is_null();
         (*pg).next = (*seg).free_pages;
         (*seg).free_pages = pg;
-        if was_empty {
+        if !(*seg).in_free_list {
+            (*seg).in_free_list = true;
             (*seg).next_free_seg = (*heap).segs_with_free;
             (*heap).segs_with_free = seg;
         }
@@ -575,7 +579,7 @@ unsafe fn init_heap() -> *mut Heap {
             let layout = std::alloc::Layout::new::<Heap>();
             let h = std::alloc::alloc(layout) as *mut Heap;
             if h.is_null() {
-                lean_internal_panic_out_of_memory();
+                crate::object::internal_panic(b"out of memory");
             }
             h.write(Heap {
                 direct: [empty_page(); NBINS],
@@ -632,7 +636,7 @@ unsafe fn raw_alloc(sz: usize) -> *mut lean_object {
         } else {
             let p = libc::malloc(sz) as *mut lean_object;
             if p.is_null() {
-                lean_internal_panic_out_of_memory();
+                crate::object::internal_panic(b"out of memory");
             }
             p
         }
@@ -732,5 +736,158 @@ mod tests {
             }
         }
         assert_eq!(bin_size(NBINS - 1), MEDIUM_MAX);
+    }
+}
+
+#[cfg(test)]
+mod stress {
+    use super::*;
+
+    /// Deterministic xorshift.
+    fn rng(s: &mut u64) -> u64 {
+        *s ^= *s << 13;
+        *s ^= *s >> 7;
+        *s ^= *s << 17;
+        *s
+    }
+
+    unsafe fn fill(p: *mut u8, sz: usize, tag: u8) {
+        unsafe { core::ptr::write_bytes(p, tag, sz) }
+    }
+
+    unsafe fn check(p: *mut u8, sz: usize, tag: u8) {
+        for i in 0..sz {
+            assert_eq!(unsafe { *p.add(i) }, tag, "block corrupted");
+        }
+    }
+
+    /// Random sizes, random frees, pages emptied and reused for other size classes.
+    #[test]
+    fn churn_single_thread() {
+        let mut s = 0x9e3779b97f4a7c15u64;
+        let mut live: Vec<(usize, usize, u8)> = Vec::new();
+        for round in 0..200_000 {
+            if live.len() < 5000 || rng(&mut s) % 3 != 0 {
+                let sz = 8
+                    + (rng(&mut s) as usize % (if round % 7 == 0 { MEDIUM_MAX } else { 512 })) / 8
+                        * 8;
+                let p = unsafe { raw_alloc(sz) } as *mut u8;
+                let tag = (rng(&mut s) & 0xff) as u8;
+                unsafe { fill(p, sz, tag) };
+                live.push((p as usize, sz, tag));
+            } else {
+                let i = rng(&mut s) as usize % live.len();
+                let (p, sz, tag) = live.swap_remove(i);
+                unsafe {
+                    check(p as *mut u8, sz, tag);
+                    dealloc(p as *mut lean_object, sz);
+                }
+            }
+            // Periodically free almost everything so whole pages become empty.
+            if round % 50_000 == 49_999 {
+                for (p, sz, tag) in live.drain(..) {
+                    unsafe {
+                        check(p as *mut u8, sz, tag);
+                        dealloc(p as *mut lean_object, sz);
+                    }
+                }
+            }
+        }
+        for (p, sz, tag) in live {
+            unsafe {
+                check(p as *mut u8, sz, tag);
+                dealloc(p as *mut lean_object, sz);
+            }
+        }
+    }
+
+    /// Blocks allocated on one thread and freed on others, while the owner keeps allocating.
+    #[test]
+    fn cross_thread_frees() {
+        let (tx, rx) = std::sync::mpsc::sync_channel::<Vec<(usize, usize)>>(16);
+        let consumers: Vec<_> = (0..3)
+            .map(|_| {
+                let rx = std::sync::Arc::new(std::sync::Mutex::new(()));
+                rx
+            })
+            .collect();
+        drop(consumers);
+        let consumer = std::thread::spawn(move || {
+            while let Ok(batch) = rx.recv() {
+                for (p, sz) in batch {
+                    unsafe {
+                        check(p as *mut u8, sz, 0x5a);
+                        dealloc(p as *mut lean_object, sz);
+                    }
+                }
+            }
+        });
+        let mut s = 12345u64;
+        for _ in 0..200 {
+            let mut batch = Vec::new();
+            for _ in 0..2000 {
+                let sz = 8 + (rng(&mut s) as usize % 256) / 8 * 8;
+                let p = unsafe { raw_alloc(sz) } as *mut u8;
+                unsafe { fill(p, sz, 0x5a) };
+                batch.push((p as usize, sz));
+            }
+            tx.send(batch).unwrap();
+        }
+        drop(tx);
+        consumer.join().unwrap();
+        // The owner can still allocate after the remote frees (pages recycled).
+        for _ in 0..100_000 {
+            let p = unsafe { raw_alloc(64) };
+            unsafe { dealloc(p, 64) };
+        }
+    }
+
+    /// Threads that exit leave abandoned heaps that later threads adopt.
+    #[test]
+    fn thread_exit_and_adoption() {
+        let mut keep = Vec::new();
+        for t in 0..8 {
+            let h = std::thread::spawn(move || {
+                let mut v = Vec::new();
+                for i in 0..10_000 {
+                    let sz = 16 + (i % 64) * 8;
+                    let p = unsafe { raw_alloc(sz) } as *mut u8;
+                    unsafe { fill(p, sz, t as u8) };
+                    v.push((p as usize, sz, t as u8));
+                }
+                v
+            });
+            keep.extend(h.join().unwrap());
+        }
+        // Free blocks of exited threads from this thread (remote frees into abandoned heaps).
+        for (p, sz, tag) in keep {
+            unsafe {
+                check(p as *mut u8, sz, tag);
+                dealloc(p as *mut lean_object, sz);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod segment_reuse {
+    use super::*;
+
+    /// Exhausts whole segments, frees everything, and refills them with other size classes:
+    /// segments go full → have free pages → full again (a segment re-entering the heap's list of
+    /// segments with free pages twice once made that list cyclic).
+    #[test]
+    fn segments_full_free_full() {
+        for round in 0..6 {
+            let sz = [48, 112, 24, 1024, 200, 4096][round];
+            let n = 3 * SEG_SIZE / sz;
+            let mut v = Vec::with_capacity(n);
+            for _ in 0..n {
+                v.push(unsafe { raw_alloc(sz) } as usize);
+            }
+            for p in v {
+                unsafe { dealloc(p as *mut lean_object, sz) };
+            }
+        }
     }
 }
