@@ -13,6 +13,10 @@ use std::sync::Once;
 
 // Lean's `Init` exports that slean-rt's runtime refers to (the tests link no compiled Lean code).
 
+/// `IO.userError s`.
+///
+/// # Safety
+/// `s` must be an owned Lean string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C-unwind" fn lean_mk_io_user_error(s: *mut lean_object) -> *mut lean_object {
     unsafe {
@@ -22,6 +26,10 @@ pub unsafe extern "C-unwind" fn lean_mk_io_user_error(s: *mut lean_object) -> *m
     }
 }
 
+/// `IO.eprintln s`.
+///
+/// # Safety
+/// `s` must be an owned Lean string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C-unwind" fn lean_io_eprintln(s: *mut lean_object) -> *mut lean_object {
     unsafe {
@@ -31,6 +39,10 @@ pub unsafe extern "C-unwind" fn lean_io_eprintln(s: *mut lean_object) -> *mut le
     }
 }
 
+/// `IO.FS.Stream.ofHandle h` (the handle itself here).
+///
+/// # Safety
+/// `h` must be an owned Lean object.
 #[unsafe(no_mangle)]
 pub unsafe extern "C-unwind" fn lean_stream_of_handle(h: *mut lean_object) -> *mut lean_object {
     h
@@ -42,18 +54,28 @@ fn init() {
     INIT.call_once(|| unsafe { lean_initialize_runtime_module() });
 }
 
+/// A Lean toolchain's `lib/lean`: `LEAN_SYSROOT`, else `lean --print-prefix`, else the Lean build
+/// of this workspace (`target/lean4`, which `cargo xtask lean-build` builds).
 fn lib_lean() -> PathBuf {
-    let root = match std::env::var_os("LEAN_SYSROOT") {
-        Some(p) => PathBuf::from(p),
-        None => {
-            let out = std::process::Command::new("lean")
-                .arg("--print-prefix")
-                .output()
-                .expect("Lean toolchain not found: set LEAN_SYSROOT or put `lean` on PATH");
-            PathBuf::from(String::from_utf8(out.stdout).unwrap().trim())
-        }
-    };
-    root.join("lib").join("lean")
+    if let Some(p) = std::env::var_os("LEAN_SYSROOT") {
+        return PathBuf::from(p).join("lib").join("lean");
+    }
+    if let Ok(out) = std::process::Command::new("lean")
+        .arg("--print-prefix")
+        .output()
+        && out.status.success()
+    {
+        return PathBuf::from(String::from_utf8(out.stdout).unwrap().trim())
+            .join("lib")
+            .join("lean");
+    }
+    let built = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target/lean4/build/release/stage1/lib/lean");
+    assert!(
+        built.join("Init").join("Prelude.olean").exists(),
+        "Lean toolchain not found: set LEAN_SYSROOT, put `lean` on PATH or build Lean (`cargo xtask lean-build`)"
+    );
+    built
 }
 
 unsafe fn str_of(s: *mut lean_object) -> String {
@@ -486,4 +508,52 @@ fn eviction_removes_least_recently_used_images() {
     left.sort();
     assert_eq!(left, ["a.img", "c.img", "d.seen"]);
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn import_keys_ignore_library_order() {
+    // the dynamic loader's order varies between runs (libm and libgcc_s swap): two processes
+    // with the same libraries must compute the same key
+    let ids = |v: &[&str]| slean_image::sorted_lib_ids(v.iter().map(|s| s.to_string()));
+    let a = ids(&[
+        "",
+        "/lib64/libstdc++.so.6",
+        "/lib64/libc.so.6",
+        "/tc/lib/libgcc_s.so.1",
+        "/lib64/libm.so.6",
+    ]);
+    let b = ids(&[
+        "",
+        "/lib64/libstdc++.so.6",
+        "/lib64/libc.so.6",
+        "/lib64/libm.so.6",
+        "/tc/lib/libgcc_s.so.1",
+    ]);
+    assert_eq!(a, b);
+    let (mut da, mut db) = (slean_image::Digest::new(), slean_image::Digest::new());
+    da.binary(&a);
+    db.binary(&b);
+    assert_eq!(da.finish(), db.finish());
+}
+
+#[test]
+fn import_save_reuses_the_libraries_of_its_load() {
+    use slean_image::{Stage, key_libs, sorted_lib_ids};
+    let current = || {
+        sorted_lib_ids(
+            slean_olean_abi::libs::loaded_libs()
+                .into_iter()
+                .map(|l| l.id),
+        )
+    };
+    // the save of an import files the image under the libraries its load saw, whatever the
+    // process loaded in between (the load recorded them)
+    let load = key_libs("import key test: inputs A", Stage::Load);
+    assert_eq!(load, current());
+    assert_eq!(key_libs("import key test: inputs A", Stage::Save), load);
+    // a save without a load (no image lookup happened) names the current libraries
+    assert_eq!(
+        key_libs("import key test: inputs B", Stage::Save),
+        current()
+    );
 }

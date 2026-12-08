@@ -11,10 +11,13 @@
 //! everything `finalizeImport`'s result depends on: the import list, options, trust level, the
 //! caller's flags (import level, `leakEnv`, `loadExts`, ...), the module closure in order, every
 //! region file's identity (path, size, mtime, ctime, device, inode) and base address, and the identity
-//! of the running binary and its loaded libraries. Images live in `$SLEAN_IMAGE_DIR`, else
+//! of the running binary and its loaded libraries (sorted, and for a save the ones its import's
+//! lookup saw: see [`key_libs`]). Images live in `$SLEAN_IMAGE_DIR`, else
 //! `$XDG_CACHE_HOME/slean/images`, else `~/.cache/slean/images`; `SLEAN_IMAGES=0` disables them,
 //! `SLEAN_IMAGE_STATS` prints what each saved image holds and costs, and `SLEAN_IMAGE_LOG=<file>`
-//! appends one line per lookup and save (hit, miss, reject, marker, save, save-failed).
+//! appends one line per lookup and save (hit, miss, reject, marker, save, save-failed);
+//! `SLEAN_IMAGE_KEY_LOG=<file>` appends every part of each key computed, to find what differs
+//! between two keys.
 //! An image is written the second time its key misses (the first miss leaves a marker), so
 //! one-off imports cost nothing (`SLEAN_IMAGES=always` writes it on the first miss); the directory is kept under `$SLEAN_IMAGE_MAX_BYTES` (default
 //! 20 GiB) by evicting the least recently used images.
@@ -155,14 +158,13 @@ impl Digest {
         self.u64(id.ino);
     }
 
-    /// The running binary and every loaded library, by file identity.
-    pub fn binary(&mut self) {
+    /// The running binary and the libraries `libs` (see [`key_libs`]), by file identity.
+    pub fn binary(&mut self, libs: &[String]) {
         let exe = std::fs::read_link("/proc/self/exe").unwrap_or_default();
         self.file(exe.as_os_str().as_encoded_bytes());
-        for l in loaded_libs() {
-            if !l.id.is_empty() {
-                self.file(l.id.as_bytes());
-            }
+        self.u64(libs.len() as u64);
+        for l in libs {
+            self.file(l.as_bytes());
         }
     }
 }
@@ -187,6 +189,44 @@ pub fn image_dir() -> Option<PathBuf> {
     )
 }
 
+/// Which computation of an import's key: before the import (`importImageLoad`) or after it
+/// (`importImageSave`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Stage {
+    Load,
+    Save,
+}
+
+/// The loaded libraries an import key names, sorted: the dynamic loader's order varies between
+/// runs (libm and libgcc_s swap). The save of an import reuses the list its load computed, so a
+/// library loaded during the import (lazily, by unwinding or ahead-of-time code) cannot file the
+/// image under a key later loads never compute. `inputs` identifies the import (every other part
+/// of its key).
+pub fn key_libs(inputs: &str, stage: Stage) -> Vec<String> {
+    static SEEN: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::HashMap<String, Vec<String>>>,
+    > = std::sync::OnceLock::new();
+    let seen = SEEN.get_or_init(Default::default);
+    if stage == Stage::Save
+        && let Some(libs) = seen.lock().unwrap().get(inputs)
+    {
+        return libs.clone();
+    }
+    let libs = sorted_lib_ids(loaded_libs().into_iter().map(|l| l.id));
+    if stage == Stage::Load {
+        seen.lock().unwrap().insert(inputs.to_owned(), libs.clone());
+    }
+    libs
+}
+
+/// Library identities (paths) in a canonical order, without the unnamed entries.
+pub fn sorted_lib_ids(ids: impl Iterator<Item = String>) -> Vec<String> {
+    let mut v: Vec<String> = ids.filter(|id| !id.is_empty()).collect();
+    v.sort();
+    v.dedup();
+    v
+}
+
 /// The fingerprint of an import: everything `finalizeImport`'s result depends on (see the crate
 /// documentation). `regions` is the `Array CompactedRegion` of the imported modules' parts.
 pub unsafe fn import_fingerprint(
@@ -196,11 +236,11 @@ pub unsafe fn import_fingerprint(
     flags: u32,
     module_names: b_lean_obj_arg,
     regions: b_lean_obj_arg,
+    stage: Stage,
 ) -> Result<String, String> {
     unsafe {
         let mut d = Digest::new();
-        d.bytes(b"slean import image v1");
-        d.binary();
+        d.bytes(b"slean import image v2");
         d.u64(trust_level as u64);
         d.u64(flags as u64);
         d.object(imports)?;
@@ -228,7 +268,64 @@ pub unsafe fn import_fingerprint(
                 None => d.file(path),
             }
         }
-        Ok(d.finish())
+        let inputs = d.finish();
+        let libs = key_libs(&inputs, stage);
+        d.binary(&libs);
+        let key = d.finish();
+        if let Some(log) = std::env::var_os("SLEAN_IMAGE_KEY_LOG") {
+            log_key_parts(&log, &key, &libs, imports, opts, module_names, regions);
+        }
+        Ok(key)
+    }
+}
+
+/// Appends the parts of an import key to `log` (`SLEAN_IMAGE_KEY_LOG`), one line each, to find
+/// what differs between two keys.
+unsafe fn log_key_parts(
+    log: &std::ffi::OsStr,
+    key: &str,
+    libs: &[String],
+    imports: b_lean_obj_arg,
+    opts: b_lean_obj_arg,
+    module_names: b_lean_obj_arg,
+    regions: b_lean_obj_arg,
+) {
+    unsafe {
+        let mut out = String::new();
+        let pid = std::process::id();
+        let part = |name: &str, f: &mut dyn FnMut(&mut Digest)| {
+            let mut d = Digest::new();
+            f(&mut d);
+            format!("{key} {pid} {name} {}\n", d.finish())
+        };
+        out += &part("binary", &mut |d| d.binary(libs));
+        for l in libs {
+            out += &part(&format!("lib {l}"), &mut |d| d.file(l.as_bytes()));
+        }
+        out += &part("imports", &mut |d| drop(d.object(imports)));
+        out += &part("opts", &mut |d| drop(d.object(opts)));
+        out += &part("module_names", &mut |d| drop(d.object(module_names)));
+        for i in 0..lean_array_size(regions) {
+            let fname = lean_ctor_get(lean_array_get_core(regions, i), 0);
+            let path = String::from_utf8_lossy(std::slice::from_raw_parts(
+                lean_string_cstr(fname),
+                lean_string_size(fname) - 1,
+            ))
+            .into_owned();
+            let id = slean_olean_abi::reader::read_identity(&path);
+            let src = if id.is_some() { "read" } else { "file" };
+            out += &part(&format!("region {src} {path}"), &mut |d| match &id {
+                Some(id) => d.file_id(id),
+                None => d.file(path.as_bytes()),
+            });
+        }
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(log)
+        {
+            let _ = f.write_all(out.as_bytes());
+        }
     }
 }
 
@@ -720,8 +817,16 @@ pub unsafe extern "C" fn slean_import_image_load(
     unsafe {
         let found = (|| {
             let dir = image_dir()?;
-            let fp = import_fingerprint(imports, opts, trust_level, flags, module_names, regions)
-                .ok()?;
+            let fp = import_fingerprint(
+                imports,
+                opts,
+                trust_level,
+                flags,
+                module_names,
+                regions,
+                Stage::Load,
+            )
+            .ok()?;
             let path = dir.join(format!("{fp}.img"));
             if !path.exists() {
                 log_event("miss", &fp);
@@ -764,8 +869,16 @@ pub unsafe extern "C" fn slean_import_image_save(
     unsafe {
         let saved = (|| {
             let dir = image_dir()?;
-            let fp = import_fingerprint(imports, opts, trust_level, flags, module_names, regions)
-                .ok()?;
+            let fp = import_fingerprint(
+                imports,
+                opts,
+                trust_level,
+                flags,
+                module_names,
+                regions,
+                Stage::Save,
+            )
+            .ok()?;
             let path = dir.join(format!("{fp}.img"));
             if path.exists() {
                 return Some(());
