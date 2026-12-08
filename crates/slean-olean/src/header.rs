@@ -1,0 +1,124 @@
+//! The fixed header at the start of every compacted-region file (.olean, .olean.server,
+//! .olean.private, .ir.sig, .ir).
+//!
+//! Ported from `olean_header` in lean4 `src/library/module.cpp` (v4.36.0):
+//!
+//! ```text
+//! offset  size  field
+//!      0     5  "olean"
+//!      5     1  version: 2 (plain data) or 3 (`allowClosures`, with trailing sections)
+//!      6     1  flags: bit 0 = bignums use GMP's encoding
+//!      7    33  Lean version string, NUL-padded (e.g. "4.36.0")
+//!     40    40  build githash, NUL-padded
+//!     80     8  base address the file was laid out for
+//!     88        v2: compacted data (a root pointer slot, then the objects)
+//!               v3: u64 data_size, then data_size bytes of compacted data, then
+//!                   u32 num_closure_offsets, that many u64 offsets, then the library table
+//! ```
+
+use crate::error::{Error, Result};
+use std::path::Path;
+
+/// Size of the fixed header in bytes.
+pub const HEADER_SIZE: usize = 88;
+
+/// Bit 0 of `flags`: persisted bignums use GMP's `__mpz_struct` layout (64-bit limbs).
+pub const FLAG_GMP: u8 = 1;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Header {
+    pub version: u8,
+    pub flags: u8,
+    /// e.g. "4.36.0"
+    pub lean_version: String,
+    /// The Lean build's git commit.
+    pub githash: String,
+    /// The address at which the first byte of the file is meant to be mapped. Every pointer
+    /// in the file is an absolute address in that layout.
+    pub base_addr: u64,
+}
+
+impl Header {
+    pub fn gmp(&self) -> bool {
+        self.flags & FLAG_GMP != 0
+    }
+
+    pub fn parse(bytes: &[u8], path: &Path) -> Result<Header> {
+        if bytes.len() < HEADER_SIZE || &bytes[..5] != b"olean" {
+            return Err(Error::NotOlean(path.to_path_buf()));
+        }
+        let version = bytes[5];
+        if version != 2 && version != 3 {
+            return Err(Error::Unsupported(
+                path.to_path_buf(),
+                format!("olean format version {version}"),
+            ));
+        }
+        let flags = bytes[6];
+        if flags & !FLAG_GMP != 0 {
+            return Err(Error::Unsupported(
+                path.to_path_buf(),
+                format!("olean flags {flags:#x}"),
+            ));
+        }
+        Ok(Header {
+            version,
+            flags,
+            lean_version: c_string(&bytes[7..40]),
+            githash: c_string(&bytes[40..80]),
+            base_addr: u64::from_le_bytes(bytes[80..88].try_into().unwrap()),
+        })
+    }
+
+    /// Serialize, for writing .olean files.
+    pub fn to_bytes(&self) -> [u8; HEADER_SIZE] {
+        let mut b = [0u8; HEADER_SIZE];
+        b[..5].copy_from_slice(b"olean");
+        b[5] = self.version;
+        b[6] = self.flags;
+        let v = self.lean_version.as_bytes();
+        b[7..7 + v.len().min(33)].copy_from_slice(&v[..v.len().min(33)]);
+        let g = self.githash.as_bytes();
+        b[40..40 + g.len().min(40)].copy_from_slice(&g[..g.len().min(40)]);
+        b[80..88].copy_from_slice(&self.base_addr.to_le_bytes());
+        b
+    }
+}
+
+fn c_string(b: &[u8]) -> String {
+    let end = b.iter().position(|&c| c == 0).unwrap_or(b.len());
+    String::from_utf8_lossy(&b[..end]).into_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn round_trip() {
+        let h = Header {
+            version: 2,
+            flags: FLAG_GMP,
+            lean_version: "4.36.0".into(),
+            githash: "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9".into(),
+            base_addr: 0x31fc_9d50_0000,
+        };
+        let b = h.to_bytes();
+        assert_eq!(Header::parse(&b, Path::new("x")).unwrap(), h);
+    }
+
+    #[test]
+    fn rejects_garbage() {
+        assert!(matches!(
+            Header::parse(b"hello", Path::new("x")),
+            Err(Error::NotOlean(_))
+        ));
+        let mut b = [0u8; HEADER_SIZE];
+        b[..5].copy_from_slice(b"olean");
+        b[5] = 9;
+        assert!(matches!(
+            Header::parse(&b, Path::new("x")),
+            Err(Error::Unsupported(..))
+        ));
+    }
+}
