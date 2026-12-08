@@ -77,6 +77,7 @@ impl Corpus for LeanTests {
         ];
         let mut flaky_left_out = vec![];
         let mut no_test = vec![];
+        let mut disabled: Vec<String> = vec![];
         for (pile, ext, flaky) in PILES {
             let dir = root.join(pile);
             let mut names: Vec<String> = std::fs::read_dir(&dir)
@@ -183,6 +184,12 @@ impl Corpus for LeanTests {
                     flaky_left_out.push(d.to_string_lossy().to_string());
                     continue;
                 }
+                let text = std::fs::read_to_string(root.join(&d).join("test.sh"))
+                    .map_err(|e| e.to_string())?;
+                if exits_first(&text) {
+                    disabled.push(d.to_string_lossy().to_string());
+                    continue;
+                }
                 dirs.push((d, true));
             }
         }
@@ -229,6 +236,12 @@ impl Corpus for LeanTests {
                 no_test.join(", ")
             ));
         }
+        if !disabled.is_empty() {
+            notes.push(format!(
+                "left out because their test.sh exits before running anything (disabled upstream; they run no toolchain binary on either side): {}",
+                disabled.join(", ")
+            ));
+        }
         Ok(Prepared {
             items,
             script_tree: Some(ScriptTree {
@@ -241,6 +254,20 @@ impl Corpus for LeanTests {
             notes,
         })
     }
+}
+
+/// Whether a test script exits before running anything: its first command (after the
+/// shebang, comments, blank lines, `set` and `echo`) is `exit 0`, as in tests disabled
+/// upstream.
+fn exits_first(script: &str) -> bool {
+    for l in script.lines() {
+        let t = l.trim();
+        if t.is_empty() || t.starts_with('#') || t.starts_with("set ") || t.starts_with("echo ") {
+            continue;
+        }
+        return t == "exit 0";
+    }
+    false
 }
 
 /// Lean's `TEST_VARS` (tests/CMakeLists.txt) for a copy of the tree, the source checkout, and
@@ -264,4 +291,23 @@ pub fn test_vars(tree: &Path, src: &Path, toolchain_dir: &Path) -> Vec<(String, 
             format!("LEAN_AR={}", s(&toolchain_dir.join("bin").join("llvm-ar"))),
         ),
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn disabled_scripts() {
+        assert!(exits_first(
+            "#!/usr/bin/env bash\nset -euxo pipefail\n\n# broken\nexit 0\n\nLAKE=x\n$LAKE build\n"
+        ));
+        assert!(exits_first(
+            "#!/usr/bin/env bash\nset -e\necho \"disabled; skipping test\"\nexit 0\n"
+        ));
+        assert!(!exits_first(
+            "#!/usr/bin/env bash\nset -e\n./clean.sh\nexit 0\n"
+        ));
+        assert!(!exits_first("set -e\nif [ x ]; then\n  exit 0\nfi\n"));
+    }
 }

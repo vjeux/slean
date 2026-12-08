@@ -582,7 +582,7 @@ pub fn table(history: &[PerfReport]) -> String {
                 if p.lines == 0 {
                     "—".to_string()
                 } else {
-                    format!("{:.1}%", p.ported_lines as f64 * 100.0 / p.lines as f64)
+                    format!("{:.2}%", p.ported_lines as f64 * 100.0 / p.lines as f64)
                 }
             })
             .unwrap_or_else(|| "—".into());

@@ -194,7 +194,7 @@ fn percent(part: u64, total: u64) -> String {
     if total == 0 {
         "—".into()
     } else {
-        format!("{:.1}%", part as f64 * 100.0 / total as f64)
+        format!("{:.2}%", part as f64 * 100.0 / total as f64)
     }
 }
 
