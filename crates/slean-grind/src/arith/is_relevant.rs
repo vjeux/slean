@@ -2,10 +2,13 @@
 //! Amazon.com, Inc. or its affiliates, Apache 2.0).
 
 use crate::goal_call;
-use crate::monad::{GoalM, bool_of, is_some};
-use slean_leanobj::compiled::{self as obj, Got, M, O};
+use crate::monad::GoalM;
 use slean_leanobj::obj::ObjRef;
+use slean_rt::lean::*;
 use slean_sym::expr_match::{app_of, spine};
+use slean_sym::monad::{SymResult, to_bool};
+
+type O = *mut lean_abi::lean_object;
 
 const MODULE: &str = "Lean.Meta.Tactic.Grind.Arith.IsRelevant";
 
@@ -47,24 +50,24 @@ slean_leanobj::static_name!(EQ = "Eq");
 slean_leanobj::static_name!(DVD = "Dvd.dvd");
 
 /// `isSupportedType α`: a type cutsat handles or a linarith structure.
-fn is_supported_type(g: &GoalM, a: &ObjRef) -> M<bool> {
+fn is_supported_type(g: &GoalM, a: &ObjRef) -> SymResult<bool> {
     let r = goal_call!(
         g,
         l_Lean_Meta_Grind_Arith_Cutsat_isSupportedType(a.clone().into_raw())
     )?;
-    if bool_of(&r.value) {
+    if to_bool(&r) {
         return Ok(true);
     }
     let r = goal_call!(
         g,
         l_Lean_Meta_Grind_Arith_Linear_getStructId_x3f(a.clone().into_raw())
     )?;
-    Ok(is_some(&r.value))
+    Ok(!r.is_scalar())
 }
 
 /// `isRelevantPred e`: whether `e` is built with `¬`, `∧` and `∨` from (in)equalities and
 /// divisibility over supported types.
-fn is_relevant_pred(g: &GoalM, e: &ObjRef) -> M<bool> {
+fn is_relevant_pred(g: &GoalM, e: &ObjRef) -> SymResult<bool> {
     let (head, args) = spine(e);
     if let Some([p]) = app_of(&head, &args, NOT.get(), 1) {
         return is_relevant_pred(g, p);
@@ -82,16 +85,16 @@ fn is_relevant_pred(g: &GoalM, e: &ObjRef) -> M<bool> {
     Ok(false)
 }
 
-fn ret_bool(r: M<bool>) -> M<Got> {
-    obj::ret(obj::boxed(usize::from(r?)))
+fn boxed_bool(r: SymResult<bool>) -> SymResult<O> {
+    r.map(|b| lean_box(usize::from(b)))
 }
 
 crate::goal_entry!(MODULE, "Lean.Meta.Grind.Arith.isSupportedType",
     fn l_Lean_Meta_Grind_Arith_isSupportedType(a), boxed l_Lean_Meta_Grind_Arith_isSupportedType___boxed, g,
-    owned [a], borrowed [], ret_bool(is_supported_type(&g, &ObjRef::from_owned(a))));
+    owned [a], borrowed [], boxed_bool(is_supported_type(&g, &ObjRef::from_owned(a))));
 crate::goal_entry!(MODULE, "Lean.Meta.Grind.Arith.isRelevantPred",
     fn l_Lean_Meta_Grind_Arith_isRelevantPred(e), boxed l_Lean_Meta_Grind_Arith_isRelevantPred___boxed, g,
-    owned [e], borrowed [], ret_bool(is_relevant_pred(&g, &ObjRef::from_owned(e))));
+    owned [e], borrowed [], boxed_bool(is_relevant_pred(&g, &ObjRef::from_owned(e))));
 
 slean_leanobj::module_init! {
     module: MODULE,

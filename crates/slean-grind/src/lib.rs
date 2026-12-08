@@ -39,6 +39,8 @@ pub fn entry_points() -> Vec<*const ()> {
     v.extend(ematch_theorem_ptr::entry_points());
     v.extend(order::struct_id::entry_points());
     v.extend(arith::is_relevant::entry_points());
+    v.extend(arith::main::entry_points());
+    v.extend(arith::comm_ring::ring_id::entry_points());
     v
 }
 

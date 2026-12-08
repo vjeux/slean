@@ -14,6 +14,7 @@ pub mod expr_match;
 pub mod expr_ptr;
 pub mod is_class;
 pub mod lit_values;
+pub mod monad;
 pub mod num;
 pub mod offset;
 pub mod simp;

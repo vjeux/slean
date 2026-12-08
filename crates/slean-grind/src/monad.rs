@@ -1,160 +1,109 @@
-//! The monads of `grind` and `sym` as compiled code runs them:
-//! `SymM := ReaderT Sym.Context (StateRefT Sym.State MetaM)` (`Lean/Meta/Sym/SymM.lean`),
+//! The monads of `grind` as compiled code runs them:
 //! `GrindM := ReaderT MethodsRef (ReaderT Grind.Context (StateRefT Grind.State SymM))` and
-//! `GoalM := StateRefT Goal GrindM` (`Lean/Meta/Tactic/Grind/Types.lean`).
+//! `GoalM := StateRefT Goal GrindM` (`Lean/Meta/Tactic/Grind/Types.lean`), over slean-sym's
+//! [`SymM`].
 //!
-//! A compiled function in one of them takes, after its own arguments: the goal reference
-//! (`GoalM`), the methods, the grind context and the grind state reference (`GrindM`), the sym
-//! context and the sym state reference (`SymM`), then `MetaM`'s four (`Meta.Context`, the
-//! `Meta.State` reference, `Core.Context`, the `Core.State` reference), all borrowed. The handles
-//! below hold them; `call` runs a compiled function on them and the `*_entry!` macros define a
-//! ported function with that calling convention.
+//! A compiled function in one of them takes, after its own arguments: the goal cell (`GoalM`),
+//! the methods, the grind context and the grind state cell, then `SymM`'s six, all borrowed, and
+//! returns an `EST.Out`. The handles hold them as lean-abi views; `grind_call!`/`goal_call!` call
+//! a compiled function on them and [`goal_entry!`] defines a ported one.
 
-use slean_leanobj::compiled::{self as obj, Got, M, O};
-use slean_leanobj::meta_m::Meta;
-use slean_leanobj::obj::ObjRef;
+use lean_abi::lean::meta::tactic::grind::types::Goal;
+use lean_abi::{Handle, lean_object};
 use slean_rt::lean::*;
+use slean_sym::monad::{SymM, sym_m, view};
 
-fn own(o: O) -> ObjRef {
-    unsafe { ObjRef::from_owned(o) }
+type O = *mut lean_object;
+
+pub use lean_abi::monad::{GoalM, GrindM};
+
+/// `GoalM`'s operations on the goal.
+pub trait GoalOps<'a> {
+    fn sym(&self) -> SymM<'a>;
+    fn get(&self) -> Goal;
+    fn modify(&self, f: impl FnOnce(Goal) -> Goal);
 }
 
-/// A `SymM` computation's implicit arguments (borrowed).
-#[derive(Clone, Copy)]
-pub struct SymM {
-    pub ctx: O,
-    pub st: O,
-    pub meta: Meta,
-}
-
-/// A `GrindM` computation's implicit arguments (borrowed).
-#[derive(Clone, Copy)]
-pub struct GrindM {
-    pub methods: O,
-    pub ctx: O,
-    pub st: O,
-    pub sym: SymM,
-}
-
-/// A `GoalM` computation's implicit arguments (borrowed).
-#[derive(Clone, Copy)]
-pub struct GoalM {
-    pub goal: O,
-    pub grind: GrindM,
-}
-
-impl SymM {
-    /// The arguments in calling order.
-    pub fn args(&self) -> [O; 6] {
-        let m = &self.meta;
-        [self.ctx, self.st, m.ctx, m.st, m.cctx, m.cst]
-    }
-
-    /// Runs the call `f(args)` of a compiled `SymM` function.
-    pub fn call(&self, f: impl FnOnce([O; 6]) -> O) -> M<Got> {
-        obj::io_get(own(f(self.args())))
-    }
-}
-
-impl GrindM {
-    /// The arguments in calling order.
-    pub fn args(&self) -> [O; 9] {
-        let [a, b, c, d, e, f] = self.sym.args();
-        [self.methods, self.ctx, self.st, a, b, c, d, e, f]
-    }
-
-    /// Runs the call `f(args)` of a compiled `GrindM` function.
-    pub fn call(&self, f: impl FnOnce([O; 9]) -> O) -> M<Got> {
-        obj::io_get(own(f(self.args())))
-    }
-
-    pub fn meta(&self) -> Meta {
-        self.sym.meta
-    }
-}
-
-impl GoalM {
-    /// The arguments in calling order.
-    pub fn args(&self) -> [O; 10] {
-        let [a, b, c, d, e, f, g, h, i] = self.grind.args();
-        [self.goal, a, b, c, d, e, f, g, h, i]
-    }
-
-    /// Runs the call `f(args)` of a compiled `GoalM` function.
-    pub fn call(&self, f: impl FnOnce([O; 10]) -> O) -> M<Got> {
-        obj::io_get(own(f(self.args())))
-    }
-
-    pub fn sym(&self) -> SymM {
+impl<'a> GoalOps<'a> for GoalM<'a> {
+    fn sym(&self) -> SymM<'a> {
         self.grind.sym
     }
 
-    pub fn meta(&self) -> Meta {
-        self.grind.sym.meta
-    }
-
-    /// `get`: the goal.
-    pub fn get(&self) -> ObjRef {
-        own(unsafe { lean_st_ref_get(self.goal) })
+    /// `get`: the goal (owned).
+    fn get(&self) -> Goal {
+        unsafe { Goal::from_raw(lean_st_ref_get(self.goal.as_raw())) }
     }
 
     /// `modify f` on the goal, `f` seeing it exclusively when nothing else holds it.
-    pub fn modify(&self, f: impl FnOnce(ObjRef) -> ObjRef) {
-        let g = own(unsafe { lean_st_ref_take(self.goal) });
-        let g = f(g);
-        unsafe { lean_dec(lean_st_ref_put(self.goal, g.into_raw())) }
+    fn modify(&self, f: impl FnOnce(Goal) -> Goal) {
+        unsafe {
+            let g = Goal::from_raw(lean_st_ref_take(self.goal.as_raw()));
+            lean_dec(lean_st_ref_put(self.goal.as_raw(), f(g).into_raw()));
+        }
     }
 }
 
-/// `x.isSome` for an `Option` value.
-pub fn is_some(o: &ObjRef) -> bool {
-    !o.is_scalar()
+/// The `GrindM` handle over the raw arguments `[methods, gctx, gst, sctx, sst, ctx, st, cctx,
+/// cst]`.
+///
+/// # Safety
+/// The arguments must be a `GrindM` computation's, as compiled code passes them.
+pub unsafe fn grind_m(a: &[O; 9]) -> GrindM<'_> {
+    unsafe {
+        GrindM {
+            methods: view(&a[0]),
+            ctx: view(&a[1]),
+            st: view(&a[2]),
+            sym: sym_m(a[3..].try_into().unwrap()),
+        }
+    }
 }
 
-/// A Lean `Bool` result value.
-pub fn bool_of(v: &ObjRef) -> bool {
-    lean_unbox(v.raw()) != 0
+/// The `GoalM` handle over the raw arguments `[goal, methods, ..., cst]`.
+///
+/// # Safety
+/// As [`grind_m`].
+pub unsafe fn goal_m(a: &[O; 10]) -> GoalM<'_> {
+    unsafe {
+        GoalM {
+            goal: view(&a[0]),
+            grind: grind_m(a[1..].try_into().unwrap()),
+        }
+    }
 }
 
-/// Calls a compiled `SymM` function: `sym_call!(s, f(a, b))` passes `a`, `b` and the six
-/// implicit arguments.
-#[macro_export]
-macro_rules! sym_call {
-    ($s:expr, $f:ident($($a:expr),* $(,)?)) => {
-        $s.call(|i| unsafe { $f($($a,)* i[0], i[1], i[2], i[3], i[4], i[5]) })
-    };
-}
-
-/// Calls a compiled `GrindM` function (see [`sym_call!`]).
+/// Calls a compiled `GrindM` function (see `slean_sym::sym_call!`).
 #[macro_export]
 macro_rules! grind_call {
-    ($s:expr, $f:ident($($a:expr),* $(,)?)) => {
-        $s.call(|i| unsafe { $f($($a,)* i[0], i[1], i[2], i[3], i[4], i[5], i[6], i[7], i[8]) })
-    };
+    ($s:expr, $f:ident($($a:expr),* $(,)?)) => {{
+        let i = $s.abi_args();
+        unsafe { slean_sym::monad::eio($f($($a,)* i[0], i[1], i[2], i[3], i[4], i[5], i[6], i[7], i[8])) }
+    }};
 }
 
-/// Calls a compiled `GoalM` function (see [`sym_call!`]).
+/// Calls a compiled `GoalM` function (see `slean_sym::sym_call!`).
 #[macro_export]
 macro_rules! goal_call {
-    ($s:expr, $f:ident($($a:expr),* $(,)?)) => {
-        $s.call(|i| unsafe { $f($($a,)* i[0], i[1], i[2], i[3], i[4], i[5], i[6], i[7], i[8], i[9]) })
-    };
+    ($s:expr, $f:ident($($a:expr),* $(,)?)) => {{
+        let i = $s.abi_args();
+        unsafe { slean_sym::monad::eio($f($($a,)* i[0], i[1], i[2], i[3], i[4], i[5], i[6], i[7], i[8], i[9])) }
+    }};
 }
 
 #[doc(hidden)]
 #[macro_export]
-macro_rules! __o {
+macro_rules! __grind_o {
     ($x:ident) => {
-        slean_leanobj::compiled::O
+        *mut lean_abi::lean_object
     };
 }
 
 /// Defines a `GoalM` function with the compiled calling convention: `$sym` takes its own
-/// arguments, then the ten implicit ones and the world, runs `$body` (an `M<Got>` that may use
-/// `$g: GoalM`) and returns its `EStateM` result. Disabled by `SLEAN_RUST`, it forwards to the
-/// original; under `SLEAN_RUST_CHECK` it is compared with it on the five state references.
-/// `owned` lists its own arguments it consumes, `borrowed` the others. Also defines `$boxed`, the
-/// `_boxed` form (every argument owned).
+/// arguments, then the ten implicit ones, runs `$body` (a `SymResult<O>` that may use
+/// `$g: GoalM`) and returns its `EST.Out`. Disabled by `SLEAN_RUST`, it forwards to the original;
+/// under `SLEAN_RUST_CHECK` it is compared with it (`slean_sym::monad::check`). `owned` lists its
+/// own arguments it consumes, `borrowed` the others; `$boxed` is the `_boxed` form (every argument
+/// owned, and the world token, which boxed calls still pass).
 #[macro_export]
 macro_rules! goal_entry {
     ($module:expr, $name:literal, fn $sym:ident($($a:ident),* $(,)?), boxed $boxed:ident, $g:ident,
@@ -162,67 +111,56 @@ macro_rules! goal_entry {
         #[unsafe(no_mangle)]
         #[allow(unused_unsafe, clippy::too_many_arguments)]
         pub unsafe extern "C" fn $sym(
-            $($a: slean_leanobj::compiled::O,)*
-            goal: slean_leanobj::compiled::O,
-            methods: slean_leanobj::compiled::O,
-            gctx: slean_leanobj::compiled::O,
-            gst: slean_leanobj::compiled::O,
-            sctx: slean_leanobj::compiled::O,
-            sst: slean_leanobj::compiled::O,
-            ctx: slean_leanobj::compiled::O,
-            st: slean_leanobj::compiled::O,
-            cctx: slean_leanobj::compiled::O,
-            cst: slean_leanobj::compiled::O,
-            world: slean_leanobj::compiled::O,
-        ) -> slean_leanobj::compiled::O {
-            use slean_leanobj::compiled::O;
+            $($a: *mut lean_abi::lean_object,)*
+            goal: *mut lean_abi::lean_object,
+            methods: *mut lean_abi::lean_object,
+            gctx: *mut lean_abi::lean_object,
+            gst: *mut lean_abi::lean_object,
+            sctx: *mut lean_abi::lean_object,
+            sst: *mut lean_abi::lean_object,
+            ctx: *mut lean_abi::lean_object,
+            st: *mut lean_abi::lean_object,
+            cctx: *mut lean_abi::lean_object,
+            cst: *mut lean_abi::lean_object,
+        ) -> *mut lean_abi::lean_object {
+            type O = *mut lean_abi::lean_object;
             static ORIGINAL: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-            type F = unsafe extern "C" fn($($crate::__o!($a),)* O, O, O, O, O, O, O, O, O, O, O) -> O;
+            type F = unsafe extern "C" fn($($crate::__grind_o!($a),)* O, O, O, O, O, O, O, O, O, O) -> O;
             let lean = move || unsafe {
                 slean_leanobj::port::original_cached::<F>(&ORIGINAL, stringify!($sym))(
-                    $($a,)* goal, methods, gctx, gst, sctx, sst, ctx, st, cctx, cst, world)
+                    $($a,)* goal, methods, gctx, gst, sctx, sst, ctx, st, cctx, cst)
             };
             if !slean_leanobj::port::enabled($module) {
                 return lean();
             }
-            let $g = $crate::monad::GoalM {
-                goal,
-                grind: $crate::monad::GrindM {
-                    methods,
-                    ctx: gctx,
-                    st: gst,
-                    sym: $crate::monad::SymM {
-                        ctx: sctx,
-                        st: sst,
-                        meta: slean_leanobj::meta_m::Meta { ctx, st, cctx, cst },
-                    },
-                },
+            let args = [goal, methods, gctx, gst, sctx, sst, ctx, st, cctx, cst];
+            let rust = move || {
+                let $g = unsafe { $crate::monad::goal_m(&args) };
+                slean_sym::monad::est_out(unsafe { $body })
             };
-            let rust = move || slean_leanobj::meta_m::result(unsafe { $body });
             unsafe {
-                $crate::monad::check(
-                    $module, $name, &[st, cst], &[goal, gst, sst], &[$($o),*], rust, lean)
+                slean_sym::monad::check($module, $name, &[st, cst], &[goal, gst, sst], &[$($o),*], rust, lean)
             }
         }
 
         #[unsafe(no_mangle)]
         #[allow(clippy::too_many_arguments)]
         pub unsafe extern "C" fn $boxed(
-            $($a: slean_leanobj::compiled::O,)*
-            goal: slean_leanobj::compiled::O,
-            methods: slean_leanobj::compiled::O,
-            gctx: slean_leanobj::compiled::O,
-            gst: slean_leanobj::compiled::O,
-            sctx: slean_leanobj::compiled::O,
-            sst: slean_leanobj::compiled::O,
-            ctx: slean_leanobj::compiled::O,
-            st: slean_leanobj::compiled::O,
-            cctx: slean_leanobj::compiled::O,
-            cst: slean_leanobj::compiled::O,
-            world: slean_leanobj::compiled::O,
-        ) -> slean_leanobj::compiled::O {
+            $($a: *mut lean_abi::lean_object,)*
+            goal: *mut lean_abi::lean_object,
+            methods: *mut lean_abi::lean_object,
+            gctx: *mut lean_abi::lean_object,
+            gst: *mut lean_abi::lean_object,
+            sctx: *mut lean_abi::lean_object,
+            sst: *mut lean_abi::lean_object,
+            ctx: *mut lean_abi::lean_object,
+            st: *mut lean_abi::lean_object,
+            cctx: *mut lean_abi::lean_object,
+            cst: *mut lean_abi::lean_object,
+            _world: *mut lean_abi::lean_object,
+        ) -> *mut lean_abi::lean_object {
             unsafe {
-                let r = $sym($($a,)* goal, methods, gctx, gst, sctx, sst, ctx, st, cctx, cst, world);
+                let r = $sym($($a,)* goal, methods, gctx, gst, sctx, sst, ctx, st, cctx, cst);
                 for o in [$($b,)* goal, methods, gctx, gst, sctx, sst, ctx, st, cctx, cst] {
                     slean_rt::lean::lean_dec(o);
                 }
@@ -230,48 +168,4 @@ macro_rules! goal_entry {
             }
         }
     };
-}
-
-/// [`slean_leanobj::crosscheck_m::monadic`] for `grind` and `sym` functions: the `MetaM` and
-/// `CoreM` states in `compared` are compared as usual; the states in `restored` (goal, grind and
-/// sym states) are put back between the two runs and end as Lean's run left them, but are not
-/// compared, since their address-keyed maps (`ExprPtr`, crates/slean-grind/ADDRESS-KEYS.md) are
-/// laid out by the addresses of the objects each run allocates.
-///
-/// # Safety
-/// As for `crosscheck_m::monadic`.
-pub unsafe fn check(
-    module: &str,
-    function: &str,
-    compared: &[O],
-    restored: &[O],
-    owned: &[O],
-    port: impl Fn() -> O,
-    lean: impl FnOnce() -> O,
-) -> O {
-    if !slean_leanobj::port::checked(module) {
-        return port();
-    }
-    unsafe {
-        let snapshot: Vec<O> = restored.iter().map(|&r| lean_st_ref_get(r)).collect();
-        let lean_final = std::cell::RefCell::new(Vec::new());
-        let lean = || {
-            for (&r, &s) in restored.iter().zip(&snapshot) {
-                lean_inc(s);
-                lean_dec(lean_st_ref_put(r, s));
-            }
-            let res = lean();
-            *lean_final.borrow_mut() = restored.iter().map(|&r| lean_st_ref_get(r)).collect();
-            res
-        };
-        let res =
-            slean_leanobj::crosscheck_m::monadic(module, function, compared, owned, port, lean);
-        for (&r, s) in restored.iter().zip(lean_final.into_inner()) {
-            lean_dec(lean_st_ref_put(r, s));
-        }
-        for s in snapshot {
-            lean_dec(s);
-        }
-        res
-    }
 }

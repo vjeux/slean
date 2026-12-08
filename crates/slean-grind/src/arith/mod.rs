@@ -1,7 +1,9 @@
 //! `Lean.Meta.Tactic.Grind.Arith.*`.
 
+pub mod comm_ring;
 pub mod cutsat;
 pub mod is_relevant;
 pub mod linear;
+pub mod main;
 pub mod types;
 pub mod util;

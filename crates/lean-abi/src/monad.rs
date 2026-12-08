@@ -98,6 +98,91 @@ impl TacticM<'_> {
     }
 }
 
+/// `SymM`'s context and state cell, over `MetaM`'s
+/// (`SymM := ReaderT Sym.Context (StateRefT Sym.State MetaM)`, `Lean/Meta/Sym/SymM.lean`).
+#[derive(Clone, Copy)]
+pub struct SymM<'a> {
+    pub ctx: &'a crate::lean::meta::sym::sym_m::Context,
+    pub st: &'a StateRef<crate::lean::meta::sym::sym_m::SymState>,
+    pub meta: MetaM<'a>,
+}
+
+impl SymM<'_> {
+    /// The arguments a compiled `SymM` function takes after its own, borrowed: `Sym.Context`,
+    /// the `Sym.State` cell, then `MetaM`'s.
+    pub fn abi_args(&self) -> [*mut lean_object; 6] {
+        let [a, b, c, d] = self.meta.abi_args();
+        [self.ctx.as_raw(), self.st.as_raw(), a, b, c, d]
+    }
+
+    /// The state cells, outermost first: sym, meta, core.
+    pub fn state_cells(&self) -> [*mut lean_object; 3] {
+        [
+            self.st.as_raw(),
+            self.meta.st.as_raw(),
+            self.meta.core.st.as_raw(),
+        ]
+    }
+}
+
+/// `GrindM`'s methods, context and state cell, over `SymM`'s (`GrindM := ReaderT MethodsRef
+/// (ReaderT Grind.Context (StateRefT Grind.State SymM))`, `Lean/Meta/Tactic/Grind/Types.lean`).
+#[derive(Clone, Copy)]
+pub struct GrindM<'a> {
+    /// `MethodsRef`, an opaque pointer to `Methods`.
+    pub methods: &'a Obj,
+    pub ctx: &'a crate::lean::meta::tactic::grind::types::Context,
+    pub st: &'a StateRef<crate::lean::meta::tactic::grind::types::GrindState>,
+    pub sym: SymM<'a>,
+}
+
+impl GrindM<'_> {
+    /// The arguments a compiled `GrindM` function takes after its own, borrowed: the methods,
+    /// `Grind.Context`, the `Grind.State` cell, then `SymM`'s.
+    pub fn abi_args(&self) -> [*mut lean_object; 9] {
+        let [a, b, c, d, e, f] = self.sym.abi_args();
+        [
+            self.methods.as_raw(),
+            self.ctx.as_raw(),
+            self.st.as_raw(),
+            a,
+            b,
+            c,
+            d,
+            e,
+            f,
+        ]
+    }
+
+    /// The state cells, outermost first: grind, sym, meta, core.
+    pub fn state_cells(&self) -> [*mut lean_object; 4] {
+        let [s, m, c] = self.sym.state_cells();
+        [self.st.as_raw(), s, m, c]
+    }
+}
+
+/// `GoalM`'s goal cell, over `GrindM`'s (`GoalM := StateRefT Goal GrindM`).
+#[derive(Clone, Copy)]
+pub struct GoalM<'a> {
+    pub goal: &'a StateRef<crate::lean::meta::tactic::grind::types::Goal>,
+    pub grind: GrindM<'a>,
+}
+
+impl GoalM<'_> {
+    /// The arguments a compiled `GoalM` function takes after its own, borrowed: the goal cell,
+    /// then `GrindM`'s.
+    pub fn abi_args(&self) -> [*mut lean_object; 10] {
+        let [a, b, c, d, e, f, g, h, i] = self.grind.abi_args();
+        [self.goal.as_raw(), a, b, c, d, e, f, g, h, i]
+    }
+
+    /// The state cells, outermost first: goal, grind, sym, meta, core.
+    pub fn state_cells(&self) -> [*mut lean_object; 5] {
+        let [g, s, m, c] = self.grind.state_cells();
+        [self.goal.as_raw(), g, s, m, c]
+    }
+}
+
 /// The result of a compiled `EIO ε` function: `Ok(value)` or `Err(error)`.
 ///
 /// # Safety

@@ -2,44 +2,34 @@
 //! Inc. or its affiliates, Apache 2.0).
 
 use crate::monad::GrindM;
-use crate::sym_call;
-use lean_abi::init::grind::config::Config;
-use slean_leanobj::compiled::{self as obj, Got, M, O};
-use slean_leanobj::obj::ObjRef;
 use slean_rt::lean::*;
+use slean_sym::monad::SymResult;
+use slean_sym::sym_call;
+
+type O = *mut lean_abi::lean_object;
 
 const MODULE: &str = "Lean.Meta.Tactic.Grind.Order.StructId";
 
 unsafe extern "C" {
-    fn l_Lean_Meta_Grind_getConfig___redArg(gctx: O) -> O;
     fn l_Lean_Meta_Sym_Arith_classifyOrder_x3f(ty: O, a: O, b: O, c: O, d: O, e: O, f: O) -> O;
-}
-
-/// `Grind.Config.order`.
-fn config_order(cfg: &ObjRef) -> bool {
-    let cfg = unsafe { &*(cfg as *const ObjRef as *const Config) };
-    cfg.order()
 }
 
 /// `getStructId? type`: the order structure id of `type` when the `order` option is on
 /// (`Sym.Arith.classifyOrder?` classifies and caches).
-fn get_struct_id(g: &GrindM, ty: ObjRef) -> M<Got> {
-    let cfg =
-        obj::io_value(unsafe { ObjRef::from_owned(l_Lean_Meta_Grind_getConfig___redArg(g.ctx)) })?;
-    if !config_order(&cfg) {
-        return obj::ret(obj::boxed(0));
+fn get_struct_id(g: &GrindM, ty: O) -> SymResult<O> {
+    if !g.ctx.config().order() {
+        unsafe { lean_dec(ty) };
+        return Ok(lean_box(0));
     }
-    sym_call!(
-        g.sym,
-        l_Lean_Meta_Sym_Arith_classifyOrder_x3f(ty.into_raw())
-    )
+    sym_call!(g.sym, l_Lean_Meta_Sym_Arith_classifyOrder_x3f(ty)).map(lean_abi::Obj::into_raw)
 }
 
 crate::goal_entry!(MODULE, "Lean.Meta.Grind.Order.getStructId?",
     fn l_Lean_Meta_Grind_Order_getStructId_x3f(ty), boxed l_Lean_Meta_Grind_Order_getStructId_x3f___boxed, g,
-    owned [ty], borrowed [], get_struct_id(&g.grind, ObjRef::from_owned(ty)));
+    owned [ty], borrowed [], get_struct_id(&g.grind, ty));
 
-/// `getStructId?._redArg`: the function without the goal, the methods and the grind state.
+/// `getStructId?._redArg`: without the goal, the methods and the grind state, which it does not
+/// use.
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn l_Lean_Meta_Grind_Order_getStructId_x3f___redArg(
@@ -63,20 +53,14 @@ pub unsafe extern "C" fn l_Lean_Meta_Grind_Order_getStructId_x3f___redArg(
     if !slean_leanobj::port::enabled(MODULE) {
         return lean();
     }
-    let g = GrindM {
-        methods: std::ptr::null_mut(),
-        ctx: gctx,
-        st: std::ptr::null_mut(),
-        sym: crate::monad::SymM {
-            ctx: sctx,
-            st: sst,
-            meta: slean_leanobj::meta_m::Meta { ctx, st, cctx, cst },
-        },
+    let unused = lean_box(0);
+    let rust = move || {
+        let a = [unused, gctx, unused, sctx, sst, ctx, st, cctx, cst];
+        let g = unsafe { crate::monad::grind_m(&a) };
+        slean_sym::monad::est_out(get_struct_id(&g, ty))
     };
-    let rust =
-        move || slean_leanobj::meta_m::result(get_struct_id(&g, unsafe { ObjRef::from_owned(ty) }));
     unsafe {
-        crate::monad::check(
+        slean_sym::monad::check(
             MODULE,
             "Lean.Meta.Grind.Order.getStructId?._redArg",
             &[st, cst],
