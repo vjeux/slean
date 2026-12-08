@@ -1,0 +1,1345 @@
+{
+  "date": "2026-12-08",
+  "suite": "lean-bench at 05164e8, run by its own runner (lean-bench run): configurations interleaved per program, best of 3 runs, toolchain libraries and Mathlib copies warmed once before the timed runs (--no-warm), major page faults recorded per run",
+  "machine": {
+    "cpu": "AMD EPYC-Genoa Processor",
+    "logical_cpus": 40,
+    "memory_gib": 98.1,
+    "os": "CentOS Stream 9",
+    "kernel": "6.16.1"
+  },
+  "excluded": {
+    "mathlib/kernel-grh": "excluded: the Riemann programs do not build on Lean 4.36",
+    "mathlib/linter-grh": "excluded: the Riemann programs do not build on Lean 4.36"
+  },
+  "configurations": {
+    "v4.36.0": "Lean v4.36.0 (611c117), the reference",
+    "v4.37.0-rc2": "Lean v4.37.0-rc2 (97c12b4); core programs only (there is no Mathlib for it)",
+    "slean-default": "slean at a92eef2 (binary fca8042f8e2f; slean-rt runtime, NbE kernel), import images off (SLEAN_IMAGES=0), no AOT library, no JIT; its AOT/JIT/image logs stayed empty",
+    "slean-fast": "EXPERIMENTAL (JIT and AOT have not passed outcome parity yet): slean with SLEAN_JIT=1, SLEAN_AOT=1 (a `slean build --aot` library in its own Mathlib copy) and import images saved in an untimed warm-up round. Core programs: slean at a92eef2 (run B). Mathlib programs: slean at b39e59c (binary 41d148ad6720, run B2), after the image key and AOT-image fixes (26cb839, b39e59c): every timed run hit its image. Run B-superseded: the Mathlib programs at a92eef2, where images never hit (the key bug), kept for reference"
+  },
+  "runs": {
+    "A": "core programs: v4.36.0, v4.37.0-rc2, slean-default interleaved; Mathlib programs: v4.36.0, slean-default interleaved",
+    "B": "core programs: v4.36.0 and slean-fast interleaved (slean a92eef2)",
+    "B2": "Mathlib programs: v4.36.0 and slean-fast interleaved (slean b39e59c)",
+    "B-superseded": "Mathlib programs at slean a92eef2 with images not hitting; not in the totals"
+  },
+  "instructions_method": "perf stat -e instructions:u around one `lean-bench run --runs 1` of the program per configuration: every process of that run, in user space, including the runner's untimed steps (core/compiled's lake build, core/lake-parallel's fresh copy), which run with each toolchain alike; slean-fast here is slean a92eef2 for all programs (as in run B)",
+  "outcomes": "every program succeeds in every configuration (runner ok); outputs compared item by item by `cargo xtask oracle lean-bench` (same binaries and environments): slean-default and slean-fast pass kernel 18/18, elab 20/20, decls 18/18, oleans 18/18 (the two Riemann items are reference failures on 4.36); v4.37.0-rc2 is checked by exit status only (a newer Lean's messages legitimately differ)",
+  "wall_s": {
+    "core/bv-decide": {
+      "A:slean-default": {
+        "best": 15.017965882,
+        "runs": [
+          15.039044573,
+          15.0547989,
+          15.017965882
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "A:v4.36.0": {
+        "best": 15.568116116,
+        "runs": [
+          16.958556886,
+          15.676403745,
+          15.568116116
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "A:v4.37.0-rc2": {
+        "best": 20.896215546,
+        "runs": [
+          21.091476959,
+          21.184289803,
+          20.896215546
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B:slean-fast": {
+        "best": 14.632677071,
+        "runs": [
+          14.809102999,
+          14.632677071,
+          14.676844125
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B:v4.36.0": {
+        "best": 14.997813635,
+        "runs": [
+          15.465137678,
+          15.203938229,
+          14.997813635
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      }
+    },
+    "core/codegen": {
+      "A:slean-default": {
+        "best": 15.984390693,
+        "runs": [
+          16.03988706,
+          16.874712395,
+          15.984390693
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "A:v4.36.0": {
+        "best": 16.294417089,
+        "runs": [
+          16.294417089,
+          18.192262547,
+          16.892683849
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "A:v4.37.0-rc2": {
+        "best": 15.341935813,
+        "runs": [
+          15.802294825,
+          15.525666385,
+          15.341935813
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B:slean-fast": {
+        "best": 15.679115383,
+        "runs": [
+          15.679115383,
+          15.804990839,
+          15.935040035
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B:v4.36.0": {
+        "best": 16.204392635,
+        "runs": [
+          16.204392635,
+          17.253209415,
+          16.264386164
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      }
+    },
+    "core/compiled": {
+      "A:slean-default": {
+        "best": 12.572135285,
+        "runs": [
+          12.574777364,
+          12.572135285,
+          12.81494411
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "A:v4.36.0": {
+        "best": 12.776384487,
+        "runs": [
+          12.787503089,
+          12.796716254,
+          12.776384487
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "A:v4.37.0-rc2": {
+        "best": 12.591001425,
+        "runs": [
+          12.761204938,
+          12.757594896,
+          12.591001425
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B:slean-fast": {
+        "best": 12.554120752,
+        "runs": [
+          12.730077992,
+          12.554120752,
+          12.761660431
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B:v4.36.0": {
+        "best": 12.511441821,
+        "runs": [
+          12.723179091,
+          12.537572019,
+          12.511441821
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      }
+    },
+    "core/decide": {
+      "A:slean-default": {
+        "best": 14.489905035,
+        "runs": [
+          14.849319431,
+          14.489905035,
+          14.692020053
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "A:v4.36.0": {
+        "best": 18.095487042,
+        "runs": [
+          18.715707081,
+          18.804753499,
+          18.095487042
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "A:v4.37.0-rc2": {
+        "best": 16.571465747,
+        "runs": [
+          17.253873485,
+          16.571465747,
+          16.922212374
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B:slean-fast": {
+        "best": 14.174713933,
+        "runs": [
+          15.302246946,
+          14.294159487,
+          14.174713933
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B:v4.36.0": {
+        "best": 18.124153326,
+        "runs": [
+          19.480094489,
+          18.124153326,
+          18.205658707
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      }
+    },
+    "core/deriving": {
+      "A:slean-default": {
+        "best": 13.235459775,
+        "runs": [
+          13.272720233,
+          13.567285610999999,
+          13.235459775
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "A:v4.36.0": {
+        "best": 14.540510178,
+        "runs": [
+          14.540510178,
+          15.05537081,
+          15.374918388
+        ],
+        "major_faults_of_best": 2,
+        "ok": true
+      },
+      "A:v4.37.0-rc2": {
+        "best": 11.972765299,
+        "runs": [
+          12.414865178,
+          11.972765299,
+          12.34115741
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B:slean-fast": {
+        "best": 12.688515531,
+        "runs": [
+          12.988045919,
+          12.903579513,
+          12.688515531
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B:v4.36.0": {
+        "best": 14.478965894,
+        "runs": [
+          14.478965894,
+          14.542649128,
+          14.853803808
+        ],
+        "major_faults_of_best": 4,
+        "ok": true
+      }
+    },
+    "core/grind": {
+      "A:slean-default": {
+        "best": 9.334116419,
+        "runs": [
+          9.71283656,
+          9.334116419,
+          9.496653173
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "A:v4.36.0": {
+        "best": 10.05917445,
+        "runs": [
+          10.541019486,
+          10.05917445,
+          10.578101947
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "A:v4.37.0-rc2": {
+        "best": 7.039525321,
+        "runs": [
+          7.225134989,
+          7.039525321,
+          7.228009899
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B:slean-fast": {
+        "best": 9.200330978,
+        "runs": [
+          9.270374264,
+          9.200330978,
+          9.973275351
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B:v4.36.0": {
+        "best": 9.844949369,
+        "runs": [
+          9.941724801,
+          9.844949369,
+          10.499293551
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      }
+    },
+    "core/interpreter": {
+      "A:slean-default": {
+        "best": 8.183312784,
+        "runs": [
+          8.328009709,
+          8.183312784,
+          8.262104285
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "A:v4.36.0": {
+        "best": 17.043502908,
+        "runs": [
+          17.201075444,
+          17.18612636,
+          17.043502908
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "A:v4.37.0-rc2": {
+        "best": 16.35078566,
+        "runs": [
+          16.486642223,
+          16.353638995,
+          16.35078566
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B:slean-fast": {
+        "best": 1.417357051,
+        "runs": [
+          1.432534341,
+          1.465431156,
+          1.417357051
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B:v4.36.0": {
+        "best": 16.848974242,
+        "runs": [
+          16.916950261,
+          17.179148558,
+          16.848974242
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      }
+    },
+    "core/lake-parallel": {
+      "A:slean-default": {
+        "best": 8.169124448,
+        "runs": [
+          8.884951874,
+          9.668446524,
+          8.169124448
+        ],
+        "major_faults_of_best": 1,
+        "ok": true
+      },
+      "A:v4.36.0": {
+        "best": 8.572790213,
+        "runs": [
+          9.686124309,
+          8.572790213,
+          8.694160359
+        ],
+        "major_faults_of_best": 2,
+        "ok": true
+      },
+      "A:v4.37.0-rc2": {
+        "best": 7.467314665,
+        "runs": [
+          8.076292391,
+          7.849350067,
+          7.467314665
+        ],
+        "major_faults_of_best": 8,
+        "ok": true
+      },
+      "B:slean-fast": {
+        "best": 9.364366731,
+        "runs": [
+          9.873116991,
+          13.459376055,
+          9.364366731
+        ],
+        "major_faults_of_best": 5,
+        "ok": true
+      },
+      "B:v4.36.0": {
+        "best": 8.753848171,
+        "runs": [
+          8.753848171,
+          9.275088142,
+          8.967614948
+        ],
+        "major_faults_of_best": 14,
+        "ok": true
+      }
+    },
+    "core/omega": {
+      "A:slean-default": {
+        "best": 12.340161688,
+        "runs": [
+          12.815467674,
+          12.340161688,
+          12.579679037
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "A:v4.36.0": {
+        "best": 16.585514804,
+        "runs": [
+          17.040132187,
+          17.066397756,
+          16.585514804
+        ],
+        "major_faults_of_best": 1,
+        "ok": true
+      },
+      "A:v4.37.0-rc2": {
+        "best": 14.190873977,
+        "runs": [
+          15.661729662,
+          14.190873977,
+          14.610628891
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B:slean-fast": {
+        "best": 12.900430445,
+        "runs": [
+          12.943301687,
+          12.989745776,
+          12.900430445
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B:v4.36.0": {
+        "best": 17.0188173,
+        "runs": [
+          17.095836738,
+          17.0188173,
+          17.459938736
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      }
+    },
+    "core/parser-macro": {
+      "A:slean-default": {
+        "best": 19.150074661,
+        "runs": [
+          19.150074661,
+          19.777547766,
+          19.806790034
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "A:v4.36.0": {
+        "best": 19.604279548,
+        "runs": [
+          19.910873087,
+          20.116537125,
+          19.604279548
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "A:v4.37.0-rc2": {
+        "best": 15.104118052,
+        "runs": [
+          15.11768572,
+          15.104118052,
+          15.160283861
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B:slean-fast": {
+        "best": 17.101801528,
+        "runs": [
+          17.101801528,
+          17.612193214,
+          17.14156731
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B:v4.36.0": {
+        "best": 19.274171431,
+        "runs": [
+          19.274171431,
+          19.52355566,
+          19.397121411
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      }
+    },
+    "core/simp": {
+      "A:slean-default": {
+        "best": 14.365744932,
+        "runs": [
+          15.708597601,
+          14.852026927,
+          14.365744932
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "A:v4.36.0": {
+        "best": 16.551261859,
+        "runs": [
+          16.877416176,
+          16.956804565,
+          16.551261859
+        ],
+        "major_faults_of_best": 2,
+        "ok": true
+      },
+      "A:v4.37.0-rc2": {
+        "best": 15.878745808,
+        "runs": [
+          16.860682856,
+          16.27088314,
+          15.878745808
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B:slean-fast": {
+        "best": 14.08715114,
+        "runs": [
+          14.377787298,
+          14.230548712,
+          14.08715114
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B:v4.36.0": {
+        "best": 16.103543541,
+        "runs": [
+          16.275662621,
+          16.103543541,
+          16.614225143
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      }
+    },
+    "core/structural": {
+      "A:slean-default": {
+        "best": 11.98351347,
+        "runs": [
+          12.307176721,
+          12.056223094,
+          11.98351347
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "A:v4.36.0": {
+        "best": 14.061947184,
+        "runs": [
+          14.280738703,
+          14.061947184,
+          14.310910431
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "A:v4.37.0-rc2": {
+        "best": 10.345643125,
+        "runs": [
+          10.345643125,
+          10.959088499,
+          10.656446875
+        ],
+        "major_faults_of_best": 1,
+        "ok": true
+      },
+      "B:slean-fast": {
+        "best": 11.287048351,
+        "runs": [
+          11.440482987,
+          11.287048351,
+          11.471879814
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B:v4.36.0": {
+        "best": 13.72315124,
+        "runs": [
+          14.175263419,
+          13.756333231,
+          13.72315124
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      }
+    },
+    "core/structures": {
+      "A:slean-default": {
+        "best": 12.132022987,
+        "runs": [
+          12.228688688,
+          12.313891296,
+          12.132022987
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "A:v4.36.0": {
+        "best": 12.166596628,
+        "runs": [
+          12.166596628,
+          12.295742272,
+          12.191750348
+        ],
+        "major_faults_of_best": 1,
+        "ok": true
+      },
+      "A:v4.37.0-rc2": {
+        "best": 11.311031433,
+        "runs": [
+          11.311031433,
+          11.461548282,
+          11.483263735
+        ],
+        "major_faults_of_best": 5,
+        "ok": true
+      },
+      "B:slean-fast": {
+        "best": 11.927139642,
+        "runs": [
+          12.327177947,
+          11.927139642,
+          12.286968925
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B:v4.36.0": {
+        "best": 11.941986791,
+        "runs": [
+          12.103135716,
+          11.941986791,
+          12.039348544
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      }
+    },
+    "core/wf-recursion": {
+      "A:slean-default": {
+        "best": 9.318541103,
+        "runs": [
+          9.468402707,
+          9.471536497,
+          9.318541103
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "A:v4.36.0": {
+        "best": 10.926375,
+        "runs": [
+          16.958818804,
+          10.926375,
+          10.971112287
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "A:v4.37.0-rc2": {
+        "best": 9.016133394,
+        "runs": [
+          9.272114016,
+          9.157053832,
+          9.016133394
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B:slean-fast": {
+        "best": 9.059391466,
+        "runs": [
+          9.059391466,
+          9.07512482,
+          9.060616839
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B:v4.36.0": {
+        "best": 10.890986424,
+        "runs": [
+          12.739025869,
+          10.890986424,
+          11.054854248
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      }
+    },
+    "mathlib/aesop": {
+      "A:slean-default": {
+        "best": 17.411305439,
+        "runs": [
+          17.411305439,
+          17.495544922,
+          17.414805386
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "A:v4.36.0": {
+        "best": 19.558901438,
+        "runs": [
+          19.577399642,
+          19.558901438,
+          19.591933885
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B-superseded:slean-fast": {
+        "best": 15.059829077,
+        "runs": [
+          15.059829077,
+          15.47232622,
+          15.485193283
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B-superseded:v4.36.0": {
+        "best": 19.522053667,
+        "runs": [
+          20.116724881,
+          19.522053667,
+          19.828621411
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B2:slean-fast": {
+        "best": 13.851110198,
+        "runs": [
+          14.074047865,
+          13.851110198,
+          14.586975081
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B2:v4.36.0": {
+        "best": 20.207546824,
+        "runs": [
+          20.207546824,
+          20.25070147,
+          20.991572259
+        ],
+        "major_faults_of_best": 1,
+        "ok": true
+      }
+    },
+    "mathlib/startup": {
+      "A:slean-default": {
+        "best": 3.959593547,
+        "runs": [
+          5.526130934,
+          4.02035325,
+          3.959593547
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "A:v4.36.0": {
+        "best": 3.587017323,
+        "runs": [
+          22.441742619,
+          3.653152869,
+          3.587017323
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B2:slean-fast": {
+        "best": 2.282639553,
+        "runs": [
+          2.321787014,
+          2.282639553,
+          2.323942716
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B2:v4.36.0": {
+        "best": 3.598270026,
+        "runs": [
+          3.598270026,
+          3.631528274,
+          3.638410611
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      }
+    },
+    "mathlib/tactics": {
+      "A:slean-default": {
+        "best": 9.047110445,
+        "runs": [
+          9.23604194,
+          9.409955592,
+          9.047110445
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "A:v4.36.0": {
+        "best": 10.624353664000001,
+        "runs": [
+          10.984795158,
+          11.206691718,
+          10.624353664000001
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B-superseded:slean-fast": {
+        "best": 7.817995206,
+        "runs": [
+          7.946618528,
+          7.817995206,
+          7.829808293
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B-superseded:v4.36.0": {
+        "best": 10.676225076,
+        "runs": [
+          10.825049618,
+          10.676225076,
+          10.682664121
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B2:slean-fast": {
+        "best": 6.747937389,
+        "runs": [
+          7.340592128,
+          6.796259549,
+          6.747937389
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B2:v4.36.0": {
+        "best": 11.471376155,
+        "runs": [
+          11.745859623,
+          11.752289627,
+          11.471376155
+        ],
+        "major_faults_of_best": 3,
+        "ok": true
+      }
+    },
+    "mathlib/typeclass-grh": {
+      "A:slean-default": {
+        "best": 50.853440683,
+        "runs": [
+          51.613167724,
+          50.853440683,
+          50.86737052
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "A:v4.36.0": {
+        "best": 55.159786671,
+        "runs": [
+          55.159786671,
+          56.895725242,
+          55.450115366
+        ],
+        "major_faults_of_best": 19,
+        "ok": true
+      },
+      "B-superseded:slean-fast": {
+        "best": 51.325520673,
+        "runs": [
+          51.875464967,
+          51.325520673,
+          51.724801358
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B-superseded:v4.36.0": {
+        "best": 55.744308358,
+        "runs": [
+          56.557914174,
+          56.392615701,
+          55.744308358
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B2:slean-fast": {
+        "best": 48.827122956,
+        "runs": [
+          49.254707233,
+          49.153518381,
+          48.827122956
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      },
+      "B2:v4.36.0": {
+        "best": 56.52373848,
+        "runs": [
+          58.146113642,
+          56.52373848,
+          56.89519099
+        ],
+        "major_faults_of_best": 0,
+        "ok": true
+      }
+    }
+  },
+  "instructions": {
+    "core/bv-decide": {
+      "slean-default": 100588659799,
+      "slean-fast": 102009308753,
+      "v4.36.0": 99324023070,
+      "v4.37.0-rc2": 139393066961
+    },
+    "core/codegen": {
+      "slean-default": 99513129946,
+      "slean-fast": 99242588640,
+      "v4.36.0": 96013585400,
+      "v4.37.0-rc2": 89672746491
+    },
+    "core/compiled": {
+      "slean-default": 129238181006,
+      "slean-fast": 128977039862,
+      "v4.36.0": 129054147977,
+      "v4.37.0-rc2": 128893853220
+    },
+    "core/decide": {
+      "slean-default": 81566653179,
+      "slean-fast": 81302895112,
+      "v4.36.0": 87236962993,
+      "v4.37.0-rc2": 69080879868
+    },
+    "core/deriving": {
+      "slean-default": 88405768999,
+      "slean-fast": 87302645867,
+      "v4.36.0": 90478645797,
+      "v4.37.0-rc2": 70937342134
+    },
+    "core/grind": {
+      "slean-default": 41169099552,
+      "slean-fast": 40924618648,
+      "v4.36.0": 42649917775,
+      "v4.37.0-rc2": 26453470606
+    },
+    "core/interpreter": {
+      "slean-default": 103588892252,
+      "slean-fast": 13076707278,
+      "v4.36.0": 203768515019,
+      "v4.37.0-rc2": 196273369618
+    },
+    "core/lake-parallel": {
+      "slean-default": 963214655545,
+      "slean-fast": 1004934477209,
+      "v4.36.0": 1039319496200,
+      "v4.37.0-rc2": 813496587025
+    },
+    "core/omega": {
+      "slean-default": 83742096733,
+      "slean-fast": 83479573490,
+      "v4.36.0": 97398867549,
+      "v4.37.0-rc2": 74153795361
+    },
+    "core/parser-macro": {
+      "slean-default": 112494798558,
+      "slean-fast": 104379211427,
+      "v4.36.0": 104982743986,
+      "v4.37.0-rc2": 76642382862
+    },
+    "core/simp": {
+      "slean-default": 93673049024,
+      "slean-fast": 94687640729,
+      "v4.36.0": 89733335732,
+      "v4.37.0-rc2": 86738547318
+    },
+    "core/structural": {
+      "slean-default": 98863857822,
+      "slean-fast": 97666033018,
+      "v4.36.0": 101754703988,
+      "v4.37.0-rc2": 69954572834
+    },
+    "core/structures": {
+      "slean-default": 88811019174,
+      "slean-fast": 88540218909,
+      "v4.36.0": 80429341368,
+      "v4.37.0-rc2": 70729645937
+    },
+    "core/wf-recursion": {
+      "slean-default": 63305872242,
+      "slean-fast": 66445336756,
+      "v4.36.0": 71159955945,
+      "v4.37.0-rc2": 52378024982
+    },
+    "mathlib/aesop": {
+      "slean-default": 109312038256,
+      "slean-fast": 87459557581,
+      "v4.36.0": 121671600919
+    },
+    "mathlib/startup": {
+      "slean-default": 11381743647,
+      "slean-fast": 19531297800,
+      "v4.36.0": 8412966400
+    },
+    "mathlib/tactics": {
+      "slean-default": 46946395529,
+      "slean-fast": 35035783303,
+      "v4.36.0": 55232693879
+    },
+    "mathlib/typeclass-grh": {
+      "slean-default": 355969381493,
+      "slean-fast": 362901747114,
+      "v4.36.0": 368172075783
+    }
+  },
+  "engagement_slean_fast": {
+    "B:core/simp": {
+      "timed_runs": 3,
+      "jit_batches": 0,
+      "jit_errors": 0,
+      "aot_loaded": 0,
+      "image_hits": 3,
+      "image_misses": 0,
+      "image_rejects": 0,
+      "image_saves": 0
+    },
+    "B:core/grind": {
+      "timed_runs": 3,
+      "jit_batches": 0,
+      "jit_errors": 0,
+      "aot_loaded": 0,
+      "image_hits": 3,
+      "image_misses": 0,
+      "image_rejects": 0,
+      "image_saves": 0
+    },
+    "B:core/omega": {
+      "timed_runs": 3,
+      "jit_batches": 0,
+      "jit_errors": 0,
+      "aot_loaded": 0,
+      "image_hits": 3,
+      "image_misses": 0,
+      "image_rejects": 0,
+      "image_saves": 0
+    },
+    "B:core/decide": {
+      "timed_runs": 3,
+      "jit_batches": 0,
+      "jit_errors": 0,
+      "aot_loaded": 0,
+      "image_hits": 3,
+      "image_misses": 0,
+      "image_rejects": 0,
+      "image_saves": 0
+    },
+    "B:core/bv-decide": {
+      "timed_runs": 3,
+      "jit_batches": 0,
+      "jit_errors": 0,
+      "aot_loaded": 0,
+      "image_hits": 3,
+      "image_misses": 0,
+      "image_rejects": 0,
+      "image_saves": 0
+    },
+    "B:core/interpreter": {
+      "timed_runs": 3,
+      "jit_batches": 54,
+      "jit_errors": 0,
+      "aot_loaded": 0,
+      "image_hits": 3,
+      "image_misses": 0,
+      "image_rejects": 0,
+      "image_saves": 0
+    },
+    "B:core/compiled": {
+      "timed_runs": 3,
+      "jit_batches": 0,
+      "jit_errors": 0,
+      "aot_loaded": 0,
+      "image_hits": 1,
+      "image_misses": 0,
+      "image_rejects": 0,
+      "image_saves": 0
+    },
+    "B:core/codegen": {
+      "timed_runs": 3,
+      "jit_batches": 0,
+      "jit_errors": 0,
+      "aot_loaded": 0,
+      "image_hits": 3,
+      "image_misses": 0,
+      "image_rejects": 0,
+      "image_saves": 0
+    },
+    "B:core/wf-recursion": {
+      "timed_runs": 3,
+      "jit_batches": 18,
+      "jit_errors": 0,
+      "aot_loaded": 0,
+      "image_hits": 3,
+      "image_misses": 0,
+      "image_rejects": 0,
+      "image_saves": 0
+    },
+    "B:core/structural": {
+      "timed_runs": 3,
+      "jit_batches": 3,
+      "jit_errors": 0,
+      "aot_loaded": 0,
+      "image_hits": 3,
+      "image_misses": 0,
+      "image_rejects": 0,
+      "image_saves": 0
+    },
+    "B:core/deriving": {
+      "timed_runs": 3,
+      "jit_batches": 21,
+      "jit_errors": 0,
+      "aot_loaded": 0,
+      "image_hits": 3,
+      "image_misses": 0,
+      "image_rejects": 0,
+      "image_saves": 0
+    },
+    "B:core/parser-macro": {
+      "timed_runs": 3,
+      "jit_batches": 603,
+      "jit_errors": 0,
+      "aot_loaded": 0,
+      "image_hits": 3,
+      "image_misses": 0,
+      "image_rejects": 0,
+      "image_saves": 0
+    },
+    "B:core/structures": {
+      "timed_runs": 3,
+      "jit_batches": 0,
+      "jit_errors": 0,
+      "aot_loaded": 0,
+      "image_hits": 3,
+      "image_misses": 0,
+      "image_rejects": 0,
+      "image_saves": 0
+    },
+    "B:core/lake-parallel": {
+      "timed_runs": 3,
+      "jit_batches": 0,
+      "jit_errors": 0,
+      "aot_loaded": 0,
+      "image_hits": 6,
+      "image_misses": 120,
+      "image_rejects": 0,
+      "image_saves": 120
+    },
+    "B-superseded:mathlib/typeclass-grh": {
+      "timed_runs": 3,
+      "jit_batches": 0,
+      "aot_loaded": 3,
+      "image_hits": 0,
+      "image_misses": 3,
+      "image_rejects": 0
+    },
+    "B-superseded:mathlib/aesop": {
+      "timed_runs": 3,
+      "jit_batches": 0,
+      "aot_loaded": 3,
+      "image_hits": 0,
+      "image_misses": 3,
+      "image_rejects": 0
+    },
+    "B-superseded:mathlib/tactics": {
+      "timed_runs": 3,
+      "jit_batches": 0,
+      "aot_loaded": 3,
+      "image_hits": 0,
+      "image_misses": 3,
+      "image_rejects": 0
+    },
+    "B2:mathlib/startup": {
+      "timed_runs": 3,
+      "jit_batches": 0,
+      "aot_loaded": 3,
+      "image_hits": 3,
+      "image_misses": 0,
+      "image_rejects": 0
+    },
+    "B2:mathlib/typeclass-grh": {
+      "timed_runs": 3,
+      "jit_batches": 0,
+      "aot_loaded": 3,
+      "image_hits": 3,
+      "image_misses": 0,
+      "image_rejects": 0
+    },
+    "B2:mathlib/aesop": {
+      "timed_runs": 3,
+      "jit_batches": 0,
+      "aot_loaded": 3,
+      "image_hits": 3,
+      "image_misses": 0,
+      "image_rejects": 0
+    },
+    "B2:mathlib/tactics": {
+      "timed_runs": 3,
+      "jit_batches": 0,
+      "aot_loaded": 3,
+      "image_hits": 3,
+      "image_misses": 0,
+      "image_rejects": 0
+    }
+  },
+  "totals_wall_s": {
+    "A:v4.36.0": {
+      "versions_13": 190.069973019,
+      "core_14": 202.846357506,
+      "mathlib_4": 88.930059096,
+      "all_18": 291.77641660200004
+    },
+    "A:v4.37.0-rc2": {
+      "versions_13": 171.48655384,
+      "core_14": 184.07755526500003
+    },
+    "A:slean-default": {
+      "versions_13": 163.70433387699998,
+      "core_14": 176.27646916199998,
+      "mathlib_4": 81.271450114,
+      "all_18": 257.54791927599996
+    },
+    "B+B2:v4.36.0": {
+      "versions_13": 188.205753999,
+      "core_14": 200.71719582000003,
+      "mathlib_4": 91.800931485,
+      "all_18": 292.518127305
+    },
+    "B+B2:slean-fast": {
+      "versions_13": 153.52003925,
+      "core_14": 166.074160002,
+      "mathlib_4": 71.708810096,
+      "all_18": 237.78297009799996
+    }
+  },
+  "totals_instructions": {
+    "slean-default": {
+      "versions_13": 2018937552825,
+      "core_14": 2148175733831,
+      "mathlib_4": 523609558925,
+      "all_18": 2671785292756
+    },
+    "slean-fast": {
+      "versions_13": 1963991255836,
+      "core_14": 2092968295698,
+      "mathlib_4": 504928385798,
+      "all_18": 2597896681496
+    },
+    "v4.36.0": {
+      "versions_13": 2204250094822,
+      "core_14": 2333304242799,
+      "mathlib_4": 553489336981,
+      "all_18": 2886793579780
+    },
+    "v4.37.0-rc2": {
+      "versions_13": 1835904431997,
+      "core_14": 1964798285217
+    }
+  }
+}

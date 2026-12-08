@@ -1,0 +1,60 @@
+{
+  "suite": "lean-bench",
+  "format": 1,
+  "toolchain": {
+    "spec": "~/slean-work/tc/slean-a92-fast",
+    "dir": "~/slean-work/tc/slean-a92-fast",
+    "version": "Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)",
+    "githash": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"
+  },
+  "machine": {
+    "id": "epyc-genoa-40c",
+    "cpu": "AMD EPYC-Genoa Processor",
+    "logical_cpus": 40,
+    "physical_cores": 40,
+    "memory_gib": 98.1,
+    "os": "CentOS Stream 9",
+    "kernel": "6.16.1"
+  },
+  "started_utc": "2026-12-08T17:44:41Z",
+  "runs": 3,
+  "mathlib_dir": "mathlib-v4.36.0",
+  "elapsed_s": 76.441298596,
+  "total_wall_s": 3.82067189,
+  "benchmarks": [
+    {
+      "name": "mathlib/startup",
+      "category": "build",
+      "kind": "mathlib",
+      "ok": true,
+      "wall_s": 3.82067189,
+      "user_s": 1.862773,
+      "sys_s": 1.93966,
+      "max_rss_mib": 6900.3,
+      "samples": [
+        {
+          "wall_s": 4.245867668,
+          "user_s": 1.898649,
+          "sys_s": 2.051163,
+          "max_rss_mib": 6902.0,
+          "major_faults": 1
+        },
+        {
+          "wall_s": 3.82067189,
+          "user_s": 1.862773,
+          "sys_s": 1.93966,
+          "max_rss_mib": 6900.3,
+          "major_faults": 0
+        },
+        {
+          "wall_s": 3.881801465,
+          "user_s": 1.86111,
+          "sys_s": 2.002067,
+          "max_rss_mib": 6900.1,
+          "major_faults": 0
+        }
+      ],
+      "machine": "epyc-genoa-40c"
+    }
+  ]
+}

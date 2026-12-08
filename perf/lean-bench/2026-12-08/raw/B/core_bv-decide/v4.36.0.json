@@ -1,0 +1,59 @@
+{
+  "suite": "lean-bench",
+  "format": 1,
+  "toolchain": {
+    "spec": "v4.36.0",
+    "dir": "~/.elan/toolchains/leanprover--lean4---v4.36.0",
+    "version": "Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)",
+    "githash": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"
+  },
+  "machine": {
+    "id": "epyc-genoa-40c",
+    "cpu": "AMD EPYC-Genoa Processor",
+    "logical_cpus": 40,
+    "physical_cores": 40,
+    "memory_gib": 98.1,
+    "os": "CentOS Stream 9",
+    "kernel": "6.16.1"
+  },
+  "started_utc": "2026-12-08T17:31:35Z",
+  "runs": 3,
+  "elapsed_s": 89.787621516,
+  "total_wall_s": 14.997813635,
+  "benchmarks": [
+    {
+      "name": "core/bv-decide",
+      "category": "tactics",
+      "kind": "lean",
+      "ok": true,
+      "wall_s": 14.997813635,
+      "user_s": 14.302928,
+      "sys_s": 0.373913,
+      "max_rss_mib": 912.9,
+      "samples": [
+        {
+          "wall_s": 15.465137678,
+          "user_s": 14.496528,
+          "sys_s": 0.370224,
+          "max_rss_mib": 912.3,
+          "major_faults": 109
+        },
+        {
+          "wall_s": 15.203938229,
+          "user_s": 14.461002,
+          "sys_s": 0.378005,
+          "max_rss_mib": 913.2,
+          "major_faults": 0
+        },
+        {
+          "wall_s": 14.997813635,
+          "user_s": 14.302928,
+          "sys_s": 0.373913,
+          "max_rss_mib": 912.9,
+          "major_faults": 0
+        }
+      ],
+      "machine": "epyc-genoa-40c"
+    }
+  ]
+}
