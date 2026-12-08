@@ -805,22 +805,25 @@ pub fn check(
             questions: s.questions.len(),
         });
     }
-    // Citations in code.
+    // Citations in code: `spec NNN FR<n>` (a bare `spec NNN` is a mention, e.g. of a spec still
+    // to be written, and is only counted).
     for (file, n, fr) in citations {
+        let Some(f) = fr else {
+            continue;
+        };
         match by_number.get(n) {
-            None => errors.push(format!("{file}: cites spec {n:03}, which doesn't exist")),
-            Some(s) => {
-                if let Some(f) = fr {
-                    match s.reqs.iter().find(|r| r.n == *f) {
-                        None => errors.push(format!(
-                            "{file}: cites spec {n:03} FR{f}, which doesn't exist"
-                        )),
-                        Some(r) if r.retired => errors
-                            .push(format!("{file}: cites spec {n:03} FR{f}, which is retired")),
-                        _ => {}
-                    }
+            None => errors.push(format!(
+                "{file}: cites spec {n:03} FR{f}, but spec {n:03} doesn't exist"
+            )),
+            Some(s) => match s.reqs.iter().find(|r| r.n == *f) {
+                None => errors.push(format!(
+                    "{file}: cites spec {n:03} FR{f}, which doesn't exist"
+                )),
+                Some(r) if r.retired => {
+                    errors.push(format!("{file}: cites spec {n:03} FR{f}, which is retired"))
                 }
-            }
+                _ => {}
+            },
         }
     }
     out
@@ -1096,9 +1099,12 @@ y
         let cites = vec![
             ("a.rs".to_string(), 4, Some(2)),
             ("b.rs".to_string(), 4, Some(9)),
-            ("c.rs".to_string(), 7, None),
+            ("c.rs".to_string(), 7, Some(1)),
+            ("d.rs".to_string(), 8, None),
         ];
         check(&[s, base()], None, &resolver(), &cites, &mut e);
+        // A bare mention of a spec still to be written is not a citation.
+        assert!(!e.iter().any(|x| x.contains("d.rs")), "{e:?}");
         assert!(
             e.iter()
                 .any(|x| x.contains("a.rs") && x.contains("retired")),
