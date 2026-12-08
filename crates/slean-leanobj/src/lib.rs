@@ -25,6 +25,7 @@ pub mod crosscheck_m;
 pub mod expr;
 pub mod expr_eq;
 pub mod expr_lt;
+pub mod fingerprint;
 pub mod for_each;
 pub mod fx;
 pub mod inductive;
