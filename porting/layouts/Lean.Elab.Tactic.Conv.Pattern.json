@@ -1,0 +1,3 @@
+{"module": "Lean.Elab.Tactic.Conv.Pattern", "types": [
+{"ctors":[{"built_by":{"Lean.Elab.Tactic.Conv.Pattern":3},"ctor":"Lean.Elab.Tactic.Conv.PatternMatchState.all","field_reads":{"subgoals":{"Lean.Elab.Tactic.Conv.Pattern":3}},"fields":["subgoals"],"matched_by":{"Lean.Elab.Tactic.Conv.Pattern":6}},{"built_by":{"Lean.Elab.Tactic.Conv.Pattern":5},"ctor":"Lean.Elab.Tactic.Conv.PatternMatchState.occs","field_reads":{"idx":{"Lean.Elab.Tactic.Conv.Pattern":5},"remaining":{"Lean.Elab.Tactic.Conv.Pattern":6},"subgoals":{"Lean.Elab.Tactic.Conv.Pattern":4}},"fields":["subgoals","idx","remaining"],"matched_by":{"Lean.Elab.Tactic.Conv.Pattern":6}}],"type":"Lean.Elab.Tactic.Conv.PatternMatchState"}
+]}

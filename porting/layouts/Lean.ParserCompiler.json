@@ -1,0 +1,3 @@
+{"module": "Lean.ParserCompiler", "types": [
+{"ctors":[{"built_by":{"Lean.PrettyPrinter":4},"ctor":"Lean.ParserCompiler.Context.mk","field_reads":{"categoryAttr":{"Lean.ParserCompiler":2},"combinatorAttr":{"Lean.ParserCompiler":1},"varName":{"Lean.ParserCompiler":1}},"fields":["varName","categoryAttr","combinatorAttr"],"matched_by":{"Lean.ParserCompiler":2}}],"type":"Lean.ParserCompiler.Context"}
+]}

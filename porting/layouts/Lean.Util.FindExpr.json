@@ -1,0 +1,3 @@
+{"module": "Lean.Util.FindExpr", "types": [
+{"ctors":[{"built_by":{"Lean.Elab.MutualDef":2,"Lean.Elab.PreDefinition.Eqns":2,"Lean.Util.FVarSubset":1},"ctor":"Lean.Expr.FindStep.done","field_reads":{},"fields":[],"matched_by":{}},{"built_by":{"Lean.Elab.MutualDef":1,"Lean.Elab.PreDefinition.Eqns":4,"Lean.Util.FVarSubset":1},"ctor":"Lean.Expr.FindStep.found","field_reads":{},"fields":[],"matched_by":{}},{"built_by":{"Lean.Elab.MutualDef":1,"Lean.Elab.PreDefinition.Eqns":6,"Lean.Util.FVarSubset":2},"ctor":"Lean.Expr.FindStep.visit","field_reads":{},"fields":[],"matched_by":{}}],"type":"Lean.Expr.FindStep"}
+]}

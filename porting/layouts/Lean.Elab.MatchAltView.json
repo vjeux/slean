@@ -1,0 +1,3 @@
+{"module": "Lean.Elab.MatchAltView", "types": [
+{"ctors":[{"built_by":{"Lean.Elab.Match":4,"Lean.Elab.MatchAltView":2,"Lean.Elab.PatternVar":1},"ctor":"Lean.Elab.Term.MatchAltView.mk","field_reads":{"lhs":{"Lean.Elab.Binders":4,"Lean.Elab.BuiltinDo.Match":1,"Lean.Elab.Match":4,"Lean.Elab.PatternVar":1},"patterns":{"Lean.Elab.Binders":5,"Lean.Elab.BuiltinDo.Match":1,"Lean.Elab.Match":4,"Lean.Elab.PatternVar":1},"ref":{"Lean.Elab.BuiltinDo.Match":1,"Lean.Elab.Match":4,"Lean.Elab.PatternVar":1},"rhs":{"Lean.Elab.BuiltinDo.Match":2,"Lean.Elab.Match":4,"Lean.Elab.PatternVar":1}},"fields":["ref","patterns","lhs","rhs"],"matched_by":{"Lean.Elab.Binders":6,"Lean.Elab.BuiltinDo.Match":3,"Lean.Elab.Match":6,"Lean.Elab.PatternVar":1}}],"type":"Lean.Elab.Term.MatchAltView"}
+]}

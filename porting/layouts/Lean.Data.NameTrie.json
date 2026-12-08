@@ -1,0 +1,3 @@
+{"module": "Lean.Data.NameTrie", "types": [
+{"ctors":[{"built_by":{"Lean.Compiler.NameDemangling":4,"Lean.Data.NameTrie":1},"ctor":"Lean.NamePart.num","field_reads":{"n":{"Lean.Compiler.NameDemangling":1,"Lean.Data.NameTrie":8}},"fields":["n"],"matched_by":{"Lean.Compiler.NameDemangling":2,"Lean.Data.NameTrie":8}},{"built_by":{"Lean.Compiler.NameDemangling":9,"Lean.Data.NameTrie":3},"ctor":"Lean.NamePart.str","field_reads":{"s":{"Lean.Compiler.NameDemangling":5,"Lean.Data.NameTrie":8}},"fields":["s"],"matched_by":{"Lean.Compiler.NameDemangling":5,"Lean.Data.NameTrie":10}}],"type":"Lean.NamePart"}
+]}

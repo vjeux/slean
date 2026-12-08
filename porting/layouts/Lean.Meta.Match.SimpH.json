@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Match.SimpH", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Match.SimpH":7},"ctor":"_private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.State.mk","field_reads":{"eqs":{"Lean.Meta.Match.SimpH":7},"eqsNew":{"Lean.Meta.Match.SimpH":7},"mvarId":{"Lean.Meta.Match.SimpH":5},"xs":{"Lean.Meta.Match.SimpH":9}},"fields":["mvarId","xs","eqs","eqsNew"],"matched_by":{"Lean.Meta.Match.SimpH":11}}],"type":"_private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.State"}
+]}

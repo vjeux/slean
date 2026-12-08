@@ -1,0 +1,3 @@
+{"module": "Lean.Elab.BuiltinDo.For", "types": [
+{"ctors":[{"built_by":{"Lean.Elab.BuiltinDo.For":1},"ctor":"Lean.Elab.Do.ForInApp.mk","field_reads":{"body":{"Lean.Elab.BuiltinDo.For":1},"erasedMutVars":{"Lean.Elab.BuiltinDo.For":1},"init":{"Lean.Elab.BuiltinDo.For":1},"statePat":{"Lean.Elab.BuiltinDo.For":2},"xs":{"Lean.Elab.BuiltinDo.For":2},"σ":{"Lean.Elab.BuiltinDo.For":1}},"fields":["xs","init","body","σ","statePat","erasedMutVars"],"matched_by":{"Lean.Elab.BuiltinDo.For":5}}],"type":"Lean.Elab.Do.ForInApp"}
+]}

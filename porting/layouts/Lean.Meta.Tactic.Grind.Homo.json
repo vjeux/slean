@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Tactic.Grind.Homo", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Tactic.Grind.Homo":3},"ctor":"Lean.Meta.Grind.HomoPredTheorem.mk","field_reads":{"arity":{"Lean.Meta.Tactic.Grind.Homo":3},"declName":{"Lean.Meta.Tactic.Grind.Homo":3}},"fields":["declName","arity"],"matched_by":{"Lean.Meta.Tactic.Grind.Homo":3}}],"type":"Lean.Meta.Grind.HomoPredTheorem"}
+]}

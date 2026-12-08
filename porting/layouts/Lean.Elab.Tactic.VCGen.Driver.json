@@ -1,0 +1,4 @@
+{"module": "Lean.Elab.Tactic.VCGen.Driver", "types": [
+{"ctors":[{"built_by":{"Lean.Elab.Tactic.VCGen.Driver":1},"ctor":"Lean.Elab.Tactic.VCGen.Result.mk","field_reads":{"inlineHandledInvariants":{"Lean.Elab.Tactic.VCGen.Frontend":1},"invariants":{"Lean.Elab.Tactic.VCGen.Frontend":2},"unmatchedFrames":{"Lean.Elab.Tactic.VCGen.Frontend":1},"vcs":{"Lean.Elab.Tactic.VCGen.Frontend":1}},"fields":["invariants","vcs","inlineHandledInvariants","unmatchedFrames"],"matched_by":{"Lean.Elab.Tactic.VCGen.Frontend":2}}],"type":"Lean.Elab.Tactic.VCGen.Result"},
+{"ctors":[{"built_by":{"Lean.Elab.Tactic.VCGen.Driver":2},"ctor":"_private.Lean.Elab.Tactic.VCGen.Driver.0.Lean.Elab.Tactic.VCGen.WorkItem.mk","field_reads":{"goal":{"Lean.Elab.Tactic.VCGen.Driver":1},"scope":{"Lean.Elab.Tactic.VCGen.Driver":1}},"fields":["goal","scope"],"matched_by":{"Lean.Elab.Tactic.VCGen.Driver":1}}],"type":"_private.Lean.Elab.Tactic.VCGen.Driver.0.Lean.Elab.Tactic.VCGen.WorkItem"}
+]}

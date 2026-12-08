@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Tactic.Grind.AC.Proof", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Tactic.Grind.AC.Proof":11},"ctor":"Lean.Meta.Grind.AC.ProofM.State.mk","field_reads":{"cache":{"Lean.Meta.Tactic.Grind.AC.Proof":11},"exprDecls":{"Lean.Meta.Tactic.Grind.AC.Proof":10},"seqDecls":{"Lean.Meta.Tactic.Grind.AC.Proof":10},"varDecls":{"Lean.Meta.Tactic.Grind.AC.Proof":9}},"fields":["cache","varDecls","exprDecls","seqDecls"],"matched_by":{"Lean.Meta.Tactic.Grind.AC.Proof":19}}],"type":"Lean.Meta.Grind.AC.ProofM.State"}
+]}

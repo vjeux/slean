@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Sym.DSimp.Rewrite", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Sym.DSimp.Rewrite":4,"Lean.Meta.Tactic.Grind.NormSym":2},"ctor":"Lean.Meta.Sym.DSimp.Decls.mk","field_reads":{"thms":{"Lean.Meta.Sym.DSimp.Rewrite":3},"toUnfold":{"Lean.Meta.Sym.DSimp.Rewrite":3}},"fields":["thms","toUnfold"],"matched_by":{"Lean.Meta.Sym.DSimp.Rewrite":3}}],"type":"Lean.Meta.Sym.DSimp.Decls"}
+]}

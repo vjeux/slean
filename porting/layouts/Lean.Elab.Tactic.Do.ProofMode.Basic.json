@@ -1,0 +1,3 @@
+{"module": "Lean.Elab.Tactic.Do.ProofMode.Basic", "types": [
+{"ctors":[{"built_by":{"Lean.Elab.Tactic.Do.ProofMode.Basic":2},"ctor":"Lean.Elab.Tactic.Do.ProofMode.MStartResult.mk","field_reads":{"goal":{"Lean.Elab.Tactic.Do.ProofMode.Basic":1,"Lean.Elab.Tactic.Do.VCGen":1},"proof?":{"Lean.Elab.Tactic.Do.ProofMode.Basic":1,"Lean.Elab.Tactic.Do.VCGen":1}},"fields":["goal","proof?"],"matched_by":{"Lean.Elab.Tactic.Do.ProofMode.Basic":1,"Lean.Elab.Tactic.Do.VCGen":1}}],"type":"Lean.Elab.Tactic.Do.ProofMode.MStartResult"}
+]}

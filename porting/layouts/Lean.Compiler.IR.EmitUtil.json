@@ -1,0 +1,3 @@
+{"module": "Lean.Compiler.IR.EmitUtil", "types": [
+{"ctors":[{"built_by":{"Lean.Compiler.IR.EmitUtil":7},"ctor":"Lean.IR.CollectUsedDecls.State.mk","field_reads":{"order":{"Lean.Compiler.IR.EmitUtil":6},"set":{"Lean.Compiler.IR.EmitUtil":5}},"fields":["set","order"],"matched_by":{"Lean.Compiler.IR.EmitUtil":6}}],"type":"Lean.IR.CollectUsedDecls.State"}
+]}

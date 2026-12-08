@@ -1,0 +1,3 @@
+{"module": "Lake.Util.Date", "types": [
+{"ctors":[{"built_by":{"Lake.Config.Cache":2,"Lake.Util.Date":3},"ctor":"Lake.Date.mk","field_reads":{"day":{"ImportGraph.Util.Modules":1,"Lake.Util.Date":6},"month":{"ImportGraph.Util.Modules":1,"Lake.Util.Date":6},"year":{"ImportGraph.Util.Modules":1,"Lake.Util.Date":6}},"fields":["year","month","day"],"matched_by":{"ImportGraph.Util.Modules":1,"Lake.Util.Date":6}}],"type":"Lake.Date"}
+]}
