@@ -55,6 +55,49 @@ impl MetaM<'_> {
     }
 }
 
+/// The result of a `TermElabM` computation.
+pub type TermResult<T> = Result<T, Exception>;
+/// The result of a `TacticM` computation.
+pub type TacticResult<T> = Result<T, Exception>;
+
+/// `TermElabM`'s context and state cell, over `MetaM`'s
+/// (`TermElabM := ReaderT Term.Context (StateRefT Term.State MetaM)`).
+#[derive(Clone, Copy)]
+pub struct TermM<'a> {
+    pub ctx: &'a crate::lean::elab::term::term_elab_m::Context,
+    pub st: &'a StateRef<crate::lean::elab::term::term_elab_m::TermState>,
+    pub meta: MetaM<'a>,
+}
+
+impl TermM<'_> {
+    /// The arguments a compiled `TermElabM` function takes after its own, borrowed:
+    /// `Term.Context`, the `Term.State` cell, then `MetaM`'s.
+    pub fn abi_args(&self) -> [*mut lean_object; 6] {
+        let [a, b, c, d] = self.meta.abi_args();
+        [self.ctx.as_raw(), self.st.as_raw(), a, b, c, d]
+    }
+}
+
+/// `TacticM`'s context and state cell, over `TermElabM`'s
+/// (`TacticM := ReaderT Tactic.Context (StateRefT Tactic.State TermElabM)`). The cell holds the
+/// goal list itself: `Tactic.State` is a structure with one field.
+#[derive(Clone, Copy)]
+pub struct TacticM<'a> {
+    pub ctx: &'a crate::lean::elab::tactic::basic::Context,
+    pub st: &'a StateRef<crate::lean::elab::term::term_elab_m::TacticState>,
+    pub term: TermM<'a>,
+}
+
+impl TacticM<'_> {
+    /// The arguments a compiled `TacticM` function takes after its own, borrowed:
+    /// `Tactic.Context`, the `Tactic.State` cell, then `TermElabM`'s. A `Tactic` closure takes
+    /// the syntax, these eight and the world.
+    pub fn abi_args(&self) -> [*mut lean_object; 8] {
+        let [a, b, c, d, e, f] = self.term.abi_args();
+        [self.ctx.as_raw(), self.st.as_raw(), a, b, c, d, e, f]
+    }
+}
+
 /// The result of a compiled `EIO ε` function: `Ok(value)` or `Err(error)`.
 ///
 /// # Safety
