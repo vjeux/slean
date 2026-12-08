@@ -65,6 +65,91 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         eprintln!("abi-gen: {functions} functions, {skipped} skipped");
         return Ok(());
     }
+    if args.iter().any(|a| a == "--red-args") {
+        let search = vec![sysroot.join("lib").join("lean")];
+        let tdb = TypeDb::load(&search[0])?;
+        let i = args.iter().position(|a| a == "--red-args").unwrap_or(0);
+        let mut st = slean_term::Local::new(tdb.db.terms());
+        for m in &args[i + 1..] {
+            let ir = lean_abi_gen::calls::module_ir(&search, m)?;
+            let reds = lean_abi_gen::calls::skeleton::red_args(&ir.decls);
+            let total = ir
+                .decls
+                .iter()
+                .filter(|d| d.name().to_string().ends_with("._redArg"))
+                .count();
+            println!("{m}: {} of {total} _redArg forms read", reds.len());
+            if args.iter().any(|a| a == "--unread") {
+                for d in &ir.decls {
+                    let n = d.name().to_string();
+                    let Some(full) = n.strip_suffix("._redArg") else {
+                        continue;
+                    };
+                    if reds.iter().any(|r| r.name == *d.name()) {
+                        continue;
+                    }
+                    match ir.decls.iter().find(|f| f.name().to_string() == full) {
+                        Some(slean_ir::types::Decl::Fdecl { params, body, .. }) => {
+                            let mut s = String::new();
+                            slean_ir::format::write_body(&mut s, body, 4);
+                            println!("  unread {n}: full form ({} params):", params.len());
+                            for line in s.lines().take(12) {
+                                println!("{line}");
+                            }
+                        }
+                        Some(_) => println!("  unread {n}: full form is an extern"),
+                        None => println!("  unread {n}: no full form in the module's IR"),
+                    }
+                }
+            }
+            for r in &reds {
+                let full = ir.decls.iter().find(|d| d.name() == &r.full);
+                let names: Vec<String> = match (full, tdb.record(&r.full.to_string())) {
+                    (Some(d), Some(rec)) => {
+                        let ty = ExprId(tdb.db.consts()[rec as usize].ty);
+                        lean_abi_gen::calls::sig::signature(&tdb, &mut st, ty, d.params().len())
+                            .map(|s| {
+                                let own = s.params.iter().filter(|p| !p.from_monad).count();
+                                s.params
+                                    .iter()
+                                    .enumerate()
+                                    .map(|(i, p)| {
+                                        let n = tdb.name(p.name);
+                                        let n = n.split("._@").next().unwrap_or(&n).to_string();
+                                        if p.from_monad {
+                                            format!("[slot {}]", i - own)
+                                        } else {
+                                            n
+                                        }
+                                    })
+                                    .collect()
+                            })
+                            .unwrap_or_default()
+                    }
+                    _ => Vec::new(),
+                };
+                let kept: Vec<String> = r
+                    .kept
+                    .iter()
+                    .map(|k| match k {
+                        Some((k, b)) => {
+                            let n = names.get(*k).cloned().unwrap_or_else(|| format!("#{k}"));
+                            format!("{}{n}", if *b { "@&" } else { "" })
+                        }
+                        None => "◾".to_string(),
+                    })
+                    .collect();
+                println!(
+                    "  {} keeps {} of {}: {}",
+                    r.full,
+                    r.kept.len(),
+                    full.map_or(0, |d| d.params().len()),
+                    kept.join(", ")
+                );
+            }
+        }
+        return Ok(());
+    }
     if args.iter().any(|a| a == "--sig") {
         let search = vec![sysroot.join("lib").join("lean")];
         let tdb = TypeDb::load(&search[0])?;

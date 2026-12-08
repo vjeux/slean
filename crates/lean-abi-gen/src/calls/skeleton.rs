@@ -33,7 +33,97 @@ const HANDLES: &[(&str, &str, &[&str])] = &[
         "crate::monad::MetaM<'_>",
         &["ctx", "st", "core.ctx", "core.st"],
     ),
+    (
+        "Lean.Elab.Term.TermElabM",
+        "crate::monad::TermM<'_>",
+        &[
+            "ctx",
+            "st",
+            "meta.ctx",
+            "meta.st",
+            "meta.core.ctx",
+            "meta.core.st",
+        ],
+    ),
+    (
+        "Lean.Elab.Tactic.TacticM",
+        "crate::monad::TacticM<'_>",
+        &[
+            "ctx",
+            "st",
+            "term.ctx",
+            "term.st",
+            "term.meta.ctx",
+            "term.meta.st",
+            "term.meta.core.ctx",
+            "term.meta.core.st",
+        ],
+    ),
 ];
+
+/// A `_redArg` declaration: the reduced form of `full` that compiled callers use, taking only the
+/// parameters its body needs.
+#[derive(Clone, Debug)]
+pub struct RedArg {
+    pub name: Name,
+    pub full: Name,
+    /// For each parameter of the reduced form, in order: the index of the full form's parameter
+    /// it is and whether the reduced form borrows it, or `None` for an erased argument (`◾`, such
+    /// as the world token).
+    pub kept: Vec<Option<(usize, bool)>>,
+}
+
+/// The `_redArg` declarations among `decls` with the parameters they keep, read off the full
+/// form's body, which forwards to the reduced form with a subset of its own parameters. A
+/// `_redArg` whose full form does not forward that way is left out.
+pub fn red_args(decls: &[Decl]) -> Vec<RedArg> {
+    use slean_ir::types::{Arg, Expr, Instr};
+    let by_name: rustc_hash::FxHashMap<&Name, &Decl> =
+        decls.iter().map(|d| (d.name(), d)).collect();
+    let mut out = Vec::new();
+    for r in decls {
+        let comps = r.name().comps();
+        if !matches!(comps.last(), Some(Comp::Str(s)) if &**s == "_redArg") {
+            continue;
+        }
+        let mut full = Name::anonymous();
+        for c in &comps[..comps.len() - 1] {
+            full = match c {
+                Comp::Str(s) => full.str(s),
+                Comp::Num(k) => full.num(*k),
+            };
+        }
+        let Some(Decl::Fdecl { params, body, .. }) = by_name.get(&full).copied() else {
+            continue;
+        };
+        let call = body.instrs.iter().find_map(|i| match i {
+            Instr::Vdecl(_, _, Expr::Fap(f, ys)) if f == r.name() => Some(ys),
+            _ => None,
+        });
+        let Some(ys) = call else { continue };
+        let kept: Option<Vec<Option<(usize, bool)>>> = ys
+            .iter()
+            .zip(r.params())
+            .map(|(y, rp)| match y {
+                Arg::Var(v) => params
+                    .iter()
+                    .position(|p| p.x == *v)
+                    .map(|i| Some((i, rp.borrow))),
+                _ => Some(None),
+            })
+            .collect();
+        if let Some(kept) = kept
+            && kept.len() == r.params().len()
+        {
+            out.push(RedArg {
+                name: r.name().clone(),
+                full,
+                kept,
+            });
+        }
+    }
+    out
+}
 
 /// The C type of an IR type, `None` for `Void` (never passed) or an unsupported one.
 fn c_type(t: &IrType) -> Option<&'static str> {
@@ -218,10 +308,10 @@ pub fn module_skeleton(tdb: &TypeDb, env: &FileEnv, st: &mut Local, decls: &[Dec
     for (d, rec) in fns {
         let lean = d.name().to_string();
         let mut name = base_name(d.name());
-        if count[&name] > 1 {
-            if let Some(p) = parent_name(d.name()) {
-                name = rust_ident(&format!("{}_{}", p, name.trim_start_matches("r#")));
-            }
+        if count[&name] > 1
+            && let Some(p) = parent_name(d.name())
+        {
+            name = rust_ident(&format!("{}_{}", p, name.trim_start_matches("r#")));
         }
         let private = matches!(d.name().comps().first(), Some(Comp::Str(s)) if &**s == "_private");
         if used.contains(&name) && private {
