@@ -87,6 +87,29 @@ pub(crate) unsafe fn reuse(
     }
 }
 
+/// `reset` after the fields were read with new references: an exclusive `o` is kept for reuse
+/// and its own references to the fields are released; otherwise `o` is released.
+pub(crate) unsafe fn reset_taken(o: *mut lean_object, nfields: u32) -> Option<*mut lean_object> {
+    unsafe {
+        if lean_is_exclusive(o) {
+            for i in (0..nfields).rev() {
+                lean_dec(lean_ctor_get(o, i));
+            }
+            Some(o)
+        } else {
+            lean_dec(o);
+            None
+        }
+    }
+}
+
+/// Frees a cell kept by [`reset`] that is not reused (`lean_del_object`).
+pub(crate) unsafe fn del(cell: Option<*mut lean_object>) {
+    if let Some(c) = cell {
+        unsafe { lean_del_object(c) };
+    }
+}
+
 /// `expand.go`'s fold: moves each cell of `node` (owned) to the head of its bucket in `target`.
 unsafe fn reinsert_all(
     ops: &KeyOps,

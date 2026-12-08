@@ -10,6 +10,7 @@ pub mod ac;
 pub mod arith;
 pub mod cast_like;
 pub mod check_result;
+mod entry;
 mod std_array;
 mod std_hash;
 pub mod synth_instance;
@@ -25,7 +26,10 @@ pub fn entry_points() -> Vec<*const ()> {
     v.extend(synth_instance::entry_points());
     v.extend(var_rename::entry_points());
     v.extend(ac::var_rename::entry_points());
+    v.extend(ac::seq::entry_points());
+    v.extend(ac::to_expr::entry_points());
     v.extend(arith::cutsat::var_rename::entry_points());
     v.extend(arith::linear::var_rename::entry_points());
+    v.extend(arith::linear::to_expr::entry_points());
     v
 }
