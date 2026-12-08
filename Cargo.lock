@@ -800,6 +800,7 @@ dependencies = [
  "slean-export",
  "slean-frontend",
  "slean-kernel",
+ "slean-meta",
  "slean-olean",
  "slean-term",
 ]
@@ -895,6 +896,10 @@ dependencies = [
 [[package]]
 name = "slean-meta"
 version = "0.0.0"
+dependencies = [
+ "slean-leanobj",
+ "slean-rt",
+]
 
 [[package]]
 name = "slean-olean"

@@ -24,14 +24,21 @@ pub const USAGE: &str =
     "  elab-prof run --lean FILE --out DIR [--lean-path P] [--root DIR] [--files-from FILE]
                 [--module-prefix P] [--sample N [--seed S]] [--jobs N] [--freq HZ]
                 [--call-graph fp|dwarf]
-                [--no-perf] [--timeout S] [--lean-arg ARG]... FILE|MODULE...
+                [--no-perf | --instructions] [--timeout S] [--lean-arg ARG]... [--env K=V]...
+                FILE|MODULE...
       Elaborate each file with `lean -Dprofiler=true` (under `perf record -g` unless
-      --no-perf), writing DIR/<name>.out (Lean's output), DIR/<name>.perf.data and
+      --no-perf; --instructions counts retired instructions with `perf stat` instead), writing
+      DIR/<name>.out (Lean's output), DIR/<name>.perf.data and
       DIR/<name>.usage.json. A MODULE (no .lean suffix) is resolved against --root.
       --files-from takes one file or module per line, or a library root such as Mathlib.lean
       (its `import` lines); --module-prefix P keeps the modules starting with P. --sample N
       picks N of them uniformly (deterministic per --seed).
-      --lean-path sets LEAN_PATH (e.g. `lake env printenv LEAN_PATH` in a Mathlib checkout).
+      --lean-path sets LEAN_PATH (e.g. `lake env printenv LEAN_PATH` in a Mathlib checkout);
+      --env sets other variables (SLEAN_CROSSCHECK=1, SLEAN_META=off, ...).
+  elab-prof compare A B [--metric instructions|user|wall] [--top N]
+      For the files of run directories A and B: the ratio B/A of the metric (total, geometric
+      mean, extremes), and whether Lean's messages (the output without profiler lines) are
+      identical.
   elab-prof report DIR... [--top N] [--json FILE] [--callers SYM]... [--bucket B]...
       Aggregate the runs in DIR: Lean's profiler categories; from the perf samples, the time
       per elaborator component (inclusive, and exclusive by innermost component), per runtime
@@ -45,6 +52,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     match args.next().as_deref() {
         Some("run") => run_files(args),
         Some("report") => report(args),
+        Some("compare") => compare(args),
         _ => Err(format!("usage:\n{USAGE}")),
     }
 }
@@ -74,6 +82,8 @@ fn run_files(args: impl Iterator<Item = String>) -> Result<(), String> {
         "sample",
         "seed",
         "module-prefix",
+        "env",
+        "instructions",
     ];
     let args = Args::parse(
         args,
@@ -91,6 +101,7 @@ fn run_files(args: impl Iterator<Item = String>) -> Result<(), String> {
             "sample",
             "seed",
             "module-prefix",
+            "env",
         ],
     )?;
     args.check(&known)?;
@@ -101,7 +112,9 @@ fn run_files(args: impl Iterator<Item = String>) -> Result<(), String> {
     let root = args.value("root").map(PathBuf::from);
     let freq = args.value("freq").unwrap_or("499").to_string();
     let call_graph = args.value("call-graph").unwrap_or("fp").to_string();
-    let perf = !args.has("no-perf");
+    // --instructions counts retired instructions with `perf stat` instead of sampling.
+    let instructions = args.has("instructions");
+    let perf = !args.has("no-perf") && !instructions;
     let timeout: u64 = args
         .value("timeout")
         .unwrap_or("3600")
@@ -213,6 +226,14 @@ fn run_files(args: impl Iterator<Item = String>) -> Result<(), String> {
         if let Some(lp) = args.value("lean-path") {
             spec = spec.env("LEAN_PATH", lp);
         }
+        for (k, v) in &args.flags {
+            if k == "env"
+                && let Some((name, value)) = v.as_deref().and_then(|v| v.split_once('='))
+            {
+                spec = spec.env(name, value);
+            }
+        }
+        spec.perf = instructions;
         let r = process::run(&spec, &log);
         let line = match &r {
             Ok(o) => {
@@ -223,6 +244,7 @@ fn run_files(args: impl Iterator<Item = String>) -> Result<(), String> {
                     "user_s": o.usage.user_s,
                     "sys_s": o.usage.sys_s,
                     "max_rss_kb": o.usage.max_rss_kb,
+                    "instructions": o.usage.instructions,
                 });
                 let _ = std::fs::write(
                     out.join(format!("{name}.usage.json")),
@@ -1152,6 +1174,128 @@ fn pct(x: u64, t: u64) -> f64 {
     } else {
         100.0 * x as f64 / t as f64
     }
+}
+
+/// Lean's output without the profiler's lines (`... took ...` and the cumulative times), which
+/// vary from run to run: what must be identical between two runs of the same file.
+fn messages_of(text: &str) -> String {
+    let mut out = String::new();
+    let mut in_cumulative = false;
+    for line in text.lines() {
+        if line.starts_with("cumulative profiling times:") {
+            in_cumulative = true;
+            continue;
+        }
+        if in_cumulative && line.starts_with('\t') {
+            continue;
+        }
+        in_cumulative = false;
+        if line.contains(" took ") {
+            continue;
+        }
+        out.push_str(line);
+        out.push('\n');
+    }
+    out
+}
+
+/// `elab-prof compare A B`: per file, the ratio B/A of a metric, and whether Lean's messages are
+/// identical.
+fn compare(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let args = Args::parse(args, &["metric", "top"])?;
+    args.check(&["metric", "top"])?;
+    let metric = args.value("metric").unwrap_or("instructions").to_string();
+    let top: usize = args
+        .value("top")
+        .unwrap_or("15")
+        .parse()
+        .map_err(|e| format!("--top: {e}"))?;
+    let [a, b] = args.positional.as_slice() else {
+        return Err(format!("compare needs two run directories\n{USAGE}"));
+    };
+    let load = |dir: &str| -> Result<BTreeMap<String, (serde_json::Value, String)>, String> {
+        let mut files = Vec::new();
+        util::walk(Path::new(dir), &mut files);
+        let mut m = BTreeMap::new();
+        for f in files {
+            let n = f.file_name().unwrap().to_string_lossy().to_string();
+            let Some(stem) = n.strip_suffix(".usage.json") else {
+                continue;
+            };
+            let j: serde_json::Value = serde_json::from_str(
+                &std::fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?,
+            )
+            .map_err(|e| format!("{}: {e}", f.display()))?;
+            let out = std::fs::read_to_string(f.with_file_name(format!("{stem}.out")))
+                .unwrap_or_default();
+            m.insert(stem.to_string(), (j, messages_of(&out)));
+        }
+        Ok(m)
+    };
+    let (ma, mb) = (load(a)?, load(b)?);
+    let mut rows = Vec::new();
+    let (mut sum_a, mut sum_b, mut log_sum) = (0f64, 0f64, 0f64);
+    let mut differ = Vec::new();
+    let mut failed = Vec::new();
+    for (name, (ja, oa)) in &ma {
+        let Some((jb, ob)) = mb.get(name) else {
+            continue;
+        };
+        let ok = |j: &serde_json::Value| j["exit"] == "exit code 0";
+        if !ok(ja) || !ok(jb) {
+            failed.push(name.clone());
+            continue;
+        }
+        if oa != ob {
+            differ.push(name.clone());
+        }
+        let key = match metric.as_str() {
+            "instructions" => "instructions",
+            "user" => "user_s",
+            "wall" => "wall_s",
+            m => return Err(format!("--metric {m}: expected instructions, user or wall")),
+        };
+        let (Some(va), Some(vb)) = (ja[key].as_f64(), jb[key].as_f64()) else {
+            return Err(format!("{name}: no {key} (run with --instructions?)"));
+        };
+        sum_a += va;
+        sum_b += vb;
+        log_sum += (vb / va).ln();
+        rows.push((name.clone(), va, vb));
+    }
+    if rows.is_empty() {
+        return Err("no file succeeded in both runs".into());
+    }
+    rows.sort_by(|x, y| (x.2 / x.1).partial_cmp(&(y.2 / y.1)).unwrap());
+    println!(
+        "{} files in both runs (metric: {metric}; ratio = B / A)",
+        rows.len()
+    );
+    println!(
+        "  total A {sum_a:.4e}  B {sum_b:.4e}  ratio {:.4}  geomean {:.4}",
+        sum_b / sum_a,
+        (log_sum / rows.len() as f64).exp()
+    );
+    println!(
+        "  messages identical: {} of {}",
+        rows.len() - differ.len(),
+        rows.len()
+    );
+    for n in &differ {
+        println!("  MESSAGES DIFFER: {n}");
+    }
+    for n in &failed {
+        println!("  failed in A or B: {n}");
+    }
+    println!("lowest ratios:");
+    for (n, va, vb) in rows.iter().take(top) {
+        println!("  {:.4}  {n}  ({va:.4e} -> {vb:.4e})", vb / va);
+    }
+    println!("highest ratios:");
+    for (n, va, vb) in rows.iter().rev().take(top) {
+        println!("  {:.4}  {n}  ({va:.4e} -> {vb:.4e})", vb / va);
+    }
+    Ok(())
 }
 
 fn report(args: impl Iterator<Item = String>) -> Result<(), String> {

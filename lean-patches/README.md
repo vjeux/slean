@@ -53,6 +53,18 @@ For the olean/db track: `finalizeImport` (`Lean/Environment.lean`) first asks
 incompatibly) runs Lean's own code, unchanged. With `SLEAN_IMPORT_CHECK=1`, both run and any
 difference panics: names in `toList` order, values by pointer, sizes.
 
+## 0050-meta-instantiate-level-params.patch
+
+For the elaborator core (ELABORATOR.md, PORTING.md "function hooks"): `Lean.Expr.instantiateLevelParams`
+(`Lean/Util/InstantiateLevelParams.lean`), once both lists are non-empty, calls the hook
+`instantiateLevelParamsHook` (`@[extern "slean_meta_instantiate_level_params"]`). Its C default, in
+the new `src/library/slean_meta.cpp`, calls `instantiateLevelParamsLean` (exported as
+`slean_meta_lean_instantiate_level_params`): Lean's own body, unchanged. slean defines the hook in
+Rust (`crates/slean-meta/src/level_params.rs`), with the same results, sharing and heartbeats;
+`stage0/src/library/slean_meta.cpp` is the hook's boxed entry point for the stage0 interpreter
+(it calls stage0's own `instantiateLevelParams`). Later slean-meta hooks go into the same two
+files and number from 0050 on.
+
 ## Stacking
 
 Each patch is made on top of the ones before it (`lean-build` applies them in name order and

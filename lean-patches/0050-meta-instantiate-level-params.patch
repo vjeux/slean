@@ -1,0 +1,93 @@
+diff --git a/src/Lean/Util/InstantiateLevelParams.lean b/src/Lean/Util/InstantiateLevelParams.lean
+index 642468d..ba3de3e 100644
+--- a/src/Lean/Util/InstantiateLevelParams.lean
++++ b/src/Lean/Util/InstantiateLevelParams.lean
+@@ -28,13 +28,26 @@ private def getParamSubst : List Name → List Level → Name → Option Level
+   | p::ps, u::us, p' => if p == p' then some u else getParamSubst ps us p'
+   | _,     _,     _  => none
+ 
++/--
++slean-meta hook (slean's `lean-patches/0050`): `instantiateLevelParams` once both lists are
++non-empty. Its C default (`src/library/slean_meta.cpp`) calls `instantiateLevelParamsLean`; slean
++links its own implementation instead. An extern, so the compiler neither inlines nor drops it.
++-/
++@[extern "slean_meta_instantiate_level_params"]
++opaque instantiateLevelParamsHook (e : @& Expr) (paramNames : List Name) (lvls : List Level) : Expr
++
++/-- Lean's `instantiateLevelParams` for non-empty lists (the C default of the slean-meta hook). -/
++@[export slean_meta_lean_instantiate_level_params]
++def instantiateLevelParamsLean (e : Expr) (paramNames : List Name) (lvls : List Level) : Expr :=
++  instantiateLevelParamsCore (getParamSubst paramNames lvls) e
++
+ /--
+ Instantiate universe level parameters names `paramNames` with `lvls` in `e`.
+ If the two lists have different length, the smallest one is used.
+ -/
+ def instantiateLevelParams (e : Expr) (paramNames : List Name) (lvls : List Level) : Expr :=
+   if paramNames.isEmpty || lvls.isEmpty then e else
+-    instantiateLevelParamsCore (getParamSubst paramNames lvls) e
++    instantiateLevelParamsHook e paramNames lvls
+ 
+ /--
+ Instantiate universe level parameters names `paramNames` with `lvls` in `e`.
+diff --git a/src/library/CMakeLists.txt b/src/library/CMakeLists.txt
+index d6b6ab2..640fc28 100644
+--- a/src/library/CMakeLists.txt
++++ b/src/library/CMakeLists.txt
+@@ -16,4 +16,5 @@ add_library(
+   llvm.cpp
+   ir_interpreter.cpp
+   instantiate_mvars.cpp
++  slean_meta.cpp
+ )
+diff --git a/src/library/slean_meta.cpp b/src/library/slean_meta.cpp
+new file mode 100644
+index 0000000..69aaa6e
+--- /dev/null
++++ b/src/library/slean_meta.cpp
+@@ -0,0 +1,14 @@
++/*
++slean-meta hooks (slean's lean-patches/0050 and up): the C defaults of the `@[extern]` hooks that
++slean-meta declares in Lean's sources. Each calls the Lean original, so this build behaves like
++Lean v4.36.0; slean links Rust implementations under the same symbols instead (ELABORATOR.md).
++*/
++#include <lean/lean.h>
++
++// `Lean.Expr.instantiateLevelParamsLean` (exported functions take every argument owned).
++extern "C" lean_object * slean_meta_lean_instantiate_level_params(lean_obj_arg e, lean_obj_arg ps, lean_obj_arg us);
++
++extern "C" LEAN_EXPORT lean_object * slean_meta_instantiate_level_params(b_lean_obj_arg e, lean_obj_arg ps, lean_obj_arg us) {
++    lean_inc(e);
++    return slean_meta_lean_instantiate_level_params(e, ps, us);
++}
+diff --git a/stage0/src/library/CMakeLists.txt b/stage0/src/library/CMakeLists.txt
+index d6b6ab2..640fc28 100644
+--- a/stage0/src/library/CMakeLists.txt
++++ b/stage0/src/library/CMakeLists.txt
+@@ -16,4 +16,5 @@ add_library(
+   llvm.cpp
+   ir_interpreter.cpp
+   instantiate_mvars.cpp
++  slean_meta.cpp
+ )
+diff --git a/stage0/src/library/slean_meta.cpp b/stage0/src/library/slean_meta.cpp
+new file mode 100644
+index 0000000..651b4e2
+--- /dev/null
++++ b/stage0/src/library/slean_meta.cpp
+@@ -0,0 +1,15 @@
++/*
++slean-meta hooks (slean's lean-patches/0050 and up): boxed entry points of the `@[extern]` hooks that
++slean-meta declares in src/Lean, for the stage0 interpreter, which runs stage1 code while building
++stage1, before stage1's native code exists. Each calls stage0's own version of the original
++function.
++*/
++#include <lean/lean.h>
++
++extern "C" lean_object * l_Lean_Expr_instantiateLevelParams(lean_object * e, lean_object * ps, lean_object * us);
++
++extern "C" LEAN_EXPORT lean_object * l_Lean_Expr_instantiateLevelParamsHook___boxed(lean_object * e, lean_object * ps, lean_object * us) {
++    lean_object * r = l_Lean_Expr_instantiateLevelParams(e, ps, us);
++    lean_dec(e);
++    return r;
++}

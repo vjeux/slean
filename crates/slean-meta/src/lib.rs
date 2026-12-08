@@ -1,13 +1,17 @@
-//! Rust implementations of the hot paths of Lean's elaborator (`Lean.Meta`: `whnf`, `isDefEq`,
-//! `inferType`, `instantiateMVars`, type class resolution, discrimination trees, `simp`'s
-//! rewriting) behind Lean's own API.
+//! Lean's elaborator core (`Lean.Meta`) in Rust, behind Lean's own symbols and object layouts:
+//! `whnf`, `isDefEq`, `inferType`, `instantiateMVars`, type class resolution, discrimination
+//! trees, the unifier and the simp engine (ELABORATOR.md).
 //!
-//! Two modes (ELABORATOR.md):
-//! - **exact**, the default: the same results, messages, declarations and heartbeats as Lean
-//!   v4.36.0. A replacement follows the λRC IR of the Lean function it replaces and charges a
-//!   heartbeat wherever that IR allocates a small object.
-//! - **fast**, opt-in: algorithmic improvements, measured by the oracle.
+//! Each replacement is exported under the C symbol Lean's compiled code calls (a C++ extern, or a
+//! hook added by `lean-patches/0050-meta-*.patch`), works on Lean's own objects, and is compared
+//! with Lean's implementation call by call under `SLEAN_CROSSCHECK=1`. [`mode`] reads the
+//! run-time switches; [`heartbeat`] charges the heartbeats of allocations a replacement elides.
 //!
-//! [`mode`] reads the run-time switches.
+//! Replacements:
+//! - [`level_params`]: `Expr.instantiateLevelParams` (lean-patches/0050).
+#![allow(clippy::missing_safety_doc)]
 
+pub mod heartbeat;
+pub mod level_params;
 pub mod mode;
+pub mod ptrmap;

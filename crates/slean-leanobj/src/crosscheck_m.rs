@@ -1,0 +1,388 @@
+//! Call-by-call comparison of a port of a monadic Lean function (`MetaM`, `CoreM`, `TermElabM`,
+//! `CommandElabM`, ...) with Lean's compiled original (PORTING.md, "Checking").
+//!
+//! In Lean v4.36.0's C, a monadic function takes its explicit arguments, then the contexts and
+//! `ST.Ref`s of its monad stack (`MetaM`: `Meta.Context`, `ST.Ref Meta.State`, `Core.Context`,
+//! `ST.Ref Core.State`; the world token is erased), and returns an `EStateM` result: constructor
+//! 0 holding the value, or 1 holding the exception. [`monadic_call`] runs both on the same
+//! arguments from the same states:
+//! 1. snapshot the value of every state ref (a reference to it: Lean's states are persistent);
+//! 2. run Lean's original; serialize its result, and each final state as its differences from the
+//!    snapshot, and note the heartbeats it added; release its result;
+//! 3. put the snapshot back in the refs and run the port; serialize the same way;
+//! 4. compare: results, states, heartbeat deltas. The port's result, states and heartbeats are
+//!    kept, so the run continues as if only the port had run.
+//!
+//! The snapshot holds a reference to each state during both runs, so both see the same sharing
+//! (an update in place in a normal run becomes a copy in both). Side effects outside the refs
+//! (other `IO.Ref`s, files, tasks) happen twice and are not compared.
+//!
+//! Serialization ([`serialize_value`]) is [`crate::crosscheck::serialize_diff`]'s, extended to
+//! the objects monadic results carry: closures (lazy messages, continuations) by function and
+//! captured values, thunks by their value once forced, otherwise by their closure.
+
+use crate::abi::{heartbeats, set_heartbeats};
+use crate::fx::FxHashMap;
+use slean_rt::lean::*;
+
+unsafe extern "C" {
+    fn lean_st_ref_get(r: *mut lean_object) -> *mut lean_object;
+    fn lean_st_ref_put(r: *mut lean_object, v: *mut lean_object) -> *mut lean_object;
+}
+
+/// What differed between Lean's run and the port's.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Mismatch {
+    /// The results (value or exception), as serialized words.
+    Result { lean: usize, port: usize },
+    /// The final value of state ref `i`, as serialized differences from the snapshot.
+    State {
+        index: usize,
+        lean: usize,
+        port: usize,
+    },
+    /// The number of heartbeats (small allocations) each run added.
+    Heartbeats { lean: u64, port: u64 },
+}
+
+/// The outcome of one checked call.
+pub struct Checked {
+    /// The port's result (owned).
+    pub result: *mut lean_object,
+    pub mismatches: Vec<Mismatch>,
+}
+
+/// Runs `lean` (Lean's original) and then `port` from the same states (the values of `refs`) and
+/// compares them; see the module documentation. Each closure owns the references it passes:
+/// arguments a callee consumes must be incremented inside it, since both run.
+///
+/// # Safety
+/// `refs` are live `ST.Ref` objects the two calls use as their states, not used by other threads
+/// meanwhile; the closures return owned `EStateM` results.
+pub unsafe fn monadic_call(
+    refs: &[*mut lean_object],
+    port: impl FnOnce() -> *mut lean_object,
+    lean: impl FnOnce() -> *mut lean_object,
+) -> Checked {
+    unsafe {
+        let snapshot: Vec<*mut lean_object> = refs.iter().map(|&r| lean_st_ref_get(r)).collect();
+        let start = heartbeats();
+        let r_lean = lean();
+        let h_lean = heartbeats() - start;
+        let words_lean = serialize_value(r_lean);
+        let states_lean = serialize_states(refs, &snapshot);
+        lean_dec(r_lean);
+        for (&r, &s) in refs.iter().zip(&snapshot) {
+            lean_inc(s);
+            lean_dec(lean_st_ref_put(r, s));
+        }
+        let before_port = heartbeats();
+        let r_port = port();
+        let h_port = heartbeats() - before_port;
+        let words_port = serialize_value(r_port);
+        let states_port = serialize_states(refs, &snapshot);
+        for s in snapshot {
+            lean_dec(s);
+        }
+        let mut mismatches = Vec::new();
+        if words_lean != words_port {
+            mismatches.push(Mismatch::Result {
+                lean: words_lean.len(),
+                port: words_port.len(),
+            });
+        }
+        for (index, (a, b)) in states_lean.iter().zip(&states_port).enumerate() {
+            if a != b {
+                mismatches.push(Mismatch::State {
+                    index,
+                    lean: a.len(),
+                    port: b.len(),
+                });
+            }
+        }
+        if h_lean != h_port {
+            mismatches.push(Mismatch::Heartbeats {
+                lean: h_lean,
+                port: h_port,
+            });
+        }
+        set_heartbeats(start + h_port);
+        Checked {
+            result: r_port,
+            mismatches,
+        }
+    }
+}
+
+unsafe fn serialize_states(
+    refs: &[*mut lean_object],
+    snapshot: &[*mut lean_object],
+) -> Vec<Vec<u64>> {
+    unsafe {
+        refs.iter()
+            .zip(snapshot)
+            .map(|(&r, &old)| {
+                let new = lean_st_ref_get(r);
+                let mut out = Vec::new();
+                let mut ids = FxHashMap::default();
+                serialize_value_diff(new, old, &mut out, &mut ids);
+                lean_dec(new);
+                out
+            })
+            .collect()
+    }
+}
+
+/// A canonical serialization of the object graph at `o` (see [`serialize_value_diff`]).
+///
+/// # Safety
+/// `o` is a valid Lean object or boxed scalar.
+pub unsafe fn serialize_value(o: *mut lean_object) -> Vec<u64> {
+    let mut out = Vec::new();
+    let mut ids = FxHashMap::default();
+    unsafe { serialize_value_diff(o, std::ptr::null_mut(), &mut out, &mut ids) };
+    out
+}
+
+/// [`crate::crosscheck::serialize_diff`] (nodes written on first visit, back references after,
+/// positions identical to `old` written as one marker) with structural closures and thunks.
+/// Every node whose reference count is not 1 gets an id, so concurrent changes to the counts of
+/// thread-shared objects do not change the serialization.
+///
+/// # Safety
+/// `new` and `old` are valid Lean objects or boxed scalars (`old` may be null).
+pub unsafe fn serialize_value_diff(
+    new: *mut lean_object,
+    old: *mut lean_object,
+    out: &mut Vec<u64>,
+    ids: &mut FxHashMap<usize, u64>,
+) {
+    if new == old {
+        out.push(u64::MAX);
+        return;
+    }
+    if lean_is_scalar(new) {
+        out.extend([0, new as u64]);
+        return;
+    }
+    unsafe {
+        if lean_internal_get_rc(new) != 1 {
+            if let Some(id) = ids.get(&(new as usize)) {
+                out.extend([1, *id]);
+                return;
+            }
+            let id = ids.len() as u64;
+            ids.insert(new as usize, id);
+        }
+        let tag = lean_ptr_tag(new);
+        out.push(2 + tag as u64);
+        let same_kind = !old.is_null() && !lean_is_scalar(old) && lean_ptr_tag(old) == tag;
+        let child =
+            |i: u32, n_old: u32, get: &dyn Fn(*mut lean_object, u32) -> *mut lean_object| {
+                if same_kind && i < n_old {
+                    get(old, i)
+                } else {
+                    std::ptr::null_mut()
+                }
+            };
+        if tag <= LeanMaxCtorTag {
+            let n = lean_ctor_num_objs(new);
+            write_ctor_scalars(new, n, out);
+            let n_old = if same_kind {
+                lean_ctor_num_objs(old)
+            } else {
+                0
+            };
+            for i in 0..n {
+                let o = child(i, n_old, &|x, i| lean_ctor_get(x, i));
+                serialize_value_diff(lean_ctor_get(new, i), o, out, ids);
+            }
+        } else if tag == LeanArray {
+            let n = lean_array_size(new);
+            out.push(n as u64);
+            let n_old = if same_kind { lean_array_size(old) } else { 0 };
+            for i in 0..n {
+                let o = if i < n_old {
+                    lean_array_get_core(old, i)
+                } else {
+                    std::ptr::null_mut()
+                };
+                serialize_value_diff(lean_array_get_core(new, i), o, out, ids);
+            }
+        } else if tag == LeanString {
+            let bytes = std::slice::from_raw_parts(lean_string_cstr(new), lean_string_size(new));
+            out.push(bytes.len() as u64);
+            out.extend(bytes.iter().map(|&b| b as u64));
+        } else if tag == LeanClosure {
+            // The same function with the same captured values.
+            let n = lean_closure_num_fixed(new);
+            out.extend([
+                lean_closure_fun(new) as u64,
+                lean_closure_arity(new) as u64,
+                n as u64,
+            ]);
+            let n_old = if same_kind {
+                lean_closure_num_fixed(old)
+            } else {
+                0
+            };
+            for i in 0..n {
+                let o = child(i, n_old, &|x, i| lean_closure_get(x, i));
+                serialize_value_diff(lean_closure_get(new, i), o, out, ids);
+            }
+        } else if tag == LeanThunk {
+            // A forced thunk by its value, otherwise by its closure.
+            let t = new as *mut lean_thunk_object;
+            let v = (*t).m_value.load(std::sync::atomic::Ordering::Acquire);
+            if !v.is_null() {
+                out.push(0);
+                serialize_value_diff(v, std::ptr::null_mut(), out, ids);
+            } else {
+                out.push(1);
+                let c = (*t).m_closure.load(std::sync::atomic::Ordering::Acquire);
+                serialize_value_diff(c, std::ptr::null_mut(), out, ids);
+            }
+        } else {
+            // Numbers, tasks, references, external objects: by address (they come from the
+            // inputs, or are compared by the callers that know them).
+            out.push(new as u64);
+        }
+    }
+}
+
+unsafe fn write_ctor_scalars(o: *mut lean_object, n: u32, out: &mut Vec<u64>) {
+    unsafe {
+        let size = lean_object_byte_size(o);
+        let fields = size_of::<lean_object>() + n as usize * size_of::<*mut lean_object>();
+        // Object sizes are multiples of 8, and Lean zeroes the padding of the last word.
+        let words = std::slice::from_raw_parts(
+            (o as *const u8).add(fields) as *const u64,
+            (size - fields) / 8,
+        );
+        out.extend([n as u64, words.len() as u64]);
+        out.extend_from_slice(words);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    unsafe extern "C" {
+        fn lean_st_mk_ref(v: *mut lean_object) -> *mut lean_object;
+    }
+
+    /// Defined by Lean's `Init`, which unit tests do not link; slean-rt's references to it are
+    /// never reached here.
+    #[unsafe(no_mangle)]
+    extern "C-unwind" fn lean_io_eprintln(_: *mut lean_object) -> *mut lean_object {
+        panic!("lean_io_eprintln is defined by Lean's Init, not linked into unit tests")
+    }
+
+    /// A state `{ n : Nat, log : List Nat }` (a 2-field constructor).
+    unsafe fn state(n: usize, log: *mut lean_object) -> *mut lean_object {
+        unsafe {
+            let s = lean_alloc_ctor(0, 2, 0);
+            lean_ctor_set(s, 0, lean_box(n));
+            lean_ctor_set(s, 1, log);
+            s
+        }
+    }
+
+    unsafe fn cons(x: usize, l: *mut lean_object) -> *mut lean_object {
+        unsafe {
+            let c = lean_alloc_ctor(1, 2, 0);
+            lean_ctor_set(c, 0, lean_box(x));
+            lean_ctor_set(c, 1, l);
+            c
+        }
+    }
+
+    unsafe fn ok(v: *mut lean_object) -> *mut lean_object {
+        unsafe {
+            let r = lean_alloc_ctor(0, 1, 0);
+            lean_ctor_set(r, 0, v);
+            r
+        }
+    }
+
+    /// `modify fun s => { n := s.n + k, log := s.n :: s.log }; return s.n`, allocating `extra`
+    /// more objects.
+    unsafe fn step(r: *mut lean_object, k: usize, extra: usize) -> *mut lean_object {
+        unsafe {
+            let s = lean_st_ref_get(r);
+            let n = lean_unbox(lean_ctor_get(s, 0));
+            let log = lean_ctor_get(s, 1);
+            lean_inc(log);
+            lean_dec(s);
+            let s2 = state(n + k, cons(n, log));
+            lean_dec(lean_st_ref_put(r, s2));
+            for _ in 0..extra {
+                lean_dec(lean_alloc_ctor(0, 1, 0));
+            }
+            ok(lean_box(n))
+        }
+    }
+
+    unsafe fn run(port_k: usize, port_extra: usize) -> (usize, Vec<Mismatch>) {
+        unsafe {
+            let r = lean_st_mk_ref(state(5, lean_box(0)));
+            let c = monadic_call(&[r], || step(r, port_k, port_extra), || step(r, 1, 0));
+            let v = lean_unbox(lean_ctor_get(c.result, 0));
+            lean_dec(c.result);
+            // The port's state is the one kept.
+            let s = lean_st_ref_get(r);
+            assert_eq!(lean_unbox(lean_ctor_get(s, 0)), 5 + port_k);
+            lean_dec(s);
+            lean_dec(r);
+            (v, c.mismatches)
+        }
+    }
+
+    #[test]
+    fn identical_runs_match() {
+        let (v, m) = unsafe { run(1, 0) };
+        assert_eq!(v, 5);
+        assert_eq!(m, vec![]);
+    }
+
+    #[test]
+    fn a_different_state_is_reported() {
+        let (_, m) = unsafe { run(2, 0) };
+        assert!(
+            matches!(m.as_slice(), [Mismatch::State { index: 0, .. }]),
+            "{m:?}"
+        );
+    }
+
+    #[test]
+    fn extra_allocations_are_reported() {
+        let h = heartbeats();
+        let (_, m) = unsafe { run(1, 3) };
+        // Each step allocates a state, a list cell and the result, plus the port's 3 extra.
+        assert_eq!(m, vec![Mismatch::Heartbeats { lean: 3, port: 6 }]);
+        // The count continues from the port's run alone: the ref and the initial state, then
+        // the port's 6.
+        assert_eq!(heartbeats() - h, 2 + 6);
+    }
+
+    #[test]
+    fn closures_compare_by_function_and_captures() {
+        unsafe extern "C" fn f(_: *mut lean_object, _: *mut lean_object) -> *mut lean_object {
+            lean_box(0)
+        }
+        unsafe {
+            let mk = |x: usize| {
+                let c = lean_alloc_closure(f as *mut std::ffi::c_void, 2, 1);
+                lean_closure_set(c, 0, lean_box(x));
+                c
+            };
+            let (a, b, c) = (mk(1), mk(1), mk(2));
+            assert_eq!(serialize_value(a), serialize_value(b));
+            assert_ne!(serialize_value(a), serialize_value(c));
+            lean_dec(a);
+            lean_dec(b);
+            lean_dec(c);
+        }
+    }
+}

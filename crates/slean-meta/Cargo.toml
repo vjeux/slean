@@ -1,9 +1,16 @@
 [package]
 name = "slean-meta"
-description = "Rust implementations of the hot paths of Lean's elaborator (Lean.Meta) behind Lean's own API"
+description = "Lean's elaborator core (Lean.Meta) in Rust, behind Lean's own symbols and object layouts"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
 [dependencies]
+slean-leanobj = { path = "../slean-leanobj" }
+# API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
+slean-rt = { path = "../slean-rt" }
+
+[dev-dependencies]
+# Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).
+slean-rt = { path = "../slean-rt", features = ["abi"] }
