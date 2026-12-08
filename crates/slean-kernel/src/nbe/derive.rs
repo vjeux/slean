@@ -51,27 +51,69 @@ pub(super) enum Hot {
 #[derive(Clone, Copy)]
 pub(super) struct Rule {
     arity: u32,
-    /// The free variable of argument `i` is `fvar0 + i`.
-    fvar0: u32,
     root: u32,
 }
 
 #[derive(Clone, Copy)]
 pub(super) enum DNode {
-    /// The reduct, or none when it is too large to instantiate.
-    Leaf(Option<V>),
+    /// The reduct (a compiled template), or none when it is too large to instantiate.
+    Leaf(Option<u32>),
     /// Split the value bound at `slot` by constructor: `branches[start..start + len]`.
     Split { slot: u32, start: u32, len: u32 },
+}
+
+/// An operand of a compiled template: a value the instantiation leaves alone, a value
+/// bound by the firing (by its index in the bindings), or the result of an earlier step.
+#[derive(Clone, Copy)]
+enum TRef {
+    Val(V),
+    Bind(u32),
+    Op(u32),
+}
+
+/// A step of a compiled template; operands are `refs[start..start + n]`.
+#[derive(Clone, Copy)]
+enum TOp {
+    /// `head args…` (beta-reducing when the head becomes a closure).
+    App {
+        head: TRef,
+        args: u32,
+        n: u32,
+    },
+    /// A closure over the term `e` with substitution `sub`, its environment's slots
+    /// instantiated (`env`, `n`) or kept (`keep`), and its domain `dom`.
+    Closure {
+        tag: Tag,
+        e: u32,
+        sub: u32,
+        keep: Option<EnvId>,
+        env: u32,
+        n: u32,
+        dom: TRef,
+    },
+    Proj {
+        s: NameId,
+        i: u32,
+        x: TRef,
+    },
+}
+
+/// A leaf's reduct compiled to the steps that instantiate it: its open nodes in post
+/// order, so an instantiation is one pass with no memo (shared nodes are one step).
+#[derive(Clone, Copy)]
+struct Template {
+    start: u32,
+    len: u32,
+    root: TRef,
 }
 
 #[derive(Clone, Copy)]
 pub(super) struct Branch {
     ctor: NameId,
     levels: LevelsId,
-    /// The constructor's arguments (parameters and fields); bound to the free variables
-    /// `fvar0..fvar0 + nargs`.
+    /// The constructor's arguments (parameters and fields), bound after the bindings
+    /// before the split.
     nargs: u32,
-    fvar0: u32,
     node: u32,
 }
 
@@ -85,8 +127,10 @@ pub(super) struct Derived {
     derivations: u32,
     /// An exploration is running.
     pub(super) exploring: bool,
-    /// Scratch memo of a substitution.
-    scratch: rustc_hash::FxHashMap<u32, V>,
+    /// Compiled templates and their steps and operands.
+    templates: Vec<Template>,
+    ops: Vec<TOp>,
+    refs: Vec<TRef>,
 }
 
 impl Derived {
@@ -95,6 +139,9 @@ impl Derived {
         self.rules.clear();
         self.nodes.clear();
         self.branches.clear();
+        self.templates.clear();
+        self.ops.clear();
+        self.refs.clear();
         self.derivations = 0;
         self.exploring = false;
     }
@@ -158,7 +205,6 @@ impl Vk<'_> {
         self.derived.derivations += 1;
         self.derived.hot.insert((c, ls), Hot::Deriving);
         let f = self.mk_const(c, ls);
-        let fvar0 = self.lctx.len() as u32;
         let mut slots: Vec<Slot> = (0..arity)
             .map(|_| Slot {
                 fvar: self.fresh_local(),
@@ -166,6 +212,11 @@ impl Vk<'_> {
             })
             .collect();
         let (nodes, branches) = (self.derived.nodes.len(), self.derived.branches.len());
+        let (templates, ops, refs) = (
+            self.derived.templates.len(),
+            self.derived.ops.len(),
+            self.derived.refs.len(),
+        );
         // No other rule is derived during an exploration, so a failed one can drop its
         // nodes without dropping another rule's.
         self.derived.exploring = true;
@@ -176,12 +227,14 @@ impl Vk<'_> {
             _ => {
                 self.derived.nodes.truncate(nodes);
                 self.derived.branches.truncate(branches);
+                self.derived.templates.truncate(templates);
+                self.derived.ops.truncate(ops);
+                self.derived.refs.truncate(refs);
                 return Ok(Hot::Never);
             }
         };
         self.derived.rules.push(Rule {
             arity: arity as u32,
-            fvar0,
             root,
         });
         Ok(Hot::Rule(self.derived.rules.len() as u32 - 1))
@@ -220,7 +273,11 @@ impl Vk<'_> {
         } else {
             None
         };
-        let leaf = DNode::Leaf((self.template_size(r) <= TEMPLATE_NODES).then_some(r));
+        let leaf = DNode::Leaf(if self.template_size(r) <= TEMPLATE_NODES {
+            Some(self.compile(r, slots))
+        } else {
+            None
+        });
         let Some((s, induct, ls)) = split else {
             return Ok(self.dnode(leaf));
         };
@@ -245,7 +302,6 @@ impl Vk<'_> {
             };
             let n = (cv.num_params + cv.num_fields) as usize;
             let k = slots.len();
-            let fvar0 = self.lctx.len() as u32;
             for _ in 0..n {
                 let fvar = self.fresh_local();
                 slots.push(Slot { fvar, split: None });
@@ -259,7 +315,6 @@ impl Vk<'_> {
                 ctor,
                 levels: cls,
                 nargs: n as u32,
-                fvar0,
                 node: node?,
             });
         }
@@ -362,7 +417,7 @@ impl Vk<'_> {
     /// Fires rule `rule` on `v` (an application of its constant).
     #[inline(never)]
     fn fire(&mut self, rule: u32, v: V) -> R<Option<V>> {
-        let Rule { arity, fvar0, root } = self.derived.rules[rule as usize];
+        let Rule { arity, root } = self.derived.rules[rule as usize];
         if self.debug
             && let Some((c, _, _)) = self.const_head(v)
         {
@@ -386,27 +441,33 @@ impl Vk<'_> {
                 }
             }
         }
-        let args = self.args(v);
-        if args.len() < arity as usize {
+        let n = self.node(v);
+        if n.tag != Tag::App || n.c < arity {
             return Ok(None);
         }
-        let mut bind: smallvec::SmallVec<[(u32, V); 24]> =
-            (0..arity).map(|i| (fvar0 + i, args[i as usize])).collect();
+        // The firing's bindings, in slot order: the rule's arguments, then each split's
+        // constructor arguments.
+        let mut bind: smallvec::SmallVec<[V; 24]> =
+            smallvec::SmallVec::from_slice(&self.spine[n.b as usize..(n.b + arity) as usize]);
         let mut node = root;
         loop {
             match self.derived.nodes[node as usize] {
                 DNode::Leaf(None) => return Ok(None),
                 DNode::Leaf(Some(t)) => {
-                    let mut memo = std::mem::take(&mut self.derived.scratch);
-                    memo.clear();
-                    let r = self.subst(t, &bind, &mut memo);
-                    self.derived.scratch = memo;
-                    let r = self.apply(r?, &args[arity as usize..])?;
+                    let r = self.run_template(t, &bind)?;
+                    let r = if n.c > arity {
+                        let extra: smallvec::SmallVec<[V; 16]> = smallvec::SmallVec::from_slice(
+                            &self.spine[(n.b + arity) as usize..(n.b + n.c) as usize],
+                        );
+                        self.apply(r, &extra)?
+                    } else {
+                        r
+                    };
                     // A rule that does not reduce the call is no use (and would loop).
                     return Ok((r != v).then_some(r));
                 }
                 DNode::Split { slot, start, len } => {
-                    let x = self.whnf(bind[slot as usize].1)?;
+                    let x = self.whnf(bind[slot as usize])?;
                     let Some(b) = self.guard_match(x, start, len, &mut bind)? else {
                         return Ok(None);
                     };
@@ -423,7 +484,7 @@ impl Vk<'_> {
         x: V,
         start: u32,
         len: u32,
-        bind: &mut smallvec::SmallVec<[(u32, V); 24]>,
+        bind: &mut smallvec::SmallVec<[V; 24]>,
     ) -> R<Option<u32>> {
         let x = match self.tag(x) {
             Tag::Nat | Tag::NatBig => self.nat_to_ctor(x)?,
@@ -439,65 +500,156 @@ impl Vk<'_> {
         if b.levels != ls || k != b.nargs {
             return Ok(None);
         }
-        let xs = self.args(x);
-        bind.extend(xs.iter().enumerate().map(|(j, &a)| (b.fvar0 + j as u32, a)));
+        bind.extend_from_slice(self.spine_of(x));
         Ok(Some(b.node))
     }
 
-    /// `v` with the free variables of `bind` replaced by their values.
-    fn subst(&mut self, v: V, bind: &[(u32, V)], memo: &mut rustc_hash::FxHashMap<u32, V>) -> R<V> {
-        let n = self.node(v);
-        if !n.open {
-            return Ok(v);
+    /// Compiles the reduct `t` of a leaf: its open nodes in post order (each once), so
+    /// [`Vk::run_template`] instantiates it in one pass. A firing binds the leaf's free
+    /// variables in the order of `slots` (the rule's arguments, then each split's
+    /// constructor arguments), so a variable compiles to its index there.
+    fn compile(&mut self, t: V, slots: &[Slot]) -> u32 {
+        let start = self.derived.ops.len() as u32;
+        let mut memo: rustc_hash::FxHashMap<u32, TRef> = rustc_hash::FxHashMap::default();
+        for (i, s) in slots.iter().enumerate() {
+            memo.insert(s.fvar.0, TRef::Bind(i as u32));
         }
-        if let Some(&r) = memo.get(&v.0) {
-            return Ok(r);
-        }
-        let r = match n.tag {
-            Tag::FVar => bind.iter().find(|&&(i, _)| i == n.a).map_or(v, |&(_, x)| x),
-            Tag::App => {
-                let f = self.subst(V(n.a), bind, memo)?;
-                let mut args: smallvec::SmallVec<[V; 16]> = smallvec::SmallVec::new();
-                for i in 0..n.c {
-                    let a = self.spine[(n.b + i) as usize];
-                    args.push(self.subst(a, bind, memo)?);
-                }
-                self.apply(f, &args)?
-            }
-            Tag::Lam | Tag::Pi | Tag::PiTyped => {
-                let env = self.subst_env(EnvId(n.b), bind, memo)?;
-                let d = if n.tag == Tag::Lam {
-                    V(n.d)
-                } else {
-                    self.subst(V(n.d), bind, memo)?
-                };
-                let open = self.env_open(env) || (n.tag != Tag::Lam && self.open(d));
-                self.intern(Node::new(n.tag, open, n.a, env.0, n.c, d.0))
-            }
-            Tag::Proj => {
-                let x = self.subst(V(n.c), bind, memo)?;
-                self.proj(NameId(n.a), n.b, x)
-            }
-            _ => v,
-        };
-        memo.insert(v.0, r);
-        Ok(r)
+        let root = self.compile_ref(t, &mut memo);
+        self.derived.templates.push(Template {
+            start,
+            len: self.derived.ops.len() as u32 - start,
+            root,
+        });
+        self.derived.templates.len() as u32 - 1
     }
 
-    fn subst_env(
-        &mut self,
-        env: EnvId,
-        bind: &[(u32, V)],
-        memo: &mut rustc_hash::FxHashMap<u32, V>,
-    ) -> R<EnvId> {
-        if !self.env_open(env) {
-            return Ok(env);
+    fn compile_ref(&mut self, v: V, memo: &mut rustc_hash::FxHashMap<u32, TRef>) -> TRef {
+        let n = self.node(v);
+        if !n.open {
+            return TRef::Val(v);
         }
-        let vals = self.env_values(env);
-        let mut out: smallvec::SmallVec<[V; 16]> = smallvec::SmallVec::new();
-        for &x in &vals {
-            out.push(self.subst(x, bind, memo)?);
+        if let Some(&r) = memo.get(&v.0) {
+            return r;
         }
-        Ok(self.mk_frame(&out))
+        let op = match n.tag {
+            // A free variable the firing does not bind.
+            Tag::FVar => {
+                memo.insert(v.0, TRef::Val(v));
+                return TRef::Val(v);
+            }
+            Tag::App => {
+                let head = self.compile_ref(V(n.a), memo);
+                let mut args: smallvec::SmallVec<[TRef; 16]> = smallvec::SmallVec::new();
+                for i in 0..n.c {
+                    let a = self.spine[(n.b + i) as usize];
+                    args.push(self.compile_ref(a, memo));
+                }
+                let start = self.derived.refs.len() as u32;
+                self.derived.refs.extend_from_slice(&args);
+                TOp::App {
+                    head,
+                    args: start,
+                    n: n.c,
+                }
+            }
+            Tag::Lam | Tag::Pi | Tag::PiTyped => {
+                let env = EnvId(n.b);
+                let (keep, start, len) = if self.env_open(env) {
+                    let vals = self.env_values(env);
+                    let mut refs: smallvec::SmallVec<[TRef; 16]> = smallvec::SmallVec::new();
+                    for &x in &vals {
+                        refs.push(self.compile_ref(x, memo));
+                    }
+                    let start = self.derived.refs.len() as u32;
+                    self.derived.refs.extend_from_slice(&refs);
+                    (None, start, refs.len() as u32)
+                } else {
+                    (Some(env), 0, 0)
+                };
+                let dom = if n.tag == Tag::Lam {
+                    TRef::Val(V(n.d))
+                } else {
+                    self.compile_ref(V(n.d), memo)
+                };
+                TOp::Closure {
+                    tag: n.tag,
+                    e: n.a,
+                    sub: n.c,
+                    keep,
+                    env: start,
+                    n: len,
+                    dom,
+                }
+            }
+            Tag::Proj => {
+                let x = self.compile_ref(V(n.c), memo);
+                TOp::Proj {
+                    s: NameId(n.a),
+                    i: n.b,
+                    x,
+                }
+            }
+            _ => {
+                memo.insert(v.0, TRef::Val(v));
+                return TRef::Val(v);
+            }
+        };
+        self.derived.ops.push(op);
+        let r = TRef::Op(self.derived.ops.len() as u32 - 1);
+        memo.insert(v.0, r);
+        r
+    }
+
+    /// The reduct of template `t` with the free variables of `bind` replaced by their
+    /// values.
+    fn run_template(&mut self, t: u32, bind: &[V]) -> R<V> {
+        let Template { start, len, root } = self.derived.templates[t as usize];
+        let mut res: smallvec::SmallVec<[V; 64]> = smallvec::SmallVec::new();
+        let get = |r: TRef, res: &[V]| match r {
+            TRef::Val(v) => v,
+            TRef::Bind(i) => bind[i as usize],
+            TRef::Op(k) => res[(k - start) as usize],
+        };
+        for k in start..start + len {
+            let v = match self.derived.ops[k as usize] {
+                TOp::App { head, args, n } => {
+                    let f = get(head, &res);
+                    let mut a: smallvec::SmallVec<[V; 16]> = smallvec::SmallVec::new();
+                    for j in args..args + n {
+                        a.push(get(self.derived.refs[j as usize], &res));
+                    }
+                    self.apply(f, &a)?
+                }
+                TOp::Closure {
+                    tag,
+                    e,
+                    sub,
+                    keep,
+                    env,
+                    n,
+                    dom,
+                } => {
+                    let env = match keep {
+                        Some(env) => env,
+                        None => {
+                            let mut vals: smallvec::SmallVec<[V; 16]> = smallvec::SmallVec::new();
+                            for j in env..env + n {
+                                vals.push(get(self.derived.refs[j as usize], &res));
+                            }
+                            self.mk_frame(&vals)
+                        }
+                    };
+                    let d = get(dom, &res);
+                    let open = self.env_open(env) || (tag != Tag::Lam && self.open(d));
+                    self.intern(Node::new(tag, open, e, env.0, sub, d.0))
+                }
+                TOp::Proj { s, i, x } => {
+                    let xv = get(x, &res);
+                    self.proj(s, i, xv)
+                }
+            };
+            res.push(v);
+        }
+        Ok(get(root, &res))
     }
 }

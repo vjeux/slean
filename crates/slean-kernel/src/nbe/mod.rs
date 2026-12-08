@@ -597,6 +597,13 @@ impl<'a> Vk<'a> {
         if digits.len() <= 1 {
             return self.mk_nat_small(digits.next().unwrap_or(0));
         }
+        if self.debug {
+            static MAX: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+            let bits = v.bits();
+            if bits > MAX.fetch_max(bits, std::sync::atomic::Ordering::Relaxed) {
+                eprintln!("big nat of {bits} bits");
+            }
+        }
         let id = self.st.intern_big_nat(v);
         self.intern(Node::new(Tag::NatBig, false, id.0, 0, 0, 0))
     }
