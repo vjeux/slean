@@ -268,7 +268,7 @@ const FORBID: &[&str] = &[
 ];
 
 /// Tier-2 glue crates: files of lean-obj macro invocations only (spec 003 FR3).
-const GLUE: &[&str] = &["lean-glue"];
+const GLUE: &[&str] = &["lean-glue", "lean-calls"];
 
 /// The lines (1-based) of `unsafe` blocks and `unsafe impl`s in `text` with no `SAFETY:`
 /// comment (or `# Safety` doc) on their line or in the 8 lines before.

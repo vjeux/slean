@@ -1,0 +1,314 @@
+//! The procedural macros of lean-obj's tier-2 glue (SAFETY.md; syntax by IR, spec 016 and its
+//! plan.md). Their invocations are generated from compiled Lean's IR, never written by hand; the
+//! `unsafe` of each foreign call lives in the expansion, behind the safe signature it declares.
+
+use proc_macro::TokenStream;
+use proc_macro2::TokenStream as Tokens;
+use quote::{format_ident, quote};
+use syn::parse::{Parse, ParseStream};
+use syn::punctuated::Punctuated;
+use syn::{
+    Attribute, FnArg, GenericParam, Ident, LitInt, LitStr, Pat, ReturnType, Signature, Token, Type,
+    Visibility, parenthesized,
+};
+
+/// One argument of the compiled function's C call, in compiled order.
+enum CArg {
+    /// A parameter of the Rust signature, by name.
+    Own(Ident),
+    /// An erased argument: `box(0)`.
+    Erased,
+    /// A monad handle's trailing arguments: `m..N`, optionally `owned(i, ..)` for the slots the
+    /// callee takes owned (the rest are borrowed, `@&`).
+    Slots {
+        handle: Ident,
+        count: usize,
+        owned: Vec<usize>,
+    },
+}
+
+impl Parse for CArg {
+    fn parse(input: ParseStream) -> syn::Result<Self> {
+        if input.peek(Token![_]) {
+            input.parse::<Token![_]>()?;
+            return Ok(CArg::Erased);
+        }
+        let name: Ident = input.parse()?;
+        if !input.peek(Token![..]) {
+            return Ok(CArg::Own(name));
+        }
+        input.parse::<Token![..]>()?;
+        let count: LitInt = input.parse()?;
+        let mut owned = Vec::new();
+        if input.peek(Ident) {
+            let kw: Ident = input.parse()?;
+            if kw != "owned" {
+                return Err(syn::Error::new(kw.span(), "expected `owned(...)`"));
+            }
+            let inner;
+            parenthesized!(inner in input);
+            for i in Punctuated::<LitInt, Token![,]>::parse_terminated(&inner)? {
+                owned.push(i.base10_parse()?);
+            }
+        }
+        Ok(CArg::Slots {
+            handle: name,
+            count: count.base10_parse()?,
+            owned,
+        })
+    }
+}
+
+/// `pub fn name(params) -> R = "symbol"(c args);`, the C argument list optional (then the
+/// parameters in order).
+struct Import {
+    attrs: Vec<Attribute>,
+    vis: Visibility,
+    sig: Signature,
+    symbol: LitStr,
+    call: Option<Vec<CArg>>,
+}
+
+impl Parse for Import {
+    fn parse(input: ParseStream) -> syn::Result<Self> {
+        let attrs = input.call(Attribute::parse_outer)?;
+        let vis = input.parse()?;
+        let sig: Signature = input.parse()?;
+        input.parse::<Token![=]>()?;
+        let symbol = input.parse()?;
+        let call = if input.peek(syn::token::Paren) {
+            let inner;
+            parenthesized!(inner in input);
+            Some(
+                Punctuated::<CArg, Token![,]>::parse_terminated(&inner)?
+                    .into_iter()
+                    .collect(),
+            )
+        } else {
+            None
+        };
+        input.parse::<Token![;]>()?;
+        Ok(Import {
+            attrs,
+            vis,
+            sig,
+            symbol,
+            call,
+        })
+    }
+}
+
+struct Imports(Vec<Import>);
+
+impl Parse for Imports {
+    fn parse(input: ParseStream) -> syn::Result<Self> {
+        let mut items = Vec::new();
+        while !input.is_empty() {
+            items.push(input.parse()?);
+        }
+        Ok(Imports(items))
+    }
+}
+
+/// Whether `ty` mentions one of the generic type parameters `generics`: its C type is then an
+/// object pointer (a polymorphic value is always boxed), since a foreign declaration cannot name
+/// the enclosing function's parameters.
+fn mentions(ty: &Type, generics: &[Ident]) -> bool {
+    let text = quote!(#ty).to_string();
+    text.split(|c: char| !c.is_alphanumeric() && c != '_')
+        .any(|w| generics.iter().any(|g| g == w))
+}
+
+/// `ty` is a bare type parameter (`T`): it crosses as an object through the `Value` doors, with no
+/// `Arg`/`Ret` impl of its own.
+fn bare_generic(ty: &Type, generics: &[Ident]) -> bool {
+    match ty {
+        Type::Path(p) if p.qself.is_none() => p
+            .path
+            .get_ident()
+            .is_some_and(|i| generics.iter().any(|g| g == i)),
+        _ => false,
+    }
+}
+
+fn expand(item: &Import) -> syn::Result<Tokens> {
+    let Import {
+        attrs,
+        vis,
+        sig,
+        symbol,
+        call,
+    } = item;
+    let generics: Vec<Ident> = sig
+        .generics
+        .params
+        .iter()
+        .filter_map(|p| match p {
+            GenericParam::Type(t) => Some(t.ident.clone()),
+            _ => None,
+        })
+        .collect();
+    let mut params: Vec<(Ident, Type)> = Vec::new();
+    for input in &sig.inputs {
+        let FnArg::Typed(pt) = input else {
+            return Err(syn::Error::new_spanned(
+                input,
+                "import! functions take no self",
+            ));
+        };
+        let Pat::Ident(pi) = &*pt.pat else {
+            return Err(syn::Error::new_spanned(
+                &pt.pat,
+                "a parameter is a plain name",
+            ));
+        };
+        params.push((pi.ident.clone(), (*pt.ty).clone()));
+    }
+    let ty_of = |name: &Ident| -> syn::Result<&Type> {
+        params
+            .iter()
+            .find(|(n, _)| n == name)
+            .map(|(_, t)| t)
+            .ok_or_else(|| syn::Error::new(name.span(), "not a parameter"))
+    };
+    let call: Vec<CArg> = match call {
+        Some(c) => c.iter().map(clone_carg).collect(),
+        None => params.iter().map(|(n, _)| CArg::Own(n.clone())).collect(),
+    };
+    let obj = quote!(*mut ::lean_obj::ffi::lean_object);
+    let mut c_params = Vec::new();
+    let mut c_args = Vec::new();
+    let mut prelude = Vec::new();
+    for (i, a) in call.iter().enumerate() {
+        match a {
+            CArg::Own(name) => {
+                let ty = ty_of(name)?;
+                let p = format_ident!("a{}", i);
+                if mentions(ty, &generics) {
+                    c_params.push(quote!(#p: #obj));
+                } else {
+                    c_params.push(quote!(#p: <#ty as ::lean_obj::ffi::Arg>::C));
+                }
+                match ty {
+                    Type::Reference(r) if bare_generic(&r.elem, &generics) => {
+                        c_args.push(quote!(::lean_obj::ffi::as_raw(#name)))
+                    }
+                    _ if bare_generic(ty, &generics) => {
+                        c_args.push(quote!(::lean_obj::ffi::into_raw(#name)))
+                    }
+                    _ => c_args.push(quote!(<#ty as ::lean_obj::ffi::Arg>::arg(#name))),
+                }
+            }
+            CArg::Erased => {
+                let p = format_ident!("a{}", i);
+                c_params.push(quote!(#p: #obj));
+                c_args.push(quote!(::lean_obj::ffi::erased()));
+            }
+            CArg::Slots {
+                handle,
+                count,
+                owned,
+            } => {
+                ty_of(handle)?;
+                let slots = format_ident!("__slots_{}", handle);
+                let n = *count;
+                let what = format!("{}: the handle's trailing arguments", sig.ident);
+                prelude.push(quote! {
+                    let #slots = ::lean_obj::monad::MonadHandle::abi_args(&*#handle);
+                    let #slots = #slots.as_slice();
+                    assert_eq!(#slots.len(), #n, #what);
+                });
+                for k in 0..n {
+                    let p = format_ident!("a{}_{}", i, k);
+                    c_params.push(quote!(#p: #obj));
+                    if owned.contains(&k) {
+                        // The callee consumes this argument: give it a new reference.
+                        c_args.push(quote! {{
+                            // SAFETY: the slot is one of the handle's live arguments, borrowed for
+                            // the call; the clone is the new reference the callee consumes.
+                            let o: &::lean_obj::Obj = unsafe { ::lean_obj::ffi::borrow(&#slots[#k]) };
+                            ::lean_obj::ffi::into_raw(o.clone())
+                        }});
+                    } else {
+                        c_args.push(quote!(#slots[#k]));
+                    }
+                }
+            }
+        }
+    }
+    let ReturnType::Type(_, ret) = &sig.output else {
+        return Err(syn::Error::new_spanned(
+            sig,
+            "import! functions return a value",
+        ));
+    };
+    let c_ret = if mentions(ret, &generics) {
+        obj.clone()
+    } else {
+        quote!(<#ret as ::lean_obj::ffi::Ret>::C)
+    };
+    let decode = if bare_generic(ret, &generics) {
+        quote!(::lean_obj::ffi::from_raw::<#ret>)
+    } else {
+        quote!(<#ret as ::lean_obj::ffi::Ret>::ret)
+    };
+    let raw = format_ident!("raw");
+    Ok(quote! {
+        #(#attrs)*
+        #vis #sig {
+            unsafe extern "C" {
+                #[link_name = #symbol]
+                fn #raw(#(#c_params),*) -> #c_ret;
+            }
+            #(#prelude)*
+            // SAFETY: the declaration is the compiled function's C signature, generated from its
+            // IR: owned arguments passed owned, borrowed ones (`@&`, the handle's slots unless
+            // listed owned) borrowed for the call, erased ones as box(0), the result owned.
+            unsafe { #decode(#raw(#(#c_args),*)) }
+        }
+    })
+}
+
+fn clone_carg(a: &CArg) -> CArg {
+    match a {
+        CArg::Own(n) => CArg::Own(n.clone()),
+        CArg::Erased => CArg::Erased,
+        CArg::Slots {
+            handle,
+            count,
+            owned,
+        } => CArg::Slots {
+            handle: handle.clone(),
+            count: *count,
+            owned: owned.clone(),
+        },
+    }
+}
+
+/// Calls into compiled Lean (tier-2 glue). Each item is the safe Rust signature of a compiled
+/// declaration, its C symbol and, when it differs from the parameters in order, its C argument
+/// list in compiled order: parameter names, `_` for an erased argument (`box(0)`), and `m..N`
+/// for the `N` trailing arguments of the monad handle `m` (`owned(i, ..)` lists the slots the
+/// callee consumes). Owned handles pass by value, borrowed ones (`@&`) as `&T`, scalars by value;
+/// an `EIO` result decodes its `EST.Out` into a `Result`.
+///
+/// ```ignore
+/// lean_obj::import! {
+///     /// `Lean.Expr.hash`
+///     pub fn expr_hash(e: &Expr) -> u64 = "l_Lean_Expr_hash";
+///     /// `Lean.Meta.inferType`
+///     pub fn infer_type(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> = "l_Lean_Meta_inferType"(e, m..4);
+/// }
+/// ```
+#[proc_macro]
+pub fn import(input: TokenStream) -> TokenStream {
+    let items = syn::parse_macro_input!(input as Imports);
+    let mut out = Tokens::new();
+    for item in &items.0 {
+        match expand(item) {
+            Ok(t) => out.extend(t),
+            Err(e) => out.extend(e.to_compile_error()),
+        }
+    }
+    out.into()
+}

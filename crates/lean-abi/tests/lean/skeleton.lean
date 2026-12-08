@@ -23,6 +23,9 @@ opaque instantiateTypeLevelParams : ConstantVal → List Level → CoreM Expr
 @[extern "l_SleanAbi_isMaxHeartbeat"] opaque isMaxHeartbeat : Exception → Bool
 @[extern "l_SleanAbi_invalidExtMsg"] opaque invalidExtMsg : Unit → String
 @[extern "l_SleanAbi_defaultOptionFlags"] opaque defaultOptionFlags : Unit → OptionFlags
+@[extern "l_SleanAbi_callsInferType"] opaque callsInferType : Expr → MetaM Expr
+@[extern "l_SleanAbi_callsIsProp"] opaque callsIsProp : Expr → MetaM Bool
+@[extern "l_SleanAbi_callsHeadBeta"] opaque callsHeadBeta : Expr → Expr
 end SleanAbi
 
 /-- `rust` and `lean` return the same value, or throw exceptions with the same message. -/
@@ -47,12 +50,18 @@ def exprs : List Expr := [
   mkConst ``Nat, mkSort .zero, mkSort .one, mkConst ``True, mkConst ``Nat.zero,
   mkApp (mkConst ``List [.zero]) (mkConst ``Nat), mkConst ``List [.zero],
   .forallE `x (mkConst ``Nat) (mkSort .zero) .default,
-  .forallE `p (mkSort .zero) (.bvar 0) .default]
+  .forallE `p (mkSort .zero) (.bvar 0) .default,
+  -- A beta-redex, so that headBeta is told apart from the identity.
+  .app (.lam `x (mkConst ``Nat) (.bvar 0) .default) (mkConst ``Nat.zero)]
 
 def tests : MetaM Bool := do
   let mut ok := true
   for e in exprs do
     ok := (← same s!"getLevel {e}" (SleanAbi.getLevel e) (getLevel e)) && ok
+    -- spec 016 FR9: calls through lean-calls' import! (lean-types handles).
+    ok := (← same s!"lean-calls inferType {e}" (SleanAbi.callsInferType e) (inferType e)) && ok
+    ok := (← same s!"lean-calls isProp {e}" (SleanAbi.callsIsProp e) (isProp e)) && ok
+    ok := (← check s!"lean-calls headBeta {e}" (SleanAbi.callsHeadBeta e == e.headBeta)) && ok
     ok := (← same s!"isProp {e}" (SleanAbi.isProp e) (isProp e)) && ok
     ok := (← same s!"isType {e}" (SleanAbi.isType e) (isType e)) && ok
     ok := (← same s!"typeFormerTypeLevel {e}" (SleanAbi.typeFormerTypeLevel e)

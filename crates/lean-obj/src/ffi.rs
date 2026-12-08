@@ -122,31 +122,75 @@ impl Ret for char {
     }
 }
 
-/// Calls into compiled Lean (tier-2 glue, SAFETY.md; syntax by IR). Each item gives a compiled
-/// declaration's C symbol and its IR signature in Rust types: owned handles by value, borrowed
-/// ones (`@&`) by `&T`, unboxed scalars by value; the expansion is the C declaration and a safe
-/// wrapper. Generated from the IR, never written by hand.
-///
-/// ```ignore
-/// lean_obj::import! {
-///     /// `Lean.Expr.app._override`
-///     pub fn expr_app(f: Expr, a: Expr) -> Expr = "l_Lean_Expr_app___override";
-/// }
-/// ```
-#[macro_export]
-macro_rules! import {
-    ($( $(#[$m:meta])* pub fn $name:ident($($arg:ident: $t:ty),* $(,)?) -> $ret:ty = $sym:literal; )*) => {$(
-        $(#[$m])*
-        pub fn $name($($arg: $t),*) -> $ret {
-            unsafe extern "C" {
-                #[link_name = $sym]
-                fn raw($($arg: <$t as $crate::ffi::Arg>::C),*) -> <$ret as $crate::ffi::Ret>::C;
+/// `box(0)`: an erased argument of a call into compiled Lean.
+#[doc(hidden)]
+pub fn erased() -> *mut lean_object {
+    Obj::boxed(0).into_raw()
+}
+
+/// How a value comes out of a boxed position (an `EST.Out`'s field): an object as itself, a
+/// scalar unboxed (`lean_box` or, for 64-bit and floating-point values, a boxed constructor).
+#[doc(hidden)]
+pub trait FromBoxed: Sized {
+    fn from_boxed(o: Obj) -> Self;
+}
+
+impl<T: Value> FromBoxed for T {
+    fn from_boxed(o: Obj) -> T {
+        T::from_obj(o)
+    }
+}
+
+macro_rules! small_boxed {
+    ($($t:ty),*) => {$(
+        impl FromBoxed for $t {
+            fn from_boxed(o: Obj) -> $t {
+                o.unbox().expect("a boxed scalar") as $t
             }
-            // SAFETY: the declaration is the compiled function's C signature, generated from its
-            // IR (owned arguments passed owned, borrowed ones borrowed, the result owned).
-            unsafe { <$ret as $crate::ffi::Ret>::ret(raw($(<$t as $crate::ffi::Arg>::arg($arg)),*)) }
         }
     )*};
+}
+small_boxed!(u8, u16, u32);
+
+impl FromBoxed for bool {
+    fn from_boxed(o: Obj) -> bool {
+        o.unbox().expect("a boxed Bool") != 0
+    }
+}
+
+impl FromBoxed for u64 {
+    fn from_boxed(o: Obj) -> u64 {
+        o.ctor().expect("a boxed UInt64").u64(0)
+    }
+}
+
+impl FromBoxed for usize {
+    fn from_boxed(o: Obj) -> usize {
+        match o.unbox() {
+            Some(n) => n,
+            None => o.ctor().expect("a boxed USize").usize(0),
+        }
+    }
+}
+
+impl FromBoxed for f64 {
+    fn from_boxed(o: Obj) -> f64 {
+        o.ctor().expect("a boxed Float").f64(0)
+    }
+}
+
+/// An `EIO ε α` result: the `EST.Out` compiled Lean returns, decoded (its cell kept for the next
+/// encode when exclusive, `closure::decode_est_out`).
+impl<T: FromBoxed, E: Value> Ret for Result<T, E> {
+    type C = *mut lean_object;
+    unsafe fn ret(c: *mut lean_object) -> Self {
+        // SAFETY: the caller's contract: `c` is the owned `EST.Out` the compiled function returned.
+        let out = unsafe { Obj::from_raw(c) };
+        match crate::closure::decode_est_out(out) {
+            Ok(v) => Ok(T::from_boxed(v)),
+            Err(e) => Err(E::from_obj(e)),
+        }
+    }
 }
 
 /// A global of compiled Lean read through [`global!`]: the persistent object its module's

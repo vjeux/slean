@@ -87,10 +87,8 @@ pub unsafe extern "C" fn l_SleanAbi_getLevel(
     core_ctx: *mut lean_object,
     core_st: *mut lean_object,
 ) -> *mut lean_object {
-    let h = unsafe { Meta::new(ctx, st, core_ctx, core_st) };
-    out(meta::infer_type::get_level(h.m(), unsafe {
-        Expr::from_raw(e)
-    }))
+    let (h, e) = unsafe { (Meta::new(ctx, st, core_ctx, core_st), Expr::from_raw(e)) };
+    out(meta::infer_type::get_level(h.m(), e))
 }
 
 /// `SleanAbi.isProp : Expr → MetaM Bool` (`Lean.Meta.isProp`).
@@ -102,8 +100,8 @@ pub unsafe extern "C" fn l_SleanAbi_isProp(
     core_ctx: *mut lean_object,
     core_st: *mut lean_object,
 ) -> *mut lean_object {
-    let h = unsafe { Meta::new(ctx, st, core_ctx, core_st) };
-    out(meta::infer_type::is_prop(h.m(), unsafe { Expr::from_raw(e) }).map(Boxed::new))
+    let (h, e) = unsafe { (Meta::new(ctx, st, core_ctx, core_st), Expr::from_raw(e)) };
+    out(meta::infer_type::is_prop(h.m(), e).map(Boxed::new))
 }
 
 /// `SleanAbi.isType : Expr → MetaM Bool` (`Lean.Meta.isType`).
@@ -115,8 +113,8 @@ pub unsafe extern "C" fn l_SleanAbi_isType(
     core_ctx: *mut lean_object,
     core_st: *mut lean_object,
 ) -> *mut lean_object {
-    let h = unsafe { Meta::new(ctx, st, core_ctx, core_st) };
-    out(meta::infer_type::is_type(h.m(), unsafe { Expr::from_raw(e) }).map(Boxed::new))
+    let (h, e) = unsafe { (Meta::new(ctx, st, core_ctx, core_st), Expr::from_raw(e)) };
+    out(meta::infer_type::is_type(h.m(), e).map(Boxed::new))
 }
 
 /// `SleanAbi.typeFormerTypeLevel : Expr → MetaM (Option Level)`
@@ -129,10 +127,8 @@ pub unsafe extern "C" fn l_SleanAbi_typeFormerTypeLevel(
     core_ctx: *mut lean_object,
     core_st: *mut lean_object,
 ) -> *mut lean_object {
-    let h = unsafe { Meta::new(ctx, st, core_ctx, core_st) };
-    out(meta::infer_type::type_former_type_level(h.m(), unsafe {
-        Expr::from_raw(e)
-    }))
+    let (h, e) = unsafe { (Meta::new(ctx, st, core_ctx, core_st), Expr::from_raw(e)) };
+    out(meta::infer_type::type_former_type_level(h.m(), e))
 }
 
 /// `SleanAbi.instantiateTypeLevelParams : ConstantVal → List Level → CoreM Expr`
@@ -144,12 +140,14 @@ pub unsafe extern "C" fn l_SleanAbi_instantiateTypeLevelParams(
     core_ctx: *mut lean_object,
     core_st: *mut lean_object,
 ) -> *mut lean_object {
-    let h = unsafe { Core::new(core_ctx, core_st) };
-    out(core_m::instantiate_type_level_params(
-        h.m(),
-        unsafe { Handle::from_raw(c) },
-        unsafe { Handle::from_raw(us) },
-    ))
+    let (h, c, us) = unsafe {
+        (
+            Core::new(core_ctx, core_st),
+            Handle::from_raw(c),
+            Handle::from_raw(us),
+        )
+    };
+    out(core_m::instantiate_type_level_params(h.m(), c, us))
 }
 
 /// `SleanAbi.getMaxHeartbeats : @& Options → Nat` (`Lean.Core.getMaxHeartbeats`).
@@ -332,9 +330,99 @@ pub extern "C" fn l_SleanAbi_defaultOptionFlags___boxed(
     Boxed::new(core_m::inst_inhabited_option_flags()).into_raw()
 }
 
+/// spec 016 FR9: `SleanAbi.callsInferType : Expr → MetaM Expr`, Lean's `inferType` called through
+/// lean-calls' generated `import!` with lean-types' MetaM handle (built from the four trailing
+/// arguments, as export! will).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanAbi_callsInferType(
+    e: *mut lean_object,
+    ctx: *mut lean_object,
+    st: *mut lean_object,
+    core_ctx: *mut lean_object,
+    core_st: *mut lean_object,
+) -> *mut lean_object {
+    let slots = [ctx, st, core_ctx, core_st];
+    let (mut m, e) = unsafe {
+        (
+            <lean_types::monad::MetaM<'_> as lean_obj::monad::FromArgs>::from_args(&slots),
+            lean_obj::ffi::from_raw::<lean_types::lean::expr::Expr>(e),
+        )
+    };
+    let r = lean_calls::lean::meta::basic::infer_type(&mut m, e);
+    lean_obj::ffi::into_raw(lean_obj::closure::est_out(
+        r.map(lean_obj::Value::into_obj)
+            .map_err(lean_obj::Value::into_obj),
+    ))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanAbi_callsInferType___boxed(
+    e: *mut lean_object,
+    ctx: *mut lean_object,
+    st: *mut lean_object,
+    core_ctx: *mut lean_object,
+    core_st: *mut lean_object,
+    _world: *mut lean_object,
+) -> *mut lean_object {
+    let r = unsafe { l_SleanAbi_callsInferType(e, ctx, st, core_ctx, core_st) };
+    release_all(&[ctx, st, core_ctx, core_st]);
+    r
+}
+
+/// spec 016 FR9: `SleanAbi.callsIsProp : Expr → MetaM Bool`, `Lean.Meta.isProp` through lean-calls
+/// (an `EIO` result of a boxed scalar).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanAbi_callsIsProp(
+    e: *mut lean_object,
+    ctx: *mut lean_object,
+    st: *mut lean_object,
+    core_ctx: *mut lean_object,
+    core_st: *mut lean_object,
+) -> *mut lean_object {
+    let slots = [ctx, st, core_ctx, core_st];
+    let (mut m, e) = unsafe {
+        (
+            <lean_types::monad::MetaM<'_> as lean_obj::monad::FromArgs>::from_args(&slots),
+            lean_obj::ffi::from_raw::<lean_types::lean::expr::Expr>(e),
+        )
+    };
+    let r = lean_calls::lean::meta::infer_type::is_prop(&mut m, e);
+    lean_obj::ffi::into_raw(lean_obj::closure::est_out(
+        r.map(|b| lean_obj::Obj::boxed(b as usize))
+            .map_err(lean_obj::Value::into_obj),
+    ))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanAbi_callsIsProp___boxed(
+    e: *mut lean_object,
+    ctx: *mut lean_object,
+    st: *mut lean_object,
+    core_ctx: *mut lean_object,
+    core_st: *mut lean_object,
+    _world: *mut lean_object,
+) -> *mut lean_object {
+    let r = unsafe { l_SleanAbi_callsIsProp(e, ctx, st, core_ctx, core_st) };
+    release_all(&[ctx, st, core_ctx, core_st]);
+    r
+}
+
+/// spec 016 FR9: `SleanAbi.callsHeadBeta : Expr → Expr`, the pure `Lean.Expr.headBeta` through
+/// lean-calls.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanAbi_callsHeadBeta(e: *mut lean_object) -> *mut lean_object {
+    let e = unsafe { lean_obj::ffi::from_raw::<lean_types::lean::expr::Expr>(e) };
+    lean_obj::ffi::into_raw(lean_calls::lean::expr::head_beta(e))
+}
+
 /// The entry points, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
     vec![
+        l_SleanAbi_callsInferType as *const (),
+        l_SleanAbi_callsInferType___boxed as *const (),
+        l_SleanAbi_callsIsProp as *const (),
+        l_SleanAbi_callsIsProp___boxed as *const (),
+        l_SleanAbi_callsHeadBeta as *const (),
         l_SleanAbi_invalidExtMsg as *const (),
         l_SleanAbi_defaultOptionFlags as *const (),
         l_SleanAbi_defaultOptionFlags___boxed as *const (),

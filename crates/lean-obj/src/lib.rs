@@ -27,6 +27,12 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![warn(clippy::undocumented_unsafe_blocks)]
 
+// The glue macros' expansions name this crate by its absolute path, from inside it too.
+extern crate self as lean_obj;
+
+/// Calls into compiled Lean (tier-2 glue; syntax by IR, spec 016's plan.md).
+pub use lean_obj_macros::import;
+
 pub mod closure;
 pub mod containers;
 pub mod except;

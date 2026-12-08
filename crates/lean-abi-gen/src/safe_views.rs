@@ -26,7 +26,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 /// A type in an object position (a container element, a generic argument): scalars boxed.
-fn sty(ty: &RustTy, g: &[u32]) -> String {
+pub(crate) fn sty(ty: &RustTy, g: &[u32]) -> String {
     match ty {
         RustTy::Bool | RustTy::Scalar(_) | RustTy::Char | RustTy::Enum { .. } => {
             format!("crate::Boxed<{}>", fty(ty, g))
@@ -59,7 +59,7 @@ fn sty(ty: &RustTy, g: &[u32]) -> String {
 }
 
 /// A field's type in constructors and getters: scalars unboxed, the rest handles.
-fn fty(ty: &RustTy, g: &[u32]) -> String {
+pub(crate) fn fty(ty: &RustTy, g: &[u32]) -> String {
     match ty {
         RustTy::Bool => "bool".into(),
         RustTy::Scalar(s) => s.rust().into(),

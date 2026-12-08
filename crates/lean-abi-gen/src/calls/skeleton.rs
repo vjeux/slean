@@ -317,6 +317,32 @@ pub(crate) fn spine(
 
 /// The skeleton of `module` from its IR declarations `decls`.
 pub fn module_skeleton(tdb: &TypeDb, env: &FileEnv, st: &mut Local, decls: &[Decl]) -> Skeleton {
+    module_render(tdb, env, st, decls, Render::Skeleton)
+}
+
+/// `module`'s compiled declarations as `lean_obj::import!` items (lean-calls, SAFETY.md tier 2):
+/// the same declarations and names as [`module_skeleton`], typed with lean-types' handles.
+pub fn module_imports(tdb: &TypeDb, env: &FileEnv, st: &mut Local, decls: &[Decl]) -> Skeleton {
+    let mut sk = module_render(tdb, env, st, decls, Render::Import);
+    if sk.functions > 0 {
+        sk.code = format!("lean_obj::import! {{\n{}}}\n", sk.code);
+    }
+    sk
+}
+
+#[derive(Clone, Copy)]
+enum Render {
+    Skeleton,
+    Import,
+}
+
+fn module_render(
+    tdb: &TypeDb,
+    env: &FileEnv,
+    st: &mut Local,
+    decls: &[Decl],
+    render: Render,
+) -> Skeleton {
     let mut sk = Skeleton::default();
     // Names first, so that colliding ones are told apart by their namespace.
     let mut fns: Vec<(&Decl, u32)> = Vec::new();
@@ -365,7 +391,11 @@ pub fn module_skeleton(tdb: &TypeDb, env: &FileEnv, st: &mut Local, decls: &[Dec
             ));
             continue;
         };
-        match function(tdb, env, st, d, &sig, &name) {
+        let rendered = match render {
+            Render::Skeleton => function(tdb, env, st, d, &sig, &name),
+            Render::Import => import_item(tdb, env, st, d, &sig, &name),
+        };
+        match rendered {
             Ok(code) => {
                 sk.code.push_str(&code);
                 sk.functions += 1;
@@ -374,6 +404,187 @@ pub fn module_skeleton(tdb: &TypeDb, env: &FileEnv, st: &mut Local, decls: &[Dec
         }
     }
     sk
+}
+
+/// The monads whose trailing arguments a call into compiled Lean passes as one handle
+/// (lean-types' `monad` layers) and their numbers of trailing arguments.
+const IMPORT_HANDLES: &[(&str, &str, usize)] = &[
+    ("Lean.Core.CoreM", "CoreM", 2),
+    ("Lean.Meta.MetaM", "MetaM", 4),
+    ("Lean.Elab.Term.TermElabM", "TermM", 6),
+    ("Lean.Elab.Tactic.TacticM", "TacticM", 8),
+    ("Lean.Meta.Sym.SymM", "SymM", 6),
+    ("Lean.Meta.Grind.GrindM", "GrindM", 9),
+    ("Lean.Meta.Grind.GoalM", "GoalM", 10),
+];
+
+/// A type for lean-calls: lean-types' spelling (`safe_views`), from outside lean-types.
+fn lt(s: String) -> String {
+    s.replace("crate::", "lean_types::")
+}
+
+/// A value's lean-types type in an argument or result position: scalars unboxed (enums as their
+/// representation), the rest handles, unit-like values as `Obj`.
+fn lt_value(rt: &RustTy, g: &[u32]) -> String {
+    match rt {
+        RustTy::Erased | RustTy::Unit => "lean_obj::Obj".into(),
+        RustTy::Enum { repr, .. } => repr.rust().into(),
+        RustTy::Bool | RustTy::Scalar(_) | RustTy::Char => lt(crate::safe_views::fty(rt, g)),
+        _ => lt(crate::safe_views::sty(rt, g)),
+    }
+}
+
+/// One `import!` item: the safe signature, the C symbol and the C argument list in compiled
+/// order (spec 016's plan.md).
+fn import_item(
+    tdb: &TypeDb,
+    env: &FileEnv,
+    st: &mut Local,
+    d: &Decl,
+    sig: &Signature,
+    name: &str,
+) -> Result<String, String> {
+    let arity = d.params().len() as u32;
+    let lean = d.name().to_string();
+    let (symbol, extern_c) = match d {
+        Decl::Extern { ext, .. } => match ext.iter().find(|e| {
+            matches!(e, ExternEntry::Adhoc(b) | ExternEntry::Inline(b, _) | ExternEntry::Standard(b, _)
+                if { let s = b.to_string(); s == "c" || s == "all" })
+        }) {
+            Some(ExternEntry::Standard(_, c)) => (c.clone(), true),
+            Some(ExternEntry::Inline(..)) => return Err("an inline C extern".into()),
+            _ => (env.export_name(d.name()).unwrap_or_else(|| env.symbol_stem(d.name())), false),
+        },
+        _ => (env.export_name(d.name()).unwrap_or_else(|| env.symbol_stem(d.name())), false),
+    };
+    if d.params().is_empty() && matches!(d, Decl::Fdecl { .. }) {
+        return Err("a constant (a global, for global!)".into());
+    }
+    // Compiler-made or macro-made declarations (`_override` constructors, which lean-glue has,
+    // `_aux_…_macroRules_…`, …) are not what ports call.
+    if let Some(slean_ir::name::Comp::Str(s)) = d.name().comps().last()
+        && s.starts_with('_')
+    {
+        return Err(format!("an auxiliary declaration (`{s}`)"));
+    }
+    let monad = sig.monad.map(|m| tdb.name(m));
+    let monad_args = sig
+        .params
+        .iter()
+        .zip(d.params())
+        .filter(|(p, q)| p.from_monad && q.ty != IrType::Void)
+        .count();
+    let handle = IMPORT_HANDLES
+        .iter()
+        .find(|(m, _, n)| monad.as_deref() == Some(*m) && *n == monad_args);
+    let mut generics: std::collections::BTreeSet<u32> = std::collections::BTreeSet::new();
+    let mut rust_params: Vec<String> = Vec::new();
+    let mut call: Vec<String> = Vec::new();
+    let mut slots = 0;
+    let mut owned_slots: Vec<usize> = Vec::new();
+    if let Some((_, h, _)) = handle {
+        rust_params.push(format!("m: &mut lean_types::monad::{h}<'_>"));
+    }
+    for (i, (p, q)) in sig.params.iter().zip(d.params()).enumerate() {
+        if q.ty == IrType::Void {
+            continue;
+        }
+        if slots > 0 && !(p.from_monad && handle.is_some()) {
+            return Err("the monad's arguments are not the last ones".into());
+        }
+        if q.ty == IrType::Erased {
+            if !extern_c {
+                call.push("_".into());
+            }
+            continue;
+        }
+        if p.from_monad && handle.is_some() {
+            if !q.borrow {
+                owned_slots.push(slots);
+            }
+            slots += 1;
+            continue;
+        }
+        let rt = tdb.rust_type_in(st, p.ty, p.depth, arity);
+        if rt == RustTy::Erased {
+            if q.ty.is_scalar() {
+                return Err("an erased scalar argument".into());
+            }
+            call.push("_".into());
+            continue;
+        }
+        let rt = fit(rt, &q.ty);
+        params_of(&rt, &mut generics);
+        let g: Vec<u32> = generics.iter().copied().collect();
+        let pname = format!(
+            "{}{}",
+            rust_ident(&param_name(&tdb.name(p.name))).trim_start_matches("r#"),
+            i
+        );
+        let ty = lt_value(&rt, &g);
+        if q.borrow && !q.ty.is_scalar() {
+            rust_params.push(format!("{pname}: &{ty}"));
+        } else {
+            rust_params.push(format!("{pname}: {ty}"));
+        }
+        call.push(pname);
+    }
+    if handle.is_some() {
+        let owned = if owned_slots.is_empty() {
+            String::new()
+        } else {
+            format!(
+                " owned({})",
+                owned_slots
+                    .iter()
+                    .map(|k| k.to_string())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
+        };
+        call.push(format!("m..{slots}{owned}"));
+    }
+    let ret_ty = match ret_of(tdb, st, sig, d) {
+        Ret::Plain(rt) => {
+            params_of(&rt, &mut generics);
+            let g: Vec<u32> = generics.iter().copied().collect();
+            lt_value(&rt, &g)
+        }
+        Ret::Eio { value, error } => {
+            params_of(&value, &mut generics);
+            params_of(&error, &mut generics);
+            let g: Vec<u32> = generics.iter().copied().collect();
+            format!(
+                "core::result::Result<{}, {}>",
+                lt_value(&value, &g),
+                lt_value(&error, &g)
+            )
+        }
+    };
+    let generics = if generics.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "<{}>",
+            generics
+                .iter()
+                .map(|i| format!("T{i}: lean_obj::Value"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
+    };
+    let in_order = call.len() == rust_params.len() - usize::from(handle.is_some())
+        && handle.is_none()
+        && !call.iter().any(|c| c == "_");
+    let call = if in_order {
+        String::new()
+    } else {
+        format!("({})", call.join(", "))
+    };
+    Ok(format!(
+        "    /// `{lean}`\n    pub fn {name}{generics}({}) -> {ret_ty} = \"{symbol}\"{call};\n",
+        rust_params.join(", ")
+    ))
 }
 
 /// One forwarding function.

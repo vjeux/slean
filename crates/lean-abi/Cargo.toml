@@ -9,6 +9,10 @@ repository.workspace = true
 [dependencies]
 slean-rt = { path = "../slean-rt" }
 slean-leanobj = { path = "../slean-leanobj" }
+# abi-selftest's runtime tests of lean-calls' import! (spec 016 FR9).
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+lean-calls = { path = "../lean-calls" }
 
 [dev-dependencies]
 slean-rt = { path = "../slean-rt", features = ["abi"] }

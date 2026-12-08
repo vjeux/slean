@@ -559,6 +559,9 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 name = "lean-abi"
 version = "0.0.0"
 dependencies = [
+ "lean-calls",
+ "lean-obj",
+ "lean-types",
  "slean-leanobj",
  "slean-rt",
 ]
@@ -577,6 +580,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "lean-calls"
+version = "0.0.0"
+dependencies = [
+ "lean-obj",
+ "lean-types",
+]
+
+[[package]]
 name = "lean-glue"
 version = "0.0.0"
 dependencies = [
@@ -587,7 +598,17 @@ dependencies = [
 name = "lean-obj"
 version = "0.0.0"
 dependencies = [
+ "lean-obj-macros",
  "slean-rt",
+]
+
+[[package]]
+name = "lean-obj-macros"
+version = "0.0.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn",
 ]
 
 [[package]]

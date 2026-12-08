@@ -8,6 +8,8 @@ repository.workspace = true
 
 [dependencies]
 slean-rt = { path = "../slean-rt" }
+# import! (tier-2 glue, syntax by IR).
+lean-obj-macros = { path = "../lean-obj-macros" }
 
 [dev-dependencies]
 slean-rt = { path = "../slean-rt", features = ["abi"] }

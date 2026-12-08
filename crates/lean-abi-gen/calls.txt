@@ -1,0 +1,20 @@
+# The Lean modules whose compiled declarations lean-calls imports (`cargo xtask abi-gen --calls`).
+# Elaborator core's runtime (SynthInstance and the Meta/Core functions it calls):
+Lean.CoreM
+Lean.Meta.Basic
+Lean.Meta.InferType
+Lean.Meta.WHNF
+Lean.Meta.ExprDefEq
+Lean.MetavarContext
+Lean.LocalContext
+Lean.Message
+Lean.Util.Trace
+Lean.Data.Options
+Lean.Meta.DiscrTree.Types
+Lean.Meta.DiscrTree.Basic
+Lean.Meta.DiscrTree.Main
+Lean.Meta.Instances
+Lean.Meta.AbstractMVars
+Lean.Meta.SynthInstance
+Lean.Util.Profile
+Lean.Expr
