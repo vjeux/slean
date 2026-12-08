@@ -116,45 +116,96 @@ pub fn check_decl(tc: &mut Checker<'_>, decls: &[ExportDecl], k: usize) -> R<()>
     }
 }
 
-/// Checks every declaration of an export, in order, on a kernel thread with a large
-/// stack (see [`tc::STACK_SIZE`]).
-pub fn check_export(store: &Frozen, decls: &[ExportDecl]) -> Result<(), CheckError> {
+/// Checks every declaration of an export on `threads` kernel threads, each with a
+/// large stack (see [`tc::STACK_SIZE`]).
+///
+/// Workers take consecutive chunks of declarations from a shared counter, so each
+/// worker checks its declarations in increasing order: a worker's caches only hold
+/// facts about terms of earlier declarations, whose constants are all visible to later
+/// ones. A rejection anywhere stops the others; the error reported is the rejection
+/// of lowest index found (or a decline if nothing was rejected).
+pub fn check_export(
+    store: &Frozen,
+    decls: &[ExportDecl],
+    threads: usize,
+) -> Result<(), CheckError> {
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     let env = build_env(store, decls)?;
+    let threads = threads.clamp(1, 1024);
+    const CHUNK: usize = 16;
+    let next = AtomicUsize::new(0);
+    let stop = AtomicBool::new(false);
+    let errors: Mutex<Vec<CheckError>> = Mutex::new(Vec::new());
     std::thread::scope(|s| {
-        std::thread::Builder::new()
-            .name("slean-kernel".into())
-            .stack_size(tc::STACK_SIZE)
-            .spawn_scoped(s, || check_range(store, &env, decls))
-            .expect("spawn a kernel thread")
-            .join()
-            .unwrap_or_else(|_| {
-                Err(CheckError {
-                    decl: 0,
-                    name: String::new(),
-                    error: KernelError {
-                        failure: Failure::Decline,
-                        msg: "internal error: the kernel panicked".into(),
-                    },
+        let mut handles = Vec::new();
+        for i in 0..threads {
+            let (env, next, stop, errors) = (&env, &next, &stop, &errors);
+            let h = std::thread::Builder::new()
+                .name(format!("slean-kernel-{i}"))
+                .stack_size(tc::STACK_SIZE)
+                .spawn_scoped(s, move || {
+                    let mut tc = Checker::new(store, env);
+                    tc.set_stack_room(tc::STACK_SIZE - tc::STACK_MARGIN);
+                    loop {
+                        let start = next.fetch_add(CHUNK, Ordering::Relaxed);
+                        if start >= decls.len() || stop.load(Ordering::Relaxed) {
+                            break;
+                        }
+                        for k in start..(start + CHUNK).min(decls.len()) {
+                            if tc.st.num_local_exprs() > SESSION_EXPRS {
+                                tc.reset_session();
+                            }
+                            if let Err(e) = check_decl(&mut tc, decls, k) {
+                                let name = decl_name(&decls[k])
+                                    .map_or_else(String::new, |n| store.name_to_string(n));
+                                if e.failure == Failure::Reject {
+                                    stop.store(true, Ordering::Relaxed);
+                                }
+                                errors
+                                    .lock()
+                                    .unwrap_or_else(|p| p.into_inner())
+                                    .push(CheckError {
+                                        decl: k,
+                                        name,
+                                        error: *e,
+                                    });
+                                // A worker's later declarations may depend on this one.
+                                tc.reset_session();
+                            }
+                            if stop.load(Ordering::Relaxed) {
+                                break;
+                            }
+                        }
+                    }
                 })
-            })
-    })
-}
-
-fn check_range(store: &Frozen, env: &Env, decls: &[ExportDecl]) -> Result<(), CheckError> {
-    let mut tc = Checker::new(store, env);
-    tc.set_stack_room(tc::STACK_SIZE - tc::STACK_MARGIN);
-    for k in 0..decls.len() {
-        if tc.st.num_local_exprs() > SESSION_EXPRS {
-            tc.reset_session();
+                .expect("spawn a kernel thread");
+            handles.push(h);
         }
-        if let Err(e) = check_decl(&mut tc, decls, k) {
-            let name = decl_name(&decls[k]).map_or_else(String::new, |n| store.name_to_string(n));
-            return Err(CheckError {
-                decl: k,
-                name,
-                error: *e,
-            });
+        for h in handles {
+            if h.join().is_err() {
+                errors
+                    .lock()
+                    .unwrap_or_else(|p| p.into_inner())
+                    .push(CheckError {
+                        decl: 0,
+                        name: String::new(),
+                        error: KernelError {
+                            failure: Failure::Decline,
+                            msg: "internal error: the kernel panicked".into(),
+                        },
+                    });
+            }
         }
+    });
+    let errors = errors.into_inner().unwrap_or_else(|p| p.into_inner());
+    let best = errors
+        .iter()
+        .filter(|e| e.error.failure == Failure::Reject)
+        .min_by_key(|e| e.decl)
+        .or_else(|| errors.iter().min_by_key(|e| e.decl));
+    match best {
+        Some(e) => Err(e.clone()),
+        None => Ok(()),
     }
-    Ok(())
 }

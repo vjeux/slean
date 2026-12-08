@@ -78,7 +78,7 @@ struct CheckArgs {
 
 fn parse_check_args(args: &[String]) -> Result<CheckArgs, String> {
     let mut file = None;
-    let mut threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let mut threads = std::thread::available_parallelism().map_or(4, |n| n.get().min(4));
     let mut stats = false;
     let mut it = args.iter();
     while let Some(a) = it.next() {
@@ -130,7 +130,7 @@ fn check(args: &[String]) -> i32 {
         );
     }
     let t1 = Instant::now();
-    let result = slean_kernel::check_export(&export.store, &export.decls);
+    let result = slean_kernel::check_export(&export.store, &export.decls, a.threads);
     if a.stats {
         eprintln!("checked in {:.2?}", t1.elapsed());
     }

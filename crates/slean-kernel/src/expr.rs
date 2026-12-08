@@ -23,9 +23,41 @@ fn rebuild<T: TermsMut>(s: &mut T, v: ExprView, kids: &[ExprId]) -> ExprId {
     }
 }
 
+type Memo = FxHashMap<(u32, u32), ExprId>;
+
+thread_local! {
+    /// Memo tables reused across traversals (a traversal may start another one inside
+    /// its callback, so this is a pool rather than a single table).
+    static MEMO_POOL: std::cell::RefCell<Vec<Memo>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Runs `f` with an empty memo table from the pool.
+fn with_memo<R>(f: impl FnOnce(&mut Memo) -> R) -> R {
+    let mut m = MEMO_POOL.with(|p| p.borrow_mut().pop()).unwrap_or_default();
+    let r = f(&mut m);
+    // A table that grew large would make every later `clear` expensive: drop it.
+    if m.capacity() <= 1 << 10 {
+        m.clear();
+        MEMO_POOL.with(|p| p.borrow_mut().push(m));
+    }
+    r
+}
+
+/// Generic replace with an offset (number of binders crossed), memoized on
+/// `(expr, offset)` within the call. `f` returns `Some` to replace a subterm, `None`
+/// to descend.
+pub(crate) fn replace<T: TermsMut>(
+    s: &mut T,
+    e: ExprId,
+    offset: u32,
+    f: &mut impl FnMut(&mut T, ExprId, u32) -> Option<ExprId>,
+) -> ExprId {
+    with_memo(|cache| replace_rec(s, e, offset, f, cache))
+}
+
 /// Generic replace with an offset (number of binders crossed), memoized on
 /// `(expr, offset)`. `f` returns `Some` to replace a subterm, `None` to descend.
-pub(crate) fn replace<T: TermsMut>(
+pub(crate) fn replace_rec<T: TermsMut>(
     s: &mut T,
     e: ExprId,
     offset: u32,
@@ -42,8 +74,8 @@ pub(crate) fn replace<T: TermsMut>(
     let v = s.expr_view(e);
     let r = match v {
         ExprView::App(fun, a) => {
-            let f2 = replace(s, fun, offset, f, cache);
-            let a2 = replace(s, a, offset, f, cache);
+            let f2 = replace_rec(s, fun, offset, f, cache);
+            let a2 = replace_rec(s, a, offset, f, cache);
             if f2 == fun && a2 == a {
                 e
             } else {
@@ -51,8 +83,8 @@ pub(crate) fn replace<T: TermsMut>(
             }
         }
         ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
-            let t2 = replace(s, t, offset, f, cache);
-            let b2 = replace(s, b, offset + 1, f, cache);
+            let t2 = replace_rec(s, t, offset, f, cache);
+            let b2 = replace_rec(s, b, offset + 1, f, cache);
             if t2 == t && b2 == b {
                 e
             } else {
@@ -60,9 +92,9 @@ pub(crate) fn replace<T: TermsMut>(
             }
         }
         ExprView::Let(_, t, val, b, _) => {
-            let t2 = replace(s, t, offset, f, cache);
-            let v2 = replace(s, val, offset, f, cache);
-            let b2 = replace(s, b, offset + 1, f, cache);
+            let t2 = replace_rec(s, t, offset, f, cache);
+            let v2 = replace_rec(s, val, offset, f, cache);
+            let b2 = replace_rec(s, b, offset + 1, f, cache);
             if t2 == t && v2 == val && b2 == b {
                 e
             } else {
@@ -70,7 +102,7 @@ pub(crate) fn replace<T: TermsMut>(
             }
         }
         ExprView::MData(_, x) | ExprView::Proj(_, _, x) => {
-            let x2 = replace(s, x, offset, f, cache);
+            let x2 = replace_rec(s, x, offset, f, cache);
             if x2 == x { e } else { rebuild(s, v, &[x2]) }
         }
         _ => e,
@@ -84,26 +116,19 @@ pub(crate) fn lift_loose_bvars<T: TermsMut>(st: &mut T, e: ExprId, s: u32, d: u3
     if d == 0 || s >= st.expr(e).loose_bvar_range() {
         return e;
     }
-    let mut cache = FxHashMap::default();
-    replace(
-        st,
-        e,
-        0,
-        &mut |st, m, off| {
-            let s1 = s.saturating_add(off);
-            let n = st.expr(m);
-            if s1 >= n.loose_bvar_range() {
-                return Some(m);
-            }
-            if let ExprView::BVar(i) = n.view()
-                && i >= s1
-            {
-                return Some(st.mk_bvar(i + d));
-            }
-            None
-        },
-        &mut cache,
-    )
+    replace(st, e, 0, &mut |st, m, off| {
+        let s1 = s.saturating_add(off);
+        let n = st.expr(m);
+        if s1 >= n.loose_bvar_range() {
+            return Some(m);
+        }
+        if let ExprView::BVar(i) = n.view()
+            && i >= s1
+        {
+            return Some(st.mk_bvar(i + d));
+        }
+        None
+    })
 }
 
 /// Lowers loose bound variables `>= s` by `d` (requires `s >= d`).
@@ -111,26 +136,19 @@ pub(crate) fn lower_loose_bvars<T: TermsMut>(st: &mut T, e: ExprId, s: u32, d: u
     if d == 0 || s >= st.expr(e).loose_bvar_range() {
         return e;
     }
-    let mut cache = FxHashMap::default();
-    replace(
-        st,
-        e,
-        0,
-        &mut |st, m, off| {
-            let s1 = s.saturating_add(off);
-            let n = st.expr(m);
-            if s1 >= n.loose_bvar_range() {
-                return Some(m);
-            }
-            if let ExprView::BVar(i) = n.view()
-                && i >= s1
-            {
-                return Some(st.mk_bvar(i - d));
-            }
-            None
-        },
-        &mut cache,
-    )
+    replace(st, e, 0, &mut |st, m, off| {
+        let s1 = s.saturating_add(off);
+        let n = st.expr(m);
+        if s1 >= n.loose_bvar_range() {
+            return Some(m);
+        }
+        if let ExprView::BVar(i) = n.view()
+            && i >= s1
+        {
+            return Some(st.mk_bvar(i - d));
+        }
+        None
+    })
 }
 
 /// Replaces loose bound variable `s + i` by `subst[i]` for `i < n`, and lowers the
@@ -145,31 +163,24 @@ pub(crate) fn instantiate_from<T: TermsMut>(
     if n == 0 || s >= st.expr(e).loose_bvar_range() {
         return e;
     }
-    let mut cache = FxHashMap::default();
-    replace(
-        st,
-        e,
-        0,
-        &mut |st, m, off| {
-            let s1 = s.saturating_add(off);
-            let node = st.expr(m);
-            if s1 >= node.loose_bvar_range() {
-                return Some(m);
-            }
-            if let ExprView::BVar(vidx) = node.view()
-                && vidx >= s1
-            {
-                return Some(if vidx - s1 < n {
-                    let v = subst[(vidx - s1) as usize];
-                    lift_loose_bvars(st, v, 0, off)
-                } else {
-                    st.mk_bvar(vidx - n)
-                });
-            }
-            None
-        },
-        &mut cache,
-    )
+    replace(st, e, 0, &mut |st, m, off| {
+        let s1 = s.saturating_add(off);
+        let node = st.expr(m);
+        if s1 >= node.loose_bvar_range() {
+            return Some(m);
+        }
+        if let ExprView::BVar(vidx) = node.view()
+            && vidx >= s1
+        {
+            return Some(if vidx - s1 < n {
+                let v = subst[(vidx - s1) as usize];
+                lift_loose_bvars(st, v, 0, off)
+            } else {
+                st.mk_bvar(vidx - n)
+            });
+        }
+        None
+    })
 }
 
 /// `instantiate(e, v)` for a single value: bound variable 0 becomes `v`.
@@ -183,30 +194,23 @@ pub(crate) fn instantiate_rev<T: TermsMut>(st: &mut T, e: ExprId, subst: &[ExprI
     if n == 0 || st.expr(e).loose_bvar_range() == 0 {
         return e;
     }
-    let mut cache = FxHashMap::default();
-    replace(
-        st,
-        e,
-        0,
-        &mut |st, m, off| {
-            let node = st.expr(m);
-            if off >= node.loose_bvar_range() {
-                return Some(m);
-            }
-            if let ExprView::BVar(vidx) = node.view()
-                && vidx >= off
-            {
-                return Some(if vidx - off < n {
-                    let v = subst[(n - (vidx - off) - 1) as usize];
-                    lift_loose_bvars(st, v, 0, off)
-                } else {
-                    st.mk_bvar(vidx - n)
-                });
-            }
-            None
-        },
-        &mut cache,
-    )
+    replace(st, e, 0, &mut |st, m, off| {
+        let node = st.expr(m);
+        if off >= node.loose_bvar_range() {
+            return Some(m);
+        }
+        if let ExprView::BVar(vidx) = node.view()
+            && vidx >= off
+        {
+            return Some(if vidx - off < n {
+                let v = subst[(n - (vidx - off) - 1) as usize];
+                lift_loose_bvars(st, v, 0, off)
+            } else {
+                st.mk_bvar(vidx - n)
+            });
+        }
+        None
+    })
 }
 
 /// Replaces the free variables `fvars[i]` by bound variables, the last one becoming
@@ -216,30 +220,23 @@ pub(crate) fn abstract_fvars<T: TermsMut>(st: &mut T, e: ExprId, fvars: &[ExprId
     if n == 0 || !st.expr(e).has_fvar() {
         return e;
     }
-    let mut cache = FxHashMap::default();
-    replace(
-        st,
-        e,
-        0,
-        &mut |st, m, off| {
-            let node = st.expr(m);
-            if !node.has_fvar() {
-                return Some(m);
-            }
-            if node.kind() == ExprKind::FVar {
-                let mut i = n;
-                while i > 0 {
-                    i -= 1;
-                    if fvars[i as usize] == m {
-                        return Some(st.mk_bvar(off + n - i - 1));
-                    }
+    replace(st, e, 0, &mut |st, m, off| {
+        let node = st.expr(m);
+        if !node.has_fvar() {
+            return Some(m);
+        }
+        if node.kind() == ExprKind::FVar {
+            let mut i = n;
+            while i > 0 {
+                i -= 1;
+                if fvars[i as usize] == m {
+                    return Some(st.mk_bvar(off + n - i - 1));
                 }
-                return Some(m);
             }
-            None
-        },
-        &mut cache,
-    )
+            return Some(m);
+        }
+        None
+    })
 }
 
 /// Whether bound variable `i` occurs loose in `e`.
@@ -278,42 +275,35 @@ pub(crate) fn instantiate_lparams<T: TermsMut>(
     if ps.is_empty() || !st.expr(e).has_level_param() {
         return e;
     }
-    let mut cache = FxHashMap::default();
     let mut lcache: FxHashMap<u32, LevelsId> = FxHashMap::default();
-    replace(
-        st,
-        e,
-        0,
-        &mut |st, m, _| {
-            let node = st.expr(m);
-            if !node.has_level_param() {
-                return Some(m);
+    replace(st, e, 0, &mut |st, m, _| {
+        let node = st.expr(m);
+        if !node.has_level_param() {
+            return Some(m);
+        }
+        match node.view() {
+            ExprView::Sort(l) => {
+                let l2 = st.instantiate_level(l, ps, ls);
+                Some(st.mk_sort(l2))
             }
-            match node.view() {
-                ExprView::Sort(l) => {
-                    let l2 = st.instantiate_level(l, ps, ls);
-                    Some(st.mk_sort(l2))
-                }
-                ExprView::Const(c, us) => {
-                    let us2 = if let Some(&r) = lcache.get(&us.raw()) {
-                        r
-                    } else {
-                        let old: Vec<LevelId> = st.levels(us).to_vec();
-                        let new: Vec<LevelId> = old
-                            .iter()
-                            .map(|&l| st.instantiate_level(l, ps, ls))
-                            .collect();
-                        let r = st.intern_levels(&new);
-                        lcache.insert(us.raw(), r);
-                        r
-                    };
-                    Some(st.mk_const(c, us2))
-                }
-                _ => None,
+            ExprView::Const(c, us) => {
+                let us2 = if let Some(&r) = lcache.get(&us.raw()) {
+                    r
+                } else {
+                    let old: Vec<LevelId> = st.levels(us).to_vec();
+                    let new: Vec<LevelId> = old
+                        .iter()
+                        .map(|&l| st.instantiate_level(l, ps, ls))
+                        .collect();
+                    let r = st.intern_levels(&new);
+                    lcache.insert(us.raw(), r);
+                    r
+                };
+                Some(st.mk_const(c, us2))
             }
-        },
-        &mut cache,
-    )
+            _ => None,
+        }
+    })
 }
 
 /// Lean's `cheap_beta_reduce`.

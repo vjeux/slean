@@ -873,32 +873,46 @@ impl<'a> Checker<'a> {
 
     fn infer_app(&mut self, e: ExprId, infer_only: bool) -> R<ExprId> {
         if !infer_only {
-            let ExprView::App(f, a) = self.view(e) else {
-                unreachable!()
-            };
-            let ft = self.infer_core(f, false)?;
-            let f_type = self.ensure_pi(ft)?;
-            let a_type = self.infer_core(a, false)?;
-            let ExprView::Pi(_, d_type, body, _) = self.view(f_type) else {
-                unreachable!()
-            };
-            let ok = if self.is_eager_reduce(a) {
-                let saved = std::mem::replace(&mut self.eager_reduce, true);
-                let r = self.is_def_eq(a_type, d_type);
-                self.eager_reduce = saved;
-                r?
-            } else {
-                self.is_def_eq(a_type, d_type)?
-            };
-            if !ok {
-                return reject(format!(
-                    "application type mismatch: {}\nargument has type {}\nbut is expected to have type {}",
-                    self.pp(e),
-                    self.pp(a_type),
-                    self.pp(d_type)
-                ));
+            // Lean checks `f a₁ … aₙ` one application at a time, instantiating the rest
+            // of the function's type after each argument. Here the type keeps its
+            // pending arguments, and only the domains compared with the arguments' types
+            // are instantiated: the same terms are compared, without materializing the
+            // telescope n times.
+            let (f, args) = self.spine(e);
+            let mut cur = self.infer_core(f, false)?;
+            let mut j = 0;
+            for i in 0..args.len() {
+                if self.kind(cur) != ExprKind::Pi {
+                    cur = instantiate_rev(&mut self.st, cur, &args[j..i]);
+                    cur = self.ensure_pi(cur)?;
+                    j = i;
+                }
+                let ExprView::Pi(_, dom, body, _) = self.view(cur) else {
+                    unreachable!()
+                };
+                let d_type = instantiate_rev(&mut self.st, dom, &args[j..i]);
+                let a = args[i];
+                let a_type = self.infer_core(a, false)?;
+                let ok = if self.is_eager_reduce(a) {
+                    let saved = std::mem::replace(&mut self.eager_reduce, true);
+                    let r = self.is_def_eq(a_type, d_type);
+                    self.eager_reduce = saved;
+                    r?
+                } else {
+                    self.is_def_eq(a_type, d_type)?
+                };
+                if !ok {
+                    let app = self.st.mk_apps(f, &args[..=i]);
+                    return reject(format!(
+                        "application type mismatch: {}\nargument has type {}\nbut is expected to have type {}",
+                        self.pp(app),
+                        self.pp(a_type),
+                        self.pp(d_type)
+                    ));
+                }
+                cur = body;
             }
-            Ok(instantiate1(&mut self.st, body, a))
+            Ok(instantiate_rev(&mut self.st, cur, &args[j..]))
         } else {
             let (f, args) = self.spine(e);
             let mut f_type = self.infer_core(f, true)?;

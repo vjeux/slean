@@ -1271,66 +1271,59 @@ impl ElimNested {
         }
         let np = self.params.len();
         let mut err: Option<Box<crate::tc::KernelError>> = None;
-        let mut cache = FxHashMap::default();
         let params = self.params.clone();
-        let e2 = replace(
-            &mut tc.st,
-            e,
-            0,
-            &mut |st, t, _| {
-                if err.is_some() {
-                    return Some(t);
-                }
-                if let ExprView::Const(c, ls) = st.expr_view(t)
-                    && let Some(&nn) = rec_map.get(&c)
-                {
-                    return Some(st.mk_const(nn, ls));
-                }
-                let mut args = Vec::new();
-                let f = st.app_spine(t, &mut args);
-                let ExprView::Const(fc, _) = st.expr_view(f) else {
-                    return None;
-                };
-                if let Some(nested) = self.nested_of(fc) {
-                    if args.len() < np {
-                        err = Some(Box::new(crate::tc::KernelError {
+        let e2 = replace(&mut tc.st, e, 0, &mut |st, t, _| {
+            if err.is_some() {
+                return Some(t);
+            }
+            if let ExprView::Const(c, ls) = st.expr_view(t)
+                && let Some(&nn) = rec_map.get(&c)
+            {
+                return Some(st.mk_const(nn, ls));
+            }
+            let mut args = Vec::new();
+            let f = st.app_spine(t, &mut args);
+            let ExprView::Const(fc, _) = st.expr_view(f) else {
+                return None;
+            };
+            if let Some(nested) = self.nested_of(fc) {
+                if args.len() < np {
+                    err = Some(Box::new(crate::tc::KernelError {
                             failure: crate::tc::Failure::Reject,
                             msg: "failed to restore nested inductive types, auxiliary type is not applied to all parameters".into(),
                         }));
-                        return Some(t);
-                    }
-                    let ab = abstract_fvars(st, nested, &params);
-                    let new_t = instantiate_rev(st, ab, &as_);
-                    return Some(st.mk_apps(new_t, &args[np..]));
+                    return Some(t);
                 }
-                if let Some((nested, aux_i)) = self.get_nested_if_aux_constructor(aux_env, fc) {
-                    if args.len() < np {
-                        err = Some(Box::new(crate::tc::KernelError {
+                let ab = abstract_fvars(st, nested, &params);
+                let new_t = instantiate_rev(st, ab, &as_);
+                return Some(st.mk_apps(new_t, &args[np..]));
+            }
+            if let Some((nested, aux_i)) = self.get_nested_if_aux_constructor(aux_env, fc) {
+                if args.len() < np {
+                    err = Some(Box::new(crate::tc::KernelError {
                             failure: crate::tc::Failure::Reject,
                             msg: "failed to restore nested inductive types, auxiliary constructor is not applied to all parameters".into(),
                         }));
-                        return Some(t);
-                    }
-                    let ab = abstract_fvars(st, nested, &params);
-                    let new_nested = instantiate_rev(st, ab, &as_);
-                    let mut i_args = Vec::new();
-                    let i = st.app_spine(new_nested, &mut i_args);
-                    let ExprView::Const(i_name, i_ls) = st.expr_view(i) else {
-                        err = Some(Box::new(crate::tc::KernelError {
+                    return Some(t);
+                }
+                let ab = abstract_fvars(st, nested, &params);
+                let new_nested = instantiate_rev(st, ab, &as_);
+                let mut i_args = Vec::new();
+                let i = st.app_spine(new_nested, &mut i_args);
+                let ExprView::Const(i_name, i_ls) = st.expr_view(i) else {
+                    err = Some(Box::new(crate::tc::KernelError {
                             failure: crate::tc::Failure::Reject,
                             msg: "failed to restore nested inductive types, nested occurrence is not an inductive type application".into(),
                         }));
-                        return Some(t);
-                    };
-                    let new_fn_name = replace_prefix(st, fc, aux_i, i_name);
-                    let new_fn = st.mk_const(new_fn_name, i_ls);
-                    let r = st.mk_apps(new_fn, &i_args);
-                    return Some(st.mk_apps(r, &args[np..]));
-                }
-                None
-            },
-            &mut cache,
-        );
+                    return Some(t);
+                };
+                let new_fn_name = replace_prefix(st, fc, aux_i, i_name);
+                let new_fn = st.mk_const(new_fn_name, i_ls);
+                let r = st.mk_apps(new_fn, &i_args);
+                return Some(st.mk_apps(r, &args[np..]));
+            }
+            None
+        });
         if let Some(e) = err {
             return Err(e);
         }
