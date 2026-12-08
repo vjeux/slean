@@ -16,6 +16,9 @@ pub(super) const EVAL_OPEN: usize = 1 << 15;
 /// ids are dense, so their low bits index it).
 pub(super) const EVAL_CLOSED: usize = 1 << 16;
 
+/// Entries of the direct-mapped cache of closure instantiations ([`Vk::inst`]).
+pub(super) const INST_CACHE: usize = 1 << 14;
+
 #[inline(always)]
 fn open_slot(e: ExprId, env: EnvId, sub: Sub) -> usize {
     let h = mix2(u64::from(e.0) | (u64::from(sub.0) << 32), u64::from(env.0));
@@ -36,6 +39,7 @@ impl Vk<'_> {
             env
         };
         self.stats.evals += 1;
+        self.stats.evals_by_kind[(n.kind() as usize).min(15)] += 1;
         if env == EnvId::EMPTY {
             let slot = (e.0 as usize) & (EVAL_CLOSED - 1);
             let c = self.eval_closed[slot];
@@ -54,6 +58,7 @@ impl Vk<'_> {
             }
         }
         self.stats.eval_misses += 1;
+        self.stats.misses_by_kind[(n.kind() as usize).min(15)] += 1;
         self.guard()?;
         let v = self.eval_miss(e, n, env, sub)?;
         if env == EnvId::EMPTY {
@@ -63,6 +68,28 @@ impl Vk<'_> {
             self.eval_open[open_slot(e, env, sub)] = (e.0, env.0, sub.0, v.0);
         }
         Ok(v)
+    }
+
+    /// [`Vk::eval_miss`] of an application with more arguments than the fixed spine.
+    #[cold]
+    #[inline(never)]
+    fn eval_app_wide(&mut self, e: ExprId, env: EnvId, sub: Sub) -> R<V> {
+        let mut args: Vec<ExprId> = Vec::new();
+        let mut f = e;
+        loop {
+            let fnode = self.ex(f);
+            if fnode.kind() != ExprKind::App {
+                break;
+            }
+            args.push(fnode.app_arg());
+            f = fnode.app_fn();
+        }
+        let fv = self.eval(f, env, sub)?;
+        let mut vs: Vec<V> = Vec::with_capacity(args.len());
+        for &a in args.iter().rev() {
+            vs.push(self.eval(a, env, sub)?);
+        }
+        self.apply(fv, &vs)
     }
 
     fn eval_miss(&mut self, e: ExprId, n: &ExprNode, env: EnvId, sub: Sub) -> R<V> {
@@ -77,22 +104,29 @@ impl Vk<'_> {
                 self.mk_const(c, ls)
             }
             ExprView::App(..) => {
-                let mut args: smallvec::SmallVec<[ExprId; 16]> = smallvec::SmallVec::new();
+                // Spines up to `SPINE` arguments in fixed arrays (no bookkeeping per push).
+                const SPINE: usize = 16;
+                let mut args = [ExprId(0); SPINE];
+                let mut k = 0;
                 let mut f = e;
                 loop {
                     let fnode = self.ex(f);
                     if fnode.kind() != ExprKind::App {
                         break;
                     }
-                    args.push(fnode.app_arg());
+                    if k == SPINE {
+                        return self.eval_app_wide(e, env, sub);
+                    }
+                    args[k] = fnode.app_arg();
+                    k += 1;
                     f = fnode.app_fn();
                 }
                 let fv = self.eval(f, env, sub)?;
-                let mut vs: smallvec::SmallVec<[V; 16]> = smallvec::SmallVec::new();
-                for &a in args.iter().rev() {
-                    vs.push(self.eval(a, env, sub)?);
+                let mut vs = [V(0); SPINE];
+                for i in 0..k {
+                    vs[i] = self.eval(args[k - 1 - i], env, sub)?;
                 }
-                self.apply(fv, &vs)?
+                self.apply(fv, &vs[..k])?
             }
             ExprView::Lam(..) => {
                 let env = self.trim(env, e);
@@ -165,13 +199,20 @@ impl Vk<'_> {
     /// The closure of a `Lam`, `Pi` or `PiTyped` value applied to `x`: its body's value (for
     /// `PiTyped`, the type of the lambda's body).
     pub(super) fn inst(&mut self, clo: V, x: V) -> R<V> {
+        let slot = (mix2(u64::from(clo.0), u64::from(x.0)) as usize) & (INST_CACHE - 1);
+        let c = self.inst_cache[slot];
+        if c.0 == clo.0 && c.1 == x.0 {
+            return Ok(V(c.2));
+        }
         let n = self.node(clo);
         let env = self.push(EnvId(n.b), x);
         let body = self.ex(ExprId(n.a)).binder_body();
-        match n.tag {
-            Tag::PiTyped => self.infer(body, env, Sub(n.c), true),
-            _ => self.eval(body, env, Sub(n.c)),
-        }
+        let r = match n.tag {
+            Tag::PiTyped => self.infer(body, env, Sub(n.c), true)?,
+            _ => self.eval(body, env, Sub(n.c))?,
+        };
+        self.inst_cache[slot] = (clo.0, x.0, r.0);
+        Ok(r)
     }
 
     /// The domain of a `Lam`, `Pi` or `PiTyped` value.

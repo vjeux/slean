@@ -74,13 +74,22 @@ impl Vk<'_> {
 
     fn check_value(&mut self, cv: &ConstantVal, value: ExprId) -> R<()> {
         self.check_closed(cv.name, value)?;
-        let vt = super::dbg_scope!(
-            self,
-            "infer-value",
-            self.infer(value, EnvId::EMPTY, Sub::ID, false)
-        )?;
         let t = self.eval(cv.ty, EnvId::EMPTY, Sub::ID)?;
-        if !super::dbg_scope!(self, "value-deq", self.def_eq(vt, t))? {
+        let ok = if self.ex(value).kind() == ExprKind::Lam && self.node(t).tag == Tag::Pi {
+            super::dbg_scope!(
+                self,
+                "check-value",
+                self.check_lam(value, EnvId::EMPTY, Sub::ID, t)
+            )?
+        } else {
+            let vt = super::dbg_scope!(
+                self,
+                "infer-value",
+                self.infer(value, EnvId::EMPTY, Sub::ID, false)
+            )?;
+            super::dbg_scope!(self, "value-deq", self.def_eq(vt, t))?
+        };
+        if !ok {
             return reject(format!(
                 "declaration type mismatch, '{}'",
                 self.name_str(cv.name)

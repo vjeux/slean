@@ -70,6 +70,11 @@ pub(crate) struct Stats {
     pub def_eq_misses: u64,
     pub unfolds: u64,
     pub sessions: u64,
+    /// Evaluations and misses by term kind (`ExprKind` order).
+    pub evals_by_kind: [u64; 16],
+    pub misses_by_kind: [u64; 16],
+    /// `Nat` operations computed on big numbers, by operation (`nat_op` order).
+    pub nat_big_ops: [u64; 14],
     pub frames: u64,
     pub trim_builds: u64,
     pub trim_pushes: u64,
@@ -93,6 +98,15 @@ impl Stats {
         self.def_eq_misses += o.def_eq_misses;
         self.unfolds += o.unfolds;
         self.sessions += o.sessions;
+        for (a, b) in self.evals_by_kind.iter_mut().zip(&o.evals_by_kind) {
+            *a += b;
+        }
+        for (a, b) in self.misses_by_kind.iter_mut().zip(&o.misses_by_kind) {
+            *a += b;
+        }
+        for (a, b) in self.nat_big_ops.iter_mut().zip(&o.nat_big_ops) {
+            *a += b;
+        }
         self.frames += o.frames;
         self.trim_builds += o.trim_builds;
         self.trim_pushes += o.trim_pushes;
@@ -106,6 +120,17 @@ impl Stats {
 /// Mathlib's oleans (39 threads), 2^20 checks in 13.2 s with 24 GB where 2^24 took 19.0 s
 /// with 59 GB.
 const SESSION_VALUES: usize = 1 << 20;
+
+/// [`SESSION_VALUES`], or `SLEAN_NBE_SESSION` (log2) for experiments.
+fn session_values() -> usize {
+    static S: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *S.get_or_init(|| {
+        std::env::var("SLEAN_NBE_SESSION")
+            .ok()
+            .and_then(|s| s.parse::<u32>().ok())
+            .map_or(SESSION_VALUES, |k| 1usize << k.min(30))
+    })
+}
 
 /// A memo key: a term, an environment and a substitution.
 type MemoKey = (u32, u32, u32);
@@ -172,6 +197,8 @@ pub(crate) struct Vk<'a> {
     /// Closed evaluations, direct-mapped by term ([`eval::EVAL_CLOSED`]): term,
     /// substitution, value.
     eval_closed: Vec<(u32, u32, u32)>,
+    /// Closure instantiations, direct-mapped by (closure, argument): result.
+    inst_cache: Vec<(u32, u32, u32)>,
     /// Inference results: [check mode, infer only] by (term, environment, substitution),
     /// with the universe parameters a check-mode result depends on.
     infer_memo: [FxHashMap<MemoKey, (V, LevelsId)>; 2],
@@ -267,6 +294,7 @@ impl<'a> Vk<'a> {
             eval_memo: FxHashMap::default(),
             eval_open: vec![(u32::MAX, 0, 0, 0); eval::EVAL_OPEN],
             eval_closed: vec![(u32::MAX, 0, 0); eval::EVAL_CLOSED],
+            inst_cache: vec![(u32::MAX, 0, 0); eval::INST_CACHE],
             infer_memo: [FxHashMap::default(), FxHashMap::default()],
             deq_memo: FxHashMap::default(),
             support_memo: FxHashMap::default(),
@@ -346,6 +374,9 @@ impl<'a> Vk<'a> {
         for e in self.eval_closed.iter_mut() {
             e.0 = u32::MAX;
         }
+        for e in self.inst_cache.iter_mut() {
+            e.0 = u32::MAX;
+        }
         self.infer_memo[0].clear();
         self.infer_memo[1].clear();
         self.deq_memo.clear();
@@ -389,7 +420,8 @@ impl<'a> Vk<'a> {
 
     /// Whether the session holds enough values to start a new one.
     pub fn session_full(&self) -> bool {
-        self.vals.len() > SESSION_VALUES || self.st.num_local_exprs() > SESSION_VALUES
+        let limit = session_values();
+        self.vals.len() > limit || self.st.num_local_exprs() > limit
     }
 
     /// Declares that the current thread's stack has `bytes` of room left.
@@ -515,6 +547,16 @@ impl<'a> Vk<'a> {
         self.intern(Node::new(Tag::NatBig, false, id.0, 0, 0, 0))
     }
 
+    /// [`Vk::mk_nat`] of an owned number (no copy of a big one).
+    fn mk_nat_owned(&mut self, v: num_bigint::BigUint) -> V {
+        let mut digits = v.iter_u64_digits();
+        if digits.len() <= 1 {
+            return self.mk_nat_small(digits.next().unwrap_or(0));
+        }
+        let id = self.st.intern_big_nat(v);
+        self.intern(Node::new(Tag::NatBig, false, id.0, 0, 0, 0))
+    }
+
     fn mk_str(&mut self, s: StrId) -> V {
         self.intern(Node::new(Tag::Str, false, s.0, 0, 0, 0))
     }
@@ -615,8 +657,8 @@ impl<'a> Vk<'a> {
         self.spine[(n.b + i) as usize]
     }
 
-    fn args(&self, v: V) -> Vec<V> {
-        self.spine_of(v).to_vec()
+    fn args(&self, v: V) -> smallvec::SmallVec<[V; 16]> {
+        smallvec::SmallVec::from_slice(self.spine_of(v))
     }
 
     /// The constant at the head of a value, with its levels and number of arguments.

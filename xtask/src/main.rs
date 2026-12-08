@@ -1,6 +1,7 @@
 //! Development tasks: `cargo xtask <task>`. All slean tooling lives here, in Rust.
 
 mod c_scan;
+mod callgrind;
 mod downstream;
 mod elab_prof;
 mod externs;
@@ -40,6 +41,7 @@ fn usage() -> String {
         porting::USAGE,
         downstream::USAGE,
         kbench::USAGE,
+        callgrind::USAGE,
         port_skeleton::USAGE,
         ir::USAGE,
         elab_prof::USAGE,
@@ -77,6 +79,7 @@ fn main() {
         Some("port-skeleton") => port_skeleton::run(args),
         Some("elab-prof") => elab_prof::run(args),
         Some("kbench") => kbench::run(args),
+        Some("callgrind-top") => callgrind::run(args),
         Some("ir-tests") => ir::run(args),
         Some("ir-heartbeats") => ir::heartbeats(args),
         Some("rt-tests") => rt::run(args),

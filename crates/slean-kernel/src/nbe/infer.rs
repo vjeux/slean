@@ -185,17 +185,23 @@ impl Vk<'_> {
             let p = self.ensure_pi(ft)?;
             if !infer_only {
                 let d = V(self.node(p).d);
-                let at = self.infer(a, env, sub, false)?;
-                if !self.is_eager_reduce(a) {
-                    if !self.def_eq(at, d)? {
+                if self.ex(a).kind() == ExprKind::Lam && self.node(d).tag == Tag::Pi {
+                    if !self.check_lam(a, env, sub, d)? {
                         return reject("application type mismatch");
                     }
                 } else {
-                    let saved = std::mem::replace(&mut self.eager, true);
-                    let r = self.def_eq(at, d);
-                    self.eager = saved;
-                    if !r? {
-                        return reject("application type mismatch");
+                    let at = self.infer(a, env, sub, false)?;
+                    if !self.is_eager_reduce(a) {
+                        if !self.def_eq(at, d)? {
+                            return reject("application type mismatch");
+                        }
+                    } else {
+                        let saved = std::mem::replace(&mut self.eager, true);
+                        let r = self.def_eq(at, d);
+                        self.eager = saved;
+                        if !r? {
+                            return reject("application type mismatch");
+                        }
                     }
                 }
             }
@@ -218,6 +224,48 @@ impl Vk<'_> {
         let f = self.ex(n.app_fn());
         f.kind() == ExprKind::App
             && matches!(self.ex(f.app_fn()).view(), ExprView::Const(c, _) if c == self.names.eager_reduce)
+    }
+
+    /// Checks the lambda `e` (in `env`) against the Pi value `want`: what inferring its type
+    /// and comparing that with `want` decides, without building the lambda's type. Each
+    /// binder's type must be a type equal to the expected domain, and the body is checked
+    /// against the codomain instantiated with the same local.
+    pub(super) fn check_lam(&mut self, e: ExprId, env: EnvId, sub: Sub, want: V) -> R<bool> {
+        let mut opened: smallvec::SmallVec<[V; 8]> = smallvec::SmallVec::new();
+        let r = self.check_lam_in(e, env, sub, want, &mut opened);
+        for &x in opened.iter().rev() {
+            self.close(x);
+        }
+        r
+    }
+
+    fn check_lam_in(
+        &mut self,
+        mut e: ExprId,
+        mut env: EnvId,
+        sub: Sub,
+        mut want: V,
+        opened: &mut smallvec::SmallVec<[V; 8]>,
+    ) -> R<bool> {
+        while let ExprView::Lam(_, t, b, _) = self.ex(e).view() {
+            let wn = self.node(want);
+            if wn.tag != Tag::Pi {
+                break;
+            }
+            let s = self.infer(t, env, sub, false)?;
+            self.ensure_sort(s)?;
+            let d = self.eval(t, env, sub)?;
+            if !self.def_eq(d, V(wn.d))? {
+                return Ok(false);
+            }
+            let x = self.open_local(d, V::NONE);
+            opened.push(x);
+            env = self.push(env, x);
+            want = self.inst(want, x)?;
+            e = b;
+        }
+        let bt = self.infer(e, env, sub, false)?;
+        self.def_eq(bt, want)
     }
 
     /// The type of constant `c` at levels `ls`.

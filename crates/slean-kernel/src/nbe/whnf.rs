@@ -114,6 +114,8 @@ impl<'a> Vk<'a> {
             self.debug_stack.push(v);
         }
         let mut t = v;
+        // The values the loop passes through: they all have the same normal form.
+        let mut chain: smallvec::SmallVec<[V; 8]> = smallvec::SmallVec::new();
         let r = loop {
             let t1 = match self.whnf_core(t, false) {
                 Ok(x) => x,
@@ -144,6 +146,7 @@ impl<'a> Vk<'a> {
                     break m;
                 }
                 t = next;
+                chain.push(next);
                 continue;
             }
             match self.unfold(t1)? {
@@ -153,6 +156,7 @@ impl<'a> Vk<'a> {
                         break m;
                     }
                     t = next;
+                    chain.push(next);
                 }
                 None => break t1,
             }
@@ -161,6 +165,9 @@ impl<'a> Vk<'a> {
             self.debug_stack.pop();
         }
         self.memo_mut(v).whnf = r;
+        for &x in &chain {
+            self.memo_mut(x).whnf = r;
+        }
         Ok(r)
     }
 
@@ -460,6 +467,13 @@ impl<'a> Vk<'a> {
 
     /// `nat_lit_to_constructor`
     pub(super) fn nat_to_ctor(&mut self, v: V) -> R<V> {
+        if let Some(x) = self.nat_small(v) {
+            if x == 0 {
+                return Ok(self.w.nat_zero);
+            }
+            let p = self.mk_nat_small(x - 1);
+            return Ok(self.mk_app(self.w.nat_succ, p));
+        }
         let x = self.nat_value(v).expect("a natural number literal");
         if x.is_zero() {
             return Ok(self.w.nat_zero);
@@ -597,6 +611,7 @@ impl<'a> Vk<'a> {
                 0 => x.checked_add(y),
                 1 => Some(x.saturating_sub(y)),
                 2 => x.checked_mul(y),
+                3 => u32::try_from(y).ok().and_then(|k| x.checked_pow(k)),
                 4 => Some(gcd(x, y)),
                 5 => Some(if y == 0 { x } else { x % y }),
                 6 => Some(x.checked_div(y).unwrap_or(0)),
@@ -617,6 +632,15 @@ impl<'a> Vk<'a> {
                 9 => Some(x & y),
                 10 => Some(x | y),
                 11 => Some(x ^ y),
+                12 => {
+                    if x == 0 {
+                        Some(0)
+                    } else if y < 64 && (x << y) >> y == x {
+                        Some(x << y)
+                    } else {
+                        None
+                    }
+                }
                 13 => Some(if y >= 64 { 0 } else { x >> y }),
                 _ => None,
             };
@@ -624,8 +648,13 @@ impl<'a> Vk<'a> {
                 return Ok(Some(self.mk_nat_small(r)));
             }
         }
-        let v1 = self.nat_lit_ext_value(a1);
-        let v2 = self.nat_lit_ext_value(a2);
+        self.stats.nat_big_ops[which as usize] += 1;
+        if let Some(r) = self.reduce_nat_mixed(which, a1, a2)? {
+            return Ok(Some(r));
+        }
+        let v1 = self.nat_ref(a1);
+        let v2 = self.nat_ref(a2);
+        let (v1, v2): (&BigUint, &BigUint) = (&v1, &v2);
         let r = match which {
             0 => {
                 let r = v1 + v2;
@@ -645,18 +674,18 @@ impl<'a> Vk<'a> {
                 r
             }
             3 => {
-                let k = self.count_arg(&v2, "Nat.pow")?;
-                if v1 > BigUint::one() && k != 0 && nat_bytes(&v1) > NAT_MAX_SIZE / k as usize {
+                let k = self.count_arg(v2, "Nat.pow")?;
+                if *v1 > BigUint::one() && k != 0 && nat_bytes(v1) > NAT_MAX_SIZE / k as usize {
                     return reject(
                         "the kernel refused to evaluate `Nat.pow` because the result would exceed the maximum numeral size",
                     );
                 }
                 v1.pow(k)
             }
-            4 => num_integer::Integer::gcd(&v1, &v2),
+            4 => num_integer::Integer::gcd(v1, v2),
             5 => {
                 if v2.is_zero() {
-                    v1
+                    v1.clone()
                 } else {
                     v1 % v2
                 }
@@ -687,8 +716,8 @@ impl<'a> Vk<'a> {
             11 => v1 ^ v2,
             12 => {
                 if !v1.is_zero() {
-                    let k = self.count_arg(&v2, "Nat.shiftLeft")?;
-                    self.check_nat_size(nat_bytes(&v1) + k as usize / 8 + 1)?;
+                    let k = self.count_arg(v2, "Nat.shiftLeft")?;
+                    self.check_nat_size(nat_bytes(v1) + k as usize / 8 + 1)?;
                     v1 << k as usize
                 } else {
                     BigUint::zero()
@@ -700,7 +729,82 @@ impl<'a> Vk<'a> {
             },
             _ => unreachable!(),
         };
-        Ok(Some(self.mk_nat(&r)))
+        Ok(Some(self.mk_nat_owned(r)))
+    }
+
+    /// A `Nat` literal's value, borrowed when it is a big number.
+    fn nat_ref(&self, v: V) -> std::borrow::Cow<'_, BigUint> {
+        let n = self.node(v);
+        match n.tag {
+            Tag::NatBig => std::borrow::Cow::Borrowed(self.st.nat(NatId(n.a))),
+            _ => std::borrow::Cow::Owned(self.nat_lit_ext_value(v)),
+        }
+    }
+
+    /// The operations with one big and one small operand (or two big ones) whose result
+    /// is computed without building big numbers: `&&&` with a small operand, `>>>` to a
+    /// small result, `%` by a small divisor, and the comparisons. (A big literal is at
+    /// least 2^64: smaller values are always small literals.)
+    fn reduce_nat_mixed(&mut self, which: u8, a1: V, a2: V) -> R<Option<V>> {
+        let small = |k: &Self, x: V| {
+            if x == k.w.nat_zero {
+                Some(0)
+            } else {
+                k.nat_small(x)
+            }
+        };
+        let (s1, s2) = (small(self, a1), small(self, a2));
+        let bool_v = |k: &Self, b: bool| if b { k.w.bool_true } else { k.w.bool_false };
+        Ok(match (which, s1, s2) {
+            // Comparisons: a big number is above every small one.
+            (7, Some(_), None) | (7, None, Some(_)) => Some(self.w.bool_false),
+            (8, Some(_), None) => Some(self.w.bool_true),
+            (8, None, Some(_)) => Some(self.w.bool_false),
+            (7, None, None) => Some(bool_v(self, self.nat_ref(a1) == self.nat_ref(a2))),
+            (8, None, None) => Some(bool_v(self, self.nat_ref(a1) <= self.nat_ref(a2))),
+            // `&&&` with a small operand reads the big one's low digit.
+            (9, Some(x), None) => {
+                let lo = self.nat_ref(a2).iter_u64_digits().next().unwrap_or(0);
+                Some(self.mk_nat_small(x & lo))
+            }
+            (9, None, Some(y)) => {
+                let lo = self.nat_ref(a1).iter_u64_digits().next().unwrap_or(0);
+                Some(self.mk_nat_small(lo & y))
+            }
+            // `>>>` by a small amount to a small result.
+            (13, None, Some(k)) => {
+                let b = self.nat_ref(a1);
+                let bits = b.bits();
+                if k >= bits {
+                    Some(self.mk_nat_small(0))
+                } else if bits - k <= 64 {
+                    let (q, r) = ((k / 64) as usize, (k % 64) as u32);
+                    let mut it = b.iter_u64_digits().skip(q);
+                    let lo = it.next().unwrap_or(0);
+                    let hi = it.next().unwrap_or(0);
+                    let x = if r == 0 {
+                        lo
+                    } else {
+                        (lo >> r) | (hi << (64 - r))
+                    };
+                    Some(self.mk_nat_small(x))
+                } else {
+                    let r = &*b >> k as usize;
+                    Some(self.mk_nat_owned(r))
+                }
+            }
+            // `%` by a small divisor.
+            (5, None, Some(m)) if m != 0 => {
+                let b = self.nat_ref(a1);
+                let digits: smallvec::SmallVec<[u64; 8]> = b.iter_u64_digits().collect();
+                let mut rem: u128 = 0;
+                for &d in digits.iter().rev() {
+                    rem = ((rem << 64) | u128::from(d)) % u128::from(m);
+                }
+                Some(self.mk_nat_small(rem as u64))
+            }
+            _ => None,
+        })
     }
 }
 
