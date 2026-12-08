@@ -854,8 +854,9 @@ pub unsafe extern "C-unwind" fn lean_nat_big_mod(
         let (mut b1, mut b2) = ([0], [0]);
         let (x, y) = (nat_limbs(a1, &mut b1), nat_limbs(a2, &mut b2));
         if cmp_mag(x, y) == Ord::Less {
-            lean_inc(a1);
-            return a1;
+            // As Lean (`mpz_to_nat(a1 % a2)`): a new number, not `a1` itself (one allocation and
+            // a heartbeat; sharing shows in later comparisons).
+            return nat_of_limbs(x);
         }
         if y.len() == 1 {
             let r = with_buf(x.len(), |q| divrem_limb_to(x, y[0], q));
