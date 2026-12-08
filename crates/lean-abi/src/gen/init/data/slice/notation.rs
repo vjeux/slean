@@ -3,17 +3,17 @@
 
 /// `Std.Rcc.Sliceable`, represented by its field `mkSlice`.
 #[repr(transparent)]
-pub struct Sliceable<T0>(pub crate::Closure, core::marker::PhantomData<(T0,)>);
+pub struct RccSliceable<T0>(pub crate::Closure, core::marker::PhantomData<(T0,)>);
 
-impl<T0: crate::Handle> Clone for Sliceable<T0> {
+impl<T0: crate::Handle> Clone for RccSliceable<T0> {
     fn clone(&self) -> Self {
-        Sliceable(self.0.clone(), core::marker::PhantomData)
+        RccSliceable(self.0.clone(), core::marker::PhantomData)
     }
 }
 
-unsafe impl<T0: crate::Handle> crate::Handle for Sliceable<T0> {
+unsafe impl<T0: crate::Handle> crate::Handle for RccSliceable<T0> {
     unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
-        Sliceable(
+        RccSliceable(
             unsafe { <crate::Closure as crate::Handle>::from_raw(p) },
             core::marker::PhantomData,
         )
@@ -26,28 +26,292 @@ unsafe impl<T0: crate::Handle> crate::Handle for Sliceable<T0> {
     }
 }
 
-impl<T0: crate::Handle> Sliceable<T0> {
+impl<T0: crate::Handle> RccSliceable<T0> {
     /// `Std.Rcc.Sliceable.mk`
     pub fn mk(mk_slice: crate::Closure) -> Self {
-        Sliceable(mk_slice, core::marker::PhantomData)
+        RccSliceable(mk_slice, core::marker::PhantomData)
     }
     pub fn mk_slice(&self) -> &crate::Closure {
         &self.0
     }
 }
 
-// `Std.Rci.Sliceable`: its name collides with another type of this module; no view yet.
+/// `Std.Rci.Sliceable`, represented by its field `mkSlice`.
+#[repr(transparent)]
+pub struct RciSliceable<T0>(pub crate::Closure, core::marker::PhantomData<(T0,)>);
 
-// `Std.Rco.Sliceable`: its name collides with another type of this module; no view yet.
+impl<T0: crate::Handle> Clone for RciSliceable<T0> {
+    fn clone(&self) -> Self {
+        RciSliceable(self.0.clone(), core::marker::PhantomData)
+    }
+}
 
-// `Std.Ric.Sliceable`: its name collides with another type of this module; no view yet.
+unsafe impl<T0: crate::Handle> crate::Handle for RciSliceable<T0> {
+    unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
+        RciSliceable(
+            unsafe { <crate::Closure as crate::Handle>::from_raw(p) },
+            core::marker::PhantomData,
+        )
+    }
+    fn into_raw(self) -> *mut crate::lean_object {
+        crate::Handle::into_raw(self.0)
+    }
+    fn as_raw(&self) -> *mut crate::lean_object {
+        crate::Handle::as_raw(&self.0)
+    }
+}
 
-// `Std.Rii.Sliceable`: its name collides with another type of this module; no view yet.
+impl<T0: crate::Handle> RciSliceable<T0> {
+    /// `Std.Rci.Sliceable.mk`
+    pub fn mk(mk_slice: crate::Closure) -> Self {
+        RciSliceable(mk_slice, core::marker::PhantomData)
+    }
+    pub fn mk_slice(&self) -> &crate::Closure {
+        &self.0
+    }
+}
 
-// `Std.Rio.Sliceable`: its name collides with another type of this module; no view yet.
+/// `Std.Rco.Sliceable`, represented by its field `mkSlice`.
+#[repr(transparent)]
+pub struct RcoSliceable<T0>(pub crate::Closure, core::marker::PhantomData<(T0,)>);
 
-// `Std.Roc.Sliceable`: its name collides with another type of this module; no view yet.
+impl<T0: crate::Handle> Clone for RcoSliceable<T0> {
+    fn clone(&self) -> Self {
+        RcoSliceable(self.0.clone(), core::marker::PhantomData)
+    }
+}
 
-// `Std.Roi.Sliceable`: its name collides with another type of this module; no view yet.
+unsafe impl<T0: crate::Handle> crate::Handle for RcoSliceable<T0> {
+    unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
+        RcoSliceable(
+            unsafe { <crate::Closure as crate::Handle>::from_raw(p) },
+            core::marker::PhantomData,
+        )
+    }
+    fn into_raw(self) -> *mut crate::lean_object {
+        crate::Handle::into_raw(self.0)
+    }
+    fn as_raw(&self) -> *mut crate::lean_object {
+        crate::Handle::as_raw(&self.0)
+    }
+}
 
-// `Std.Roo.Sliceable`: its name collides with another type of this module; no view yet.
+impl<T0: crate::Handle> RcoSliceable<T0> {
+    /// `Std.Rco.Sliceable.mk`
+    pub fn mk(mk_slice: crate::Closure) -> Self {
+        RcoSliceable(mk_slice, core::marker::PhantomData)
+    }
+    pub fn mk_slice(&self) -> &crate::Closure {
+        &self.0
+    }
+}
+
+/// `Std.Ric.Sliceable`, represented by its field `mkSlice`.
+#[repr(transparent)]
+pub struct RicSliceable<T0>(pub crate::Closure, core::marker::PhantomData<(T0,)>);
+
+impl<T0: crate::Handle> Clone for RicSliceable<T0> {
+    fn clone(&self) -> Self {
+        RicSliceable(self.0.clone(), core::marker::PhantomData)
+    }
+}
+
+unsafe impl<T0: crate::Handle> crate::Handle for RicSliceable<T0> {
+    unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
+        RicSliceable(
+            unsafe { <crate::Closure as crate::Handle>::from_raw(p) },
+            core::marker::PhantomData,
+        )
+    }
+    fn into_raw(self) -> *mut crate::lean_object {
+        crate::Handle::into_raw(self.0)
+    }
+    fn as_raw(&self) -> *mut crate::lean_object {
+        crate::Handle::as_raw(&self.0)
+    }
+}
+
+impl<T0: crate::Handle> RicSliceable<T0> {
+    /// `Std.Ric.Sliceable.mk`
+    pub fn mk(mk_slice: crate::Closure) -> Self {
+        RicSliceable(mk_slice, core::marker::PhantomData)
+    }
+    pub fn mk_slice(&self) -> &crate::Closure {
+        &self.0
+    }
+}
+
+/// `Std.Rii.Sliceable`, represented by its field `mkSlice`.
+#[repr(transparent)]
+pub struct RiiSliceable<T0>(pub crate::Closure, core::marker::PhantomData<(T0,)>);
+
+impl<T0: crate::Handle> Clone for RiiSliceable<T0> {
+    fn clone(&self) -> Self {
+        RiiSliceable(self.0.clone(), core::marker::PhantomData)
+    }
+}
+
+unsafe impl<T0: crate::Handle> crate::Handle for RiiSliceable<T0> {
+    unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
+        RiiSliceable(
+            unsafe { <crate::Closure as crate::Handle>::from_raw(p) },
+            core::marker::PhantomData,
+        )
+    }
+    fn into_raw(self) -> *mut crate::lean_object {
+        crate::Handle::into_raw(self.0)
+    }
+    fn as_raw(&self) -> *mut crate::lean_object {
+        crate::Handle::as_raw(&self.0)
+    }
+}
+
+impl<T0: crate::Handle> RiiSliceable<T0> {
+    /// `Std.Rii.Sliceable.mk`
+    pub fn mk(mk_slice: crate::Closure) -> Self {
+        RiiSliceable(mk_slice, core::marker::PhantomData)
+    }
+    pub fn mk_slice(&self) -> &crate::Closure {
+        &self.0
+    }
+}
+
+/// `Std.Rio.Sliceable`, represented by its field `mkSlice`.
+#[repr(transparent)]
+pub struct RioSliceable<T0>(pub crate::Closure, core::marker::PhantomData<(T0,)>);
+
+impl<T0: crate::Handle> Clone for RioSliceable<T0> {
+    fn clone(&self) -> Self {
+        RioSliceable(self.0.clone(), core::marker::PhantomData)
+    }
+}
+
+unsafe impl<T0: crate::Handle> crate::Handle for RioSliceable<T0> {
+    unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
+        RioSliceable(
+            unsafe { <crate::Closure as crate::Handle>::from_raw(p) },
+            core::marker::PhantomData,
+        )
+    }
+    fn into_raw(self) -> *mut crate::lean_object {
+        crate::Handle::into_raw(self.0)
+    }
+    fn as_raw(&self) -> *mut crate::lean_object {
+        crate::Handle::as_raw(&self.0)
+    }
+}
+
+impl<T0: crate::Handle> RioSliceable<T0> {
+    /// `Std.Rio.Sliceable.mk`
+    pub fn mk(mk_slice: crate::Closure) -> Self {
+        RioSliceable(mk_slice, core::marker::PhantomData)
+    }
+    pub fn mk_slice(&self) -> &crate::Closure {
+        &self.0
+    }
+}
+
+/// `Std.Roc.Sliceable`, represented by its field `mkSlice`.
+#[repr(transparent)]
+pub struct RocSliceable<T0>(pub crate::Closure, core::marker::PhantomData<(T0,)>);
+
+impl<T0: crate::Handle> Clone for RocSliceable<T0> {
+    fn clone(&self) -> Self {
+        RocSliceable(self.0.clone(), core::marker::PhantomData)
+    }
+}
+
+unsafe impl<T0: crate::Handle> crate::Handle for RocSliceable<T0> {
+    unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
+        RocSliceable(
+            unsafe { <crate::Closure as crate::Handle>::from_raw(p) },
+            core::marker::PhantomData,
+        )
+    }
+    fn into_raw(self) -> *mut crate::lean_object {
+        crate::Handle::into_raw(self.0)
+    }
+    fn as_raw(&self) -> *mut crate::lean_object {
+        crate::Handle::as_raw(&self.0)
+    }
+}
+
+impl<T0: crate::Handle> RocSliceable<T0> {
+    /// `Std.Roc.Sliceable.mk`
+    pub fn mk(mk_slice: crate::Closure) -> Self {
+        RocSliceable(mk_slice, core::marker::PhantomData)
+    }
+    pub fn mk_slice(&self) -> &crate::Closure {
+        &self.0
+    }
+}
+
+/// `Std.Roi.Sliceable`, represented by its field `mkSlice`.
+#[repr(transparent)]
+pub struct RoiSliceable<T0>(pub crate::Closure, core::marker::PhantomData<(T0,)>);
+
+impl<T0: crate::Handle> Clone for RoiSliceable<T0> {
+    fn clone(&self) -> Self {
+        RoiSliceable(self.0.clone(), core::marker::PhantomData)
+    }
+}
+
+unsafe impl<T0: crate::Handle> crate::Handle for RoiSliceable<T0> {
+    unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
+        RoiSliceable(
+            unsafe { <crate::Closure as crate::Handle>::from_raw(p) },
+            core::marker::PhantomData,
+        )
+    }
+    fn into_raw(self) -> *mut crate::lean_object {
+        crate::Handle::into_raw(self.0)
+    }
+    fn as_raw(&self) -> *mut crate::lean_object {
+        crate::Handle::as_raw(&self.0)
+    }
+}
+
+impl<T0: crate::Handle> RoiSliceable<T0> {
+    /// `Std.Roi.Sliceable.mk`
+    pub fn mk(mk_slice: crate::Closure) -> Self {
+        RoiSliceable(mk_slice, core::marker::PhantomData)
+    }
+    pub fn mk_slice(&self) -> &crate::Closure {
+        &self.0
+    }
+}
+
+/// `Std.Roo.Sliceable`, represented by its field `mkSlice`.
+#[repr(transparent)]
+pub struct RooSliceable<T0>(pub crate::Closure, core::marker::PhantomData<(T0,)>);
+
+impl<T0: crate::Handle> Clone for RooSliceable<T0> {
+    fn clone(&self) -> Self {
+        RooSliceable(self.0.clone(), core::marker::PhantomData)
+    }
+}
+
+unsafe impl<T0: crate::Handle> crate::Handle for RooSliceable<T0> {
+    unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
+        RooSliceable(
+            unsafe { <crate::Closure as crate::Handle>::from_raw(p) },
+            core::marker::PhantomData,
+        )
+    }
+    fn into_raw(self) -> *mut crate::lean_object {
+        crate::Handle::into_raw(self.0)
+    }
+    fn as_raw(&self) -> *mut crate::lean_object {
+        crate::Handle::as_raw(&self.0)
+    }
+}
+
+impl<T0: crate::Handle> RooSliceable<T0> {
+    /// `Std.Roo.Sliceable.mk`
+    pub fn mk(mk_slice: crate::Closure) -> Self {
+        RooSliceable(mk_slice, core::marker::PhantomData)
+    }
+    pub fn mk_slice(&self) -> &crate::Closure {
+        &self.0
+    }
+}

@@ -212,11 +212,11 @@ impl MsgEmbed {
 
 crate::handle! {
     /// `Lean.Widget.RpcEncodablePacket._@.Lean.Widget.InteractiveDiagnostic.1765450820._hygCtx._hyg.1`
-    pub struct _1;
+    pub struct _1765450820_hygCtx_hyg1;
 }
 
-/// The constructors of [`_1`], fields borrowed.
-pub enum _1View<'a> {
+/// The constructors of [`_1765450820_hygCtx_hyg1`], fields borrowed.
+pub enum _1765450820_hygCtx_hyg1View<'a> {
     /// `Lean.Widget.RpcEncodablePacket.expr._@.Lean.Widget.InteractiveDiagnostic.1765450820._hygCtx._hyg.1`
     Expr {
         a0: &'a crate::lean::data::json::basic::Json,
@@ -240,18 +240,18 @@ pub enum _1View<'a> {
     },
 }
 
-impl _1 {
+impl _1765450820_hygCtx_hyg1 {
     /// `Lean.Widget.RpcEncodablePacket.expr._@.Lean.Widget.InteractiveDiagnostic.1765450820._hygCtx._hyg.1`
     pub fn expr(a0: crate::lean::data::json::basic::Json) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0)], 0);
-        _1(o)
+        _1765450820_hygCtx_hyg1(o)
     }
     /// `Lean.Widget.RpcEncodablePacket.goal._@.Lean.Widget.InteractiveDiagnostic.1765450820._hygCtx._hyg.1`
     pub fn goal(a0: crate::lean::data::json::basic::Json) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0)], 0);
-        _1(o)
+        _1765450820_hygCtx_hyg1(o)
     }
     /// `Lean.Widget.RpcEncodablePacket.widget._@.Lean.Widget.InteractiveDiagnostic.1765450820._hygCtx._hyg.1`
     pub fn widget(
@@ -260,7 +260,7 @@ impl _1 {
     ) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(wi), crate::obj::into_obj(alt)], 0);
-        _1(o)
+        _1765450820_hygCtx_hyg1(o)
     }
     /// `Lean.Widget.RpcEncodablePacket.trace._@.Lean.Widget.InteractiveDiagnostic.1765450820._hygCtx._hyg.1`
     pub fn trace(
@@ -282,33 +282,74 @@ impl _1 {
             ],
             0,
         );
-        _1(o)
+        _1765450820_hygCtx_hyg1(o)
     }
-    pub fn view(&self) -> _1View<'_> {
+    pub fn view(&self) -> _1765450820_hygCtx_hyg1View<'_> {
         match self.0.tag() {
-            0 => _1View::Expr {
+            0 => _1765450820_hygCtx_hyg1View::Expr {
                 a0: unsafe { self.0.field::<crate::lean::data::json::basic::Json>(0) },
             },
-            1 => _1View::Goal {
+            1 => _1765450820_hygCtx_hyg1View::Goal {
                 a0: unsafe { self.0.field::<crate::lean::data::json::basic::Json>(0) },
             },
-            2 => _1View::Widget {
+            2 => _1765450820_hygCtx_hyg1View::Widget {
                 wi: unsafe { self.0.field::<crate::lean::data::json::basic::Json>(0) },
                 alt: unsafe { self.0.field::<crate::lean::data::json::basic::Json>(1) },
             },
-            3 => _1View::Trace {
+            3 => _1765450820_hygCtx_hyg1View::Trace {
                 indent: unsafe { self.0.field::<crate::lean::data::json::basic::Json>(0) },
                 cls: unsafe { self.0.field::<crate::lean::data::json::basic::Json>(1) },
                 msg: unsafe { self.0.field::<crate::lean::data::json::basic::Json>(2) },
                 collapsed: unsafe { self.0.field::<crate::lean::data::json::basic::Json>(3) },
                 children: unsafe { self.0.field::<crate::lean::data::json::basic::Json>(4) },
             },
-            t => panic!("_1: invalid constructor tag {t}"),
+            t => panic!("_1765450820_hygCtx_hyg1: invalid constructor tag {t}"),
         }
     }
 }
 
-// `Lean.Widget.RpcEncodablePacket._@.Lean.Widget.InteractiveDiagnostic.2157017296._hygCtx._hyg.1`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Lean.Widget.RpcEncodablePacket._@.Lean.Widget.InteractiveDiagnostic.2157017296._hygCtx._hyg.1`
+    pub struct _2157017296_hygCtx_hyg1;
+}
+
+/// The constructors of [`_2157017296_hygCtx_hyg1`], fields borrowed.
+pub enum _2157017296_hygCtx_hyg1View<'a> {
+    /// `Lean.Widget.RpcEncodablePacket.strict._@.Lean.Widget.InteractiveDiagnostic.2157017296._hygCtx._hyg.1`
+    Strict {
+        a0: &'a crate::lean::data::json::basic::Json,
+    },
+    /// `Lean.Widget.RpcEncodablePacket.lazy._@.Lean.Widget.InteractiveDiagnostic.2157017296._hygCtx._hyg.1`
+    Lazy {
+        a0: &'a crate::lean::data::json::basic::Json,
+    },
+}
+
+impl _2157017296_hygCtx_hyg1 {
+    /// `Lean.Widget.RpcEncodablePacket.strict._@.Lean.Widget.InteractiveDiagnostic.2157017296._hygCtx._hyg.1`
+    pub fn strict(a0: crate::lean::data::json::basic::Json) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0)], 0);
+        _2157017296_hygCtx_hyg1(o)
+    }
+    /// `Lean.Widget.RpcEncodablePacket.lazy._@.Lean.Widget.InteractiveDiagnostic.2157017296._hygCtx._hyg.1`
+    pub fn lazy(a0: crate::lean::data::json::basic::Json) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0)], 0);
+        _2157017296_hygCtx_hyg1(o)
+    }
+    pub fn view(&self) -> _2157017296_hygCtx_hyg1View<'_> {
+        match self.0.tag() {
+            0 => _2157017296_hygCtx_hyg1View::Strict {
+                a0: unsafe { self.0.field::<crate::lean::data::json::basic::Json>(0) },
+            },
+            1 => _2157017296_hygCtx_hyg1View::Lazy {
+                a0: unsafe { self.0.field::<crate::lean::data::json::basic::Json>(0) },
+            },
+            t => panic!("_2157017296_hygCtx_hyg1: invalid constructor tag {t}"),
+        }
+    }
+}
 
 crate::handle! {
     /// `Lean.Widget.RpcEncodablePacket._@.Lean.Widget.InteractiveDiagnostic.2989700264._hygCtx._hyg.2`

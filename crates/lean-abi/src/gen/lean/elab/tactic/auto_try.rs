@@ -11,7 +11,7 @@ impl Candidate {
     pub fn mk(
         kind: crate::lean::elab::tactic::auto_try::TriggerKind,
         r#ref: crate::init::prelude::Syntax,
-        env: crate::lean::environment::Environment,
+        env: crate::lean::environment::LeanEnvironment,
         mctx: crate::lean::metavar_context::MetavarContext,
         opts: crate::lean::data::options::Options,
         naming_ctx: crate::lean::message::NamingContext,
@@ -50,11 +50,11 @@ impl Candidate {
     pub fn with_ref(self, v: crate::init::prelude::Syntax) -> Self {
         Candidate(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 7, 0) })
     }
-    pub fn env(&self) -> &crate::lean::environment::Environment {
-        unsafe { self.0.field::<crate::lean::environment::Environment>(2) }
+    pub fn env(&self) -> &crate::lean::environment::LeanEnvironment {
+        unsafe { self.0.field::<crate::lean::environment::LeanEnvironment>(2) }
     }
     /// `{ self with env := v }`
-    pub fn with_env(self, v: crate::lean::environment::Environment) -> Self {
+    pub fn with_env(self, v: crate::lean::environment::LeanEnvironment) -> Self {
         Candidate(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 7, 0) })
     }
     pub fn mctx(&self) -> &crate::lean::metavar_context::MetavarContext {
@@ -100,7 +100,7 @@ pub enum TriggerKindView<'a> {
     /// `_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.TriggerKind.unsolvedGoal`
     UnsolvedGoal {
         tactic_seq: &'a crate::init::prelude::Syntax,
-        insert_pos: &'a crate::init::prelude::Raw,
+        insert_pos: &'a crate::init::prelude::PosRaw,
     },
     /// `_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.TriggerKind.sorryTactic`
     SorryTactic,
@@ -110,7 +110,7 @@ impl TriggerKind {
     /// `_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.TriggerKind.unsolvedGoal`
     pub fn unsolved_goal(
         tactic_seq: crate::init::prelude::Syntax,
-        insert_pos: crate::init::prelude::Raw,
+        insert_pos: crate::init::prelude::PosRaw,
     ) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
@@ -131,7 +131,7 @@ impl TriggerKind {
         match self.0.tag() {
             0 => TriggerKindView::UnsolvedGoal {
                 tactic_seq: unsafe { self.0.field::<crate::init::prelude::Syntax>(0) },
-                insert_pos: unsafe { self.0.field::<crate::init::prelude::Raw>(1) },
+                insert_pos: unsafe { self.0.field::<crate::init::prelude::PosRaw>(1) },
             },
             1 => TriggerKindView::SorryTactic,
             t => panic!("TriggerKind: invalid constructor tag {t}"),

@@ -62,7 +62,7 @@ crate::handle! {
 impl InlayHintInfo {
     /// `Lean.Elab.InlayHintInfo.mk`
     pub fn mk(
-        position: crate::init::prelude::Raw,
+        position: crate::init::prelude::PosRaw,
         label: crate::lean::elab::info_tree::inlay_hints::InlayHintLabel,
         kind_q: crate::Option<
             crate::Boxed<crate::lean::elab::info_tree::inlay_hints::InlayHintKind>,
@@ -88,11 +88,11 @@ impl InlayHintInfo {
         unsafe { o.set_scalar::<u8>(41, padding_right as u8) };
         InlayHintInfo(o)
     }
-    pub fn position(&self) -> &crate::init::prelude::Raw {
-        unsafe { self.0.field::<crate::init::prelude::Raw>(0) }
+    pub fn position(&self) -> &crate::init::prelude::PosRaw {
+        unsafe { self.0.field::<crate::init::prelude::PosRaw>(0) }
     }
     /// `{ self with position := v }`
-    pub fn with_position(self, v: crate::init::prelude::Raw) -> Self {
+    pub fn with_position(self, v: crate::init::prelude::PosRaw) -> Self {
         InlayHintInfo(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 5, 2) })
     }
     pub fn label(&self) -> &crate::lean::elab::info_tree::inlay_hints::InlayHintLabel {

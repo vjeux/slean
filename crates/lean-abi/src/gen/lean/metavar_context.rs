@@ -41,10 +41,10 @@ impl DelayedMetavarAssignment {
 
 crate::handle! {
     /// `Lean.DependsOn.State`
-    pub struct State;
+    pub struct DependsOnState;
 }
 
-impl State {
+impl DependsOnState {
     /// `Lean.DependsOn.State.mk`
     pub fn mk(
         visited: crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::Expr>,
@@ -56,7 +56,7 @@ impl State {
             &[crate::obj::into_obj(visited), crate::obj::into_obj(mctx)],
             0,
         );
-        State(o)
+        DependsOnState(o)
     }
     pub fn visited(
         &self,
@@ -73,7 +73,7 @@ impl State {
         self,
         v: crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::Expr>,
     ) -> Self {
-        State(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
+        DependsOnState(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
     }
     pub fn mctx(&self) -> &crate::lean::metavar_context::MetavarContext {
         unsafe {
@@ -83,7 +83,7 @@ impl State {
     }
     /// `{ self with mctx := v }`
     pub fn with_mctx(self, v: crate::lean::metavar_context::MetavarContext) -> Self {
-        State(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
+        DependsOnState(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
     }
 }
 
@@ -424,10 +424,10 @@ impl MetavarContext {
 
 crate::handle! {
     /// `Lean.MetavarContext.LevelMVarToParam.Context`
-    pub struct Context;
+    pub struct LevelMVarToParamContext;
 }
 
-impl Context {
+impl LevelMVarToParamContext {
     /// `Lean.MetavarContext.LevelMVarToParam.Context.mk`
     pub fn mk(
         param_name_prefix: crate::init::prelude::Name,
@@ -444,34 +444,174 @@ impl Context {
             ],
             0,
         );
-        Context(o)
+        LevelMVarToParamContext(o)
     }
     pub fn param_name_prefix(&self) -> &crate::init::prelude::Name {
         unsafe { self.0.field::<crate::init::prelude::Name>(0) }
     }
     /// `{ self with paramNamePrefix := v }`
     pub fn with_param_name_prefix(self, v: crate::init::prelude::Name) -> Self {
-        Context(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 3, 0) })
+        LevelMVarToParamContext(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 3, 0) })
     }
     pub fn already_used_pred(&self) -> &crate::Closure {
         unsafe { self.0.field::<crate::Closure>(1) }
     }
     /// `{ self with alreadyUsedPred := v }`
     pub fn with_already_used_pred(self, v: crate::Closure) -> Self {
-        Context(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 3, 0) })
+        LevelMVarToParamContext(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 3, 0) })
     }
     pub fn except(&self) -> &crate::Closure {
         unsafe { self.0.field::<crate::Closure>(2) }
     }
     /// `{ self with except := v }`
     pub fn with_except(self, v: crate::Closure) -> Self {
-        Context(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 3, 0) })
+        LevelMVarToParamContext(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 3, 0) })
     }
 }
 
-// `Lean.MetavarContext.LevelMVarToParam.State`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Lean.MetavarContext.LevelMVarToParam.State`
+    pub struct LevelMVarToParamState;
+}
 
-// `Lean.MetavarContext.MkBinding.Context`: its name collides with another type of this module; no view yet.
+impl LevelMVarToParamState {
+    /// `Lean.MetavarContext.LevelMVarToParam.State.mk`
+    pub fn mk(
+        mctx: crate::lean::metavar_context::MetavarContext,
+        param_names: crate::Array<crate::init::prelude::Name>,
+        next_param_idx: crate::Nat,
+        cache: crate::lean_std::data::hash_map::basic::HashMap<
+            crate::lean::expr::ExprStructEq,
+            crate::lean::expr::Expr,
+        >,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[
+                crate::obj::into_obj(mctx),
+                crate::obj::into_obj(param_names),
+                crate::obj::into_obj(next_param_idx),
+                crate::obj::into_obj(cache),
+            ],
+            0,
+        );
+        LevelMVarToParamState(o)
+    }
+    pub fn mctx(&self) -> &crate::lean::metavar_context::MetavarContext {
+        unsafe {
+            self.0
+                .field::<crate::lean::metavar_context::MetavarContext>(0)
+        }
+    }
+    /// `{ self with mctx := v }`
+    pub fn with_mctx(self, v: crate::lean::metavar_context::MetavarContext) -> Self {
+        LevelMVarToParamState(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 4, 0) })
+    }
+    pub fn param_names(&self) -> &crate::Array<crate::init::prelude::Name> {
+        unsafe { self.0.field::<crate::Array<crate::init::prelude::Name>>(1) }
+    }
+    /// `{ self with paramNames := v }`
+    pub fn with_param_names(self, v: crate::Array<crate::init::prelude::Name>) -> Self {
+        LevelMVarToParamState(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 4, 0) })
+    }
+    pub fn next_param_idx(&self) -> &crate::Nat {
+        unsafe { self.0.field::<crate::Nat>(2) }
+    }
+    /// `{ self with nextParamIdx := v }`
+    pub fn with_next_param_idx(self, v: crate::Nat) -> Self {
+        LevelMVarToParamState(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 4, 0) })
+    }
+    pub fn cache(
+        &self,
+    ) -> &crate::lean_std::data::hash_map::basic::HashMap<
+        crate::lean::expr::ExprStructEq,
+        crate::lean::expr::Expr,
+    > {
+        unsafe {
+            self.0
+                .field::<crate::lean_std::data::hash_map::basic::HashMap<
+                    crate::lean::expr::ExprStructEq,
+                    crate::lean::expr::Expr,
+                >>(3)
+        }
+    }
+    /// `{ self with cache := v }`
+    pub fn with_cache(
+        self,
+        v: crate::lean_std::data::hash_map::basic::HashMap<
+            crate::lean::expr::ExprStructEq,
+            crate::lean::expr::Expr,
+        >,
+    ) -> Self {
+        LevelMVarToParamState(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 4, 0) })
+    }
+}
+
+crate::handle! {
+    /// `Lean.MetavarContext.MkBinding.Context`
+    pub struct MkBindingContext;
+}
+
+impl MkBindingContext {
+    /// `Lean.MetavarContext.MkBinding.Context.mk`
+    pub fn mk(
+        quot_context: crate::init::prelude::Name,
+        preserve_order: bool,
+        binder_info_for_m_vars: crate::lean::expr::BinderInfo,
+        mvar_ids_to_abstract: crate::lean_std::data::tree_set::basic::TreeSet<
+            crate::lean::expr::MVarId,
+        >,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[
+                crate::obj::into_obj(quot_context),
+                crate::obj::into_obj(mvar_ids_to_abstract),
+            ],
+            2,
+        );
+        unsafe { o.set_scalar::<u8>(16, preserve_order as u8) };
+        unsafe { o.set_scalar::<u8>(17, binder_info_for_m_vars as u8) };
+        MkBindingContext(o)
+    }
+    pub fn quot_context(&self) -> &crate::init::prelude::Name {
+        unsafe { self.0.field::<crate::init::prelude::Name>(0) }
+    }
+    /// `{ self with quotContext := v }`
+    pub fn with_quot_context(self, v: crate::init::prelude::Name) -> Self {
+        MkBindingContext(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 2) })
+    }
+    pub fn preserve_order(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(16) } != 0)
+    }
+    /// `{ self with preserveOrder := v }`
+    pub fn with_preserve_order(self, v: bool) -> Self {
+        MkBindingContext(unsafe { self.0.with_scalar::<u8>(16, v as u8, 2, 2) })
+    }
+    pub fn binder_info_for_m_vars(&self) -> crate::lean::expr::BinderInfo {
+        crate::lean::expr::BinderInfo::from_repr(unsafe { self.0.scalar::<u8>(17) })
+    }
+    /// `{ self with binderInfoForMVars := v }`
+    pub fn with_binder_info_for_m_vars(self, v: crate::lean::expr::BinderInfo) -> Self {
+        MkBindingContext(unsafe { self.0.with_scalar::<u8>(17, v as u8, 2, 2) })
+    }
+    pub fn mvar_ids_to_abstract(
+        &self,
+    ) -> &crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::MVarId> {
+        unsafe {
+            self.0.field::<crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::MVarId>>(1)
+        }
+    }
+    /// `{ self with mvarIdsToAbstract := v }`
+    pub fn with_mvar_ids_to_abstract(
+        self,
+        v: crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::MVarId>,
+    ) -> Self {
+        MkBindingContext(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 2) })
+    }
+}
 
 crate::handle! {
     /// `Lean.MetavarContext.MkBinding.Exception`
@@ -532,9 +672,122 @@ impl Exception {
     }
 }
 
-// `Lean.MetavarContext.MkBinding.State`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Lean.MetavarContext.MkBinding.State`
+    pub struct MkBindingState;
+}
 
-// `Lean.MetavarContext.MkBindingM.Context`: its name collides with another type of this module; no view yet.
+impl MkBindingState {
+    /// `Lean.MetavarContext.MkBinding.State.mk`
+    pub fn mk(
+        mctx: crate::lean::metavar_context::MetavarContext,
+        next_macro_scope: crate::Nat,
+        ngen: crate::init::meta_types::NameGenerator,
+        cache: crate::lean_std::data::hash_map::basic::HashMap<
+            crate::lean::expr::ExprStructEq,
+            crate::lean::expr::Expr,
+        >,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[
+                crate::obj::into_obj(mctx),
+                crate::obj::into_obj(next_macro_scope),
+                crate::obj::into_obj(ngen),
+                crate::obj::into_obj(cache),
+            ],
+            0,
+        );
+        MkBindingState(o)
+    }
+    pub fn mctx(&self) -> &crate::lean::metavar_context::MetavarContext {
+        unsafe {
+            self.0
+                .field::<crate::lean::metavar_context::MetavarContext>(0)
+        }
+    }
+    /// `{ self with mctx := v }`
+    pub fn with_mctx(self, v: crate::lean::metavar_context::MetavarContext) -> Self {
+        MkBindingState(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 4, 0) })
+    }
+    pub fn next_macro_scope(&self) -> &crate::Nat {
+        unsafe { self.0.field::<crate::Nat>(1) }
+    }
+    /// `{ self with nextMacroScope := v }`
+    pub fn with_next_macro_scope(self, v: crate::Nat) -> Self {
+        MkBindingState(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 4, 0) })
+    }
+    pub fn ngen(&self) -> &crate::init::meta_types::NameGenerator {
+        unsafe { self.0.field::<crate::init::meta_types::NameGenerator>(2) }
+    }
+    /// `{ self with ngen := v }`
+    pub fn with_ngen(self, v: crate::init::meta_types::NameGenerator) -> Self {
+        MkBindingState(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 4, 0) })
+    }
+    pub fn cache(
+        &self,
+    ) -> &crate::lean_std::data::hash_map::basic::HashMap<
+        crate::lean::expr::ExprStructEq,
+        crate::lean::expr::Expr,
+    > {
+        unsafe {
+            self.0
+                .field::<crate::lean_std::data::hash_map::basic::HashMap<
+                    crate::lean::expr::ExprStructEq,
+                    crate::lean::expr::Expr,
+                >>(3)
+        }
+    }
+    /// `{ self with cache := v }`
+    pub fn with_cache(
+        self,
+        v: crate::lean_std::data::hash_map::basic::HashMap<
+            crate::lean::expr::ExprStructEq,
+            crate::lean::expr::Expr,
+        >,
+    ) -> Self {
+        MkBindingState(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 4, 0) })
+    }
+}
+
+crate::handle! {
+    /// `Lean.MetavarContext.MkBindingM.Context`
+    pub struct MkBindingMContext;
+}
+
+impl MkBindingMContext {
+    /// `Lean.MetavarContext.MkBindingM.Context.mk`
+    pub fn mk(
+        quot_context: crate::init::prelude::Name,
+        lctx: crate::lean::local_context::LocalContext,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[
+                crate::obj::into_obj(quot_context),
+                crate::obj::into_obj(lctx),
+            ],
+            0,
+        );
+        MkBindingMContext(o)
+    }
+    pub fn quot_context(&self) -> &crate::init::prelude::Name {
+        unsafe { self.0.field::<crate::init::prelude::Name>(0) }
+    }
+    /// `{ self with quotContext := v }`
+    pub fn with_quot_context(self, v: crate::init::prelude::Name) -> Self {
+        MkBindingMContext(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
+    }
+    pub fn lctx(&self) -> &crate::lean::local_context::LocalContext {
+        unsafe { self.0.field::<crate::lean::local_context::LocalContext>(1) }
+    }
+    /// `{ self with lctx := v }`
+    pub fn with_lctx(self, v: crate::lean::local_context::LocalContext) -> Self {
+        MkBindingMContext(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
+    }
+}
 
 crate::handle! {
     /// `Lean.MetavarContext.UnivMVarParamResult`

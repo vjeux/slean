@@ -1,0 +1,3 @@
+//! Lean's compiler (`src/Lean/Compiler`: LCNF, IR, code generation), ported to Rust over
+//! lean-abi's views with byte-identical output (PORT-DESIGN.md; owner: IR). One Rust file per
+//! Lean file.

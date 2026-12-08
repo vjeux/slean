@@ -3,17 +3,17 @@
 
 /// `String.Pos`, represented by its field `offset`.
 #[repr(transparent)]
-pub struct Pos(pub crate::init::prelude::Raw);
+pub struct StringPos(pub crate::init::prelude::PosRaw);
 
-impl Clone for Pos {
+impl Clone for StringPos {
     fn clone(&self) -> Self {
-        Pos(self.0.clone())
+        StringPos(self.0.clone())
     }
 }
 
-unsafe impl crate::Handle for Pos {
+unsafe impl crate::Handle for StringPos {
     unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
-        Pos(unsafe { <crate::init::prelude::Raw as crate::Handle>::from_raw(p) })
+        StringPos(unsafe { <crate::init::prelude::PosRaw as crate::Handle>::from_raw(p) })
     }
     fn into_raw(self) -> *mut crate::lean_object {
         crate::Handle::into_raw(self.0)
@@ -23,12 +23,12 @@ unsafe impl crate::Handle for Pos {
     }
 }
 
-impl Pos {
+impl StringPos {
     /// `String.Pos.mk`
-    pub fn mk(offset: crate::init::prelude::Raw) -> Self {
-        Pos(offset)
+    pub fn mk(offset: crate::init::prelude::PosRaw) -> Self {
+        StringPos(offset)
     }
-    pub fn offset(&self) -> &crate::init::prelude::Raw {
+    pub fn offset(&self) -> &crate::init::prelude::PosRaw {
         &self.0
     }
 }
@@ -42,8 +42,8 @@ impl Slice {
     /// `String.Slice.mk`
     pub fn mk(
         str: crate::Str,
-        start_inclusive: crate::init::data::string::defs::Pos,
-        end_exclusive: crate::init::data::string::defs::Pos,
+        start_inclusive: crate::init::data::string::defs::StringPos,
+        end_exclusive: crate::init::data::string::defs::StringPos,
     ) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
@@ -64,20 +64,56 @@ impl Slice {
     pub fn with_str(self, v: crate::Str) -> Self {
         Slice(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 3, 0) })
     }
-    pub fn start_inclusive(&self) -> &crate::init::data::string::defs::Pos {
-        unsafe { self.0.field::<crate::init::data::string::defs::Pos>(1) }
+    pub fn start_inclusive(&self) -> &crate::init::data::string::defs::StringPos {
+        unsafe {
+            self.0
+                .field::<crate::init::data::string::defs::StringPos>(1)
+        }
     }
     /// `{ self with startInclusive := v }`
-    pub fn with_start_inclusive(self, v: crate::init::data::string::defs::Pos) -> Self {
+    pub fn with_start_inclusive(self, v: crate::init::data::string::defs::StringPos) -> Self {
         Slice(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 3, 0) })
     }
-    pub fn end_exclusive(&self) -> &crate::init::data::string::defs::Pos {
-        unsafe { self.0.field::<crate::init::data::string::defs::Pos>(2) }
+    pub fn end_exclusive(&self) -> &crate::init::data::string::defs::StringPos {
+        unsafe {
+            self.0
+                .field::<crate::init::data::string::defs::StringPos>(2)
+        }
     }
     /// `{ self with endExclusive := v }`
-    pub fn with_end_exclusive(self, v: crate::init::data::string::defs::Pos) -> Self {
+    pub fn with_end_exclusive(self, v: crate::init::data::string::defs::StringPos) -> Self {
         Slice(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 3, 0) })
     }
 }
 
-// `String.Slice.Pos`: its name collides with another type of this module; no view yet.
+/// `String.Slice.Pos`, represented by its field `offset`.
+#[repr(transparent)]
+pub struct SlicePos(pub crate::init::prelude::PosRaw);
+
+impl Clone for SlicePos {
+    fn clone(&self) -> Self {
+        SlicePos(self.0.clone())
+    }
+}
+
+unsafe impl crate::Handle for SlicePos {
+    unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
+        SlicePos(unsafe { <crate::init::prelude::PosRaw as crate::Handle>::from_raw(p) })
+    }
+    fn into_raw(self) -> *mut crate::lean_object {
+        crate::Handle::into_raw(self.0)
+    }
+    fn as_raw(&self) -> *mut crate::lean_object {
+        crate::Handle::as_raw(&self.0)
+    }
+}
+
+impl SlicePos {
+    /// `String.Slice.Pos.mk`
+    pub fn mk(offset: crate::init::prelude::PosRaw) -> Self {
+        SlicePos(offset)
+    }
+    pub fn offset(&self) -> &crate::init::prelude::PosRaw {
+        &self.0
+    }
+}

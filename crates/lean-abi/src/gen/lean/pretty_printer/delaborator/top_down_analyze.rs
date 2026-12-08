@@ -3,10 +3,10 @@
 
 crate::handle! {
     /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.App.Context`
-    pub struct Context;
+    pub struct AppContext;
 }
 
-impl Context {
+impl AppContext {
     /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.App.Context.mk`
     pub fn mk(
         f: crate::lean::expr::Expr,
@@ -29,35 +29,35 @@ impl Context {
             1,
         );
         unsafe { o.set_scalar::<u8>(40, force_regular_app as u8) };
-        Context(o)
+        AppContext(o)
     }
     pub fn f(&self) -> &crate::lean::expr::Expr {
         unsafe { self.0.field::<crate::lean::expr::Expr>(0) }
     }
     /// `{ self with f := v }`
     pub fn with_f(self, v: crate::lean::expr::Expr) -> Self {
-        Context(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 5, 1) })
+        AppContext(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 5, 1) })
     }
     pub fn f_type(&self) -> &crate::lean::expr::Expr {
         unsafe { self.0.field::<crate::lean::expr::Expr>(1) }
     }
     /// `{ self with fType := v }`
     pub fn with_f_type(self, v: crate::lean::expr::Expr) -> Self {
-        Context(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 5, 1) })
+        AppContext(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 5, 1) })
     }
     pub fn args(&self) -> &crate::Array<crate::lean::expr::Expr> {
         unsafe { self.0.field::<crate::Array<crate::lean::expr::Expr>>(2) }
     }
     /// `{ self with args := v }`
     pub fn with_args(self, v: crate::Array<crate::lean::expr::Expr>) -> Self {
-        Context(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 5, 1) })
+        AppContext(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 5, 1) })
     }
     pub fn mvars(&self) -> &crate::Array<crate::lean::expr::Expr> {
         unsafe { self.0.field::<crate::Array<crate::lean::expr::Expr>>(3) }
     }
     /// `{ self with mvars := v }`
     pub fn with_mvars(self, v: crate::Array<crate::lean::expr::Expr>) -> Self {
-        Context(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 5, 1) })
+        AppContext(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 5, 1) })
     }
     pub fn b_infos(&self) -> &crate::Array<crate::Boxed<crate::lean::expr::BinderInfo>> {
         unsafe {
@@ -70,23 +70,23 @@ impl Context {
         self,
         v: crate::Array<crate::Boxed<crate::lean::expr::BinderInfo>>,
     ) -> Self {
-        Context(unsafe { self.0.with_field(4, crate::obj::into_obj(v), 5, 1) })
+        AppContext(unsafe { self.0.with_field(4, crate::obj::into_obj(v), 5, 1) })
     }
     pub fn force_regular_app(&self) -> bool {
         (unsafe { self.0.scalar::<u8>(40) } != 0)
     }
     /// `{ self with forceRegularApp := v }`
     pub fn with_force_regular_app(self, v: bool) -> Self {
-        Context(unsafe { self.0.with_scalar::<u8>(40, v as u8, 5, 1) })
+        AppContext(unsafe { self.0.with_scalar::<u8>(40, v as u8, 5, 1) })
     }
 }
 
 crate::handle! {
     /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.App.State`
-    pub struct State;
+    pub struct AppState;
 }
 
-impl State {
+impl AppState {
     /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.App.State.mk`
     pub fn mk(
         bottom_ups: crate::Array<crate::Boxed<bool>>,
@@ -107,45 +107,165 @@ impl State {
             ],
             0,
         );
-        State(o)
+        AppState(o)
     }
     pub fn bottom_ups(&self) -> &crate::Array<crate::Boxed<bool>> {
         unsafe { self.0.field::<crate::Array<crate::Boxed<bool>>>(0) }
     }
     /// `{ self with bottomUps := v }`
     pub fn with_bottom_ups(self, v: crate::Array<crate::Boxed<bool>>) -> Self {
-        State(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 5, 0) })
+        AppState(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 5, 0) })
     }
     pub fn higher_orders(&self) -> &crate::Array<crate::Boxed<bool>> {
         unsafe { self.0.field::<crate::Array<crate::Boxed<bool>>>(1) }
     }
     /// `{ self with higherOrders := v }`
     pub fn with_higher_orders(self, v: crate::Array<crate::Boxed<bool>>) -> Self {
-        State(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 5, 0) })
+        AppState(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 5, 0) })
     }
     pub fn fun_binders(&self) -> &crate::Array<crate::Boxed<bool>> {
         unsafe { self.0.field::<crate::Array<crate::Boxed<bool>>>(2) }
     }
     /// `{ self with funBinders := v }`
     pub fn with_fun_binders(self, v: crate::Array<crate::Boxed<bool>>) -> Self {
-        State(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 5, 0) })
+        AppState(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 5, 0) })
     }
     pub fn provideds(&self) -> &crate::Array<crate::Boxed<bool>> {
         unsafe { self.0.field::<crate::Array<crate::Boxed<bool>>>(3) }
     }
     /// `{ self with provideds := v }`
     pub fn with_provideds(self, v: crate::Array<crate::Boxed<bool>>) -> Self {
-        State(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 5, 0) })
+        AppState(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 5, 0) })
     }
     pub fn named_args(&self) -> &crate::Array<crate::init::prelude::Name> {
         unsafe { self.0.field::<crate::Array<crate::init::prelude::Name>>(4) }
     }
     /// `{ self with namedArgs := v }`
     pub fn with_named_args(self, v: crate::Array<crate::init::prelude::Name>) -> Self {
-        State(unsafe { self.0.with_field(4, crate::obj::into_obj(v), 5, 0) })
+        AppState(unsafe { self.0.with_field(4, crate::obj::into_obj(v), 5, 0) })
     }
 }
 
-// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.Context`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.Context`
+    pub struct TopDownAnalyzeContext;
+}
 
-// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.State`: its name collides with another type of this module; no view yet.
+impl TopDownAnalyzeContext {
+    /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.Context.mk`
+    pub fn mk(
+        knows_type: bool,
+        knows_level: bool,
+        in_bottom_up: bool,
+        parent_is_app: bool,
+        sub_expr: crate::lean::sub_expr::SubExpr,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(sub_expr)], 4);
+        unsafe { o.set_scalar::<u8>(8, knows_type as u8) };
+        unsafe { o.set_scalar::<u8>(9, knows_level as u8) };
+        unsafe { o.set_scalar::<u8>(10, in_bottom_up as u8) };
+        unsafe { o.set_scalar::<u8>(11, parent_is_app as u8) };
+        TopDownAnalyzeContext(o)
+    }
+    pub fn knows_type(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(8) } != 0)
+    }
+    /// `{ self with knowsType := v }`
+    pub fn with_knows_type(self, v: bool) -> Self {
+        TopDownAnalyzeContext(unsafe { self.0.with_scalar::<u8>(8, v as u8, 1, 4) })
+    }
+    pub fn knows_level(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(9) } != 0)
+    }
+    /// `{ self with knowsLevel := v }`
+    pub fn with_knows_level(self, v: bool) -> Self {
+        TopDownAnalyzeContext(unsafe { self.0.with_scalar::<u8>(9, v as u8, 1, 4) })
+    }
+    pub fn in_bottom_up(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(10) } != 0)
+    }
+    /// `{ self with inBottomUp := v }`
+    pub fn with_in_bottom_up(self, v: bool) -> Self {
+        TopDownAnalyzeContext(unsafe { self.0.with_scalar::<u8>(10, v as u8, 1, 4) })
+    }
+    pub fn parent_is_app(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(11) } != 0)
+    }
+    /// `{ self with parentIsApp := v }`
+    pub fn with_parent_is_app(self, v: bool) -> Self {
+        TopDownAnalyzeContext(unsafe { self.0.with_scalar::<u8>(11, v as u8, 1, 4) })
+    }
+    pub fn sub_expr(&self) -> &crate::lean::sub_expr::SubExpr {
+        unsafe { self.0.field::<crate::lean::sub_expr::SubExpr>(0) }
+    }
+    /// `{ self with subExpr := v }`
+    pub fn with_sub_expr(self, v: crate::lean::sub_expr::SubExpr) -> Self {
+        TopDownAnalyzeContext(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 1, 4) })
+    }
+}
+
+crate::handle! {
+    /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.State`
+    pub struct TopDownAnalyzeState;
+}
+
+impl TopDownAnalyzeState {
+    /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.State.mk`
+    pub fn mk(
+        annotations: crate::lean_std::data::tree_map::basic::TreeMap<
+            crate::Nat,
+            crate::lean::data::options::Options,
+        >,
+        postponed: crate::Array<crate::Prod<crate::lean::expr::Expr, crate::lean::expr::Expr>>,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[
+                crate::obj::into_obj(annotations),
+                crate::obj::into_obj(postponed),
+            ],
+            0,
+        );
+        TopDownAnalyzeState(o)
+    }
+    pub fn annotations(
+        &self,
+    ) -> &crate::lean_std::data::tree_map::basic::TreeMap<
+        crate::Nat,
+        crate::lean::data::options::Options,
+    > {
+        unsafe {
+            self.0
+                .field::<crate::lean_std::data::tree_map::basic::TreeMap<
+                    crate::Nat,
+                    crate::lean::data::options::Options,
+                >>(0)
+        }
+    }
+    /// `{ self with annotations := v }`
+    pub fn with_annotations(
+        self,
+        v: crate::lean_std::data::tree_map::basic::TreeMap<
+            crate::Nat,
+            crate::lean::data::options::Options,
+        >,
+    ) -> Self {
+        TopDownAnalyzeState(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
+    }
+    pub fn postponed(
+        &self,
+    ) -> &crate::Array<crate::Prod<crate::lean::expr::Expr, crate::lean::expr::Expr>> {
+        unsafe {
+            self.0.field::<crate::Array<crate::Prod<crate::lean::expr::Expr, crate::lean::expr::Expr>>>(1)
+        }
+    }
+    /// `{ self with postponed := v }`
+    pub fn with_postponed(
+        self,
+        v: crate::Array<crate::Prod<crate::lean::expr::Expr, crate::lean::expr::Expr>>,
+    ) -> Self {
+        TopDownAnalyzeState(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
+    }
+}

@@ -231,10 +231,10 @@ impl CaseTrace {
 
 crate::handle! {
     /// `Lean.Meta.Grind.Clean.State`
-    pub struct State;
+    pub struct CleanState;
 }
 
-impl State {
+impl CleanState {
     /// `Lean.Meta.Grind.Clean.State.mk`
     pub fn mk(used: crate::Obj, next: crate::Obj) -> Self {
         #[allow(unused_mut)]
@@ -243,21 +243,21 @@ impl State {
             &[crate::obj::into_obj(used), crate::obj::into_obj(next)],
             0,
         );
-        State(o)
+        CleanState(o)
     }
     pub fn used(&self) -> &crate::Obj {
         unsafe { self.0.field::<crate::Obj>(0) }
     }
     /// `{ self with used := v }`
     pub fn with_used(self, v: crate::Obj) -> Self {
-        State(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
+        CleanState(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
     }
     pub fn next(&self) -> &crate::Obj {
         unsafe { self.0.field::<crate::Obj>(1) }
     }
     /// `{ self with next := v }`
     pub fn with_next(self, v: crate::Obj) -> Self {
-        State(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
+        CleanState(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
     }
 }
 
@@ -668,7 +668,124 @@ impl DelayedTheoremInstance {
     }
 }
 
-// `Lean.Meta.Grind.EMatch.State`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Lean.Meta.Grind.EMatch.State`
+    pub struct EMatchState;
+}
+
+impl EMatchState {
+    /// `Lean.Meta.Grind.EMatch.State.mk`
+    pub fn mk(
+        thm_map: crate::Obj,
+        gmt: crate::Nat,
+        thms: crate::Obj,
+        new_thms: crate::Obj,
+        num_instances: crate::Nat,
+        num_delayed_instances: crate::Nat,
+        num: crate::Nat,
+        pre_instances: crate::Obj,
+        next_thm_idx: crate::Nat,
+        match_eq_names: crate::Obj,
+        delayed_thm_insts: crate::Obj,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[
+                crate::obj::into_obj(thm_map),
+                crate::obj::into_obj(gmt),
+                crate::obj::into_obj(thms),
+                crate::obj::into_obj(new_thms),
+                crate::obj::into_obj(num_instances),
+                crate::obj::into_obj(num_delayed_instances),
+                crate::obj::into_obj(num),
+                crate::obj::into_obj(pre_instances),
+                crate::obj::into_obj(next_thm_idx),
+                crate::obj::into_obj(match_eq_names),
+                crate::obj::into_obj(delayed_thm_insts),
+            ],
+            0,
+        );
+        EMatchState(o)
+    }
+    pub fn thm_map(&self) -> &crate::Obj {
+        unsafe { self.0.field::<crate::Obj>(0) }
+    }
+    /// `{ self with thmMap := v }`
+    pub fn with_thm_map(self, v: crate::Obj) -> Self {
+        EMatchState(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 11, 0) })
+    }
+    pub fn gmt(&self) -> &crate::Nat {
+        unsafe { self.0.field::<crate::Nat>(1) }
+    }
+    /// `{ self with gmt := v }`
+    pub fn with_gmt(self, v: crate::Nat) -> Self {
+        EMatchState(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 11, 0) })
+    }
+    pub fn thms(&self) -> &crate::Obj {
+        unsafe { self.0.field::<crate::Obj>(2) }
+    }
+    /// `{ self with thms := v }`
+    pub fn with_thms(self, v: crate::Obj) -> Self {
+        EMatchState(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 11, 0) })
+    }
+    pub fn new_thms(&self) -> &crate::Obj {
+        unsafe { self.0.field::<crate::Obj>(3) }
+    }
+    /// `{ self with newThms := v }`
+    pub fn with_new_thms(self, v: crate::Obj) -> Self {
+        EMatchState(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 11, 0) })
+    }
+    pub fn num_instances(&self) -> &crate::Nat {
+        unsafe { self.0.field::<crate::Nat>(4) }
+    }
+    /// `{ self with numInstances := v }`
+    pub fn with_num_instances(self, v: crate::Nat) -> Self {
+        EMatchState(unsafe { self.0.with_field(4, crate::obj::into_obj(v), 11, 0) })
+    }
+    pub fn num_delayed_instances(&self) -> &crate::Nat {
+        unsafe { self.0.field::<crate::Nat>(5) }
+    }
+    /// `{ self with numDelayedInstances := v }`
+    pub fn with_num_delayed_instances(self, v: crate::Nat) -> Self {
+        EMatchState(unsafe { self.0.with_field(5, crate::obj::into_obj(v), 11, 0) })
+    }
+    pub fn num(&self) -> &crate::Nat {
+        unsafe { self.0.field::<crate::Nat>(6) }
+    }
+    /// `{ self with num := v }`
+    pub fn with_num(self, v: crate::Nat) -> Self {
+        EMatchState(unsafe { self.0.with_field(6, crate::obj::into_obj(v), 11, 0) })
+    }
+    pub fn pre_instances(&self) -> &crate::Obj {
+        unsafe { self.0.field::<crate::Obj>(7) }
+    }
+    /// `{ self with preInstances := v }`
+    pub fn with_pre_instances(self, v: crate::Obj) -> Self {
+        EMatchState(unsafe { self.0.with_field(7, crate::obj::into_obj(v), 11, 0) })
+    }
+    pub fn next_thm_idx(&self) -> &crate::Nat {
+        unsafe { self.0.field::<crate::Nat>(8) }
+    }
+    /// `{ self with nextThmIdx := v }`
+    pub fn with_next_thm_idx(self, v: crate::Nat) -> Self {
+        EMatchState(unsafe { self.0.with_field(8, crate::obj::into_obj(v), 11, 0) })
+    }
+    pub fn match_eq_names(&self) -> &crate::Obj {
+        unsafe { self.0.field::<crate::Obj>(9) }
+    }
+    /// `{ self with matchEqNames := v }`
+    pub fn with_match_eq_names(self, v: crate::Obj) -> Self {
+        EMatchState(unsafe { self.0.with_field(9, crate::obj::into_obj(v), 11, 0) })
+    }
+    pub fn delayed_thm_insts(&self) -> &crate::Obj {
+        unsafe { self.0.field::<crate::Obj>(10) }
+    }
+    /// `{ self with delayedThmInsts := v }`
+    pub fn with_delayed_thm_insts(self, v: crate::Obj) -> Self {
+        EMatchState(unsafe { self.0.with_field(10, crate::obj::into_obj(v), 11, 0) })
+    }
+}
 
 crate::handle! {
     /// `Lean.Meta.Grind.EMatchDiagInfo`
@@ -1069,10 +1186,10 @@ impl GoalState {
         >,
         facts: crate::Obj,
         ext_thms: crate::Obj,
-        ematch: crate::lean::meta::tactic::grind::types::State,
-        inj: crate::lean::meta::tactic::grind::types::State,
-        split: crate::lean::meta::tactic::grind::types::State,
-        clean: crate::lean::meta::tactic::grind::types::State,
+        ematch: crate::lean::meta::tactic::grind::types::EMatchState,
+        inj: crate::lean::meta::tactic::grind::types::InjectiveState,
+        split: crate::lean::meta::tactic::grind::types::SplitState,
+        clean: crate::lean::meta::tactic::grind::types::CleanState,
         sstates: crate::Array<crate::Obj>,
     ) -> Self {
         #[allow(unused_mut)]
@@ -1218,44 +1335,44 @@ impl GoalState {
     pub fn with_ext_thms(self, v: crate::Obj) -> Self {
         GoalState(unsafe { self.0.with_field(12, crate::obj::into_obj(v), 18, 1) })
     }
-    pub fn ematch(&self) -> &crate::lean::meta::tactic::grind::types::State {
+    pub fn ematch(&self) -> &crate::lean::meta::tactic::grind::types::EMatchState {
         unsafe {
             self.0
-                .field::<crate::lean::meta::tactic::grind::types::State>(13)
+                .field::<crate::lean::meta::tactic::grind::types::EMatchState>(13)
         }
     }
     /// `{ self with ematch := v }`
-    pub fn with_ematch(self, v: crate::lean::meta::tactic::grind::types::State) -> Self {
+    pub fn with_ematch(self, v: crate::lean::meta::tactic::grind::types::EMatchState) -> Self {
         GoalState(unsafe { self.0.with_field(13, crate::obj::into_obj(v), 18, 1) })
     }
-    pub fn inj(&self) -> &crate::lean::meta::tactic::grind::types::State {
+    pub fn inj(&self) -> &crate::lean::meta::tactic::grind::types::InjectiveState {
         unsafe {
             self.0
-                .field::<crate::lean::meta::tactic::grind::types::State>(14)
+                .field::<crate::lean::meta::tactic::grind::types::InjectiveState>(14)
         }
     }
     /// `{ self with inj := v }`
-    pub fn with_inj(self, v: crate::lean::meta::tactic::grind::types::State) -> Self {
+    pub fn with_inj(self, v: crate::lean::meta::tactic::grind::types::InjectiveState) -> Self {
         GoalState(unsafe { self.0.with_field(14, crate::obj::into_obj(v), 18, 1) })
     }
-    pub fn split(&self) -> &crate::lean::meta::tactic::grind::types::State {
+    pub fn split(&self) -> &crate::lean::meta::tactic::grind::types::SplitState {
         unsafe {
             self.0
-                .field::<crate::lean::meta::tactic::grind::types::State>(15)
+                .field::<crate::lean::meta::tactic::grind::types::SplitState>(15)
         }
     }
     /// `{ self with split := v }`
-    pub fn with_split(self, v: crate::lean::meta::tactic::grind::types::State) -> Self {
+    pub fn with_split(self, v: crate::lean::meta::tactic::grind::types::SplitState) -> Self {
         GoalState(unsafe { self.0.with_field(15, crate::obj::into_obj(v), 18, 1) })
     }
-    pub fn clean(&self) -> &crate::lean::meta::tactic::grind::types::State {
+    pub fn clean(&self) -> &crate::lean::meta::tactic::grind::types::CleanState {
         unsafe {
             self.0
-                .field::<crate::lean::meta::tactic::grind::types::State>(16)
+                .field::<crate::lean::meta::tactic::grind::types::CleanState>(16)
         }
     }
     /// `{ self with clean := v }`
-    pub fn with_clean(self, v: crate::lean::meta::tactic::grind::types::State) -> Self {
+    pub fn with_clean(self, v: crate::lean::meta::tactic::grind::types::CleanState) -> Self {
         GoalState(unsafe { self.0.with_field(16, crate::obj::into_obj(v), 18, 1) })
     }
     pub fn sstates(&self) -> &crate::Array<crate::Obj> {
@@ -1267,7 +1384,37 @@ impl GoalState {
     }
 }
 
-// `Lean.Meta.Grind.Injective.State`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Lean.Meta.Grind.Injective.State`
+    pub struct InjectiveState;
+}
+
+impl InjectiveState {
+    /// `Lean.Meta.Grind.Injective.State.mk`
+    pub fn mk(thms: crate::Obj, fns: crate::Obj) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[crate::obj::into_obj(thms), crate::obj::into_obj(fns)],
+            0,
+        );
+        InjectiveState(o)
+    }
+    pub fn thms(&self) -> &crate::Obj {
+        unsafe { self.0.field::<crate::Obj>(0) }
+    }
+    /// `{ self with thms := v }`
+    pub fn with_thms(self, v: crate::Obj) -> Self {
+        InjectiveState(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
+    }
+    pub fn fns(&self) -> &crate::Obj {
+        unsafe { self.0.field::<crate::Obj>(1) }
+    }
+    /// `{ self with fns := v }`
+    pub fn with_fns(self, v: crate::Obj) -> Self {
+        InjectiveState(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
+    }
+}
 
 crate::handle! {
     /// `Lean.Meta.Grind.InjectiveInfo`
@@ -1582,7 +1729,7 @@ impl SavedState {
     /// `Lean.Meta.Grind.SavedState.mk`
     pub fn mk(
         meta: crate::lean::meta::basic::SavedState,
-        grind: crate::lean::meta::tactic::grind::types::State,
+        grind: crate::lean::meta::tactic::grind::types::GrindState,
     ) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
@@ -1599,14 +1746,14 @@ impl SavedState {
     pub fn with_meta(self, v: crate::lean::meta::basic::SavedState) -> Self {
         SavedState(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
     }
-    pub fn grind(&self) -> &crate::lean::meta::tactic::grind::types::State {
+    pub fn grind(&self) -> &crate::lean::meta::tactic::grind::types::GrindState {
         unsafe {
             self.0
-                .field::<crate::lean::meta::tactic::grind::types::State>(1)
+                .field::<crate::lean::meta::tactic::grind::types::GrindState>(1)
         }
     }
     /// `{ self with grind := v }`
-    pub fn with_grind(self, v: crate::lean::meta::tactic::grind::types::State) -> Self {
+    pub fn with_grind(self, v: crate::lean::meta::tactic::grind::types::GrindState) -> Self {
         SavedState(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
     }
 }
@@ -1795,7 +1942,151 @@ impl SolverTerms {
     }
 }
 
-// `Lean.Meta.Grind.Split.State`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Lean.Meta.Grind.Split.State`
+    pub struct SplitState;
+}
+
+impl SplitState {
+    /// `Lean.Meta.Grind.Split.State.mk`
+    pub fn mk(
+        num: crate::Nat,
+        candidates: crate::List<crate::lean::meta::tactic::grind::types::SplitInfo>,
+        added: crate::lean_std::data::hash_set::basic::HashSet<
+            crate::lean::meta::tactic::grind::types::SplitInfo,
+        >,
+        resolved: crate::Obj,
+        trace: crate::List<crate::lean::meta::tactic::grind::types::CaseTrace>,
+        lookaheads: crate::List<crate::lean::meta::tactic::grind::types::SplitInfo>,
+        arg_pos_map: crate::lean_std::data::hash_map::basic::HashMap<
+            crate::Prod<crate::lean::expr::Expr, crate::lean::expr::Expr>,
+            crate::List<crate::Nat>,
+        >,
+        args_at: crate::Obj,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[
+                crate::obj::into_obj(num),
+                crate::obj::into_obj(candidates),
+                crate::obj::into_obj(added),
+                crate::obj::into_obj(resolved),
+                crate::obj::into_obj(trace),
+                crate::obj::into_obj(lookaheads),
+                crate::obj::into_obj(arg_pos_map),
+                crate::obj::into_obj(args_at),
+            ],
+            0,
+        );
+        SplitState(o)
+    }
+    pub fn num(&self) -> &crate::Nat {
+        unsafe { self.0.field::<crate::Nat>(0) }
+    }
+    /// `{ self with num := v }`
+    pub fn with_num(self, v: crate::Nat) -> Self {
+        SplitState(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 8, 0) })
+    }
+    pub fn candidates(&self) -> &crate::List<crate::lean::meta::tactic::grind::types::SplitInfo> {
+        unsafe {
+            self.0
+                .field::<crate::List<crate::lean::meta::tactic::grind::types::SplitInfo>>(1)
+        }
+    }
+    /// `{ self with candidates := v }`
+    pub fn with_candidates(
+        self,
+        v: crate::List<crate::lean::meta::tactic::grind::types::SplitInfo>,
+    ) -> Self {
+        SplitState(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 8, 0) })
+    }
+    pub fn added(
+        &self,
+    ) -> &crate::lean_std::data::hash_set::basic::HashSet<
+        crate::lean::meta::tactic::grind::types::SplitInfo,
+    > {
+        unsafe {
+            self.0
+                .field::<crate::lean_std::data::hash_set::basic::HashSet<
+                    crate::lean::meta::tactic::grind::types::SplitInfo,
+                >>(2)
+        }
+    }
+    /// `{ self with added := v }`
+    pub fn with_added(
+        self,
+        v: crate::lean_std::data::hash_set::basic::HashSet<
+            crate::lean::meta::tactic::grind::types::SplitInfo,
+        >,
+    ) -> Self {
+        SplitState(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 8, 0) })
+    }
+    pub fn resolved(&self) -> &crate::Obj {
+        unsafe { self.0.field::<crate::Obj>(3) }
+    }
+    /// `{ self with resolved := v }`
+    pub fn with_resolved(self, v: crate::Obj) -> Self {
+        SplitState(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 8, 0) })
+    }
+    pub fn trace(&self) -> &crate::List<crate::lean::meta::tactic::grind::types::CaseTrace> {
+        unsafe {
+            self.0
+                .field::<crate::List<crate::lean::meta::tactic::grind::types::CaseTrace>>(4)
+        }
+    }
+    /// `{ self with trace := v }`
+    pub fn with_trace(
+        self,
+        v: crate::List<crate::lean::meta::tactic::grind::types::CaseTrace>,
+    ) -> Self {
+        SplitState(unsafe { self.0.with_field(4, crate::obj::into_obj(v), 8, 0) })
+    }
+    pub fn lookaheads(&self) -> &crate::List<crate::lean::meta::tactic::grind::types::SplitInfo> {
+        unsafe {
+            self.0
+                .field::<crate::List<crate::lean::meta::tactic::grind::types::SplitInfo>>(5)
+        }
+    }
+    /// `{ self with lookaheads := v }`
+    pub fn with_lookaheads(
+        self,
+        v: crate::List<crate::lean::meta::tactic::grind::types::SplitInfo>,
+    ) -> Self {
+        SplitState(unsafe { self.0.with_field(5, crate::obj::into_obj(v), 8, 0) })
+    }
+    pub fn arg_pos_map(
+        &self,
+    ) -> &crate::lean_std::data::hash_map::basic::HashMap<
+        crate::Prod<crate::lean::expr::Expr, crate::lean::expr::Expr>,
+        crate::List<crate::Nat>,
+    > {
+        unsafe {
+            self.0
+                .field::<crate::lean_std::data::hash_map::basic::HashMap<
+                    crate::Prod<crate::lean::expr::Expr, crate::lean::expr::Expr>,
+                    crate::List<crate::Nat>,
+                >>(6)
+        }
+    }
+    /// `{ self with argPosMap := v }`
+    pub fn with_arg_pos_map(
+        self,
+        v: crate::lean_std::data::hash_map::basic::HashMap<
+            crate::Prod<crate::lean::expr::Expr, crate::lean::expr::Expr>,
+            crate::List<crate::Nat>,
+        >,
+    ) -> Self {
+        SplitState(unsafe { self.0.with_field(6, crate::obj::into_obj(v), 8, 0) })
+    }
+    pub fn args_at(&self) -> &crate::Obj {
+        unsafe { self.0.field::<crate::Obj>(7) }
+    }
+    /// `{ self with argsAt := v }`
+    pub fn with_args_at(self, v: crate::Obj) -> Self {
+        SplitState(unsafe { self.0.with_field(7, crate::obj::into_obj(v), 8, 0) })
+    }
+}
 
 crate::handle! {
     /// `Lean.Meta.Grind.SplitArg`
@@ -2165,7 +2456,165 @@ impl SplitSource {
     }
 }
 
-// `Lean.Meta.Grind.State`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Lean.Meta.Grind.State`
+    pub struct GrindState;
+}
+
+impl GrindState {
+    /// `Lean.Meta.Grind.State.mk`
+    pub fn mk(
+        congr_thms: crate::Obj,
+        simp: crate::lean::meta::tactic::simp::types::State,
+        sym_simp: crate::lean::meta::sym::simp::simp_m::State,
+        sym_d_simp: crate::lean::meta::sym::d_simp::d_simp_m::State,
+        last_tag: crate::init::prelude::Name,
+        counters: crate::lean::meta::tactic::grind::types::Counters,
+        split_diags: crate::Obj,
+        ematch_diags: crate::Obj,
+        lawful_eq_cmp_map: crate::Obj,
+        refl_cmp_map: crate::Obj,
+        anchors: crate::Obj,
+        instance_map: crate::lean_std::data::hash_map::basic::HashMap<
+            crate::init::prelude::Name,
+            crate::lean::meta::tactic::grind::extension::EMatchTheorem,
+        >,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[
+                crate::obj::into_obj(congr_thms),
+                crate::obj::into_obj(simp),
+                crate::obj::into_obj(sym_simp),
+                crate::obj::into_obj(sym_d_simp),
+                crate::obj::into_obj(last_tag),
+                crate::obj::into_obj(counters),
+                crate::obj::into_obj(split_diags),
+                crate::obj::into_obj(ematch_diags),
+                crate::obj::into_obj(lawful_eq_cmp_map),
+                crate::obj::into_obj(refl_cmp_map),
+                crate::obj::into_obj(anchors),
+                crate::obj::into_obj(instance_map),
+            ],
+            0,
+        );
+        GrindState(o)
+    }
+    pub fn congr_thms(&self) -> &crate::Obj {
+        unsafe { self.0.field::<crate::Obj>(0) }
+    }
+    /// `{ self with congrThms := v }`
+    pub fn with_congr_thms(self, v: crate::Obj) -> Self {
+        GrindState(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 12, 0) })
+    }
+    pub fn simp(&self) -> &crate::lean::meta::tactic::simp::types::State {
+        unsafe {
+            self.0
+                .field::<crate::lean::meta::tactic::simp::types::State>(1)
+        }
+    }
+    /// `{ self with simp := v }`
+    pub fn with_simp(self, v: crate::lean::meta::tactic::simp::types::State) -> Self {
+        GrindState(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 12, 0) })
+    }
+    pub fn sym_simp(&self) -> &crate::lean::meta::sym::simp::simp_m::State {
+        unsafe {
+            self.0
+                .field::<crate::lean::meta::sym::simp::simp_m::State>(2)
+        }
+    }
+    /// `{ self with symSimp := v }`
+    pub fn with_sym_simp(self, v: crate::lean::meta::sym::simp::simp_m::State) -> Self {
+        GrindState(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 12, 0) })
+    }
+    pub fn sym_d_simp(&self) -> &crate::lean::meta::sym::d_simp::d_simp_m::State {
+        unsafe {
+            self.0
+                .field::<crate::lean::meta::sym::d_simp::d_simp_m::State>(3)
+        }
+    }
+    /// `{ self with symDSimp := v }`
+    pub fn with_sym_d_simp(self, v: crate::lean::meta::sym::d_simp::d_simp_m::State) -> Self {
+        GrindState(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 12, 0) })
+    }
+    pub fn last_tag(&self) -> &crate::init::prelude::Name {
+        unsafe { self.0.field::<crate::init::prelude::Name>(4) }
+    }
+    /// `{ self with lastTag := v }`
+    pub fn with_last_tag(self, v: crate::init::prelude::Name) -> Self {
+        GrindState(unsafe { self.0.with_field(4, crate::obj::into_obj(v), 12, 0) })
+    }
+    pub fn counters(&self) -> &crate::lean::meta::tactic::grind::types::Counters {
+        unsafe {
+            self.0
+                .field::<crate::lean::meta::tactic::grind::types::Counters>(5)
+        }
+    }
+    /// `{ self with counters := v }`
+    pub fn with_counters(self, v: crate::lean::meta::tactic::grind::types::Counters) -> Self {
+        GrindState(unsafe { self.0.with_field(5, crate::obj::into_obj(v), 12, 0) })
+    }
+    pub fn split_diags(&self) -> &crate::Obj {
+        unsafe { self.0.field::<crate::Obj>(6) }
+    }
+    /// `{ self with splitDiags := v }`
+    pub fn with_split_diags(self, v: crate::Obj) -> Self {
+        GrindState(unsafe { self.0.with_field(6, crate::obj::into_obj(v), 12, 0) })
+    }
+    pub fn ematch_diags(&self) -> &crate::Obj {
+        unsafe { self.0.field::<crate::Obj>(7) }
+    }
+    /// `{ self with ematchDiags := v }`
+    pub fn with_ematch_diags(self, v: crate::Obj) -> Self {
+        GrindState(unsafe { self.0.with_field(7, crate::obj::into_obj(v), 12, 0) })
+    }
+    pub fn lawful_eq_cmp_map(&self) -> &crate::Obj {
+        unsafe { self.0.field::<crate::Obj>(8) }
+    }
+    /// `{ self with lawfulEqCmpMap := v }`
+    pub fn with_lawful_eq_cmp_map(self, v: crate::Obj) -> Self {
+        GrindState(unsafe { self.0.with_field(8, crate::obj::into_obj(v), 12, 0) })
+    }
+    pub fn refl_cmp_map(&self) -> &crate::Obj {
+        unsafe { self.0.field::<crate::Obj>(9) }
+    }
+    /// `{ self with reflCmpMap := v }`
+    pub fn with_refl_cmp_map(self, v: crate::Obj) -> Self {
+        GrindState(unsafe { self.0.with_field(9, crate::obj::into_obj(v), 12, 0) })
+    }
+    pub fn anchors(&self) -> &crate::Obj {
+        unsafe { self.0.field::<crate::Obj>(10) }
+    }
+    /// `{ self with anchors := v }`
+    pub fn with_anchors(self, v: crate::Obj) -> Self {
+        GrindState(unsafe { self.0.with_field(10, crate::obj::into_obj(v), 12, 0) })
+    }
+    pub fn instance_map(
+        &self,
+    ) -> &crate::lean_std::data::hash_map::basic::HashMap<
+        crate::init::prelude::Name,
+        crate::lean::meta::tactic::grind::extension::EMatchTheorem,
+    > {
+        unsafe {
+            self.0
+                .field::<crate::lean_std::data::hash_map::basic::HashMap<
+                    crate::init::prelude::Name,
+                    crate::lean::meta::tactic::grind::extension::EMatchTheorem,
+                >>(11)
+        }
+    }
+    /// `{ self with instanceMap := v }`
+    pub fn with_instance_map(
+        self,
+        v: crate::lean_std::data::hash_map::basic::HashMap<
+            crate::init::prelude::Name,
+            crate::lean::meta::tactic::grind::extension::EMatchTheorem,
+        >,
+    ) -> Self {
+        GrindState(unsafe { self.0.with_field(11, crate::obj::into_obj(v), 12, 0) })
+    }
+}
 
 crate::handle! {
     /// `Lean.Meta.Grind.TheoremGuard`
@@ -2344,7 +2793,37 @@ impl ToProcessElement {
     }
 }
 
-// `Lean.Meta.Grind.UnitLike.State`: its name collides with another type of this module; no view yet.
+/// `Lean.Meta.Grind.UnitLike.State`, represented by its field `map`.
+#[repr(transparent)]
+pub struct UnitLikeState(pub crate::Obj);
+
+impl Clone for UnitLikeState {
+    fn clone(&self) -> Self {
+        UnitLikeState(self.0.clone())
+    }
+}
+
+unsafe impl crate::Handle for UnitLikeState {
+    unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
+        UnitLikeState(unsafe { <crate::Obj as crate::Handle>::from_raw(p) })
+    }
+    fn into_raw(self) -> *mut crate::lean_object {
+        crate::Handle::into_raw(self.0)
+    }
+    fn as_raw(&self) -> *mut crate::lean_object {
+        crate::Handle::as_raw(&self.0)
+    }
+}
+
+impl UnitLikeState {
+    /// `Lean.Meta.Grind.UnitLike.State.mk`
+    pub fn mk(map: crate::Obj) -> Self {
+        UnitLikeState(map)
+    }
+    pub fn map(&self) -> &crate::Obj {
+        &self.0
+    }
+}
 
 crate::handle! {
     /// `_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.PendingSolverPropagationsData`

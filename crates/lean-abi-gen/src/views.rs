@@ -200,6 +200,11 @@ impl TypeDb {
             }
             chosen.push(ind);
         }
+        let named: Vec<(String, String)> = chosen
+            .iter()
+            .map(|i| (i.name.clone(), i.module.clone()))
+            .collect();
+        self.assign_rust_names(&named);
         self.emitted = Some(chosen.iter().map(|i| i.name.clone()).collect());
         let mut per_module: BTreeMap<String, String> = BTreeMap::new();
         let mut used_idents: FxHashMap<String, FxHashSet<String>> = FxHashMap::default();
@@ -225,7 +230,7 @@ impl TypeDb {
     ) -> String {
         let path = self.view_path(&ind.name).unwrap_or_default();
         let rust_name = path.rsplit("::").next().unwrap_or_default().to_string();
-        // Two types of one module with the same last component: the second keeps its namespace.
+        // Names are distinct per module (`assign_rust_names`); this only guards the invariant.
         let idents = used.entry(ind.module.clone()).or_default();
         if !idents.insert(rust_name.clone()) {
             return format!(

@@ -9,14 +9,14 @@ crate::handle! {
 impl FieldsHintView {
     /// `_private.Lean.Elab.StructInstHint.0.Lean.Elab.Term.StructInst.FieldsHintView.mk`
     pub fn mk(
-        init_field_pos_q: crate::Option<crate::init::prelude::Raw>,
-        last_field_tail_pos_q: crate::Option<crate::init::prelude::Raw>,
+        init_field_pos_q: crate::Option<crate::init::prelude::PosRaw>,
+        last_field_tail_pos_q: crate::Option<crate::init::prelude::PosRaw>,
         has_with: bool,
         num_fields: crate::Nat,
-        opening_pos: crate::init::prelude::Raw,
-        leader_pos: crate::init::prelude::Raw,
-        leader_tail_pos: crate::init::prelude::Raw,
-        closing_pos: crate::init::prelude::Raw,
+        opening_pos: crate::init::prelude::PosRaw,
+        leader_pos: crate::init::prelude::PosRaw,
+        leader_tail_pos: crate::init::prelude::PosRaw,
+        closing_pos: crate::init::prelude::PosRaw,
     ) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
@@ -35,18 +35,27 @@ impl FieldsHintView {
         unsafe { o.set_scalar::<u8>(56, has_with as u8) };
         FieldsHintView(o)
     }
-    pub fn init_field_pos_q(&self) -> &crate::Option<crate::init::prelude::Raw> {
-        unsafe { self.0.field::<crate::Option<crate::init::prelude::Raw>>(0) }
+    pub fn init_field_pos_q(&self) -> &crate::Option<crate::init::prelude::PosRaw> {
+        unsafe {
+            self.0
+                .field::<crate::Option<crate::init::prelude::PosRaw>>(0)
+        }
     }
     /// `{ self with initFieldPos? := v }`
-    pub fn with_init_field_pos_q(self, v: crate::Option<crate::init::prelude::Raw>) -> Self {
+    pub fn with_init_field_pos_q(self, v: crate::Option<crate::init::prelude::PosRaw>) -> Self {
         FieldsHintView(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 7, 1) })
     }
-    pub fn last_field_tail_pos_q(&self) -> &crate::Option<crate::init::prelude::Raw> {
-        unsafe { self.0.field::<crate::Option<crate::init::prelude::Raw>>(1) }
+    pub fn last_field_tail_pos_q(&self) -> &crate::Option<crate::init::prelude::PosRaw> {
+        unsafe {
+            self.0
+                .field::<crate::Option<crate::init::prelude::PosRaw>>(1)
+        }
     }
     /// `{ self with lastFieldTailPos? := v }`
-    pub fn with_last_field_tail_pos_q(self, v: crate::Option<crate::init::prelude::Raw>) -> Self {
+    pub fn with_last_field_tail_pos_q(
+        self,
+        v: crate::Option<crate::init::prelude::PosRaw>,
+    ) -> Self {
         FieldsHintView(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 7, 1) })
     }
     pub fn has_with(&self) -> bool {
@@ -63,32 +72,32 @@ impl FieldsHintView {
     pub fn with_num_fields(self, v: crate::Nat) -> Self {
         FieldsHintView(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 7, 1) })
     }
-    pub fn opening_pos(&self) -> &crate::init::prelude::Raw {
-        unsafe { self.0.field::<crate::init::prelude::Raw>(3) }
+    pub fn opening_pos(&self) -> &crate::init::prelude::PosRaw {
+        unsafe { self.0.field::<crate::init::prelude::PosRaw>(3) }
     }
     /// `{ self with openingPos := v }`
-    pub fn with_opening_pos(self, v: crate::init::prelude::Raw) -> Self {
+    pub fn with_opening_pos(self, v: crate::init::prelude::PosRaw) -> Self {
         FieldsHintView(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 7, 1) })
     }
-    pub fn leader_pos(&self) -> &crate::init::prelude::Raw {
-        unsafe { self.0.field::<crate::init::prelude::Raw>(4) }
+    pub fn leader_pos(&self) -> &crate::init::prelude::PosRaw {
+        unsafe { self.0.field::<crate::init::prelude::PosRaw>(4) }
     }
     /// `{ self with leaderPos := v }`
-    pub fn with_leader_pos(self, v: crate::init::prelude::Raw) -> Self {
+    pub fn with_leader_pos(self, v: crate::init::prelude::PosRaw) -> Self {
         FieldsHintView(unsafe { self.0.with_field(4, crate::obj::into_obj(v), 7, 1) })
     }
-    pub fn leader_tail_pos(&self) -> &crate::init::prelude::Raw {
-        unsafe { self.0.field::<crate::init::prelude::Raw>(5) }
+    pub fn leader_tail_pos(&self) -> &crate::init::prelude::PosRaw {
+        unsafe { self.0.field::<crate::init::prelude::PosRaw>(5) }
     }
     /// `{ self with leaderTailPos := v }`
-    pub fn with_leader_tail_pos(self, v: crate::init::prelude::Raw) -> Self {
+    pub fn with_leader_tail_pos(self, v: crate::init::prelude::PosRaw) -> Self {
         FieldsHintView(unsafe { self.0.with_field(5, crate::obj::into_obj(v), 7, 1) })
     }
-    pub fn closing_pos(&self) -> &crate::init::prelude::Raw {
-        unsafe { self.0.field::<crate::init::prelude::Raw>(6) }
+    pub fn closing_pos(&self) -> &crate::init::prelude::PosRaw {
+        unsafe { self.0.field::<crate::init::prelude::PosRaw>(6) }
     }
     /// `{ self with closingPos := v }`
-    pub fn with_closing_pos(self, v: crate::init::prelude::Raw) -> Self {
+    pub fn with_closing_pos(self, v: crate::init::prelude::PosRaw) -> Self {
         FieldsHintView(unsafe { self.0.with_field(6, crate::obj::into_obj(v), 7, 1) })
     }
 }

@@ -456,7 +456,7 @@ impl SnapshotTree {
 
 /// `Lean.Language.SnapshotTreeTransform`, represented by its field `addTrailing`.
 #[repr(transparent)]
-pub struct SnapshotTreeTransform(pub crate::init::prelude::Raw);
+pub struct SnapshotTreeTransform(pub crate::init::prelude::SubstringRaw);
 
 impl Clone for SnapshotTreeTransform {
     fn clone(&self) -> Self {
@@ -466,7 +466,9 @@ impl Clone for SnapshotTreeTransform {
 
 unsafe impl crate::Handle for SnapshotTreeTransform {
     unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
-        SnapshotTreeTransform(unsafe { <crate::init::prelude::Raw as crate::Handle>::from_raw(p) })
+        SnapshotTreeTransform(unsafe {
+            <crate::init::prelude::SubstringRaw as crate::Handle>::from_raw(p)
+        })
     }
     fn into_raw(self) -> *mut crate::lean_object {
         crate::Handle::into_raw(self.0)
@@ -478,10 +480,10 @@ unsafe impl crate::Handle for SnapshotTreeTransform {
 
 impl SnapshotTreeTransform {
     /// `Lean.Language.SnapshotTreeTransform.mk`
-    pub fn mk(add_trailing: crate::init::prelude::Raw) -> Self {
+    pub fn mk(add_trailing: crate::init::prelude::SubstringRaw) -> Self {
         SnapshotTreeTransform(add_trailing)
     }
-    pub fn add_trailing(&self) -> &crate::init::prelude::Raw {
+    pub fn add_trailing(&self) -> &crate::init::prelude::SubstringRaw {
         &self.0
     }
 }

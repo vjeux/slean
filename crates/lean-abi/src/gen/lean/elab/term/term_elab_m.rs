@@ -3,14 +3,14 @@
 
 crate::handle! {
     /// `Lean.Elab.Tactic.SavedState`
-    pub struct SavedState;
+    pub struct TacticSavedState;
 }
 
-impl SavedState {
+impl TacticSavedState {
     /// `Lean.Elab.Tactic.SavedState.mk`
     pub fn mk(
-        term: crate::lean::elab::term::term_elab_m::SavedState,
-        tactic: crate::lean::elab::term::term_elab_m::State,
+        term: crate::lean::elab::term::term_elab_m::TermSavedState,
+        tactic: crate::lean::elab::term::term_elab_m::TacticState,
     ) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
@@ -18,43 +18,45 @@ impl SavedState {
             &[crate::obj::into_obj(term), crate::obj::into_obj(tactic)],
             0,
         );
-        SavedState(o)
+        TacticSavedState(o)
     }
-    pub fn term(&self) -> &crate::lean::elab::term::term_elab_m::SavedState {
+    pub fn term(&self) -> &crate::lean::elab::term::term_elab_m::TermSavedState {
         unsafe {
             self.0
-                .field::<crate::lean::elab::term::term_elab_m::SavedState>(0)
+                .field::<crate::lean::elab::term::term_elab_m::TermSavedState>(0)
         }
     }
     /// `{ self with term := v }`
-    pub fn with_term(self, v: crate::lean::elab::term::term_elab_m::SavedState) -> Self {
-        SavedState(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
+    pub fn with_term(self, v: crate::lean::elab::term::term_elab_m::TermSavedState) -> Self {
+        TacticSavedState(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
     }
-    pub fn tactic(&self) -> &crate::lean::elab::term::term_elab_m::State {
+    pub fn tactic(&self) -> &crate::lean::elab::term::term_elab_m::TacticState {
         unsafe {
             self.0
-                .field::<crate::lean::elab::term::term_elab_m::State>(1)
+                .field::<crate::lean::elab::term::term_elab_m::TacticState>(1)
         }
     }
     /// `{ self with tactic := v }`
-    pub fn with_tactic(self, v: crate::lean::elab::term::term_elab_m::State) -> Self {
-        SavedState(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
+    pub fn with_tactic(self, v: crate::lean::elab::term::term_elab_m::TacticState) -> Self {
+        TacticSavedState(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
     }
 }
 
 /// `Lean.Elab.Tactic.State`, represented by its field `goals`.
 #[repr(transparent)]
-pub struct State(pub crate::List<crate::lean::expr::MVarId>);
+pub struct TacticState(pub crate::List<crate::lean::expr::MVarId>);
 
-impl Clone for State {
+impl Clone for TacticState {
     fn clone(&self) -> Self {
-        State(self.0.clone())
+        TacticState(self.0.clone())
     }
 }
 
-unsafe impl crate::Handle for State {
+unsafe impl crate::Handle for TacticState {
     unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
-        State(unsafe { <crate::List<crate::lean::expr::MVarId> as crate::Handle>::from_raw(p) })
+        TacticState(unsafe {
+            <crate::List<crate::lean::expr::MVarId> as crate::Handle>::from_raw(p)
+        })
     }
     fn into_raw(self) -> *mut crate::lean_object {
         crate::Handle::into_raw(self.0)
@@ -64,10 +66,10 @@ unsafe impl crate::Handle for State {
     }
 }
 
-impl State {
+impl TacticState {
     /// `Lean.Elab.Tactic.State.mk`
     pub fn mk(goals: crate::List<crate::lean::expr::MVarId>) -> Self {
-        State(goals)
+        TacticState(goals)
     }
     pub fn goals(&self) -> &crate::List<crate::lean::expr::MVarId> {
         &self.0
@@ -83,7 +85,7 @@ impl TacticFinishedSnapshot {
     /// `Lean.Elab.Tactic.TacticFinishedSnapshot.mk`
     pub fn mk(
         to_snapshot: crate::lean::language::basic::Snapshot,
-        state_q: crate::Option<crate::lean::elab::term::term_elab_m::SavedState>,
+        state_q: crate::Option<crate::lean::elab::term::term_elab_m::TacticSavedState>,
         more_snaps: crate::Array<
             crate::lean::language::basic::SnapshotTask<crate::lean::language::basic::SnapshotTree>,
         >,
@@ -107,16 +109,18 @@ impl TacticFinishedSnapshot {
     pub fn with_to_snapshot(self, v: crate::lean::language::basic::Snapshot) -> Self {
         TacticFinishedSnapshot(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 3, 0) })
     }
-    pub fn state_q(&self) -> &crate::Option<crate::lean::elab::term::term_elab_m::SavedState> {
+    pub fn state_q(
+        &self,
+    ) -> &crate::Option<crate::lean::elab::term::term_elab_m::TacticSavedState> {
         unsafe {
             self.0
-                .field::<crate::Option<crate::lean::elab::term::term_elab_m::SavedState>>(1)
+                .field::<crate::Option<crate::lean::elab::term::term_elab_m::TacticSavedState>>(1)
         }
     }
     /// `{ self with state? := v }`
     pub fn with_state_q(
         self,
-        v: crate::Option<crate::lean::elab::term::term_elab_m::SavedState>,
+        v: crate::Option<crate::lean::elab::term::term_elab_m::TacticSavedState>,
     ) -> Self {
         TacticFinishedSnapshot(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 3, 0) })
     }
@@ -1117,9 +1121,152 @@ impl SavedContext {
     }
 }
 
-// `Lean.Elab.Term.SavedState`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Lean.Elab.Term.SavedState`
+    pub struct TermSavedState;
+}
 
-// `Lean.Elab.Term.State`: its name collides with another type of this module; no view yet.
+impl TermSavedState {
+    /// `Lean.Elab.Term.SavedState.mk`
+    pub fn mk(
+        meta: crate::lean::meta::basic::SavedState,
+        elab: crate::lean::elab::term::term_elab_m::TermState,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[crate::obj::into_obj(meta), crate::obj::into_obj(elab)],
+            0,
+        );
+        TermSavedState(o)
+    }
+    pub fn meta(&self) -> &crate::lean::meta::basic::SavedState {
+        unsafe { self.0.field::<crate::lean::meta::basic::SavedState>(0) }
+    }
+    /// `{ self with meta := v }`
+    pub fn with_meta(self, v: crate::lean::meta::basic::SavedState) -> Self {
+        TermSavedState(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
+    }
+    pub fn elab(&self) -> &crate::lean::elab::term::term_elab_m::TermState {
+        unsafe {
+            self.0
+                .field::<crate::lean::elab::term::term_elab_m::TermState>(1)
+        }
+    }
+    /// `{ self with elab := v }`
+    pub fn with_elab(self, v: crate::lean::elab::term::term_elab_m::TermState) -> Self {
+        TermSavedState(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
+    }
+}
+
+crate::handle! {
+    /// `Lean.Elab.Term.State`
+    pub struct TermState;
+}
+
+impl TermState {
+    /// `Lean.Elab.Term.State.mk`
+    pub fn mk(
+        level_names: crate::List<crate::init::prelude::Name>,
+        synthetic_m_vars: crate::Obj,
+        pending_m_vars: crate::List<crate::lean::expr::MVarId>,
+        mvar_error_infos: crate::List<crate::lean::elab::term::term_elab_m::MVarErrorInfo>,
+        level_m_var_error_infos: crate::List<
+            crate::lean::elab::term::term_elab_m::LevelMVarErrorInfo,
+        >,
+        mvar_arg_names: crate::Obj,
+        let_recs_to_lift: crate::List<crate::lean::elab::term::term_elab_m::LetRecToLift>,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[
+                crate::obj::into_obj(level_names),
+                crate::obj::into_obj(synthetic_m_vars),
+                crate::obj::into_obj(pending_m_vars),
+                crate::obj::into_obj(mvar_error_infos),
+                crate::obj::into_obj(level_m_var_error_infos),
+                crate::obj::into_obj(mvar_arg_names),
+                crate::obj::into_obj(let_recs_to_lift),
+            ],
+            0,
+        );
+        TermState(o)
+    }
+    pub fn level_names(&self) -> &crate::List<crate::init::prelude::Name> {
+        unsafe { self.0.field::<crate::List<crate::init::prelude::Name>>(0) }
+    }
+    /// `{ self with levelNames := v }`
+    pub fn with_level_names(self, v: crate::List<crate::init::prelude::Name>) -> Self {
+        TermState(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 7, 0) })
+    }
+    pub fn synthetic_m_vars(&self) -> &crate::Obj {
+        unsafe { self.0.field::<crate::Obj>(1) }
+    }
+    /// `{ self with syntheticMVars := v }`
+    pub fn with_synthetic_m_vars(self, v: crate::Obj) -> Self {
+        TermState(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 7, 0) })
+    }
+    pub fn pending_m_vars(&self) -> &crate::List<crate::lean::expr::MVarId> {
+        unsafe { self.0.field::<crate::List<crate::lean::expr::MVarId>>(2) }
+    }
+    /// `{ self with pendingMVars := v }`
+    pub fn with_pending_m_vars(self, v: crate::List<crate::lean::expr::MVarId>) -> Self {
+        TermState(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 7, 0) })
+    }
+    pub fn mvar_error_infos(
+        &self,
+    ) -> &crate::List<crate::lean::elab::term::term_elab_m::MVarErrorInfo> {
+        unsafe {
+            self.0
+                .field::<crate::List<crate::lean::elab::term::term_elab_m::MVarErrorInfo>>(3)
+        }
+    }
+    /// `{ self with mvarErrorInfos := v }`
+    pub fn with_mvar_error_infos(
+        self,
+        v: crate::List<crate::lean::elab::term::term_elab_m::MVarErrorInfo>,
+    ) -> Self {
+        TermState(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 7, 0) })
+    }
+    pub fn level_m_var_error_infos(
+        &self,
+    ) -> &crate::List<crate::lean::elab::term::term_elab_m::LevelMVarErrorInfo> {
+        unsafe {
+            self.0
+                .field::<crate::List<crate::lean::elab::term::term_elab_m::LevelMVarErrorInfo>>(4)
+        }
+    }
+    /// `{ self with levelMVarErrorInfos := v }`
+    pub fn with_level_m_var_error_infos(
+        self,
+        v: crate::List<crate::lean::elab::term::term_elab_m::LevelMVarErrorInfo>,
+    ) -> Self {
+        TermState(unsafe { self.0.with_field(4, crate::obj::into_obj(v), 7, 0) })
+    }
+    pub fn mvar_arg_names(&self) -> &crate::Obj {
+        unsafe { self.0.field::<crate::Obj>(5) }
+    }
+    /// `{ self with mvarArgNames := v }`
+    pub fn with_mvar_arg_names(self, v: crate::Obj) -> Self {
+        TermState(unsafe { self.0.with_field(5, crate::obj::into_obj(v), 7, 0) })
+    }
+    pub fn let_recs_to_lift(
+        &self,
+    ) -> &crate::List<crate::lean::elab::term::term_elab_m::LetRecToLift> {
+        unsafe {
+            self.0
+                .field::<crate::List<crate::lean::elab::term::term_elab_m::LetRecToLift>>(6)
+        }
+    }
+    /// `{ self with letRecsToLift := v }`
+    pub fn with_let_recs_to_lift(
+        self,
+        v: crate::List<crate::lean::elab::term::term_elab_m::LetRecToLift>,
+    ) -> Self {
+        TermState(unsafe { self.0.with_field(6, crate::obj::into_obj(v), 7, 0) })
+    }
+}
 
 crate::handle! {
     /// `Lean.Elab.Term.SyntheticMVarDecl`

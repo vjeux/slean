@@ -1,0 +1,9 @@
+[package]
+name = "slean-server"
+description = "Lean's language server (Lean.Server, Lean.Widget) in Rust over lean-abi (PORT-DESIGN.md; build track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]

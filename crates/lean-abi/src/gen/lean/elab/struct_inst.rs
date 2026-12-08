@@ -626,7 +626,7 @@ crate::handle! {
 impl SavedState {
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.SavedState.mk`
     pub fn mk(
-        term_state: crate::lean::elab::term::term_elab_m::SavedState,
+        term_state: crate::lean::elab::term::term_elab_m::TermSavedState,
         state: crate::lean::elab::struct_inst::StructInstState,
     ) -> Self {
         #[allow(unused_mut)]
@@ -640,14 +640,14 @@ impl SavedState {
         );
         SavedState(o)
     }
-    pub fn term_state(&self) -> &crate::lean::elab::term::term_elab_m::SavedState {
+    pub fn term_state(&self) -> &crate::lean::elab::term::term_elab_m::TermSavedState {
         unsafe {
             self.0
-                .field::<crate::lean::elab::term::term_elab_m::SavedState>(0)
+                .field::<crate::lean::elab::term::term_elab_m::TermSavedState>(0)
         }
     }
     /// `{ self with termState := v }`
-    pub fn with_term_state(self, v: crate::lean::elab::term::term_elab_m::SavedState) -> Self {
+    pub fn with_term_state(self, v: crate::lean::elab::term::term_elab_m::TermSavedState) -> Self {
         SavedState(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
     }
     pub fn state(&self) -> &crate::lean::elab::struct_inst::StructInstState {

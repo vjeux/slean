@@ -3,10 +3,10 @@
 
 crate::handle! {
     /// `Std.Rxc.Iterator`
-    pub struct Iterator<T0>;
+    pub struct RxcIterator<T0>;
 }
 
-impl<T0: crate::Handle> Iterator<T0> {
+impl<T0: crate::Handle> RxcIterator<T0> {
     /// `Std.Rxc.Iterator.mk`
     pub fn mk(next: crate::Option<T0>, upper_bound: T0) -> Self {
         #[allow(unused_mut)]
@@ -18,14 +18,14 @@ impl<T0: crate::Handle> Iterator<T0> {
             ],
             0,
         );
-        Iterator(o, core::marker::PhantomData)
+        RxcIterator(o, core::marker::PhantomData)
     }
     pub fn next(&self) -> &crate::Option<T0> {
         unsafe { self.0.field::<crate::Option<T0>>(0) }
     }
     /// `{ self with next := v }`
     pub fn with_next(self, v: crate::Option<T0>) -> Self {
-        Iterator(
+        RxcIterator(
             unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) },
             core::marker::PhantomData,
         )
@@ -35,13 +35,85 @@ impl<T0: crate::Handle> Iterator<T0> {
     }
     /// `{ self with upperBound := v }`
     pub fn with_upper_bound(self, v: T0) -> Self {
-        Iterator(
+        RxcIterator(
             unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) },
             core::marker::PhantomData,
         )
     }
 }
 
-// `Std.Rxi.Iterator`: its name collides with another type of this module; no view yet.
+/// `Std.Rxi.Iterator`, represented by its field `next`.
+#[repr(transparent)]
+pub struct RxiIterator<T0>(pub crate::Option<T0>, core::marker::PhantomData<(T0,)>);
 
-// `Std.Rxo.Iterator`: its name collides with another type of this module; no view yet.
+impl<T0: crate::Handle> Clone for RxiIterator<T0> {
+    fn clone(&self) -> Self {
+        RxiIterator(self.0.clone(), core::marker::PhantomData)
+    }
+}
+
+unsafe impl<T0: crate::Handle> crate::Handle for RxiIterator<T0> {
+    unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
+        RxiIterator(
+            unsafe { <crate::Option<T0> as crate::Handle>::from_raw(p) },
+            core::marker::PhantomData,
+        )
+    }
+    fn into_raw(self) -> *mut crate::lean_object {
+        crate::Handle::into_raw(self.0)
+    }
+    fn as_raw(&self) -> *mut crate::lean_object {
+        crate::Handle::as_raw(&self.0)
+    }
+}
+
+impl<T0: crate::Handle> RxiIterator<T0> {
+    /// `Std.Rxi.Iterator.mk`
+    pub fn mk(next: crate::Option<T0>) -> Self {
+        RxiIterator(next, core::marker::PhantomData)
+    }
+    pub fn next(&self) -> &crate::Option<T0> {
+        &self.0
+    }
+}
+
+crate::handle! {
+    /// `Std.Rxo.Iterator`
+    pub struct RxoIterator<T0>;
+}
+
+impl<T0: crate::Handle> RxoIterator<T0> {
+    /// `Std.Rxo.Iterator.mk`
+    pub fn mk(next: crate::Option<T0>, upper_bound: T0) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[
+                crate::obj::into_obj(next),
+                crate::obj::into_obj(upper_bound),
+            ],
+            0,
+        );
+        RxoIterator(o, core::marker::PhantomData)
+    }
+    pub fn next(&self) -> &crate::Option<T0> {
+        unsafe { self.0.field::<crate::Option<T0>>(0) }
+    }
+    /// `{ self with next := v }`
+    pub fn with_next(self, v: crate::Option<T0>) -> Self {
+        RxoIterator(
+            unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+    pub fn upper_bound(&self) -> &T0 {
+        unsafe { self.0.field::<T0>(1) }
+    }
+    /// `{ self with upperBound := v }`
+    pub fn with_upper_bound(self, v: T0) -> Self {
+        RxoIterator(
+            unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+}

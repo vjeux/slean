@@ -229,7 +229,7 @@ crate::handle! {
 
 impl RecoveryContext {
     /// `Lean.Parser.RecoveryContext.mk`
-    pub fn mk(initial_pos: crate::init::prelude::Raw, initial_size: crate::Nat) -> Self {
+    pub fn mk(initial_pos: crate::init::prelude::PosRaw, initial_size: crate::Nat) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
@@ -241,11 +241,11 @@ impl RecoveryContext {
         );
         RecoveryContext(o)
     }
-    pub fn initial_pos(&self) -> &crate::init::prelude::Raw {
-        unsafe { self.0.field::<crate::init::prelude::Raw>(0) }
+    pub fn initial_pos(&self) -> &crate::init::prelude::PosRaw {
+        unsafe { self.0.field::<crate::init::prelude::PosRaw>(0) }
     }
     /// `{ self with initialPos := v }`
-    pub fn with_initial_pos(self, v: crate::init::prelude::Raw) -> Self {
+    pub fn with_initial_pos(self, v: crate::init::prelude::PosRaw) -> Self {
         RecoveryContext(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
     }
     pub fn initial_size(&self) -> &crate::Nat {

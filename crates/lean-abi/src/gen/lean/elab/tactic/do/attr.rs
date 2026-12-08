@@ -3,11 +3,11 @@
 
 crate::handle! {
     /// `Lean.Elab.Tactic.Do.SpecAttr.SpecProof`
-    pub struct SpecProof;
+    pub struct DoSpecAttrSpecProof;
 }
 
-/// The constructors of [`SpecProof`], fields borrowed.
-pub enum SpecProofView<'a> {
+/// The constructors of [`DoSpecAttrSpecProof`], fields borrowed.
+pub enum DoSpecAttrSpecProofView<'a> {
     /// `Lean.Elab.Tactic.Do.SpecAttr.SpecProof.global`
     Global {
         decl_name: &'a crate::init::prelude::Name,
@@ -24,18 +24,18 @@ pub enum SpecProofView<'a> {
     },
 }
 
-impl SpecProof {
+impl DoSpecAttrSpecProof {
     /// `Lean.Elab.Tactic.Do.SpecAttr.SpecProof.global`
     pub fn global(decl_name: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(decl_name)], 0);
-        SpecProof(o)
+        DoSpecAttrSpecProof(o)
     }
     /// `Lean.Elab.Tactic.Do.SpecAttr.SpecProof.local`
     pub fn local(fvar_id: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(fvar_id)], 0);
-        SpecProof(o)
+        DoSpecAttrSpecProof(o)
     }
     /// `Lean.Elab.Tactic.Do.SpecAttr.SpecProof.stx`
     pub fn stx(
@@ -53,37 +53,37 @@ impl SpecProof {
             ],
             0,
         );
-        SpecProof(o)
+        DoSpecAttrSpecProof(o)
     }
-    pub fn view(&self) -> SpecProofView<'_> {
+    pub fn view(&self) -> DoSpecAttrSpecProofView<'_> {
         match self.0.tag() {
-            0 => SpecProofView::Global {
+            0 => DoSpecAttrSpecProofView::Global {
                 decl_name: unsafe { self.0.field::<crate::init::prelude::Name>(0) },
             },
-            1 => SpecProofView::Local {
+            1 => DoSpecAttrSpecProofView::Local {
                 fvar_id: unsafe { self.0.field::<crate::lean::expr::FVarId>(0) },
             },
-            2 => SpecProofView::Stx {
+            2 => DoSpecAttrSpecProofView::Stx {
                 id: unsafe { self.0.field::<crate::init::prelude::Name>(0) },
                 r#ref: unsafe { self.0.field::<crate::init::prelude::Syntax>(1) },
                 proof: unsafe { self.0.field::<crate::lean::expr::Expr>(2) },
             },
-            t => panic!("SpecProof: invalid constructor tag {t}"),
+            t => panic!("DoSpecAttrSpecProof: invalid constructor tag {t}"),
         }
     }
 }
 
 crate::handle! {
     /// `Lean.Elab.Tactic.Do.SpecAttr.SpecTheorem`
-    pub struct SpecTheorem;
+    pub struct DoSpecAttrSpecTheorem;
 }
 
-impl SpecTheorem {
+impl DoSpecAttrSpecTheorem {
     /// `Lean.Elab.Tactic.Do.SpecAttr.SpecTheorem.mk`
     pub fn mk(
         keys: crate::Array<crate::lean::meta::discr_tree::types::Key>,
         prog: crate::lean::expr::Expr,
-        proof: crate::lean::elab::tactic::r#do::attr::SpecProof,
+        proof: crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProof,
         eta_potential: crate::Nat,
         priority: crate::Nat,
     ) -> Self {
@@ -99,7 +99,7 @@ impl SpecTheorem {
             ],
             0,
         );
-        SpecTheorem(o)
+        DoSpecAttrSpecTheorem(o)
     }
     pub fn keys(&self) -> &crate::Array<crate::lean::meta::discr_tree::types::Key> {
         unsafe {
@@ -109,51 +109,51 @@ impl SpecTheorem {
     }
     /// `{ self with keys := v }`
     pub fn with_keys(self, v: crate::Array<crate::lean::meta::discr_tree::types::Key>) -> Self {
-        SpecTheorem(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 5, 0) })
+        DoSpecAttrSpecTheorem(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 5, 0) })
     }
     pub fn prog(&self) -> &crate::lean::expr::Expr {
         unsafe { self.0.field::<crate::lean::expr::Expr>(1) }
     }
     /// `{ self with prog := v }`
     pub fn with_prog(self, v: crate::lean::expr::Expr) -> Self {
-        SpecTheorem(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 5, 0) })
+        DoSpecAttrSpecTheorem(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 5, 0) })
     }
-    pub fn proof(&self) -> &crate::lean::elab::tactic::r#do::attr::SpecProof {
+    pub fn proof(&self) -> &crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProof {
         unsafe {
             self.0
-                .field::<crate::lean::elab::tactic::r#do::attr::SpecProof>(2)
+                .field::<crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProof>(2)
         }
     }
     /// `{ self with proof := v }`
-    pub fn with_proof(self, v: crate::lean::elab::tactic::r#do::attr::SpecProof) -> Self {
-        SpecTheorem(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 5, 0) })
+    pub fn with_proof(self, v: crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProof) -> Self {
+        DoSpecAttrSpecTheorem(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 5, 0) })
     }
     pub fn eta_potential(&self) -> &crate::Nat {
         unsafe { self.0.field::<crate::Nat>(3) }
     }
     /// `{ self with etaPotential := v }`
     pub fn with_eta_potential(self, v: crate::Nat) -> Self {
-        SpecTheorem(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 5, 0) })
+        DoSpecAttrSpecTheorem(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 5, 0) })
     }
     pub fn priority(&self) -> &crate::Nat {
         unsafe { self.0.field::<crate::Nat>(4) }
     }
     /// `{ self with priority := v }`
     pub fn with_priority(self, v: crate::Nat) -> Self {
-        SpecTheorem(unsafe { self.0.with_field(4, crate::obj::into_obj(v), 5, 0) })
+        DoSpecAttrSpecTheorem(unsafe { self.0.with_field(4, crate::obj::into_obj(v), 5, 0) })
     }
 }
 
 crate::handle! {
     /// `Lean.Elab.Tactic.Do.SpecAttr.SpecTheorems`
-    pub struct SpecTheorems;
+    pub struct DoSpecAttrSpecTheorems;
 }
 
-impl SpecTheorems {
+impl DoSpecAttrSpecTheorems {
     /// `Lean.Elab.Tactic.Do.SpecAttr.SpecTheorems.mk`
     pub fn mk(
         specs: crate::lean::meta::discr_tree::types::DiscrTree<
-            crate::lean::elab::tactic::r#do::attr::SpecTheorem,
+            crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem,
         >,
         erased: crate::Obj,
     ) -> Self {
@@ -163,17 +163,17 @@ impl SpecTheorems {
             &[crate::obj::into_obj(specs), crate::obj::into_obj(erased)],
             0,
         );
-        SpecTheorems(o)
+        DoSpecAttrSpecTheorems(o)
     }
     pub fn specs(
         &self,
     ) -> &crate::lean::meta::discr_tree::types::DiscrTree<
-        crate::lean::elab::tactic::r#do::attr::SpecTheorem,
+        crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem,
     > {
         unsafe {
             self.0
                 .field::<crate::lean::meta::discr_tree::types::DiscrTree<
-                    crate::lean::elab::tactic::r#do::attr::SpecTheorem,
+                    crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem,
                 >>(0)
         }
     }
@@ -181,23 +181,165 @@ impl SpecTheorems {
     pub fn with_specs(
         self,
         v: crate::lean::meta::discr_tree::types::DiscrTree<
-            crate::lean::elab::tactic::r#do::attr::SpecTheorem,
+            crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem,
         >,
     ) -> Self {
-        SpecTheorems(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
+        DoSpecAttrSpecTheorems(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
     }
     pub fn erased(&self) -> &crate::Obj {
         unsafe { self.0.field::<crate::Obj>(1) }
     }
     /// `{ self with erased := v }`
     pub fn with_erased(self, v: crate::Obj) -> Self {
-        SpecTheorems(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
+        DoSpecAttrSpecTheorems(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
     }
 }
 
-// `Lean.Elab.Tactic.VCGen.SpecAttr.SpecProof`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Lean.Elab.Tactic.VCGen.SpecAttr.SpecProof`
+    pub struct VCGenSpecAttrSpecProof;
+}
 
-// `Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheorem`: its name collides with another type of this module; no view yet.
+/// The constructors of [`VCGenSpecAttrSpecProof`], fields borrowed.
+pub enum VCGenSpecAttrSpecProofView<'a> {
+    /// `Lean.Elab.Tactic.VCGen.SpecAttr.SpecProof.global`
+    Global {
+        decl_name: &'a crate::init::prelude::Name,
+    },
+    /// `Lean.Elab.Tactic.VCGen.SpecAttr.SpecProof.local`
+    Local {
+        fvar_id: &'a crate::lean::expr::FVarId,
+    },
+    /// `Lean.Elab.Tactic.VCGen.SpecAttr.SpecProof.stx`
+    Stx {
+        id: &'a crate::init::prelude::Name,
+        r#ref: &'a crate::init::prelude::Syntax,
+        proof: &'a crate::lean::expr::Expr,
+    },
+}
+
+impl VCGenSpecAttrSpecProof {
+    /// `Lean.Elab.Tactic.VCGen.SpecAttr.SpecProof.global`
+    pub fn global(decl_name: crate::init::prelude::Name) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(decl_name)], 0);
+        VCGenSpecAttrSpecProof(o)
+    }
+    /// `Lean.Elab.Tactic.VCGen.SpecAttr.SpecProof.local`
+    pub fn local(fvar_id: crate::lean::expr::FVarId) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(fvar_id)], 0);
+        VCGenSpecAttrSpecProof(o)
+    }
+    /// `Lean.Elab.Tactic.VCGen.SpecAttr.SpecProof.stx`
+    pub fn stx(
+        id: crate::init::prelude::Name,
+        r#ref: crate::init::prelude::Syntax,
+        proof: crate::lean::expr::Expr,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            2,
+            &[
+                crate::obj::into_obj(id),
+                crate::obj::into_obj(r#ref),
+                crate::obj::into_obj(proof),
+            ],
+            0,
+        );
+        VCGenSpecAttrSpecProof(o)
+    }
+    pub fn view(&self) -> VCGenSpecAttrSpecProofView<'_> {
+        match self.0.tag() {
+            0 => VCGenSpecAttrSpecProofView::Global {
+                decl_name: unsafe { self.0.field::<crate::init::prelude::Name>(0) },
+            },
+            1 => VCGenSpecAttrSpecProofView::Local {
+                fvar_id: unsafe { self.0.field::<crate::lean::expr::FVarId>(0) },
+            },
+            2 => VCGenSpecAttrSpecProofView::Stx {
+                id: unsafe { self.0.field::<crate::init::prelude::Name>(0) },
+                r#ref: unsafe { self.0.field::<crate::init::prelude::Syntax>(1) },
+                proof: unsafe { self.0.field::<crate::lean::expr::Expr>(2) },
+            },
+            t => panic!("VCGenSpecAttrSpecProof: invalid constructor tag {t}"),
+        }
+    }
+}
+
+crate::handle! {
+    /// `Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheorem`
+    pub struct VCGenSpecAttrSpecTheorem;
+}
+
+impl VCGenSpecAttrSpecTheorem {
+    /// `Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheorem.mk`
+    pub fn mk(
+        pattern: crate::lean::meta::sym::pattern::Pattern,
+        proof: crate::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecProof,
+        kind: crate::lean::elab::tactic::r#do::attr::SpecTheoremKind,
+        conjunctive_pre: bool,
+        priority: crate::Nat,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[
+                crate::obj::into_obj(pattern),
+                crate::obj::into_obj(proof),
+                crate::obj::into_obj(kind),
+                crate::obj::into_obj(priority),
+            ],
+            1,
+        );
+        unsafe { o.set_scalar::<u8>(32, conjunctive_pre as u8) };
+        VCGenSpecAttrSpecTheorem(o)
+    }
+    pub fn pattern(&self) -> &crate::lean::meta::sym::pattern::Pattern {
+        unsafe { self.0.field::<crate::lean::meta::sym::pattern::Pattern>(0) }
+    }
+    /// `{ self with pattern := v }`
+    pub fn with_pattern(self, v: crate::lean::meta::sym::pattern::Pattern) -> Self {
+        VCGenSpecAttrSpecTheorem(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 4, 1) })
+    }
+    pub fn proof(&self) -> &crate::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecProof {
+        unsafe {
+            self.0
+                .field::<crate::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecProof>(1)
+        }
+    }
+    /// `{ self with proof := v }`
+    pub fn with_proof(
+        self,
+        v: crate::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecProof,
+    ) -> Self {
+        VCGenSpecAttrSpecTheorem(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 4, 1) })
+    }
+    pub fn kind(&self) -> &crate::lean::elab::tactic::r#do::attr::SpecTheoremKind {
+        unsafe {
+            self.0
+                .field::<crate::lean::elab::tactic::r#do::attr::SpecTheoremKind>(2)
+        }
+    }
+    /// `{ self with kind := v }`
+    pub fn with_kind(self, v: crate::lean::elab::tactic::r#do::attr::SpecTheoremKind) -> Self {
+        VCGenSpecAttrSpecTheorem(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 4, 1) })
+    }
+    pub fn conjunctive_pre(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(32) } != 0)
+    }
+    /// `{ self with conjunctivePre := v }`
+    pub fn with_conjunctive_pre(self, v: bool) -> Self {
+        VCGenSpecAttrSpecTheorem(unsafe { self.0.with_scalar::<u8>(32, v as u8, 4, 1) })
+    }
+    pub fn priority(&self) -> &crate::Nat {
+        unsafe { self.0.field::<crate::Nat>(3) }
+    }
+    /// `{ self with priority := v }`
+    pub fn with_priority(self, v: crate::Nat) -> Self {
+        VCGenSpecAttrSpecTheorem(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 4, 1) })
+    }
+}
 
 crate::handle! {
     /// `Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheoremKind`
@@ -234,4 +376,53 @@ impl SpecTheoremKind {
     }
 }
 
-// `Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheorems`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheorems`
+    pub struct VCGenSpecAttrSpecTheorems;
+}
+
+impl VCGenSpecAttrSpecTheorems {
+    /// `Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheorems.mk`
+    pub fn mk(
+        specs: crate::lean::meta::discr_tree::types::DiscrTree<
+            crate::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorem,
+        >,
+        erased: crate::Obj,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[crate::obj::into_obj(specs), crate::obj::into_obj(erased)],
+            0,
+        );
+        VCGenSpecAttrSpecTheorems(o)
+    }
+    pub fn specs(
+        &self,
+    ) -> &crate::lean::meta::discr_tree::types::DiscrTree<
+        crate::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorem,
+    > {
+        unsafe {
+            self.0
+                .field::<crate::lean::meta::discr_tree::types::DiscrTree<
+                    crate::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorem,
+                >>(0)
+        }
+    }
+    /// `{ self with specs := v }`
+    pub fn with_specs(
+        self,
+        v: crate::lean::meta::discr_tree::types::DiscrTree<
+            crate::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorem,
+        >,
+    ) -> Self {
+        VCGenSpecAttrSpecTheorems(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
+    }
+    pub fn erased(&self) -> &crate::Obj {
+        unsafe { self.0.field::<crate::Obj>(1) }
+    }
+    /// `{ self with erased := v }`
+    pub fn with_erased(self, v: crate::Obj) -> Self {
+        VCGenSpecAttrSpecTheorems(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
+    }
+}

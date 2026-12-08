@@ -155,10 +155,10 @@ impl Pattern {
 
 crate::handle! {
     /// `_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.DefEqM.Context`
-    pub struct Context;
+    pub struct DefEqMContext;
 }
 
-impl Context {
+impl DefEqMContext {
     /// `_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.DefEqM.Context.mk`
     pub fn mk(
         unify: bool,
@@ -179,42 +179,42 @@ impl Context {
         );
         unsafe { o.set_scalar::<u8>(24, unify as u8) };
         unsafe { o.set_scalar::<u8>(25, zeta_delta as u8) };
-        Context(o)
+        DefEqMContext(o)
     }
     pub fn unify(&self) -> bool {
         (unsafe { self.0.scalar::<u8>(24) } != 0)
     }
     /// `{ self with unify := v }`
     pub fn with_unify(self, v: bool) -> Self {
-        Context(unsafe { self.0.with_scalar::<u8>(24, v as u8, 3, 2) })
+        DefEqMContext(unsafe { self.0.with_scalar::<u8>(24, v as u8, 3, 2) })
     }
     pub fn zeta_delta(&self) -> bool {
         (unsafe { self.0.scalar::<u8>(25) } != 0)
     }
     /// `{ self with zetaDelta := v }`
     pub fn with_zeta_delta(self, v: bool) -> Self {
-        Context(unsafe { self.0.with_scalar::<u8>(25, v as u8, 3, 2) })
+        DefEqMContext(unsafe { self.0.with_scalar::<u8>(25, v as u8, 3, 2) })
     }
     pub fn lctx_initial_next_index(&self) -> &crate::Nat {
         unsafe { self.0.field::<crate::Nat>(0) }
     }
     /// `{ self with lctxInitialNextIndex := v }`
     pub fn with_lctx_initial_next_index(self, v: crate::Nat) -> Self {
-        Context(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 3, 2) })
+        DefEqMContext(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 3, 2) })
     }
     pub fn mvars_new(&self) -> &crate::Array<crate::lean::expr::MVarId> {
         unsafe { self.0.field::<crate::Array<crate::lean::expr::MVarId>>(1) }
     }
     /// `{ self with mvarsNew := v }`
     pub fn with_mvars_new(self, v: crate::Array<crate::lean::expr::MVarId>) -> Self {
-        Context(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 3, 2) })
+        DefEqMContext(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 3, 2) })
     }
     pub fn mvars_to_check_type(&self) -> &crate::Array<crate::lean::expr::MVarId> {
         unsafe { self.0.field::<crate::Array<crate::lean::expr::MVarId>>(2) }
     }
     /// `{ self with mvarsToCheckType := v }`
     pub fn with_mvars_to_check_type(self, v: crate::Array<crate::lean::expr::MVarId>) -> Self {
-        Context(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 3, 2) })
+        DefEqMContext(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 3, 2) })
     }
 }
 
@@ -269,7 +269,61 @@ impl MkPreResultResult {
     }
 }
 
-// `_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.UnifyM.Context`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.UnifyM.Context`
+    pub struct UnifyMContext;
+}
+
+impl UnifyMContext {
+    /// `_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.UnifyM.Context.mk`
+    pub fn mk(
+        pattern: crate::lean::meta::sym::pattern::Pattern,
+        unify: bool,
+        zeta_delta: bool,
+        mvar_counter_saved: crate::Nat,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[
+                crate::obj::into_obj(pattern),
+                crate::obj::into_obj(mvar_counter_saved),
+            ],
+            2,
+        );
+        unsafe { o.set_scalar::<u8>(16, unify as u8) };
+        unsafe { o.set_scalar::<u8>(17, zeta_delta as u8) };
+        UnifyMContext(o)
+    }
+    pub fn pattern(&self) -> &crate::lean::meta::sym::pattern::Pattern {
+        unsafe { self.0.field::<crate::lean::meta::sym::pattern::Pattern>(0) }
+    }
+    /// `{ self with pattern := v }`
+    pub fn with_pattern(self, v: crate::lean::meta::sym::pattern::Pattern) -> Self {
+        UnifyMContext(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 2) })
+    }
+    pub fn unify(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(16) } != 0)
+    }
+    /// `{ self with unify := v }`
+    pub fn with_unify(self, v: bool) -> Self {
+        UnifyMContext(unsafe { self.0.with_scalar::<u8>(16, v as u8, 2, 2) })
+    }
+    pub fn zeta_delta(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(17) } != 0)
+    }
+    /// `{ self with zetaDelta := v }`
+    pub fn with_zeta_delta(self, v: bool) -> Self {
+        UnifyMContext(unsafe { self.0.with_scalar::<u8>(17, v as u8, 2, 2) })
+    }
+    pub fn mvar_counter_saved(&self) -> &crate::Nat {
+        unsafe { self.0.field::<crate::Nat>(1) }
+    }
+    /// `{ self with mvarCounterSaved := v }`
+    pub fn with_mvar_counter_saved(self, v: crate::Nat) -> Self {
+        UnifyMContext(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 2) })
+    }
+}
 
 crate::handle! {
     /// `_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.UnifyM.State`

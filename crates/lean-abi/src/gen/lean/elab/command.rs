@@ -12,7 +12,7 @@ impl Context {
         file_name: crate::Str,
         file_map: crate::lean::data::position::FileMap,
         curr_rec_depth: crate::Nat,
-        cmd_pos: crate::init::prelude::Raw,
+        cmd_pos: crate::init::prelude::PosRaw,
         macro_stack: crate::List<crate::lean::elab::util::MacroStackElem>,
         quot_context_q: crate::Option<crate::init::prelude::Name>,
         curr_macro_scope: crate::Nat,
@@ -66,11 +66,11 @@ impl Context {
     pub fn with_curr_rec_depth(self, v: crate::Nat) -> Self {
         Context(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 10, 1) })
     }
-    pub fn cmd_pos(&self) -> &crate::init::prelude::Raw {
-        unsafe { self.0.field::<crate::init::prelude::Raw>(3) }
+    pub fn cmd_pos(&self) -> &crate::init::prelude::PosRaw {
+        unsafe { self.0.field::<crate::init::prelude::PosRaw>(3) }
     }
     /// `{ self with cmdPos := v }`
-    pub fn with_cmd_pos(self, v: crate::init::prelude::Raw) -> Self {
+    pub fn with_cmd_pos(self, v: crate::init::prelude::PosRaw) -> Self {
         Context(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 10, 1) })
     }
     pub fn macro_stack(&self) -> &crate::List<crate::lean::elab::util::MacroStackElem> {
@@ -317,7 +317,7 @@ crate::handle! {
 impl State {
     /// `Lean.Elab.Command.State.mk`
     pub fn mk(
-        env: crate::lean::environment::Environment,
+        env: crate::lean::environment::LeanEnvironment,
         messages: crate::lean::message::MessageLog,
         scopes: crate::List<crate::lean::elab::command::scope::Scope>,
         used_quot_ctxts: crate::lean_std::data::tree_set::basic::TreeSet<
@@ -361,11 +361,11 @@ impl State {
         );
         State(o)
     }
-    pub fn env(&self) -> &crate::lean::environment::Environment {
-        unsafe { self.0.field::<crate::lean::environment::Environment>(0) }
+    pub fn env(&self) -> &crate::lean::environment::LeanEnvironment {
+        unsafe { self.0.field::<crate::lean::environment::LeanEnvironment>(0) }
     }
     /// `{ self with env := v }`
-    pub fn with_env(self, v: crate::lean::environment::Environment) -> Self {
+    pub fn with_env(self, v: crate::lean::environment::LeanEnvironment) -> Self {
         State(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 13, 0) })
     }
     pub fn messages(&self) -> &crate::lean::message::MessageLog {

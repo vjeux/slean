@@ -9,7 +9,7 @@ crate::handle! {
 impl Context {
     /// `_private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.Context.mk`
     pub fn mk(
-        config: crate::init::meta_types::Config,
+        config: crate::init::meta_types::SimpConfig,
         user_config: crate::lean::data::options::Options,
         zeta_delta_set: crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId>,
         init_used_zeta_delta: crate::lean_std::data::tree_set::basic::TreeSet<
@@ -47,11 +47,11 @@ impl Context {
         unsafe { o.set_scalar::<u8>(88, in_d_simp as u8) };
         Context(o)
     }
-    pub fn config(&self) -> &crate::init::meta_types::Config {
-        unsafe { self.0.field::<crate::init::meta_types::Config>(0) }
+    pub fn config(&self) -> &crate::init::meta_types::SimpConfig {
+        unsafe { self.0.field::<crate::init::meta_types::SimpConfig>(0) }
     }
     /// `{ self with config := v }`
-    pub fn with_config(self, v: crate::init::meta_types::Config) -> Self {
+    pub fn with_config(self, v: crate::init::meta_types::SimpConfig) -> Self {
         Context(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 10, 9) })
     }
     pub fn user_config(&self) -> &crate::lean::data::options::Options {

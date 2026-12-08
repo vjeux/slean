@@ -3,11 +3,11 @@
 
 crate::handle! {
     /// `EST.Out`
-    pub struct Out<T0, T1, T2>;
+    pub struct ESTOut<T0, T1, T2>;
 }
 
-/// The constructors of [`Out`], fields borrowed.
-pub enum OutView<'a, T0, T1, T2> {
+/// The constructors of [`ESTOut`], fields borrowed.
+pub enum ESTOutView<'a, T0, T1, T2> {
     /// `EST.Out.ok`
     Ok { a0: &'a T2 },
     /// `EST.Out.error`
@@ -16,33 +16,66 @@ pub enum OutView<'a, T0, T1, T2> {
     _Phantom(core::marker::PhantomData<&'a (T0, T1, T2)>),
 }
 
-impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle> Out<T0, T1, T2> {
+impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle> ESTOut<T0, T1, T2> {
     /// `EST.Out.ok`
     pub fn ok(a0: T2) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0)], 0);
-        Out(o, core::marker::PhantomData)
+        ESTOut(o, core::marker::PhantomData)
     }
     /// `EST.Out.error`
     pub fn error(a0: T0) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0)], 0);
-        Out(o, core::marker::PhantomData)
+        ESTOut(o, core::marker::PhantomData)
     }
-    pub fn view(&self) -> OutView<'_, T0, T1, T2> {
+    pub fn view(&self) -> ESTOutView<'_, T0, T1, T2> {
         match self.0.tag() {
-            0 => OutView::Ok {
+            0 => ESTOutView::Ok {
                 a0: unsafe { self.0.field::<T2>(0) },
             },
-            1 => OutView::Error {
+            1 => ESTOutView::Error {
                 a0: unsafe { self.0.field::<T0>(0) },
             },
-            t => panic!("Out: invalid constructor tag {t}"),
+            t => panic!("ESTOut: invalid constructor tag {t}"),
         }
     }
 }
 
-// `ST.Out`: its name collides with another type of this module; no view yet.
+/// `ST.Out`, represented by its field `val`.
+#[repr(transparent)]
+pub struct STOut<T0, T1>(pub T1, core::marker::PhantomData<(T0, T1)>);
+
+impl<T0: crate::Handle, T1: crate::Handle> Clone for STOut<T0, T1> {
+    fn clone(&self) -> Self {
+        STOut(self.0.clone(), core::marker::PhantomData)
+    }
+}
+
+unsafe impl<T0: crate::Handle, T1: crate::Handle> crate::Handle for STOut<T0, T1> {
+    unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
+        STOut(
+            unsafe { <T1 as crate::Handle>::from_raw(p) },
+            core::marker::PhantomData,
+        )
+    }
+    fn into_raw(self) -> *mut crate::lean_object {
+        crate::Handle::into_raw(self.0)
+    }
+    fn as_raw(&self) -> *mut crate::lean_object {
+        crate::Handle::as_raw(&self.0)
+    }
+}
+
+impl<T0: crate::Handle, T1: crate::Handle> STOut<T0, T1> {
+    /// `ST.Out.mk`
+    pub fn mk(val: T1) -> Self {
+        STOut(val, core::marker::PhantomData)
+    }
+    pub fn val(&self) -> &T1 {
+        &self.0
+    }
+}
 
 /// `ST.Ref`, represented by its field `ref`.
 #[repr(transparent)]

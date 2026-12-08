@@ -38,10 +38,10 @@ impl Context {
 
 crate::handle! {
     /// `Lean.PrettyPrinter.Formatter.State`
-    pub struct State;
+    pub struct FormatterState;
 }
 
-impl State {
+impl FormatterState {
     /// `Lean.PrettyPrinter.Formatter.State.mk`
     pub fn mk(
         stx_trav: crate::lean::syntax::Traverser,
@@ -64,42 +64,42 @@ impl State {
         unsafe { o.set_scalar::<u8>(24, lead_word_ident as u8) };
         unsafe { o.set_scalar::<u8>(25, is_ungrouped as u8) };
         unsafe { o.set_scalar::<u8>(26, must_be_grouped as u8) };
-        State(o)
+        FormatterState(o)
     }
     pub fn stx_trav(&self) -> &crate::lean::syntax::Traverser {
         unsafe { self.0.field::<crate::lean::syntax::Traverser>(0) }
     }
     /// `{ self with stxTrav := v }`
     pub fn with_stx_trav(self, v: crate::lean::syntax::Traverser) -> Self {
-        State(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 3, 3) })
+        FormatterState(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 3, 3) })
     }
     pub fn lead_word(&self) -> &crate::Str {
         unsafe { self.0.field::<crate::Str>(1) }
     }
     /// `{ self with leadWord := v }`
     pub fn with_lead_word(self, v: crate::Str) -> Self {
-        State(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 3, 3) })
+        FormatterState(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 3, 3) })
     }
     pub fn lead_word_ident(&self) -> bool {
         (unsafe { self.0.scalar::<u8>(24) } != 0)
     }
     /// `{ self with leadWordIdent := v }`
     pub fn with_lead_word_ident(self, v: bool) -> Self {
-        State(unsafe { self.0.with_scalar::<u8>(24, v as u8, 3, 3) })
+        FormatterState(unsafe { self.0.with_scalar::<u8>(24, v as u8, 3, 3) })
     }
     pub fn is_ungrouped(&self) -> bool {
         (unsafe { self.0.scalar::<u8>(25) } != 0)
     }
     /// `{ self with isUngrouped := v }`
     pub fn with_is_ungrouped(self, v: bool) -> Self {
-        State(unsafe { self.0.with_scalar::<u8>(25, v as u8, 3, 3) })
+        FormatterState(unsafe { self.0.with_scalar::<u8>(25, v as u8, 3, 3) })
     }
     pub fn must_be_grouped(&self) -> bool {
         (unsafe { self.0.scalar::<u8>(26) } != 0)
     }
     /// `{ self with mustBeGrouped := v }`
     pub fn with_must_be_grouped(self, v: bool) -> Self {
-        State(unsafe { self.0.with_scalar::<u8>(26, v as u8, 3, 3) })
+        FormatterState(unsafe { self.0.with_scalar::<u8>(26, v as u8, 3, 3) })
     }
     pub fn stack(&self) -> &crate::Array<crate::init::data::format::basic::Format> {
         unsafe {
@@ -109,8 +109,60 @@ impl State {
     }
     /// `{ self with stack := v }`
     pub fn with_stack(self, v: crate::Array<crate::init::data::format::basic::Format>) -> Self {
-        State(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 3, 3) })
+        FormatterState(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 3, 3) })
     }
 }
 
-// `Lean.PrettyPrinter.OneLine.State`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Lean.PrettyPrinter.OneLine.State`
+    pub struct OneLineState;
+}
+
+impl OneLineState {
+    /// `Lean.PrettyPrinter.OneLine.State.mk`
+    pub fn mk(
+        line: crate::init::data::format::basic::Format,
+        column: crate::Nat,
+        tags: crate::List<crate::Prod<crate::Nat, crate::init::data::format::basic::Format>>,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[
+                crate::obj::into_obj(line),
+                crate::obj::into_obj(column),
+                crate::obj::into_obj(tags),
+            ],
+            0,
+        );
+        OneLineState(o)
+    }
+    pub fn line(&self) -> &crate::init::data::format::basic::Format {
+        unsafe { self.0.field::<crate::init::data::format::basic::Format>(0) }
+    }
+    /// `{ self with line := v }`
+    pub fn with_line(self, v: crate::init::data::format::basic::Format) -> Self {
+        OneLineState(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 3, 0) })
+    }
+    pub fn column(&self) -> &crate::Nat {
+        unsafe { self.0.field::<crate::Nat>(1) }
+    }
+    /// `{ self with column := v }`
+    pub fn with_column(self, v: crate::Nat) -> Self {
+        OneLineState(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 3, 0) })
+    }
+    pub fn tags(
+        &self,
+    ) -> &crate::List<crate::Prod<crate::Nat, crate::init::data::format::basic::Format>> {
+        unsafe {
+            self.0.field::<crate::List<crate::Prod<crate::Nat, crate::init::data::format::basic::Format>>>(2)
+        }
+    }
+    /// `{ self with tags := v }`
+    pub fn with_tags(
+        self,
+        v: crate::List<crate::Prod<crate::Nat, crate::init::data::format::basic::Format>>,
+    ) -> Self {
+        OneLineState(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 3, 0) })
+    }
+}

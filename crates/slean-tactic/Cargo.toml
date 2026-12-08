@@ -1,0 +1,9 @@
+[package]
+name = "slean-tactic"
+description = "Lean's tactic framework and built-in tactics (Lean.Elab.Tactic, Lean.Meta.Tactic) in Rust over lean-abi (PORT-DESIGN.md; tactics track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]

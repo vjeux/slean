@@ -43,7 +43,7 @@ impl State {
     pub fn mk(
         command_state: crate::lean::elab::command::State,
         parser_state: crate::lean::parser::module::ModuleParserState,
-        cmd_pos: crate::init::prelude::Raw,
+        cmd_pos: crate::init::prelude::PosRaw,
         commands: crate::Array<crate::init::prelude::Syntax>,
     ) -> Self {
         #[allow(unused_mut)]
@@ -76,11 +76,11 @@ impl State {
     pub fn with_parser_state(self, v: crate::lean::parser::module::ModuleParserState) -> Self {
         State(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 4, 0) })
     }
-    pub fn cmd_pos(&self) -> &crate::init::prelude::Raw {
-        unsafe { self.0.field::<crate::init::prelude::Raw>(2) }
+    pub fn cmd_pos(&self) -> &crate::init::prelude::PosRaw {
+        unsafe { self.0.field::<crate::init::prelude::PosRaw>(2) }
     }
     /// `{ self with cmdPos := v }`
-    pub fn with_cmd_pos(self, v: crate::init::prelude::Raw) -> Self {
+    pub fn with_cmd_pos(self, v: crate::init::prelude::PosRaw) -> Self {
         State(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 4, 0) })
     }
     pub fn commands(&self) -> &crate::Array<crate::init::prelude::Syntax> {

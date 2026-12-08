@@ -3,10 +3,10 @@
 
 crate::handle! {
     /// `Lean.Elab.Term.ElabAppArgs.Context`
-    pub struct Context;
+    pub struct ElabAppArgsContext;
 }
 
-impl Context {
+impl ElabAppArgsContext {
     /// `Lean.Elab.Term.ElabAppArgs.Context.mk`
     pub fn mk(
         ellipsis: bool,
@@ -19,44 +19,44 @@ impl Context {
         unsafe { o.set_scalar::<u8>(8, ellipsis as u8) };
         unsafe { o.set_scalar::<u8>(9, explicit as u8) };
         unsafe { o.set_scalar::<u8>(10, result_is_out_param_support as u8) };
-        Context(o)
+        ElabAppArgsContext(o)
     }
     pub fn ellipsis(&self) -> bool {
         (unsafe { self.0.scalar::<u8>(8) } != 0)
     }
     /// `{ self with ellipsis := v }`
     pub fn with_ellipsis(self, v: bool) -> Self {
-        Context(unsafe { self.0.with_scalar::<u8>(8, v as u8, 1, 3) })
+        ElabAppArgsContext(unsafe { self.0.with_scalar::<u8>(8, v as u8, 1, 3) })
     }
     pub fn explicit(&self) -> bool {
         (unsafe { self.0.scalar::<u8>(9) } != 0)
     }
     /// `{ self with explicit := v }`
     pub fn with_explicit(self, v: bool) -> Self {
-        Context(unsafe { self.0.with_scalar::<u8>(9, v as u8, 1, 3) })
+        ElabAppArgsContext(unsafe { self.0.with_scalar::<u8>(9, v as u8, 1, 3) })
     }
     pub fn result_is_out_param_support(&self) -> bool {
         (unsafe { self.0.scalar::<u8>(10) } != 0)
     }
     /// `{ self with resultIsOutParamSupport := v }`
     pub fn with_result_is_out_param_support(self, v: bool) -> Self {
-        Context(unsafe { self.0.with_scalar::<u8>(10, v as u8, 1, 3) })
+        ElabAppArgsContext(unsafe { self.0.with_scalar::<u8>(10, v as u8, 1, 3) })
     }
     pub fn num_implicit_params(&self) -> &crate::Nat {
         unsafe { self.0.field::<crate::Nat>(0) }
     }
     /// `{ self with numImplicitParams := v }`
     pub fn with_num_implicit_params(self, v: crate::Nat) -> Self {
-        Context(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 1, 3) })
+        ElabAppArgsContext(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 1, 3) })
     }
 }
 
 crate::handle! {
     /// `Lean.Elab.Term.ElabAppArgs.State`
-    pub struct State;
+    pub struct ElabAppArgsState;
 }
 
-impl State {
+impl ElabAppArgsState {
     /// `Lean.Elab.Term.ElabAppArgs.State.mk`
     pub fn mk(
         f: crate::lean::expr::Expr,
@@ -91,35 +91,35 @@ impl State {
             1,
         );
         unsafe { o.set_scalar::<u8>(88, propagate_expected as u8) };
-        State(o)
+        ElabAppArgsState(o)
     }
     pub fn f(&self) -> &crate::lean::expr::Expr {
         unsafe { self.0.field::<crate::lean::expr::Expr>(0) }
     }
     /// `{ self with f := v }`
     pub fn with_f(self, v: crate::lean::expr::Expr) -> Self {
-        State(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 11, 1) })
+        ElabAppArgsState(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 11, 1) })
     }
     pub fn f_type(&self) -> &crate::lean::expr::Expr {
         unsafe { self.0.field::<crate::lean::expr::Expr>(1) }
     }
     /// `{ self with fType := v }`
     pub fn with_f_type(self, v: crate::lean::expr::Expr) -> Self {
-        State(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 11, 1) })
+        ElabAppArgsState(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 11, 1) })
     }
     pub fn f_args(&self) -> &crate::Array<crate::lean::expr::Expr> {
         unsafe { self.0.field::<crate::Array<crate::lean::expr::Expr>>(2) }
     }
     /// `{ self with fArgs := v }`
     pub fn with_f_args(self, v: crate::Array<crate::lean::expr::Expr>) -> Self {
-        State(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 11, 1) })
+        ElabAppArgsState(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 11, 1) })
     }
     pub fn args(&self) -> &crate::List<crate::lean::elab::arg::Arg> {
         unsafe { self.0.field::<crate::List<crate::lean::elab::arg::Arg>>(3) }
     }
     /// `{ self with args := v }`
     pub fn with_args(self, v: crate::List<crate::lean::elab::arg::Arg>) -> Self {
-        State(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 11, 1) })
+        ElabAppArgsState(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 11, 1) })
     }
     pub fn named_args(&self) -> &crate::List<crate::lean::elab::arg::NamedArg> {
         unsafe {
@@ -129,14 +129,14 @@ impl State {
     }
     /// `{ self with namedArgs := v }`
     pub fn with_named_args(self, v: crate::List<crate::lean::elab::arg::NamedArg>) -> Self {
-        State(unsafe { self.0.with_field(4, crate::obj::into_obj(v), 11, 1) })
+        ElabAppArgsState(unsafe { self.0.with_field(4, crate::obj::into_obj(v), 11, 1) })
     }
     pub fn expected_type_q(&self) -> &crate::Option<crate::lean::expr::Expr> {
         unsafe { self.0.field::<crate::Option<crate::lean::expr::Expr>>(5) }
     }
     /// `{ self with expectedType? := v }`
     pub fn with_expected_type_q(self, v: crate::Option<crate::lean::expr::Expr>) -> Self {
-        State(unsafe { self.0.with_field(5, crate::obj::into_obj(v), 11, 1) })
+        ElabAppArgsState(unsafe { self.0.with_field(5, crate::obj::into_obj(v), 11, 1) })
     }
     pub fn eta_args(
         &self,
@@ -150,48 +150,168 @@ impl State {
         self,
         v: crate::Array<crate::Prod<crate::init::prelude::Name, crate::lean::expr::Expr>>,
     ) -> Self {
-        State(unsafe { self.0.with_field(6, crate::obj::into_obj(v), 11, 1) })
+        ElabAppArgsState(unsafe { self.0.with_field(6, crate::obj::into_obj(v), 11, 1) })
     }
     pub fn to_set_error_ctx(&self) -> &crate::Array<crate::lean::expr::MVarId> {
         unsafe { self.0.field::<crate::Array<crate::lean::expr::MVarId>>(7) }
     }
     /// `{ self with toSetErrorCtx := v }`
     pub fn with_to_set_error_ctx(self, v: crate::Array<crate::lean::expr::MVarId>) -> Self {
-        State(unsafe { self.0.with_field(7, crate::obj::into_obj(v), 11, 1) })
+        ElabAppArgsState(unsafe { self.0.with_field(7, crate::obj::into_obj(v), 11, 1) })
     }
     pub fn inst_m_vars(&self) -> &crate::Array<crate::lean::expr::MVarId> {
         unsafe { self.0.field::<crate::Array<crate::lean::expr::MVarId>>(8) }
     }
     /// `{ self with instMVars := v }`
     pub fn with_inst_m_vars(self, v: crate::Array<crate::lean::expr::MVarId>) -> Self {
-        State(unsafe { self.0.with_field(8, crate::obj::into_obj(v), 11, 1) })
+        ElabAppArgsState(unsafe { self.0.with_field(8, crate::obj::into_obj(v), 11, 1) })
     }
     pub fn propagate_expected(&self) -> bool {
         (unsafe { self.0.scalar::<u8>(88) } != 0)
     }
     /// `{ self with propagateExpected := v }`
     pub fn with_propagate_expected(self, v: bool) -> Self {
-        State(unsafe { self.0.with_scalar::<u8>(88, v as u8, 11, 1) })
+        ElabAppArgsState(unsafe { self.0.with_scalar::<u8>(88, v as u8, 11, 1) })
     }
     pub fn result_type_out_param_q(&self) -> &crate::Option<crate::lean::expr::MVarId> {
         unsafe { self.0.field::<crate::Option<crate::lean::expr::MVarId>>(9) }
     }
     /// `{ self with resultTypeOutParam? := v }`
     pub fn with_result_type_out_param_q(self, v: crate::Option<crate::lean::expr::MVarId>) -> Self {
-        State(unsafe { self.0.with_field(9, crate::obj::into_obj(v), 11, 1) })
+        ElabAppArgsState(unsafe { self.0.with_field(9, crate::obj::into_obj(v), 11, 1) })
     }
     pub fn found_named_args(&self) -> &crate::Array<crate::init::prelude::Name> {
         unsafe { self.0.field::<crate::Array<crate::init::prelude::Name>>(10) }
     }
     /// `{ self with foundNamedArgs := v }`
     pub fn with_found_named_args(self, v: crate::Array<crate::init::prelude::Name>) -> Self {
-        State(unsafe { self.0.with_field(10, crate::obj::into_obj(v), 11, 1) })
+        ElabAppArgsState(unsafe { self.0.with_field(10, crate::obj::into_obj(v), 11, 1) })
     }
 }
 
-// `Lean.Elab.Term.ElabElim.Context`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Lean.Elab.Term.ElabElim.Context`
+    pub struct ElabElimContext;
+}
 
-// `Lean.Elab.Term.ElabElim.State`: its name collides with another type of this module; no view yet.
+impl ElabElimContext {
+    /// `Lean.Elab.Term.ElabElim.Context.mk`
+    pub fn mk(
+        elim_info: crate::lean::elab::app::ElabElimInfo,
+        expected_type: crate::lean::expr::Expr,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[
+                crate::obj::into_obj(elim_info),
+                crate::obj::into_obj(expected_type),
+            ],
+            0,
+        );
+        ElabElimContext(o)
+    }
+    pub fn elim_info(&self) -> &crate::lean::elab::app::ElabElimInfo {
+        unsafe { self.0.field::<crate::lean::elab::app::ElabElimInfo>(0) }
+    }
+    /// `{ self with elimInfo := v }`
+    pub fn with_elim_info(self, v: crate::lean::elab::app::ElabElimInfo) -> Self {
+        ElabElimContext(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
+    }
+    pub fn expected_type(&self) -> &crate::lean::expr::Expr {
+        unsafe { self.0.field::<crate::lean::expr::Expr>(1) }
+    }
+    /// `{ self with expectedType := v }`
+    pub fn with_expected_type(self, v: crate::lean::expr::Expr) -> Self {
+        ElabElimContext(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
+    }
+}
+
+crate::handle! {
+    /// `Lean.Elab.Term.ElabElim.State`
+    pub struct ElabElimState;
+}
+
+impl ElabElimState {
+    /// `Lean.Elab.Term.ElabElim.State.mk`
+    pub fn mk(
+        f: crate::lean::expr::Expr,
+        f_type: crate::lean::expr::Expr,
+        named_args: crate::List<crate::lean::elab::arg::NamedArg>,
+        args: crate::List<crate::lean::elab::arg::Arg>,
+        inst_m_vars: crate::Array<crate::lean::expr::MVarId>,
+        idx: crate::Nat,
+        motive_q: crate::Option<crate::lean::expr::Expr>,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[
+                crate::obj::into_obj(f),
+                crate::obj::into_obj(f_type),
+                crate::obj::into_obj(named_args),
+                crate::obj::into_obj(args),
+                crate::obj::into_obj(inst_m_vars),
+                crate::obj::into_obj(idx),
+                crate::obj::into_obj(motive_q),
+            ],
+            0,
+        );
+        ElabElimState(o)
+    }
+    pub fn f(&self) -> &crate::lean::expr::Expr {
+        unsafe { self.0.field::<crate::lean::expr::Expr>(0) }
+    }
+    /// `{ self with f := v }`
+    pub fn with_f(self, v: crate::lean::expr::Expr) -> Self {
+        ElabElimState(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 7, 0) })
+    }
+    pub fn f_type(&self) -> &crate::lean::expr::Expr {
+        unsafe { self.0.field::<crate::lean::expr::Expr>(1) }
+    }
+    /// `{ self with fType := v }`
+    pub fn with_f_type(self, v: crate::lean::expr::Expr) -> Self {
+        ElabElimState(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 7, 0) })
+    }
+    pub fn named_args(&self) -> &crate::List<crate::lean::elab::arg::NamedArg> {
+        unsafe {
+            self.0
+                .field::<crate::List<crate::lean::elab::arg::NamedArg>>(2)
+        }
+    }
+    /// `{ self with namedArgs := v }`
+    pub fn with_named_args(self, v: crate::List<crate::lean::elab::arg::NamedArg>) -> Self {
+        ElabElimState(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 7, 0) })
+    }
+    pub fn args(&self) -> &crate::List<crate::lean::elab::arg::Arg> {
+        unsafe { self.0.field::<crate::List<crate::lean::elab::arg::Arg>>(3) }
+    }
+    /// `{ self with args := v }`
+    pub fn with_args(self, v: crate::List<crate::lean::elab::arg::Arg>) -> Self {
+        ElabElimState(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 7, 0) })
+    }
+    pub fn inst_m_vars(&self) -> &crate::Array<crate::lean::expr::MVarId> {
+        unsafe { self.0.field::<crate::Array<crate::lean::expr::MVarId>>(4) }
+    }
+    /// `{ self with instMVars := v }`
+    pub fn with_inst_m_vars(self, v: crate::Array<crate::lean::expr::MVarId>) -> Self {
+        ElabElimState(unsafe { self.0.with_field(4, crate::obj::into_obj(v), 7, 0) })
+    }
+    pub fn idx(&self) -> &crate::Nat {
+        unsafe { self.0.field::<crate::Nat>(5) }
+    }
+    /// `{ self with idx := v }`
+    pub fn with_idx(self, v: crate::Nat) -> Self {
+        ElabElimState(unsafe { self.0.with_field(5, crate::obj::into_obj(v), 7, 0) })
+    }
+    pub fn motive_q(&self) -> &crate::Option<crate::lean::expr::Expr> {
+        unsafe { self.0.field::<crate::Option<crate::lean::expr::Expr>>(6) }
+    }
+    /// `{ self with motive? := v }`
+    pub fn with_motive_q(self, v: crate::Option<crate::lean::expr::Expr>) -> Self {
+        ElabElimState(unsafe { self.0.with_field(6, crate::obj::into_obj(v), 7, 0) })
+    }
+}
 
 crate::handle! {
     /// `Lean.Elab.Term.ElabElimInfo`

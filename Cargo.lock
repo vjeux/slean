@@ -869,6 +869,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "slean-compiler"
+version = "0.0.0"
+
+[[package]]
 name = "slean-core"
 version = "0.1.0"
 dependencies = [
@@ -888,6 +892,10 @@ dependencies = [
  "slean-olean",
  "slean-term",
 ]
+
+[[package]]
+name = "slean-elab"
+version = "0.0.0"
 
 [[package]]
 name = "slean-export"
@@ -997,6 +1005,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "slean-linter"
+version = "0.0.0"
+
+[[package]]
 name = "slean-meta"
 version = "0.0.0"
 dependencies = [
@@ -1049,6 +1061,14 @@ name = "slean-panic"
 version = "0.0.0"
 
 [[package]]
+name = "slean-parser"
+version = "0.0.0"
+
+[[package]]
+name = "slean-pp"
+version = "0.0.0"
+
+[[package]]
 name = "slean-record"
 version = "0.0.0"
 dependencies = [
@@ -1071,6 +1091,22 @@ dependencies = [
  "quote",
  "syn",
 ]
+
+[[package]]
+name = "slean-server"
+version = "0.0.0"
+
+[[package]]
+name = "slean-simp"
+version = "0.0.0"
+
+[[package]]
+name = "slean-sym"
+version = "0.0.0"
+
+[[package]]
+name = "slean-tactic"
+version = "0.0.0"
 
 [[package]]
 name = "slean-term"

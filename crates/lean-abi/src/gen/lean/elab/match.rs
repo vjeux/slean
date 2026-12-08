@@ -297,17 +297,19 @@ impl Context {
 
 /// `Lean.Elab.Term.ToDepElimPattern.State`, represented by its field `patternVars`.
 #[repr(transparent)]
-pub struct State(pub crate::Array<crate::lean::expr::Expr>);
+pub struct ToDepElimPatternState(pub crate::Array<crate::lean::expr::Expr>);
 
-impl Clone for State {
+impl Clone for ToDepElimPatternState {
     fn clone(&self) -> Self {
-        State(self.0.clone())
+        ToDepElimPatternState(self.0.clone())
     }
 }
 
-unsafe impl crate::Handle for State {
+unsafe impl crate::Handle for ToDepElimPatternState {
     unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
-        State(unsafe { <crate::Array<crate::lean::expr::Expr> as crate::Handle>::from_raw(p) })
+        ToDepElimPatternState(unsafe {
+            <crate::Array<crate::lean::expr::Expr> as crate::Handle>::from_raw(p)
+        })
     }
     fn into_raw(self) -> *mut crate::lean_object {
         crate::Handle::into_raw(self.0)
@@ -317,14 +319,73 @@ unsafe impl crate::Handle for State {
     }
 }
 
-impl State {
+impl ToDepElimPatternState {
     /// `Lean.Elab.Term.ToDepElimPattern.State.mk`
     pub fn mk(pattern_vars: crate::Array<crate::lean::expr::Expr>) -> Self {
-        State(pattern_vars)
+        ToDepElimPatternState(pattern_vars)
     }
     pub fn pattern_vars(&self) -> &crate::Array<crate::lean::expr::Expr> {
         &self.0
     }
 }
 
-// `Lean.Elab.Term.ToDepElimPattern.TopSort.State`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Lean.Elab.Term.ToDepElimPattern.TopSort.State`
+    pub struct TopSortState;
+}
+
+impl TopSortState {
+    /// `Lean.Elab.Term.ToDepElimPattern.TopSort.State.mk`
+    pub fn mk(
+        visited_f_vars: crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId>,
+        visited_m_vars: crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::MVarId>,
+        result: crate::Array<crate::lean::expr::Expr>,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[
+                crate::obj::into_obj(visited_f_vars),
+                crate::obj::into_obj(visited_m_vars),
+                crate::obj::into_obj(result),
+            ],
+            0,
+        );
+        TopSortState(o)
+    }
+    pub fn visited_f_vars(
+        &self,
+    ) -> &crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId> {
+        unsafe {
+            self.0.field::<crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId>>(0)
+        }
+    }
+    /// `{ self with visitedFVars := v }`
+    pub fn with_visited_f_vars(
+        self,
+        v: crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId>,
+    ) -> Self {
+        TopSortState(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 3, 0) })
+    }
+    pub fn visited_m_vars(
+        &self,
+    ) -> &crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::MVarId> {
+        unsafe {
+            self.0.field::<crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::MVarId>>(1)
+        }
+    }
+    /// `{ self with visitedMVars := v }`
+    pub fn with_visited_m_vars(
+        self,
+        v: crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::MVarId>,
+    ) -> Self {
+        TopSortState(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 3, 0) })
+    }
+    pub fn result(&self) -> &crate::Array<crate::lean::expr::Expr> {
+        unsafe { self.0.field::<crate::Array<crate::lean::expr::Expr>>(2) }
+    }
+    /// `{ self with result := v }`
+    pub fn with_result(self, v: crate::Array<crate::lean::expr::Expr>) -> Self {
+        TopSortState(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 3, 0) })
+    }
+}

@@ -29,7 +29,25 @@ impl Nat {
     pub fn small(&self) -> core::option::Option<usize> {
         self.0.is_scalar().then(|| self.0.unbox())
     }
+    /// The value, or `usize::MAX` for a big number.
+    pub fn to_usize_saturating(&self) -> usize {
+        self.small().unwrap_or(usize::MAX)
+    }
+    pub fn le(&self, other: &Nat) -> bool {
+        unsafe { lean_nat_dec_le(self.as_raw(), other.as_raw()) != 0 }
+    }
+    pub fn lt(&self, other: &Nat) -> bool {
+        unsafe { lean_nat_dec_lt(self.as_raw(), other.as_raw()) != 0 }
+    }
 }
+
+impl PartialEq for Nat {
+    fn eq(&self, other: &Nat) -> bool {
+        unsafe { lean_nat_dec_eq(self.as_raw(), other.as_raw()) != 0 }
+    }
+}
+
+impl Eq for Nat {}
 
 handle! {
     /// `Int`: a boxed scalar or a big number.
@@ -98,6 +116,45 @@ impl<T: Handle> Array<T> {
     pub fn push(self, v: T) -> Array<T> {
         unsafe { Array::from_raw(lean_array_push(self.into_raw(), v.into_raw())) }
     }
+    /// The last element, borrowed.
+    pub fn back(&self) -> core::option::Option<&T> {
+        self.len().checked_sub(1).and_then(|i| self.get(i))
+    }
+    /// `as.pop` (in place when exclusive; an empty array stays empty).
+    pub fn pop(self) -> Array<T> {
+        if self.is_empty() {
+            self
+        } else {
+            unsafe { Array::from_raw(lean_array_pop(self.into_raw())) }
+        }
+    }
+    /// `as.shrink n`: the first `n` elements.
+    pub fn shrink(mut self, n: usize) -> Array<T> {
+        while self.len() > n {
+            self = self.pop();
+        }
+        self
+    }
+    /// `as.extract start stop`: the elements in `[start, stop)`, clamped to the array.
+    pub fn extract(&self, start: usize, stop: usize) -> Array<T> {
+        let stop = stop.min(self.len());
+        let mut out = Array::empty();
+        for i in start..stop {
+            out = out.push(self.get(i).unwrap().clone());
+        }
+        out
+    }
+    /// `as ++ bs`.
+    pub fn append(self, other: &Array<T>) -> Array<T> {
+        let mut out = self;
+        for x in other.iter() {
+            out = out.push(x.clone());
+        }
+        out
+    }
+    pub fn from_vec(v: Vec<T>) -> Array<T> {
+        v.into_iter().fold(Array::empty(), Array::push)
+    }
 }
 
 handle! {
@@ -123,6 +180,22 @@ impl<T: Handle> List<T> {
     }
     pub fn iter(&self) -> ListIter<'_, T> {
         ListIter(self)
+    }
+    pub fn is_nil(&self) -> bool {
+        self.0.is_scalar()
+    }
+    pub fn from_vec(v: Vec<T>) -> List<T> {
+        v.into_iter()
+            .rev()
+            .fold(List::nil(), |tl, hd| List::cons(hd, tl))
+    }
+    /// `as ++ bs`.
+    pub fn append(&self, other: List<T>) -> List<T> {
+        let heads: Vec<T> = self.iter().cloned().collect();
+        heads
+            .into_iter()
+            .rev()
+            .fold(other, |tl, hd| List::cons(hd, tl))
     }
 }
 

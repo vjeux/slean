@@ -1,0 +1,9 @@
+[package]
+name = "slean-compiler"
+description = "Lean's compiler (Lean.Compiler: LCNF, IR, code generation) in Rust over lean-abi, exact output (PORT-DESIGN.md; IR track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]

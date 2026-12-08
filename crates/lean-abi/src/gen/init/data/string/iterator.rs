@@ -8,7 +8,7 @@ crate::handle! {
 
 impl Iterator {
     /// `String.Legacy.Iterator.mk`
-    pub fn mk(s: crate::Str, i: crate::init::prelude::Raw) -> Self {
+    pub fn mk(s: crate::Str, i: crate::init::prelude::PosRaw) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(s), crate::obj::into_obj(i)], 0);
         Iterator(o)
@@ -20,11 +20,11 @@ impl Iterator {
     pub fn with_s(self, v: crate::Str) -> Self {
         Iterator(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
     }
-    pub fn i(&self) -> &crate::init::prelude::Raw {
-        unsafe { self.0.field::<crate::init::prelude::Raw>(1) }
+    pub fn i(&self) -> &crate::init::prelude::PosRaw {
+        unsafe { self.0.field::<crate::init::prelude::PosRaw>(1) }
     }
     /// `{ self with i := v }`
-    pub fn with_i(self, v: crate::init::prelude::Raw) -> Self {
+    pub fn with_i(self, v: crate::init::prelude::PosRaw) -> Self {
         Iterator(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
     }
 }

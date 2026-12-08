@@ -10,7 +10,7 @@ impl BodyProcessedSnapshot {
     /// `Lean.Elab.BodyProcessedSnapshot.mk`
     pub fn mk(
         to_snapshot: crate::lean::language::basic::Snapshot,
-        state: crate::lean::elab::term::term_elab_m::SavedState,
+        state: crate::lean::elab::term::term_elab_m::TermSavedState,
         value: crate::lean::expr::Expr,
         more_snaps: crate::Array<
             crate::lean::language::basic::SnapshotTask<crate::lean::language::basic::SnapshotTree>,
@@ -36,14 +36,14 @@ impl BodyProcessedSnapshot {
     pub fn with_to_snapshot(self, v: crate::lean::language::basic::Snapshot) -> Self {
         BodyProcessedSnapshot(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 4, 0) })
     }
-    pub fn state(&self) -> &crate::lean::elab::term::term_elab_m::SavedState {
+    pub fn state(&self) -> &crate::lean::elab::term::term_elab_m::TermSavedState {
         unsafe {
             self.0
-                .field::<crate::lean::elab::term::term_elab_m::SavedState>(1)
+                .field::<crate::lean::elab::term::term_elab_m::TermSavedState>(1)
         }
     }
     /// `{ self with state := v }`
-    pub fn with_state(self, v: crate::lean::elab::term::term_elab_m::SavedState) -> Self {
+    pub fn with_state(self, v: crate::lean::elab::term::term_elab_m::TermSavedState) -> Self {
         BodyProcessedSnapshot(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 4, 0) })
     }
     pub fn value(&self) -> &crate::lean::expr::Expr {
@@ -456,7 +456,7 @@ impl HeaderProcessedSnapshot {
     pub fn mk(
         to_snapshot: crate::lean::language::basic::Snapshot,
         view_: crate::lean::elab::def_view::DefViewElabHeaderData,
-        state: crate::lean::elab::term::term_elab_m::SavedState,
+        state: crate::lean::elab::term::term_elab_m::TermSavedState,
         tac_stx_q: crate::Option<crate::init::prelude::Syntax>,
         tac_snap_q: crate::Option<
             crate::lean::language::basic::SnapshotTask<
@@ -505,14 +505,14 @@ impl HeaderProcessedSnapshot {
     pub fn with_view_(self, v: crate::lean::elab::def_view::DefViewElabHeaderData) -> Self {
         HeaderProcessedSnapshot(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 8, 0) })
     }
-    pub fn state(&self) -> &crate::lean::elab::term::term_elab_m::SavedState {
+    pub fn state(&self) -> &crate::lean::elab::term::term_elab_m::TermSavedState {
         unsafe {
             self.0
-                .field::<crate::lean::elab::term::term_elab_m::SavedState>(2)
+                .field::<crate::lean::elab::term::term_elab_m::TermSavedState>(2)
         }
     }
     /// `{ self with state := v }`
-    pub fn with_state(self, v: crate::lean::elab::term::term_elab_m::SavedState) -> Self {
+    pub fn with_state(self, v: crate::lean::elab::term::term_elab_m::TermSavedState) -> Self {
         HeaderProcessedSnapshot(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 8, 0) })
     }
     pub fn tac_stx_q(&self) -> &crate::Option<crate::init::prelude::Syntax> {

@@ -484,7 +484,7 @@ impl ReturnCont {
 
 /// `Lean.Elab.Do.SavedState`, represented by its field `term`.
 #[repr(transparent)]
-pub struct SavedState(pub crate::lean::elab::term::term_elab_m::SavedState);
+pub struct SavedState(pub crate::lean::elab::term::term_elab_m::TermSavedState);
 
 impl Clone for SavedState {
     fn clone(&self) -> Self {
@@ -495,7 +495,7 @@ impl Clone for SavedState {
 unsafe impl crate::Handle for SavedState {
     unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
         SavedState(unsafe {
-            <crate::lean::elab::term::term_elab_m::SavedState as crate::Handle>::from_raw(p)
+            <crate::lean::elab::term::term_elab_m::TermSavedState as crate::Handle>::from_raw(p)
         })
     }
     fn into_raw(self) -> *mut crate::lean_object {
@@ -508,10 +508,10 @@ unsafe impl crate::Handle for SavedState {
 
 impl SavedState {
     /// `Lean.Elab.Do.SavedState.mk`
-    pub fn mk(term: crate::lean::elab::term::term_elab_m::SavedState) -> Self {
+    pub fn mk(term: crate::lean::elab::term::term_elab_m::TermSavedState) -> Self {
         SavedState(term)
     }
-    pub fn term(&self) -> &crate::lean::elab::term::term_elab_m::SavedState {
+    pub fn term(&self) -> &crate::lean::elab::term::term_elab_m::TermSavedState {
         &self.0
     }
 }

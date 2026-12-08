@@ -531,13 +531,13 @@ impl UnusedSimpArgsInfo {
 
 crate::handle! {
     /// `Lean.Meta.DSimp.ConfigWithOptions`
-    pub struct ConfigWithOptions;
+    pub struct DSimpConfigWithOptions;
 }
 
-impl ConfigWithOptions {
+impl DSimpConfigWithOptions {
     /// `Lean.Meta.DSimp.ConfigWithOptions.mk`
     pub fn mk(
-        config: crate::init::meta_types::Config,
+        config: crate::init::meta_types::DSimpConfig,
         user_config: crate::lean::data::options::Options,
     ) -> Self {
         #[allow(unused_mut)]
@@ -549,22 +549,58 @@ impl ConfigWithOptions {
             ],
             0,
         );
-        ConfigWithOptions(o)
+        DSimpConfigWithOptions(o)
     }
-    pub fn config(&self) -> &crate::init::meta_types::Config {
-        unsafe { self.0.field::<crate::init::meta_types::Config>(0) }
+    pub fn config(&self) -> &crate::init::meta_types::DSimpConfig {
+        unsafe { self.0.field::<crate::init::meta_types::DSimpConfig>(0) }
     }
     /// `{ self with config := v }`
-    pub fn with_config(self, v: crate::init::meta_types::Config) -> Self {
-        ConfigWithOptions(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
+    pub fn with_config(self, v: crate::init::meta_types::DSimpConfig) -> Self {
+        DSimpConfigWithOptions(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
     }
     pub fn user_config(&self) -> &crate::lean::data::options::Options {
         unsafe { self.0.field::<crate::lean::data::options::Options>(1) }
     }
     /// `{ self with userConfig := v }`
     pub fn with_user_config(self, v: crate::lean::data::options::Options) -> Self {
-        ConfigWithOptions(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
+        DSimpConfigWithOptions(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
     }
 }
 
-// `Lean.Meta.Simp.ConfigWithOptions`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Lean.Meta.Simp.ConfigWithOptions`
+    pub struct SimpConfigWithOptions;
+}
+
+impl SimpConfigWithOptions {
+    /// `Lean.Meta.Simp.ConfigWithOptions.mk`
+    pub fn mk(
+        config: crate::init::meta_types::SimpConfig,
+        user_config: crate::lean::data::options::Options,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[
+                crate::obj::into_obj(config),
+                crate::obj::into_obj(user_config),
+            ],
+            0,
+        );
+        SimpConfigWithOptions(o)
+    }
+    pub fn config(&self) -> &crate::init::meta_types::SimpConfig {
+        unsafe { self.0.field::<crate::init::meta_types::SimpConfig>(0) }
+    }
+    /// `{ self with config := v }`
+    pub fn with_config(self, v: crate::init::meta_types::SimpConfig) -> Self {
+        SimpConfigWithOptions(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
+    }
+    pub fn user_config(&self) -> &crate::lean::data::options::Options {
+        unsafe { self.0.field::<crate::lean::data::options::Options>(1) }
+    }
+    /// `{ self with userConfig := v }`
+    pub fn with_user_config(self, v: crate::lean::data::options::Options) -> Self {
+        SimpConfigWithOptions(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
+    }
+}

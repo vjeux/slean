@@ -753,10 +753,10 @@ impl Catch {
 
 crate::handle! {
     /// `Lean.Elab.Term.Do.ToCodeBlock.Context`
-    pub struct Context;
+    pub struct ToCodeBlockContext;
 }
 
-impl Context {
+impl ToCodeBlockContext {
     /// `Lean.Elab.Term.Do.ToCodeBlock.Context.mk`
     pub fn mk(
         r#ref: crate::init::prelude::Syntax,
@@ -780,28 +780,28 @@ impl Context {
             1,
         );
         unsafe { o.set_scalar::<u8>(32, inside_for as u8) };
-        Context(o)
+        ToCodeBlockContext(o)
     }
     pub fn r#ref(&self) -> &crate::init::prelude::Syntax {
         unsafe { self.0.field::<crate::init::prelude::Syntax>(0) }
     }
     /// `{ self with ref := v }`
     pub fn with_ref(self, v: crate::init::prelude::Syntax) -> Self {
-        Context(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 4, 1) })
+        ToCodeBlockContext(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 4, 1) })
     }
     pub fn m(&self) -> &crate::init::prelude::Syntax {
         unsafe { self.0.field::<crate::init::prelude::Syntax>(1) }
     }
     /// `{ self with m := v }`
     pub fn with_m(self, v: crate::init::prelude::Syntax) -> Self {
-        Context(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 4, 1) })
+        ToCodeBlockContext(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 4, 1) })
     }
     pub fn return_type(&self) -> &crate::init::prelude::Syntax {
         unsafe { self.0.field::<crate::init::prelude::Syntax>(2) }
     }
     /// `{ self with returnType := v }`
     pub fn with_return_type(self, v: crate::init::prelude::Syntax) -> Self {
-        Context(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 4, 1) })
+        ToCodeBlockContext(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 4, 1) })
     }
     pub fn mutable_vars(
         &self,
@@ -825,14 +825,14 @@ impl Context {
             crate::init::prelude::Syntax,
         >,
     ) -> Self {
-        Context(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 4, 1) })
+        ToCodeBlockContext(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 4, 1) })
     }
     pub fn inside_for(&self) -> bool {
         (unsafe { self.0.scalar::<u8>(32) } != 0)
     }
     /// `{ self with insideFor := v }`
     pub fn with_inside_for(self, v: bool) -> Self {
-        Context(unsafe { self.0.with_scalar::<u8>(32, v as u8, 4, 1) })
+        ToCodeBlockContext(unsafe { self.0.with_scalar::<u8>(32, v as u8, 4, 1) })
     }
 }
 
@@ -874,7 +874,64 @@ impl ToForInTermResult {
     }
 }
 
-// `Lean.Elab.Term.Do.ToTerm.Context`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Lean.Elab.Term.Do.ToTerm.Context`
+    pub struct ToTermContext;
+}
+
+impl ToTermContext {
+    /// `Lean.Elab.Term.Do.ToTerm.Context.mk`
+    pub fn mk(
+        m: crate::init::prelude::Syntax,
+        return_type: crate::init::prelude::Syntax,
+        uvars: crate::Array<crate::init::prelude::Syntax>,
+        kind: crate::lean::elab::r#do::legacy::Kind,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[
+                crate::obj::into_obj(m),
+                crate::obj::into_obj(return_type),
+                crate::obj::into_obj(uvars),
+            ],
+            1,
+        );
+        unsafe { o.set_scalar::<u8>(24, kind as u8) };
+        ToTermContext(o)
+    }
+    pub fn m(&self) -> &crate::init::prelude::Syntax {
+        unsafe { self.0.field::<crate::init::prelude::Syntax>(0) }
+    }
+    /// `{ self with m := v }`
+    pub fn with_m(self, v: crate::init::prelude::Syntax) -> Self {
+        ToTermContext(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 3, 1) })
+    }
+    pub fn return_type(&self) -> &crate::init::prelude::Syntax {
+        unsafe { self.0.field::<crate::init::prelude::Syntax>(1) }
+    }
+    /// `{ self with returnType := v }`
+    pub fn with_return_type(self, v: crate::init::prelude::Syntax) -> Self {
+        ToTermContext(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 3, 1) })
+    }
+    pub fn uvars(&self) -> &crate::Array<crate::init::prelude::Syntax> {
+        unsafe {
+            self.0
+                .field::<crate::Array<crate::init::prelude::Syntax>>(2)
+        }
+    }
+    /// `{ self with uvars := v }`
+    pub fn with_uvars(self, v: crate::Array<crate::init::prelude::Syntax>) -> Self {
+        ToTermContext(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 3, 1) })
+    }
+    pub fn kind(&self) -> crate::lean::elab::r#do::legacy::Kind {
+        crate::lean::elab::r#do::legacy::Kind::from_repr(unsafe { self.0.scalar::<u8>(24) })
+    }
+    /// `{ self with kind := v }`
+    pub fn with_kind(self, v: crate::lean::elab::r#do::legacy::Kind) -> Self {
+        ToTermContext(unsafe { self.0.with_scalar::<u8>(24, v as u8, 3, 1) })
+    }
+}
 
 /// `Lean.Elab.Term.Do.ToTerm.Kind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]

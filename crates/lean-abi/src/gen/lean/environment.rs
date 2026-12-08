@@ -424,15 +424,15 @@ impl WriteLog {
 
 crate::handle! {
     /// `Lean.Environment`
-    pub struct Environment;
+    pub struct LeanEnvironment;
 }
 
-impl Environment {
+impl LeanEnvironment {
     /// `_private.Lean.Environment.0.Lean.Environment.mk`
     pub fn mk(
-        base: crate::lean::environment::VisibilityMap<crate::lean::environment::Environment>,
+        base: crate::lean::environment::VisibilityMap<crate::lean::environment::KernelEnvironment>,
         server_base_exts: crate::Array<crate::Obj>,
-        checked: crate::init::core::Task<crate::lean::environment::Environment>,
+        checked: crate::init::core::Task<crate::lean::environment::KernelEnvironment>,
         async_consts_map: crate::lean::environment::VisibilityMap<
             crate::lean::environment::AsyncConsts,
         >,
@@ -470,41 +470,43 @@ impl Environment {
         );
         unsafe { o.set_scalar::<u8>(104, is_exporting as u8) };
         unsafe { o.set_scalar::<u8>(105, is_recording_deps as u8) };
-        Environment(o)
+        LeanEnvironment(o)
     }
     pub fn base(
         &self,
-    ) -> &crate::lean::environment::VisibilityMap<crate::lean::environment::Environment> {
+    ) -> &crate::lean::environment::VisibilityMap<crate::lean::environment::KernelEnvironment> {
         unsafe {
-            self.0.field::<crate::lean::environment::VisibilityMap<crate::lean::environment::Environment>>(0)
+            self.0.field::<crate::lean::environment::VisibilityMap<
+                crate::lean::environment::KernelEnvironment,
+            >>(0)
         }
     }
     /// `{ self with base := v }`
     pub fn with_base(
         self,
-        v: crate::lean::environment::VisibilityMap<crate::lean::environment::Environment>,
+        v: crate::lean::environment::VisibilityMap<crate::lean::environment::KernelEnvironment>,
     ) -> Self {
-        Environment(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 13, 2) })
+        LeanEnvironment(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 13, 2) })
     }
     pub fn server_base_exts(&self) -> &crate::Array<crate::Obj> {
         unsafe { self.0.field::<crate::Array<crate::Obj>>(1) }
     }
     /// `{ self with serverBaseExts := v }`
     pub fn with_server_base_exts(self, v: crate::Array<crate::Obj>) -> Self {
-        Environment(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 13, 2) })
+        LeanEnvironment(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 13, 2) })
     }
-    pub fn checked(&self) -> &crate::init::core::Task<crate::lean::environment::Environment> {
+    pub fn checked(&self) -> &crate::init::core::Task<crate::lean::environment::KernelEnvironment> {
         unsafe {
             self.0
-                .field::<crate::init::core::Task<crate::lean::environment::Environment>>(2)
+                .field::<crate::init::core::Task<crate::lean::environment::KernelEnvironment>>(2)
         }
     }
     /// `{ self with checked := v }`
     pub fn with_checked(
         self,
-        v: crate::init::core::Task<crate::lean::environment::Environment>,
+        v: crate::init::core::Task<crate::lean::environment::KernelEnvironment>,
     ) -> Self {
-        Environment(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 13, 2) })
+        LeanEnvironment(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 13, 2) })
     }
     pub fn async_consts_map(
         &self,
@@ -518,7 +520,7 @@ impl Environment {
         self,
         v: crate::lean::environment::VisibilityMap<crate::lean::environment::AsyncConsts>,
     ) -> Self {
-        Environment(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 13, 2) })
+        LeanEnvironment(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 13, 2) })
     }
     pub fn async_ctx_q(&self) -> &crate::Option<crate::lean::environment::AsyncContext> {
         unsafe {
@@ -531,7 +533,7 @@ impl Environment {
         self,
         v: crate::Option<crate::lean::environment::AsyncContext>,
     ) -> Self {
-        Environment(unsafe { self.0.with_field(4, crate::obj::into_obj(v), 13, 2) })
+        LeanEnvironment(unsafe { self.0.with_field(4, crate::obj::into_obj(v), 13, 2) })
     }
     pub fn import_realization_ctx_q(
         &self,
@@ -546,35 +548,35 @@ impl Environment {
         self,
         v: crate::Option<crate::lean::environment::RealizationContext>,
     ) -> Self {
-        Environment(unsafe { self.0.with_field(5, crate::obj::into_obj(v), 13, 2) })
+        LeanEnvironment(unsafe { self.0.with_field(5, crate::obj::into_obj(v), 13, 2) })
     }
     pub fn local_realization_ctx_map(&self) -> &crate::Obj {
         unsafe { self.0.field::<crate::Obj>(6) }
     }
     /// `{ self with localRealizationCtxMap := v }`
     pub fn with_local_realization_ctx_map(self, v: crate::Obj) -> Self {
-        Environment(unsafe { self.0.with_field(6, crate::obj::into_obj(v), 13, 2) })
+        LeanEnvironment(unsafe { self.0.with_field(6, crate::obj::into_obj(v), 13, 2) })
     }
     pub fn all_realizations(&self) -> &crate::init::core::Task<crate::Obj> {
         unsafe { self.0.field::<crate::init::core::Task<crate::Obj>>(7) }
     }
     /// `{ self with allRealizations := v }`
     pub fn with_all_realizations(self, v: crate::init::core::Task<crate::Obj>) -> Self {
-        Environment(unsafe { self.0.with_field(7, crate::obj::into_obj(v), 13, 2) })
+        LeanEnvironment(unsafe { self.0.with_field(7, crate::obj::into_obj(v), 13, 2) })
     }
     pub fn is_exporting(&self) -> bool {
         (unsafe { self.0.scalar::<u8>(104) } != 0)
     }
     /// `{ self with isExporting := v }`
     pub fn with_is_exporting(self, v: bool) -> Self {
-        Environment(unsafe { self.0.with_scalar::<u8>(104, v as u8, 13, 2) })
+        LeanEnvironment(unsafe { self.0.with_scalar::<u8>(104, v as u8, 13, 2) })
     }
     pub fn is_recording_deps(&self) -> bool {
         (unsafe { self.0.scalar::<u8>(105) } != 0)
     }
     /// `{ self with isRecordingDeps := v }`
     pub fn with_is_recording_deps(self, v: bool) -> Self {
-        Environment(unsafe { self.0.with_scalar::<u8>(105, v as u8, 13, 2) })
+        LeanEnvironment(unsafe { self.0.with_scalar::<u8>(105, v as u8, 13, 2) })
     }
     pub fn synth_cache_raw_q(&self) -> &crate::Option<crate::init::core::NonScalar> {
         unsafe {
@@ -584,35 +586,35 @@ impl Environment {
     }
     /// `{ self with synthCacheRaw? := v }`
     pub fn with_synth_cache_raw_q(self, v: crate::Option<crate::init::core::NonScalar>) -> Self {
-        Environment(unsafe { self.0.with_field(8, crate::obj::into_obj(v), 13, 2) })
+        LeanEnvironment(unsafe { self.0.with_field(8, crate::obj::into_obj(v), 13, 2) })
     }
     pub fn decl_change_log(&self) -> &crate::lean::environment::DeclChangeLog {
         unsafe { self.0.field::<crate::lean::environment::DeclChangeLog>(9) }
     }
     /// `{ self with declChangeLog := v }`
     pub fn with_decl_change_log(self, v: crate::lean::environment::DeclChangeLog) -> Self {
-        Environment(unsafe { self.0.with_field(9, crate::obj::into_obj(v), 13, 2) })
+        LeanEnvironment(unsafe { self.0.with_field(9, crate::obj::into_obj(v), 13, 2) })
     }
     pub fn recording_const_gen(&self) -> &crate::Nat {
         unsafe { self.0.field::<crate::Nat>(10) }
     }
     /// `{ self with recordingConstGen := v }`
     pub fn with_recording_const_gen(self, v: crate::Nat) -> Self {
-        Environment(unsafe { self.0.with_field(10, crate::obj::into_obj(v), 13, 2) })
+        LeanEnvironment(unsafe { self.0.with_field(10, crate::obj::into_obj(v), 13, 2) })
     }
     pub fn const_added_gens(&self) -> &crate::Obj {
         unsafe { self.0.field::<crate::Obj>(11) }
     }
     /// `{ self with constAddedGens := v }`
     pub fn with_const_added_gens(self, v: crate::Obj) -> Self {
-        Environment(unsafe { self.0.with_field(11, crate::obj::into_obj(v), 13, 2) })
+        LeanEnvironment(unsafe { self.0.with_field(11, crate::obj::into_obj(v), 13, 2) })
     }
     pub fn const_gen(&self) -> &crate::Nat {
         unsafe { self.0.field::<crate::Nat>(12) }
     }
     /// `{ self with constGen := v }`
     pub fn with_const_gen(self, v: crate::Nat) -> Self {
-        Environment(unsafe { self.0.with_field(12, crate::obj::into_obj(v), 13, 2) })
+        LeanEnvironment(unsafe { self.0.with_field(12, crate::obj::into_obj(v), 13, 2) })
     }
 }
 
@@ -624,8 +626,8 @@ crate::handle! {
 impl AddConstAsyncResult {
     /// `_private.Lean.Environment.0.Lean.Environment.AddConstAsyncResult.mk`
     pub fn mk(
-        main_env: crate::lean::environment::Environment,
-        async_env: crate::lean::environment::Environment,
+        main_env: crate::lean::environment::LeanEnvironment,
+        async_env: crate::lean::environment::LeanEnvironment,
         const_name: crate::init::prelude::Name,
         kind: crate::lean::environment::ConstantKind,
         exported_kind_q: crate::Option<crate::Boxed<crate::lean::environment::ConstantKind>>,
@@ -634,7 +636,7 @@ impl AddConstAsyncResult {
             crate::lean::environment::ConstPromiseVal,
         >,
         checked_env_promise: crate::init::system::promise::Promise<
-            crate::lean::environment::Environment,
+            crate::lean::environment::KernelEnvironment,
         >,
         all_realizations_promise: crate::init::system::promise::Promise<crate::Obj>,
     ) -> Self {
@@ -656,18 +658,18 @@ impl AddConstAsyncResult {
         unsafe { o.set_scalar::<u8>(64, kind as u8) };
         AddConstAsyncResult(o)
     }
-    pub fn main_env(&self) -> &crate::lean::environment::Environment {
-        unsafe { self.0.field::<crate::lean::environment::Environment>(0) }
+    pub fn main_env(&self) -> &crate::lean::environment::LeanEnvironment {
+        unsafe { self.0.field::<crate::lean::environment::LeanEnvironment>(0) }
     }
     /// `{ self with mainEnv := v }`
-    pub fn with_main_env(self, v: crate::lean::environment::Environment) -> Self {
+    pub fn with_main_env(self, v: crate::lean::environment::LeanEnvironment) -> Self {
         AddConstAsyncResult(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 8, 1) })
     }
-    pub fn async_env(&self) -> &crate::lean::environment::Environment {
-        unsafe { self.0.field::<crate::lean::environment::Environment>(1) }
+    pub fn async_env(&self) -> &crate::lean::environment::LeanEnvironment {
+        unsafe { self.0.field::<crate::lean::environment::LeanEnvironment>(1) }
     }
     /// `{ self with asyncEnv := v }`
-    pub fn with_async_env(self, v: crate::lean::environment::Environment) -> Self {
+    pub fn with_async_env(self, v: crate::lean::environment::LeanEnvironment) -> Self {
         AddConstAsyncResult(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 8, 1) })
     }
     pub fn const_name(&self) -> &crate::init::prelude::Name {
@@ -729,15 +731,15 @@ impl AddConstAsyncResult {
     }
     pub fn checked_env_promise(
         &self,
-    ) -> &crate::init::system::promise::Promise<crate::lean::environment::Environment> {
+    ) -> &crate::init::system::promise::Promise<crate::lean::environment::KernelEnvironment> {
         unsafe {
-            self.0.field::<crate::init::system::promise::Promise<crate::lean::environment::Environment>>(6)
+            self.0.field::<crate::init::system::promise::Promise<crate::lean::environment::KernelEnvironment>>(6)
         }
     }
     /// `{ self with checkedEnvPromise := v }`
     pub fn with_checked_env_promise(
         self,
-        v: crate::init::system::promise::Promise<crate::lean::environment::Environment>,
+        v: crate::init::system::promise::Promise<crate::lean::environment::KernelEnvironment>,
     ) -> Self {
         AddConstAsyncResult(unsafe { self.0.with_field(6, crate::obj::into_obj(v), 8, 1) })
     }
@@ -764,10 +766,10 @@ crate::handle! {
 impl PromiseCheckedResult {
     /// `_private.Lean.Environment.0.Lean.Environment.PromiseCheckedResult.mk`
     pub fn mk(
-        main_env: crate::lean::environment::Environment,
-        async_env: crate::lean::environment::Environment,
+        main_env: crate::lean::environment::LeanEnvironment,
+        async_env: crate::lean::environment::LeanEnvironment,
         checked_env_promise: crate::init::system::promise::Promise<
-            crate::lean::environment::Environment,
+            crate::lean::environment::KernelEnvironment,
         >,
     ) -> Self {
         #[allow(unused_mut)]
@@ -782,31 +784,31 @@ impl PromiseCheckedResult {
         );
         PromiseCheckedResult(o)
     }
-    pub fn main_env(&self) -> &crate::lean::environment::Environment {
-        unsafe { self.0.field::<crate::lean::environment::Environment>(0) }
+    pub fn main_env(&self) -> &crate::lean::environment::LeanEnvironment {
+        unsafe { self.0.field::<crate::lean::environment::LeanEnvironment>(0) }
     }
     /// `{ self with mainEnv := v }`
-    pub fn with_main_env(self, v: crate::lean::environment::Environment) -> Self {
+    pub fn with_main_env(self, v: crate::lean::environment::LeanEnvironment) -> Self {
         PromiseCheckedResult(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 3, 0) })
     }
-    pub fn async_env(&self) -> &crate::lean::environment::Environment {
-        unsafe { self.0.field::<crate::lean::environment::Environment>(1) }
+    pub fn async_env(&self) -> &crate::lean::environment::LeanEnvironment {
+        unsafe { self.0.field::<crate::lean::environment::LeanEnvironment>(1) }
     }
     /// `{ self with asyncEnv := v }`
-    pub fn with_async_env(self, v: crate::lean::environment::Environment) -> Self {
+    pub fn with_async_env(self, v: crate::lean::environment::LeanEnvironment) -> Self {
         PromiseCheckedResult(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 3, 0) })
     }
     pub fn checked_env_promise(
         &self,
-    ) -> &crate::init::system::promise::Promise<crate::lean::environment::Environment> {
+    ) -> &crate::init::system::promise::Promise<crate::lean::environment::KernelEnvironment> {
         unsafe {
-            self.0.field::<crate::init::system::promise::Promise<crate::lean::environment::Environment>>(2)
+            self.0.field::<crate::init::system::promise::Promise<crate::lean::environment::KernelEnvironment>>(2)
         }
     }
     /// `{ self with checkedEnvPromise := v }`
     pub fn with_checked_env_promise(
         self,
-        v: crate::init::system::promise::Promise<crate::lean::environment::Environment>,
+        v: crate::init::system::promise::Promise<crate::lean::environment::KernelEnvironment>,
     ) -> Self {
         PromiseCheckedResult(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 3, 0) })
     }
@@ -992,7 +994,7 @@ crate::handle! {
 impl Context {
     /// `Lean.ImportM.Context.mk`
     pub fn mk(
-        env: crate::lean::environment::Environment,
+        env: crate::lean::environment::LeanEnvironment,
         opts: crate::lean::data::options::Options,
     ) -> Self {
         #[allow(unused_mut)]
@@ -1003,11 +1005,11 @@ impl Context {
         );
         Context(o)
     }
-    pub fn env(&self) -> &crate::lean::environment::Environment {
-        unsafe { self.0.field::<crate::lean::environment::Environment>(0) }
+    pub fn env(&self) -> &crate::lean::environment::LeanEnvironment {
+        unsafe { self.0.field::<crate::lean::environment::LeanEnvironment>(0) }
     }
     /// `{ self with env := v }`
-    pub fn with_env(self, v: crate::lean::environment::Environment) -> Self {
+    pub fn with_env(self, v: crate::lean::environment::LeanEnvironment) -> Self {
         Context(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
     }
     pub fn opts(&self) -> &crate::lean::data::options::Options {
@@ -1106,7 +1108,143 @@ impl Diagnostics {
     }
 }
 
-// `Lean.Kernel.Environment`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Lean.Kernel.Environment`
+    pub struct KernelEnvironment;
+}
+
+impl KernelEnvironment {
+    /// `_private.Lean.Environment.0.Lean.Kernel.Environment.mk`
+    pub fn mk(
+        constants: crate::lean::data::s_map::SMap<
+            crate::init::prelude::Name,
+            crate::lean::declaration::ConstantInfo,
+        >,
+        quot_init: bool,
+        diagnostics: crate::lean::environment::Diagnostics,
+        const2_mod_idx: crate::lean_std::data::hash_map::basic::HashMap<
+            crate::init::prelude::Name,
+            crate::Nat,
+        >,
+        extensions: crate::Array<crate::Obj>,
+        ir_base_exts: crate::Array<crate::Obj>,
+        ext_gens: crate::Array<crate::Nat>,
+        tracked_gen: crate::Nat,
+        header: crate::lean::environment::EnvironmentHeader,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[
+                crate::obj::into_obj(constants),
+                crate::obj::into_obj(diagnostics),
+                crate::obj::into_obj(const2_mod_idx),
+                crate::obj::into_obj(extensions),
+                crate::obj::into_obj(ir_base_exts),
+                crate::obj::into_obj(ext_gens),
+                crate::obj::into_obj(tracked_gen),
+                crate::obj::into_obj(header),
+            ],
+            1,
+        );
+        unsafe { o.set_scalar::<u8>(64, quot_init as u8) };
+        KernelEnvironment(o)
+    }
+    pub fn constants(
+        &self,
+    ) -> &crate::lean::data::s_map::SMap<
+        crate::init::prelude::Name,
+        crate::lean::declaration::ConstantInfo,
+    > {
+        unsafe {
+            self.0.field::<crate::lean::data::s_map::SMap<
+                crate::init::prelude::Name,
+                crate::lean::declaration::ConstantInfo,
+            >>(0)
+        }
+    }
+    /// `{ self with constants := v }`
+    pub fn with_constants(
+        self,
+        v: crate::lean::data::s_map::SMap<
+            crate::init::prelude::Name,
+            crate::lean::declaration::ConstantInfo,
+        >,
+    ) -> Self {
+        KernelEnvironment(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 8, 1) })
+    }
+    pub fn quot_init(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(64) } != 0)
+    }
+    /// `{ self with quotInit := v }`
+    pub fn with_quot_init(self, v: bool) -> Self {
+        KernelEnvironment(unsafe { self.0.with_scalar::<u8>(64, v as u8, 8, 1) })
+    }
+    pub fn diagnostics(&self) -> &crate::lean::environment::Diagnostics {
+        unsafe { self.0.field::<crate::lean::environment::Diagnostics>(1) }
+    }
+    /// `{ self with diagnostics := v }`
+    pub fn with_diagnostics(self, v: crate::lean::environment::Diagnostics) -> Self {
+        KernelEnvironment(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 8, 1) })
+    }
+    pub fn const2_mod_idx(
+        &self,
+    ) -> &crate::lean_std::data::hash_map::basic::HashMap<crate::init::prelude::Name, crate::Nat>
+    {
+        unsafe {
+            self.0
+                .field::<crate::lean_std::data::hash_map::basic::HashMap<
+                    crate::init::prelude::Name,
+                    crate::Nat,
+                >>(2)
+        }
+    }
+    /// `{ self with const2ModIdx := v }`
+    pub fn with_const2_mod_idx(
+        self,
+        v: crate::lean_std::data::hash_map::basic::HashMap<crate::init::prelude::Name, crate::Nat>,
+    ) -> Self {
+        KernelEnvironment(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 8, 1) })
+    }
+    pub fn extensions(&self) -> &crate::Array<crate::Obj> {
+        unsafe { self.0.field::<crate::Array<crate::Obj>>(3) }
+    }
+    /// `{ self with extensions := v }`
+    pub fn with_extensions(self, v: crate::Array<crate::Obj>) -> Self {
+        KernelEnvironment(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 8, 1) })
+    }
+    pub fn ir_base_exts(&self) -> &crate::Array<crate::Obj> {
+        unsafe { self.0.field::<crate::Array<crate::Obj>>(4) }
+    }
+    /// `{ self with irBaseExts := v }`
+    pub fn with_ir_base_exts(self, v: crate::Array<crate::Obj>) -> Self {
+        KernelEnvironment(unsafe { self.0.with_field(4, crate::obj::into_obj(v), 8, 1) })
+    }
+    pub fn ext_gens(&self) -> &crate::Array<crate::Nat> {
+        unsafe { self.0.field::<crate::Array<crate::Nat>>(5) }
+    }
+    /// `{ self with extGens := v }`
+    pub fn with_ext_gens(self, v: crate::Array<crate::Nat>) -> Self {
+        KernelEnvironment(unsafe { self.0.with_field(5, crate::obj::into_obj(v), 8, 1) })
+    }
+    pub fn tracked_gen(&self) -> &crate::Nat {
+        unsafe { self.0.field::<crate::Nat>(6) }
+    }
+    /// `{ self with trackedGen := v }`
+    pub fn with_tracked_gen(self, v: crate::Nat) -> Self {
+        KernelEnvironment(unsafe { self.0.with_field(6, crate::obj::into_obj(v), 8, 1) })
+    }
+    pub fn header(&self) -> &crate::lean::environment::EnvironmentHeader {
+        unsafe {
+            self.0
+                .field::<crate::lean::environment::EnvironmentHeader>(7)
+        }
+    }
+    /// `{ self with header := v }`
+    pub fn with_header(self, v: crate::lean::environment::EnvironmentHeader) -> Self {
+        KernelEnvironment(unsafe { self.0.with_field(7, crate::obj::into_obj(v), 8, 1) })
+    }
+}
 
 crate::handle! {
     /// `Lean.Kernel.Exception`
@@ -1117,47 +1255,47 @@ crate::handle! {
 pub enum ExceptionView<'a> {
     /// `Lean.Kernel.Exception.unknownConstant`
     UnknownConstant {
-        env: &'a crate::lean::environment::Environment,
+        env: &'a crate::lean::environment::KernelEnvironment,
         name: &'a crate::init::prelude::Name,
     },
     /// `Lean.Kernel.Exception.alreadyDeclared`
     AlreadyDeclared {
-        env: &'a crate::lean::environment::Environment,
+        env: &'a crate::lean::environment::KernelEnvironment,
         name: &'a crate::init::prelude::Name,
     },
     /// `Lean.Kernel.Exception.declTypeMismatch`
     DeclTypeMismatch {
-        env: &'a crate::lean::environment::Environment,
+        env: &'a crate::lean::environment::KernelEnvironment,
         decl: &'a crate::lean::declaration::Declaration,
         given_type: &'a crate::lean::expr::Expr,
     },
     /// `Lean.Kernel.Exception.declHasMVars`
     DeclHasMVars {
-        env: &'a crate::lean::environment::Environment,
+        env: &'a crate::lean::environment::KernelEnvironment,
         name: &'a crate::init::prelude::Name,
         expr: &'a crate::lean::expr::Expr,
     },
     /// `Lean.Kernel.Exception.declHasFVars`
     DeclHasFVars {
-        env: &'a crate::lean::environment::Environment,
+        env: &'a crate::lean::environment::KernelEnvironment,
         name: &'a crate::init::prelude::Name,
         expr: &'a crate::lean::expr::Expr,
     },
     /// `Lean.Kernel.Exception.funExpected`
     FunExpected {
-        env: &'a crate::lean::environment::Environment,
+        env: &'a crate::lean::environment::KernelEnvironment,
         lctx: &'a crate::lean::local_context::LocalContext,
         expr: &'a crate::lean::expr::Expr,
     },
     /// `Lean.Kernel.Exception.typeExpected`
     TypeExpected {
-        env: &'a crate::lean::environment::Environment,
+        env: &'a crate::lean::environment::KernelEnvironment,
         lctx: &'a crate::lean::local_context::LocalContext,
         expr: &'a crate::lean::expr::Expr,
     },
     /// `Lean.Kernel.Exception.letTypeMismatch`
     LetTypeMismatch {
-        env: &'a crate::lean::environment::Environment,
+        env: &'a crate::lean::environment::KernelEnvironment,
         lctx: &'a crate::lean::local_context::LocalContext,
         name: &'a crate::init::prelude::Name,
         given_type: &'a crate::lean::expr::Expr,
@@ -1165,14 +1303,14 @@ pub enum ExceptionView<'a> {
     },
     /// `Lean.Kernel.Exception.exprTypeMismatch`
     ExprTypeMismatch {
-        env: &'a crate::lean::environment::Environment,
+        env: &'a crate::lean::environment::KernelEnvironment,
         lctx: &'a crate::lean::local_context::LocalContext,
         expr: &'a crate::lean::expr::Expr,
         expected_type: &'a crate::lean::expr::Expr,
     },
     /// `Lean.Kernel.Exception.appTypeMismatch`
     AppTypeMismatch {
-        env: &'a crate::lean::environment::Environment,
+        env: &'a crate::lean::environment::KernelEnvironment,
         lctx: &'a crate::lean::local_context::LocalContext,
         app: &'a crate::lean::expr::Expr,
         fun_type: &'a crate::lean::expr::Expr,
@@ -1180,13 +1318,13 @@ pub enum ExceptionView<'a> {
     },
     /// `Lean.Kernel.Exception.invalidProj`
     InvalidProj {
-        env: &'a crate::lean::environment::Environment,
+        env: &'a crate::lean::environment::KernelEnvironment,
         lctx: &'a crate::lean::local_context::LocalContext,
         proj: &'a crate::lean::expr::Expr,
     },
     /// `Lean.Kernel.Exception.thmTypeIsNotProp`
     ThmTypeIsNotProp {
-        env: &'a crate::lean::environment::Environment,
+        env: &'a crate::lean::environment::KernelEnvironment,
         name: &'a crate::init::prelude::Name,
         r#type: &'a crate::lean::expr::Expr,
     },
@@ -1205,7 +1343,7 @@ pub enum ExceptionView<'a> {
 impl Exception {
     /// `Lean.Kernel.Exception.unknownConstant`
     pub fn unknown_constant(
-        env: crate::lean::environment::Environment,
+        env: crate::lean::environment::KernelEnvironment,
         name: crate::init::prelude::Name,
     ) -> Self {
         #[allow(unused_mut)]
@@ -1218,7 +1356,7 @@ impl Exception {
     }
     /// `Lean.Kernel.Exception.alreadyDeclared`
     pub fn already_declared(
-        env: crate::lean::environment::Environment,
+        env: crate::lean::environment::KernelEnvironment,
         name: crate::init::prelude::Name,
     ) -> Self {
         #[allow(unused_mut)]
@@ -1231,7 +1369,7 @@ impl Exception {
     }
     /// `Lean.Kernel.Exception.declTypeMismatch`
     pub fn decl_type_mismatch(
-        env: crate::lean::environment::Environment,
+        env: crate::lean::environment::KernelEnvironment,
         decl: crate::lean::declaration::Declaration,
         given_type: crate::lean::expr::Expr,
     ) -> Self {
@@ -1249,7 +1387,7 @@ impl Exception {
     }
     /// `Lean.Kernel.Exception.declHasMVars`
     pub fn decl_has_m_vars(
-        env: crate::lean::environment::Environment,
+        env: crate::lean::environment::KernelEnvironment,
         name: crate::init::prelude::Name,
         expr: crate::lean::expr::Expr,
     ) -> Self {
@@ -1267,7 +1405,7 @@ impl Exception {
     }
     /// `Lean.Kernel.Exception.declHasFVars`
     pub fn decl_has_f_vars(
-        env: crate::lean::environment::Environment,
+        env: crate::lean::environment::KernelEnvironment,
         name: crate::init::prelude::Name,
         expr: crate::lean::expr::Expr,
     ) -> Self {
@@ -1285,7 +1423,7 @@ impl Exception {
     }
     /// `Lean.Kernel.Exception.funExpected`
     pub fn fun_expected(
-        env: crate::lean::environment::Environment,
+        env: crate::lean::environment::KernelEnvironment,
         lctx: crate::lean::local_context::LocalContext,
         expr: crate::lean::expr::Expr,
     ) -> Self {
@@ -1303,7 +1441,7 @@ impl Exception {
     }
     /// `Lean.Kernel.Exception.typeExpected`
     pub fn type_expected(
-        env: crate::lean::environment::Environment,
+        env: crate::lean::environment::KernelEnvironment,
         lctx: crate::lean::local_context::LocalContext,
         expr: crate::lean::expr::Expr,
     ) -> Self {
@@ -1321,7 +1459,7 @@ impl Exception {
     }
     /// `Lean.Kernel.Exception.letTypeMismatch`
     pub fn let_type_mismatch(
-        env: crate::lean::environment::Environment,
+        env: crate::lean::environment::KernelEnvironment,
         lctx: crate::lean::local_context::LocalContext,
         name: crate::init::prelude::Name,
         given_type: crate::lean::expr::Expr,
@@ -1343,7 +1481,7 @@ impl Exception {
     }
     /// `Lean.Kernel.Exception.exprTypeMismatch`
     pub fn expr_type_mismatch(
-        env: crate::lean::environment::Environment,
+        env: crate::lean::environment::KernelEnvironment,
         lctx: crate::lean::local_context::LocalContext,
         expr: crate::lean::expr::Expr,
         expected_type: crate::lean::expr::Expr,
@@ -1363,7 +1501,7 @@ impl Exception {
     }
     /// `Lean.Kernel.Exception.appTypeMismatch`
     pub fn app_type_mismatch(
-        env: crate::lean::environment::Environment,
+        env: crate::lean::environment::KernelEnvironment,
         lctx: crate::lean::local_context::LocalContext,
         app: crate::lean::expr::Expr,
         fun_type: crate::lean::expr::Expr,
@@ -1385,7 +1523,7 @@ impl Exception {
     }
     /// `Lean.Kernel.Exception.invalidProj`
     pub fn invalid_proj(
-        env: crate::lean::environment::Environment,
+        env: crate::lean::environment::KernelEnvironment,
         lctx: crate::lean::local_context::LocalContext,
         proj: crate::lean::expr::Expr,
     ) -> Self {
@@ -1403,7 +1541,7 @@ impl Exception {
     }
     /// `Lean.Kernel.Exception.thmTypeIsNotProp`
     pub fn thm_type_is_not_prop(
-        env: crate::lean::environment::Environment,
+        env: crate::lean::environment::KernelEnvironment,
         name: crate::init::prelude::Name,
         r#type: crate::lean::expr::Expr,
     ) -> Self {
@@ -1444,65 +1582,101 @@ impl Exception {
     pub fn view(&self) -> ExceptionView<'_> {
         match self.0.tag() {
             0 => ExceptionView::UnknownConstant {
-                env: unsafe { self.0.field::<crate::lean::environment::Environment>(0) },
+                env: unsafe {
+                    self.0
+                        .field::<crate::lean::environment::KernelEnvironment>(0)
+                },
                 name: unsafe { self.0.field::<crate::init::prelude::Name>(1) },
             },
             1 => ExceptionView::AlreadyDeclared {
-                env: unsafe { self.0.field::<crate::lean::environment::Environment>(0) },
+                env: unsafe {
+                    self.0
+                        .field::<crate::lean::environment::KernelEnvironment>(0)
+                },
                 name: unsafe { self.0.field::<crate::init::prelude::Name>(1) },
             },
             2 => ExceptionView::DeclTypeMismatch {
-                env: unsafe { self.0.field::<crate::lean::environment::Environment>(0) },
+                env: unsafe {
+                    self.0
+                        .field::<crate::lean::environment::KernelEnvironment>(0)
+                },
                 decl: unsafe { self.0.field::<crate::lean::declaration::Declaration>(1) },
                 given_type: unsafe { self.0.field::<crate::lean::expr::Expr>(2) },
             },
             3 => ExceptionView::DeclHasMVars {
-                env: unsafe { self.0.field::<crate::lean::environment::Environment>(0) },
+                env: unsafe {
+                    self.0
+                        .field::<crate::lean::environment::KernelEnvironment>(0)
+                },
                 name: unsafe { self.0.field::<crate::init::prelude::Name>(1) },
                 expr: unsafe { self.0.field::<crate::lean::expr::Expr>(2) },
             },
             4 => ExceptionView::DeclHasFVars {
-                env: unsafe { self.0.field::<crate::lean::environment::Environment>(0) },
+                env: unsafe {
+                    self.0
+                        .field::<crate::lean::environment::KernelEnvironment>(0)
+                },
                 name: unsafe { self.0.field::<crate::init::prelude::Name>(1) },
                 expr: unsafe { self.0.field::<crate::lean::expr::Expr>(2) },
             },
             5 => ExceptionView::FunExpected {
-                env: unsafe { self.0.field::<crate::lean::environment::Environment>(0) },
+                env: unsafe {
+                    self.0
+                        .field::<crate::lean::environment::KernelEnvironment>(0)
+                },
                 lctx: unsafe { self.0.field::<crate::lean::local_context::LocalContext>(1) },
                 expr: unsafe { self.0.field::<crate::lean::expr::Expr>(2) },
             },
             6 => ExceptionView::TypeExpected {
-                env: unsafe { self.0.field::<crate::lean::environment::Environment>(0) },
+                env: unsafe {
+                    self.0
+                        .field::<crate::lean::environment::KernelEnvironment>(0)
+                },
                 lctx: unsafe { self.0.field::<crate::lean::local_context::LocalContext>(1) },
                 expr: unsafe { self.0.field::<crate::lean::expr::Expr>(2) },
             },
             7 => ExceptionView::LetTypeMismatch {
-                env: unsafe { self.0.field::<crate::lean::environment::Environment>(0) },
+                env: unsafe {
+                    self.0
+                        .field::<crate::lean::environment::KernelEnvironment>(0)
+                },
                 lctx: unsafe { self.0.field::<crate::lean::local_context::LocalContext>(1) },
                 name: unsafe { self.0.field::<crate::init::prelude::Name>(2) },
                 given_type: unsafe { self.0.field::<crate::lean::expr::Expr>(3) },
                 expected_type: unsafe { self.0.field::<crate::lean::expr::Expr>(4) },
             },
             8 => ExceptionView::ExprTypeMismatch {
-                env: unsafe { self.0.field::<crate::lean::environment::Environment>(0) },
+                env: unsafe {
+                    self.0
+                        .field::<crate::lean::environment::KernelEnvironment>(0)
+                },
                 lctx: unsafe { self.0.field::<crate::lean::local_context::LocalContext>(1) },
                 expr: unsafe { self.0.field::<crate::lean::expr::Expr>(2) },
                 expected_type: unsafe { self.0.field::<crate::lean::expr::Expr>(3) },
             },
             9 => ExceptionView::AppTypeMismatch {
-                env: unsafe { self.0.field::<crate::lean::environment::Environment>(0) },
+                env: unsafe {
+                    self.0
+                        .field::<crate::lean::environment::KernelEnvironment>(0)
+                },
                 lctx: unsafe { self.0.field::<crate::lean::local_context::LocalContext>(1) },
                 app: unsafe { self.0.field::<crate::lean::expr::Expr>(2) },
                 fun_type: unsafe { self.0.field::<crate::lean::expr::Expr>(3) },
                 arg_type: unsafe { self.0.field::<crate::lean::expr::Expr>(4) },
             },
             10 => ExceptionView::InvalidProj {
-                env: unsafe { self.0.field::<crate::lean::environment::Environment>(0) },
+                env: unsafe {
+                    self.0
+                        .field::<crate::lean::environment::KernelEnvironment>(0)
+                },
                 lctx: unsafe { self.0.field::<crate::lean::local_context::LocalContext>(1) },
                 proj: unsafe { self.0.field::<crate::lean::expr::Expr>(2) },
             },
             11 => ExceptionView::ThmTypeIsNotProp {
-                env: unsafe { self.0.field::<crate::lean::environment::Environment>(0) },
+                env: unsafe {
+                    self.0
+                        .field::<crate::lean::environment::KernelEnvironment>(0)
+                },
                 name: unsafe { self.0.field::<crate::init::prelude::Name>(1) },
                 r#type: unsafe { self.0.field::<crate::lean::expr::Expr>(2) },
             },

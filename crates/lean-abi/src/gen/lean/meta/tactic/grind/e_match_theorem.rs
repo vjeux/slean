@@ -148,10 +148,10 @@ impl crate::BoxScalar for PatternArgKind {
 
 crate::handle! {
     /// `Lean.Meta.Grind.NormalizePattern.State`
-    pub struct State;
+    pub struct NormalizePatternState;
 }
 
-impl State {
+impl NormalizePatternState {
     /// `Lean.Meta.Grind.NormalizePattern.State.mk`
     pub fn mk(
         symbols: crate::Array<crate::lean::head_index::HeadIndex>,
@@ -170,7 +170,7 @@ impl State {
             ],
             0,
         );
-        State(o)
+        NormalizePatternState(o)
     }
     pub fn symbols(&self) -> &crate::Array<crate::lean::head_index::HeadIndex> {
         unsafe {
@@ -180,7 +180,7 @@ impl State {
     }
     /// `{ self with symbols := v }`
     pub fn with_symbols(self, v: crate::Array<crate::lean::head_index::HeadIndex>) -> Self {
-        State(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 3, 0) })
+        NormalizePatternState(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 3, 0) })
     }
     pub fn symbol_set(
         &self,
@@ -194,7 +194,7 @@ impl State {
         self,
         v: crate::lean_std::data::hash_set::basic::HashSet<crate::lean::head_index::HeadIndex>,
     ) -> Self {
-        State(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 3, 0) })
+        NormalizePatternState(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 3, 0) })
     }
     pub fn bvars_found(&self) -> &crate::lean_std::data::hash_set::basic::HashSet<crate::Nat> {
         unsafe {
@@ -207,7 +207,7 @@ impl State {
         self,
         v: crate::lean_std::data::hash_set::basic::HashSet<crate::Nat>,
     ) -> Self {
-        State(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 3, 0) })
+        NormalizePatternState(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 3, 0) })
     }
 }
 
@@ -245,10 +245,10 @@ impl SymbolPriorityEntry {
 
 crate::handle! {
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.Collector.Context`
-    pub struct Context;
+    pub struct CollectorContext;
 }
 
-impl Context {
+impl CollectorContext {
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.Collector.Context.mk`
     pub fn mk(proof: crate::lean::expr::Expr, xs: crate::Array<crate::lean::expr::Expr>) -> Self {
         #[allow(unused_mut)]
@@ -257,27 +257,96 @@ impl Context {
             &[crate::obj::into_obj(proof), crate::obj::into_obj(xs)],
             0,
         );
-        Context(o)
+        CollectorContext(o)
     }
     pub fn proof(&self) -> &crate::lean::expr::Expr {
         unsafe { self.0.field::<crate::lean::expr::Expr>(0) }
     }
     /// `{ self with proof := v }`
     pub fn with_proof(self, v: crate::lean::expr::Expr) -> Self {
-        Context(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
+        CollectorContext(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
     }
     pub fn xs(&self) -> &crate::Array<crate::lean::expr::Expr> {
         unsafe { self.0.field::<crate::Array<crate::lean::expr::Expr>>(1) }
     }
     /// `{ self with xs := v }`
     pub fn with_xs(self, v: crate::Array<crate::lean::expr::Expr>) -> Self {
-        Context(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
+        CollectorContext(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
     }
 }
 
-// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.Collector.State`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.Collector.State`
+    pub struct CollectorState;
+}
 
-// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.NormalizePattern.Context`: its name collides with another type of this module; no view yet.
+impl CollectorState {
+    /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.Collector.State.mk`
+    pub fn mk(patterns: crate::Array<crate::lean::expr::Expr>, done: bool) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(patterns)], 1);
+        unsafe { o.set_scalar::<u8>(8, done as u8) };
+        CollectorState(o)
+    }
+    pub fn patterns(&self) -> &crate::Array<crate::lean::expr::Expr> {
+        unsafe { self.0.field::<crate::Array<crate::lean::expr::Expr>>(0) }
+    }
+    /// `{ self with patterns := v }`
+    pub fn with_patterns(self, v: crate::Array<crate::lean::expr::Expr>) -> Self {
+        CollectorState(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 1, 1) })
+    }
+    pub fn done(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(8) } != 0)
+    }
+    /// `{ self with done := v }`
+    pub fn with_done(self, v: bool) -> Self {
+        CollectorState(unsafe { self.0.with_scalar::<u8>(8, v as u8, 1, 1) })
+    }
+}
+
+crate::handle! {
+    /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.NormalizePattern.Context`
+    pub struct NormalizePatternContext;
+}
+
+impl NormalizePatternContext {
+    /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.NormalizePattern.Context.mk`
+    pub fn mk(
+        sym_prios: crate::lean::meta::tactic::grind::extension::SymbolPriorities,
+        min_prio: crate::Nat,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[
+                crate::obj::into_obj(sym_prios),
+                crate::obj::into_obj(min_prio),
+            ],
+            0,
+        );
+        NormalizePatternContext(o)
+    }
+    pub fn sym_prios(&self) -> &crate::lean::meta::tactic::grind::extension::SymbolPriorities {
+        unsafe {
+            self.0
+                .field::<crate::lean::meta::tactic::grind::extension::SymbolPriorities>(0)
+        }
+    }
+    /// `{ self with symPrios := v }`
+    pub fn with_sym_prios(
+        self,
+        v: crate::lean::meta::tactic::grind::extension::SymbolPriorities,
+    ) -> Self {
+        NormalizePatternContext(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
+    }
+    pub fn min_prio(&self) -> &crate::Nat {
+        unsafe { self.0.field::<crate::Nat>(1) }
+    }
+    /// `{ self with minPrio := v }`
+    pub fn with_min_prio(self, v: crate::Nat) -> Self {
+        NormalizePatternContext(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
+    }
+}
 
 /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.NormalizePattern.ParentKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
@@ -311,4 +380,56 @@ impl crate::BoxScalar for ParentKind {
     }
 }
 
-// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.SelectM.State`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.SelectM.State`
+    pub struct SelectMState;
+}
+
+impl SelectMState {
+    /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.SelectM.State.mk`
+    pub fn mk(
+        suggestions: crate::Array<crate::lean::meta::try_this::Suggestion>,
+        thms: crate::Array<crate::lean::meta::tactic::grind::extension::EMatchTheorem>,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[
+                crate::obj::into_obj(suggestions),
+                crate::obj::into_obj(thms),
+            ],
+            0,
+        );
+        SelectMState(o)
+    }
+    pub fn suggestions(&self) -> &crate::Array<crate::lean::meta::try_this::Suggestion> {
+        unsafe {
+            self.0
+                .field::<crate::Array<crate::lean::meta::try_this::Suggestion>>(0)
+        }
+    }
+    /// `{ self with suggestions := v }`
+    pub fn with_suggestions(
+        self,
+        v: crate::Array<crate::lean::meta::try_this::Suggestion>,
+    ) -> Self {
+        SelectMState(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
+    }
+    pub fn thms(
+        &self,
+    ) -> &crate::Array<crate::lean::meta::tactic::grind::extension::EMatchTheorem> {
+        unsafe {
+            self.0
+                .field::<crate::Array<crate::lean::meta::tactic::grind::extension::EMatchTheorem>>(
+                    1,
+                )
+        }
+    }
+    /// `{ self with thms := v }`
+    pub fn with_thms(
+        self,
+        v: crate::Array<crate::lean::meta::tactic::grind::extension::EMatchTheorem>,
+    ) -> Self {
+        SelectMState(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
+    }
+}

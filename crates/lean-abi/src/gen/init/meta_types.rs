@@ -81,10 +81,10 @@ impl ReduceConfig {
 
 crate::handle! {
     /// `Lean.Meta.DSimp.Config`
-    pub struct Config;
+    pub struct DSimpConfig;
 }
 
-impl Config {
+impl DSimpConfig {
     /// `Lean.Meta.DSimp.Config.mk`
     pub fn mk(
         zeta: bool,
@@ -122,119 +122,119 @@ impl Config {
         unsafe { o.set_scalar::<u8>(13, zeta_have as u8) };
         unsafe { o.set_scalar::<u8>(14, locals as u8) };
         unsafe { o.set_scalar::<u8>(15, instances as u8) };
-        Config(o)
+        DSimpConfig(o)
     }
     pub fn zeta(&self) -> bool {
         (unsafe { self.0.scalar::<u8>(0) } != 0)
     }
     /// `{ self with zeta := v }`
     pub fn with_zeta(self, v: bool) -> Self {
-        Config(unsafe { self.0.with_scalar::<u8>(0, v as u8, 0, 16) })
+        DSimpConfig(unsafe { self.0.with_scalar::<u8>(0, v as u8, 0, 16) })
     }
     pub fn beta(&self) -> bool {
         (unsafe { self.0.scalar::<u8>(1) } != 0)
     }
     /// `{ self with beta := v }`
     pub fn with_beta(self, v: bool) -> Self {
-        Config(unsafe { self.0.with_scalar::<u8>(1, v as u8, 0, 16) })
+        DSimpConfig(unsafe { self.0.with_scalar::<u8>(1, v as u8, 0, 16) })
     }
     pub fn eta(&self) -> bool {
         (unsafe { self.0.scalar::<u8>(2) } != 0)
     }
     /// `{ self with eta := v }`
     pub fn with_eta(self, v: bool) -> Self {
-        Config(unsafe { self.0.with_scalar::<u8>(2, v as u8, 0, 16) })
+        DSimpConfig(unsafe { self.0.with_scalar::<u8>(2, v as u8, 0, 16) })
     }
     pub fn eta_struct(&self) -> crate::init::meta_types::EtaStructMode {
         crate::init::meta_types::EtaStructMode::from_repr(unsafe { self.0.scalar::<u8>(3) })
     }
     /// `{ self with etaStruct := v }`
     pub fn with_eta_struct(self, v: crate::init::meta_types::EtaStructMode) -> Self {
-        Config(unsafe { self.0.with_scalar::<u8>(3, v as u8, 0, 16) })
+        DSimpConfig(unsafe { self.0.with_scalar::<u8>(3, v as u8, 0, 16) })
     }
     pub fn iota(&self) -> bool {
         (unsafe { self.0.scalar::<u8>(4) } != 0)
     }
     /// `{ self with iota := v }`
     pub fn with_iota(self, v: bool) -> Self {
-        Config(unsafe { self.0.with_scalar::<u8>(4, v as u8, 0, 16) })
+        DSimpConfig(unsafe { self.0.with_scalar::<u8>(4, v as u8, 0, 16) })
     }
     pub fn proj(&self) -> bool {
         (unsafe { self.0.scalar::<u8>(5) } != 0)
     }
     /// `{ self with proj := v }`
     pub fn with_proj(self, v: bool) -> Self {
-        Config(unsafe { self.0.with_scalar::<u8>(5, v as u8, 0, 16) })
+        DSimpConfig(unsafe { self.0.with_scalar::<u8>(5, v as u8, 0, 16) })
     }
     pub fn decide(&self) -> bool {
         (unsafe { self.0.scalar::<u8>(6) } != 0)
     }
     /// `{ self with decide := v }`
     pub fn with_decide(self, v: bool) -> Self {
-        Config(unsafe { self.0.with_scalar::<u8>(6, v as u8, 0, 16) })
+        DSimpConfig(unsafe { self.0.with_scalar::<u8>(6, v as u8, 0, 16) })
     }
     pub fn auto_unfold(&self) -> bool {
         (unsafe { self.0.scalar::<u8>(7) } != 0)
     }
     /// `{ self with autoUnfold := v }`
     pub fn with_auto_unfold(self, v: bool) -> Self {
-        Config(unsafe { self.0.with_scalar::<u8>(7, v as u8, 0, 16) })
+        DSimpConfig(unsafe { self.0.with_scalar::<u8>(7, v as u8, 0, 16) })
     }
     pub fn fail_if_unchanged(&self) -> bool {
         (unsafe { self.0.scalar::<u8>(8) } != 0)
     }
     /// `{ self with failIfUnchanged := v }`
     pub fn with_fail_if_unchanged(self, v: bool) -> Self {
-        Config(unsafe { self.0.with_scalar::<u8>(8, v as u8, 0, 16) })
+        DSimpConfig(unsafe { self.0.with_scalar::<u8>(8, v as u8, 0, 16) })
     }
     pub fn unfold_partial_app(&self) -> bool {
         (unsafe { self.0.scalar::<u8>(9) } != 0)
     }
     /// `{ self with unfoldPartialApp := v }`
     pub fn with_unfold_partial_app(self, v: bool) -> Self {
-        Config(unsafe { self.0.with_scalar::<u8>(9, v as u8, 0, 16) })
+        DSimpConfig(unsafe { self.0.with_scalar::<u8>(9, v as u8, 0, 16) })
     }
     pub fn zeta_delta(&self) -> bool {
         (unsafe { self.0.scalar::<u8>(10) } != 0)
     }
     /// `{ self with zetaDelta := v }`
     pub fn with_zeta_delta(self, v: bool) -> Self {
-        Config(unsafe { self.0.with_scalar::<u8>(10, v as u8, 0, 16) })
+        DSimpConfig(unsafe { self.0.with_scalar::<u8>(10, v as u8, 0, 16) })
     }
     pub fn index(&self) -> bool {
         (unsafe { self.0.scalar::<u8>(11) } != 0)
     }
     /// `{ self with index := v }`
     pub fn with_index(self, v: bool) -> Self {
-        Config(unsafe { self.0.with_scalar::<u8>(11, v as u8, 0, 16) })
+        DSimpConfig(unsafe { self.0.with_scalar::<u8>(11, v as u8, 0, 16) })
     }
     pub fn zeta_unused(&self) -> bool {
         (unsafe { self.0.scalar::<u8>(12) } != 0)
     }
     /// `{ self with zetaUnused := v }`
     pub fn with_zeta_unused(self, v: bool) -> Self {
-        Config(unsafe { self.0.with_scalar::<u8>(12, v as u8, 0, 16) })
+        DSimpConfig(unsafe { self.0.with_scalar::<u8>(12, v as u8, 0, 16) })
     }
     pub fn zeta_have(&self) -> bool {
         (unsafe { self.0.scalar::<u8>(13) } != 0)
     }
     /// `{ self with zetaHave := v }`
     pub fn with_zeta_have(self, v: bool) -> Self {
-        Config(unsafe { self.0.with_scalar::<u8>(13, v as u8, 0, 16) })
+        DSimpConfig(unsafe { self.0.with_scalar::<u8>(13, v as u8, 0, 16) })
     }
     pub fn locals(&self) -> bool {
         (unsafe { self.0.scalar::<u8>(14) } != 0)
     }
     /// `{ self with locals := v }`
     pub fn with_locals(self, v: bool) -> Self {
-        Config(unsafe { self.0.with_scalar::<u8>(14, v as u8, 0, 16) })
+        DSimpConfig(unsafe { self.0.with_scalar::<u8>(14, v as u8, 0, 16) })
     }
     pub fn instances(&self) -> bool {
         (unsafe { self.0.scalar::<u8>(15) } != 0)
     }
     /// `{ self with instances := v }`
     pub fn with_instances(self, v: bool) -> Self {
-        Config(unsafe { self.0.with_scalar::<u8>(15, v as u8, 0, 16) })
+        DSimpConfig(unsafe { self.0.with_scalar::<u8>(15, v as u8, 0, 16) })
     }
 }
 
@@ -464,11 +464,317 @@ impl Occurrences {
     }
 }
 
-// `Lean.Meta.Simp.Config`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Lean.Meta.Simp.Config`
+    pub struct SimpConfig;
+}
+
+impl SimpConfig {
+    /// `Lean.Meta.Simp.Config.mk`
+    pub fn mk(
+        max_steps: crate::Nat,
+        max_discharge_depth: crate::Nat,
+        contextual: bool,
+        memoize: bool,
+        single_pass: bool,
+        zeta: bool,
+        beta: bool,
+        eta: bool,
+        eta_struct: crate::init::meta_types::EtaStructMode,
+        iota: bool,
+        proj: bool,
+        decide: bool,
+        arith: bool,
+        auto_unfold: bool,
+        dsimp: bool,
+        fail_if_unchanged: bool,
+        ground: bool,
+        unfold_partial_app: bool,
+        zeta_delta: bool,
+        index: bool,
+        implicit_def_eq_proofs: bool,
+        zeta_unused: bool,
+        catch_runtime: bool,
+        zeta_have: bool,
+        let_to_have: bool,
+        congr_consts: bool,
+        bit_vec_of_nat: bool,
+        warn_exponents: bool,
+        suggestions: bool,
+        max_suggestions: crate::Option<crate::Nat>,
+        locals: bool,
+        instances: bool,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[
+                crate::obj::into_obj(max_steps),
+                crate::obj::into_obj(max_discharge_depth),
+                crate::obj::into_obj(max_suggestions),
+            ],
+            29,
+        );
+        unsafe { o.set_scalar::<u8>(24, contextual as u8) };
+        unsafe { o.set_scalar::<u8>(25, memoize as u8) };
+        unsafe { o.set_scalar::<u8>(26, single_pass as u8) };
+        unsafe { o.set_scalar::<u8>(27, zeta as u8) };
+        unsafe { o.set_scalar::<u8>(28, beta as u8) };
+        unsafe { o.set_scalar::<u8>(29, eta as u8) };
+        unsafe { o.set_scalar::<u8>(30, eta_struct as u8) };
+        unsafe { o.set_scalar::<u8>(31, iota as u8) };
+        unsafe { o.set_scalar::<u8>(32, proj as u8) };
+        unsafe { o.set_scalar::<u8>(33, decide as u8) };
+        unsafe { o.set_scalar::<u8>(34, arith as u8) };
+        unsafe { o.set_scalar::<u8>(35, auto_unfold as u8) };
+        unsafe { o.set_scalar::<u8>(36, dsimp as u8) };
+        unsafe { o.set_scalar::<u8>(37, fail_if_unchanged as u8) };
+        unsafe { o.set_scalar::<u8>(38, ground as u8) };
+        unsafe { o.set_scalar::<u8>(39, unfold_partial_app as u8) };
+        unsafe { o.set_scalar::<u8>(40, zeta_delta as u8) };
+        unsafe { o.set_scalar::<u8>(41, index as u8) };
+        unsafe { o.set_scalar::<u8>(42, implicit_def_eq_proofs as u8) };
+        unsafe { o.set_scalar::<u8>(43, zeta_unused as u8) };
+        unsafe { o.set_scalar::<u8>(44, catch_runtime as u8) };
+        unsafe { o.set_scalar::<u8>(45, zeta_have as u8) };
+        unsafe { o.set_scalar::<u8>(46, let_to_have as u8) };
+        unsafe { o.set_scalar::<u8>(47, congr_consts as u8) };
+        unsafe { o.set_scalar::<u8>(48, bit_vec_of_nat as u8) };
+        unsafe { o.set_scalar::<u8>(49, warn_exponents as u8) };
+        unsafe { o.set_scalar::<u8>(50, suggestions as u8) };
+        unsafe { o.set_scalar::<u8>(51, locals as u8) };
+        unsafe { o.set_scalar::<u8>(52, instances as u8) };
+        SimpConfig(o)
+    }
+    pub fn max_steps(&self) -> &crate::Nat {
+        unsafe { self.0.field::<crate::Nat>(0) }
+    }
+    /// `{ self with maxSteps := v }`
+    pub fn with_max_steps(self, v: crate::Nat) -> Self {
+        SimpConfig(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 3, 29) })
+    }
+    pub fn max_discharge_depth(&self) -> &crate::Nat {
+        unsafe { self.0.field::<crate::Nat>(1) }
+    }
+    /// `{ self with maxDischargeDepth := v }`
+    pub fn with_max_discharge_depth(self, v: crate::Nat) -> Self {
+        SimpConfig(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 3, 29) })
+    }
+    pub fn contextual(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(24) } != 0)
+    }
+    /// `{ self with contextual := v }`
+    pub fn with_contextual(self, v: bool) -> Self {
+        SimpConfig(unsafe { self.0.with_scalar::<u8>(24, v as u8, 3, 29) })
+    }
+    pub fn memoize(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(25) } != 0)
+    }
+    /// `{ self with memoize := v }`
+    pub fn with_memoize(self, v: bool) -> Self {
+        SimpConfig(unsafe { self.0.with_scalar::<u8>(25, v as u8, 3, 29) })
+    }
+    pub fn single_pass(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(26) } != 0)
+    }
+    /// `{ self with singlePass := v }`
+    pub fn with_single_pass(self, v: bool) -> Self {
+        SimpConfig(unsafe { self.0.with_scalar::<u8>(26, v as u8, 3, 29) })
+    }
+    pub fn zeta(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(27) } != 0)
+    }
+    /// `{ self with zeta := v }`
+    pub fn with_zeta(self, v: bool) -> Self {
+        SimpConfig(unsafe { self.0.with_scalar::<u8>(27, v as u8, 3, 29) })
+    }
+    pub fn beta(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(28) } != 0)
+    }
+    /// `{ self with beta := v }`
+    pub fn with_beta(self, v: bool) -> Self {
+        SimpConfig(unsafe { self.0.with_scalar::<u8>(28, v as u8, 3, 29) })
+    }
+    pub fn eta(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(29) } != 0)
+    }
+    /// `{ self with eta := v }`
+    pub fn with_eta(self, v: bool) -> Self {
+        SimpConfig(unsafe { self.0.with_scalar::<u8>(29, v as u8, 3, 29) })
+    }
+    pub fn eta_struct(&self) -> crate::init::meta_types::EtaStructMode {
+        crate::init::meta_types::EtaStructMode::from_repr(unsafe { self.0.scalar::<u8>(30) })
+    }
+    /// `{ self with etaStruct := v }`
+    pub fn with_eta_struct(self, v: crate::init::meta_types::EtaStructMode) -> Self {
+        SimpConfig(unsafe { self.0.with_scalar::<u8>(30, v as u8, 3, 29) })
+    }
+    pub fn iota(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(31) } != 0)
+    }
+    /// `{ self with iota := v }`
+    pub fn with_iota(self, v: bool) -> Self {
+        SimpConfig(unsafe { self.0.with_scalar::<u8>(31, v as u8, 3, 29) })
+    }
+    pub fn proj(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(32) } != 0)
+    }
+    /// `{ self with proj := v }`
+    pub fn with_proj(self, v: bool) -> Self {
+        SimpConfig(unsafe { self.0.with_scalar::<u8>(32, v as u8, 3, 29) })
+    }
+    pub fn decide(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(33) } != 0)
+    }
+    /// `{ self with decide := v }`
+    pub fn with_decide(self, v: bool) -> Self {
+        SimpConfig(unsafe { self.0.with_scalar::<u8>(33, v as u8, 3, 29) })
+    }
+    pub fn arith(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(34) } != 0)
+    }
+    /// `{ self with arith := v }`
+    pub fn with_arith(self, v: bool) -> Self {
+        SimpConfig(unsafe { self.0.with_scalar::<u8>(34, v as u8, 3, 29) })
+    }
+    pub fn auto_unfold(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(35) } != 0)
+    }
+    /// `{ self with autoUnfold := v }`
+    pub fn with_auto_unfold(self, v: bool) -> Self {
+        SimpConfig(unsafe { self.0.with_scalar::<u8>(35, v as u8, 3, 29) })
+    }
+    pub fn dsimp(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(36) } != 0)
+    }
+    /// `{ self with dsimp := v }`
+    pub fn with_dsimp(self, v: bool) -> Self {
+        SimpConfig(unsafe { self.0.with_scalar::<u8>(36, v as u8, 3, 29) })
+    }
+    pub fn fail_if_unchanged(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(37) } != 0)
+    }
+    /// `{ self with failIfUnchanged := v }`
+    pub fn with_fail_if_unchanged(self, v: bool) -> Self {
+        SimpConfig(unsafe { self.0.with_scalar::<u8>(37, v as u8, 3, 29) })
+    }
+    pub fn ground(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(38) } != 0)
+    }
+    /// `{ self with ground := v }`
+    pub fn with_ground(self, v: bool) -> Self {
+        SimpConfig(unsafe { self.0.with_scalar::<u8>(38, v as u8, 3, 29) })
+    }
+    pub fn unfold_partial_app(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(39) } != 0)
+    }
+    /// `{ self with unfoldPartialApp := v }`
+    pub fn with_unfold_partial_app(self, v: bool) -> Self {
+        SimpConfig(unsafe { self.0.with_scalar::<u8>(39, v as u8, 3, 29) })
+    }
+    pub fn zeta_delta(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(40) } != 0)
+    }
+    /// `{ self with zetaDelta := v }`
+    pub fn with_zeta_delta(self, v: bool) -> Self {
+        SimpConfig(unsafe { self.0.with_scalar::<u8>(40, v as u8, 3, 29) })
+    }
+    pub fn index(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(41) } != 0)
+    }
+    /// `{ self with index := v }`
+    pub fn with_index(self, v: bool) -> Self {
+        SimpConfig(unsafe { self.0.with_scalar::<u8>(41, v as u8, 3, 29) })
+    }
+    pub fn implicit_def_eq_proofs(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(42) } != 0)
+    }
+    /// `{ self with implicitDefEqProofs := v }`
+    pub fn with_implicit_def_eq_proofs(self, v: bool) -> Self {
+        SimpConfig(unsafe { self.0.with_scalar::<u8>(42, v as u8, 3, 29) })
+    }
+    pub fn zeta_unused(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(43) } != 0)
+    }
+    /// `{ self with zetaUnused := v }`
+    pub fn with_zeta_unused(self, v: bool) -> Self {
+        SimpConfig(unsafe { self.0.with_scalar::<u8>(43, v as u8, 3, 29) })
+    }
+    pub fn catch_runtime(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(44) } != 0)
+    }
+    /// `{ self with catchRuntime := v }`
+    pub fn with_catch_runtime(self, v: bool) -> Self {
+        SimpConfig(unsafe { self.0.with_scalar::<u8>(44, v as u8, 3, 29) })
+    }
+    pub fn zeta_have(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(45) } != 0)
+    }
+    /// `{ self with zetaHave := v }`
+    pub fn with_zeta_have(self, v: bool) -> Self {
+        SimpConfig(unsafe { self.0.with_scalar::<u8>(45, v as u8, 3, 29) })
+    }
+    pub fn let_to_have(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(46) } != 0)
+    }
+    /// `{ self with letToHave := v }`
+    pub fn with_let_to_have(self, v: bool) -> Self {
+        SimpConfig(unsafe { self.0.with_scalar::<u8>(46, v as u8, 3, 29) })
+    }
+    pub fn congr_consts(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(47) } != 0)
+    }
+    /// `{ self with congrConsts := v }`
+    pub fn with_congr_consts(self, v: bool) -> Self {
+        SimpConfig(unsafe { self.0.with_scalar::<u8>(47, v as u8, 3, 29) })
+    }
+    pub fn bit_vec_of_nat(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(48) } != 0)
+    }
+    /// `{ self with bitVecOfNat := v }`
+    pub fn with_bit_vec_of_nat(self, v: bool) -> Self {
+        SimpConfig(unsafe { self.0.with_scalar::<u8>(48, v as u8, 3, 29) })
+    }
+    pub fn warn_exponents(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(49) } != 0)
+    }
+    /// `{ self with warnExponents := v }`
+    pub fn with_warn_exponents(self, v: bool) -> Self {
+        SimpConfig(unsafe { self.0.with_scalar::<u8>(49, v as u8, 3, 29) })
+    }
+    pub fn suggestions(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(50) } != 0)
+    }
+    /// `{ self with suggestions := v }`
+    pub fn with_suggestions(self, v: bool) -> Self {
+        SimpConfig(unsafe { self.0.with_scalar::<u8>(50, v as u8, 3, 29) })
+    }
+    pub fn max_suggestions(&self) -> &crate::Option<crate::Nat> {
+        unsafe { self.0.field::<crate::Option<crate::Nat>>(2) }
+    }
+    /// `{ self with maxSuggestions := v }`
+    pub fn with_max_suggestions(self, v: crate::Option<crate::Nat>) -> Self {
+        SimpConfig(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 3, 29) })
+    }
+    pub fn locals(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(51) } != 0)
+    }
+    /// `{ self with locals := v }`
+    pub fn with_locals(self, v: bool) -> Self {
+        SimpConfig(unsafe { self.0.with_scalar::<u8>(51, v as u8, 3, 29) })
+    }
+    pub fn instances(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(52) } != 0)
+    }
+    /// `{ self with instances := v }`
+    pub fn with_instances(self, v: bool) -> Self {
+        SimpConfig(unsafe { self.0.with_scalar::<u8>(52, v as u8, 3, 29) })
+    }
+}
 
 /// `Lean.Meta.Simp.ConfigCtx`, represented by its field `toConfig`.
 #[repr(transparent)]
-pub struct ConfigCtx(pub crate::init::meta_types::Config);
+pub struct ConfigCtx(pub crate::init::meta_types::SimpConfig);
 
 impl Clone for ConfigCtx {
     fn clone(&self) -> Self {
@@ -478,7 +784,7 @@ impl Clone for ConfigCtx {
 
 unsafe impl crate::Handle for ConfigCtx {
     unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
-        ConfigCtx(unsafe { <crate::init::meta_types::Config as crate::Handle>::from_raw(p) })
+        ConfigCtx(unsafe { <crate::init::meta_types::SimpConfig as crate::Handle>::from_raw(p) })
     }
     fn into_raw(self) -> *mut crate::lean_object {
         crate::Handle::into_raw(self.0)
@@ -490,17 +796,17 @@ unsafe impl crate::Handle for ConfigCtx {
 
 impl ConfigCtx {
     /// `Lean.Meta.Simp.ConfigCtx.mk`
-    pub fn mk(to_config: crate::init::meta_types::Config) -> Self {
+    pub fn mk(to_config: crate::init::meta_types::SimpConfig) -> Self {
         ConfigCtx(to_config)
     }
-    pub fn to_config(&self) -> &crate::init::meta_types::Config {
+    pub fn to_config(&self) -> &crate::init::meta_types::SimpConfig {
         &self.0
     }
 }
 
 /// `Lean.Meta.Simp.NormCastConfig`, represented by its field `toConfig`.
 #[repr(transparent)]
-pub struct NormCastConfig(pub crate::init::meta_types::Config);
+pub struct NormCastConfig(pub crate::init::meta_types::SimpConfig);
 
 impl Clone for NormCastConfig {
     fn clone(&self) -> Self {
@@ -510,7 +816,9 @@ impl Clone for NormCastConfig {
 
 unsafe impl crate::Handle for NormCastConfig {
     unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
-        NormCastConfig(unsafe { <crate::init::meta_types::Config as crate::Handle>::from_raw(p) })
+        NormCastConfig(unsafe {
+            <crate::init::meta_types::SimpConfig as crate::Handle>::from_raw(p)
+        })
     }
     fn into_raw(self) -> *mut crate::lean_object {
         crate::Handle::into_raw(self.0)
@@ -522,10 +830,10 @@ unsafe impl crate::Handle for NormCastConfig {
 
 impl NormCastConfig {
     /// `Lean.Meta.Simp.NormCastConfig.mk`
-    pub fn mk(to_config: crate::init::meta_types::Config) -> Self {
+    pub fn mk(to_config: crate::init::meta_types::SimpConfig) -> Self {
         NormCastConfig(to_config)
     }
-    pub fn to_config(&self) -> &crate::init::meta_types::Config {
+    pub fn to_config(&self) -> &crate::init::meta_types::SimpConfig {
         &self.0
     }
 }

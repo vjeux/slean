@@ -9,7 +9,7 @@ crate::handle! {
 impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle> ScopedEnvExtension<T0, T1, T2> {
     /// `Lean.ScopedEnvExtension.mk`
     pub fn mk(
-        descr: crate::lean::scoped_env_extension::Descr<T0, T1, T2>,
+        descr: crate::lean::scoped_env_extension::ScopedEnvExtensionDescr<T0, T1, T2>,
         ext: crate::lean::environment::PersistentEnvExtension<
             crate::lean::scoped_env_extension::Entry<T0>,
             crate::lean::scoped_env_extension::Entry<T1>,
@@ -24,14 +24,17 @@ impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle> ScopedEnvExtension
         );
         ScopedEnvExtension(o, core::marker::PhantomData)
     }
-    pub fn descr(&self) -> &crate::lean::scoped_env_extension::Descr<T0, T1, T2> {
+    pub fn descr(&self) -> &crate::lean::scoped_env_extension::ScopedEnvExtensionDescr<T0, T1, T2> {
         unsafe {
             self.0
-                .field::<crate::lean::scoped_env_extension::Descr<T0, T1, T2>>(0)
+                .field::<crate::lean::scoped_env_extension::ScopedEnvExtensionDescr<T0, T1, T2>>(0)
         }
     }
     /// `{ self with descr := v }`
-    pub fn with_descr(self, v: crate::lean::scoped_env_extension::Descr<T0, T1, T2>) -> Self {
+    pub fn with_descr(
+        self,
+        v: crate::lean::scoped_env_extension::ScopedEnvExtensionDescr<T0, T1, T2>,
+    ) -> Self {
         ScopedEnvExtension(
             unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) },
             core::marker::PhantomData,
@@ -71,10 +74,10 @@ impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle> ScopedEnvExtension
 
 crate::handle! {
     /// `Lean.ScopedEnvExtension.Descr`
-    pub struct Descr<T0, T1, T2>;
+    pub struct ScopedEnvExtensionDescr<T0, T1, T2>;
 }
 
-impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle> Descr<T0, T1, T2> {
+impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle> ScopedEnvExtensionDescr<T0, T1, T2> {
     /// `Lean.ScopedEnvExtension.Descr.mk`
     pub fn mk(
         name: crate::init::prelude::Name,
@@ -105,14 +108,14 @@ impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle> Descr<T0, T1, T2> 
         );
         unsafe { o.set_scalar::<u8>(64, track_gen as u8) };
         unsafe { o.set_scalar::<u8>(65, log_writes as u8) };
-        Descr(o, core::marker::PhantomData)
+        ScopedEnvExtensionDescr(o, core::marker::PhantomData)
     }
     pub fn name(&self) -> &crate::init::prelude::Name {
         unsafe { self.0.field::<crate::init::prelude::Name>(0) }
     }
     /// `{ self with name := v }`
     pub fn with_name(self, v: crate::init::prelude::Name) -> Self {
-        Descr(
+        ScopedEnvExtensionDescr(
             unsafe { self.0.with_field(0, crate::obj::into_obj(v), 8, 2) },
             core::marker::PhantomData,
         )
@@ -122,7 +125,7 @@ impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle> Descr<T0, T1, T2> 
     }
     /// `{ self with mkInitial := v }`
     pub fn with_mk_initial(self, v: crate::Obj) -> Self {
-        Descr(
+        ScopedEnvExtensionDescr(
             unsafe { self.0.with_field(1, crate::obj::into_obj(v), 8, 2) },
             core::marker::PhantomData,
         )
@@ -132,7 +135,7 @@ impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle> Descr<T0, T1, T2> 
     }
     /// `{ self with ofOLeanEntry := v }`
     pub fn with_of_o_lean_entry(self, v: crate::Closure) -> Self {
-        Descr(
+        ScopedEnvExtensionDescr(
             unsafe { self.0.with_field(2, crate::obj::into_obj(v), 8, 2) },
             core::marker::PhantomData,
         )
@@ -142,7 +145,7 @@ impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle> Descr<T0, T1, T2> 
     }
     /// `{ self with toOLeanEntry := v }`
     pub fn with_to_o_lean_entry(self, v: crate::Closure) -> Self {
-        Descr(
+        ScopedEnvExtensionDescr(
             unsafe { self.0.with_field(3, crate::obj::into_obj(v), 8, 2) },
             core::marker::PhantomData,
         )
@@ -152,7 +155,7 @@ impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle> Descr<T0, T1, T2> 
     }
     /// `{ self with addEntry := v }`
     pub fn with_add_entry(self, v: crate::Closure) -> Self {
-        Descr(
+        ScopedEnvExtensionDescr(
             unsafe { self.0.with_field(4, crate::obj::into_obj(v), 8, 2) },
             core::marker::PhantomData,
         )
@@ -162,7 +165,7 @@ impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle> Descr<T0, T1, T2> 
     }
     /// `{ self with finalizeImport := v }`
     pub fn with_finalize_import(self, v: crate::Closure) -> Self {
-        Descr(
+        ScopedEnvExtensionDescr(
             unsafe { self.0.with_field(5, crate::obj::into_obj(v), 8, 2) },
             core::marker::PhantomData,
         )
@@ -172,7 +175,7 @@ impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle> Descr<T0, T1, T2> 
     }
     /// `{ self with exportEntry? := v }`
     pub fn with_export_entry_q(self, v: crate::Closure) -> Self {
-        Descr(
+        ScopedEnvExtensionDescr(
             unsafe { self.0.with_field(6, crate::obj::into_obj(v), 8, 2) },
             core::marker::PhantomData,
         )
@@ -182,7 +185,7 @@ impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle> Descr<T0, T1, T2> 
     }
     /// `{ self with trackGen := v }`
     pub fn with_track_gen(self, v: bool) -> Self {
-        Descr(
+        ScopedEnvExtensionDescr(
             unsafe { self.0.with_scalar::<u8>(64, v as u8, 8, 2) },
             core::marker::PhantomData,
         )
@@ -192,7 +195,7 @@ impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle> Descr<T0, T1, T2> 
     }
     /// `{ self with logWrites := v }`
     pub fn with_log_writes(self, v: bool) -> Self {
-        Descr(
+        ScopedEnvExtensionDescr(
             unsafe { self.0.with_scalar::<u8>(65, v as u8, 8, 2) },
             core::marker::PhantomData,
         )
@@ -202,7 +205,7 @@ impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle> Descr<T0, T1, T2> 
     }
     /// `{ self with entryDecl? := v }`
     pub fn with_entry_decl_q(self, v: crate::Option<crate::Closure>) -> Self {
-        Descr(
+        ScopedEnvExtensionDescr(
             unsafe { self.0.with_field(7, crate::obj::into_obj(v), 8, 2) },
             core::marker::PhantomData,
         )
@@ -455,4 +458,118 @@ impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle> StateStack<T0, T1,
     }
 }
 
-// `Lean.SimpleScopedEnvExtension.Descr`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Lean.SimpleScopedEnvExtension.Descr`
+    pub struct SimpleScopedEnvExtensionDescr<T0, T1>;
+}
+
+impl<T0: crate::Handle, T1: crate::Handle> SimpleScopedEnvExtensionDescr<T0, T1> {
+    /// `Lean.SimpleScopedEnvExtension.Descr.mk`
+    pub fn mk(
+        name: crate::init::prelude::Name,
+        add_entry: crate::Closure,
+        initial: T1,
+        finalize_import: crate::Closure,
+        export_entry_q: crate::Closure,
+        track_gen: bool,
+        log_writes: bool,
+        entry_decl_q: crate::Option<crate::Closure>,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[
+                crate::obj::into_obj(name),
+                crate::obj::into_obj(add_entry),
+                crate::obj::into_obj(initial),
+                crate::obj::into_obj(finalize_import),
+                crate::obj::into_obj(export_entry_q),
+                crate::obj::into_obj(entry_decl_q),
+            ],
+            2,
+        );
+        unsafe { o.set_scalar::<u8>(48, track_gen as u8) };
+        unsafe { o.set_scalar::<u8>(49, log_writes as u8) };
+        SimpleScopedEnvExtensionDescr(o, core::marker::PhantomData)
+    }
+    pub fn name(&self) -> &crate::init::prelude::Name {
+        unsafe { self.0.field::<crate::init::prelude::Name>(0) }
+    }
+    /// `{ self with name := v }`
+    pub fn with_name(self, v: crate::init::prelude::Name) -> Self {
+        SimpleScopedEnvExtensionDescr(
+            unsafe { self.0.with_field(0, crate::obj::into_obj(v), 6, 2) },
+            core::marker::PhantomData,
+        )
+    }
+    pub fn add_entry(&self) -> &crate::Closure {
+        unsafe { self.0.field::<crate::Closure>(1) }
+    }
+    /// `{ self with addEntry := v }`
+    pub fn with_add_entry(self, v: crate::Closure) -> Self {
+        SimpleScopedEnvExtensionDescr(
+            unsafe { self.0.with_field(1, crate::obj::into_obj(v), 6, 2) },
+            core::marker::PhantomData,
+        )
+    }
+    pub fn initial(&self) -> &T1 {
+        unsafe { self.0.field::<T1>(2) }
+    }
+    /// `{ self with initial := v }`
+    pub fn with_initial(self, v: T1) -> Self {
+        SimpleScopedEnvExtensionDescr(
+            unsafe { self.0.with_field(2, crate::obj::into_obj(v), 6, 2) },
+            core::marker::PhantomData,
+        )
+    }
+    pub fn finalize_import(&self) -> &crate::Closure {
+        unsafe { self.0.field::<crate::Closure>(3) }
+    }
+    /// `{ self with finalizeImport := v }`
+    pub fn with_finalize_import(self, v: crate::Closure) -> Self {
+        SimpleScopedEnvExtensionDescr(
+            unsafe { self.0.with_field(3, crate::obj::into_obj(v), 6, 2) },
+            core::marker::PhantomData,
+        )
+    }
+    pub fn export_entry_q(&self) -> &crate::Closure {
+        unsafe { self.0.field::<crate::Closure>(4) }
+    }
+    /// `{ self with exportEntry? := v }`
+    pub fn with_export_entry_q(self, v: crate::Closure) -> Self {
+        SimpleScopedEnvExtensionDescr(
+            unsafe { self.0.with_field(4, crate::obj::into_obj(v), 6, 2) },
+            core::marker::PhantomData,
+        )
+    }
+    pub fn track_gen(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(48) } != 0)
+    }
+    /// `{ self with trackGen := v }`
+    pub fn with_track_gen(self, v: bool) -> Self {
+        SimpleScopedEnvExtensionDescr(
+            unsafe { self.0.with_scalar::<u8>(48, v as u8, 6, 2) },
+            core::marker::PhantomData,
+        )
+    }
+    pub fn log_writes(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(49) } != 0)
+    }
+    /// `{ self with logWrites := v }`
+    pub fn with_log_writes(self, v: bool) -> Self {
+        SimpleScopedEnvExtensionDescr(
+            unsafe { self.0.with_scalar::<u8>(49, v as u8, 6, 2) },
+            core::marker::PhantomData,
+        )
+    }
+    pub fn entry_decl_q(&self) -> &crate::Option<crate::Closure> {
+        unsafe { self.0.field::<crate::Option<crate::Closure>>(5) }
+    }
+    /// `{ self with entryDecl? := v }`
+    pub fn with_entry_decl_q(self, v: crate::Option<crate::Closure>) -> Self {
+        SimpleScopedEnvExtensionDescr(
+            unsafe { self.0.with_field(5, crate::obj::into_obj(v), 6, 2) },
+            core::marker::PhantomData,
+        )
+    }
+}

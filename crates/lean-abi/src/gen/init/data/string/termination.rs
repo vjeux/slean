@@ -3,17 +3,19 @@
 
 /// `String.Pos.Down`, represented by its field `inner`.
 #[repr(transparent)]
-pub struct Down(pub crate::init::data::string::defs::Pos);
+pub struct StringPosDown(pub crate::init::data::string::defs::StringPos);
 
-impl Clone for Down {
+impl Clone for StringPosDown {
     fn clone(&self) -> Self {
-        Down(self.0.clone())
+        StringPosDown(self.0.clone())
     }
 }
 
-unsafe impl crate::Handle for Down {
+unsafe impl crate::Handle for StringPosDown {
     unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
-        Down(unsafe { <crate::init::data::string::defs::Pos as crate::Handle>::from_raw(p) })
+        StringPosDown(unsafe {
+            <crate::init::data::string::defs::StringPos as crate::Handle>::from_raw(p)
+        })
     }
     fn into_raw(self) -> *mut crate::lean_object {
         crate::Handle::into_raw(self.0)
@@ -23,14 +25,46 @@ unsafe impl crate::Handle for Down {
     }
 }
 
-impl Down {
+impl StringPosDown {
     /// `String.Pos.Down.mk`
-    pub fn mk(inner: crate::init::data::string::defs::Pos) -> Self {
-        Down(inner)
+    pub fn mk(inner: crate::init::data::string::defs::StringPos) -> Self {
+        StringPosDown(inner)
     }
-    pub fn inner(&self) -> &crate::init::data::string::defs::Pos {
+    pub fn inner(&self) -> &crate::init::data::string::defs::StringPos {
         &self.0
     }
 }
 
-// `String.Slice.Pos.Down`: its name collides with another type of this module; no view yet.
+/// `String.Slice.Pos.Down`, represented by its field `inner`.
+#[repr(transparent)]
+pub struct SlicePosDown(pub crate::init::data::string::defs::SlicePos);
+
+impl Clone for SlicePosDown {
+    fn clone(&self) -> Self {
+        SlicePosDown(self.0.clone())
+    }
+}
+
+unsafe impl crate::Handle for SlicePosDown {
+    unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
+        SlicePosDown(unsafe {
+            <crate::init::data::string::defs::SlicePos as crate::Handle>::from_raw(p)
+        })
+    }
+    fn into_raw(self) -> *mut crate::lean_object {
+        crate::Handle::into_raw(self.0)
+    }
+    fn as_raw(&self) -> *mut crate::lean_object {
+        crate::Handle::as_raw(&self.0)
+    }
+}
+
+impl SlicePosDown {
+    /// `String.Slice.Pos.Down.mk`
+    pub fn mk(inner: crate::init::data::string::defs::SlicePos) -> Self {
+        SlicePosDown(inner)
+    }
+    pub fn inner(&self) -> &crate::init::data::string::defs::SlicePos {
+        &self.0
+    }
+}

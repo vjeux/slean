@@ -12,7 +12,7 @@ impl CacheableParserContext {
         prec: crate::Nat,
         quot_depth: crate::Nat,
         suppress_inside_quot: bool,
-        saved_pos_q: crate::Option<crate::init::prelude::Raw>,
+        saved_pos_q: crate::Option<crate::init::prelude::PosRaw>,
         forbidden_tks: crate::Array<crate::Str>,
     ) -> Self {
         #[allow(unused_mut)]
@@ -50,11 +50,14 @@ impl CacheableParserContext {
     pub fn with_suppress_inside_quot(self, v: bool) -> Self {
         CacheableParserContext(unsafe { self.0.with_scalar::<u8>(32, v as u8, 4, 1) })
     }
-    pub fn saved_pos_q(&self) -> &crate::Option<crate::init::prelude::Raw> {
-        unsafe { self.0.field::<crate::Option<crate::init::prelude::Raw>>(2) }
+    pub fn saved_pos_q(&self) -> &crate::Option<crate::init::prelude::PosRaw> {
+        unsafe {
+            self.0
+                .field::<crate::Option<crate::init::prelude::PosRaw>>(2)
+        }
     }
     /// `{ self with savedPos? := v }`
-    pub fn with_saved_pos_q(self, v: crate::Option<crate::init::prelude::Raw>) -> Self {
+    pub fn with_saved_pos_q(self, v: crate::Option<crate::init::prelude::PosRaw>) -> Self {
         CacheableParserContext(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 4, 1) })
     }
     pub fn forbidden_tks(&self) -> &crate::Array<crate::Str> {
@@ -177,7 +180,7 @@ impl InputContext {
         input_string: crate::Str,
         file_name: crate::Str,
         file_map: crate::lean::data::position::FileMap,
-        end_pos: crate::init::prelude::Raw,
+        end_pos: crate::init::prelude::PosRaw,
     ) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
@@ -213,11 +216,11 @@ impl InputContext {
     pub fn with_file_map(self, v: crate::lean::data::position::FileMap) -> Self {
         InputContext(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 4, 0) })
     }
-    pub fn end_pos(&self) -> &crate::init::prelude::Raw {
-        unsafe { self.0.field::<crate::init::prelude::Raw>(3) }
+    pub fn end_pos(&self) -> &crate::init::prelude::PosRaw {
+        unsafe { self.0.field::<crate::init::prelude::PosRaw>(3) }
     }
     /// `{ self with endPos := v }`
-    pub fn with_end_pos(self, v: crate::init::prelude::Raw) -> Self {
+    pub fn with_end_pos(self, v: crate::init::prelude::PosRaw) -> Self {
         InputContext(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 4, 0) })
     }
 }
@@ -325,7 +328,7 @@ impl ParserCacheEntry {
     pub fn mk(
         stx: crate::init::prelude::Syntax,
         lhs_prec: crate::Nat,
-        new_pos: crate::init::prelude::Raw,
+        new_pos: crate::init::prelude::PosRaw,
         error_msg: crate::Option<crate::lean::parser::types::Error>,
     ) -> Self {
         #[allow(unused_mut)]
@@ -355,11 +358,11 @@ impl ParserCacheEntry {
     pub fn with_lhs_prec(self, v: crate::Nat) -> Self {
         ParserCacheEntry(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 4, 0) })
     }
-    pub fn new_pos(&self) -> &crate::init::prelude::Raw {
-        unsafe { self.0.field::<crate::init::prelude::Raw>(2) }
+    pub fn new_pos(&self) -> &crate::init::prelude::PosRaw {
+        unsafe { self.0.field::<crate::init::prelude::PosRaw>(2) }
     }
     /// `{ self with newPos := v }`
-    pub fn with_new_pos(self, v: crate::init::prelude::Raw) -> Self {
+    pub fn with_new_pos(self, v: crate::init::prelude::PosRaw) -> Self {
         ParserCacheEntry(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 4, 0) })
     }
     pub fn error_msg(&self) -> &crate::Option<crate::lean::parser::types::Error> {
@@ -384,7 +387,7 @@ impl ParserCacheKey {
     pub fn mk(
         to_cacheable_parser_context: crate::lean::parser::types::CacheableParserContext,
         parser_name: crate::init::prelude::Name,
-        pos: crate::init::prelude::Raw,
+        pos: crate::init::prelude::PosRaw,
     ) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
@@ -420,11 +423,11 @@ impl ParserCacheKey {
     pub fn with_parser_name(self, v: crate::init::prelude::Name) -> Self {
         ParserCacheKey(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 3, 0) })
     }
-    pub fn pos(&self) -> &crate::init::prelude::Raw {
-        unsafe { self.0.field::<crate::init::prelude::Raw>(2) }
+    pub fn pos(&self) -> &crate::init::prelude::PosRaw {
+        unsafe { self.0.field::<crate::init::prelude::PosRaw>(2) }
     }
     /// `{ self with pos := v }`
-    pub fn with_pos(self, v: crate::init::prelude::Raw) -> Self {
+    pub fn with_pos(self, v: crate::init::prelude::PosRaw) -> Self {
         ParserCacheKey(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 3, 0) })
     }
 }
@@ -588,7 +591,7 @@ crate::handle! {
 impl ParserModuleContext {
     /// `Lean.Parser.ParserModuleContext.mk`
     pub fn mk(
-        env: crate::lean::environment::Environment,
+        env: crate::lean::environment::LeanEnvironment,
         options: crate::lean::data::options::Options,
         curr_namespace: crate::init::prelude::Name,
         open_decls: crate::List<crate::lean::data::open_decl::OpenDecl>,
@@ -606,11 +609,11 @@ impl ParserModuleContext {
         );
         ParserModuleContext(o)
     }
-    pub fn env(&self) -> &crate::lean::environment::Environment {
-        unsafe { self.0.field::<crate::lean::environment::Environment>(0) }
+    pub fn env(&self) -> &crate::lean::environment::LeanEnvironment {
+        unsafe { self.0.field::<crate::lean::environment::LeanEnvironment>(0) }
     }
     /// `{ self with env := v }`
-    pub fn with_env(self, v: crate::lean::environment::Environment) -> Self {
+    pub fn with_env(self, v: crate::lean::environment::LeanEnvironment) -> Self {
         ParserModuleContext(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 4, 0) })
     }
     pub fn options(&self) -> &crate::lean::data::options::Options {
@@ -649,12 +652,12 @@ impl ParserState {
     pub fn mk(
         stx_stack: crate::lean::parser::types::SyntaxStack,
         lhs_prec: crate::Nat,
-        pos: crate::init::prelude::Raw,
+        pos: crate::init::prelude::PosRaw,
         cache: crate::lean::parser::types::ParserCache,
         error_msg: crate::Option<crate::lean::parser::types::Error>,
         recovered_errors: crate::Array<
             crate::Prod<
-                crate::init::prelude::Raw,
+                crate::init::prelude::PosRaw,
                 crate::Prod<
                     crate::lean::parser::types::SyntaxStack,
                     crate::lean::parser::types::Error,
@@ -691,11 +694,11 @@ impl ParserState {
     pub fn with_lhs_prec(self, v: crate::Nat) -> Self {
         ParserState(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 6, 0) })
     }
-    pub fn pos(&self) -> &crate::init::prelude::Raw {
-        unsafe { self.0.field::<crate::init::prelude::Raw>(2) }
+    pub fn pos(&self) -> &crate::init::prelude::PosRaw {
+        unsafe { self.0.field::<crate::init::prelude::PosRaw>(2) }
     }
     /// `{ self with pos := v }`
-    pub fn with_pos(self, v: crate::init::prelude::Raw) -> Self {
+    pub fn with_pos(self, v: crate::init::prelude::PosRaw) -> Self {
         ParserState(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 6, 0) })
     }
     pub fn cache(&self) -> &crate::lean::parser::types::ParserCache {
@@ -719,14 +722,14 @@ impl ParserState {
         &self,
     ) -> &crate::Array<
         crate::Prod<
-            crate::init::prelude::Raw,
+            crate::init::prelude::PosRaw,
             crate::Prod<crate::lean::parser::types::SyntaxStack, crate::lean::parser::types::Error>,
         >,
     > {
         unsafe {
             self.0.field::<crate::Array<
                 crate::Prod<
-                    crate::init::prelude::Raw,
+                    crate::init::prelude::PosRaw,
                     crate::Prod<
                         crate::lean::parser::types::SyntaxStack,
                         crate::lean::parser::types::Error,
@@ -740,7 +743,7 @@ impl ParserState {
         self,
         v: crate::Array<
             crate::Prod<
-                crate::init::prelude::Raw,
+                crate::init::prelude::PosRaw,
                 crate::Prod<
                     crate::lean::parser::types::SyntaxStack,
                     crate::lean::parser::types::Error,
@@ -795,8 +798,8 @@ crate::handle! {
 impl TokenCacheEntry {
     /// `Lean.Parser.TokenCacheEntry.mk`
     pub fn mk(
-        start_pos: crate::init::prelude::Raw,
-        stop_pos: crate::init::prelude::Raw,
+        start_pos: crate::init::prelude::PosRaw,
+        stop_pos: crate::init::prelude::PosRaw,
         token: crate::init::prelude::Syntax,
     ) -> Self {
         #[allow(unused_mut)]
@@ -811,18 +814,18 @@ impl TokenCacheEntry {
         );
         TokenCacheEntry(o)
     }
-    pub fn start_pos(&self) -> &crate::init::prelude::Raw {
-        unsafe { self.0.field::<crate::init::prelude::Raw>(0) }
+    pub fn start_pos(&self) -> &crate::init::prelude::PosRaw {
+        unsafe { self.0.field::<crate::init::prelude::PosRaw>(0) }
     }
     /// `{ self with startPos := v }`
-    pub fn with_start_pos(self, v: crate::init::prelude::Raw) -> Self {
+    pub fn with_start_pos(self, v: crate::init::prelude::PosRaw) -> Self {
         TokenCacheEntry(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 3, 0) })
     }
-    pub fn stop_pos(&self) -> &crate::init::prelude::Raw {
-        unsafe { self.0.field::<crate::init::prelude::Raw>(1) }
+    pub fn stop_pos(&self) -> &crate::init::prelude::PosRaw {
+        unsafe { self.0.field::<crate::init::prelude::PosRaw>(1) }
     }
     /// `{ self with stopPos := v }`
-    pub fn with_stop_pos(self, v: crate::init::prelude::Raw) -> Self {
+    pub fn with_stop_pos(self, v: crate::init::prelude::PosRaw) -> Self {
         TokenCacheEntry(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 3, 0) })
     }
     pub fn token(&self) -> &crate::init::prelude::Syntax {

@@ -9,7 +9,7 @@ crate::handle! {
 impl Context {
     /// `Lean.IR.EmitLLVM.Context.mk`
     pub fn mk(
-        env: crate::lean::environment::Environment,
+        env: crate::lean::environment::LeanEnvironment,
         mod_name: crate::init::prelude::Name,
         jp_map: crate::lean_std::data::hash_map::basic::HashMap<
             crate::lean::compiler::ir::basic::JoinPointId,
@@ -34,11 +34,11 @@ impl Context {
         unsafe { o.set_scalar::<usize>(40, llvmmodule as usize) };
         Context(o)
     }
-    pub fn env(&self) -> &crate::lean::environment::Environment {
-        unsafe { self.0.field::<crate::lean::environment::Environment>(0) }
+    pub fn env(&self) -> &crate::lean::environment::LeanEnvironment {
+        unsafe { self.0.field::<crate::lean::environment::LeanEnvironment>(0) }
     }
     /// `{ self with env := v }`
-    pub fn with_env(self, v: crate::lean::environment::Environment) -> Self {
+    pub fn with_env(self, v: crate::lean::environment::LeanEnvironment) -> Self {
         Context(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 5, 8) })
     }
     pub fn mod_name(&self) -> &crate::init::prelude::Name {

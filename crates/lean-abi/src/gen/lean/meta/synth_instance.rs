@@ -121,10 +121,10 @@ impl ConsumerNode {
 
 crate::handle! {
     /// `Lean.Meta.SynthInstance.Context`
-    pub struct Context;
+    pub struct SynthInstanceContext;
 }
 
-impl Context {
+impl SynthInstanceContext {
     /// `Lean.Meta.SynthInstance.Context.mk`
     pub fn mk(max_result_size: crate::Nat, max_heartbeats: crate::Nat) -> Self {
         #[allow(unused_mut)]
@@ -136,21 +136,21 @@ impl Context {
             ],
             0,
         );
-        Context(o)
+        SynthInstanceContext(o)
     }
     pub fn max_result_size(&self) -> &crate::Nat {
         unsafe { self.0.field::<crate::Nat>(0) }
     }
     /// `{ self with maxResultSize := v }`
     pub fn with_max_result_size(self, v: crate::Nat) -> Self {
-        Context(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
+        SynthInstanceContext(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
     }
     pub fn max_heartbeats(&self) -> &crate::Nat {
         unsafe { self.0.field::<crate::Nat>(1) }
     }
     /// `{ self with maxHeartbeats := v }`
     pub fn with_max_heartbeats(self, v: crate::Nat) -> Self {
-        Context(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
+        SynthInstanceContext(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
     }
 }
 
@@ -271,10 +271,10 @@ impl Instance {
 
 crate::handle! {
     /// `Lean.Meta.SynthInstance.MkTableKey.State`
-    pub struct State;
+    pub struct MkTableKeyState;
 }
 
-impl State {
+impl MkTableKeyState {
     /// `Lean.Meta.SynthInstance.MkTableKey.State.mk`
     pub fn mk(
         next_idx: crate::Nat,
@@ -299,14 +299,14 @@ impl State {
             ],
             0,
         );
-        State(o)
+        MkTableKeyState(o)
     }
     pub fn next_idx(&self) -> &crate::Nat {
         unsafe { self.0.field::<crate::Nat>(0) }
     }
     /// `{ self with nextIdx := v }`
     pub fn with_next_idx(self, v: crate::Nat) -> Self {
-        State(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 4, 0) })
+        MkTableKeyState(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 4, 0) })
     }
     pub fn lmap(
         &self,
@@ -330,7 +330,7 @@ impl State {
             crate::lean::level::Level,
         >,
     ) -> Self {
-        State(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 4, 0) })
+        MkTableKeyState(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 4, 0) })
     }
     pub fn emap(
         &self,
@@ -354,7 +354,7 @@ impl State {
             crate::lean::expr::Expr,
         >,
     ) -> Self {
-        State(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 4, 0) })
+        MkTableKeyState(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 4, 0) })
     }
     pub fn mctx(&self) -> &crate::lean::metavar_context::MetavarContext {
         unsafe {
@@ -364,11 +364,126 @@ impl State {
     }
     /// `{ self with mctx := v }`
     pub fn with_mctx(self, v: crate::lean::metavar_context::MetavarContext) -> Self {
-        State(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 4, 0) })
+        MkTableKeyState(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 4, 0) })
     }
 }
 
-// `Lean.Meta.SynthInstance.State`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Lean.Meta.SynthInstance.State`
+    pub struct SynthInstanceState;
+}
+
+impl SynthInstanceState {
+    /// `Lean.Meta.SynthInstance.State.mk`
+    pub fn mk(
+        result_q: crate::Option<crate::lean::meta::basic::AbstractMVarsResult>,
+        generator_stack: crate::Array<crate::lean::meta::synth_instance::GeneratorNode>,
+        resume_stack: crate::Array<
+            crate::Prod<
+                crate::lean::meta::synth_instance::ConsumerNode,
+                crate::lean::meta::synth_instance::Answer,
+            >,
+        >,
+        table_entries: crate::lean_std::data::hash_map::basic::HashMap<
+            crate::lean::expr::Expr,
+            crate::lean::meta::synth_instance::TableEntry,
+        >,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[
+                crate::obj::into_obj(result_q),
+                crate::obj::into_obj(generator_stack),
+                crate::obj::into_obj(resume_stack),
+                crate::obj::into_obj(table_entries),
+            ],
+            0,
+        );
+        SynthInstanceState(o)
+    }
+    pub fn result_q(&self) -> &crate::Option<crate::lean::meta::basic::AbstractMVarsResult> {
+        unsafe {
+            self.0
+                .field::<crate::Option<crate::lean::meta::basic::AbstractMVarsResult>>(0)
+        }
+    }
+    /// `{ self with result? := v }`
+    pub fn with_result_q(
+        self,
+        v: crate::Option<crate::lean::meta::basic::AbstractMVarsResult>,
+    ) -> Self {
+        SynthInstanceState(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 4, 0) })
+    }
+    pub fn generator_stack(
+        &self,
+    ) -> &crate::Array<crate::lean::meta::synth_instance::GeneratorNode> {
+        unsafe {
+            self.0
+                .field::<crate::Array<crate::lean::meta::synth_instance::GeneratorNode>>(1)
+        }
+    }
+    /// `{ self with generatorStack := v }`
+    pub fn with_generator_stack(
+        self,
+        v: crate::Array<crate::lean::meta::synth_instance::GeneratorNode>,
+    ) -> Self {
+        SynthInstanceState(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 4, 0) })
+    }
+    pub fn resume_stack(
+        &self,
+    ) -> &crate::Array<
+        crate::Prod<
+            crate::lean::meta::synth_instance::ConsumerNode,
+            crate::lean::meta::synth_instance::Answer,
+        >,
+    > {
+        unsafe {
+            self.0.field::<crate::Array<
+                crate::Prod<
+                    crate::lean::meta::synth_instance::ConsumerNode,
+                    crate::lean::meta::synth_instance::Answer,
+                >,
+            >>(2)
+        }
+    }
+    /// `{ self with resumeStack := v }`
+    pub fn with_resume_stack(
+        self,
+        v: crate::Array<
+            crate::Prod<
+                crate::lean::meta::synth_instance::ConsumerNode,
+                crate::lean::meta::synth_instance::Answer,
+            >,
+        >,
+    ) -> Self {
+        SynthInstanceState(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 4, 0) })
+    }
+    pub fn table_entries(
+        &self,
+    ) -> &crate::lean_std::data::hash_map::basic::HashMap<
+        crate::lean::expr::Expr,
+        crate::lean::meta::synth_instance::TableEntry,
+    > {
+        unsafe {
+            self.0
+                .field::<crate::lean_std::data::hash_map::basic::HashMap<
+                    crate::lean::expr::Expr,
+                    crate::lean::meta::synth_instance::TableEntry,
+                >>(3)
+        }
+    }
+    /// `{ self with tableEntries := v }`
+    pub fn with_table_entries(
+        self,
+        v: crate::lean_std::data::hash_map::basic::HashMap<
+            crate::lean::expr::Expr,
+            crate::lean::meta::synth_instance::TableEntry,
+        >,
+    ) -> Self {
+        SynthInstanceState(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 4, 0) })
+    }
+}
 
 crate::handle! {
     /// `Lean.Meta.SynthInstance.SubgoalsResult`
@@ -579,6 +694,150 @@ impl PreprocessResult {
     }
 }
 
-// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.SynthNorm.Context`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.SynthNorm.Context`
+    pub struct SynthNormContext;
+}
 
-// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.SynthNorm.State`: its name collides with another type of this module; no view yet.
+impl SynthNormContext {
+    /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.SynthNorm.Context.mk`
+    pub fn mk(
+        norm_type: crate::lean::expr::Expr,
+        canon_local_insts: crate::Array<crate::lean::metavar_context::LocalInstance>,
+        fvar_types: crate::Array<crate::lean::expr::Expr>,
+        idx2fvar: crate::Array<crate::lean::expr::Expr>,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[
+                crate::obj::into_obj(norm_type),
+                crate::obj::into_obj(canon_local_insts),
+                crate::obj::into_obj(fvar_types),
+                crate::obj::into_obj(idx2fvar),
+            ],
+            0,
+        );
+        SynthNormContext(o)
+    }
+    pub fn norm_type(&self) -> &crate::lean::expr::Expr {
+        unsafe { self.0.field::<crate::lean::expr::Expr>(0) }
+    }
+    /// `{ self with normType := v }`
+    pub fn with_norm_type(self, v: crate::lean::expr::Expr) -> Self {
+        SynthNormContext(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 4, 0) })
+    }
+    pub fn canon_local_insts(&self) -> &crate::Array<crate::lean::metavar_context::LocalInstance> {
+        unsafe {
+            self.0
+                .field::<crate::Array<crate::lean::metavar_context::LocalInstance>>(1)
+        }
+    }
+    /// `{ self with canonLocalInsts := v }`
+    pub fn with_canon_local_insts(
+        self,
+        v: crate::Array<crate::lean::metavar_context::LocalInstance>,
+    ) -> Self {
+        SynthNormContext(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 4, 0) })
+    }
+    pub fn fvar_types(&self) -> &crate::Array<crate::lean::expr::Expr> {
+        unsafe { self.0.field::<crate::Array<crate::lean::expr::Expr>>(2) }
+    }
+    /// `{ self with fvarTypes := v }`
+    pub fn with_fvar_types(self, v: crate::Array<crate::lean::expr::Expr>) -> Self {
+        SynthNormContext(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 4, 0) })
+    }
+    pub fn idx2fvar(&self) -> &crate::Array<crate::lean::expr::Expr> {
+        unsafe { self.0.field::<crate::Array<crate::lean::expr::Expr>>(3) }
+    }
+    /// `{ self with idx2fvar := v }`
+    pub fn with_idx2fvar(self, v: crate::Array<crate::lean::expr::Expr>) -> Self {
+        SynthNormContext(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 4, 0) })
+    }
+}
+
+crate::handle! {
+    /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.SynthNorm.State`
+    pub struct SynthNormState;
+}
+
+impl SynthNormState {
+    /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.SynthNorm.State.mk`
+    pub fn mk(
+        fvar_set: crate::lean::data::persistent_hash_set::PersistentHashSet<
+            crate::lean::expr::FVarId,
+        >,
+        idx2fvar: crate::Array<crate::lean::expr::Expr>,
+        types: crate::Array<crate::lean::expr::Expr>,
+        bail: bool,
+        stuck_type_q: crate::Option<crate::lean::expr::Expr>,
+        decls: crate::Array<crate::lean::local_context::LocalDecl>,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[
+                crate::obj::into_obj(fvar_set),
+                crate::obj::into_obj(idx2fvar),
+                crate::obj::into_obj(types),
+                crate::obj::into_obj(stuck_type_q),
+                crate::obj::into_obj(decls),
+            ],
+            1,
+        );
+        unsafe { o.set_scalar::<u8>(40, bail as u8) };
+        SynthNormState(o)
+    }
+    pub fn fvar_set(
+        &self,
+    ) -> &crate::lean::data::persistent_hash_set::PersistentHashSet<crate::lean::expr::FVarId> {
+        unsafe {
+            self.0.field::<crate::lean::data::persistent_hash_set::PersistentHashSet<crate::lean::expr::FVarId>>(0)
+        }
+    }
+    /// `{ self with fvarSet := v }`
+    pub fn with_fvar_set(
+        self,
+        v: crate::lean::data::persistent_hash_set::PersistentHashSet<crate::lean::expr::FVarId>,
+    ) -> Self {
+        SynthNormState(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 5, 1) })
+    }
+    pub fn idx2fvar(&self) -> &crate::Array<crate::lean::expr::Expr> {
+        unsafe { self.0.field::<crate::Array<crate::lean::expr::Expr>>(1) }
+    }
+    /// `{ self with idx2fvar := v }`
+    pub fn with_idx2fvar(self, v: crate::Array<crate::lean::expr::Expr>) -> Self {
+        SynthNormState(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 5, 1) })
+    }
+    pub fn types(&self) -> &crate::Array<crate::lean::expr::Expr> {
+        unsafe { self.0.field::<crate::Array<crate::lean::expr::Expr>>(2) }
+    }
+    /// `{ self with types := v }`
+    pub fn with_types(self, v: crate::Array<crate::lean::expr::Expr>) -> Self {
+        SynthNormState(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 5, 1) })
+    }
+    pub fn bail(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(40) } != 0)
+    }
+    /// `{ self with bail := v }`
+    pub fn with_bail(self, v: bool) -> Self {
+        SynthNormState(unsafe { self.0.with_scalar::<u8>(40, v as u8, 5, 1) })
+    }
+    pub fn stuck_type_q(&self) -> &crate::Option<crate::lean::expr::Expr> {
+        unsafe { self.0.field::<crate::Option<crate::lean::expr::Expr>>(3) }
+    }
+    /// `{ self with stuckType? := v }`
+    pub fn with_stuck_type_q(self, v: crate::Option<crate::lean::expr::Expr>) -> Self {
+        SynthNormState(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 5, 1) })
+    }
+    pub fn decls(&self) -> &crate::Array<crate::lean::local_context::LocalDecl> {
+        unsafe {
+            self.0
+                .field::<crate::Array<crate::lean::local_context::LocalDecl>>(4)
+        }
+    }
+    /// `{ self with decls := v }`
+    pub fn with_decls(self, v: crate::Array<crate::lean::local_context::LocalDecl>) -> Self {
+        SynthNormState(unsafe { self.0.with_field(4, crate::obj::into_obj(v), 5, 1) })
+    }
+}

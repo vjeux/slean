@@ -81,7 +81,7 @@ pub enum StopReasonView<'a> {
     NoSpecFound {
         e: &'a crate::lean::expr::Expr,
         monad: &'a crate::lean::expr::Expr,
-        thms: &'a crate::Array<crate::lean::elab::tactic::r#do::attr::SpecTheorem>,
+        thms: &'a crate::Array<crate::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorem>,
     },
 }
 
@@ -116,7 +116,7 @@ impl StopReason {
     pub fn no_spec_found(
         e: crate::lean::expr::Expr,
         monad: crate::lean::expr::Expr,
-        thms: crate::Array<crate::lean::elab::tactic::r#do::attr::SpecTheorem>,
+        thms: crate::Array<crate::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorem>,
     ) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
@@ -143,15 +143,15 @@ impl StopReason {
                 pre: unsafe { self.0.field::<crate::lean::expr::Expr>(0) },
                 rhs: unsafe { self.0.field::<crate::lean::expr::Expr>(1) },
             },
-            4 => {
-                StopReasonView::NoSpecFound {
-                    e: unsafe { self.0.field::<crate::lean::expr::Expr>(0) },
-                    monad: unsafe { self.0.field::<crate::lean::expr::Expr>(1) },
-                    thms: unsafe {
-                        self.0.field::<crate::Array<crate::lean::elab::tactic::r#do::attr::SpecTheorem>>(2)
-                    },
-                }
-            }
+            4 => StopReasonView::NoSpecFound {
+                e: unsafe { self.0.field::<crate::lean::expr::Expr>(0) },
+                monad: unsafe { self.0.field::<crate::lean::expr::Expr>(1) },
+                thms: unsafe {
+                    self.0.field::<crate::Array<
+                        crate::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorem,
+                    >>(2)
+                },
+            },
             t => panic!("StopReason: invalid constructor tag {t}"),
         }
     }

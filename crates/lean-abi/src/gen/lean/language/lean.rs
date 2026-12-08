@@ -10,7 +10,7 @@ impl LeanProcessingContext {
     /// `Lean.Language.Lean.LeanProcessingContext.mk`
     pub fn mk(
         to_processing_context: crate::lean::language::basic::ProcessingContext,
-        first_diff_pos_q: crate::Option<crate::init::prelude::Raw>,
+        first_diff_pos_q: crate::Option<crate::init::prelude::PosRaw>,
     ) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
@@ -36,11 +36,14 @@ impl LeanProcessingContext {
     ) -> Self {
         LeanProcessingContext(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
     }
-    pub fn first_diff_pos_q(&self) -> &crate::Option<crate::init::prelude::Raw> {
-        unsafe { self.0.field::<crate::Option<crate::init::prelude::Raw>>(1) }
+    pub fn first_diff_pos_q(&self) -> &crate::Option<crate::init::prelude::PosRaw> {
+        unsafe {
+            self.0
+                .field::<crate::Option<crate::init::prelude::PosRaw>>(1)
+        }
     }
     /// `{ self with firstDiffPos? := v }`
-    pub fn with_first_diff_pos_q(self, v: crate::Option<crate::init::prelude::Raw>) -> Self {
+    pub fn with_first_diff_pos_q(self, v: crate::Option<crate::init::prelude::PosRaw>) -> Self {
         LeanProcessingContext(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
     }
 }

@@ -70,3 +70,28 @@ pub unsafe extern "C-unwind" fn lean_io_eprintln(
 ) -> *mut lean_abi::lean_object {
     panic!("lean_io_eprintln: Init is not linked into this test")
 }
+
+#[test]
+fn container_operations() {
+    let a = Array::from_vec(vec![Nat::from_u64(1), Nat::from_u64(2), Nat::from_u64(3)]);
+    assert_eq!(a.back().and_then(|n| n.small()), Some(3));
+    let b = a.extract(1, 10);
+    assert_eq!(
+        b.iter().map(|n| n.small().unwrap()).collect::<Vec<_>>(),
+        vec![2, 3]
+    );
+    let c = a.clone().append(&b).shrink(4);
+    assert_eq!(
+        c.iter().map(|n| n.small().unwrap()).collect::<Vec<_>>(),
+        vec![1, 2, 3, 2]
+    );
+    assert_eq!(c.pop().len(), 3);
+    let l = List::from_vec(vec![Nat::from_u64(1)]).append(List::from_vec(vec![Nat::from_u64(2)]));
+    assert_eq!(
+        l.iter().map(|n| n.small().unwrap()).collect::<Vec<_>>(),
+        vec![1, 2]
+    );
+    assert!(List::<Nat>::nil().is_nil());
+    assert!(Nat::from_u64(2) == Nat::from_u64(2) && Nat::from_u64(2).le(&Nat::from_u64(3)));
+    assert_eq!(Nat::from_u64(u64::MAX).to_usize_saturating(), usize::MAX);
+}

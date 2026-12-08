@@ -3,10 +3,10 @@
 
 crate::handle! {
     /// `Std.DTreeMap.Internal.Const.RccSliceData`
-    pub struct RccSliceData<T0, T1>;
+    pub struct ConstRccSliceData<T0, T1>;
 }
 
-impl<T0: crate::Handle, T1: crate::Handle> RccSliceData<T0, T1> {
+impl<T0: crate::Handle, T1: crate::Handle> ConstRccSliceData<T0, T1> {
     /// `Std.DTreeMap.Internal.Const.RccSliceData.mk`
     pub fn mk(
         tree_map: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
@@ -18,7 +18,7 @@ impl<T0: crate::Handle, T1: crate::Handle> RccSliceData<T0, T1> {
             &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
-        RccSliceData(o, core::marker::PhantomData)
+        ConstRccSliceData(o, core::marker::PhantomData)
     }
     pub fn tree_map(
         &self,
@@ -33,7 +33,7 @@ impl<T0: crate::Handle, T1: crate::Handle> RccSliceData<T0, T1> {
         self,
         v: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
     ) -> Self {
-        RccSliceData(
+        ConstRccSliceData(
             unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) },
             core::marker::PhantomData,
         )
@@ -46,7 +46,7 @@ impl<T0: crate::Handle, T1: crate::Handle> RccSliceData<T0, T1> {
     }
     /// `{ self with range := v }`
     pub fn with_range(self, v: crate::init::data::range::polymorphic::p_range::Rcc<T0>) -> Self {
-        RccSliceData(
+        ConstRccSliceData(
             unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) },
             core::marker::PhantomData,
         )
@@ -55,10 +55,10 @@ impl<T0: crate::Handle, T1: crate::Handle> RccSliceData<T0, T1> {
 
 crate::handle! {
     /// `Std.DTreeMap.Internal.Const.RciSliceData`
-    pub struct RciSliceData<T0, T1>;
+    pub struct ConstRciSliceData<T0, T1>;
 }
 
-impl<T0: crate::Handle, T1: crate::Handle> RciSliceData<T0, T1> {
+impl<T0: crate::Handle, T1: crate::Handle> ConstRciSliceData<T0, T1> {
     /// `Std.DTreeMap.Internal.Const.RciSliceData.mk`
     pub fn mk(
         tree_map: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
@@ -70,7 +70,7 @@ impl<T0: crate::Handle, T1: crate::Handle> RciSliceData<T0, T1> {
             &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
-        RciSliceData(o, core::marker::PhantomData)
+        ConstRciSliceData(o, core::marker::PhantomData)
     }
     pub fn tree_map(
         &self,
@@ -85,7 +85,7 @@ impl<T0: crate::Handle, T1: crate::Handle> RciSliceData<T0, T1> {
         self,
         v: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
     ) -> Self {
-        RciSliceData(
+        ConstRciSliceData(
             unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) },
             core::marker::PhantomData,
         )
@@ -98,7 +98,7 @@ impl<T0: crate::Handle, T1: crate::Handle> RciSliceData<T0, T1> {
     }
     /// `{ self with range := v }`
     pub fn with_range(self, v: crate::init::data::range::polymorphic::p_range::Rci<T0>) -> Self {
-        RciSliceData(
+        ConstRciSliceData(
             unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) },
             core::marker::PhantomData,
         )
@@ -107,10 +107,10 @@ impl<T0: crate::Handle, T1: crate::Handle> RciSliceData<T0, T1> {
 
 crate::handle! {
     /// `Std.DTreeMap.Internal.Const.RcoSliceData`
-    pub struct RcoSliceData<T0, T1>;
+    pub struct ConstRcoSliceData<T0, T1>;
 }
 
-impl<T0: crate::Handle, T1: crate::Handle> RcoSliceData<T0, T1> {
+impl<T0: crate::Handle, T1: crate::Handle> ConstRcoSliceData<T0, T1> {
     /// `Std.DTreeMap.Internal.Const.RcoSliceData.mk`
     pub fn mk(
         tree_map: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
@@ -122,7 +122,7 @@ impl<T0: crate::Handle, T1: crate::Handle> RcoSliceData<T0, T1> {
             &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
-        RcoSliceData(o, core::marker::PhantomData)
+        ConstRcoSliceData(o, core::marker::PhantomData)
     }
     pub fn tree_map(
         &self,
@@ -137,7 +137,7 @@ impl<T0: crate::Handle, T1: crate::Handle> RcoSliceData<T0, T1> {
         self,
         v: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
     ) -> Self {
-        RcoSliceData(
+        ConstRcoSliceData(
             unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) },
             core::marker::PhantomData,
         )
@@ -150,7 +150,7 @@ impl<T0: crate::Handle, T1: crate::Handle> RcoSliceData<T0, T1> {
     }
     /// `{ self with range := v }`
     pub fn with_range(self, v: crate::init::data::range::polymorphic::p_range::Rco<T0>) -> Self {
-        RcoSliceData(
+        ConstRcoSliceData(
             unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) },
             core::marker::PhantomData,
         )
@@ -159,10 +159,10 @@ impl<T0: crate::Handle, T1: crate::Handle> RcoSliceData<T0, T1> {
 
 crate::handle! {
     /// `Std.DTreeMap.Internal.Const.RicSliceData`
-    pub struct RicSliceData<T0, T1>;
+    pub struct ConstRicSliceData<T0, T1>;
 }
 
-impl<T0: crate::Handle, T1: crate::Handle> RicSliceData<T0, T1> {
+impl<T0: crate::Handle, T1: crate::Handle> ConstRicSliceData<T0, T1> {
     /// `Std.DTreeMap.Internal.Const.RicSliceData.mk`
     pub fn mk(
         tree_map: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
@@ -174,7 +174,7 @@ impl<T0: crate::Handle, T1: crate::Handle> RicSliceData<T0, T1> {
             &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
-        RicSliceData(o, core::marker::PhantomData)
+        ConstRicSliceData(o, core::marker::PhantomData)
     }
     pub fn tree_map(
         &self,
@@ -189,7 +189,7 @@ impl<T0: crate::Handle, T1: crate::Handle> RicSliceData<T0, T1> {
         self,
         v: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
     ) -> Self {
-        RicSliceData(
+        ConstRicSliceData(
             unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) },
             core::marker::PhantomData,
         )
@@ -202,7 +202,7 @@ impl<T0: crate::Handle, T1: crate::Handle> RicSliceData<T0, T1> {
     }
     /// `{ self with range := v }`
     pub fn with_range(self, v: crate::init::data::range::polymorphic::p_range::Ric<T0>) -> Self {
-        RicSliceData(
+        ConstRicSliceData(
             unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) },
             core::marker::PhantomData,
         )
@@ -211,10 +211,10 @@ impl<T0: crate::Handle, T1: crate::Handle> RicSliceData<T0, T1> {
 
 crate::handle! {
     /// `Std.DTreeMap.Internal.Const.RiiSliceData`
-    pub struct RiiSliceData<T0, T1>;
+    pub struct ConstRiiSliceData<T0, T1>;
 }
 
-impl<T0: crate::Handle, T1: crate::Handle> RiiSliceData<T0, T1> {
+impl<T0: crate::Handle, T1: crate::Handle> ConstRiiSliceData<T0, T1> {
     /// `Std.DTreeMap.Internal.Const.RiiSliceData.mk`
     pub fn mk(
         tree_map: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
@@ -226,7 +226,7 @@ impl<T0: crate::Handle, T1: crate::Handle> RiiSliceData<T0, T1> {
             &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
-        RiiSliceData(o, core::marker::PhantomData)
+        ConstRiiSliceData(o, core::marker::PhantomData)
     }
     pub fn tree_map(
         &self,
@@ -241,7 +241,7 @@ impl<T0: crate::Handle, T1: crate::Handle> RiiSliceData<T0, T1> {
         self,
         v: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
     ) -> Self {
-        RiiSliceData(
+        ConstRiiSliceData(
             unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) },
             core::marker::PhantomData,
         )
@@ -254,7 +254,7 @@ impl<T0: crate::Handle, T1: crate::Handle> RiiSliceData<T0, T1> {
     }
     /// `{ self with range := v }`
     pub fn with_range(self, v: crate::init::data::range::polymorphic::p_range::Rii<T0>) -> Self {
-        RiiSliceData(
+        ConstRiiSliceData(
             unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) },
             core::marker::PhantomData,
         )
@@ -263,10 +263,10 @@ impl<T0: crate::Handle, T1: crate::Handle> RiiSliceData<T0, T1> {
 
 crate::handle! {
     /// `Std.DTreeMap.Internal.Const.RioSliceData`
-    pub struct RioSliceData<T0, T1>;
+    pub struct ConstRioSliceData<T0, T1>;
 }
 
-impl<T0: crate::Handle, T1: crate::Handle> RioSliceData<T0, T1> {
+impl<T0: crate::Handle, T1: crate::Handle> ConstRioSliceData<T0, T1> {
     /// `Std.DTreeMap.Internal.Const.RioSliceData.mk`
     pub fn mk(
         tree_map: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
@@ -278,7 +278,7 @@ impl<T0: crate::Handle, T1: crate::Handle> RioSliceData<T0, T1> {
             &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
-        RioSliceData(o, core::marker::PhantomData)
+        ConstRioSliceData(o, core::marker::PhantomData)
     }
     pub fn tree_map(
         &self,
@@ -293,7 +293,7 @@ impl<T0: crate::Handle, T1: crate::Handle> RioSliceData<T0, T1> {
         self,
         v: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
     ) -> Self {
-        RioSliceData(
+        ConstRioSliceData(
             unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) },
             core::marker::PhantomData,
         )
@@ -306,7 +306,7 @@ impl<T0: crate::Handle, T1: crate::Handle> RioSliceData<T0, T1> {
     }
     /// `{ self with range := v }`
     pub fn with_range(self, v: crate::init::data::range::polymorphic::p_range::Rio<T0>) -> Self {
-        RioSliceData(
+        ConstRioSliceData(
             unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) },
             core::marker::PhantomData,
         )
@@ -315,10 +315,10 @@ impl<T0: crate::Handle, T1: crate::Handle> RioSliceData<T0, T1> {
 
 crate::handle! {
     /// `Std.DTreeMap.Internal.Const.RocSliceData`
-    pub struct RocSliceData<T0, T1>;
+    pub struct ConstRocSliceData<T0, T1>;
 }
 
-impl<T0: crate::Handle, T1: crate::Handle> RocSliceData<T0, T1> {
+impl<T0: crate::Handle, T1: crate::Handle> ConstRocSliceData<T0, T1> {
     /// `Std.DTreeMap.Internal.Const.RocSliceData.mk`
     pub fn mk(
         tree_map: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
@@ -330,7 +330,7 @@ impl<T0: crate::Handle, T1: crate::Handle> RocSliceData<T0, T1> {
             &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
-        RocSliceData(o, core::marker::PhantomData)
+        ConstRocSliceData(o, core::marker::PhantomData)
     }
     pub fn tree_map(
         &self,
@@ -345,7 +345,7 @@ impl<T0: crate::Handle, T1: crate::Handle> RocSliceData<T0, T1> {
         self,
         v: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
     ) -> Self {
-        RocSliceData(
+        ConstRocSliceData(
             unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) },
             core::marker::PhantomData,
         )
@@ -358,7 +358,7 @@ impl<T0: crate::Handle, T1: crate::Handle> RocSliceData<T0, T1> {
     }
     /// `{ self with range := v }`
     pub fn with_range(self, v: crate::init::data::range::polymorphic::p_range::Roc<T0>) -> Self {
-        RocSliceData(
+        ConstRocSliceData(
             unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) },
             core::marker::PhantomData,
         )
@@ -367,10 +367,10 @@ impl<T0: crate::Handle, T1: crate::Handle> RocSliceData<T0, T1> {
 
 crate::handle! {
     /// `Std.DTreeMap.Internal.Const.RoiSliceData`
-    pub struct RoiSliceData<T0, T1>;
+    pub struct ConstRoiSliceData<T0, T1>;
 }
 
-impl<T0: crate::Handle, T1: crate::Handle> RoiSliceData<T0, T1> {
+impl<T0: crate::Handle, T1: crate::Handle> ConstRoiSliceData<T0, T1> {
     /// `Std.DTreeMap.Internal.Const.RoiSliceData.mk`
     pub fn mk(
         tree_map: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
@@ -382,7 +382,7 @@ impl<T0: crate::Handle, T1: crate::Handle> RoiSliceData<T0, T1> {
             &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
-        RoiSliceData(o, core::marker::PhantomData)
+        ConstRoiSliceData(o, core::marker::PhantomData)
     }
     pub fn tree_map(
         &self,
@@ -397,7 +397,7 @@ impl<T0: crate::Handle, T1: crate::Handle> RoiSliceData<T0, T1> {
         self,
         v: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
     ) -> Self {
-        RoiSliceData(
+        ConstRoiSliceData(
             unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) },
             core::marker::PhantomData,
         )
@@ -410,7 +410,7 @@ impl<T0: crate::Handle, T1: crate::Handle> RoiSliceData<T0, T1> {
     }
     /// `{ self with range := v }`
     pub fn with_range(self, v: crate::init::data::range::polymorphic::p_range::Roi<T0>) -> Self {
-        RoiSliceData(
+        ConstRoiSliceData(
             unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) },
             core::marker::PhantomData,
         )
@@ -419,10 +419,10 @@ impl<T0: crate::Handle, T1: crate::Handle> RoiSliceData<T0, T1> {
 
 crate::handle! {
     /// `Std.DTreeMap.Internal.Const.RooSliceData`
-    pub struct RooSliceData<T0, T1>;
+    pub struct ConstRooSliceData<T0, T1>;
 }
 
-impl<T0: crate::Handle, T1: crate::Handle> RooSliceData<T0, T1> {
+impl<T0: crate::Handle, T1: crate::Handle> ConstRooSliceData<T0, T1> {
     /// `Std.DTreeMap.Internal.Const.RooSliceData.mk`
     pub fn mk(
         tree_map: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
@@ -434,7 +434,7 @@ impl<T0: crate::Handle, T1: crate::Handle> RooSliceData<T0, T1> {
             &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
-        RooSliceData(o, core::marker::PhantomData)
+        ConstRooSliceData(o, core::marker::PhantomData)
     }
     pub fn tree_map(
         &self,
@@ -449,7 +449,7 @@ impl<T0: crate::Handle, T1: crate::Handle> RooSliceData<T0, T1> {
         self,
         v: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
     ) -> Self {
-        RooSliceData(
+        ConstRooSliceData(
             unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) },
             core::marker::PhantomData,
         )
@@ -462,30 +462,462 @@ impl<T0: crate::Handle, T1: crate::Handle> RooSliceData<T0, T1> {
     }
     /// `{ self with range := v }`
     pub fn with_range(self, v: crate::init::data::range::polymorphic::p_range::Roo<T0>) -> Self {
-        RooSliceData(
+        ConstRooSliceData(
             unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) },
             core::marker::PhantomData,
         )
     }
 }
 
-// `Std.DTreeMap.Internal.RccSliceData`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Std.DTreeMap.Internal.RccSliceData`
+    pub struct InternalRccSliceData<T0, T1>;
+}
 
-// `Std.DTreeMap.Internal.RciSliceData`: its name collides with another type of this module; no view yet.
+impl<T0: crate::Handle, T1: crate::Handle> InternalRccSliceData<T0, T1> {
+    /// `Std.DTreeMap.Internal.RccSliceData.mk`
+    pub fn mk(
+        tree_map: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1>,
+        range: crate::init::data::range::polymorphic::p_range::Rcc<T0>,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            0,
+        );
+        InternalRccSliceData(o, core::marker::PhantomData)
+    }
+    pub fn tree_map(&self) -> &crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1> {
+        unsafe {
+            self.0
+                .field::<crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1>>(0)
+        }
+    }
+    /// `{ self with treeMap := v }`
+    pub fn with_tree_map(
+        self,
+        v: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1>,
+    ) -> Self {
+        InternalRccSliceData(
+            unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+    pub fn range(&self) -> &crate::init::data::range::polymorphic::p_range::Rcc<T0> {
+        unsafe {
+            self.0
+                .field::<crate::init::data::range::polymorphic::p_range::Rcc<T0>>(1)
+        }
+    }
+    /// `{ self with range := v }`
+    pub fn with_range(self, v: crate::init::data::range::polymorphic::p_range::Rcc<T0>) -> Self {
+        InternalRccSliceData(
+            unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+}
 
-// `Std.DTreeMap.Internal.RcoSliceData`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Std.DTreeMap.Internal.RciSliceData`
+    pub struct InternalRciSliceData<T0, T1>;
+}
 
-// `Std.DTreeMap.Internal.RicSliceData`: its name collides with another type of this module; no view yet.
+impl<T0: crate::Handle, T1: crate::Handle> InternalRciSliceData<T0, T1> {
+    /// `Std.DTreeMap.Internal.RciSliceData.mk`
+    pub fn mk(
+        tree_map: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1>,
+        range: crate::init::data::range::polymorphic::p_range::Rci<T0>,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            0,
+        );
+        InternalRciSliceData(o, core::marker::PhantomData)
+    }
+    pub fn tree_map(&self) -> &crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1> {
+        unsafe {
+            self.0
+                .field::<crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1>>(0)
+        }
+    }
+    /// `{ self with treeMap := v }`
+    pub fn with_tree_map(
+        self,
+        v: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1>,
+    ) -> Self {
+        InternalRciSliceData(
+            unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+    pub fn range(&self) -> &crate::init::data::range::polymorphic::p_range::Rci<T0> {
+        unsafe {
+            self.0
+                .field::<crate::init::data::range::polymorphic::p_range::Rci<T0>>(1)
+        }
+    }
+    /// `{ self with range := v }`
+    pub fn with_range(self, v: crate::init::data::range::polymorphic::p_range::Rci<T0>) -> Self {
+        InternalRciSliceData(
+            unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+}
 
-// `Std.DTreeMap.Internal.RiiSliceData`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Std.DTreeMap.Internal.RcoSliceData`
+    pub struct InternalRcoSliceData<T0, T1>;
+}
 
-// `Std.DTreeMap.Internal.RioSliceData`: its name collides with another type of this module; no view yet.
+impl<T0: crate::Handle, T1: crate::Handle> InternalRcoSliceData<T0, T1> {
+    /// `Std.DTreeMap.Internal.RcoSliceData.mk`
+    pub fn mk(
+        tree_map: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1>,
+        range: crate::init::data::range::polymorphic::p_range::Rco<T0>,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            0,
+        );
+        InternalRcoSliceData(o, core::marker::PhantomData)
+    }
+    pub fn tree_map(&self) -> &crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1> {
+        unsafe {
+            self.0
+                .field::<crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1>>(0)
+        }
+    }
+    /// `{ self with treeMap := v }`
+    pub fn with_tree_map(
+        self,
+        v: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1>,
+    ) -> Self {
+        InternalRcoSliceData(
+            unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+    pub fn range(&self) -> &crate::init::data::range::polymorphic::p_range::Rco<T0> {
+        unsafe {
+            self.0
+                .field::<crate::init::data::range::polymorphic::p_range::Rco<T0>>(1)
+        }
+    }
+    /// `{ self with range := v }`
+    pub fn with_range(self, v: crate::init::data::range::polymorphic::p_range::Rco<T0>) -> Self {
+        InternalRcoSliceData(
+            unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+}
 
-// `Std.DTreeMap.Internal.RocSliceData`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Std.DTreeMap.Internal.RicSliceData`
+    pub struct InternalRicSliceData<T0, T1>;
+}
 
-// `Std.DTreeMap.Internal.RoiSliceData`: its name collides with another type of this module; no view yet.
+impl<T0: crate::Handle, T1: crate::Handle> InternalRicSliceData<T0, T1> {
+    /// `Std.DTreeMap.Internal.RicSliceData.mk`
+    pub fn mk(
+        tree_map: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1>,
+        range: crate::init::data::range::polymorphic::p_range::Ric<T0>,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            0,
+        );
+        InternalRicSliceData(o, core::marker::PhantomData)
+    }
+    pub fn tree_map(&self) -> &crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1> {
+        unsafe {
+            self.0
+                .field::<crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1>>(0)
+        }
+    }
+    /// `{ self with treeMap := v }`
+    pub fn with_tree_map(
+        self,
+        v: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1>,
+    ) -> Self {
+        InternalRicSliceData(
+            unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+    pub fn range(&self) -> &crate::init::data::range::polymorphic::p_range::Ric<T0> {
+        unsafe {
+            self.0
+                .field::<crate::init::data::range::polymorphic::p_range::Ric<T0>>(1)
+        }
+    }
+    /// `{ self with range := v }`
+    pub fn with_range(self, v: crate::init::data::range::polymorphic::p_range::Ric<T0>) -> Self {
+        InternalRicSliceData(
+            unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+}
 
-// `Std.DTreeMap.Internal.RooSliceData`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Std.DTreeMap.Internal.RiiSliceData`
+    pub struct InternalRiiSliceData<T0, T1>;
+}
+
+impl<T0: crate::Handle, T1: crate::Handle> InternalRiiSliceData<T0, T1> {
+    /// `Std.DTreeMap.Internal.RiiSliceData.mk`
+    pub fn mk(
+        tree_map: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1>,
+        range: crate::init::data::range::polymorphic::p_range::Rii<T0>,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            0,
+        );
+        InternalRiiSliceData(o, core::marker::PhantomData)
+    }
+    pub fn tree_map(&self) -> &crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1> {
+        unsafe {
+            self.0
+                .field::<crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1>>(0)
+        }
+    }
+    /// `{ self with treeMap := v }`
+    pub fn with_tree_map(
+        self,
+        v: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1>,
+    ) -> Self {
+        InternalRiiSliceData(
+            unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+    pub fn range(&self) -> &crate::init::data::range::polymorphic::p_range::Rii<T0> {
+        unsafe {
+            self.0
+                .field::<crate::init::data::range::polymorphic::p_range::Rii<T0>>(1)
+        }
+    }
+    /// `{ self with range := v }`
+    pub fn with_range(self, v: crate::init::data::range::polymorphic::p_range::Rii<T0>) -> Self {
+        InternalRiiSliceData(
+            unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+}
+
+crate::handle! {
+    /// `Std.DTreeMap.Internal.RioSliceData`
+    pub struct InternalRioSliceData<T0, T1>;
+}
+
+impl<T0: crate::Handle, T1: crate::Handle> InternalRioSliceData<T0, T1> {
+    /// `Std.DTreeMap.Internal.RioSliceData.mk`
+    pub fn mk(
+        tree_map: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1>,
+        range: crate::init::data::range::polymorphic::p_range::Rio<T0>,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            0,
+        );
+        InternalRioSliceData(o, core::marker::PhantomData)
+    }
+    pub fn tree_map(&self) -> &crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1> {
+        unsafe {
+            self.0
+                .field::<crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1>>(0)
+        }
+    }
+    /// `{ self with treeMap := v }`
+    pub fn with_tree_map(
+        self,
+        v: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1>,
+    ) -> Self {
+        InternalRioSliceData(
+            unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+    pub fn range(&self) -> &crate::init::data::range::polymorphic::p_range::Rio<T0> {
+        unsafe {
+            self.0
+                .field::<crate::init::data::range::polymorphic::p_range::Rio<T0>>(1)
+        }
+    }
+    /// `{ self with range := v }`
+    pub fn with_range(self, v: crate::init::data::range::polymorphic::p_range::Rio<T0>) -> Self {
+        InternalRioSliceData(
+            unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+}
+
+crate::handle! {
+    /// `Std.DTreeMap.Internal.RocSliceData`
+    pub struct InternalRocSliceData<T0, T1>;
+}
+
+impl<T0: crate::Handle, T1: crate::Handle> InternalRocSliceData<T0, T1> {
+    /// `Std.DTreeMap.Internal.RocSliceData.mk`
+    pub fn mk(
+        tree_map: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1>,
+        range: crate::init::data::range::polymorphic::p_range::Roc<T0>,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            0,
+        );
+        InternalRocSliceData(o, core::marker::PhantomData)
+    }
+    pub fn tree_map(&self) -> &crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1> {
+        unsafe {
+            self.0
+                .field::<crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1>>(0)
+        }
+    }
+    /// `{ self with treeMap := v }`
+    pub fn with_tree_map(
+        self,
+        v: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1>,
+    ) -> Self {
+        InternalRocSliceData(
+            unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+    pub fn range(&self) -> &crate::init::data::range::polymorphic::p_range::Roc<T0> {
+        unsafe {
+            self.0
+                .field::<crate::init::data::range::polymorphic::p_range::Roc<T0>>(1)
+        }
+    }
+    /// `{ self with range := v }`
+    pub fn with_range(self, v: crate::init::data::range::polymorphic::p_range::Roc<T0>) -> Self {
+        InternalRocSliceData(
+            unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+}
+
+crate::handle! {
+    /// `Std.DTreeMap.Internal.RoiSliceData`
+    pub struct InternalRoiSliceData<T0, T1>;
+}
+
+impl<T0: crate::Handle, T1: crate::Handle> InternalRoiSliceData<T0, T1> {
+    /// `Std.DTreeMap.Internal.RoiSliceData.mk`
+    pub fn mk(
+        tree_map: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1>,
+        range: crate::init::data::range::polymorphic::p_range::Roi<T0>,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            0,
+        );
+        InternalRoiSliceData(o, core::marker::PhantomData)
+    }
+    pub fn tree_map(&self) -> &crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1> {
+        unsafe {
+            self.0
+                .field::<crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1>>(0)
+        }
+    }
+    /// `{ self with treeMap := v }`
+    pub fn with_tree_map(
+        self,
+        v: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1>,
+    ) -> Self {
+        InternalRoiSliceData(
+            unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+    pub fn range(&self) -> &crate::init::data::range::polymorphic::p_range::Roi<T0> {
+        unsafe {
+            self.0
+                .field::<crate::init::data::range::polymorphic::p_range::Roi<T0>>(1)
+        }
+    }
+    /// `{ self with range := v }`
+    pub fn with_range(self, v: crate::init::data::range::polymorphic::p_range::Roi<T0>) -> Self {
+        InternalRoiSliceData(
+            unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+}
+
+crate::handle! {
+    /// `Std.DTreeMap.Internal.RooSliceData`
+    pub struct InternalRooSliceData<T0, T1>;
+}
+
+impl<T0: crate::Handle, T1: crate::Handle> InternalRooSliceData<T0, T1> {
+    /// `Std.DTreeMap.Internal.RooSliceData.mk`
+    pub fn mk(
+        tree_map: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1>,
+        range: crate::init::data::range::polymorphic::p_range::Roo<T0>,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            0,
+        );
+        InternalRooSliceData(o, core::marker::PhantomData)
+    }
+    pub fn tree_map(&self) -> &crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1> {
+        unsafe {
+            self.0
+                .field::<crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1>>(0)
+        }
+    }
+    /// `{ self with treeMap := v }`
+    pub fn with_tree_map(
+        self,
+        v: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, T1>,
+    ) -> Self {
+        InternalRooSliceData(
+            unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+    pub fn range(&self) -> &crate::init::data::range::polymorphic::p_range::Roo<T0> {
+        unsafe {
+            self.0
+                .field::<crate::init::data::range::polymorphic::p_range::Roo<T0>>(1)
+        }
+    }
+    /// `{ self with range := v }`
+    pub fn with_range(self, v: crate::init::data::range::polymorphic::p_range::Roo<T0>) -> Self {
+        InternalRooSliceData(
+            unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+}
 
 crate::handle! {
     /// `Std.DTreeMap.Internal.RxcIterator`
@@ -581,23 +1013,473 @@ impl<T0: crate::Handle, T1: crate::Handle> RxoIterator<T0, T1> {
     }
 }
 
-// `Std.DTreeMap.Internal.Unit.RccSliceData`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Std.DTreeMap.Internal.Unit.RccSliceData`
+    pub struct UnitRccSliceData<T0>;
+}
 
-// `Std.DTreeMap.Internal.Unit.RciSliceData`: its name collides with another type of this module; no view yet.
+impl<T0: crate::Handle> UnitRccSliceData<T0> {
+    /// `Std.DTreeMap.Internal.Unit.RccSliceData.mk`
+    pub fn mk(
+        tree_map: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
+        range: crate::init::data::range::polymorphic::p_range::Rcc<T0>,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            0,
+        );
+        UnitRccSliceData(o, core::marker::PhantomData)
+    }
+    pub fn tree_map(
+        &self,
+    ) -> &crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj> {
+        unsafe {
+            self.0
+                .field::<crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>>(0)
+        }
+    }
+    /// `{ self with treeMap := v }`
+    pub fn with_tree_map(
+        self,
+        v: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
+    ) -> Self {
+        UnitRccSliceData(
+            unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+    pub fn range(&self) -> &crate::init::data::range::polymorphic::p_range::Rcc<T0> {
+        unsafe {
+            self.0
+                .field::<crate::init::data::range::polymorphic::p_range::Rcc<T0>>(1)
+        }
+    }
+    /// `{ self with range := v }`
+    pub fn with_range(self, v: crate::init::data::range::polymorphic::p_range::Rcc<T0>) -> Self {
+        UnitRccSliceData(
+            unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+}
 
-// `Std.DTreeMap.Internal.Unit.RcoSliceData`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Std.DTreeMap.Internal.Unit.RciSliceData`
+    pub struct UnitRciSliceData<T0>;
+}
 
-// `Std.DTreeMap.Internal.Unit.RicSliceData`: its name collides with another type of this module; no view yet.
+impl<T0: crate::Handle> UnitRciSliceData<T0> {
+    /// `Std.DTreeMap.Internal.Unit.RciSliceData.mk`
+    pub fn mk(
+        tree_map: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
+        range: crate::init::data::range::polymorphic::p_range::Rci<T0>,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            0,
+        );
+        UnitRciSliceData(o, core::marker::PhantomData)
+    }
+    pub fn tree_map(
+        &self,
+    ) -> &crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj> {
+        unsafe {
+            self.0
+                .field::<crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>>(0)
+        }
+    }
+    /// `{ self with treeMap := v }`
+    pub fn with_tree_map(
+        self,
+        v: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
+    ) -> Self {
+        UnitRciSliceData(
+            unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+    pub fn range(&self) -> &crate::init::data::range::polymorphic::p_range::Rci<T0> {
+        unsafe {
+            self.0
+                .field::<crate::init::data::range::polymorphic::p_range::Rci<T0>>(1)
+        }
+    }
+    /// `{ self with range := v }`
+    pub fn with_range(self, v: crate::init::data::range::polymorphic::p_range::Rci<T0>) -> Self {
+        UnitRciSliceData(
+            unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+}
 
-// `Std.DTreeMap.Internal.Unit.RiiSliceData`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Std.DTreeMap.Internal.Unit.RcoSliceData`
+    pub struct UnitRcoSliceData<T0>;
+}
 
-// `Std.DTreeMap.Internal.Unit.RioSliceData`: its name collides with another type of this module; no view yet.
+impl<T0: crate::Handle> UnitRcoSliceData<T0> {
+    /// `Std.DTreeMap.Internal.Unit.RcoSliceData.mk`
+    pub fn mk(
+        tree_map: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
+        range: crate::init::data::range::polymorphic::p_range::Rco<T0>,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            0,
+        );
+        UnitRcoSliceData(o, core::marker::PhantomData)
+    }
+    pub fn tree_map(
+        &self,
+    ) -> &crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj> {
+        unsafe {
+            self.0
+                .field::<crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>>(0)
+        }
+    }
+    /// `{ self with treeMap := v }`
+    pub fn with_tree_map(
+        self,
+        v: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
+    ) -> Self {
+        UnitRcoSliceData(
+            unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+    pub fn range(&self) -> &crate::init::data::range::polymorphic::p_range::Rco<T0> {
+        unsafe {
+            self.0
+                .field::<crate::init::data::range::polymorphic::p_range::Rco<T0>>(1)
+        }
+    }
+    /// `{ self with range := v }`
+    pub fn with_range(self, v: crate::init::data::range::polymorphic::p_range::Rco<T0>) -> Self {
+        UnitRcoSliceData(
+            unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+}
 
-// `Std.DTreeMap.Internal.Unit.RocSliceData`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Std.DTreeMap.Internal.Unit.RicSliceData`
+    pub struct UnitRicSliceData<T0>;
+}
 
-// `Std.DTreeMap.Internal.Unit.RoiSliceData`: its name collides with another type of this module; no view yet.
+impl<T0: crate::Handle> UnitRicSliceData<T0> {
+    /// `Std.DTreeMap.Internal.Unit.RicSliceData.mk`
+    pub fn mk(
+        tree_map: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
+        range: crate::init::data::range::polymorphic::p_range::Ric<T0>,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            0,
+        );
+        UnitRicSliceData(o, core::marker::PhantomData)
+    }
+    pub fn tree_map(
+        &self,
+    ) -> &crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj> {
+        unsafe {
+            self.0
+                .field::<crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>>(0)
+        }
+    }
+    /// `{ self with treeMap := v }`
+    pub fn with_tree_map(
+        self,
+        v: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
+    ) -> Self {
+        UnitRicSliceData(
+            unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+    pub fn range(&self) -> &crate::init::data::range::polymorphic::p_range::Ric<T0> {
+        unsafe {
+            self.0
+                .field::<crate::init::data::range::polymorphic::p_range::Ric<T0>>(1)
+        }
+    }
+    /// `{ self with range := v }`
+    pub fn with_range(self, v: crate::init::data::range::polymorphic::p_range::Ric<T0>) -> Self {
+        UnitRicSliceData(
+            unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+}
 
-// `Std.DTreeMap.Internal.Unit.RooSliceData`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Std.DTreeMap.Internal.Unit.RiiSliceData`
+    pub struct UnitRiiSliceData<T0>;
+}
+
+impl<T0: crate::Handle> UnitRiiSliceData<T0> {
+    /// `Std.DTreeMap.Internal.Unit.RiiSliceData.mk`
+    pub fn mk(
+        tree_map: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
+        range: crate::init::data::range::polymorphic::p_range::Rii<T0>,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            0,
+        );
+        UnitRiiSliceData(o, core::marker::PhantomData)
+    }
+    pub fn tree_map(
+        &self,
+    ) -> &crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj> {
+        unsafe {
+            self.0
+                .field::<crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>>(0)
+        }
+    }
+    /// `{ self with treeMap := v }`
+    pub fn with_tree_map(
+        self,
+        v: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
+    ) -> Self {
+        UnitRiiSliceData(
+            unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+    pub fn range(&self) -> &crate::init::data::range::polymorphic::p_range::Rii<T0> {
+        unsafe {
+            self.0
+                .field::<crate::init::data::range::polymorphic::p_range::Rii<T0>>(1)
+        }
+    }
+    /// `{ self with range := v }`
+    pub fn with_range(self, v: crate::init::data::range::polymorphic::p_range::Rii<T0>) -> Self {
+        UnitRiiSliceData(
+            unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+}
+
+crate::handle! {
+    /// `Std.DTreeMap.Internal.Unit.RioSliceData`
+    pub struct UnitRioSliceData<T0>;
+}
+
+impl<T0: crate::Handle> UnitRioSliceData<T0> {
+    /// `Std.DTreeMap.Internal.Unit.RioSliceData.mk`
+    pub fn mk(
+        tree_map: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
+        range: crate::init::data::range::polymorphic::p_range::Rio<T0>,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            0,
+        );
+        UnitRioSliceData(o, core::marker::PhantomData)
+    }
+    pub fn tree_map(
+        &self,
+    ) -> &crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj> {
+        unsafe {
+            self.0
+                .field::<crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>>(0)
+        }
+    }
+    /// `{ self with treeMap := v }`
+    pub fn with_tree_map(
+        self,
+        v: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
+    ) -> Self {
+        UnitRioSliceData(
+            unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+    pub fn range(&self) -> &crate::init::data::range::polymorphic::p_range::Rio<T0> {
+        unsafe {
+            self.0
+                .field::<crate::init::data::range::polymorphic::p_range::Rio<T0>>(1)
+        }
+    }
+    /// `{ self with range := v }`
+    pub fn with_range(self, v: crate::init::data::range::polymorphic::p_range::Rio<T0>) -> Self {
+        UnitRioSliceData(
+            unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+}
+
+crate::handle! {
+    /// `Std.DTreeMap.Internal.Unit.RocSliceData`
+    pub struct UnitRocSliceData<T0>;
+}
+
+impl<T0: crate::Handle> UnitRocSliceData<T0> {
+    /// `Std.DTreeMap.Internal.Unit.RocSliceData.mk`
+    pub fn mk(
+        tree_map: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
+        range: crate::init::data::range::polymorphic::p_range::Roc<T0>,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            0,
+        );
+        UnitRocSliceData(o, core::marker::PhantomData)
+    }
+    pub fn tree_map(
+        &self,
+    ) -> &crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj> {
+        unsafe {
+            self.0
+                .field::<crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>>(0)
+        }
+    }
+    /// `{ self with treeMap := v }`
+    pub fn with_tree_map(
+        self,
+        v: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
+    ) -> Self {
+        UnitRocSliceData(
+            unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+    pub fn range(&self) -> &crate::init::data::range::polymorphic::p_range::Roc<T0> {
+        unsafe {
+            self.0
+                .field::<crate::init::data::range::polymorphic::p_range::Roc<T0>>(1)
+        }
+    }
+    /// `{ self with range := v }`
+    pub fn with_range(self, v: crate::init::data::range::polymorphic::p_range::Roc<T0>) -> Self {
+        UnitRocSliceData(
+            unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+}
+
+crate::handle! {
+    /// `Std.DTreeMap.Internal.Unit.RoiSliceData`
+    pub struct UnitRoiSliceData<T0>;
+}
+
+impl<T0: crate::Handle> UnitRoiSliceData<T0> {
+    /// `Std.DTreeMap.Internal.Unit.RoiSliceData.mk`
+    pub fn mk(
+        tree_map: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
+        range: crate::init::data::range::polymorphic::p_range::Roi<T0>,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            0,
+        );
+        UnitRoiSliceData(o, core::marker::PhantomData)
+    }
+    pub fn tree_map(
+        &self,
+    ) -> &crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj> {
+        unsafe {
+            self.0
+                .field::<crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>>(0)
+        }
+    }
+    /// `{ self with treeMap := v }`
+    pub fn with_tree_map(
+        self,
+        v: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
+    ) -> Self {
+        UnitRoiSliceData(
+            unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+    pub fn range(&self) -> &crate::init::data::range::polymorphic::p_range::Roi<T0> {
+        unsafe {
+            self.0
+                .field::<crate::init::data::range::polymorphic::p_range::Roi<T0>>(1)
+        }
+    }
+    /// `{ self with range := v }`
+    pub fn with_range(self, v: crate::init::data::range::polymorphic::p_range::Roi<T0>) -> Self {
+        UnitRoiSliceData(
+            unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+}
+
+crate::handle! {
+    /// `Std.DTreeMap.Internal.Unit.RooSliceData`
+    pub struct UnitRooSliceData<T0>;
+}
+
+impl<T0: crate::Handle> UnitRooSliceData<T0> {
+    /// `Std.DTreeMap.Internal.Unit.RooSliceData.mk`
+    pub fn mk(
+        tree_map: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
+        range: crate::init::data::range::polymorphic::p_range::Roo<T0>,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            0,
+        );
+        UnitRooSliceData(o, core::marker::PhantomData)
+    }
+    pub fn tree_map(
+        &self,
+    ) -> &crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj> {
+        unsafe {
+            self.0
+                .field::<crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>>(0)
+        }
+    }
+    /// `{ self with treeMap := v }`
+    pub fn with_tree_map(
+        self,
+        v: crate::lean_std::data::d_tree_map::internal::def::Impl<T0, crate::Obj>,
+    ) -> Self {
+        UnitRooSliceData(
+            unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+    pub fn range(&self) -> &crate::init::data::range::polymorphic::p_range::Roo<T0> {
+        unsafe {
+            self.0
+                .field::<crate::init::data::range::polymorphic::p_range::Roo<T0>>(1)
+        }
+    }
+    /// `{ self with range := v }`
+    pub fn with_range(self, v: crate::init::data::range::polymorphic::p_range::Roo<T0>) -> Self {
+        UnitRooSliceData(
+            unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+}
 
 crate::handle! {
     /// `Std.DTreeMap.Internal.Zipper`

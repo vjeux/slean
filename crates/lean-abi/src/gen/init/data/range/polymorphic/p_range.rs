@@ -41,17 +41,17 @@ impl<T0: crate::Handle> Rcc<T0> {
 
 /// `Std.Rcc.HasRcoIntersection`, represented by its field `intersection`.
 #[repr(transparent)]
-pub struct HasRcoIntersection<T0>(pub crate::Closure, core::marker::PhantomData<(T0,)>);
+pub struct RccHasRcoIntersection<T0>(pub crate::Closure, core::marker::PhantomData<(T0,)>);
 
-impl<T0: crate::Handle> Clone for HasRcoIntersection<T0> {
+impl<T0: crate::Handle> Clone for RccHasRcoIntersection<T0> {
     fn clone(&self) -> Self {
-        HasRcoIntersection(self.0.clone(), core::marker::PhantomData)
+        RccHasRcoIntersection(self.0.clone(), core::marker::PhantomData)
     }
 }
 
-unsafe impl<T0: crate::Handle> crate::Handle for HasRcoIntersection<T0> {
+unsafe impl<T0: crate::Handle> crate::Handle for RccHasRcoIntersection<T0> {
     unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
-        HasRcoIntersection(
+        RccHasRcoIntersection(
             unsafe { <crate::Closure as crate::Handle>::from_raw(p) },
             core::marker::PhantomData,
         )
@@ -64,10 +64,10 @@ unsafe impl<T0: crate::Handle> crate::Handle for HasRcoIntersection<T0> {
     }
 }
 
-impl<T0: crate::Handle> HasRcoIntersection<T0> {
+impl<T0: crate::Handle> RccHasRcoIntersection<T0> {
     /// `Std.Rcc.HasRcoIntersection.mk`
     pub fn mk(intersection: crate::Closure) -> Self {
-        HasRcoIntersection(intersection, core::marker::PhantomData)
+        RccHasRcoIntersection(intersection, core::marker::PhantomData)
     }
     pub fn intersection(&self) -> &crate::Closure {
         &self.0
@@ -109,7 +109,40 @@ impl<T0: crate::Handle> Rci<T0> {
     }
 }
 
-// `Std.Rci.HasRcoIntersection`: its name collides with another type of this module; no view yet.
+/// `Std.Rci.HasRcoIntersection`, represented by its field `intersection`.
+#[repr(transparent)]
+pub struct RciHasRcoIntersection<T0>(pub crate::Closure, core::marker::PhantomData<(T0,)>);
+
+impl<T0: crate::Handle> Clone for RciHasRcoIntersection<T0> {
+    fn clone(&self) -> Self {
+        RciHasRcoIntersection(self.0.clone(), core::marker::PhantomData)
+    }
+}
+
+unsafe impl<T0: crate::Handle> crate::Handle for RciHasRcoIntersection<T0> {
+    unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
+        RciHasRcoIntersection(
+            unsafe { <crate::Closure as crate::Handle>::from_raw(p) },
+            core::marker::PhantomData,
+        )
+    }
+    fn into_raw(self) -> *mut crate::lean_object {
+        crate::Handle::into_raw(self.0)
+    }
+    fn as_raw(&self) -> *mut crate::lean_object {
+        crate::Handle::as_raw(&self.0)
+    }
+}
+
+impl<T0: crate::Handle> RciHasRcoIntersection<T0> {
+    /// `Std.Rci.HasRcoIntersection.mk`
+    pub fn mk(intersection: crate::Closure) -> Self {
+        RciHasRcoIntersection(intersection, core::marker::PhantomData)
+    }
+    pub fn intersection(&self) -> &crate::Closure {
+        &self.0
+    }
+}
 
 crate::handle! {
     /// `Std.Rco`
@@ -149,7 +182,40 @@ impl<T0: crate::Handle> Rco<T0> {
     }
 }
 
-// `Std.Rco.HasRcoIntersection`: its name collides with another type of this module; no view yet.
+/// `Std.Rco.HasRcoIntersection`, represented by its field `intersection`.
+#[repr(transparent)]
+pub struct RcoHasRcoIntersection<T0>(pub crate::Closure, core::marker::PhantomData<(T0,)>);
+
+impl<T0: crate::Handle> Clone for RcoHasRcoIntersection<T0> {
+    fn clone(&self) -> Self {
+        RcoHasRcoIntersection(self.0.clone(), core::marker::PhantomData)
+    }
+}
+
+unsafe impl<T0: crate::Handle> crate::Handle for RcoHasRcoIntersection<T0> {
+    unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
+        RcoHasRcoIntersection(
+            unsafe { <crate::Closure as crate::Handle>::from_raw(p) },
+            core::marker::PhantomData,
+        )
+    }
+    fn into_raw(self) -> *mut crate::lean_object {
+        crate::Handle::into_raw(self.0)
+    }
+    fn as_raw(&self) -> *mut crate::lean_object {
+        crate::Handle::as_raw(&self.0)
+    }
+}
+
+impl<T0: crate::Handle> RcoHasRcoIntersection<T0> {
+    /// `Std.Rco.HasRcoIntersection.mk`
+    pub fn mk(intersection: crate::Closure) -> Self {
+        RcoHasRcoIntersection(intersection, core::marker::PhantomData)
+    }
+    pub fn intersection(&self) -> &crate::Closure {
+        &self.0
+    }
+}
 
 /// `Std.Ric`, represented by its field `upper`.
 #[repr(transparent)]
@@ -186,7 +252,40 @@ impl<T0: crate::Handle> Ric<T0> {
     }
 }
 
-// `Std.Ric.HasRcoIntersection`: its name collides with another type of this module; no view yet.
+/// `Std.Ric.HasRcoIntersection`, represented by its field `intersection`.
+#[repr(transparent)]
+pub struct RicHasRcoIntersection<T0>(pub crate::Closure, core::marker::PhantomData<(T0,)>);
+
+impl<T0: crate::Handle> Clone for RicHasRcoIntersection<T0> {
+    fn clone(&self) -> Self {
+        RicHasRcoIntersection(self.0.clone(), core::marker::PhantomData)
+    }
+}
+
+unsafe impl<T0: crate::Handle> crate::Handle for RicHasRcoIntersection<T0> {
+    unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
+        RicHasRcoIntersection(
+            unsafe { <crate::Closure as crate::Handle>::from_raw(p) },
+            core::marker::PhantomData,
+        )
+    }
+    fn into_raw(self) -> *mut crate::lean_object {
+        crate::Handle::into_raw(self.0)
+    }
+    fn as_raw(&self) -> *mut crate::lean_object {
+        crate::Handle::as_raw(&self.0)
+    }
+}
+
+impl<T0: crate::Handle> RicHasRcoIntersection<T0> {
+    /// `Std.Ric.HasRcoIntersection.mk`
+    pub fn mk(intersection: crate::Closure) -> Self {
+        RicHasRcoIntersection(intersection, core::marker::PhantomData)
+    }
+    pub fn intersection(&self) -> &crate::Closure {
+        &self.0
+    }
+}
 
 crate::handle! {
     /// `Std.Rii`
@@ -249,7 +348,40 @@ impl<T0: crate::Handle> Rio<T0> {
     }
 }
 
-// `Std.Rio.HasRcoIntersection`: its name collides with another type of this module; no view yet.
+/// `Std.Rio.HasRcoIntersection`, represented by its field `intersection`.
+#[repr(transparent)]
+pub struct RioHasRcoIntersection<T0>(pub crate::Closure, core::marker::PhantomData<(T0,)>);
+
+impl<T0: crate::Handle> Clone for RioHasRcoIntersection<T0> {
+    fn clone(&self) -> Self {
+        RioHasRcoIntersection(self.0.clone(), core::marker::PhantomData)
+    }
+}
+
+unsafe impl<T0: crate::Handle> crate::Handle for RioHasRcoIntersection<T0> {
+    unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
+        RioHasRcoIntersection(
+            unsafe { <crate::Closure as crate::Handle>::from_raw(p) },
+            core::marker::PhantomData,
+        )
+    }
+    fn into_raw(self) -> *mut crate::lean_object {
+        crate::Handle::into_raw(self.0)
+    }
+    fn as_raw(&self) -> *mut crate::lean_object {
+        crate::Handle::as_raw(&self.0)
+    }
+}
+
+impl<T0: crate::Handle> RioHasRcoIntersection<T0> {
+    /// `Std.Rio.HasRcoIntersection.mk`
+    pub fn mk(intersection: crate::Closure) -> Self {
+        RioHasRcoIntersection(intersection, core::marker::PhantomData)
+    }
+    pub fn intersection(&self) -> &crate::Closure {
+        &self.0
+    }
+}
 
 crate::handle! {
     /// `Std.Roc`
@@ -289,7 +421,40 @@ impl<T0: crate::Handle> Roc<T0> {
     }
 }
 
-// `Std.Roc.HasRcoIntersection`: its name collides with another type of this module; no view yet.
+/// `Std.Roc.HasRcoIntersection`, represented by its field `intersection`.
+#[repr(transparent)]
+pub struct RocHasRcoIntersection<T0>(pub crate::Closure, core::marker::PhantomData<(T0,)>);
+
+impl<T0: crate::Handle> Clone for RocHasRcoIntersection<T0> {
+    fn clone(&self) -> Self {
+        RocHasRcoIntersection(self.0.clone(), core::marker::PhantomData)
+    }
+}
+
+unsafe impl<T0: crate::Handle> crate::Handle for RocHasRcoIntersection<T0> {
+    unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
+        RocHasRcoIntersection(
+            unsafe { <crate::Closure as crate::Handle>::from_raw(p) },
+            core::marker::PhantomData,
+        )
+    }
+    fn into_raw(self) -> *mut crate::lean_object {
+        crate::Handle::into_raw(self.0)
+    }
+    fn as_raw(&self) -> *mut crate::lean_object {
+        crate::Handle::as_raw(&self.0)
+    }
+}
+
+impl<T0: crate::Handle> RocHasRcoIntersection<T0> {
+    /// `Std.Roc.HasRcoIntersection.mk`
+    pub fn mk(intersection: crate::Closure) -> Self {
+        RocHasRcoIntersection(intersection, core::marker::PhantomData)
+    }
+    pub fn intersection(&self) -> &crate::Closure {
+        &self.0
+    }
+}
 
 /// `Std.Roi`, represented by its field `lower`.
 #[repr(transparent)]
@@ -326,7 +491,40 @@ impl<T0: crate::Handle> Roi<T0> {
     }
 }
 
-// `Std.Roi.HasRcoIntersection`: its name collides with another type of this module; no view yet.
+/// `Std.Roi.HasRcoIntersection`, represented by its field `intersection`.
+#[repr(transparent)]
+pub struct RoiHasRcoIntersection<T0>(pub crate::Closure, core::marker::PhantomData<(T0,)>);
+
+impl<T0: crate::Handle> Clone for RoiHasRcoIntersection<T0> {
+    fn clone(&self) -> Self {
+        RoiHasRcoIntersection(self.0.clone(), core::marker::PhantomData)
+    }
+}
+
+unsafe impl<T0: crate::Handle> crate::Handle for RoiHasRcoIntersection<T0> {
+    unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
+        RoiHasRcoIntersection(
+            unsafe { <crate::Closure as crate::Handle>::from_raw(p) },
+            core::marker::PhantomData,
+        )
+    }
+    fn into_raw(self) -> *mut crate::lean_object {
+        crate::Handle::into_raw(self.0)
+    }
+    fn as_raw(&self) -> *mut crate::lean_object {
+        crate::Handle::as_raw(&self.0)
+    }
+}
+
+impl<T0: crate::Handle> RoiHasRcoIntersection<T0> {
+    /// `Std.Roi.HasRcoIntersection.mk`
+    pub fn mk(intersection: crate::Closure) -> Self {
+        RoiHasRcoIntersection(intersection, core::marker::PhantomData)
+    }
+    pub fn intersection(&self) -> &crate::Closure {
+        &self.0
+    }
+}
 
 crate::handle! {
     /// `Std.Roo`
@@ -366,4 +564,37 @@ impl<T0: crate::Handle> Roo<T0> {
     }
 }
 
-// `Std.Roo.HasRcoIntersection`: its name collides with another type of this module; no view yet.
+/// `Std.Roo.HasRcoIntersection`, represented by its field `intersection`.
+#[repr(transparent)]
+pub struct RooHasRcoIntersection<T0>(pub crate::Closure, core::marker::PhantomData<(T0,)>);
+
+impl<T0: crate::Handle> Clone for RooHasRcoIntersection<T0> {
+    fn clone(&self) -> Self {
+        RooHasRcoIntersection(self.0.clone(), core::marker::PhantomData)
+    }
+}
+
+unsafe impl<T0: crate::Handle> crate::Handle for RooHasRcoIntersection<T0> {
+    unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
+        RooHasRcoIntersection(
+            unsafe { <crate::Closure as crate::Handle>::from_raw(p) },
+            core::marker::PhantomData,
+        )
+    }
+    fn into_raw(self) -> *mut crate::lean_object {
+        crate::Handle::into_raw(self.0)
+    }
+    fn as_raw(&self) -> *mut crate::lean_object {
+        crate::Handle::as_raw(&self.0)
+    }
+}
+
+impl<T0: crate::Handle> RooHasRcoIntersection<T0> {
+    /// `Std.Roo.HasRcoIntersection.mk`
+    pub fn mk(intersection: crate::Closure) -> Self {
+        RooHasRcoIntersection(intersection, core::marker::PhantomData)
+    }
+    pub fn intersection(&self) -> &crate::Closure {
+        &self.0
+    }
+}

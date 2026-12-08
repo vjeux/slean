@@ -467,10 +467,10 @@ impl MsgToInteractive {
 
 crate::handle! {
     /// `Lean.Widget.RpcEncodablePacket._@.Lean.Server.FileWorker.WidgetRequests.1564534894._hygCtx._hyg.1`
-    pub struct _1;
+    pub struct _1564534894_hygCtx_hyg1;
 }
 
-impl _1 {
+impl _1564534894_hygCtx_hyg1 {
     /// `Lean.Widget.RpcEncodablePacket.mk._@.Lean.Server.FileWorker.WidgetRequests.1564534894._hygCtx._hyg.1`
     pub fn mk(
         kind: crate::lean::data::json::basic::Json,
@@ -482,31 +482,245 @@ impl _1 {
             &[crate::obj::into_obj(kind), crate::obj::into_obj(info)],
             0,
         );
-        _1(o)
+        _1564534894_hygCtx_hyg1(o)
     }
     pub fn kind(&self) -> &crate::lean::data::json::basic::Json {
         unsafe { self.0.field::<crate::lean::data::json::basic::Json>(0) }
     }
     /// `{ self with kind := v }`
     pub fn with_kind(self, v: crate::lean::data::json::basic::Json) -> Self {
-        _1(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
+        _1564534894_hygCtx_hyg1(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
     }
     pub fn info(&self) -> &crate::lean::data::json::basic::Json {
         unsafe { self.0.field::<crate::lean::data::json::basic::Json>(1) }
     }
     /// `{ self with info := v }`
     pub fn with_info(self, v: crate::lean::data::json::basic::Json) -> Self {
-        _1(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
+        _1564534894_hygCtx_hyg1(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
     }
 }
 
-// `Lean.Widget.RpcEncodablePacket._@.Lean.Server.FileWorker.WidgetRequests.1923616455._hygCtx._hyg.1`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Lean.Widget.RpcEncodablePacket._@.Lean.Server.FileWorker.WidgetRequests.1923616455._hygCtx._hyg.1`
+    pub struct _1923616455_hygCtx_hyg1;
+}
 
-// `Lean.Widget.RpcEncodablePacket._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1`: its name collides with another type of this module; no view yet.
+impl _1923616455_hygCtx_hyg1 {
+    /// `Lean.Widget.RpcEncodablePacket.mk._@.Lean.Server.FileWorker.WidgetRequests.1923616455._hygCtx._hyg.1`
+    pub fn mk(
+        msg: crate::lean::data::json::basic::Json,
+        indent: crate::lean::data::json::basic::Json,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[crate::obj::into_obj(msg), crate::obj::into_obj(indent)],
+            0,
+        );
+        _1923616455_hygCtx_hyg1(o)
+    }
+    pub fn msg(&self) -> &crate::lean::data::json::basic::Json {
+        unsafe { self.0.field::<crate::lean::data::json::basic::Json>(0) }
+    }
+    /// `{ self with msg := v }`
+    pub fn with_msg(self, v: crate::lean::data::json::basic::Json) -> Self {
+        _1923616455_hygCtx_hyg1(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
+    }
+    pub fn indent(&self) -> &crate::lean::data::json::basic::Json {
+        unsafe { self.0.field::<crate::lean::data::json::basic::Json>(1) }
+    }
+    /// `{ self with indent := v }`
+    pub fn with_indent(self, v: crate::lean::data::json::basic::Json) -> Self {
+        _1923616455_hygCtx_hyg1(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
+    }
+}
 
-// `Lean.Widget.RpcEncodablePacket._@.Lean.Server.FileWorker.WidgetRequests.2734021171._hygCtx._hyg.1`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Lean.Widget.RpcEncodablePacket._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1`
+    pub struct _2377472685_hygCtx_hyg1;
+}
 
-// `Lean.Widget.RpcEncodablePacket._@.Lean.Server.FileWorker.WidgetRequests.4177755762._hygCtx._hyg.1`: its name collides with another type of this module; no view yet.
+/// The constructors of [`_2377472685_hygCtx_hyg1`], fields borrowed.
+pub enum _2377472685_hygCtx_hyg1View<'a> {
+    /// `Lean.Widget.RpcEncodablePacket.expr._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1`
+    Expr {
+        a0: &'a crate::lean::data::json::basic::Json,
+    },
+    /// `Lean.Widget.RpcEncodablePacket.goal._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1`
+    Goal {
+        a0: &'a crate::lean::data::json::basic::Json,
+    },
+    /// `Lean.Widget.RpcEncodablePacket.widget._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1`
+    Widget {
+        wi: &'a crate::lean::data::json::basic::Json,
+        alt: &'a crate::lean::data::json::basic::Json,
+    },
+    /// `Lean.Widget.RpcEncodablePacket.trace._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1`
+    Trace {
+        indent: &'a crate::lean::data::json::basic::Json,
+        cls: &'a crate::lean::data::json::basic::Json,
+        msg: &'a crate::lean::data::json::basic::Json,
+        collapsed: &'a crate::lean::data::json::basic::Json,
+        children: &'a crate::lean::data::json::basic::Json,
+    },
+    /// `Lean.Widget.RpcEncodablePacket.highlighted._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1`
+    Highlighted,
+}
+
+impl _2377472685_hygCtx_hyg1 {
+    /// `Lean.Widget.RpcEncodablePacket.expr._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1`
+    pub fn expr(a0: crate::lean::data::json::basic::Json) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0)], 0);
+        _2377472685_hygCtx_hyg1(o)
+    }
+    /// `Lean.Widget.RpcEncodablePacket.goal._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1`
+    pub fn goal(a0: crate::lean::data::json::basic::Json) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0)], 0);
+        _2377472685_hygCtx_hyg1(o)
+    }
+    /// `Lean.Widget.RpcEncodablePacket.widget._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1`
+    pub fn widget(
+        wi: crate::lean::data::json::basic::Json,
+        alt: crate::lean::data::json::basic::Json,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(wi), crate::obj::into_obj(alt)], 0);
+        _2377472685_hygCtx_hyg1(o)
+    }
+    /// `Lean.Widget.RpcEncodablePacket.trace._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1`
+    pub fn trace(
+        indent: crate::lean::data::json::basic::Json,
+        cls: crate::lean::data::json::basic::Json,
+        msg: crate::lean::data::json::basic::Json,
+        collapsed: crate::lean::data::json::basic::Json,
+        children: crate::lean::data::json::basic::Json,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            3,
+            &[
+                crate::obj::into_obj(indent),
+                crate::obj::into_obj(cls),
+                crate::obj::into_obj(msg),
+                crate::obj::into_obj(collapsed),
+                crate::obj::into_obj(children),
+            ],
+            0,
+        );
+        _2377472685_hygCtx_hyg1(o)
+    }
+    /// `Lean.Widget.RpcEncodablePacket.highlighted._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1`
+    pub fn highlighted() -> Self {
+        _2377472685_hygCtx_hyg1(crate::Obj::boxed(4))
+    }
+    pub fn view(&self) -> _2377472685_hygCtx_hyg1View<'_> {
+        match self.0.tag() {
+            0 => _2377472685_hygCtx_hyg1View::Expr {
+                a0: unsafe { self.0.field::<crate::lean::data::json::basic::Json>(0) },
+            },
+            1 => _2377472685_hygCtx_hyg1View::Goal {
+                a0: unsafe { self.0.field::<crate::lean::data::json::basic::Json>(0) },
+            },
+            2 => _2377472685_hygCtx_hyg1View::Widget {
+                wi: unsafe { self.0.field::<crate::lean::data::json::basic::Json>(0) },
+                alt: unsafe { self.0.field::<crate::lean::data::json::basic::Json>(1) },
+            },
+            3 => _2377472685_hygCtx_hyg1View::Trace {
+                indent: unsafe { self.0.field::<crate::lean::data::json::basic::Json>(0) },
+                cls: unsafe { self.0.field::<crate::lean::data::json::basic::Json>(1) },
+                msg: unsafe { self.0.field::<crate::lean::data::json::basic::Json>(2) },
+                collapsed: unsafe { self.0.field::<crate::lean::data::json::basic::Json>(3) },
+                children: unsafe { self.0.field::<crate::lean::data::json::basic::Json>(4) },
+            },
+            4 => _2377472685_hygCtx_hyg1View::Highlighted,
+            t => panic!("_2377472685_hygCtx_hyg1: invalid constructor tag {t}"),
+        }
+    }
+}
+
+crate::handle! {
+    /// `Lean.Widget.RpcEncodablePacket._@.Lean.Server.FileWorker.WidgetRequests.2734021171._hygCtx._hyg.1`
+    pub struct _2734021171_hygCtx_hyg1;
+}
+
+impl _2734021171_hygCtx_hyg1 {
+    /// `Lean.Widget.RpcEncodablePacket.mk._@.Lean.Server.FileWorker.WidgetRequests.2734021171._hygCtx._hyg.1`
+    pub fn mk(
+        r#type: crate::lean::data::json::basic::Json,
+        expr_explicit: crate::lean::data::json::basic::Json,
+        doc: crate::lean::data::json::basic::Json,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[
+                crate::obj::into_obj(r#type),
+                crate::obj::into_obj(expr_explicit),
+                crate::obj::into_obj(doc),
+            ],
+            0,
+        );
+        _2734021171_hygCtx_hyg1(o)
+    }
+    pub fn r#type(&self) -> &crate::lean::data::json::basic::Json {
+        unsafe { self.0.field::<crate::lean::data::json::basic::Json>(0) }
+    }
+    /// `{ self with type := v }`
+    pub fn with_type(self, v: crate::lean::data::json::basic::Json) -> Self {
+        _2734021171_hygCtx_hyg1(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 3, 0) })
+    }
+    pub fn expr_explicit(&self) -> &crate::lean::data::json::basic::Json {
+        unsafe { self.0.field::<crate::lean::data::json::basic::Json>(1) }
+    }
+    /// `{ self with exprExplicit := v }`
+    pub fn with_expr_explicit(self, v: crate::lean::data::json::basic::Json) -> Self {
+        _2734021171_hygCtx_hyg1(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 3, 0) })
+    }
+    pub fn doc(&self) -> &crate::lean::data::json::basic::Json {
+        unsafe { self.0.field::<crate::lean::data::json::basic::Json>(2) }
+    }
+    /// `{ self with doc := v }`
+    pub fn with_doc(self, v: crate::lean::data::json::basic::Json) -> Self {
+        _2734021171_hygCtx_hyg1(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 3, 0) })
+    }
+}
+
+crate::handle! {
+    /// `Lean.Widget.RpcEncodablePacket._@.Lean.Server.FileWorker.WidgetRequests.4177755762._hygCtx._hyg.1`
+    pub struct _4177755762_hygCtx_hyg1;
+}
+
+impl _4177755762_hygCtx_hyg1 {
+    /// `Lean.Widget.RpcEncodablePacket.mk._@.Lean.Server.FileWorker.WidgetRequests.4177755762._hygCtx._hyg.1`
+    pub fn mk(
+        query: crate::lean::data::json::basic::Json,
+        msg: crate::lean::data::json::basic::Json,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[crate::obj::into_obj(query), crate::obj::into_obj(msg)],
+            0,
+        );
+        _4177755762_hygCtx_hyg1(o)
+    }
+    pub fn query(&self) -> &crate::lean::data::json::basic::Json {
+        unsafe { self.0.field::<crate::lean::data::json::basic::Json>(0) }
+    }
+    /// `{ self with query := v }`
+    pub fn with_query(self, v: crate::lean::data::json::basic::Json) -> Self {
+        _4177755762_hygCtx_hyg1(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
+    }
+    pub fn msg(&self) -> &crate::lean::data::json::basic::Json {
+        unsafe { self.0.field::<crate::lean::data::json::basic::Json>(1) }
+    }
+    /// `{ self with msg := v }`
+    pub fn with_msg(self, v: crate::lean::data::json::basic::Json) -> Self {
+        _4177755762_hygCtx_hyg1(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
+    }
+}
 
 crate::handle! {
     /// `_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.Highlighted`
@@ -573,8 +787,8 @@ impl TaggedTextHighlightState {
     /// `_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.TaggedTextHighlightState.mk`
     pub fn mk(
         query: crate::Str,
-        ms: crate::Array<crate::init::prelude::Raw>,
-        p: crate::init::prelude::Raw,
+        ms: crate::Array<crate::init::prelude::PosRaw>,
+        p: crate::init::prelude::PosRaw,
         any_highlight: bool,
     ) -> Self {
         #[allow(unused_mut)]
@@ -597,18 +811,21 @@ impl TaggedTextHighlightState {
     pub fn with_query(self, v: crate::Str) -> Self {
         TaggedTextHighlightState(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 3, 1) })
     }
-    pub fn ms(&self) -> &crate::Array<crate::init::prelude::Raw> {
-        unsafe { self.0.field::<crate::Array<crate::init::prelude::Raw>>(1) }
+    pub fn ms(&self) -> &crate::Array<crate::init::prelude::PosRaw> {
+        unsafe {
+            self.0
+                .field::<crate::Array<crate::init::prelude::PosRaw>>(1)
+        }
     }
     /// `{ self with ms := v }`
-    pub fn with_ms(self, v: crate::Array<crate::init::prelude::Raw>) -> Self {
+    pub fn with_ms(self, v: crate::Array<crate::init::prelude::PosRaw>) -> Self {
         TaggedTextHighlightState(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 3, 1) })
     }
-    pub fn p(&self) -> &crate::init::prelude::Raw {
-        unsafe { self.0.field::<crate::init::prelude::Raw>(2) }
+    pub fn p(&self) -> &crate::init::prelude::PosRaw {
+        unsafe { self.0.field::<crate::init::prelude::PosRaw>(2) }
     }
     /// `{ self with p := v }`
-    pub fn with_p(self, v: crate::init::prelude::Raw) -> Self {
+    pub fn with_p(self, v: crate::init::prelude::PosRaw) -> Self {
         TaggedTextHighlightState(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 3, 1) })
     }
     pub fn any_highlight(&self) -> bool {

@@ -8,18 +8,18 @@ crate::handle! {
 
 impl ModuleParserState {
     /// `Lean.Parser.ModuleParserState.mk`
-    pub fn mk(pos: crate::init::prelude::Raw, recovering: bool, has_leading: bool) -> Self {
+    pub fn mk(pos: crate::init::prelude::PosRaw, recovering: bool, has_leading: bool) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(pos)], 2);
         unsafe { o.set_scalar::<u8>(8, recovering as u8) };
         unsafe { o.set_scalar::<u8>(9, has_leading as u8) };
         ModuleParserState(o)
     }
-    pub fn pos(&self) -> &crate::init::prelude::Raw {
-        unsafe { self.0.field::<crate::init::prelude::Raw>(0) }
+    pub fn pos(&self) -> &crate::init::prelude::PosRaw {
+        unsafe { self.0.field::<crate::init::prelude::PosRaw>(0) }
     }
     /// `{ self with pos := v }`
-    pub fn with_pos(self, v: crate::init::prelude::Raw) -> Self {
+    pub fn with_pos(self, v: crate::init::prelude::PosRaw) -> Self {
         ModuleParserState(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 1, 2) })
     }
     pub fn recovering(&self) -> bool {

@@ -75,18 +75,25 @@ impl crate::BoxScalar for Error {
 
 /// `Std.Broadcast.Receiver`, represented by its field `inner`.
 #[repr(transparent)]
-pub struct Receiver<T0>(pub crate::Obj, core::marker::PhantomData<(T0,)>);
+pub struct BroadcastReceiver<T0>(
+    pub crate::lean_std::sync::broadcast::BoundedReceiver<T0>,
+    core::marker::PhantomData<(T0,)>,
+);
 
-impl<T0: crate::Handle> Clone for Receiver<T0> {
+impl<T0: crate::Handle> Clone for BroadcastReceiver<T0> {
     fn clone(&self) -> Self {
-        Receiver(self.0.clone(), core::marker::PhantomData)
+        BroadcastReceiver(self.0.clone(), core::marker::PhantomData)
     }
 }
 
-unsafe impl<T0: crate::Handle> crate::Handle for Receiver<T0> {
+unsafe impl<T0: crate::Handle> crate::Handle for BroadcastReceiver<T0> {
     unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
-        Receiver(
-            unsafe { <crate::Obj as crate::Handle>::from_raw(p) },
+        BroadcastReceiver(
+            unsafe {
+                <crate::lean_std::sync::broadcast::BoundedReceiver<T0> as crate::Handle>::from_raw(
+                    p,
+                )
+            },
             core::marker::PhantomData,
         )
     }
@@ -98,12 +105,12 @@ unsafe impl<T0: crate::Handle> crate::Handle for Receiver<T0> {
     }
 }
 
-impl<T0: crate::Handle> Receiver<T0> {
+impl<T0: crate::Handle> BroadcastReceiver<T0> {
     /// `_private.Std.Sync.Broadcast.0.Std.Broadcast.Receiver.mk`
-    pub fn mk(inner: crate::Obj) -> Self {
-        Receiver(inner, core::marker::PhantomData)
+    pub fn mk(inner: crate::lean_std::sync::broadcast::BoundedReceiver<T0>) -> Self {
+        BroadcastReceiver(inner, core::marker::PhantomData)
     }
-    pub fn inner(&self) -> &crate::Obj {
+    pub fn inner(&self) -> &crate::lean_std::sync::broadcast::BoundedReceiver<T0> {
         &self.0
     }
 }
@@ -152,7 +159,53 @@ impl<T0: crate::Handle> Bounded<T0> {
     }
 }
 
-// `_private.Std.Sync.Broadcast.0.Std.Bounded.Receiver`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `_private.Std.Sync.Broadcast.0.Std.Bounded.Receiver`
+    pub struct BoundedReceiver<T0>;
+}
+
+impl<T0: crate::Handle> BoundedReceiver<T0> {
+    /// `_private.Std.Sync.Broadcast.0.Std.Bounded.Receiver.mk`
+    pub fn mk(
+        state: crate::lean_std::sync::mutex::Mutex<crate::lean_std::sync::broadcast::State<T0>>,
+        id: crate::Nat,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[crate::obj::into_obj(state), crate::obj::into_obj(id)],
+            0,
+        );
+        BoundedReceiver(o, core::marker::PhantomData)
+    }
+    pub fn state(
+        &self,
+    ) -> &crate::lean_std::sync::mutex::Mutex<crate::lean_std::sync::broadcast::State<T0>> {
+        unsafe {
+            self.0.field::<crate::lean_std::sync::mutex::Mutex<crate::lean_std::sync::broadcast::State<T0>>>(0)
+        }
+    }
+    /// `{ self with state := v }`
+    pub fn with_state(
+        self,
+        v: crate::lean_std::sync::mutex::Mutex<crate::lean_std::sync::broadcast::State<T0>>,
+    ) -> Self {
+        BoundedReceiver(
+            unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+    pub fn id(&self) -> &crate::Nat {
+        unsafe { self.0.field::<crate::Nat>(1) }
+    }
+    /// `{ self with id := v }`
+    pub fn with_id(self, v: crate::Nat) -> Self {
+        BoundedReceiver(
+            unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) },
+            core::marker::PhantomData,
+        )
+    }
+}
 
 crate::handle! {
     /// `_private.Std.Sync.Broadcast.0.Std.Bounded.State`

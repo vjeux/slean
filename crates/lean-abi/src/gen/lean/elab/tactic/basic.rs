@@ -39,7 +39,7 @@ impl EvalTacticFailure {
     /// `Lean.Elab.Tactic.EvalTacticFailure.mk`
     pub fn mk(
         exception: crate::lean::exception::Exception,
-        state: crate::lean::elab::term::term_elab_m::SavedState,
+        state: crate::lean::elab::term::term_elab_m::TacticSavedState,
     ) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
@@ -56,14 +56,14 @@ impl EvalTacticFailure {
     pub fn with_exception(self, v: crate::lean::exception::Exception) -> Self {
         EvalTacticFailure(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
     }
-    pub fn state(&self) -> &crate::lean::elab::term::term_elab_m::SavedState {
+    pub fn state(&self) -> &crate::lean::elab::term::term_elab_m::TacticSavedState {
         unsafe {
             self.0
-                .field::<crate::lean::elab::term::term_elab_m::SavedState>(1)
+                .field::<crate::lean::elab::term::term_elab_m::TacticSavedState>(1)
         }
     }
     /// `{ self with state := v }`
-    pub fn with_state(self, v: crate::lean::elab::term::term_elab_m::SavedState) -> Self {
+    pub fn with_state(self, v: crate::lean::elab::term::term_elab_m::TacticSavedState) -> Self {
         EvalTacticFailure(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
     }
 }

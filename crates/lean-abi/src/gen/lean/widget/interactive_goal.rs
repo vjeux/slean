@@ -404,17 +404,19 @@ impl InteractiveTermGoal {
 
 /// `Lean.Widget.RpcEncodablePacket._@.Lean.Widget.InteractiveGoal.1490754142._hygCtx._hyg.1`, represented by its field `goals`.
 #[repr(transparent)]
-pub struct _1(pub crate::lean::data::json::basic::Json);
+pub struct _1490754142_hygCtx_hyg1(pub crate::lean::data::json::basic::Json);
 
-impl Clone for _1 {
+impl Clone for _1490754142_hygCtx_hyg1 {
     fn clone(&self) -> Self {
-        _1(self.0.clone())
+        _1490754142_hygCtx_hyg1(self.0.clone())
     }
 }
 
-unsafe impl crate::Handle for _1 {
+unsafe impl crate::Handle for _1490754142_hygCtx_hyg1 {
     unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
-        _1(unsafe { <crate::lean::data::json::basic::Json as crate::Handle>::from_raw(p) })
+        _1490754142_hygCtx_hyg1(unsafe {
+            <crate::lean::data::json::basic::Json as crate::Handle>::from_raw(p)
+        })
     }
     fn into_raw(self) -> *mut crate::lean_object {
         crate::Handle::into_raw(self.0)
@@ -424,18 +426,294 @@ unsafe impl crate::Handle for _1 {
     }
 }
 
-impl _1 {
+impl _1490754142_hygCtx_hyg1 {
     /// `Lean.Widget.RpcEncodablePacket.mk._@.Lean.Widget.InteractiveGoal.1490754142._hygCtx._hyg.1`
     pub fn mk(goals: crate::lean::data::json::basic::Json) -> Self {
-        _1(goals)
+        _1490754142_hygCtx_hyg1(goals)
     }
     pub fn goals(&self) -> &crate::lean::data::json::basic::Json {
         &self.0
     }
 }
 
-// `Lean.Widget.RpcEncodablePacket._@.Lean.Widget.InteractiveGoal.2553565095._hygCtx._hyg.1`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Lean.Widget.RpcEncodablePacket._@.Lean.Widget.InteractiveGoal.2553565095._hygCtx._hyg.1`
+    pub struct _2553565095_hygCtx_hyg1;
+}
 
-// `Lean.Widget.RpcEncodablePacket._@.Lean.Widget.InteractiveGoal.3114798910._hygCtx._hyg.1`: its name collides with another type of this module; no view yet.
+impl _2553565095_hygCtx_hyg1 {
+    /// `Lean.Widget.RpcEncodablePacket.mk._@.Lean.Widget.InteractiveGoal.2553565095._hygCtx._hyg.1`
+    pub fn mk(
+        hyps: crate::lean::data::json::basic::Json,
+        r#type: crate::lean::data::json::basic::Json,
+        ctx: crate::lean::data::json::basic::Json,
+        range: crate::lean::data::json::basic::Json,
+        term: crate::lean::data::json::basic::Json,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[
+                crate::obj::into_obj(hyps),
+                crate::obj::into_obj(r#type),
+                crate::obj::into_obj(ctx),
+                crate::obj::into_obj(range),
+                crate::obj::into_obj(term),
+            ],
+            0,
+        );
+        _2553565095_hygCtx_hyg1(o)
+    }
+    pub fn hyps(&self) -> &crate::lean::data::json::basic::Json {
+        unsafe { self.0.field::<crate::lean::data::json::basic::Json>(0) }
+    }
+    /// `{ self with hyps := v }`
+    pub fn with_hyps(self, v: crate::lean::data::json::basic::Json) -> Self {
+        _2553565095_hygCtx_hyg1(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 5, 0) })
+    }
+    pub fn r#type(&self) -> &crate::lean::data::json::basic::Json {
+        unsafe { self.0.field::<crate::lean::data::json::basic::Json>(1) }
+    }
+    /// `{ self with type := v }`
+    pub fn with_type(self, v: crate::lean::data::json::basic::Json) -> Self {
+        _2553565095_hygCtx_hyg1(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 5, 0) })
+    }
+    pub fn ctx(&self) -> &crate::lean::data::json::basic::Json {
+        unsafe { self.0.field::<crate::lean::data::json::basic::Json>(2) }
+    }
+    /// `{ self with ctx := v }`
+    pub fn with_ctx(self, v: crate::lean::data::json::basic::Json) -> Self {
+        _2553565095_hygCtx_hyg1(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 5, 0) })
+    }
+    pub fn range(&self) -> &crate::lean::data::json::basic::Json {
+        unsafe { self.0.field::<crate::lean::data::json::basic::Json>(3) }
+    }
+    /// `{ self with range := v }`
+    pub fn with_range(self, v: crate::lean::data::json::basic::Json) -> Self {
+        _2553565095_hygCtx_hyg1(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 5, 0) })
+    }
+    pub fn term(&self) -> &crate::lean::data::json::basic::Json {
+        unsafe { self.0.field::<crate::lean::data::json::basic::Json>(4) }
+    }
+    /// `{ self with term := v }`
+    pub fn with_term(self, v: crate::lean::data::json::basic::Json) -> Self {
+        _2553565095_hygCtx_hyg1(unsafe { self.0.with_field(4, crate::obj::into_obj(v), 5, 0) })
+    }
+}
 
-// `Lean.Widget.RpcEncodablePacket._@.Lean.Widget.InteractiveGoal.562241082._hygCtx._hyg.1`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Lean.Widget.RpcEncodablePacket._@.Lean.Widget.InteractiveGoal.3114798910._hygCtx._hyg.1`
+    pub struct _3114798910_hygCtx_hyg1;
+}
+
+impl _3114798910_hygCtx_hyg1 {
+    /// `Lean.Widget.RpcEncodablePacket.mk._@.Lean.Widget.InteractiveGoal.3114798910._hygCtx._hyg.1`
+    pub fn mk(
+        hyps: crate::lean::data::json::basic::Json,
+        r#type: crate::lean::data::json::basic::Json,
+        ctx: crate::lean::data::json::basic::Json,
+        user_name_q: crate::Option<crate::lean::data::json::basic::Json>,
+        goal_prefix: crate::lean::data::json::basic::Json,
+        mvar_id: crate::lean::data::json::basic::Json,
+        is_inserted_q: crate::Option<crate::lean::data::json::basic::Json>,
+        is_removed_q: crate::Option<crate::lean::data::json::basic::Json>,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[
+                crate::obj::into_obj(hyps),
+                crate::obj::into_obj(r#type),
+                crate::obj::into_obj(ctx),
+                crate::obj::into_obj(user_name_q),
+                crate::obj::into_obj(goal_prefix),
+                crate::obj::into_obj(mvar_id),
+                crate::obj::into_obj(is_inserted_q),
+                crate::obj::into_obj(is_removed_q),
+            ],
+            0,
+        );
+        _3114798910_hygCtx_hyg1(o)
+    }
+    pub fn hyps(&self) -> &crate::lean::data::json::basic::Json {
+        unsafe { self.0.field::<crate::lean::data::json::basic::Json>(0) }
+    }
+    /// `{ self with hyps := v }`
+    pub fn with_hyps(self, v: crate::lean::data::json::basic::Json) -> Self {
+        _3114798910_hygCtx_hyg1(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 8, 0) })
+    }
+    pub fn r#type(&self) -> &crate::lean::data::json::basic::Json {
+        unsafe { self.0.field::<crate::lean::data::json::basic::Json>(1) }
+    }
+    /// `{ self with type := v }`
+    pub fn with_type(self, v: crate::lean::data::json::basic::Json) -> Self {
+        _3114798910_hygCtx_hyg1(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 8, 0) })
+    }
+    pub fn ctx(&self) -> &crate::lean::data::json::basic::Json {
+        unsafe { self.0.field::<crate::lean::data::json::basic::Json>(2) }
+    }
+    /// `{ self with ctx := v }`
+    pub fn with_ctx(self, v: crate::lean::data::json::basic::Json) -> Self {
+        _3114798910_hygCtx_hyg1(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 8, 0) })
+    }
+    pub fn user_name_q(&self) -> &crate::Option<crate::lean::data::json::basic::Json> {
+        unsafe {
+            self.0
+                .field::<crate::Option<crate::lean::data::json::basic::Json>>(3)
+        }
+    }
+    /// `{ self with userName? := v }`
+    pub fn with_user_name_q(self, v: crate::Option<crate::lean::data::json::basic::Json>) -> Self {
+        _3114798910_hygCtx_hyg1(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 8, 0) })
+    }
+    pub fn goal_prefix(&self) -> &crate::lean::data::json::basic::Json {
+        unsafe { self.0.field::<crate::lean::data::json::basic::Json>(4) }
+    }
+    /// `{ self with goalPrefix := v }`
+    pub fn with_goal_prefix(self, v: crate::lean::data::json::basic::Json) -> Self {
+        _3114798910_hygCtx_hyg1(unsafe { self.0.with_field(4, crate::obj::into_obj(v), 8, 0) })
+    }
+    pub fn mvar_id(&self) -> &crate::lean::data::json::basic::Json {
+        unsafe { self.0.field::<crate::lean::data::json::basic::Json>(5) }
+    }
+    /// `{ self with mvarId := v }`
+    pub fn with_mvar_id(self, v: crate::lean::data::json::basic::Json) -> Self {
+        _3114798910_hygCtx_hyg1(unsafe { self.0.with_field(5, crate::obj::into_obj(v), 8, 0) })
+    }
+    pub fn is_inserted_q(&self) -> &crate::Option<crate::lean::data::json::basic::Json> {
+        unsafe {
+            self.0
+                .field::<crate::Option<crate::lean::data::json::basic::Json>>(6)
+        }
+    }
+    /// `{ self with isInserted? := v }`
+    pub fn with_is_inserted_q(
+        self,
+        v: crate::Option<crate::lean::data::json::basic::Json>,
+    ) -> Self {
+        _3114798910_hygCtx_hyg1(unsafe { self.0.with_field(6, crate::obj::into_obj(v), 8, 0) })
+    }
+    pub fn is_removed_q(&self) -> &crate::Option<crate::lean::data::json::basic::Json> {
+        unsafe {
+            self.0
+                .field::<crate::Option<crate::lean::data::json::basic::Json>>(7)
+        }
+    }
+    /// `{ self with isRemoved? := v }`
+    pub fn with_is_removed_q(self, v: crate::Option<crate::lean::data::json::basic::Json>) -> Self {
+        _3114798910_hygCtx_hyg1(unsafe { self.0.with_field(7, crate::obj::into_obj(v), 8, 0) })
+    }
+}
+
+crate::handle! {
+    /// `Lean.Widget.RpcEncodablePacket._@.Lean.Widget.InteractiveGoal.562241082._hygCtx._hyg.1`
+    pub struct _562241082_hygCtx_hyg1;
+}
+
+impl _562241082_hygCtx_hyg1 {
+    /// `Lean.Widget.RpcEncodablePacket.mk._@.Lean.Widget.InteractiveGoal.562241082._hygCtx._hyg.1`
+    pub fn mk(
+        names: crate::lean::data::json::basic::Json,
+        fvar_ids: crate::lean::data::json::basic::Json,
+        r#type: crate::lean::data::json::basic::Json,
+        val_q: crate::Option<crate::lean::data::json::basic::Json>,
+        is_instance_q: crate::Option<crate::lean::data::json::basic::Json>,
+        is_type_q: crate::Option<crate::lean::data::json::basic::Json>,
+        is_inserted_q: crate::Option<crate::lean::data::json::basic::Json>,
+        is_removed_q: crate::Option<crate::lean::data::json::basic::Json>,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[
+                crate::obj::into_obj(names),
+                crate::obj::into_obj(fvar_ids),
+                crate::obj::into_obj(r#type),
+                crate::obj::into_obj(val_q),
+                crate::obj::into_obj(is_instance_q),
+                crate::obj::into_obj(is_type_q),
+                crate::obj::into_obj(is_inserted_q),
+                crate::obj::into_obj(is_removed_q),
+            ],
+            0,
+        );
+        _562241082_hygCtx_hyg1(o)
+    }
+    pub fn names(&self) -> &crate::lean::data::json::basic::Json {
+        unsafe { self.0.field::<crate::lean::data::json::basic::Json>(0) }
+    }
+    /// `{ self with names := v }`
+    pub fn with_names(self, v: crate::lean::data::json::basic::Json) -> Self {
+        _562241082_hygCtx_hyg1(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 8, 0) })
+    }
+    pub fn fvar_ids(&self) -> &crate::lean::data::json::basic::Json {
+        unsafe { self.0.field::<crate::lean::data::json::basic::Json>(1) }
+    }
+    /// `{ self with fvarIds := v }`
+    pub fn with_fvar_ids(self, v: crate::lean::data::json::basic::Json) -> Self {
+        _562241082_hygCtx_hyg1(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 8, 0) })
+    }
+    pub fn r#type(&self) -> &crate::lean::data::json::basic::Json {
+        unsafe { self.0.field::<crate::lean::data::json::basic::Json>(2) }
+    }
+    /// `{ self with type := v }`
+    pub fn with_type(self, v: crate::lean::data::json::basic::Json) -> Self {
+        _562241082_hygCtx_hyg1(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 8, 0) })
+    }
+    pub fn val_q(&self) -> &crate::Option<crate::lean::data::json::basic::Json> {
+        unsafe {
+            self.0
+                .field::<crate::Option<crate::lean::data::json::basic::Json>>(3)
+        }
+    }
+    /// `{ self with val? := v }`
+    pub fn with_val_q(self, v: crate::Option<crate::lean::data::json::basic::Json>) -> Self {
+        _562241082_hygCtx_hyg1(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 8, 0) })
+    }
+    pub fn is_instance_q(&self) -> &crate::Option<crate::lean::data::json::basic::Json> {
+        unsafe {
+            self.0
+                .field::<crate::Option<crate::lean::data::json::basic::Json>>(4)
+        }
+    }
+    /// `{ self with isInstance? := v }`
+    pub fn with_is_instance_q(
+        self,
+        v: crate::Option<crate::lean::data::json::basic::Json>,
+    ) -> Self {
+        _562241082_hygCtx_hyg1(unsafe { self.0.with_field(4, crate::obj::into_obj(v), 8, 0) })
+    }
+    pub fn is_type_q(&self) -> &crate::Option<crate::lean::data::json::basic::Json> {
+        unsafe {
+            self.0
+                .field::<crate::Option<crate::lean::data::json::basic::Json>>(5)
+        }
+    }
+    /// `{ self with isType? := v }`
+    pub fn with_is_type_q(self, v: crate::Option<crate::lean::data::json::basic::Json>) -> Self {
+        _562241082_hygCtx_hyg1(unsafe { self.0.with_field(5, crate::obj::into_obj(v), 8, 0) })
+    }
+    pub fn is_inserted_q(&self) -> &crate::Option<crate::lean::data::json::basic::Json> {
+        unsafe {
+            self.0
+                .field::<crate::Option<crate::lean::data::json::basic::Json>>(6)
+        }
+    }
+    /// `{ self with isInserted? := v }`
+    pub fn with_is_inserted_q(
+        self,
+        v: crate::Option<crate::lean::data::json::basic::Json>,
+    ) -> Self {
+        _562241082_hygCtx_hyg1(unsafe { self.0.with_field(6, crate::obj::into_obj(v), 8, 0) })
+    }
+    pub fn is_removed_q(&self) -> &crate::Option<crate::lean::data::json::basic::Json> {
+        unsafe {
+            self.0
+                .field::<crate::Option<crate::lean::data::json::basic::Json>>(7)
+        }
+    }
+    /// `{ self with isRemoved? := v }`
+    pub fn with_is_removed_q(self, v: crate::Option<crate::lean::data::json::basic::Json>) -> Self {
+        _562241082_hygCtx_hyg1(unsafe { self.0.with_field(7, crate::obj::into_obj(v), 8, 0) })
+    }
+}

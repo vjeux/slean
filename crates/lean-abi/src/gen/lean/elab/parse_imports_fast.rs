@@ -10,7 +10,7 @@ impl State {
     /// `Lean.ParseImports.State.mk`
     pub fn mk(
         imports: crate::Array<crate::lean::setup::Import>,
-        pos: crate::init::prelude::Raw,
+        pos: crate::init::prelude::PosRaw,
         bad_modifier: bool,
         error_q: crate::Option<crate::Str>,
         is_module: bool,
@@ -42,11 +42,11 @@ impl State {
     pub fn with_imports(self, v: crate::Array<crate::lean::setup::Import>) -> Self {
         State(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 3, 5) })
     }
-    pub fn pos(&self) -> &crate::init::prelude::Raw {
-        unsafe { self.0.field::<crate::init::prelude::Raw>(1) }
+    pub fn pos(&self) -> &crate::init::prelude::PosRaw {
+        unsafe { self.0.field::<crate::init::prelude::PosRaw>(1) }
     }
     /// `{ self with pos := v }`
-    pub fn with_pos(self, v: crate::init::prelude::Raw) -> Self {
+    pub fn with_pos(self, v: crate::init::prelude::PosRaw) -> Self {
         State(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 3, 5) })
     }
     pub fn bad_modifier(&self) -> bool {

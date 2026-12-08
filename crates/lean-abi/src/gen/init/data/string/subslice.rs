@@ -9,8 +9,8 @@ crate::handle! {
 impl Subslice {
     /// `String.Slice.Subslice.mk`
     pub fn mk(
-        start_inclusive: crate::init::data::string::defs::Pos,
-        end_exclusive: crate::init::data::string::defs::Pos,
+        start_inclusive: crate::init::data::string::defs::SlicePos,
+        end_exclusive: crate::init::data::string::defs::SlicePos,
     ) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
@@ -23,18 +23,18 @@ impl Subslice {
         );
         Subslice(o)
     }
-    pub fn start_inclusive(&self) -> &crate::init::data::string::defs::Pos {
-        unsafe { self.0.field::<crate::init::data::string::defs::Pos>(0) }
+    pub fn start_inclusive(&self) -> &crate::init::data::string::defs::SlicePos {
+        unsafe { self.0.field::<crate::init::data::string::defs::SlicePos>(0) }
     }
     /// `{ self with startInclusive := v }`
-    pub fn with_start_inclusive(self, v: crate::init::data::string::defs::Pos) -> Self {
+    pub fn with_start_inclusive(self, v: crate::init::data::string::defs::SlicePos) -> Self {
         Subslice(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
     }
-    pub fn end_exclusive(&self) -> &crate::init::data::string::defs::Pos {
-        unsafe { self.0.field::<crate::init::data::string::defs::Pos>(1) }
+    pub fn end_exclusive(&self) -> &crate::init::data::string::defs::SlicePos {
+        unsafe { self.0.field::<crate::init::data::string::defs::SlicePos>(1) }
     }
     /// `{ self with endExclusive := v }`
-    pub fn with_end_exclusive(self, v: crate::init::data::string::defs::Pos) -> Self {
+    pub fn with_end_exclusive(self, v: crate::init::data::string::defs::SlicePos) -> Self {
         Subslice(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
     }
 }

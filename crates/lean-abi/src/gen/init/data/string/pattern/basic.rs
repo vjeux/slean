@@ -122,21 +122,21 @@ crate::handle! {
 pub enum SearchStepView<'a> {
     /// `String.Slice.Pattern.SearchStep.rejected`
     Rejected {
-        start_pos: &'a crate::init::data::string::defs::Pos,
-        end_pos: &'a crate::init::data::string::defs::Pos,
+        start_pos: &'a crate::init::data::string::defs::SlicePos,
+        end_pos: &'a crate::init::data::string::defs::SlicePos,
     },
     /// `String.Slice.Pattern.SearchStep.matched`
     Matched {
-        start_pos: &'a crate::init::data::string::defs::Pos,
-        end_pos: &'a crate::init::data::string::defs::Pos,
+        start_pos: &'a crate::init::data::string::defs::SlicePos,
+        end_pos: &'a crate::init::data::string::defs::SlicePos,
     },
 }
 
 impl SearchStep {
     /// `String.Slice.Pattern.SearchStep.rejected`
     pub fn rejected(
-        start_pos: crate::init::data::string::defs::Pos,
-        end_pos: crate::init::data::string::defs::Pos,
+        start_pos: crate::init::data::string::defs::SlicePos,
+        end_pos: crate::init::data::string::defs::SlicePos,
     ) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
@@ -151,8 +151,8 @@ impl SearchStep {
     }
     /// `String.Slice.Pattern.SearchStep.matched`
     pub fn matched(
-        start_pos: crate::init::data::string::defs::Pos,
-        end_pos: crate::init::data::string::defs::Pos,
+        start_pos: crate::init::data::string::defs::SlicePos,
+        end_pos: crate::init::data::string::defs::SlicePos,
     ) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
@@ -168,12 +168,12 @@ impl SearchStep {
     pub fn view(&self) -> SearchStepView<'_> {
         match self.0.tag() {
             0 => SearchStepView::Rejected {
-                start_pos: unsafe { self.0.field::<crate::init::data::string::defs::Pos>(0) },
-                end_pos: unsafe { self.0.field::<crate::init::data::string::defs::Pos>(1) },
+                start_pos: unsafe { self.0.field::<crate::init::data::string::defs::SlicePos>(0) },
+                end_pos: unsafe { self.0.field::<crate::init::data::string::defs::SlicePos>(1) },
             },
             1 => SearchStepView::Matched {
-                start_pos: unsafe { self.0.field::<crate::init::data::string::defs::Pos>(0) },
-                end_pos: unsafe { self.0.field::<crate::init::data::string::defs::Pos>(1) },
+                start_pos: unsafe { self.0.field::<crate::init::data::string::defs::SlicePos>(0) },
+                end_pos: unsafe { self.0.field::<crate::init::data::string::defs::SlicePos>(1) },
             },
             t => panic!("SearchStep: invalid constructor tag {t}"),
         }
@@ -218,7 +218,7 @@ impl<T0: crate::Handle> ToBackwardSearcher<T0> {
 /// `String.Slice.Pattern.ToBackwardSearcher.DefaultBackwardSearcher`, represented by its field `currPos`.
 #[repr(transparent)]
 pub struct DefaultBackwardSearcher<T0>(
-    pub crate::init::data::string::defs::Pos,
+    pub crate::init::data::string::defs::SlicePos,
     core::marker::PhantomData<(T0,)>,
 );
 
@@ -231,7 +231,7 @@ impl<T0: crate::Handle> Clone for DefaultBackwardSearcher<T0> {
 unsafe impl<T0: crate::Handle> crate::Handle for DefaultBackwardSearcher<T0> {
     unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
         DefaultBackwardSearcher(
-            unsafe { <crate::init::data::string::defs::Pos as crate::Handle>::from_raw(p) },
+            unsafe { <crate::init::data::string::defs::SlicePos as crate::Handle>::from_raw(p) },
             core::marker::PhantomData,
         )
     }
@@ -245,10 +245,10 @@ unsafe impl<T0: crate::Handle> crate::Handle for DefaultBackwardSearcher<T0> {
 
 impl<T0: crate::Handle> DefaultBackwardSearcher<T0> {
     /// `String.Slice.Pattern.ToBackwardSearcher.DefaultBackwardSearcher.mk`
-    pub fn mk(curr_pos: crate::init::data::string::defs::Pos) -> Self {
+    pub fn mk(curr_pos: crate::init::data::string::defs::SlicePos) -> Self {
         DefaultBackwardSearcher(curr_pos, core::marker::PhantomData)
     }
-    pub fn curr_pos(&self) -> &crate::init::data::string::defs::Pos {
+    pub fn curr_pos(&self) -> &crate::init::data::string::defs::SlicePos {
         &self.0
     }
 }
@@ -291,7 +291,7 @@ impl<T0: crate::Handle> ToForwardSearcher<T0> {
 /// `String.Slice.Pattern.ToForwardSearcher.DefaultForwardSearcher`, represented by its field `currPos`.
 #[repr(transparent)]
 pub struct DefaultForwardSearcher<T0>(
-    pub crate::init::data::string::defs::Pos,
+    pub crate::init::data::string::defs::SlicePos,
     core::marker::PhantomData<(T0,)>,
 );
 
@@ -304,7 +304,7 @@ impl<T0: crate::Handle> Clone for DefaultForwardSearcher<T0> {
 unsafe impl<T0: crate::Handle> crate::Handle for DefaultForwardSearcher<T0> {
     unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
         DefaultForwardSearcher(
-            unsafe { <crate::init::data::string::defs::Pos as crate::Handle>::from_raw(p) },
+            unsafe { <crate::init::data::string::defs::SlicePos as crate::Handle>::from_raw(p) },
             core::marker::PhantomData,
         )
     }
@@ -318,10 +318,10 @@ unsafe impl<T0: crate::Handle> crate::Handle for DefaultForwardSearcher<T0> {
 
 impl<T0: crate::Handle> DefaultForwardSearcher<T0> {
     /// `String.Slice.Pattern.ToForwardSearcher.DefaultForwardSearcher.mk`
-    pub fn mk(curr_pos: crate::init::data::string::defs::Pos) -> Self {
+    pub fn mk(curr_pos: crate::init::data::string::defs::SlicePos) -> Self {
         DefaultForwardSearcher(curr_pos, core::marker::PhantomData)
     }
-    pub fn curr_pos(&self) -> &crate::init::data::string::defs::Pos {
+    pub fn curr_pos(&self) -> &crate::init::data::string::defs::SlicePos {
         &self.0
     }
 }

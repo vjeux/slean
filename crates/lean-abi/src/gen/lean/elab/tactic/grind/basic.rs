@@ -383,7 +383,7 @@ crate::handle! {
 impl SavedState {
     /// `Lean.Elab.Tactic.Grind.SavedState.mk`
     pub fn mk(
-        term: crate::lean::elab::term::term_elab_m::SavedState,
+        term: crate::lean::elab::term::term_elab_m::TermSavedState,
         tactic: crate::lean::elab::tactic::grind::basic::State,
     ) -> Self {
         #[allow(unused_mut)]
@@ -394,14 +394,14 @@ impl SavedState {
         );
         SavedState(o)
     }
-    pub fn term(&self) -> &crate::lean::elab::term::term_elab_m::SavedState {
+    pub fn term(&self) -> &crate::lean::elab::term::term_elab_m::TermSavedState {
         unsafe {
             self.0
-                .field::<crate::lean::elab::term::term_elab_m::SavedState>(0)
+                .field::<crate::lean::elab::term::term_elab_m::TermSavedState>(0)
         }
     }
     /// `{ self with term := v }`
-    pub fn with_term(self, v: crate::lean::elab::term::term_elab_m::SavedState) -> Self {
+    pub fn with_term(self, v: crate::lean::elab::term::term_elab_m::TermSavedState) -> Self {
         SavedState(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
     }
     pub fn tactic(&self) -> &crate::lean::elab::tactic::grind::basic::State {
@@ -465,8 +465,8 @@ crate::handle! {
 impl State {
     /// `Lean.Elab.Tactic.Grind.State.mk`
     pub fn mk(
-        sym_state: crate::lean::meta::sym::sym_m::State,
-        grind_state: crate::lean::meta::tactic::grind::types::State,
+        sym_state: crate::lean::meta::sym::sym_m::SymState,
+        grind_state: crate::lean::meta::tactic::grind::types::GrindState,
         goals: crate::List<crate::lean::meta::tactic::grind::types::Goal>,
         cache: crate::lean::elab::tactic::grind::basic::Cache,
     ) -> Self {
@@ -483,21 +483,21 @@ impl State {
         );
         State(o)
     }
-    pub fn sym_state(&self) -> &crate::lean::meta::sym::sym_m::State {
-        unsafe { self.0.field::<crate::lean::meta::sym::sym_m::State>(0) }
+    pub fn sym_state(&self) -> &crate::lean::meta::sym::sym_m::SymState {
+        unsafe { self.0.field::<crate::lean::meta::sym::sym_m::SymState>(0) }
     }
     /// `{ self with symState := v }`
-    pub fn with_sym_state(self, v: crate::lean::meta::sym::sym_m::State) -> Self {
+    pub fn with_sym_state(self, v: crate::lean::meta::sym::sym_m::SymState) -> Self {
         State(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 4, 0) })
     }
-    pub fn grind_state(&self) -> &crate::lean::meta::tactic::grind::types::State {
+    pub fn grind_state(&self) -> &crate::lean::meta::tactic::grind::types::GrindState {
         unsafe {
             self.0
-                .field::<crate::lean::meta::tactic::grind::types::State>(1)
+                .field::<crate::lean::meta::tactic::grind::types::GrindState>(1)
         }
     }
     /// `{ self with grindState := v }`
-    pub fn with_grind_state(self, v: crate::lean::meta::tactic::grind::types::State) -> Self {
+    pub fn with_grind_state(self, v: crate::lean::meta::tactic::grind::types::GrindState) -> Self {
         State(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 4, 0) })
     }
     pub fn goals(&self) -> &crate::List<crate::lean::meta::tactic::grind::types::Goal> {

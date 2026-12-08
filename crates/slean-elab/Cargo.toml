@@ -1,0 +1,9 @@
+[package]
+name = "slean-elab"
+description = "Lean's elaborator (Lean.Elab, Lean.Language) in Rust over lean-abi (PORT-DESIGN.md; frontend track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]

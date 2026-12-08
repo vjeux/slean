@@ -1,0 +1,9 @@
+[package]
+name = "slean-parser"
+description = "Lean's parser (Lean.Parser, Lean.ParserCompiler) in Rust over lean-abi (PORT-DESIGN.md; runtime track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]

@@ -397,7 +397,7 @@ crate::handle! {
 impl MessageDataContext {
     /// `Lean.MessageDataContext.mk`
     pub fn mk(
-        env: crate::lean::environment::Environment,
+        env: crate::lean::environment::LeanEnvironment,
         mctx: crate::lean::metavar_context::MetavarContext,
         lctx: crate::lean::local_context::LocalContext,
         opts: crate::lean::data::options::Options,
@@ -415,11 +415,11 @@ impl MessageDataContext {
         );
         MessageDataContext(o)
     }
-    pub fn env(&self) -> &crate::lean::environment::Environment {
-        unsafe { self.0.field::<crate::lean::environment::Environment>(0) }
+    pub fn env(&self) -> &crate::lean::environment::LeanEnvironment {
+        unsafe { self.0.field::<crate::lean::environment::LeanEnvironment>(0) }
     }
     /// `{ self with env := v }`
-    pub fn with_env(self, v: crate::lean::environment::Environment) -> Self {
+    pub fn with_env(self, v: crate::lean::environment::LeanEnvironment) -> Self {
         MessageDataContext(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 4, 0) })
     }
     pub fn mctx(&self) -> &crate::lean::metavar_context::MetavarContext {

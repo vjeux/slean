@@ -1,0 +1,9 @@
+[package]
+name = "slean-linter"
+description = "Lean's linters (Lean.Linter) in Rust over lean-abi (PORT-DESIGN.md; runtime track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]

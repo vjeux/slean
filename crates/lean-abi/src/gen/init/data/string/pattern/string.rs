@@ -10,18 +10,18 @@ crate::handle! {
 pub enum ForwardSliceSearcherView<'a> {
     /// `String.Slice.Pattern.ForwardSliceSearcher.emptyBefore`
     EmptyBefore {
-        pos: &'a crate::init::data::string::defs::Pos,
+        pos: &'a crate::init::data::string::defs::SlicePos,
     },
     /// `String.Slice.Pattern.ForwardSliceSearcher.emptyAt`
     EmptyAt {
-        pos: &'a crate::init::data::string::defs::Pos,
+        pos: &'a crate::init::data::string::defs::SlicePos,
     },
     /// `String.Slice.Pattern.ForwardSliceSearcher.proper`
     Proper {
         needle: &'a crate::init::data::string::defs::Slice,
         table: &'a crate::init::data::vector::basic::Vector<crate::Nat>,
-        stack_pos: &'a crate::init::prelude::Raw,
-        needle_pos: &'a crate::init::prelude::Raw,
+        stack_pos: &'a crate::init::prelude::PosRaw,
+        needle_pos: &'a crate::init::prelude::PosRaw,
     },
     /// `String.Slice.Pattern.ForwardSliceSearcher.atEnd`
     AtEnd,
@@ -29,13 +29,13 @@ pub enum ForwardSliceSearcherView<'a> {
 
 impl ForwardSliceSearcher {
     /// `String.Slice.Pattern.ForwardSliceSearcher.emptyBefore`
-    pub fn empty_before(pos: crate::init::data::string::defs::Pos) -> Self {
+    pub fn empty_before(pos: crate::init::data::string::defs::SlicePos) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(pos)], 0);
         ForwardSliceSearcher(o)
     }
     /// `String.Slice.Pattern.ForwardSliceSearcher.emptyAt`
-    pub fn empty_at(pos: crate::init::data::string::defs::Pos) -> Self {
+    pub fn empty_at(pos: crate::init::data::string::defs::SlicePos) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(pos)], 0);
         ForwardSliceSearcher(o)
@@ -44,8 +44,8 @@ impl ForwardSliceSearcher {
     pub fn proper(
         needle: crate::init::data::string::defs::Slice,
         table: crate::init::data::vector::basic::Vector<crate::Nat>,
-        stack_pos: crate::init::prelude::Raw,
-        needle_pos: crate::init::prelude::Raw,
+        stack_pos: crate::init::prelude::PosRaw,
+        needle_pos: crate::init::prelude::PosRaw,
     ) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
@@ -67,10 +67,10 @@ impl ForwardSliceSearcher {
     pub fn view(&self) -> ForwardSliceSearcherView<'_> {
         match self.0.tag() {
             0 => ForwardSliceSearcherView::EmptyBefore {
-                pos: unsafe { self.0.field::<crate::init::data::string::defs::Pos>(0) },
+                pos: unsafe { self.0.field::<crate::init::data::string::defs::SlicePos>(0) },
             },
             1 => ForwardSliceSearcherView::EmptyAt {
-                pos: unsafe { self.0.field::<crate::init::data::string::defs::Pos>(0) },
+                pos: unsafe { self.0.field::<crate::init::data::string::defs::SlicePos>(0) },
             },
             2 => ForwardSliceSearcherView::Proper {
                 needle: unsafe { self.0.field::<crate::init::data::string::defs::Slice>(0) },
@@ -78,8 +78,8 @@ impl ForwardSliceSearcher {
                     self.0
                         .field::<crate::init::data::vector::basic::Vector<crate::Nat>>(1)
                 },
-                stack_pos: unsafe { self.0.field::<crate::init::prelude::Raw>(2) },
-                needle_pos: unsafe { self.0.field::<crate::init::prelude::Raw>(3) },
+                stack_pos: unsafe { self.0.field::<crate::init::prelude::PosRaw>(2) },
+                needle_pos: unsafe { self.0.field::<crate::init::prelude::PosRaw>(3) },
             },
             3 => ForwardSliceSearcherView::AtEnd,
             t => panic!("ForwardSliceSearcher: invalid constructor tag {t}"),

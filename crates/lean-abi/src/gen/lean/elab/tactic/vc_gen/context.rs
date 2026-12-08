@@ -436,7 +436,7 @@ crate::handle! {
 impl Scope {
     /// `Lean.Elab.Tactic.VCGen.Scope.mk`
     pub fn mk(
-        specs: crate::lean::elab::tactic::r#do::attr::SpecTheorems,
+        specs: crate::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorems,
         jps: crate::Obj,
         last_lifted_pre_q: crate::Option<crate::lean::expr::FVarId>,
         next_decl_idx: crate::Nat,
@@ -454,14 +454,17 @@ impl Scope {
         );
         Scope(o)
     }
-    pub fn specs(&self) -> &crate::lean::elab::tactic::r#do::attr::SpecTheorems {
+    pub fn specs(&self) -> &crate::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorems {
         unsafe {
             self.0
-                .field::<crate::lean::elab::tactic::r#do::attr::SpecTheorems>(0)
+                .field::<crate::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorems>(0)
         }
     }
     /// `{ self with specs := v }`
-    pub fn with_specs(self, v: crate::lean::elab::tactic::r#do::attr::SpecTheorems) -> Self {
+    pub fn with_specs(
+        self,
+        v: crate::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorems,
+    ) -> Self {
         Scope(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 4, 0) })
     }
     pub fn jps(&self) -> &crate::Obj {

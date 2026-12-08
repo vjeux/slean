@@ -41,7 +41,7 @@ crate::handle! {
 impl Context {
     /// `Lean.Meta.Sym.AlphaShareCommon.Context.mk`
     pub fn mk(
-        env: crate::lean::environment::Environment,
+        env: crate::lean::environment::LeanEnvironment,
         check_reducible: bool,
         check_proj: bool,
     ) -> Self {
@@ -51,11 +51,11 @@ impl Context {
         unsafe { o.set_scalar::<u8>(9, check_proj as u8) };
         Context(o)
     }
-    pub fn env(&self) -> &crate::lean::environment::Environment {
-        unsafe { self.0.field::<crate::lean::environment::Environment>(0) }
+    pub fn env(&self) -> &crate::lean::environment::LeanEnvironment {
+        unsafe { self.0.field::<crate::lean::environment::LeanEnvironment>(0) }
     }
     /// `{ self with env := v }`
-    pub fn with_env(self, v: crate::lean::environment::Environment) -> Self {
+    pub fn with_env(self, v: crate::lean::environment::LeanEnvironment) -> Self {
         Context(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 1, 2) })
     }
     pub fn check_reducible(&self) -> bool {
@@ -76,17 +76,17 @@ impl Context {
 
 /// `Lean.Meta.Sym.AlphaShareCommon.State`, represented by its field `set`.
 #[repr(transparent)]
-pub struct State(pub crate::Obj);
+pub struct AlphaShareCommonState(pub crate::Obj);
 
-impl Clone for State {
+impl Clone for AlphaShareCommonState {
     fn clone(&self) -> Self {
-        State(self.0.clone())
+        AlphaShareCommonState(self.0.clone())
     }
 }
 
-unsafe impl crate::Handle for State {
+unsafe impl crate::Handle for AlphaShareCommonState {
     unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
-        State(unsafe { <crate::Obj as crate::Handle>::from_raw(p) })
+        AlphaShareCommonState(unsafe { <crate::Obj as crate::Handle>::from_raw(p) })
     }
     fn into_raw(self) -> *mut crate::lean_object {
         crate::Handle::into_raw(self.0)
@@ -96,14 +96,67 @@ unsafe impl crate::Handle for State {
     }
 }
 
-impl State {
+impl AlphaShareCommonState {
     /// `Lean.Meta.Sym.AlphaShareCommon.State.mk`
     pub fn mk(set: crate::Obj) -> Self {
-        State(set)
+        AlphaShareCommonState(set)
     }
     pub fn set(&self) -> &crate::Obj {
         &self.0
     }
 }
 
-// `_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.State`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.State`
+    pub struct SymState;
+}
+
+impl SymState {
+    /// `_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.State.mk`
+    pub fn mk(
+        map: crate::lean_std::data::hash_map::basic::HashMap<
+            crate::lean::meta::sym::expr_ptr::ExprPtr,
+            crate::lean::expr::Expr,
+        >,
+        set: crate::Obj,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[crate::obj::into_obj(map), crate::obj::into_obj(set)],
+            0,
+        );
+        SymState(o)
+    }
+    pub fn map(
+        &self,
+    ) -> &crate::lean_std::data::hash_map::basic::HashMap<
+        crate::lean::meta::sym::expr_ptr::ExprPtr,
+        crate::lean::expr::Expr,
+    > {
+        unsafe {
+            self.0
+                .field::<crate::lean_std::data::hash_map::basic::HashMap<
+                    crate::lean::meta::sym::expr_ptr::ExprPtr,
+                    crate::lean::expr::Expr,
+                >>(0)
+        }
+    }
+    /// `{ self with map := v }`
+    pub fn with_map(
+        self,
+        v: crate::lean_std::data::hash_map::basic::HashMap<
+            crate::lean::meta::sym::expr_ptr::ExprPtr,
+            crate::lean::expr::Expr,
+        >,
+    ) -> Self {
+        SymState(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
+    }
+    pub fn set(&self) -> &crate::Obj {
+        unsafe { self.0.field::<crate::Obj>(1) }
+    }
+    /// `{ self with set := v }`
+    pub fn with_set(self, v: crate::Obj) -> Self {
+        SymState(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
+    }
+}

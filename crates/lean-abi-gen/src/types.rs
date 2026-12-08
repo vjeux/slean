@@ -323,6 +323,8 @@ pub struct TypeDb {
     /// The types that get views (set by [`TypeDb::emit_views`]); a reference to any other type is
     /// an untyped object.
     pub emitted: Option<rustc_hash::FxHashSet<String>>,
+    /// Rust names of types whose last component collides within their module.
+    rust_names: FxHashMap<String, String>,
     names: FxHashMap<NameId, String>,
 }
 
@@ -581,6 +583,7 @@ impl TypeDb {
             impure,
             trivial,
             emitted: None,
+            rust_names: FxHashMap::default(),
             names,
         })
     }
@@ -630,8 +633,56 @@ impl TypeDb {
     pub fn view_path(&self, name: &str) -> Option<String> {
         let i = self.record(name)?;
         let module = self.db.module_name(self.db.consts()[i as usize].module);
-        let last = name.rsplit('.').next().unwrap_or(name);
-        Some(format!("{}::{}", module_path(&module), rust_ident(last)))
+        let ident = match self.rust_names.get(name) {
+            Some(n) => n.clone(),
+            None => rust_ident(name.rsplit('.').next().unwrap_or(name)),
+        };
+        Some(format!("{}::{}", module_path(&module), ident))
+    }
+
+    /// Gives the types of each module distinct Rust names: the last component, or as many
+    /// trailing components as it takes to tell colliding types apart (`String.Pos.Raw` and
+    /// `Substring.Raw` of `Init.Prelude` are `PosRaw` and `SubstringRaw`).
+    pub fn assign_rust_names(&mut self, types: &[(String, String)]) {
+        let mut by_module: FxHashMap<&str, Vec<&str>> = FxHashMap::default();
+        for (name, module) in types {
+            by_module
+                .entry(module.as_str())
+                .or_default()
+                .push(name.as_str());
+        }
+        let mut out = FxHashMap::default();
+        for names in by_module.values() {
+            let mut k = 1usize;
+            let mut pending: Vec<&str> = names.clone();
+            while !pending.is_empty() {
+                let ident = |n: &str| -> String {
+                    let comps: Vec<&str> = n.split('.').collect();
+                    let tail = &comps[comps.len().saturating_sub(k)..];
+                    if tail.len() == 1 {
+                        rust_ident(tail[0])
+                    } else {
+                        rust_ident(&tail.iter().map(|c| upper_first(c)).collect::<String>())
+                    }
+                };
+                let mut count: FxHashMap<String, usize> = FxHashMap::default();
+                for n in &pending {
+                    *count.entry(ident(n)).or_default() += 1;
+                }
+                let mut next = Vec::new();
+                for n in pending {
+                    let id = ident(n);
+                    if count[&id] == 1 || k > 8 {
+                        out.insert(n.to_string(), id);
+                    } else {
+                        next.push(n);
+                    }
+                }
+                pending = next;
+                k += 1;
+            }
+        }
+        self.rust_names = out;
     }
 
     /// What the Lean type `ty` is in Rust. `ty` sits under `depth` binders of a telescope whose
@@ -867,5 +918,14 @@ mod tests {
             "crate::Array<crate::Nat>"
         );
         assert_eq!(RustTy::Erased.abi(), Abi::Erased);
+    }
+}
+
+/// `s` with its first character upper-cased.
+fn upper_first(s: &str) -> String {
+    let mut c = s.chars();
+    match c.next() {
+        Some(f) => f.to_uppercase().chain(c).collect(),
+        None => String::new(),
     }
 }

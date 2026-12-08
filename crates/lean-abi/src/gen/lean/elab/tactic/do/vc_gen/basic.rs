@@ -10,7 +10,7 @@ impl Context {
     /// `Lean.Elab.Tactic.Do.Context.mk`
     pub fn mk(
         config: crate::lean_std::tactic::r#do::syntax::Config,
-        spec_thms: crate::lean::elab::tactic::r#do::attr::SpecTheorems,
+        spec_thms: crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorems,
         simp_ctx: crate::lean::meta::tactic::simp::types::Context,
         simprocs: crate::Array<crate::lean::meta::tactic::simp::types::Simprocs>,
         jps: crate::Obj,
@@ -41,14 +41,17 @@ impl Context {
     pub fn with_config(self, v: crate::lean_std::tactic::r#do::syntax::Config) -> Self {
         Context(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 6, 0) })
     }
-    pub fn spec_thms(&self) -> &crate::lean::elab::tactic::r#do::attr::SpecTheorems {
+    pub fn spec_thms(&self) -> &crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorems {
         unsafe {
             self.0
-                .field::<crate::lean::elab::tactic::r#do::attr::SpecTheorems>(1)
+                .field::<crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorems>(1)
         }
     }
     /// `{ self with specThms := v }`
-    pub fn with_spec_thms(self, v: crate::lean::elab::tactic::r#do::attr::SpecTheorems) -> Self {
+    pub fn with_spec_thms(
+        self,
+        v: crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorems,
+    ) -> Self {
         Context(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 6, 0) })
     }
     pub fn simp_ctx(&self) -> &crate::lean::meta::tactic::simp::types::Context {

@@ -46,7 +46,7 @@ crate::handle! {
 
 impl Range {
     /// `Lean.Syntax.Range.mk`
-    pub fn mk(start: crate::init::prelude::Raw, stop: crate::init::prelude::Raw) -> Self {
+    pub fn mk(start: crate::init::prelude::PosRaw, stop: crate::init::prelude::PosRaw) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
@@ -55,18 +55,18 @@ impl Range {
         );
         Range(o)
     }
-    pub fn start(&self) -> &crate::init::prelude::Raw {
-        unsafe { self.0.field::<crate::init::prelude::Raw>(0) }
+    pub fn start(&self) -> &crate::init::prelude::PosRaw {
+        unsafe { self.0.field::<crate::init::prelude::PosRaw>(0) }
     }
     /// `{ self with start := v }`
-    pub fn with_start(self, v: crate::init::prelude::Raw) -> Self {
+    pub fn with_start(self, v: crate::init::prelude::PosRaw) -> Self {
         Range(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
     }
-    pub fn stop(&self) -> &crate::init::prelude::Raw {
-        unsafe { self.0.field::<crate::init::prelude::Raw>(1) }
+    pub fn stop(&self) -> &crate::init::prelude::PosRaw {
+        unsafe { self.0.field::<crate::init::prelude::PosRaw>(1) }
     }
     /// `{ self with stop := v }`
-    pub fn with_stop(self, v: crate::init::prelude::Raw) -> Self {
+    pub fn with_stop(self, v: crate::init::prelude::PosRaw) -> Self {
         Range(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
     }
 }

@@ -132,7 +132,7 @@ impl<T0: crate::Handle> Flavors<T0> {
 /// `_private.Std.Sync.Channel.0.Std.CloseableChannel.Bounded`, represented by its field `state`.
 #[repr(transparent)]
 pub struct Bounded<T0>(
-    pub crate::lean_std::sync::mutex::Mutex<crate::lean_std::sync::channel::State<T0>>,
+    pub crate::lean_std::sync::mutex::Mutex<crate::lean_std::sync::channel::BoundedState<T0>>,
     core::marker::PhantomData<(T0,)>,
 );
 
@@ -146,7 +146,9 @@ unsafe impl<T0: crate::Handle> crate::Handle for Bounded<T0> {
     unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
         Bounded(
             unsafe {
-                <crate::lean_std::sync::mutex::Mutex<crate::lean_std::sync::channel::State<T0>> as crate::Handle>::from_raw(p)
+                <crate::lean_std::sync::mutex::Mutex<
+                    crate::lean_std::sync::channel::BoundedState<T0>,
+                > as crate::Handle>::from_raw(p)
             },
             core::marker::PhantomData,
         )
@@ -162,23 +164,26 @@ unsafe impl<T0: crate::Handle> crate::Handle for Bounded<T0> {
 impl<T0: crate::Handle> Bounded<T0> {
     /// `_private.Std.Sync.Channel.0.Std.CloseableChannel.Bounded.mk`
     pub fn mk(
-        state: crate::lean_std::sync::mutex::Mutex<crate::lean_std::sync::channel::State<T0>>,
+        state: crate::lean_std::sync::mutex::Mutex<
+            crate::lean_std::sync::channel::BoundedState<T0>,
+        >,
     ) -> Self {
         Bounded(state, core::marker::PhantomData)
     }
     pub fn state(
         &self,
-    ) -> &crate::lean_std::sync::mutex::Mutex<crate::lean_std::sync::channel::State<T0>> {
+    ) -> &crate::lean_std::sync::mutex::Mutex<crate::lean_std::sync::channel::BoundedState<T0>>
+    {
         &self.0
     }
 }
 
 crate::handle! {
     /// `_private.Std.Sync.Channel.0.Std.CloseableChannel.Bounded.Consumer`
-    pub struct Consumer<T0>;
+    pub struct BoundedConsumer<T0>;
 }
 
-impl<T0: crate::Handle> Consumer<T0> {
+impl<T0: crate::Handle> BoundedConsumer<T0> {
     /// `_private.Std.Sync.Channel.0.Std.CloseableChannel.Bounded.Consumer.mk`
     pub fn mk(
         promise: crate::init::system::promise::Promise<crate::Boxed<bool>>,
@@ -190,7 +195,7 @@ impl<T0: crate::Handle> Consumer<T0> {
             &[crate::obj::into_obj(promise), crate::obj::into_obj(waiter)],
             0,
         );
-        Consumer(o, core::marker::PhantomData)
+        BoundedConsumer(o, core::marker::PhantomData)
     }
     pub fn promise(&self) -> &crate::init::system::promise::Promise<crate::Boxed<bool>> {
         unsafe {
@@ -203,7 +208,7 @@ impl<T0: crate::Handle> Consumer<T0> {
         self,
         v: crate::init::system::promise::Promise<crate::Boxed<bool>>,
     ) -> Self {
-        Consumer(
+        BoundedConsumer(
             unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) },
             core::marker::PhantomData,
         )
@@ -220,7 +225,7 @@ impl<T0: crate::Handle> Consumer<T0> {
         self,
         v: crate::Option<crate::lean_std::r#async::select::Waiter<crate::Option<T0>>>,
     ) -> Self {
-        Consumer(
+        BoundedConsumer(
             unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) },
             core::marker::PhantomData,
         )
@@ -229,16 +234,18 @@ impl<T0: crate::Handle> Consumer<T0> {
 
 crate::handle! {
     /// `_private.Std.Sync.Channel.0.Std.CloseableChannel.Bounded.State`
-    pub struct State<T0>;
+    pub struct BoundedState<T0>;
 }
 
-impl<T0: crate::Handle> State<T0> {
+impl<T0: crate::Handle> BoundedState<T0> {
     /// `_private.Std.Sync.Channel.0.Std.CloseableChannel.Bounded.State.mk`
     pub fn mk(
         producers: crate::init::data::queue::Queue<
             crate::init::system::promise::Promise<crate::Boxed<bool>>,
         >,
-        consumers: crate::init::data::queue::Queue<crate::lean_std::sync::channel::Consumer<T0>>,
+        consumers: crate::init::data::queue::Queue<
+            crate::lean_std::sync::channel::BoundedConsumer<T0>,
+        >,
         capacity: crate::Nat,
         buf: crate::init::data::vector::basic::Vector<crate::Obj>,
         buf_count: crate::Nat,
@@ -261,7 +268,7 @@ impl<T0: crate::Handle> State<T0> {
             1,
         );
         unsafe { o.set_scalar::<u8>(56, closed as u8) };
-        State(o, core::marker::PhantomData)
+        BoundedState(o, core::marker::PhantomData)
     }
     pub fn producers(
         &self,
@@ -280,24 +287,26 @@ impl<T0: crate::Handle> State<T0> {
             crate::init::system::promise::Promise<crate::Boxed<bool>>,
         >,
     ) -> Self {
-        State(
+        BoundedState(
             unsafe { self.0.with_field(0, crate::obj::into_obj(v), 7, 1) },
             core::marker::PhantomData,
         )
     }
     pub fn consumers(
         &self,
-    ) -> &crate::init::data::queue::Queue<crate::lean_std::sync::channel::Consumer<T0>> {
+    ) -> &crate::init::data::queue::Queue<crate::lean_std::sync::channel::BoundedConsumer<T0>> {
         unsafe {
-            self.0.field::<crate::init::data::queue::Queue<crate::lean_std::sync::channel::Consumer<T0>>>(1)
+            self.0.field::<crate::init::data::queue::Queue<
+                crate::lean_std::sync::channel::BoundedConsumer<T0>,
+            >>(1)
         }
     }
     /// `{ self with consumers := v }`
     pub fn with_consumers(
         self,
-        v: crate::init::data::queue::Queue<crate::lean_std::sync::channel::Consumer<T0>>,
+        v: crate::init::data::queue::Queue<crate::lean_std::sync::channel::BoundedConsumer<T0>>,
     ) -> Self {
-        State(
+        BoundedState(
             unsafe { self.0.with_field(1, crate::obj::into_obj(v), 7, 1) },
             core::marker::PhantomData,
         )
@@ -307,7 +316,7 @@ impl<T0: crate::Handle> State<T0> {
     }
     /// `{ self with capacity := v }`
     pub fn with_capacity(self, v: crate::Nat) -> Self {
-        State(
+        BoundedState(
             unsafe { self.0.with_field(2, crate::obj::into_obj(v), 7, 1) },
             core::marker::PhantomData,
         )
@@ -320,7 +329,7 @@ impl<T0: crate::Handle> State<T0> {
     }
     /// `{ self with buf := v }`
     pub fn with_buf(self, v: crate::init::data::vector::basic::Vector<crate::Obj>) -> Self {
-        State(
+        BoundedState(
             unsafe { self.0.with_field(3, crate::obj::into_obj(v), 7, 1) },
             core::marker::PhantomData,
         )
@@ -330,7 +339,7 @@ impl<T0: crate::Handle> State<T0> {
     }
     /// `{ self with bufCount := v }`
     pub fn with_buf_count(self, v: crate::Nat) -> Self {
-        State(
+        BoundedState(
             unsafe { self.0.with_field(4, crate::obj::into_obj(v), 7, 1) },
             core::marker::PhantomData,
         )
@@ -340,7 +349,7 @@ impl<T0: crate::Handle> State<T0> {
     }
     /// `{ self with sendIdx := v }`
     pub fn with_send_idx(self, v: crate::Nat) -> Self {
-        State(
+        BoundedState(
             unsafe { self.0.with_field(5, crate::obj::into_obj(v), 7, 1) },
             core::marker::PhantomData,
         )
@@ -350,7 +359,7 @@ impl<T0: crate::Handle> State<T0> {
     }
     /// `{ self with recvIdx := v }`
     pub fn with_recv_idx(self, v: crate::Nat) -> Self {
-        State(
+        BoundedState(
             unsafe { self.0.with_field(6, crate::obj::into_obj(v), 7, 1) },
             core::marker::PhantomData,
         )
@@ -360,19 +369,68 @@ impl<T0: crate::Handle> State<T0> {
     }
     /// `{ self with closed := v }`
     pub fn with_closed(self, v: bool) -> Self {
-        State(
+        BoundedState(
             unsafe { self.0.with_scalar::<u8>(56, v as u8, 7, 1) },
             core::marker::PhantomData,
         )
     }
 }
 
-// `_private.Std.Sync.Channel.0.Std.CloseableChannel.Consumer`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `_private.Std.Sync.Channel.0.Std.CloseableChannel.Consumer`
+    pub struct CloseableChannelConsumer<T0>;
+}
+
+/// The constructors of [`CloseableChannelConsumer`], fields borrowed.
+pub enum CloseableChannelConsumerView<'a, T0> {
+    /// `_private.Std.Sync.Channel.0.Std.CloseableChannel.Consumer.normal`
+    Normal {
+        promise: &'a crate::init::system::promise::Promise<crate::Option<T0>>,
+    },
+    /// `_private.Std.Sync.Channel.0.Std.CloseableChannel.Consumer.select`
+    Select {
+        finished: &'a crate::lean_std::r#async::select::Waiter<crate::Option<T0>>,
+    },
+    #[doc(hidden)]
+    _Phantom(core::marker::PhantomData<&'a (T0,)>),
+}
+
+impl<T0: crate::Handle> CloseableChannelConsumer<T0> {
+    /// `_private.Std.Sync.Channel.0.Std.CloseableChannel.Consumer.normal`
+    pub fn normal(promise: crate::init::system::promise::Promise<crate::Option<T0>>) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(promise)], 0);
+        CloseableChannelConsumer(o, core::marker::PhantomData)
+    }
+    /// `_private.Std.Sync.Channel.0.Std.CloseableChannel.Consumer.select`
+    pub fn select(finished: crate::lean_std::r#async::select::Waiter<crate::Option<T0>>) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(finished)], 0);
+        CloseableChannelConsumer(o, core::marker::PhantomData)
+    }
+    pub fn view(&self) -> CloseableChannelConsumerView<'_, T0> {
+        match self.0.tag() {
+            0 => CloseableChannelConsumerView::Normal {
+                promise: unsafe {
+                    self.0
+                        .field::<crate::init::system::promise::Promise<crate::Option<T0>>>(0)
+                },
+            },
+            1 => CloseableChannelConsumerView::Select {
+                finished: unsafe {
+                    self.0
+                        .field::<crate::lean_std::r#async::select::Waiter<crate::Option<T0>>>(0)
+                },
+            },
+            t => panic!("CloseableChannelConsumer: invalid constructor tag {t}"),
+        }
+    }
+}
 
 /// `_private.Std.Sync.Channel.0.Std.CloseableChannel.Unbounded`, represented by its field `state`.
 #[repr(transparent)]
 pub struct Unbounded<T0>(
-    pub crate::lean_std::sync::mutex::Mutex<crate::lean_std::sync::channel::State<T0>>,
+    pub crate::lean_std::sync::mutex::Mutex<crate::lean_std::sync::channel::UnboundedState<T0>>,
     core::marker::PhantomData<(T0,)>,
 );
 
@@ -386,7 +444,9 @@ unsafe impl<T0: crate::Handle> crate::Handle for Unbounded<T0> {
     unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
         Unbounded(
             unsafe {
-                <crate::lean_std::sync::mutex::Mutex<crate::lean_std::sync::channel::State<T0>> as crate::Handle>::from_raw(p)
+                <crate::lean_std::sync::mutex::Mutex<
+                    crate::lean_std::sync::channel::UnboundedState<T0>,
+                > as crate::Handle>::from_raw(p)
             },
             core::marker::PhantomData,
         )
@@ -402,23 +462,95 @@ unsafe impl<T0: crate::Handle> crate::Handle for Unbounded<T0> {
 impl<T0: crate::Handle> Unbounded<T0> {
     /// `_private.Std.Sync.Channel.0.Std.CloseableChannel.Unbounded.mk`
     pub fn mk(
-        state: crate::lean_std::sync::mutex::Mutex<crate::lean_std::sync::channel::State<T0>>,
+        state: crate::lean_std::sync::mutex::Mutex<
+            crate::lean_std::sync::channel::UnboundedState<T0>,
+        >,
     ) -> Self {
         Unbounded(state, core::marker::PhantomData)
     }
     pub fn state(
         &self,
-    ) -> &crate::lean_std::sync::mutex::Mutex<crate::lean_std::sync::channel::State<T0>> {
+    ) -> &crate::lean_std::sync::mutex::Mutex<crate::lean_std::sync::channel::UnboundedState<T0>>
+    {
         &self.0
     }
 }
 
-// `_private.Std.Sync.Channel.0.Std.CloseableChannel.Unbounded.State`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `_private.Std.Sync.Channel.0.Std.CloseableChannel.Unbounded.State`
+    pub struct UnboundedState<T0>;
+}
+
+impl<T0: crate::Handle> UnboundedState<T0> {
+    /// `_private.Std.Sync.Channel.0.Std.CloseableChannel.Unbounded.State.mk`
+    pub fn mk(
+        values: crate::init::data::queue::Queue<T0>,
+        consumers: crate::init::data::queue::Queue<
+            crate::lean_std::sync::channel::CloseableChannelConsumer<T0>,
+        >,
+        closed: bool,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[
+                crate::obj::into_obj(values),
+                crate::obj::into_obj(consumers),
+            ],
+            1,
+        );
+        unsafe { o.set_scalar::<u8>(16, closed as u8) };
+        UnboundedState(o, core::marker::PhantomData)
+    }
+    pub fn values(&self) -> &crate::init::data::queue::Queue<T0> {
+        unsafe { self.0.field::<crate::init::data::queue::Queue<T0>>(0) }
+    }
+    /// `{ self with values := v }`
+    pub fn with_values(self, v: crate::init::data::queue::Queue<T0>) -> Self {
+        UnboundedState(
+            unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 1) },
+            core::marker::PhantomData,
+        )
+    }
+    pub fn consumers(
+        &self,
+    ) -> &crate::init::data::queue::Queue<
+        crate::lean_std::sync::channel::CloseableChannelConsumer<T0>,
+    > {
+        unsafe {
+            self.0.field::<crate::init::data::queue::Queue<
+                crate::lean_std::sync::channel::CloseableChannelConsumer<T0>,
+            >>(1)
+        }
+    }
+    /// `{ self with consumers := v }`
+    pub fn with_consumers(
+        self,
+        v: crate::init::data::queue::Queue<
+            crate::lean_std::sync::channel::CloseableChannelConsumer<T0>,
+        >,
+    ) -> Self {
+        UnboundedState(
+            unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 1) },
+            core::marker::PhantomData,
+        )
+    }
+    pub fn closed(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(16) } != 0)
+    }
+    /// `{ self with closed := v }`
+    pub fn with_closed(self, v: bool) -> Self {
+        UnboundedState(
+            unsafe { self.0.with_scalar::<u8>(16, v as u8, 2, 1) },
+            core::marker::PhantomData,
+        )
+    }
+}
 
 /// `_private.Std.Sync.Channel.0.Std.CloseableChannel.Zero`, represented by its field `state`.
 #[repr(transparent)]
 pub struct Zero<T0>(
-    pub crate::lean_std::sync::mutex::Mutex<crate::lean_std::sync::channel::State<T0>>,
+    pub crate::lean_std::sync::mutex::Mutex<crate::lean_std::sync::channel::ZeroState<T0>>,
     core::marker::PhantomData<(T0,)>,
 );
 
@@ -432,7 +564,7 @@ unsafe impl<T0: crate::Handle> crate::Handle for Zero<T0> {
     unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
         Zero(
             unsafe {
-                <crate::lean_std::sync::mutex::Mutex<crate::lean_std::sync::channel::State<T0>> as crate::Handle>::from_raw(p)
+                <crate::lean_std::sync::mutex::Mutex<crate::lean_std::sync::channel::ZeroState<T0>> as crate::Handle>::from_raw(p)
             },
             core::marker::PhantomData,
         )
@@ -448,15 +580,99 @@ unsafe impl<T0: crate::Handle> crate::Handle for Zero<T0> {
 impl<T0: crate::Handle> Zero<T0> {
     /// `_private.Std.Sync.Channel.0.Std.CloseableChannel.Zero.mk`
     pub fn mk(
-        state: crate::lean_std::sync::mutex::Mutex<crate::lean_std::sync::channel::State<T0>>,
+        state: crate::lean_std::sync::mutex::Mutex<crate::lean_std::sync::channel::ZeroState<T0>>,
     ) -> Self {
         Zero(state, core::marker::PhantomData)
     }
     pub fn state(
         &self,
-    ) -> &crate::lean_std::sync::mutex::Mutex<crate::lean_std::sync::channel::State<T0>> {
+    ) -> &crate::lean_std::sync::mutex::Mutex<crate::lean_std::sync::channel::ZeroState<T0>> {
         &self.0
     }
 }
 
-// `_private.Std.Sync.Channel.0.Std.CloseableChannel.Zero.State`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `_private.Std.Sync.Channel.0.Std.CloseableChannel.Zero.State`
+    pub struct ZeroState<T0>;
+}
+
+impl<T0: crate::Handle> ZeroState<T0> {
+    /// `_private.Std.Sync.Channel.0.Std.CloseableChannel.Zero.State.mk`
+    pub fn mk(
+        producers: crate::init::data::queue::Queue<
+            crate::Prod<T0, crate::init::system::promise::Promise<crate::Boxed<bool>>>,
+        >,
+        consumers: crate::init::data::queue::Queue<
+            crate::lean_std::sync::channel::CloseableChannelConsumer<T0>,
+        >,
+        closed: bool,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[
+                crate::obj::into_obj(producers),
+                crate::obj::into_obj(consumers),
+            ],
+            1,
+        );
+        unsafe { o.set_scalar::<u8>(16, closed as u8) };
+        ZeroState(o, core::marker::PhantomData)
+    }
+    pub fn producers(
+        &self,
+    ) -> &crate::init::data::queue::Queue<
+        crate::Prod<T0, crate::init::system::promise::Promise<crate::Boxed<bool>>>,
+    > {
+        unsafe {
+            self.0.field::<crate::init::data::queue::Queue<
+                crate::Prod<T0, crate::init::system::promise::Promise<crate::Boxed<bool>>>,
+            >>(0)
+        }
+    }
+    /// `{ self with producers := v }`
+    pub fn with_producers(
+        self,
+        v: crate::init::data::queue::Queue<
+            crate::Prod<T0, crate::init::system::promise::Promise<crate::Boxed<bool>>>,
+        >,
+    ) -> Self {
+        ZeroState(
+            unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 1) },
+            core::marker::PhantomData,
+        )
+    }
+    pub fn consumers(
+        &self,
+    ) -> &crate::init::data::queue::Queue<
+        crate::lean_std::sync::channel::CloseableChannelConsumer<T0>,
+    > {
+        unsafe {
+            self.0.field::<crate::init::data::queue::Queue<
+                crate::lean_std::sync::channel::CloseableChannelConsumer<T0>,
+            >>(1)
+        }
+    }
+    /// `{ self with consumers := v }`
+    pub fn with_consumers(
+        self,
+        v: crate::init::data::queue::Queue<
+            crate::lean_std::sync::channel::CloseableChannelConsumer<T0>,
+        >,
+    ) -> Self {
+        ZeroState(
+            unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 1) },
+            core::marker::PhantomData,
+        )
+    }
+    pub fn closed(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(16) } != 0)
+    }
+    /// `{ self with closed := v }`
+    pub fn with_closed(self, v: bool) -> Self {
+        ZeroState(
+            unsafe { self.0.with_scalar::<u8>(16, v as u8, 2, 1) },
+            core::marker::PhantomData,
+        )
+    }
+}

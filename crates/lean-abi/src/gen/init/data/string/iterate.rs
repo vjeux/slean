@@ -10,7 +10,7 @@ impl ByteIterator {
     /// `String.Slice.ByteIterator.mk`
     pub fn mk(
         s: crate::init::data::string::defs::Slice,
-        offset: crate::init::prelude::Raw,
+        offset: crate::init::prelude::PosRaw,
     ) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
@@ -27,18 +27,18 @@ impl ByteIterator {
     pub fn with_s(self, v: crate::init::data::string::defs::Slice) -> Self {
         ByteIterator(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
     }
-    pub fn offset(&self) -> &crate::init::prelude::Raw {
-        unsafe { self.0.field::<crate::init::prelude::Raw>(1) }
+    pub fn offset(&self) -> &crate::init::prelude::PosRaw {
+        unsafe { self.0.field::<crate::init::prelude::PosRaw>(1) }
     }
     /// `{ self with offset := v }`
-    pub fn with_offset(self, v: crate::init::prelude::Raw) -> Self {
+    pub fn with_offset(self, v: crate::init::prelude::PosRaw) -> Self {
         ByteIterator(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
     }
 }
 
 /// `String.Slice.PosIterator`, represented by its field `currPos`.
 #[repr(transparent)]
-pub struct PosIterator(pub crate::init::data::string::defs::Pos);
+pub struct PosIterator(pub crate::init::data::string::defs::SlicePos);
 
 impl Clone for PosIterator {
     fn clone(&self) -> Self {
@@ -48,7 +48,9 @@ impl Clone for PosIterator {
 
 unsafe impl crate::Handle for PosIterator {
     unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
-        PosIterator(unsafe { <crate::init::data::string::defs::Pos as crate::Handle>::from_raw(p) })
+        PosIterator(unsafe {
+            <crate::init::data::string::defs::SlicePos as crate::Handle>::from_raw(p)
+        })
     }
     fn into_raw(self) -> *mut crate::lean_object {
         crate::Handle::into_raw(self.0)
@@ -60,10 +62,10 @@ unsafe impl crate::Handle for PosIterator {
 
 impl PosIterator {
     /// `String.Slice.PosIterator.mk`
-    pub fn mk(curr_pos: crate::init::data::string::defs::Pos) -> Self {
+    pub fn mk(curr_pos: crate::init::data::string::defs::SlicePos) -> Self {
         PosIterator(curr_pos)
     }
-    pub fn curr_pos(&self) -> &crate::init::data::string::defs::Pos {
+    pub fn curr_pos(&self) -> &crate::init::data::string::defs::SlicePos {
         &self.0
     }
 }
@@ -77,7 +79,7 @@ impl RevByteIterator {
     /// `String.Slice.RevByteIterator.mk`
     pub fn mk(
         s: crate::init::data::string::defs::Slice,
-        offset: crate::init::prelude::Raw,
+        offset: crate::init::prelude::PosRaw,
     ) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
@@ -94,18 +96,18 @@ impl RevByteIterator {
     pub fn with_s(self, v: crate::init::data::string::defs::Slice) -> Self {
         RevByteIterator(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
     }
-    pub fn offset(&self) -> &crate::init::prelude::Raw {
-        unsafe { self.0.field::<crate::init::prelude::Raw>(1) }
+    pub fn offset(&self) -> &crate::init::prelude::PosRaw {
+        unsafe { self.0.field::<crate::init::prelude::PosRaw>(1) }
     }
     /// `{ self with offset := v }`
-    pub fn with_offset(self, v: crate::init::prelude::Raw) -> Self {
+    pub fn with_offset(self, v: crate::init::prelude::PosRaw) -> Self {
         RevByteIterator(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
     }
 }
 
 /// `String.Slice.RevPosIterator`, represented by its field `currPos`.
 #[repr(transparent)]
-pub struct RevPosIterator(pub crate::init::data::string::defs::Pos);
+pub struct RevPosIterator(pub crate::init::data::string::defs::SlicePos);
 
 impl Clone for RevPosIterator {
     fn clone(&self) -> Self {
@@ -116,7 +118,7 @@ impl Clone for RevPosIterator {
 unsafe impl crate::Handle for RevPosIterator {
     unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
         RevPosIterator(unsafe {
-            <crate::init::data::string::defs::Pos as crate::Handle>::from_raw(p)
+            <crate::init::data::string::defs::SlicePos as crate::Handle>::from_raw(p)
         })
     }
     fn into_raw(self) -> *mut crate::lean_object {
@@ -129,10 +131,10 @@ unsafe impl crate::Handle for RevPosIterator {
 
 impl RevPosIterator {
     /// `String.Slice.RevPosIterator.mk`
-    pub fn mk(curr_pos: crate::init::data::string::defs::Pos) -> Self {
+    pub fn mk(curr_pos: crate::init::data::string::defs::SlicePos) -> Self {
         RevPosIterator(curr_pos)
     }
-    pub fn curr_pos(&self) -> &crate::init::data::string::defs::Pos {
+    pub fn curr_pos(&self) -> &crate::init::data::string::defs::SlicePos {
         &self.0
     }
 }

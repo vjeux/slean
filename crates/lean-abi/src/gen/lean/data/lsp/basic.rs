@@ -150,7 +150,7 @@ impl CreateFile {
     /// `Lean.Lsp.CreateFile.mk`
     pub fn mk(
         uri: crate::Str,
-        options_q: crate::Option<crate::lean::data::lsp::basic::Options>,
+        options_q: crate::Option<crate::lean::data::lsp::basic::CreateFileOptions>,
         annotation_id_q: crate::Option<crate::Str>,
     ) -> Self {
         #[allow(unused_mut)]
@@ -172,14 +172,17 @@ impl CreateFile {
     pub fn with_uri(self, v: crate::Str) -> Self {
         CreateFile(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 3, 0) })
     }
-    pub fn options_q(&self) -> &crate::Option<crate::lean::data::lsp::basic::Options> {
+    pub fn options_q(&self) -> &crate::Option<crate::lean::data::lsp::basic::CreateFileOptions> {
         unsafe {
             self.0
-                .field::<crate::Option<crate::lean::data::lsp::basic::Options>>(1)
+                .field::<crate::Option<crate::lean::data::lsp::basic::CreateFileOptions>>(1)
         }
     }
     /// `{ self with options? := v }`
-    pub fn with_options_q(self, v: crate::Option<crate::lean::data::lsp::basic::Options>) -> Self {
+    pub fn with_options_q(
+        self,
+        v: crate::Option<crate::lean::data::lsp::basic::CreateFileOptions>,
+    ) -> Self {
         CreateFile(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 3, 0) })
     }
     pub fn annotation_id_q(&self) -> &crate::Option<crate::Str> {
@@ -193,31 +196,31 @@ impl CreateFile {
 
 crate::handle! {
     /// `Lean.Lsp.CreateFile.Options`
-    pub struct Options;
+    pub struct CreateFileOptions;
 }
 
-impl Options {
+impl CreateFileOptions {
     /// `Lean.Lsp.CreateFile.Options.mk`
     pub fn mk(overwrite: bool, ignore_if_exists: bool) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(0, &[], 2);
         unsafe { o.set_scalar::<u8>(0, overwrite as u8) };
         unsafe { o.set_scalar::<u8>(1, ignore_if_exists as u8) };
-        Options(o)
+        CreateFileOptions(o)
     }
     pub fn overwrite(&self) -> bool {
         (unsafe { self.0.scalar::<u8>(0) } != 0)
     }
     /// `{ self with overwrite := v }`
     pub fn with_overwrite(self, v: bool) -> Self {
-        Options(unsafe { self.0.with_scalar::<u8>(0, v as u8, 0, 2) })
+        CreateFileOptions(unsafe { self.0.with_scalar::<u8>(0, v as u8, 0, 2) })
     }
     pub fn ignore_if_exists(&self) -> bool {
         (unsafe { self.0.scalar::<u8>(1) } != 0)
     }
     /// `{ self with ignoreIfExists := v }`
     pub fn with_ignore_if_exists(self, v: bool) -> Self {
-        Options(unsafe { self.0.with_scalar::<u8>(1, v as u8, 0, 2) })
+        CreateFileOptions(unsafe { self.0.with_scalar::<u8>(1, v as u8, 0, 2) })
     }
 }
 
@@ -230,7 +233,7 @@ impl DeleteFile {
     /// `Lean.Lsp.DeleteFile.mk`
     pub fn mk(
         uri: crate::Str,
-        options_q: crate::Option<crate::lean::data::lsp::basic::Options>,
+        options_q: crate::Option<crate::lean::data::lsp::basic::DeleteFileOptions>,
         annotation_id_q: crate::Option<crate::Str>,
     ) -> Self {
         #[allow(unused_mut)]
@@ -252,14 +255,17 @@ impl DeleteFile {
     pub fn with_uri(self, v: crate::Str) -> Self {
         DeleteFile(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 3, 0) })
     }
-    pub fn options_q(&self) -> &crate::Option<crate::lean::data::lsp::basic::Options> {
+    pub fn options_q(&self) -> &crate::Option<crate::lean::data::lsp::basic::DeleteFileOptions> {
         unsafe {
             self.0
-                .field::<crate::Option<crate::lean::data::lsp::basic::Options>>(1)
+                .field::<crate::Option<crate::lean::data::lsp::basic::DeleteFileOptions>>(1)
         }
     }
     /// `{ self with options? := v }`
-    pub fn with_options_q(self, v: crate::Option<crate::lean::data::lsp::basic::Options>) -> Self {
+    pub fn with_options_q(
+        self,
+        v: crate::Option<crate::lean::data::lsp::basic::DeleteFileOptions>,
+    ) -> Self {
         DeleteFile(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 3, 0) })
     }
     pub fn annotation_id_q(&self) -> &crate::Option<crate::Str> {
@@ -271,7 +277,35 @@ impl DeleteFile {
     }
 }
 
-// `Lean.Lsp.DeleteFile.Options`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Lean.Lsp.DeleteFile.Options`
+    pub struct DeleteFileOptions;
+}
+
+impl DeleteFileOptions {
+    /// `Lean.Lsp.DeleteFile.Options.mk`
+    pub fn mk(recursive: bool, ignore_if_not_exists: bool) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(0, &[], 2);
+        unsafe { o.set_scalar::<u8>(0, recursive as u8) };
+        unsafe { o.set_scalar::<u8>(1, ignore_if_not_exists as u8) };
+        DeleteFileOptions(o)
+    }
+    pub fn recursive(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(0) } != 0)
+    }
+    /// `{ self with recursive := v }`
+    pub fn with_recursive(self, v: bool) -> Self {
+        DeleteFileOptions(unsafe { self.0.with_scalar::<u8>(0, v as u8, 0, 2) })
+    }
+    pub fn ignore_if_not_exists(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(1) } != 0)
+    }
+    /// `{ self with ignoreIfNotExists := v }`
+    pub fn with_ignore_if_not_exists(self, v: bool) -> Self {
+        DeleteFileOptions(unsafe { self.0.with_scalar::<u8>(1, v as u8, 0, 2) })
+    }
+}
 
 crate::handle! {
     /// `Lean.Lsp.DocumentChange`
@@ -626,7 +660,7 @@ impl RenameFile {
     pub fn mk(
         old_uri: crate::Str,
         new_uri: crate::Str,
-        options_q: crate::Option<crate::lean::data::lsp::basic::Options>,
+        options_q: crate::Option<crate::lean::data::lsp::basic::CreateFileOptions>,
         annotation_id_q: crate::Option<crate::Str>,
     ) -> Self {
         #[allow(unused_mut)]
@@ -656,14 +690,17 @@ impl RenameFile {
     pub fn with_new_uri(self, v: crate::Str) -> Self {
         RenameFile(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 4, 0) })
     }
-    pub fn options_q(&self) -> &crate::Option<crate::lean::data::lsp::basic::Options> {
+    pub fn options_q(&self) -> &crate::Option<crate::lean::data::lsp::basic::CreateFileOptions> {
         unsafe {
             self.0
-                .field::<crate::Option<crate::lean::data::lsp::basic::Options>>(2)
+                .field::<crate::Option<crate::lean::data::lsp::basic::CreateFileOptions>>(2)
         }
     }
     /// `{ self with options? := v }`
-    pub fn with_options_q(self, v: crate::Option<crate::lean::data::lsp::basic::Options>) -> Self {
+    pub fn with_options_q(
+        self,
+        v: crate::Option<crate::lean::data::lsp::basic::CreateFileOptions>,
+    ) -> Self {
         RenameFile(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 4, 0) })
     }
     pub fn annotation_id_q(&self) -> &crate::Option<crate::Str> {

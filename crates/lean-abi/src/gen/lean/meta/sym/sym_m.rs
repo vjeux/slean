@@ -3,10 +3,10 @@
 
 crate::handle! {
     /// `Lean.Meta.Sym.Canon.State`
-    pub struct State;
+    pub struct CanonState;
 }
 
-impl State {
+impl CanonState {
     /// `Lean.Meta.Sym.Canon.State.mk`
     pub fn mk(
         cache: crate::lean_std::data::hash_map::basic::HashMap<
@@ -27,7 +27,7 @@ impl State {
             ],
             0,
         );
-        State(o)
+        CanonState(o)
     }
     pub fn cache(
         &self,
@@ -51,7 +51,7 @@ impl State {
             crate::lean::expr::Expr,
         >,
     ) -> Self {
-        State(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
+        CanonState(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
     }
     pub fn cache_in_type(
         &self,
@@ -75,7 +75,7 @@ impl State {
             crate::lean::expr::Expr,
         >,
     ) -> Self {
-        State(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
+        CanonState(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
     }
 }
 
@@ -380,7 +380,154 @@ impl SharedExprs {
     }
 }
 
-// `Lean.Meta.Sym.State`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Lean.Meta.Sym.State`
+    pub struct SymState;
+}
+
+impl SymState {
+    /// `Lean.Meta.Sym.State.mk`
+    pub fn mk(
+        share: crate::lean::meta::sym::alpha_share_common::AlphaShareCommonState,
+        max_f_var: crate::Obj,
+        proof_inst_info: crate::Obj,
+        proof_inst_info_f_var: crate::Obj,
+        infer_type: crate::Obj,
+        get_level: crate::Obj,
+        congr_info: crate::Obj,
+        def_eq_i: crate::Obj,
+        extensions: crate::Array<crate::Obj>,
+        issues: crate::List<crate::lean::message::MessageData>,
+        canon: crate::lean::meta::sym::sym_m::CanonState,
+        instance_overrides: crate::Obj,
+        debug: bool,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[
+                crate::obj::into_obj(share),
+                crate::obj::into_obj(max_f_var),
+                crate::obj::into_obj(proof_inst_info),
+                crate::obj::into_obj(proof_inst_info_f_var),
+                crate::obj::into_obj(infer_type),
+                crate::obj::into_obj(get_level),
+                crate::obj::into_obj(congr_info),
+                crate::obj::into_obj(def_eq_i),
+                crate::obj::into_obj(extensions),
+                crate::obj::into_obj(issues),
+                crate::obj::into_obj(canon),
+                crate::obj::into_obj(instance_overrides),
+            ],
+            1,
+        );
+        unsafe { o.set_scalar::<u8>(96, debug as u8) };
+        SymState(o)
+    }
+    pub fn share(&self) -> &crate::lean::meta::sym::alpha_share_common::AlphaShareCommonState {
+        unsafe {
+            self.0
+                .field::<crate::lean::meta::sym::alpha_share_common::AlphaShareCommonState>(0)
+        }
+    }
+    /// `{ self with share := v }`
+    pub fn with_share(
+        self,
+        v: crate::lean::meta::sym::alpha_share_common::AlphaShareCommonState,
+    ) -> Self {
+        SymState(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 12, 1) })
+    }
+    pub fn max_f_var(&self) -> &crate::Obj {
+        unsafe { self.0.field::<crate::Obj>(1) }
+    }
+    /// `{ self with maxFVar := v }`
+    pub fn with_max_f_var(self, v: crate::Obj) -> Self {
+        SymState(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 12, 1) })
+    }
+    pub fn proof_inst_info(&self) -> &crate::Obj {
+        unsafe { self.0.field::<crate::Obj>(2) }
+    }
+    /// `{ self with proofInstInfo := v }`
+    pub fn with_proof_inst_info(self, v: crate::Obj) -> Self {
+        SymState(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 12, 1) })
+    }
+    pub fn proof_inst_info_f_var(&self) -> &crate::Obj {
+        unsafe { self.0.field::<crate::Obj>(3) }
+    }
+    /// `{ self with proofInstInfoFVar := v }`
+    pub fn with_proof_inst_info_f_var(self, v: crate::Obj) -> Self {
+        SymState(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 12, 1) })
+    }
+    pub fn infer_type(&self) -> &crate::Obj {
+        unsafe { self.0.field::<crate::Obj>(4) }
+    }
+    /// `{ self with inferType := v }`
+    pub fn with_infer_type(self, v: crate::Obj) -> Self {
+        SymState(unsafe { self.0.with_field(4, crate::obj::into_obj(v), 12, 1) })
+    }
+    pub fn get_level(&self) -> &crate::Obj {
+        unsafe { self.0.field::<crate::Obj>(5) }
+    }
+    /// `{ self with getLevel := v }`
+    pub fn with_get_level(self, v: crate::Obj) -> Self {
+        SymState(unsafe { self.0.with_field(5, crate::obj::into_obj(v), 12, 1) })
+    }
+    pub fn congr_info(&self) -> &crate::Obj {
+        unsafe { self.0.field::<crate::Obj>(6) }
+    }
+    /// `{ self with congrInfo := v }`
+    pub fn with_congr_info(self, v: crate::Obj) -> Self {
+        SymState(unsafe { self.0.with_field(6, crate::obj::into_obj(v), 12, 1) })
+    }
+    pub fn def_eq_i(&self) -> &crate::Obj {
+        unsafe { self.0.field::<crate::Obj>(7) }
+    }
+    /// `{ self with defEqI := v }`
+    pub fn with_def_eq_i(self, v: crate::Obj) -> Self {
+        SymState(unsafe { self.0.with_field(7, crate::obj::into_obj(v), 12, 1) })
+    }
+    pub fn extensions(&self) -> &crate::Array<crate::Obj> {
+        unsafe { self.0.field::<crate::Array<crate::Obj>>(8) }
+    }
+    /// `{ self with extensions := v }`
+    pub fn with_extensions(self, v: crate::Array<crate::Obj>) -> Self {
+        SymState(unsafe { self.0.with_field(8, crate::obj::into_obj(v), 12, 1) })
+    }
+    pub fn issues(&self) -> &crate::List<crate::lean::message::MessageData> {
+        unsafe {
+            self.0
+                .field::<crate::List<crate::lean::message::MessageData>>(9)
+        }
+    }
+    /// `{ self with issues := v }`
+    pub fn with_issues(self, v: crate::List<crate::lean::message::MessageData>) -> Self {
+        SymState(unsafe { self.0.with_field(9, crate::obj::into_obj(v), 12, 1) })
+    }
+    pub fn canon(&self) -> &crate::lean::meta::sym::sym_m::CanonState {
+        unsafe {
+            self.0
+                .field::<crate::lean::meta::sym::sym_m::CanonState>(10)
+        }
+    }
+    /// `{ self with canon := v }`
+    pub fn with_canon(self, v: crate::lean::meta::sym::sym_m::CanonState) -> Self {
+        SymState(unsafe { self.0.with_field(10, crate::obj::into_obj(v), 12, 1) })
+    }
+    pub fn instance_overrides(&self) -> &crate::Obj {
+        unsafe { self.0.field::<crate::Obj>(11) }
+    }
+    /// `{ self with instanceOverrides := v }`
+    pub fn with_instance_overrides(self, v: crate::Obj) -> Self {
+        SymState(unsafe { self.0.with_field(11, crate::obj::into_obj(v), 12, 1) })
+    }
+    pub fn debug(&self) -> bool {
+        (unsafe { self.0.scalar::<u8>(96) } != 0)
+    }
+    /// `{ self with debug := v }`
+    pub fn with_debug(self, v: bool) -> Self {
+        SymState(unsafe { self.0.with_scalar::<u8>(96, v as u8, 12, 1) })
+    }
+}
 
 crate::handle! {
     /// `Lean.Meta.Sym.SymExtension`

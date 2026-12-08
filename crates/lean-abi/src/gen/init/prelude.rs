@@ -2158,15 +2158,15 @@ crate::handle! {
 pub enum SourceInfoView<'a> {
     /// `Lean.SourceInfo.original`
     Original {
-        leading: &'a crate::init::prelude::Raw,
-        pos: &'a crate::init::prelude::Raw,
-        trailing: &'a crate::init::prelude::Raw,
-        end_pos: &'a crate::init::prelude::Raw,
+        leading: &'a crate::init::prelude::SubstringRaw,
+        pos: &'a crate::init::prelude::PosRaw,
+        trailing: &'a crate::init::prelude::SubstringRaw,
+        end_pos: &'a crate::init::prelude::PosRaw,
     },
     /// `Lean.SourceInfo.synthetic`
     Synthetic {
-        pos: &'a crate::init::prelude::Raw,
-        end_pos: &'a crate::init::prelude::Raw,
+        pos: &'a crate::init::prelude::PosRaw,
+        end_pos: &'a crate::init::prelude::PosRaw,
         canonical: bool,
     },
     /// `Lean.SourceInfo.none`
@@ -2176,10 +2176,10 @@ pub enum SourceInfoView<'a> {
 impl SourceInfo {
     /// `Lean.SourceInfo.original`
     pub fn original(
-        leading: crate::init::prelude::Raw,
-        pos: crate::init::prelude::Raw,
-        trailing: crate::init::prelude::Raw,
-        end_pos: crate::init::prelude::Raw,
+        leading: crate::init::prelude::SubstringRaw,
+        pos: crate::init::prelude::PosRaw,
+        trailing: crate::init::prelude::SubstringRaw,
+        end_pos: crate::init::prelude::PosRaw,
     ) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
@@ -2196,8 +2196,8 @@ impl SourceInfo {
     }
     /// `Lean.SourceInfo.synthetic`
     pub fn synthetic(
-        pos: crate::init::prelude::Raw,
-        end_pos: crate::init::prelude::Raw,
+        pos: crate::init::prelude::PosRaw,
+        end_pos: crate::init::prelude::PosRaw,
         canonical: bool,
     ) -> Self {
         #[allow(unused_mut)]
@@ -2216,14 +2216,14 @@ impl SourceInfo {
     pub fn view(&self) -> SourceInfoView<'_> {
         match self.0.tag() {
             0 => SourceInfoView::Original {
-                leading: unsafe { self.0.field::<crate::init::prelude::Raw>(0) },
-                pos: unsafe { self.0.field::<crate::init::prelude::Raw>(1) },
-                trailing: unsafe { self.0.field::<crate::init::prelude::Raw>(2) },
-                end_pos: unsafe { self.0.field::<crate::init::prelude::Raw>(3) },
+                leading: unsafe { self.0.field::<crate::init::prelude::SubstringRaw>(0) },
+                pos: unsafe { self.0.field::<crate::init::prelude::PosRaw>(1) },
+                trailing: unsafe { self.0.field::<crate::init::prelude::SubstringRaw>(2) },
+                end_pos: unsafe { self.0.field::<crate::init::prelude::PosRaw>(3) },
             },
             1 => SourceInfoView::Synthetic {
-                pos: unsafe { self.0.field::<crate::init::prelude::Raw>(0) },
-                end_pos: unsafe { self.0.field::<crate::init::prelude::Raw>(1) },
+                pos: unsafe { self.0.field::<crate::init::prelude::PosRaw>(0) },
+                end_pos: unsafe { self.0.field::<crate::init::prelude::PosRaw>(1) },
                 canonical: (unsafe { self.0.scalar::<u8>(16) } != 0),
             },
             2 => SourceInfoView::None,
@@ -2255,7 +2255,7 @@ pub enum SyntaxView<'a> {
     /// `Lean.Syntax.ident`
     Ident {
         info: &'a crate::init::prelude::SourceInfo,
-        raw_val: &'a crate::init::prelude::Raw,
+        raw_val: &'a crate::init::prelude::SubstringRaw,
         val: &'a crate::init::prelude::Name,
         preresolved: &'a crate::List<crate::init::prelude::Preresolved>,
     },
@@ -2297,7 +2297,7 @@ impl Syntax {
     /// `Lean.Syntax.ident`
     pub fn ident(
         info: crate::init::prelude::SourceInfo,
-        raw_val: crate::init::prelude::Raw,
+        raw_val: crate::init::prelude::SubstringRaw,
         val: crate::init::prelude::Name,
         preresolved: crate::List<crate::init::prelude::Preresolved>,
     ) -> Self {
@@ -2331,7 +2331,7 @@ impl Syntax {
             },
             3 => SyntaxView::Ident {
                 info: unsafe { self.0.field::<crate::init::prelude::SourceInfo>(0) },
-                raw_val: unsafe { self.0.field::<crate::init::prelude::Raw>(1) },
+                raw_val: unsafe { self.0.field::<crate::init::prelude::SubstringRaw>(1) },
                 val: unsafe { self.0.field::<crate::init::prelude::Name>(2) },
                 preresolved: unsafe {
                     self.0
@@ -4056,17 +4056,17 @@ impl String {
 
 /// `String.Pos.Raw`, represented by its field `byteIdx`.
 #[repr(transparent)]
-pub struct Raw(pub crate::Nat);
+pub struct PosRaw(pub crate::Nat);
 
-impl Clone for Raw {
+impl Clone for PosRaw {
     fn clone(&self) -> Self {
-        Raw(self.0.clone())
+        PosRaw(self.0.clone())
     }
 }
 
-unsafe impl crate::Handle for Raw {
+unsafe impl crate::Handle for PosRaw {
     unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
-        Raw(unsafe { <crate::Nat as crate::Handle>::from_raw(p) })
+        PosRaw(unsafe { <crate::Nat as crate::Handle>::from_raw(p) })
     }
     fn into_raw(self) -> *mut crate::lean_object {
         crate::Handle::into_raw(self.0)
@@ -4076,10 +4076,10 @@ unsafe impl crate::Handle for Raw {
     }
 }
 
-impl Raw {
+impl PosRaw {
     /// `String.Pos.Raw.mk`
     pub fn mk(byte_idx: crate::Nat) -> Self {
-        Raw(byte_idx)
+        PosRaw(byte_idx)
     }
     pub fn byte_idx(&self) -> &crate::Nat {
         &self.0
@@ -4121,7 +4121,52 @@ impl<T0: crate::Handle> Sub<T0> {
     }
 }
 
-// `Substring.Raw`: its name collides with another type of this module; no view yet.
+crate::handle! {
+    /// `Substring.Raw`
+    pub struct SubstringRaw;
+}
+
+impl SubstringRaw {
+    /// `Substring.Raw.mk`
+    pub fn mk(
+        str: crate::Str,
+        start_pos: crate::init::prelude::PosRaw,
+        stop_pos: crate::init::prelude::PosRaw,
+    ) -> Self {
+        #[allow(unused_mut)]
+        let mut o = crate::Obj::ctor(
+            0,
+            &[
+                crate::obj::into_obj(str),
+                crate::obj::into_obj(start_pos),
+                crate::obj::into_obj(stop_pos),
+            ],
+            0,
+        );
+        SubstringRaw(o)
+    }
+    pub fn str(&self) -> &crate::Str {
+        unsafe { self.0.field::<crate::Str>(0) }
+    }
+    /// `{ self with str := v }`
+    pub fn with_str(self, v: crate::Str) -> Self {
+        SubstringRaw(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 3, 0) })
+    }
+    pub fn start_pos(&self) -> &crate::init::prelude::PosRaw {
+        unsafe { self.0.field::<crate::init::prelude::PosRaw>(1) }
+    }
+    /// `{ self with startPos := v }`
+    pub fn with_start_pos(self, v: crate::init::prelude::PosRaw) -> Self {
+        SubstringRaw(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 3, 0) })
+    }
+    pub fn stop_pos(&self) -> &crate::init::prelude::PosRaw {
+        unsafe { self.0.field::<crate::init::prelude::PosRaw>(2) }
+    }
+    /// `{ self with stopPos := v }`
+    pub fn with_stop_pos(self, v: crate::init::prelude::PosRaw) -> Self {
+        SubstringRaw(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 3, 0) })
+    }
+}
 
 /// `Subtype`, represented by its field `val`.
 #[repr(transparent)]

@@ -8,7 +8,7 @@ crate::handle! {
 
 impl FileMap {
     /// `Lean.FileMap.mk`
-    pub fn mk(source: crate::Str, positions: crate::Array<crate::init::prelude::Raw>) -> Self {
+    pub fn mk(source: crate::Str, positions: crate::Array<crate::init::prelude::PosRaw>) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
@@ -27,11 +27,14 @@ impl FileMap {
     pub fn with_source(self, v: crate::Str) -> Self {
         FileMap(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
     }
-    pub fn positions(&self) -> &crate::Array<crate::init::prelude::Raw> {
-        unsafe { self.0.field::<crate::Array<crate::init::prelude::Raw>>(1) }
+    pub fn positions(&self) -> &crate::Array<crate::init::prelude::PosRaw> {
+        unsafe {
+            self.0
+                .field::<crate::Array<crate::init::prelude::PosRaw>>(1)
+        }
     }
     /// `{ self with positions := v }`
-    pub fn with_positions(self, v: crate::Array<crate::init::prelude::Raw>) -> Self {
+    pub fn with_positions(self, v: crate::Array<crate::init::prelude::PosRaw>) -> Self {
         FileMap(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
     }
 }

@@ -61,7 +61,7 @@ crate::handle! {
 impl State {
     /// `_private.Lean.Replay.0.Lean.Kernel.Environment.Replay.State.mk`
     pub fn mk(
-        env: crate::lean::environment::Environment,
+        env: crate::lean::environment::KernelEnvironment,
         remaining: crate::lean_std::data::tree_set::basic::TreeSet<crate::init::prelude::Name>,
         pending: crate::lean_std::data::tree_set::basic::TreeSet<crate::init::prelude::Name>,
         postponed_constructors: crate::lean_std::data::tree_set::basic::TreeSet<
@@ -85,11 +85,14 @@ impl State {
         );
         State(o)
     }
-    pub fn env(&self) -> &crate::lean::environment::Environment {
-        unsafe { self.0.field::<crate::lean::environment::Environment>(0) }
+    pub fn env(&self) -> &crate::lean::environment::KernelEnvironment {
+        unsafe {
+            self.0
+                .field::<crate::lean::environment::KernelEnvironment>(0)
+        }
     }
     /// `{ self with env := v }`
-    pub fn with_env(self, v: crate::lean::environment::Environment) -> Self {
+    pub fn with_env(self, v: crate::lean::environment::KernelEnvironment) -> Self {
         State(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 5, 0) })
     }
     pub fn remaining(

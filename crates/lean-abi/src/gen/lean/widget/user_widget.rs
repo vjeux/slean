@@ -170,10 +170,10 @@ impl PanelWidgetsExtEntry {
 
 crate::handle! {
     /// `Lean.Widget.RpcEncodablePacket._@.Lean.Widget.UserWidget.3433604829._hygCtx._hyg.1`
-    pub struct _1;
+    pub struct _3433604829_hygCtx_hyg1;
 }
 
-impl _1 {
+impl _3433604829_hygCtx_hyg1 {
     /// `Lean.Widget.RpcEncodablePacket.mk._@.Lean.Widget.UserWidget.3433604829._hygCtx._hyg.1`
     pub fn mk(
         id: crate::lean::data::json::basic::Json,
@@ -194,28 +194,28 @@ impl _1 {
             ],
             0,
         );
-        _1(o)
+        _3433604829_hygCtx_hyg1(o)
     }
     pub fn id(&self) -> &crate::lean::data::json::basic::Json {
         unsafe { self.0.field::<crate::lean::data::json::basic::Json>(0) }
     }
     /// `{ self with id := v }`
     pub fn with_id(self, v: crate::lean::data::json::basic::Json) -> Self {
-        _1(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 5, 0) })
+        _3433604829_hygCtx_hyg1(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 5, 0) })
     }
     pub fn javascript_hash(&self) -> &crate::lean::data::json::basic::Json {
         unsafe { self.0.field::<crate::lean::data::json::basic::Json>(1) }
     }
     /// `{ self with javascriptHash := v }`
     pub fn with_javascript_hash(self, v: crate::lean::data::json::basic::Json) -> Self {
-        _1(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 5, 0) })
+        _3433604829_hygCtx_hyg1(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 5, 0) })
     }
     pub fn props(&self) -> &crate::lean::data::json::basic::Json {
         unsafe { self.0.field::<crate::lean::data::json::basic::Json>(2) }
     }
     /// `{ self with props := v }`
     pub fn with_props(self, v: crate::lean::data::json::basic::Json) -> Self {
-        _1(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 5, 0) })
+        _3433604829_hygCtx_hyg1(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 5, 0) })
     }
     pub fn range_q(&self) -> &crate::Option<crate::lean::data::json::basic::Json> {
         unsafe {
@@ -225,7 +225,7 @@ impl _1 {
     }
     /// `{ self with range? := v }`
     pub fn with_range_q(self, v: crate::Option<crate::lean::data::json::basic::Json>) -> Self {
-        _1(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 5, 0) })
+        _3433604829_hygCtx_hyg1(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 5, 0) })
     }
     pub fn name_q(&self) -> &crate::Option<crate::lean::data::json::basic::Json> {
         unsafe {
@@ -235,11 +235,43 @@ impl _1 {
     }
     /// `{ self with name? := v }`
     pub fn with_name_q(self, v: crate::Option<crate::lean::data::json::basic::Json>) -> Self {
-        _1(unsafe { self.0.with_field(4, crate::obj::into_obj(v), 5, 0) })
+        _3433604829_hygCtx_hyg1(unsafe { self.0.with_field(4, crate::obj::into_obj(v), 5, 0) })
     }
 }
 
-// `Lean.Widget.RpcEncodablePacket._@.Lean.Widget.UserWidget.577854155._hygCtx._hyg.1`: its name collides with another type of this module; no view yet.
+/// `Lean.Widget.RpcEncodablePacket._@.Lean.Widget.UserWidget.577854155._hygCtx._hyg.1`, represented by its field `widgets`.
+#[repr(transparent)]
+pub struct _577854155_hygCtx_hyg1(pub crate::lean::data::json::basic::Json);
+
+impl Clone for _577854155_hygCtx_hyg1 {
+    fn clone(&self) -> Self {
+        _577854155_hygCtx_hyg1(self.0.clone())
+    }
+}
+
+unsafe impl crate::Handle for _577854155_hygCtx_hyg1 {
+    unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
+        _577854155_hygCtx_hyg1(unsafe {
+            <crate::lean::data::json::basic::Json as crate::Handle>::from_raw(p)
+        })
+    }
+    fn into_raw(self) -> *mut crate::lean_object {
+        crate::Handle::into_raw(self.0)
+    }
+    fn as_raw(&self) -> *mut crate::lean_object {
+        crate::Handle::as_raw(&self.0)
+    }
+}
+
+impl _577854155_hygCtx_hyg1 {
+    /// `Lean.Widget.RpcEncodablePacket.mk._@.Lean.Widget.UserWidget.577854155._hygCtx._hyg.1`
+    pub fn mk(widgets: crate::lean::data::json::basic::Json) -> Self {
+        _577854155_hygCtx_hyg1(widgets)
+    }
+    pub fn widgets(&self) -> &crate::lean::data::json::basic::Json {
+        &self.0
+    }
+}
 
 /// `Lean.Widget.ToModule`, represented by its field `toModule`.
 #[repr(transparent)]

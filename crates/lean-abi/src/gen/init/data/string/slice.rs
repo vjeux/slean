@@ -10,7 +10,7 @@ crate::handle! {
 pub enum RevSplitIteratorView<'a, T0, T1> {
     /// `String.Slice.RevSplitIterator.operating`
     Operating {
-        curr_pos: &'a crate::init::data::string::defs::Pos,
+        curr_pos: &'a crate::init::data::string::defs::SlicePos,
         searcher: &'a crate::init::data::iterators::basic::Iter<
             T0,
             crate::init::data::string::pattern::basic::SearchStep,
@@ -25,7 +25,7 @@ pub enum RevSplitIteratorView<'a, T0, T1> {
 impl<T0: crate::Handle, T1: crate::Handle> RevSplitIterator<T0, T1> {
     /// `String.Slice.RevSplitIterator.operating`
     pub fn operating(
-        curr_pos: crate::init::data::string::defs::Pos,
+        curr_pos: crate::init::data::string::defs::SlicePos,
         searcher: crate::init::data::iterators::basic::Iter<
             T0,
             crate::init::data::string::pattern::basic::SearchStep,
@@ -49,7 +49,7 @@ impl<T0: crate::Handle, T1: crate::Handle> RevSplitIterator<T0, T1> {
     pub fn view(&self) -> RevSplitIteratorView<'_, T0, T1> {
         match self.0.tag() {
             0 => RevSplitIteratorView::Operating {
-                curr_pos: unsafe { self.0.field::<crate::init::data::string::defs::Pos>(0) },
+                curr_pos: unsafe { self.0.field::<crate::init::data::string::defs::SlicePos>(0) },
                 searcher: unsafe {
                     self.0.field::<crate::init::data::iterators::basic::Iter<
                         T0,
@@ -72,7 +72,7 @@ crate::handle! {
 pub enum SplitInclusiveIteratorView<'a, T0, T1> {
     /// `String.Slice.SplitInclusiveIterator.operating`
     Operating {
-        curr_pos: &'a crate::init::data::string::defs::Pos,
+        curr_pos: &'a crate::init::data::string::defs::SlicePos,
         searcher: &'a crate::init::data::iterators::basic::Iter<
             T0,
             crate::init::data::string::pattern::basic::SearchStep,
@@ -87,7 +87,7 @@ pub enum SplitInclusiveIteratorView<'a, T0, T1> {
 impl<T0: crate::Handle, T1: crate::Handle> SplitInclusiveIterator<T0, T1> {
     /// `String.Slice.SplitInclusiveIterator.operating`
     pub fn operating(
-        curr_pos: crate::init::data::string::defs::Pos,
+        curr_pos: crate::init::data::string::defs::SlicePos,
         searcher: crate::init::data::iterators::basic::Iter<
             T0,
             crate::init::data::string::pattern::basic::SearchStep,
@@ -111,7 +111,7 @@ impl<T0: crate::Handle, T1: crate::Handle> SplitInclusiveIterator<T0, T1> {
     pub fn view(&self) -> SplitInclusiveIteratorView<'_, T0, T1> {
         match self.0.tag() {
             0 => SplitInclusiveIteratorView::Operating {
-                curr_pos: unsafe { self.0.field::<crate::init::data::string::defs::Pos>(0) },
+                curr_pos: unsafe { self.0.field::<crate::init::data::string::defs::SlicePos>(0) },
                 searcher: unsafe {
                     self.0.field::<crate::init::data::iterators::basic::Iter<
                         T0,
@@ -134,7 +134,7 @@ crate::handle! {
 pub enum SplitIteratorView<'a, T0, T1> {
     /// `String.Slice.SplitIterator.operating`
     Operating {
-        curr_pos: &'a crate::init::data::string::defs::Pos,
+        curr_pos: &'a crate::init::data::string::defs::SlicePos,
         searcher: &'a crate::init::data::iterators::basic::Iter<
             T0,
             crate::init::data::string::pattern::basic::SearchStep,
@@ -149,7 +149,7 @@ pub enum SplitIteratorView<'a, T0, T1> {
 impl<T0: crate::Handle, T1: crate::Handle> SplitIterator<T0, T1> {
     /// `String.Slice.SplitIterator.operating`
     pub fn operating(
-        curr_pos: crate::init::data::string::defs::Pos,
+        curr_pos: crate::init::data::string::defs::SlicePos,
         searcher: crate::init::data::iterators::basic::Iter<
             T0,
             crate::init::data::string::pattern::basic::SearchStep,
@@ -173,7 +173,7 @@ impl<T0: crate::Handle, T1: crate::Handle> SplitIterator<T0, T1> {
     pub fn view(&self) -> SplitIteratorView<'_, T0, T1> {
         match self.0.tag() {
             0 => SplitIteratorView::Operating {
-                curr_pos: unsafe { self.0.field::<crate::init::data::string::defs::Pos>(0) },
+                curr_pos: unsafe { self.0.field::<crate::init::data::string::defs::SlicePos>(0) },
                 searcher: unsafe {
                     self.0.field::<crate::init::data::iterators::basic::Iter<
                         T0,
