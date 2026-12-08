@@ -299,6 +299,9 @@ impl Vk<'_> {
                     if self.same_fail[fslot].get() == (a.0, b.0) {
                         return false;
                     }
+                    if self.same_ok[fslot].get() == (a.0, b.0) {
+                        return true;
+                    }
                     let mut sub_fuel = (*fuel).min(TERM_FUEL);
                     let before = sub_fuel;
                     let side = |n: &Node| Side {
@@ -309,7 +312,9 @@ impl Vk<'_> {
                     };
                     let r = self.same_term(side(&na), side(&nb), 0, &mut sub_fuel);
                     *fuel -= before - sub_fuel;
-                    if !r {
+                    if r {
+                        self.same_ok[fslot].set((a.0, b.0));
+                    } else {
                         self.same_fail[fslot].set((a.0, b.0));
                     }
                     return r;

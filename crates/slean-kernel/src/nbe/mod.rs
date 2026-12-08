@@ -302,6 +302,9 @@ pub(crate) struct Vk<'a> {
     /// Pairs of values a top-level structural comparison failed on, direct-mapped
     /// (`u32::MAX`: empty).
     same_fail: Box<[std::cell::Cell<(u32, u32)>]>,
+    /// Pairs of closures of different terms a structural comparison showed equal,
+    /// direct-mapped like `same_fail`.
+    same_ok: Box<[std::cell::Cell<(u32, u32)>]>,
     /// Steps of successful and failed top-level comparisons (statistics).
     #[cfg_attr(not(feature = "nbe-stats"), allow(dead_code))]
     same_steps: std::cell::Cell<(u64, u64)>,
@@ -420,6 +423,9 @@ impl<'a> Vk<'a> {
             same_fail: (0..conv::SAME_FAIL_SLOTS)
                 .map(|_| std::cell::Cell::new((u32::MAX, u32::MAX)))
                 .collect(),
+            same_ok: (0..conv::SAME_FAIL_SLOTS)
+                .map(|_| std::cell::Cell::new((u32::MAX, u32::MAX)))
+                .collect(),
             deq_fail: Default::default(),
             const_ty: FxHashMap::default(),
             delta: FxHashMap::default(),
@@ -505,6 +511,9 @@ impl<'a> Vk<'a> {
         self.deq_memo.clear();
         self.deq_fail.clear();
         for c in self.same_fail.iter() {
+            c.set((u32::MAX, u32::MAX));
+        }
+        for c in self.same_ok.iter() {
             c.set((u32::MAX, u32::MAX));
         }
         for e in self.trim_cache.iter_mut() {
