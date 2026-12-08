@@ -9,6 +9,7 @@ mod lean_patches;
 mod lean_scan;
 mod oracle;
 mod perf;
+mod porting;
 mod rt;
 mod stdlib;
 mod symbols;
@@ -32,6 +33,7 @@ fn usage() -> String {
         EXTERNS_USAGE,
         oracle::USAGE,
         perf::USAGE,
+        porting::USAGE,
         ir::USAGE,
         elab_prof::USAGE,
         rt::USAGE,
@@ -61,6 +63,7 @@ fn main() {
         Some("externs") => externs::run(args),
         Some("oracle") => oracle::run(args),
         Some("perf") => perf::run(args),
+        Some("porting") => porting::run(args),
         Some("elab-prof") => elab_prof::run(args),
         Some("ir-tests") => ir::run(args),
         Some("rt-tests") => rt::run(args),
