@@ -41,7 +41,7 @@ pub use containers::{LArray, LString, Nat};
 pub use num::Int;
 pub use obj::{Ctor, CtorInit, CtorMut, HashEq, Kind, Lean, Obj, Value};
 pub use ptrmap::PtrMap;
-pub use statics::LeanStatic;
+pub use statics::{LeanLazy, LeanStatic};
 
 /// Charges `n` heartbeats (Rust-native state at the Lean source's allocation points, never more
 /// than Lean: PORT-DESIGN.md).

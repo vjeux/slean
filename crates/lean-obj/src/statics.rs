@@ -66,3 +66,50 @@ impl<T: Value> Default for LeanStatic<T> {
         Self::new()
     }
 }
+
+/// A constant Lean value Rust code builds once, on first use (a trace class's name, an option's
+/// name): the Rust counterpart of a compiled module's closed term. Built under a heartbeat
+/// save/restore, since Lean builds its closed terms at initialization, outside any budget (a
+/// first use charging the allocation would make heartbeats depend on which computation came
+/// first), and marked persistent, so reads from any thread touch no reference count.
+pub struct LeanLazy<T: Value> {
+    cell: std::sync::OnceLock<PersistentObj>,
+    init: fn() -> T,
+}
+
+/// A persistent object: never freed, its reference count never touched.
+struct PersistentObj(Obj);
+// SAFETY: a persistent object is immutable and reference-count free, so any thread may read it.
+unsafe impl Send for PersistentObj {}
+// SAFETY: as above.
+unsafe impl Sync for PersistentObj {}
+
+impl<T: Value> LeanLazy<T> {
+    pub const fn new(init: fn() -> T) -> Self {
+        LeanLazy {
+            cell: std::sync::OnceLock::new(),
+            init,
+        }
+    }
+
+    /// The value, built on first use.
+    pub fn get(&'static self) -> &'static T {
+        unsafe extern "C" {
+            fn lean_io_get_num_heartbeats() -> *mut lean_object;
+            fn lean_io_set_heartbeats(n: *mut lean_object) -> *mut lean_object;
+        }
+        let p = self.cell.get_or_init(|| {
+            // SAFETY: the heartbeat counter of this thread, read as a `Nat` before `init` runs
+            // and set back after (`IO.getNumHeartbeats`, `IO.setHeartbeats`, no world
+            // argument); marking the object we own persistent makes it immortal.
+            unsafe {
+                let hb = lean_io_get_num_heartbeats();
+                let v = (self.init)().into_obj();
+                slean_rt::lean::lean_mark_persistent(v.as_raw());
+                slean_rt::lean::lean_dec(lean_io_set_heartbeats(hb));
+                PersistentObj(v)
+            }
+        });
+        T::cast_ref(&p.0)
+    }
+}

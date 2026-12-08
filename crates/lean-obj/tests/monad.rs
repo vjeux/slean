@@ -191,3 +191,23 @@ fn reader_and_state_layers_compose() {
     release([ctx, inner_cell]);
     release([methods, goal_cell]);
 }
+
+/// spec 021 FR10: a lazily built constant (a name a port uses) is built outside the heartbeat
+/// budget, as Lean's closed terms are, and only once.
+#[test]
+fn lean_lazy_is_heartbeat_neutral() {
+    use lean_obj::LeanLazy;
+    static CONST: LeanLazy<Obj> = LeanLazy::new(|| state(11));
+    let before = slean_rt::lean::get_num_heartbeats();
+    let a = CONST.get();
+    assert_eq!(
+        slean_rt::lean::get_num_heartbeats(),
+        before,
+        "no heartbeat charged"
+    );
+    assert_eq!(field0(a), 11);
+    assert!(a.ptr_eq(CONST.get()), "built once");
+    // Positive control: the same allocation outside costs heartbeats.
+    let _x = state(12);
+    assert!(slean_rt::lean::get_num_heartbeats() > before);
+}

@@ -39,7 +39,7 @@ Ported code runs in Lean's monads (`CoreM`, `MetaM`, `TermElabM`, `TacticM`) thr
 | FR7 | `closure_call_passes_the_world` | unit |
 | FR8 | `closure_reentrant_application`; `ci check` (the `Fn + 'static` bound) | unit, CI |
 | FR9 | `oracle tc-unifier-traces`; `oracle slean-tests` (tests/lean/tactic/messages_and_traces.lean) | integration |
-| FR10 | `est_out_reuses_the_decoded_cell`; TODO: heartbeat comparison of thin wrappers (IR's abi-selftest) | unit, integration |
+| FR10 | `est_out_reuses_the_decoded_cell`; `lean_lazy_is_heartbeat_neutral`; TODO: heartbeat comparison of thin wrappers (IR's abi-selftest) | unit, integration |
 
 ## Decision log
 
