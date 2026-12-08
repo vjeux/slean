@@ -67,6 +67,7 @@ pub struct Db {
     proofs: Range<usize>,
     roots: Range<usize>,
     inst: [Range<usize>; 9],
+    simp: [Range<usize>; 9],
 }
 
 impl Db {
@@ -122,6 +123,17 @@ impl Db {
                 find(sec::INST_MODS)?,
                 find(sec::INST_ROOTS)?,
                 find(sec::INST_DEFAULTS)?,
+            ],
+            simp: [
+                find(sec::SIMP_SETS)?,
+                find(sec::SIMP_ENTRIES)?,
+                find(sec::SIMP_KEYS)?,
+                find(sec::SIMP_EXTRA)?,
+                find(sec::SIMP_NODES)?,
+                find(sec::SIMP_CHILDREN)?,
+                find(sec::SIMP_VALUES)?,
+                find(sec::SIMP_MODS)?,
+                find(sec::SIMP_ROOTS)?,
             ],
             bytes,
         };
@@ -761,6 +773,169 @@ impl InstanceIndex<'_> {
             )?;
             for c in self.trie.children(n, env).into_iter().rev() {
                 stack.push((c, depth + 1));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// The simp sets of a database (extensions of `SimpEntry`s, e.g. `Lean.Meta.simpExtension`).
+pub struct SimpIndex<'a> {
+    db: &'a Db,
+    pub sets: &'a [format::SimpSetRec],
+    pub entries: &'a [format::SimpRec],
+    keys: &'a [dtree::KeyRec],
+    extra: &'a [u32],
+    nodes: &'a [dtree::NodeRec],
+    children: &'a [u32],
+    values: &'a [u32],
+    mods: &'a [u32],
+    roots: &'a [u32],
+}
+
+impl Db {
+    /// The simp sets.
+    pub fn simp(&self) -> SimpIndex<'_> {
+        let s = |i: usize| self.sec(&self.simp[i]);
+        SimpIndex {
+            db: self,
+            sets: format::records(s(0)).unwrap_or(&[]),
+            entries: format::records(s(1)).unwrap_or(&[]),
+            keys: format::records(s(2)).unwrap_or(&[]),
+            extra: format::records(s(3)).unwrap_or(&[]),
+            nodes: format::records(s(4)).unwrap_or(&[]),
+            children: format::records(s(5)).unwrap_or(&[]),
+            values: format::records(s(6)).unwrap_or(&[]),
+            mods: format::records(s(7)).unwrap_or(&[]),
+            roots: format::records(s(8)).unwrap_or(&[]),
+        }
+    }
+}
+
+impl<'a> SimpIndex<'a> {
+    /// The set named `name` (its extension's name).
+    pub fn set(&self, name: &str) -> Option<u32> {
+        let n = self.db.name_id(name)?;
+        self.sets
+            .iter()
+            .position(|s| s.name == n.0)
+            .map(|i| i as u32)
+    }
+
+    /// The pre (`post = false`) or post trie of set `s`.
+    pub fn trie(&self, s: u32, post: bool) -> dtree::Trie<'a> {
+        let r = &self.sets[s as usize];
+        let (a, n) = if post {
+            (r.post_roots, r.npost)
+        } else {
+            (r.pre_roots, r.npre)
+        };
+        dtree::Trie {
+            nodes: self.nodes,
+            children: self.children,
+            values: self.values,
+            mods: self.mods,
+            roots: &self.roots[a as usize..(a + n) as usize],
+        }
+    }
+
+    pub fn keys(&self, e: u32) -> &[dtree::KeyRec] {
+        let r = &self.entries[e as usize];
+        &self.keys[r.keys as usize..(r.keys + r.nkeys) as usize]
+    }
+
+    /// Universe parameters of a theorem, or the theorems of a `toUnfoldThms` entry.
+    pub fn extra(&self, e: u32) -> &[u32] {
+        let r = &self.entries[e as usize];
+        &self.extra[r.extra as usize..(r.extra + r.nextra) as usize]
+    }
+
+    fn order(&self, env: &Env, e: u32) -> Option<(u32, u32)> {
+        let r = &self.entries[e as usize];
+        Some((env.position(r.module)?, r.index))
+    }
+
+    /// The entries of set `s` in the environment, in insertion order.
+    pub fn set_entries(&self, s: u32, env: &Env) -> Vec<u32> {
+        let r = &self.sets[s as usize];
+        let mut v: Vec<(u32, u32, u32)> = (r.first..r.first + r.count)
+            .filter_map(|e| self.order(env, e).map(|(p, i)| (p, i, e)))
+            .collect();
+        v.sort_unstable();
+        v.into_iter().map(|x| x.2).collect()
+    }
+
+    /// The roots of a trie of set `s` in the environment, in `PersistentHashMap.foldl` order.
+    pub fn roots(&self, s: u32, post: bool, env: &Env) -> Vec<u32> {
+        let trie = self.trie(s, post);
+        let by_key: FxHashMap<dtree::KeyRec, u32> = trie
+            .roots
+            .iter()
+            .map(|&n| (trie.nodes[n as usize].key, n))
+            .collect();
+        let inserted = self
+            .set_entries(s, env)
+            .into_iter()
+            .filter(|&e| {
+                let r = &self.entries[e as usize];
+                r.kind == format::simp_kind::THM
+                    && r.scoped == NONE
+                    && (r.flags & format::simp_flag::POST != 0) == post
+            })
+            .map(|e| by_key[&self.keys(e)[0]]);
+        trie.roots(self.db.terms(), inserted)
+    }
+
+    /// The values of node `n` in the environment (`insertVal` with `==` on proofs).
+    pub fn values(&self, s: u32, post: bool, n: u32, env: &Env) -> Vec<u32> {
+        let t = self.db.terms();
+        self.trie(s, post).values(
+            n,
+            env,
+            |e| self.order(env, e),
+            |a, b| {
+                alpha_eq(
+                    t,
+                    ExprId(self.entries[a as usize].proof),
+                    ExprId(self.entries[b as usize].proof),
+                )
+            },
+        )
+    }
+
+    /// Both tries of set `s` in the oracle's format (`PRE`, then `POST`; values
+    /// `origin@priority`).
+    pub fn dump(&self, s: u32, env: &Env, out: &mut impl std::io::Write) -> std::io::Result<()> {
+        let t = self.db.terms();
+        let keys = self.db.instances();
+        for post in [false, true] {
+            writeln!(out, "{}", if post { "POST" } else { "PRE" })?;
+            let trie = self.trie(s, post);
+            let mut stack: Vec<(u32, usize)> = self
+                .roots(s, post, env)
+                .into_iter()
+                .rev()
+                .map(|n| (n, 0))
+                .collect();
+            while let Some((n, depth)) = stack.pop() {
+                let vals: Vec<String> = self
+                    .values(s, post, n, env)
+                    .iter()
+                    .map(|&e| {
+                        let r = &self.entries[e as usize];
+                        format!("{}@{}", t.name_to_string(NameId(r.name)), r.priority)
+                    })
+                    .collect();
+                writeln!(
+                    out,
+                    "{}{} [{}]",
+                    " ".repeat(depth),
+                    keys.key_string(&trie.nodes[n as usize].key),
+                    vals.join(", ")
+                )?;
+                for c in trie.children(n, env).into_iter().rev() {
+                    stack.push((c, depth + 1));
+                }
             }
         }
         Ok(())

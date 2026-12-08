@@ -27,6 +27,7 @@ fn main() -> ExitCode {
         Some("find") => cmd_find(&args[1..]),
         Some("verify") => cmd_verify(&args[1..]),
         Some("instances") => cmd_instances(&args[1..]),
+        Some("simp") => cmd_simp(&args[1..]),
         _ => {
             eprintln!("usage: slean-db build|stats|find|verify ...");
             return ExitCode::from(2);
@@ -292,5 +293,39 @@ fn cmd_instances(args: &[String]) -> slean_db::Result<()> {
     let mut out = std::io::BufWriter::new(stdout.lock());
     idx.dump(&env, &mut out)
         .map_err(|e| slean_db::Error::Io("stdout".into(), e))?;
+    Ok(())
+}
+
+/// `simp <file> [--set=NAME] [--env=A,B]`: the pre and post tries of every simp set (or one), in
+/// the format of the simp oracle (`SET name`, `PRE`, `POST`).
+fn cmd_simp(args: &[String]) -> slean_db::Result<()> {
+    let db = Db::open(Path::new(&args[0]))?;
+    let roots: Vec<u32> = match opt(args, "--env=") {
+        Some(list) => list
+            .split(',')
+            .map(|m| {
+                db.module_index(m).ok_or_else(|| {
+                    slean_db::Error::Corrupt(format!("no module {m} in the database"))
+                })
+            })
+            .collect::<slean_db::Result<_>>()?,
+        None => db.roots(),
+    };
+    let env = db.env(&roots);
+    let simp = db.simp();
+    let stdout = std::io::stdout();
+    let mut out = std::io::BufWriter::new(stdout.lock());
+    let io = |e| slean_db::Error::Io("stdout".into(), e);
+    for s in 0..simp.sets.len() as u32 {
+        let name = db
+            .terms()
+            .name_to_string(slean_term::NameId(simp.sets[s as usize].name));
+        if opt(args, "--set=").is_some_and(|n| n != name) {
+            continue;
+        }
+        use std::io::Write;
+        writeln!(out, "SET {name}").map_err(io)?;
+        simp.dump(s, &env, &mut out).map_err(io)?;
+    }
     Ok(())
 }

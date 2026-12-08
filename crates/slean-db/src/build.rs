@@ -2,16 +2,19 @@
 
 use crate::dtree::{K_ARROW, K_CONST, K_FVAR, K_LIT, K_OTHER, K_PROJ, K_STAR, KeyRec, TrieBuilder};
 use crate::error::{Error, Result};
-use crate::format::{self, ConstRec, DefaultRec, InstRec, ModuleRec, NONE, flag, kind, sec, vis};
+use crate::format::{
+    self, ConstRec, DefaultRec, InstRec, ModuleRec, NONE, SimpRec, SimpSetRec, flag, kind, sec,
+    simp_flag, simp_kind, vis,
+};
 use crate::proof;
 use rayon::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_olean::closure::{ClosureModule, ModName, SearchPath, imports_of, open_closure};
 use slean_olean::decode::{ConstantInfo, DefinitionSafety, QuotKind, ReducibilityHints};
-use slean_olean::ext::{Key, Literal, Scoped};
+use slean_olean::ext::{Key, Literal, Origin, Scoped, SimpEntry};
 use slean_olean::term::TermsSink;
 use slean_olean::{ModuleData, Ptr};
-use slean_term::{ExprId, NameId, Store, TermsMut};
+use slean_term::{ExprId, NameId, Store, Terms, TermsMut};
 use std::time::{Duration, Instant};
 
 type CI = ConstantInfo<NameId, ExprId>;
@@ -24,6 +27,8 @@ pub struct BuildStats {
     pub proofs: usize,
     pub proof_bytes: usize,
     pub instances: usize,
+    pub simp_sets: usize,
+    pub simp_entries: usize,
     pub term_bytes: usize,
     pub total_bytes: usize,
     pub open_closure: Duration,
@@ -43,6 +48,75 @@ struct ModOut {
     insts: Vec<(InstRec, Vec<KeyRec>, Vec<u32>)>,
     /// Default instances (module unset).
     defaults: Vec<DefaultRec>,
+    /// Extensions whose entries all decode as scoped `SimpEntry`s in this module, with the
+    /// entries: record (set and module unset), keys, extra names.
+    simps: Vec<(NameId, Vec<(SimpRec, Vec<KeyRec>, Vec<u32>)>)>,
+    /// Extensions with an entry that is not a `SimpEntry` in this module.
+    not_simp: Vec<NameId>,
+}
+
+fn simp_rec<T: TermsMut>(
+    t: &mut T,
+    index: usize,
+    e: Scoped<NameId, SimpEntry<NameId, ExprId>>,
+) -> Result<(SimpRec, Vec<KeyRec>, Vec<u32>)> {
+    let (scoped, e) = match e {
+        Scoped::Global(e) => (NONE, e),
+        Scoped::Scoped(ns, e) => (ns.0, e),
+    };
+    let mut r = SimpRec {
+        index: index as u32,
+        scoped,
+        ..SimpRec::default()
+    };
+    match e {
+        SimpEntry::Thm(th) => {
+            r.kind = simp_kind::THM;
+            r.proof = th.proof.0;
+            r.priority = small(th.priority, "simp priority")?;
+            r.flags = u8::from(th.post) * simp_flag::POST
+                | u8::from(th.perm) * simp_flag::PERM
+                | u8::from(th.rfl) * simp_flag::RFL
+                | u8::from(th.backward_rfl) * simp_flag::BACKWARD_RFL;
+            match th.origin {
+                Origin::Decl { name, post, inv } => {
+                    r.origin_kind = 0;
+                    r.name = name.0;
+                    r.flags |= u8::from(post) * simp_flag::ORIGIN_POST
+                        | u8::from(inv) * simp_flag::ORIGIN_INV;
+                }
+                Origin::FVar(n) => {
+                    r.origin_kind = 1;
+                    r.name = n.0;
+                }
+                Origin::Stx(..) => {
+                    return Err(Error::Unsupported(
+                        "a persisted simp theorem with a syntax origin".into(),
+                    ));
+                }
+                Origin::Other(n) => {
+                    r.origin_kind = 3;
+                    r.name = n.0;
+                }
+            }
+            let keys = th
+                .keys
+                .iter()
+                .map(|k| key_rec(t, k))
+                .collect::<Result<Vec<_>>>()?;
+            Ok((r, keys, th.level_params.iter().map(|n| n.0).collect()))
+        }
+        SimpEntry::ToUnfold(n) => {
+            r.kind = simp_kind::TO_UNFOLD;
+            r.name = n.0;
+            Ok((r, Vec::new(), Vec::new()))
+        }
+        SimpEntry::ToUnfoldThms(n, thms) => {
+            r.kind = simp_kind::TO_UNFOLD_THMS;
+            r.name = n.0;
+            Ok((r, Vec::new(), thms.iter().map(|n| n.0).collect()))
+        }
+    }
 }
 
 /// The pointers of the entries of extension `ext` in the module's exported part, or `None` if
@@ -237,6 +311,36 @@ pub fn build(search: &SearchPath, roots: &[ModName]) -> Result<(Vec<u8>, BuildSt
                         });
                     }
                 }
+                // Simp sets: extensions whose entries all decode as scoped `SimpEntry`s (kept only if
+                // they do in every module, decided after this pass).
+                let mut simps = Vec::new();
+                let mut not_simp = Vec::new();
+                for &(ename, arr) in &m.data.entries {
+                    if img.name_is(ename, "Lean.Meta.instanceExtension")?
+                        || img.name_is(ename, "Lean.Meta.defaultInstanceExtension")?
+                    {
+                        continue;
+                    }
+                    let ext = dec.name(ename)?;
+                    let items: Vec<Ptr> = img.array(arr)?.collect();
+                    let mut decoded = Vec::with_capacity(items.len());
+                    for (i, p) in items.into_iter().enumerate() {
+                        match dec.scoped_entry(p, |d, x| d.simp_entry(x)) {
+                            Ok(e) => decoded.push((i, e)),
+                            Err(_) => break,
+                        }
+                    }
+                    if decoded.len() == img.obj(arr)?.array_len()? {
+                        let recs = decoded
+                            .into_iter()
+                            .map(|(i, e)| simp_rec(&mut *dec.sink.0, i, e))
+                            .collect::<Result<Vec<_>>>()
+                            .map_err(|e| Error::Corrupt(format!("{}: {e}", m.path.display())))?;
+                        simps.push((ext, recs));
+                    } else {
+                        not_simp.push(ext);
+                    }
+                }
                 drop(dec);
                 let mut name = NameId::ANONYMOUS;
                 for c in &m.name {
@@ -259,6 +363,8 @@ pub fn build(search: &SearchPath, roots: &[ModName]) -> Result<(Vec<u8>, BuildSt
                     consts,
                     insts,
                     defaults,
+                    simps,
+                    not_simp,
                 })
             },
         )
@@ -393,6 +499,78 @@ pub fn build(search: &SearchPath, roots: &[ModName]) -> Result<(Vec<u8>, BuildSt
     }
     let inst_trie = trie.finish(&frozen, |v| inst_recs[v as usize].module);
     stats.instances = inst_recs.len();
+
+    // Simp sets: extensions all of whose entries are simp entries, with at least one theorem;
+    // sorted by name for a deterministic layout.
+    let not_simp: FxHashSet<NameId> = outs
+        .iter()
+        .flat_map(|o| o.not_simp.iter().copied())
+        .collect();
+    let mut set_names: Vec<NameId> = outs
+        .iter()
+        .flat_map(|o| o.simps.iter())
+        .filter(|(n, recs)| {
+            !not_simp.contains(n) && recs.iter().any(|r| r.0.kind == simp_kind::THM)
+        })
+        .map(|(n, _)| *n)
+        .collect();
+    set_names.sort_by_key(|n| frozen.name_to_string(*n));
+    set_names.dedup();
+    let mut simp_sets: Vec<SimpSetRec> = Vec::new();
+    let mut simp_recs: Vec<SimpRec> = Vec::new();
+    let mut simp_keys: Vec<KeyRec> = Vec::new();
+    let mut simp_extra: Vec<u32> = Vec::new();
+    let mut simp_tries = crate::dtree::TrieArrays::empty();
+    for (si, &set) in set_names.iter().enumerate() {
+        let first = simp_recs.len() as u32;
+        let mut pre = TrieBuilder::default();
+        let mut post = TrieBuilder::default();
+        for (mi, out) in outs.iter().enumerate() {
+            for (n, recs) in &out.simps {
+                if *n != set {
+                    continue;
+                }
+                for (rec, keys, extra) in recs {
+                    let id = simp_recs.len() as u32;
+                    let mut r = *rec;
+                    r.set = si as u32;
+                    r.module = mi as u32;
+                    r.keys = simp_keys.len() as u32;
+                    r.nkeys = keys.len() as u32;
+                    r.extra = simp_extra.len() as u32;
+                    r.nextra = extra.len() as u32;
+                    simp_keys.extend_from_slice(keys);
+                    simp_extra.extend_from_slice(extra);
+                    if r.kind == simp_kind::THM && r.scoped == NONE {
+                        if keys.is_empty() {
+                            return Err(Error::Corrupt("simp theorem without keys".into()));
+                        }
+                        if r.flags & simp_flag::POST != 0 {
+                            post.insert(keys, id);
+                        } else {
+                            pre.insert(keys, id);
+                        }
+                    }
+                    simp_recs.push(r);
+                }
+            }
+        }
+        let module_of = |v: u32| simp_recs[v as usize].module;
+        let (pre_roots, npre) = simp_tries.append(pre.finish(&frozen, module_of));
+        let (post_roots, npost) = simp_tries.append(post.finish(&frozen, module_of));
+        simp_sets.push(SimpSetRec {
+            name: set.0,
+            first,
+            count: simp_recs.len() as u32 - first,
+            pre_roots,
+            npre,
+            post_roots,
+            npost,
+            _pad: 0,
+        });
+    }
+    stats.simp_sets = simp_sets.len();
+    stats.simp_entries = simp_recs.len();
     let terms = frozen.to_bytes();
     stats.term_bytes = terms.len();
     stats.constants = consts.len();
@@ -431,6 +609,18 @@ pub fn build(search: &SearchPath, roots: &[ModName]) -> Result<(Vec<u8>, BuildSt
             (sec::INST_MODS, format::records_bytes(&inst_trie.mods)),
             (sec::INST_ROOTS, format::records_bytes(&inst_trie.roots)),
             (sec::INST_DEFAULTS, format::records_bytes(&defaults)),
+            (sec::SIMP_SETS, format::records_bytes(&simp_sets)),
+            (sec::SIMP_ENTRIES, format::records_bytes(&simp_recs)),
+            (sec::SIMP_KEYS, format::records_bytes(&simp_keys)),
+            (sec::SIMP_EXTRA, format::records_bytes(&simp_extra)),
+            (sec::SIMP_NODES, format::records_bytes(&simp_tries.nodes)),
+            (
+                sec::SIMP_CHILDREN,
+                format::records_bytes(&simp_tries.children),
+            ),
+            (sec::SIMP_VALUES, format::records_bytes(&simp_tries.values)),
+            (sec::SIMP_MODS, format::records_bytes(&simp_tries.mods)),
+            (sec::SIMP_ROOTS, format::records_bytes(&simp_tries.roots)),
         ],
     );
     stats.assemble = t.elapsed();

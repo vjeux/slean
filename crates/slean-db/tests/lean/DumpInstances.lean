@@ -1,7 +1,7 @@
 import Lean.Meta.Instances
 /-! Dumps the instance discrimination tree of the environment (root in PersistentHashMap fold
 order, children in array order, values in array order). Test input of
-slean-db's instance index (tests/instances.rs). -/
+slean-db's instance index (tests/indexes.rs). -/
 open Lean Meta DiscrTree
 
 def keyStr : Key → String
@@ -30,6 +30,9 @@ partial def dumpTrie (k : Key) (t : Trie InstanceEntry) (depth : Nat) (out : IO.
 
 #eval show CoreM Unit from do
   let env ← getEnv
-  let out ← IO.getStdout
+  -- Written to `$DUMP_OUT` when set: `#eval` output on stdout is slow to collect.
+  let out ← match (← IO.getEnv "DUMP_OUT") with
+    | some p => IO.FS.Stream.ofHandle <$> IO.FS.Handle.mk p .write
+    | none => IO.getStdout
   let d := (Meta.instanceExtension.getState env).discrTree
   d.root.foldl (init := (pure () : IO Unit)) (fun acc k t => do acc; dumpTrie k t 0 out) |> liftM (m := IO)

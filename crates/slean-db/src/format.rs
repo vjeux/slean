@@ -50,6 +50,19 @@ pub mod sec {
     pub const INST_ROOTS: u32 = 27;
     /// Default instances (`Lean.Meta.defaultInstanceExtension`): [`super::DefaultRec`].
     pub const INST_DEFAULTS: u32 = 28;
+    /// Simp sets: [`super::SimpSetRec`] per set (extensions whose entries are `SimpEntry`s).
+    pub const SIMP_SETS: u32 = 30;
+    /// [`super::SimpRec`] per entry, set by set, each in module order then entry order.
+    pub const SIMP_ENTRIES: u32 = 31;
+    pub const SIMP_KEYS: u32 = 32;
+    /// Universe parameter names of theorems, theorem names of `toUnfoldThms` (`u32`).
+    pub const SIMP_EXTRA: u32 = 33;
+    /// The pre and post tries of every set, in shared arrays.
+    pub const SIMP_NODES: u32 = 34;
+    pub const SIMP_CHILDREN: u32 = 35;
+    pub const SIMP_VALUES: u32 = 36;
+    pub const SIMP_MODS: u32 = 37;
+    pub const SIMP_ROOTS: u32 = 38;
 }
 
 /// A module.
@@ -273,3 +286,61 @@ pub struct DefaultRec {
 
 const _: () = assert!(std::mem::size_of::<InstRec>() == 48);
 const _: () = assert!(std::mem::size_of::<DefaultRec>() == 24);
+
+/// A simp set: its extension's name, its entries, and the root ranges of its tries.
+#[derive(Clone, Copy, Debug, Default)]
+#[repr(C)]
+pub struct SimpSetRec {
+    pub name: u32,
+    pub first: u32,
+    pub count: u32,
+    pub pre_roots: u32,
+    pub npre: u32,
+    pub post_roots: u32,
+    pub npost: u32,
+    pub _pad: u32,
+}
+
+/// `SimpRec::kind`.
+pub mod simp_kind {
+    pub const THM: u8 = 0;
+    pub const TO_UNFOLD: u8 = 1;
+    pub const TO_UNFOLD_THMS: u8 = 2;
+}
+
+/// `SimpRec::flags`.
+pub mod simp_flag {
+    pub const POST: u8 = 1;
+    pub const PERM: u8 = 2;
+    pub const RFL: u8 = 4;
+    pub const BACKWARD_RFL: u8 = 8;
+    /// `Origin.decl` fields.
+    pub const ORIGIN_POST: u8 = 16;
+    pub const ORIGIN_INV: u8 = 32;
+}
+
+/// A simp entry (`SimpEntry`). Theorems: proof, priority, flags, origin (kind 0 decl, 1 fvar,
+/// 3 other; `name` is its name), keys, universe parameters in `extra`. `toUnfold`: `name`.
+/// `toUnfoldThms`: `name` and the theorems in `extra`.
+#[derive(Clone, Copy, Debug, Default)]
+#[repr(C)]
+pub struct SimpRec {
+    pub set: u32,
+    pub module: u32,
+    pub index: u32,
+    pub kind: u8,
+    pub origin_kind: u8,
+    pub flags: u8,
+    pub _pad: u8,
+    pub proof: u32,
+    pub priority: u32,
+    pub name: u32,
+    pub scoped: u32,
+    pub keys: u32,
+    pub nkeys: u32,
+    pub extra: u32,
+    pub nextra: u32,
+}
+
+const _: () = assert!(std::mem::size_of::<SimpSetRec>() == 32);
+const _: () = assert!(std::mem::size_of::<SimpRec>() == 48);

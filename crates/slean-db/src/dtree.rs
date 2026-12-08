@@ -455,3 +455,40 @@ impl Trie<'_> {
         phashmap_order(&order)
     }
 }
+
+impl TrieArrays {
+    /// No tries.
+    pub fn empty() -> TrieArrays {
+        TrieArrays {
+            nodes: Vec::new(),
+            children: Vec::new(),
+            values: Vec::new(),
+            mods: Vec::new(),
+            roots: Vec::new(),
+        }
+    }
+
+    /// Append the arrays of another trie, renumbering its nodes; returns the range of its roots
+    /// in `self.roots`.
+    pub fn append(&mut self, other: TrieArrays) -> (u32, u32) {
+        let base = self.nodes.len() as u32;
+        let (c0, v0, m0) = (
+            self.children.len() as u32,
+            self.values.len() as u32,
+            self.mods.len() as u32,
+        );
+        self.nodes.extend(other.nodes.into_iter().map(|mut n| {
+            n.children += c0;
+            n.values += v0;
+            n.mods += m0;
+            n
+        }));
+        self.children
+            .extend(other.children.into_iter().map(|c| c + base));
+        self.values.extend(other.values);
+        self.mods.extend(other.mods);
+        let r0 = self.roots.len() as u32;
+        self.roots.extend(other.roots.iter().map(|r| r + base));
+        (r0, other.roots.len() as u32)
+    }
+}
