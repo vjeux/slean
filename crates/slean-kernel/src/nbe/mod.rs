@@ -165,6 +165,8 @@ pub(crate) struct Vk<'a> {
     /// Lean's `eager_reduce` mode (an argument `eagerReduce _ _` is being checked).
     eager: bool,
     debug_unfolds: u64,
+    /// Unfoldings by constant (`SLEAN_DEBUG_UNFOLD`), printed after each declaration.
+    debug_unfold_counts: FxHashMap<NameId, u64>,
     /// Counters for `SLEAN_NBE_STATS`.
     pub(crate) stats: Stats,
     /// Diagnostics (`SLEAN_DEBUG_UNFOLD`): the values being brought to whnf, and the
@@ -235,6 +237,7 @@ impl<'a> Vk<'a> {
             scoped: 0,
             eager: false,
             debug_unfolds: 0,
+            debug_unfold_counts: FxHashMap::default(),
             stats: Stats::default(),
             debug: std::env::var_os("SLEAN_DEBUG_UNFOLD").is_some(),
             debug_stack: Vec::new(),
@@ -395,18 +398,23 @@ impl<'a> Vk<'a> {
     }
 
     /// The unique value with this content.
-    #[inline]
+    #[inline(always)]
     fn intern(&mut self, n: Node) -> V {
         self.stats.interns += 1;
-        let h32 = (n.hash() >> 32) as u32;
+        let h32 = n.hash32();
         let h = spread(h32);
         let vals = &self.vals;
-        if let Some(&(id, _)) = self
-            .val_index
-            .find(h, |&(id, k)| k == h32 && vals[id as usize] == n)
-        {
+        if let Some(&(id, _)) = self.val_index.find(h, |&(id, k)| {
+            // SAFETY: the index only holds ids of values in the arena.
+            k == h32 && unsafe { *vals.get_unchecked(id as usize) } == n
+        }) {
             return V(id);
         }
+        self.intern_new(n, h32, h)
+    }
+
+    #[inline(never)]
+    fn intern_new(&mut self, n: Node, h32: u32, h: u64) -> V {
         self.stats.new_values += 1;
         let id = self.vals.len() as u32;
         assert!(id < u32::MAX - 2, "the worker's value arena is full");

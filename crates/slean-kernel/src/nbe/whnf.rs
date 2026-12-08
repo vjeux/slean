@@ -182,6 +182,7 @@ impl<'a> Vk<'a> {
         };
         if self.debug {
             self.debug_unfolds += 1;
+            *self.debug_unfold_counts.entry(c).or_insert(0) += 1;
             if self.debug_unfolds.is_multiple_of(100_000) {
                 eprintln!(
                     "unfold #{} {} ({} values): {}",

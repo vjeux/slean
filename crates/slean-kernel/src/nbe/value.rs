@@ -97,11 +97,13 @@ impl Node {
         }
     }
 
+    /// A 32-bit hash of every field, computed from the fields one by one (the node is
+    /// usually in registers).
     #[inline(always)]
-    pub fn hash(&self) -> u64 {
-        let x = (self.tag as u64) | (u64::from(self.a) << 8) | (u64::from(self.b) << 40);
-        let y = u64::from(self.c) | (u64::from(self.d) << 32);
-        mix2(x, y)
+    pub fn hash32(&self) -> u32 {
+        let x = u64::from(self.a) ^ (u64::from(self.b) << 32) ^ ((self.tag as u64) << 29);
+        let y = u64::from(self.c) ^ (u64::from(self.d) << 32);
+        (mix2(x, y) >> 32) as u32
     }
 }
 

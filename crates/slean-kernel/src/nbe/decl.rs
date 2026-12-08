@@ -85,6 +85,23 @@ impl Vk<'_> {
 
     /// Checks an axiom, safe definition, theorem or safe opaque constant.
     pub(crate) fn check_constant(&mut self, c: &ConstantInfo) -> R<()> {
+        let r = self.check_constant_inner(c);
+        if self.debug && !self.debug_unfold_counts.is_empty() {
+            let mut counts: Vec<(u64, NameId)> = self
+                .debug_unfold_counts
+                .drain()
+                .map(|(n, k)| (k, n))
+                .collect();
+            counts.sort_unstable_by(|a, b| b.cmp(a));
+            eprintln!("unfolds in {}:", self.name_str(c.cval().name));
+            for (k, n) in counts.iter().take(25) {
+                eprintln!("  {k:>9}  {}", self.name_str(*n));
+            }
+        }
+        r
+    }
+
+    fn check_constant_inner(&mut self, c: &ConstantInfo) -> R<()> {
         match c {
             ConstantInfo::Axiom(a) => {
                 self.check_header(&a.cval)?;
