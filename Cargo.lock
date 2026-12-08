@@ -1139,6 +1139,9 @@ dependencies = [
 name = "slean-lake"
 version = "0.0.0"
 dependencies = [
+ "lean-calls",
+ "lean-obj",
+ "lean-types",
  "slean-build",
  "slean-coverage",
  "slean-frontend",

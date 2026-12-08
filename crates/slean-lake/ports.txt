@@ -1,0 +1,5 @@
+# Ported Lake declarations and their Rust functions (paths from this crate's root).
+# `cargo xtask abi-gen --exports --lean-build <dir>` generates src/gen/exports.rs from this list.
+Lake.nameToSharedLib = util::native_lib::name_to_shared_lib
+Lake.nameToStaticLib = util::native_lib::name_to_static_lib
+Lake.getSearchPath = util::native_lib::get_search_path

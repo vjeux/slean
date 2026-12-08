@@ -18,6 +18,10 @@ slean-panic = { path = "../slean-panic" }
 slean-build = { path = "../slean-build" }
 slean-frontend = { path = "../slean-frontend" }
 slean-leanobj = { path = "../slean-leanobj" }
+# Ports on the safe API (SAFETY.md tier 3): their generated entries are `lean_obj::export!`.
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+lean-calls = { path = "../lean-calls" }
 # API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
 slean-rt = { path = "../slean-rt" }
 # Only with `coverage` (`cargo xtask slean --coverage`), as for `slean-cli`.

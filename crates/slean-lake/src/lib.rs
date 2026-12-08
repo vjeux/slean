@@ -7,10 +7,16 @@ pub mod build;
 pub mod config;
 pub mod util;
 
+/// The ported modules' generated C entries (`cargo xtask abi-gen --exports` from `ports.txt`):
+/// `lean_obj::export!` invocations only (spec 016 FR12).
+#[path = "gen/exports.rs"]
+pub mod exports;
+
 /// Every entry point of the ported modules, referenced from `lake` so the linker keeps them:
 /// the interpreter finds them by name.
 pub fn entry_points() -> Vec<*const ()> {
-    let mut v = util::casing::entry_points();
+    let mut v = exports::entry_points();
+    v.extend(util::casing::entry_points());
     v.extend(util::string::entry_points());
     v.extend(util::name::entry_points());
     v.extend(util::file_path::entry_points());
