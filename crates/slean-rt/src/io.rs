@@ -1193,3 +1193,46 @@ pub unsafe extern "C-unwind" fn lean_get_windows_local_timezone_id_at(_tm: u64) 
         ))
     }
 }
+
+/// Unit tests link without Lean's `Init`: with the `abi` feature every exported function is kept,
+/// so the `Init` functions the runtime calls need definitions there. They are never called.
+#[cfg(all(test, feature = "abi"))]
+mod init_for_tests {
+    macro_rules! absent {
+        ($($name:ident),* $(,)?) => {$(
+            #[unsafe(no_mangle)]
+            extern "C-unwind" fn $name() -> ! {
+                panic!(concat!("`", stringify!($name), "` is defined by Lean's Init, not linked into unit tests"))
+            }
+        )*};
+    }
+    absent!(
+        lean_stream_of_handle,
+        lean_io_eprintln,
+        lean_io_error_to_string,
+        lean_mk_io_error_already_exists,
+        lean_mk_io_error_already_exists_file,
+        lean_mk_io_error_hardware_fault,
+        lean_mk_io_error_illegal_operation,
+        lean_mk_io_error_inappropriate_type,
+        lean_mk_io_error_inappropriate_type_file,
+        lean_mk_io_error_interrupted,
+        lean_mk_io_error_invalid_argument,
+        lean_mk_io_error_invalid_argument_file,
+        lean_mk_io_error_no_file_or_directory,
+        lean_mk_io_error_no_such_thing,
+        lean_mk_io_error_no_such_thing_file,
+        lean_mk_io_error_other_error,
+        lean_mk_io_error_permission_denied,
+        lean_mk_io_error_permission_denied_file,
+        lean_mk_io_error_protocol_error,
+        lean_mk_io_error_resource_busy,
+        lean_mk_io_error_resource_exhausted,
+        lean_mk_io_error_resource_exhausted_file,
+        lean_mk_io_error_resource_vanished,
+        lean_mk_io_error_time_expired,
+        lean_mk_io_error_unsatisfied_constraints,
+        lean_mk_io_error_unsupported_operation,
+        lean_mk_io_user_error,
+    );
+}

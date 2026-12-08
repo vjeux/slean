@@ -413,8 +413,18 @@ pub unsafe extern "C-unwind" fn lean_string_hash(s: b_lean_obj_arg) -> u64 {
 }
 
 #[abi]
-pub unsafe extern "C-unwind" fn lean_string_of_usize(n: usize) -> lean_obj_res {
-    unsafe { mk_string(&n.to_string()) }
+pub unsafe extern "C-unwind" fn lean_string_of_usize(mut n: usize) -> lean_obj_res {
+    let mut buf = [0u8; 20];
+    let mut i = buf.len();
+    loop {
+        i -= 1;
+        buf[i] = b'0' + (n % 10) as u8;
+        n /= 10;
+        if n == 0 {
+            break;
+        }
+    }
+    unsafe { mk_string_unchecked(&buf[i..], buf.len() - i) }
 }
 
 #[abi]

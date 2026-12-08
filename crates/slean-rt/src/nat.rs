@@ -521,6 +521,175 @@ pub unsafe fn lean_nat_to_size_t(n: lean_obj_arg) -> usize {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Allocation-free operand access and result construction (the hot paths below avoid `Big`).
+
+/// The limbs of a `Nat` without copying; a scalar uses `buf`.
+#[inline(always)]
+unsafe fn nat_limbs<'a>(o: b_lean_obj_arg, buf: &'a mut [u64; 1]) -> &'a [u64] {
+    unsafe {
+        if lean_is_scalar(o) {
+            buf[0] = lean_unbox(o) as u64;
+            if buf[0] == 0 { &[] } else { &buf[..] }
+        } else {
+            mpz_limbs(o)
+        }
+    }
+}
+
+/// Sign and limbs of an `Int` without copying; a scalar uses `buf`.
+#[inline(always)]
+unsafe fn int_parts<'a>(o: b_lean_obj_arg, buf: &'a mut [u64; 1]) -> (bool, &'a [u64]) {
+    unsafe {
+        if lean_is_scalar(o) {
+            let v = lean_scalar_to_int64(o);
+            buf[0] = v.unsigned_abs();
+            (v < 0, if buf[0] == 0 { &[] } else { &buf[..] })
+        } else {
+            (mpz_is_neg(o), mpz_limbs(o))
+        }
+    }
+}
+
+fn trimmed(mut m: &[u64]) -> &[u64] {
+    while let Some((&0, rest)) = m.split_last() {
+        m = rest;
+    }
+    m
+}
+
+/// An MPZ object for a nonzero, trimmed magnitude (one heartbeat, like Lean's `alloc_mpz`).
+unsafe fn alloc_mpz_limbs(neg: bool, mag: &[u64]) -> lean_obj_res {
+    unsafe {
+        let n = mag.len();
+        let sz = MPZ_HEADER + 8 * n;
+        let o = if sz <= LEAN_MAX_SMALL_OBJECT_SIZE {
+            lean_alloc_small_object(sz as u32)
+        } else {
+            crate::alloc::lean_inc_heartbeat();
+            lean_alloc_object(sz)
+        };
+        lean_set_st_header(o, LeanMPZ as u32, 0);
+        let m = o as *mut mpz_object;
+        (*m).m_alloc = n as i32;
+        (*m).m_size = if neg { -(n as i32) } else { n as i32 };
+        (*m).m_digits = (o as *mut u8).add(MPZ_HEADER) as *mut u64;
+        core::ptr::copy_nonoverlapping(mag.as_ptr(), (*m).m_digits, n);
+        o
+    }
+}
+
+/// A `Nat` from a magnitude: boxed when it fits, else an MPZ object.
+unsafe fn nat_of_limbs(mag: &[u64]) -> lean_obj_res {
+    let mag = trimmed(mag);
+    unsafe {
+        match mag {
+            [] => lean_box(0),
+            [x] if *x as usize <= LEAN_MAX_SMALL_NAT => lean_box(*x as usize),
+            _ => alloc_mpz_limbs(false, mag),
+        }
+    }
+}
+
+/// An `Int` from sign and magnitude: boxed when it fits in 32 bits, else an MPZ object.
+unsafe fn int_of_limbs(neg: bool, mag: &[u64]) -> lean_obj_res {
+    let mag = trimmed(mag);
+    unsafe {
+        if mag.len() <= 1 {
+            let m = mag.first().copied().unwrap_or(0) as i128;
+            let v = if neg { -m } else { m };
+            if LEAN_MIN_SMALL_INT as i128 <= v && v <= LEAN_MAX_SMALL_INT as i128 {
+                return lean_box(v as i32 as u32 as usize);
+            }
+        }
+        alloc_mpz_limbs(neg && !mag.is_empty(), mag)
+    }
+}
+
+/// Runs `f` on a zeroed scratch buffer of `n` limbs (on the stack when small).
+#[inline(always)]
+fn with_buf<R>(n: usize, f: impl FnOnce(&mut [u64]) -> R) -> R {
+    if n <= 64 {
+        let mut buf = [0u64; 64];
+        f(&mut buf[..n])
+    } else {
+        let mut v = vec![0u64; n];
+        f(&mut v)
+    }
+}
+
+/// `out = a + b`; `out.len() >= max(len) + 1`. Returns the used length.
+fn add_to(a: &[u64], b: &[u64], out: &mut [u64]) -> usize {
+    let (a, b) = if a.len() >= b.len() { (a, b) } else { (b, a) };
+    let mut carry = 0u64;
+    for i in 0..a.len() {
+        let (s1, c1) = a[i].overflowing_add(if i < b.len() { b[i] } else { 0 });
+        let (s2, c2) = s1.overflowing_add(carry);
+        out[i] = s2;
+        carry = (c1 | c2) as u64;
+    }
+    out[a.len()] = carry;
+    a.len() + 1
+}
+
+/// `out = a - b` for `a >= b`; `out.len() >= a.len()`. Returns the used length.
+fn sub_to(a: &[u64], b: &[u64], out: &mut [u64]) -> usize {
+    let mut borrow = 0u64;
+    for i in 0..a.len() {
+        let (d1, b1) = a[i].overflowing_sub(if i < b.len() { b[i] } else { 0 });
+        let (d2, b2) = d1.overflowing_sub(borrow);
+        out[i] = d2;
+        borrow = (b1 | b2) as u64;
+    }
+    a.len()
+}
+
+/// `a * b` as a `Nat`/`Int` magnitude, then `k` builds the result.
+fn mul_then<R>(a: &[u64], b: &[u64], k: impl FnOnce(&[u64]) -> R) -> R {
+    if a.is_empty() || b.is_empty() {
+        return k(&[]);
+    }
+    if a.len().min(b.len()) < KARATSUBA_THRESHOLD {
+        with_buf(a.len() + b.len(), |out| {
+            mul_school(a, b, out);
+            k(out)
+        })
+    } else {
+        k(&mul_mag(a, b))
+    }
+}
+
+/// Signed magnitude addition: `(sa, a) + (sb, b)`.
+unsafe fn int_add_parts(sa: bool, a: &[u64], sb: bool, b: &[u64]) -> lean_obj_res {
+    unsafe {
+        if sa == sb {
+            with_buf(a.len().max(b.len()) + 1, |out| {
+                let n = add_to(a, b, out);
+                int_of_limbs(sa, &out[..n])
+            })
+        } else if cmp_mag(a, b) == Ord::Less {
+            with_buf(b.len(), |out| {
+                let n = sub_to(b, a, out);
+                int_of_limbs(sb, &out[..n])
+            })
+        } else {
+            with_buf(a.len(), |out| {
+                let n = sub_to(a, b, out);
+                int_of_limbs(sa, &out[..n])
+            })
+        }
+    }
+}
+
+/// Low 64 bits of an MPZ in two's complement (`mpz_fdiv_r_2exp(.., 64)`).
+#[inline(always)]
+unsafe fn mpz_mod64(o: b_lean_obj_arg) -> u64 {
+    unsafe {
+        let lo = mpz_limbs(o).first().copied().unwrap_or(0);
+        if mpz_is_neg(o) { lo.wrapping_neg() } else { lo }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
 // Nat
 
 #[abi]
@@ -540,7 +709,13 @@ pub unsafe extern "C-unwind" fn lean_big_uint64_to_nat(n: u64) -> lean_obj_res {
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_nat_big_succ(a: b_lean_obj_arg) -> lean_obj_res {
-    unsafe { big_to_nat(&mpz_value(a).add(&Big::from_u64(1))) }
+    unsafe {
+        let x = mpz_limbs(a);
+        with_buf(x.len() + 1, |out| {
+            let n = add_to(x, &[1], out);
+            nat_of_limbs(&out[..n])
+        })
+    }
 }
 
 #[abi]
@@ -549,10 +724,12 @@ pub unsafe extern "C-unwind" fn lean_nat_big_add(
     a2: b_lean_obj_arg,
 ) -> lean_obj_res {
     unsafe {
-        big_to_nat(&Big::new(
-            false,
-            add_mag(&nat_value(a1).mag, &nat_value(a2).mag),
-        ))
+        let (mut b1, mut b2) = ([0], [0]);
+        let (x, y) = (nat_limbs(a1, &mut b1), nat_limbs(a2, &mut b2));
+        with_buf(x.len().max(y.len()) + 1, |out| {
+            let n = add_to(x, y, out);
+            nat_of_limbs(&out[..n])
+        })
     }
 }
 
@@ -562,11 +739,15 @@ pub unsafe extern "C-unwind" fn lean_nat_big_sub(
     a2: b_lean_obj_arg,
 ) -> lean_obj_res {
     unsafe {
-        let (x, y) = (nat_value(a1), nat_value(a2));
-        if cmp_mag(&x.mag, &y.mag) == Ord::Less {
+        let (mut b1, mut b2) = ([0], [0]);
+        let (x, y) = (nat_limbs(a1, &mut b1), nat_limbs(a2, &mut b2));
+        if cmp_mag(x, y) == Ord::Less {
             lean_box(0)
         } else {
-            big_to_nat(&Big::new(false, sub_mag(&x.mag, &y.mag)))
+            with_buf(x.len(), |out| {
+                let n = sub_to(x, y, out);
+                nat_of_limbs(&out[..n])
+            })
         }
     }
 }
@@ -577,16 +758,27 @@ pub unsafe extern "C-unwind" fn lean_nat_big_mul(
     a2: b_lean_obj_arg,
 ) -> lean_obj_res {
     unsafe {
-        big_to_nat(&Big::new(
-            false,
-            mul_mag(&nat_value(a1).mag, &nat_value(a2).mag),
-        ))
+        let (mut b1, mut b2) = ([0], [0]);
+        let (x, y) = (nat_limbs(a1, &mut b1), nat_limbs(a2, &mut b2));
+        mul_then(x, y, |m| nat_of_limbs(m))
     }
 }
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_nat_overflow_mul(a1: usize, a2: usize) -> lean_obj_res {
-    unsafe { big_to_nat(&Big::from_u64(a1 as u64).mul(&Big::from_u64(a2 as u64))) }
+    let p = (a1 as u128) * (a2 as u128);
+    unsafe { nat_of_limbs(&[p as u64, (p >> 64) as u64]) }
+}
+
+/// Quotient and remainder of a magnitude by one nonzero limb, quotient into `q`.
+fn divrem_limb_to(a: &[u64], d: u64, q: &mut [u64]) -> u64 {
+    let mut r = 0u128;
+    for i in (0..a.len()).rev() {
+        let cur = (r << 64) | a[i] as u128;
+        q[i] = (cur / d as u128) as u64;
+        r = cur % d as u128;
+    }
+    r as u64
 }
 
 #[abi]
@@ -598,10 +790,18 @@ pub unsafe extern "C-unwind" fn lean_nat_big_div(
         if lean_is_scalar(a2) && lean_unbox(a2) == 0 {
             return a2;
         }
-        big_to_nat(&Big::new(
-            false,
-            divrem_mag(&nat_value(a1).mag, &nat_value(a2).mag).0,
-        ))
+        let (mut b1, mut b2) = ([0], [0]);
+        let (x, y) = (nat_limbs(a1, &mut b1), nat_limbs(a2, &mut b2));
+        if cmp_mag(x, y) == Ord::Less {
+            return lean_box(0);
+        }
+        if y.len() == 1 {
+            return with_buf(x.len(), |q| {
+                divrem_limb_to(x, y[0], q);
+                nat_of_limbs(q)
+            });
+        }
+        nat_of_limbs(&divrem_mag(x, y).0)
     }
 }
 
@@ -626,10 +826,17 @@ pub unsafe extern "C-unwind" fn lean_nat_big_mod(
             lean_inc(a1);
             return a1;
         }
-        big_to_nat(&Big::new(
-            false,
-            divrem_mag(&nat_value(a1).mag, &nat_value(a2).mag).1,
-        ))
+        let (mut b1, mut b2) = ([0], [0]);
+        let (x, y) = (nat_limbs(a1, &mut b1), nat_limbs(a2, &mut b2));
+        if cmp_mag(x, y) == Ord::Less {
+            lean_inc(a1);
+            return a1;
+        }
+        if y.len() == 1 {
+            let r = with_buf(x.len(), |q| divrem_limb_to(x, y[0], q));
+            return nat_of_limbs(&[r]);
+        }
+        nat_of_limbs(&divrem_mag(x, y).1)
     }
 }
 
@@ -645,12 +852,18 @@ pub unsafe extern "C-unwind" fn lean_nat_big_eq(a1: b_lean_obj_arg, a2: b_lean_o
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_nat_big_le(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> bool {
-    unsafe { cmp_mag(&nat_value(a1).mag, &nat_value(a2).mag) != Ord::Greater }
+    unsafe {
+        let (mut b1, mut b2) = ([0], [0]);
+        cmp_mag(nat_limbs(a1, &mut b1), nat_limbs(a2, &mut b2)) != Ord::Greater
+    }
 }
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_nat_big_lt(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> bool {
-    unsafe { cmp_mag(&nat_value(a1).mag, &nat_value(a2).mag) == Ord::Less }
+    unsafe {
+        let (mut b1, mut b2) = ([0], [0]);
+        cmp_mag(nat_limbs(a1, &mut b1), nat_limbs(a2, &mut b2)) == Ord::Less
+    }
 }
 
 #[abi]
@@ -888,7 +1101,7 @@ pub unsafe extern "C-unwind" fn lean_big_int64_to_int(n: i64) -> lean_obj_res {
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_int_big_neg(a: b_lean_obj_arg) -> lean_obj_res {
-    unsafe { big_to_int(&mpz_value(a).neg()) }
+    unsafe { int_of_limbs(!mpz_is_neg(a), mpz_limbs(a)) }
 }
 
 #[abi]
@@ -896,7 +1109,11 @@ pub unsafe extern "C-unwind" fn lean_int_big_add(
     a1: b_lean_obj_arg,
     a2: b_lean_obj_arg,
 ) -> lean_obj_res {
-    unsafe { big_to_int(&int_value(a1).add(&int_value(a2))) }
+    unsafe {
+        let (mut b1, mut b2) = ([0], [0]);
+        let ((s1, x), (s2, y)) = (int_parts(a1, &mut b1), int_parts(a2, &mut b2));
+        int_add_parts(s1, x, s2, y)
+    }
 }
 
 #[abi]
@@ -904,7 +1121,11 @@ pub unsafe extern "C-unwind" fn lean_int_big_sub(
     a1: b_lean_obj_arg,
     a2: b_lean_obj_arg,
 ) -> lean_obj_res {
-    unsafe { big_to_int(&int_value(a1).sub(&int_value(a2))) }
+    unsafe {
+        let (mut b1, mut b2) = ([0], [0]);
+        let ((s1, x), (s2, y)) = (int_parts(a1, &mut b1), int_parts(a2, &mut b2));
+        int_add_parts(s1, x, !s2, y)
+    }
 }
 
 #[abi]
@@ -912,7 +1133,11 @@ pub unsafe extern "C-unwind" fn lean_int_big_mul(
     a1: b_lean_obj_arg,
     a2: b_lean_obj_arg,
 ) -> lean_obj_res {
-    unsafe { big_to_int(&int_value(a1).mul(&int_value(a2))) }
+    unsafe {
+        let (mut b1, mut b2) = ([0], [0]);
+        let ((s1, x), (s2, y)) = (int_parts(a1, &mut b1), int_parts(a2, &mut b2));
+        mul_then(x, y, |m| int_of_limbs(s1 != s2, m))
+    }
 }
 
 #[abi]
@@ -993,19 +1218,37 @@ pub unsafe extern "C-unwind" fn lean_int_big_emod(
     }
 }
 
+/// Signed comparison of sign-magnitude values (an empty magnitude is zero, whatever its sign).
+fn cmp_int(sa: bool, a: &[u64], sb: bool, b: &[u64]) -> Ord {
+    match (sa && !a.is_empty(), sb && !b.is_empty()) {
+        (false, true) => Ord::Greater,
+        (true, false) => Ord::Less,
+        (false, false) => cmp_mag(a, b),
+        (true, true) => cmp_mag(b, a),
+    }
+}
+
+unsafe fn int_cmp_objs(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> Ord {
+    unsafe {
+        let (mut b1, mut b2) = ([0], [0]);
+        let ((s1, x), (s2, y)) = (int_parts(a1, &mut b1), int_parts(a2, &mut b2));
+        cmp_int(s1, x, s2, y)
+    }
+}
+
 #[abi]
 pub unsafe extern "C-unwind" fn lean_int_big_eq(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> bool {
-    unsafe { int_value(a1) == int_value(a2) }
+    unsafe { int_cmp_objs(a1, a2) == Ord::Equal }
 }
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_int_big_le(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> bool {
-    unsafe { int_value(a1).cmp(&int_value(a2)) != Ord::Greater }
+    unsafe { int_cmp_objs(a1, a2) != Ord::Greater }
 }
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_int_big_lt(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> bool {
-    unsafe { int_value(a1).cmp(&int_value(a2)) == Ord::Less }
+    unsafe { int_cmp_objs(a1, a2) == Ord::Less }
 }
 
 #[abi]
@@ -1018,19 +1261,19 @@ pub unsafe extern "C-unwind" fn lean_int_big_nonneg(a: b_lean_obj_arg) -> bool {
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uint8_of_big_nat(a: b_lean_obj_arg) -> u8 {
-    unsafe { mpz_value(a).mod64() as u8 }
+    unsafe { mpz_mod64(a) as u8 }
 }
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uint16_of_big_nat(a: b_lean_obj_arg) -> u16 {
-    unsafe { mpz_value(a).mod64() as u16 }
+    unsafe { mpz_mod64(a) as u16 }
 }
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uint32_of_big_nat(a: b_lean_obj_arg) -> u32 {
-    unsafe { mpz_value(a).mod64() as u32 }
+    unsafe { mpz_mod64(a) as u32 }
 }
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uint64_of_big_nat(a: b_lean_obj_arg) -> u64 {
-    unsafe { mpz_value(a).mod64() }
+    unsafe { mpz_mod64(a) }
 }
 #[abi]
 pub unsafe extern "C-unwind" fn lean_usize_of_big_nat(a: b_lean_obj_arg) -> usize {
@@ -1038,23 +1281,23 @@ pub unsafe extern "C-unwind" fn lean_usize_of_big_nat(a: b_lean_obj_arg) -> usiz
 }
 #[abi]
 pub unsafe extern "C-unwind" fn lean_int8_of_big_int(a: b_lean_obj_arg) -> i8 {
-    unsafe { mpz_value(a).mod64() as u8 as i8 }
+    unsafe { mpz_mod64(a) as u8 as i8 }
 }
 #[abi]
 pub unsafe extern "C-unwind" fn lean_int16_of_big_int(a: b_lean_obj_arg) -> i16 {
-    unsafe { mpz_value(a).mod64() as u16 as i16 }
+    unsafe { mpz_mod64(a) as u16 as i16 }
 }
 #[abi]
 pub unsafe extern "C-unwind" fn lean_int32_of_big_int(a: b_lean_obj_arg) -> i32 {
-    unsafe { mpz_value(a).mod64() as u32 as i32 }
+    unsafe { mpz_mod64(a) as u32 as i32 }
 }
 #[abi]
 pub unsafe extern "C-unwind" fn lean_int64_of_big_int(a: b_lean_obj_arg) -> i64 {
-    unsafe { mpz_value(a).mod64() as i64 }
+    unsafe { mpz_mod64(a) as i64 }
 }
 #[abi]
 pub unsafe extern "C-unwind" fn lean_isize_of_big_int(a: b_lean_obj_arg) -> isize {
-    unsafe { mpz_value(a).mod64() as i64 as isize }
+    unsafe { mpz_mod64(a) as i64 as isize }
 }
 
 #[cfg(test)]
@@ -1108,5 +1351,146 @@ mod tests {
         let (q, rem) = divrem_mag(&r, &b);
         assert_eq!(q, a);
         assert!(rem.is_empty());
+    }
+}
+
+/// The allocation-free entry points against `Big` arithmetic, on random operands mixing scalars
+/// and MPZ objects of various sizes and signs.
+#[cfg(all(test, feature = "abi"))]
+mod differential {
+    use super::*;
+
+    fn rng(s: &mut u64) -> u64 {
+        *s ^= *s << 13;
+        *s ^= *s >> 7;
+        *s ^= *s << 17;
+        *s
+    }
+
+    fn rand_big(s: &mut u64, neg_ok: bool) -> Big {
+        let n = match rng(s) % 6 {
+            0 => 0,
+            1 | 2 => 1,
+            3 => 2,
+            4 => 1 + (rng(s) % 8) as usize,
+            _ => 30 + (rng(s) % 50) as usize,
+        };
+        let mut mag: Vec<u64> = (0..n)
+            .map(|_| match rng(s) % 4 {
+                0 => 0,
+                1 => u64::MAX,
+                _ => rng(s),
+            })
+            .collect();
+        if rng(s) % 3 == 0 && !mag.is_empty() {
+            mag[0] %= 1000;
+            mag.truncate(1);
+        }
+        trim(&mut mag);
+        let neg = neg_ok && rng(s) % 2 == 0 && !mag.is_empty();
+        Big::new(neg, mag)
+    }
+
+    #[test]
+    fn nat_ops_match_big() {
+        let mut s = 0x1234_5678_9abc_def1u64;
+        for _ in 0..20_000 {
+            let (x, y) = (rand_big(&mut s, false), rand_big(&mut s, false));
+            unsafe {
+                let (a, b) = (big_to_nat(&x), big_to_nat(&y));
+                if lean_is_scalar(a) && lean_is_scalar(b) {
+                    continue;
+                }
+                let check = |r: lean_obj_res, want: Big, what: &str| {
+                    assert!(
+                        nat_value(r) == want,
+                        "{what}: {} {}",
+                        x.to_decimal(),
+                        y.to_decimal()
+                    );
+                    lean_dec(r);
+                };
+                check(lean_nat_big_add(a, b), x.add(&y), "add");
+                check(lean_nat_big_mul(a, b), x.mul(&y), "mul");
+                let d = if cmp_mag(&x.mag, &y.mag) == Ord::Less {
+                    Big::new(false, vec![])
+                } else {
+                    x.sub(&y)
+                };
+                check(lean_nat_big_sub(a, b), d, "sub");
+                if !y.is_zero() {
+                    let (q, r) = x.tdiv_qr(&y);
+                    check(lean_nat_big_div(a, b), q, "div");
+                    check(lean_nat_big_mod(a, b), r, "mod");
+                }
+                assert_eq!(lean_nat_big_lt(a, b), x.cmp(&y) == Ord::Less, "lt");
+                assert_eq!(lean_nat_big_le(a, b), x.cmp(&y) != Ord::Greater, "le");
+                assert_eq!(lean_nat_big_eq(a, b), x == y, "eq");
+                if !lean_is_scalar(a) {
+                    check(lean_nat_big_succ(a), x.add(&Big::from_u64(1)), "succ");
+                    assert_eq!(lean_uint64_of_big_nat(a), x.mod64(), "uint64_of");
+                }
+                lean_dec(a);
+                lean_dec(b);
+            }
+        }
+    }
+
+    #[test]
+    fn int_ops_match_big() {
+        let mut s = 0x0fed_cba9_8765_4321u64;
+        for _ in 0..20_000 {
+            let (x, y) = (rand_big(&mut s, true), rand_big(&mut s, true));
+            unsafe {
+                let (a, b) = (big_to_int(&x), big_to_int(&y));
+                if lean_is_scalar(a) && lean_is_scalar(b) {
+                    continue;
+                }
+                let check = |r: lean_obj_res, want: Big, what: &str| {
+                    assert!(
+                        int_value(r) == want,
+                        "{what}: {} {}",
+                        x.to_decimal(),
+                        y.to_decimal()
+                    );
+                    lean_dec(r);
+                };
+                check(lean_int_big_add(a, b), x.add(&y), "add");
+                check(lean_int_big_sub(a, b), x.sub(&y), "sub");
+                check(lean_int_big_mul(a, b), x.mul(&y), "mul");
+                assert_eq!(lean_int_big_lt(a, b), x.cmp(&y) == Ord::Less, "lt");
+                assert_eq!(lean_int_big_le(a, b), x.cmp(&y) != Ord::Greater, "le");
+                assert_eq!(lean_int_big_eq(a, b), x == y, "eq");
+                if !lean_is_scalar(a) {
+                    check(lean_int_big_neg(a), x.neg(), "neg");
+                    assert_eq!(lean_int64_of_big_int(a), x.mod64() as i64, "int64_of");
+                }
+                lean_dec(a);
+                lean_dec(b);
+            }
+        }
+    }
+
+    #[test]
+    fn overflow_mul_and_usize_repr() {
+        unsafe {
+            for (a, b) in [
+                (usize::MAX, usize::MAX),
+                (1 << 63, 2),
+                (3, 1 << 62),
+                (0, usize::MAX),
+            ] {
+                let r = lean_nat_overflow_mul(a, b);
+                let want = Big::from_u64(a as u64).mul(&Big::from_u64(b as u64));
+                assert!(nat_value(r) == want);
+                lean_dec(r);
+            }
+            for n in [0usize, 7, 10, 99, 100, 12345, usize::MAX] {
+                let s = crate::string::lean_string_of_usize(n);
+                assert_eq!(lean_string_bytes(s), n.to_string().as_bytes());
+                assert_eq!(lean_string_len(s), n.to_string().len());
+                lean_dec(s);
+            }
+        }
     }
 }
