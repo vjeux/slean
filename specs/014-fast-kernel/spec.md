@@ -16,7 +16,7 @@
 
 ## Requirements
 
-- **FR1 — Arena verdicts.** On every arena test, `slean check` MUST give the expected outcome or time out. It MUST NOT accept a test that expects rejection, or reject one that expects acceptance. Today 271 of 272 tests pass; the one timeout is `corner-cases/eta-struct-major-and-no-whnf` (OQ1).
+- **FR1 — Arena verdicts.** On every arena test, `slean check` MUST give the expected outcome or time out. It MUST NOT accept a test that expects rejection, or reject one that expects acceptance. 271 of 272 tests pass; the one timeout is `corner-cases/eta-struct-major-and-no-whnf` (OQ1).
 - **FR2 — lean-bench accepted.** `slean check` MUST accept every lean-bench export (the oracle's `lean-bench` corpus, kernel mode).
 - **FR3 — Mathlib accepted.** `slean check` MUST accept the whole Mathlib export and every Mathlib declaration from its .olean files (all 789,559 of the closure today).
 - **FR4 — Parallel checking.** The verdict of `slean check -j N` MUST NOT depend on `N`. Workers share only immutable data: the frozen store, the environment and the support table.
@@ -40,11 +40,11 @@
 
 ### DEC-1 — Evaluation-based kernel by default
 
-The default kernel evaluates terms to hash-consed values (normalization by evaluation, after nano-lean's design) instead of substituting into terms as Lean's kernel does. On the arena Mathlib export it went from 1493 G instructions / 112.9 s (Dec 8 morning) to 843 G / 61 s (e15bce8), with FR1–FR3 holding at every step. The substitution port stays available as `--kernel ref`, and the evaluation-based kernel uses it for inductive types and quotients. Dec 8, 2026.
+The default kernel evaluates terms to hash-consed values (normalization by evaluation, after nano-lean's design) instead of substituting into terms as Lean's kernel does. Sharing, memoization and comparison are cheap on values. The substitution port stays available as `--kernel ref`, and the evaluation-based kernel uses it for inductive types, quotients and unsafe or partial definitions. Rejected: optimizing the substitution port further, whose instantiation copies the terms that evaluation shares. Dec 8, 2026.
 
 ### DEC-2 — No structural comparison in `quick`
 
-Lean's `quick_is_def_eq` compares terms structurally (with its equivalence manager). The evaluation-based kernel used to emulate it with a bounded structural comparison of values, including closures of different terms. Most of that work went into comparisons that failed (364 M of 496 M steps on mathlib-kernel-grh). Instead, lazy delta remembers the forms it unfolded through and meets the other side on a shared head (nano-lean's `met_past`). The arena's perf tests that needed the structural comparison (`loop-unfolded-once`, `ite-taken-branch`) stay fast. Measured in 410df9b: arena Mathlib export -3.3% instructions (843.1 G -> 815.6 G), with core-bv-decide +3.8% and core-wf-recursion +4.5%. Keeping the comparison for applications whose head does not unfold recovers those two exports but gives back most of the Mathlib gain (835.6 G). Dec 8, 2026.
+Lean's `quick_is_def_eq` compares terms structurally with its equivalence manager. The evaluation-based kernel has no structural comparison of values: most of such a comparison's work goes into pairs that turn out different. Two applications of the same definition compare their arguments within a step budget before either side reduces. Lazy delta remembers the forms each side unfolded through, and compares arguments when one side lands on a head the other side passed (nano-lean's `met_past`). Rejected: a structural comparison limited to applications whose head does not unfold. It makes core-bv-decide and core-wf-recursion about 4% faster and the arena Mathlib export about 2.5% slower. Dec 8, 2026.
 
 ## Open questions
 
