@@ -10,10 +10,18 @@ index 1335a89..c3dc134 100644
  public import Lean.DeprecatedModule
  import Init.Data.String.Modify
  
-@@ -138,6 +139,40 @@ where
+@@ -138,6 +139,50 @@ where
        go parent messages
      | .num parent _, messages => go parent messages
  
++/--
++slean: whether shared libraries that can hold compiled modules were loaded (an ahead-of-time
++library, `loadDynlib`, a plugin). A hit then runs every module's native initializer, as
++`finalizeImport` does; otherwise only the modules with `[init]` work run theirs.
++-/
++@[extern "slean_import_image_native_inits"]
++private opaque importImageNativeInits : IO Bool
++
 +/--
 +slean (lean-patches/0040): `importModules (loadExts := true)`, mapping the environment back from
 +slean's heap image cache when an identical import was saved earlier (`Lean.importImageLoad`) and
@@ -41,7 +49,9 @@ index 1335a89..c3dc134 100644
 +        | .server => 1
 +        | .private => 2
 +      if let some env ← importImageLoad imports opts trustLevel flags moduleNames regions then
-+        unsafe Lean.runInitAttrsForModules env (getRegularInitAttrModIdxs env) opts
++        let mods := if (← importImageNativeInits) then Array.range env.header.modules.size
++          else getRegularInitAttrModIdxs env
++        unsafe Lean.runInitAttrsForModules env mods opts
 +        return env
 +      let env ← finalizeImport (leakEnv := true) (loadExts := true) (level := level)
 +        s imports opts trustLevel
@@ -51,7 +61,7 @@ index 1335a89..c3dc134 100644
  def processHeaderCore
      (startPos : String.Pos.Raw) (imports : Array Import) (isModule : Bool)
      (opts : Options) (messages : MessageLog) (inputCtx : Parser.InputContext)
-@@ -155,9 +190,7 @@ def processHeaderCore
+@@ -155,9 +200,7 @@ def processHeaderCore
    else
      .private
    let (env, messages) ← try
@@ -104,7 +114,7 @@ diff --git a/src/runtime/object.cpp b/src/runtime/object.cpp
 index 32e46ee..3b3b46e 100644
 --- a/src/runtime/object.cpp
 +++ b/src/runtime/object.cpp
-@@ -3007,5 +3007,15 @@ extern "C" LEAN_EXPORT obj_res slean_import_const_maps(b_obj_arg, b_obj_arg, b_o
+@@ -3007,5 +3007,20 @@ extern "C" LEAN_EXPORT obj_res slean_import_const_maps(b_obj_arg, b_obj_arg, b_o
      return lean_box(0);
  }
  
@@ -115,6 +125,11 @@ index 32e46ee..3b3b46e 100644
 +}
 +
 +extern "C" LEAN_EXPORT obj_res slean_import_image_save(b_obj_arg, b_obj_arg, uint32, uint32, b_obj_arg, b_obj_arg, b_obj_arg) {
++    return lean_io_result_mk_ok(lean_box(0));
++}
++
++// `importImageNativeInits` in `Lean/Elab/Import.lean`: unused without an image.
++extern "C" LEAN_EXPORT obj_res slean_import_image_native_inits() {
 +    return lean_io_result_mk_ok(lean_box(0));
 +}
 +

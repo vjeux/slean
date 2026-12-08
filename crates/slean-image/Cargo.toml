@@ -9,6 +9,8 @@ repository.workspace = true
 [dependencies]
 slean-olean = { path = "../slean-olean" }
 slean-olean-abi = { path = "../slean-olean-abi" }
+# Ahead-of-time libraries are loaded before an import's key is computed (`aot::ensure_loaded`).
+slean-ir = { path = "../slean-ir" }
 # API only: allocation goes through whichever Lean runtime the binary links.
 slean-rt = { path = "../slean-rt" }
 libc = "0.2"

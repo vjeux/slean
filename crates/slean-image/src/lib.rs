@@ -15,7 +15,8 @@
 //! lookup saw: see [`key_libs`]). Images live in `$SLEAN_IMAGE_DIR`, else
 //! `$XDG_CACHE_HOME/slean/images`, else `~/.cache/slean/images`; `SLEAN_IMAGES=0` disables them,
 //! `SLEAN_IMAGE_STATS` prints what each saved image holds and costs, and `SLEAN_IMAGE_LOG=<file>`
-//! appends one line per lookup and save (hit, miss, reject, marker, save, save-failed);
+//! appends one line per lookup and save (hit, miss, reject with its reason, marker, save,
+//! save-failed);
 //! `SLEAN_IMAGE_KEY_LOG=<file>` appends every part of each key computed, to find what differs
 //! between two keys.
 //! An image is written the second time its key misses (the first miss leaves a marker), so
@@ -675,10 +676,19 @@ pub unsafe fn load_image(
     fingerprint: &str,
     deps: Vec<RegionView>,
 ) -> Option<*mut lean_object> {
+    unsafe { load_image_why(path, fingerprint, deps).ok() }
+}
+
+/// [`load_image`], with why an image is not loaded.
+pub unsafe fn load_image_why(
+    path: &Path,
+    fingerprint: &str,
+    deps: Vec<RegionView>,
+) -> Result<*mut lean_object, String> {
     unsafe {
-        let p = path.to_str()?;
+        let p = path.to_str().ok_or("image path is not UTF-8")?;
         if !path.exists() {
-            return None;
+            return Err("no image".into());
         }
         let stats = std::env::var_os("SLEAN_IMAGE_STATS").is_some();
         let moved: Vec<RegionView> = deps
@@ -692,7 +702,7 @@ pub unsafe fn load_image(
         // fix just the image's pointers into those (its relocation table), instead of walking
         // every object.
         let l = if moved.is_empty() {
-            read_file(p, deps).ok()?
+            read_file(p, deps)?
         } else {
             let at_base: Vec<RegionView> = deps
                 .iter()
@@ -701,10 +711,10 @@ pub unsafe fn load_image(
                     ..*d
                 })
                 .collect();
-            let l = read_file(p, at_base).ok()?;
+            let l = read_file(p, at_base)?;
             if !fix_dep_refs(l.buffer, l.size, &moved) {
                 slean_olean_abi::reader::release(l.buffer, l.size, l.is_mmap);
-                read_file(p, deps).ok()?
+                read_file(p, deps)?
             } else {
                 l
             }
@@ -735,11 +745,43 @@ pub unsafe fn load_image(
             };
         if !ok {
             slean_olean_abi::reader::release(l.buffer, l.size, l.is_mmap);
-            return None;
+            return Err("the image holds another key".into());
         }
         // The image stays mapped for the rest of the process, as imported regions do.
-        Some(lean_ctor_get(pair, 1))
+        Ok(lean_ctor_get(pair, 1))
     }
+}
+
+/// Whether a shared library that can hold compiled modules was loaded: an ahead-of-time library
+/// ([`load_aot_libraries`]), or one `Lean.loadDynlib` or a plugin loaded ([`note_native_library`]).
+/// Their modules' native initializers run when an import runs them (`runModInit`), so a hit then
+/// runs every module's (lean-patches/0040).
+static NATIVE_LIBRARIES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Records that a shared library that can hold compiled modules was loaded (`Lean.loadDynlib`,
+/// plugins).
+pub fn note_native_library() {
+    NATIVE_LIBRARIES.store(true, std::sync::atomic::Ordering::Release);
+}
+
+/// Loads the ahead-of-time libraries of the imported modules (decided once their files are read,
+/// loaded at the first native call otherwise), before an import's key is computed: the key names
+/// them and a saved image's closures point into them.
+fn load_aot_libraries() {
+    if slean_ir::jit::aot::ensure_loaded()
+        .iter()
+        .any(Result::is_ok)
+    {
+        note_native_library();
+    }
+}
+
+/// `importImageNativeInits : IO Bool` (lean-patches/0040): whether an image hit runs every
+/// module's native initializer.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn slean_import_image_native_inits() -> lean_obj_res {
+    let b = NATIVE_LIBRARIES.load(std::sync::atomic::Ordering::Acquire);
+    unsafe { lean_io_result_mk_ok(lean_box(usize::from(b))) }
 }
 
 /// The image file of an import fingerprint.
@@ -755,6 +797,17 @@ fn log_event(event: &str, fp: &str) {
     };
     if let Ok(mut f) = std::fs::File::options().append(true).create(true).open(log) {
         let _ = f.write_all(format!("{event} {fp} {}\n", std::process::id()).as_bytes());
+    }
+}
+
+/// [`log_event`] with a reason after the pid (`reject <fingerprint> <pid> <why>`).
+fn log_event_why(event: &str, fp: &str, why: &str) {
+    let Some(log) = std::env::var_os("SLEAN_IMAGE_LOG") else {
+        return;
+    };
+    let why = why.replace('\n', " ");
+    if let Ok(mut f) = std::fs::File::options().append(true).create(true).open(log) {
+        let _ = f.write_all(format!("{event} {fp} {} {why}\n", std::process::id()).as_bytes());
     }
 }
 
@@ -817,6 +870,7 @@ pub unsafe extern "C" fn slean_import_image_load(
     unsafe {
         let found = (|| {
             let dir = image_dir()?;
+            load_aot_libraries();
             let fp = import_fingerprint(
                 imports,
                 opts,
@@ -832,9 +886,12 @@ pub unsafe extern "C" fn slean_import_image_load(
                 log_event("miss", &fp);
                 return None;
             }
-            let Some(env) = load_image(&path, &fp, dep_regions(regions)) else {
-                log_event("reject", &fp);
-                return None;
+            let env = match load_image_why(&path, &fp, dep_regions(regions)) {
+                Ok(env) => env,
+                Err(why) => {
+                    log_event_why("reject", &fp, &why);
+                    return None;
+                }
             };
             log_event("hit", &fp);
             touch(&path);
@@ -869,6 +926,7 @@ pub unsafe extern "C" fn slean_import_image_save(
     unsafe {
         let saved = (|| {
             let dir = image_dir()?;
+            load_aot_libraries();
             let fp = import_fingerprint(
                 imports,
                 opts,

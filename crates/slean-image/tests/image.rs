@@ -3,7 +3,10 @@
 //! address, and relocated when that address is taken), fingerprints are checked, and the import
 //! cache externs hit only on an identical key.
 
-use slean_image::{load_image, save_image, slean_import_image_load, slean_import_image_save};
+use slean_image::{
+    load_image, note_native_library, save_image, slean_import_image_load,
+    slean_import_image_native_inits, slean_import_image_save,
+};
 use slean_olean_abi::externs::{dep_regions, lean_compacted_region_read};
 use slean_rt::lean::*;
 use slean_term::hash::{ANONYMOUS_NAME_HASH, lean_string_hash, name_str_hash};
@@ -383,6 +386,31 @@ fn import_cache_hits_only_identical_keys() {
         ));
         assert!(lean_is_scalar(miss), "a replaced region file must miss");
 
+        // a damaged image is rejected, and the log line says why
+        let log = dir.join("events.log");
+        std::env::set_var("SLEAN_IMAGE_LOG", &log);
+        for e in std::fs::read_dir(&dir).unwrap() {
+            let p = e.unwrap().path();
+            if p.extension().is_some_and(|x| x == "img") {
+                std::fs::write(&p, b"not an image").unwrap();
+            }
+        }
+        let miss = io_value(slean_import_image_load(imports, opts, 0, 3, names, regions));
+        assert!(lean_is_scalar(miss), "a damaged image must not load");
+        let events = std::fs::read_to_string(&log).unwrap();
+        let reject = events
+            .lines()
+            .find(|l| l.starts_with("reject "))
+            .expect("a reject line");
+        assert!(
+            reject
+                .splitn(4, ' ')
+                .nth(3)
+                .is_some_and(|why| !why.is_empty()),
+            "the reject line names its reason: {reject}"
+        );
+        std::env::remove_var("SLEAN_IMAGE_LOG");
+
         std::env::remove_var("SLEAN_IMAGES");
         std::env::remove_var("SLEAN_IMAGE_DIR");
         std::fs::remove_dir_all(&dir).unwrap();
@@ -556,4 +584,14 @@ fn import_save_reuses_the_libraries_of_its_load() {
         key_libs("import key test: inputs B", Stage::Save),
         current()
     );
+}
+
+#[test]
+fn native_libraries_make_hits_run_every_module_initializer() {
+    init();
+    unsafe {
+        // what `Lean.loadDynlib` and plugins record (and loading an ahead-of-time library)
+        note_native_library();
+        assert_eq!(io_value(slean_import_image_native_inits()), lean_box(1));
+    }
 }

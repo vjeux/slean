@@ -969,6 +969,7 @@ name = "slean-image"
 version = "0.0.0"
 dependencies = [
  "libc",
+ "slean-ir",
  "slean-olean",
  "slean-olean-abi",
  "slean-rt",
