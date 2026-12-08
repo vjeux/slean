@@ -7,6 +7,9 @@
 
 use std::ffi::{CString, c_char, c_int};
 
+// slean's runtime and interpreter, which Lake's code runs on, come with the frontend crate.
+use slean_frontend as _;
+
 #[cfg(slean_lake_linked)]
 unsafe extern "C" {
     /// `main` of Lake's `LakeMain` module, renamed when `cargo xtask stdlib` compiles it.
