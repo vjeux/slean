@@ -844,6 +844,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "slean-image"
+version = "0.0.0"
+dependencies = [
+ "libc",
+ "slean-olean",
+ "slean-olean-abi",
+ "slean-rt",
+ "slean-term",
+]
+
+[[package]]
 name = "slean-ir"
 version = "0.0.0"
 dependencies = [
