@@ -1,0 +1,9 @@
+[package]
+name = "slean-meta"
+description = "Rust implementations of the hot paths of Lean's elaborator (Lean.Meta) behind Lean's own API"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]

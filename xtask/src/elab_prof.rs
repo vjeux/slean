@@ -22,13 +22,15 @@ use std::time::Duration;
 
 pub const USAGE: &str =
     "  elab-prof run --lean FILE --out DIR [--lean-path P] [--root DIR] [--files-from FILE]
-                [--sample N [--seed S]] [--jobs N] [--freq HZ] [--call-graph fp|dwarf]
+                [--module-prefix P] [--sample N [--seed S]] [--jobs N] [--freq HZ]
+                [--call-graph fp|dwarf]
                 [--no-perf] [--timeout S] [--lean-arg ARG]... FILE|MODULE...
       Elaborate each file with `lean -Dprofiler=true` (under `perf record -g` unless
       --no-perf), writing DIR/<name>.out (Lean's output), DIR/<name>.perf.data and
       DIR/<name>.usage.json. A MODULE (no .lean suffix) is resolved against --root.
       --files-from takes one file or module per line, or a library root such as Mathlib.lean
-      (its `import` lines). --sample N picks N of them uniformly (deterministic per --seed).
+      (its `import` lines); --module-prefix P keeps the modules starting with P. --sample N
+      picks N of them uniformly (deterministic per --seed).
       --lean-path sets LEAN_PATH (e.g. `lake env printenv LEAN_PATH` in a Mathlib checkout).
   elab-prof report DIR... [--top N] [--json FILE] [--callers SYM]... [--bucket B]...
       Aggregate the runs in DIR: Lean's profiler categories; from the perf samples, the time
@@ -71,6 +73,7 @@ fn run_files(args: impl Iterator<Item = String>) -> Result<(), String> {
         "lean-arg",
         "sample",
         "seed",
+        "module-prefix",
     ];
     let args = Args::parse(
         args,
@@ -87,6 +90,7 @@ fn run_files(args: impl Iterator<Item = String>) -> Result<(), String> {
             "lean-arg",
             "sample",
             "seed",
+            "module-prefix",
         ],
     )?;
     args.check(&known)?;
@@ -126,6 +130,10 @@ fn run_files(args: impl Iterator<Item = String>) -> Result<(), String> {
                 names.push(l.to_string());
             }
         }
+    }
+    if let Some(prefix) = args.value("module-prefix") {
+        // e.g. `Mathlib.` to skip a root file's imports of other packages (Std, Batteries)
+        names.retain(|n| n.starts_with(prefix));
     }
     if let Some(n) = args.value("sample") {
         // A deterministic uniform sample (splitmix64, partial Fisher-Yates), in input order.
