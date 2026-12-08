@@ -95,6 +95,9 @@ pub struct Recording {
     /// The extensions the query wrote other than by adding entries (their versions then come
     /// from the query's inputs).
     pub opaque: Vec<Fp>,
+    /// The keys the query wrote in map-like extensions ([`write_ext_key`]), in order:
+    /// (extension, key, value fingerprint).
+    pub key_writes: Vec<(Fp, Fp, Fp)>,
 }
 
 impl Read {
@@ -171,6 +174,7 @@ struct FrameState {
     states_before: Vec<(Fp, usize, usize)>,
     entries: Vec<(Fp, Fp)>,
     opaque: Vec<Fp>,
+    key_writes: Vec<(Fp, Fp, Fp)>,
 }
 
 /// A recording frame. Cloning shares the frame, also across threads (for tasks spawned inside
@@ -193,6 +197,7 @@ impl Frame {
             states_before: Vec::new(),
             entries: Vec::new(),
             opaque: Vec::new(),
+            key_writes: Vec::new(),
         })))
     }
 
@@ -205,6 +210,7 @@ impl Frame {
             states_before: st.states_before.clone(),
             entries: st.entries.clone(),
             opaque: st.opaque.clone(),
+            key_writes: st.key_writes.clone(),
         }
     }
 }
@@ -352,6 +358,54 @@ pub fn record_ext(ext: Fp) {
     if active() {
         record(Read::Ext { ext }, ext_version(ext));
     }
+}
+
+/// The versions of single keys of map-like extensions, by (extension, key): 0 until the file
+/// writes the key ([`write_ext_key`]).
+static KEY_VERSIONS: Mutex<Option<HashMap<(Fp, Fp), Fp>>> = Mutex::new(None);
+
+fn key_version(ext: Fp, key: Fp) -> Fp {
+    KEY_VERSIONS
+        .lock()
+        .unwrap()
+        .as_ref()
+        .and_then(|m| m.get(&(ext, key)).copied())
+        .unwrap_or(0)
+}
+
+/// Records a read of one key of the map-like extension `ext` (a `MapDeclarationExtension` or
+/// tag lookup by declaration name, say): it depends on that key's value only, so writes of other
+/// keys do not invalidate it.
+pub fn record_ext_key(ext: Fp, key: Fp) {
+    if active() {
+        record(Read::ExtKey { ext, key }, key_version(ext, key));
+    }
+}
+
+/// A write of one key of the map-like extension `ext`, with the content fingerprint of its new
+/// value: the key's version moves by it when the frame's command finishes (now, outside any
+/// frame), and the whole extension's version moves as for an added entry of (key, value).
+pub fn write_ext_key(ext: Fp, key: Fp, value: Fp) {
+    if !recording_enabled() {
+        return;
+    }
+    let in_frame = CURRENT.with(|c| {
+        let c = c.borrow();
+        let Some(frame) = c.last() else { return false };
+        let mut st = frame.0.lock().unwrap();
+        st.key_writes.push((ext, key, value));
+        if st.written.insert(Read::ExtKey { ext, key }, ()).is_none() {
+            st.writes.push(Read::ExtKey { ext, key });
+        }
+        true
+    });
+    if !in_frame {
+        let mut g = KEY_VERSIONS.lock().unwrap();
+        let m = g.get_or_insert_with(HashMap::new);
+        let v = m.get(&(ext, key)).copied().unwrap_or(0);
+        m.insert((ext, key), mix(v, value, key));
+    }
+    write_ext_entry(ext, Some(mix(key, value, 3)));
 }
 
 /// A write of the extension `ext`'s state: the current frame's own later reads of it are not
@@ -825,6 +879,14 @@ pub fn finish(syntax: Fp, rec: &Recording) -> Fp {
             }
         }
     }
+    {
+        let mut g = KEY_VERSIONS.lock().unwrap();
+        let m = g.get_or_insert_with(HashMap::new);
+        for &(ext, key, value) in &rec.key_writes {
+            let v = m.get(&(ext, key)).copied().unwrap_or(0);
+            m.insert((ext, key), mix(v, value, key));
+        }
+    }
     for &name in &rec.added {
         set_local(name, mix(name, input, 0));
     }
@@ -834,6 +896,7 @@ pub fn finish(syntax: Fp, rec: &Recording) -> Fp {
 /// Forgets the extension versions (a new file).
 pub fn clear_exts() {
     *EXT_VERSIONS.lock().unwrap() = None;
+    *KEY_VERSIONS.lock().unwrap() = None;
 }
 
 /// Records a read of the local constant `name` (`part` of it) in the current frame: the seen
@@ -1415,6 +1478,40 @@ mod tests {
         clear_exts();
         finish(2, &command(100, true));
         assert_ne!(ext_version(21), w);
+        clear_exts();
+    }
+
+    #[test]
+    fn keyed_reads_see_only_their_key() {
+        let _g = GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
+        clear_exts();
+        // A command writes key 1 of extension 30; a reader of key 2 is unaffected, a reader of
+        // key 1 or of the whole extension sees the change.
+        let read = || {
+            recording(|| {
+                record_ext_key(30, 1);
+                record_ext_key(30, 2);
+                record_ext(30);
+            })
+            .1
+            .reads
+        };
+        let before = read();
+        let ((), w) = recording(|| write_ext_key(30, 1, 77));
+        assert_eq!(
+            w.writes,
+            vec![Read::ExtKey { ext: 30, key: 1 }, Read::Ext { ext: 30 }]
+        );
+        finish(5, &w);
+        let after = read();
+        assert_ne!(after[0], before[0]);
+        assert_eq!(after[1], before[1]);
+        assert_ne!(after[2], before[2]);
+        // The same value written by another command gives the same key version.
+        let k = key_version(30, 1);
+        clear_exts();
+        finish(6, &recording(|| write_ext_key(30, 1, 77)).1);
+        assert_eq!(key_version(30, 1), k);
         clear_exts();
     }
 
