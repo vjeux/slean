@@ -6,7 +6,6 @@
 //! with Lean's own C++ runtime, kernel and library; `EXTERNS.md` lists every C/C++ function
 //! it relies on and which track replaces it.
 
-mod abi;
 pub mod cpp;
 
 use std::ffi::{CString, OsString, c_char, c_int};

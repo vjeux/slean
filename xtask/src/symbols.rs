@@ -37,6 +37,21 @@ pub struct Library {
 
 impl Library {
     pub fn read(path: &Path) -> Result<Library, String> {
+        Self::read_impl(path, false, false)
+    }
+
+    /// Like `read`, but skips members that are not object files (an rlib's `lib.rmeta`).
+    pub fn read_lenient(path: &Path) -> Result<Library, String> {
+        Self::read_impl(path, false, true)
+    }
+
+    /// Like `read`, with only strong (non-weak) definitions in `defined`: the symbols that
+    /// tell which member a linked binary took its definition from.
+    pub fn read_strong(path: &Path) -> Result<Library, String> {
+        Self::read_impl(path, true, false)
+    }
+
+    fn read_impl(path: &Path, strong_only: bool, lenient: bool) -> Result<Library, String> {
         let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
         let archive = ArchiveFile::parse(&*data).map_err(|e| format!("{}: {e}", path.display()))?;
         let mut members = Vec::new();
@@ -50,8 +65,11 @@ impl Library {
             let mut aligned = vec![0u64; bytes.len().div_ceil(8)];
             let aligned_bytes = &mut bytemuck_bytes(&mut aligned)[..bytes.len()];
             aligned_bytes.copy_from_slice(bytes);
-            let file = object::File::parse(&*aligned_bytes)
-                .map_err(|e| format!("{}: {name}: {e}", path.display()))?;
+            let file = match object::File::parse(&*aligned_bytes) {
+                Ok(f) => f,
+                Err(_) if lenient => continue,
+                Err(e) => return Err(format!("{}: {name}: {e}", path.display())),
+            };
             let mut m = Member {
                 name,
                 ..Default::default()
@@ -63,7 +81,10 @@ impl Library {
                 }
                 if sym.is_undefined() {
                     m.undefined.insert(sym_name.to_string());
-                } else if sym.is_global() && (sym.is_definition() || sym.is_common()) {
+                } else if sym.is_global()
+                    && (sym.is_definition() || sym.is_common())
+                    && !(strong_only && sym.is_weak())
+                {
                     m.defined.insert(sym_name.to_string());
                 }
             }

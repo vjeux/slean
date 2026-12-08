@@ -827,7 +827,7 @@ impl Externs {
 }
 
 /// Demangles an Itanium C++ symbol; returns it unchanged if that fails.
-fn demangle(s: &str) -> String {
+pub fn demangle(s: &str) -> String {
     cpp_demangle::Symbol::new(s.as_bytes())
         .ok()
         .and_then(|sym| sym.demangle(&cpp_demangle::DemangleOptions::default()).ok())

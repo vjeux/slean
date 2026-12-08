@@ -1,0 +1,15 @@
+[package]
+name = "slean-leanobj"
+description = "Lean objects from Rust: reference-counted views of Lean's Expr, Level and Name objects, and faithful ports of the expression utilities Lean implements in C++"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+# API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
+slean-rt = { path = "../slean-rt" }
+
+[dev-dependencies]
+# Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).
+slean-rt = { path = "../slean-rt", features = ["abi"] }

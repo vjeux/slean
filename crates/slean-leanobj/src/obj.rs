@@ -511,6 +511,51 @@ pub fn update_let(e: &Expr, new_type: &Expr, new_value: &Expr, new_body: &Expr) 
     }
 }
 
+pub fn update_sort(e: &Expr, new_level: &Level) -> Expr {
+    if !e.sort_level().ptr_eq(&new_level.0) {
+        mk_sort(&new_level.0)
+    } else {
+        e.clone()
+    }
+}
+
+pub fn update_const(e: &Expr, new_levels: &ObjRef) -> Expr {
+    if !e.const_levels().ptr_eq(new_levels) {
+        mk_const(e.const_name(), new_levels)
+    } else {
+        e.clone()
+    }
+}
+
+/// C++ `get_app_fn`: the head of an application spine.
+pub fn get_app_fn(e: &Expr) -> &Expr {
+    let mut it = e;
+    while it.kind() == ExprKind::App {
+        it = it.app_fn();
+    }
+    it
+}
+
+/// C++ `get_app_num_args`.
+pub fn get_app_num_args(e: &Expr) -> usize {
+    let mut it = e;
+    let mut n = 0;
+    while it.kind() == ExprKind::App {
+        it = it.app_fn();
+        n += 1;
+    }
+    n
+}
+
+/// C++ `mk_rev_app(f, n, args)`: `f args[n-1] ... args[0]`.
+pub fn mk_rev_app(f: &Expr, args: &[Expr]) -> Expr {
+    let mut r = f.clone();
+    for a in args.iter().rev() {
+        r = mk_app(&r, a);
+    }
+    r
+}
+
 /// Universe level kinds, in `Lean.Level`'s constructor order (C++ `level_kind`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
