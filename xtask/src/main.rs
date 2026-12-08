@@ -5,6 +5,7 @@ mod callgrind;
 mod downstream;
 mod elab_prof;
 mod externs;
+mod interfaces;
 mod ir;
 mod kbench;
 mod lean_build;
@@ -41,6 +42,7 @@ fn usage() -> String {
         perf::USAGE,
         porting::USAGE,
         downstream::USAGE,
+        interfaces::USAGE,
         kbench::USAGE,
         kbench::BUILD_USAGE,
         callgrind::USAGE,
@@ -79,6 +81,7 @@ fn main() {
         Some("perf") => perf::run(args),
         Some("porting") => porting::run(args),
         Some("downstream-api") => downstream::run(args),
+        Some("interfaces") => interfaces::run(args),
         Some("port-skeleton") => port_skeleton::run(args),
         Some("elab-prof") => elab_prof::run(args),
         Some("kbench") => kbench::run(args),
