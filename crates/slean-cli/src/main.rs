@@ -17,6 +17,7 @@
 //! `slean check --olean --roots=A,B <search dir>...` re-verifies the declarations of .olean files
 //! (see `olean_check`).
 
+mod export;
 mod olean_check;
 
 use slean_term::Terms;
@@ -60,9 +61,13 @@ fn main() {
             }
             std::process::exit(check(&rest));
         }
-        Some(cmd @ "export") => unsupported(&format!(
-            "`slean {cmd}` is not implemented yet (slean {version})"
-        )),
+        Some("export") => {
+            let rest: Vec<String> = args[2..]
+                .iter()
+                .map(|a| a.to_string_lossy().into_owned())
+                .collect();
+            std::process::exit(export::main(&rest));
+        }
         Some("build") => {
             let rest: Vec<String> = args[2..]
                 .iter()

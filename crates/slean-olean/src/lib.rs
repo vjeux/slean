@@ -21,6 +21,7 @@ pub mod decls;
 pub mod decode;
 pub mod encode;
 pub mod error;
+pub mod export;
 pub mod ext;
 pub mod header;
 pub mod image;
