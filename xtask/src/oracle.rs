@@ -327,6 +327,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             (now - since) as f64 / 3600.0,
             slean_oracle::porting::rate_table(&rates, &format!("unix {since}"))
         );
+        // How the porters spent their time per landed batch (porting/batches.tsv).
+        let batches = slean_oracle::porting::read_batches(&repo_root())?;
+        println!(
+            "Time per landed batch, as the porters report it (porting/batches.tsv, {} batches):\n\n{}",
+            batches.len(),
+            slean_oracle::porting::time_split_table(&batches)
+        );
         return Ok(());
     }
     let corpus_name = if a.corpus == "coverage" {

@@ -561,6 +561,26 @@ pub fn table(history: &[PerfReport]) -> String {
             r.commit, r.date
         );
         let _ = writeln!(s, "{}", crate::porting::table(p));
+        // How the porters spent their time per landed batch (porting/batches.tsv).
+        let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .ancestors()
+            .nth(2)
+            .map(|p| p.to_path_buf())
+            .unwrap_or_default();
+        match crate::porting::read_batches(&repo) {
+            Ok(b) if !b.is_empty() => {
+                let _ = writeln!(
+                    s,
+                    "Time per landed batch, as the porters report it in `porting/batches.tsv` ({} batches): writing, verifying (checks and gates), debugging the ported code, and debugging the infrastructure (harness, build, generated code, other tracks).\n\n{}",
+                    b.len(),
+                    crate::porting::time_split_table(&b)
+                );
+            }
+            Ok(_) => {}
+            Err(e) => {
+                let _ = writeln!(s, "porting/batches.tsv: {e}\n");
+            }
+        }
     }
     let _ = writeln!(s, "## History\n");
     let _ = writeln!(

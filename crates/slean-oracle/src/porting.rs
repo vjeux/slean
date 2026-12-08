@@ -498,9 +498,174 @@ pub fn rate_table(rates: &[OwnerRate], since_label: &str) -> String {
     s
 }
 
+/// One landed port batch and how its agent spent the time on it, as the agent reports it: a
+/// row of `porting/batches.tsv`, appended in the batch's landing commit.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Batch {
+    pub date: String,
+    pub agent: String,
+    /// The batch's commits (hashes or a range).
+    pub commits: String,
+    pub modules: String,
+    /// Lean code lines the batch ports.
+    pub lean_lines: u64,
+    /// Hours translating and writing code.
+    pub writing_h: f64,
+    /// Hours running checks (oracle corpora, gates, tests).
+    pub verifying_h: f64,
+    /// Hours debugging behavior differences in the ported code.
+    pub debugging_porting_h: f64,
+    /// Hours debugging the infrastructure: the harness, the build, generated code, other tracks.
+    pub debugging_infra_h: f64,
+    pub notes: String,
+}
+
+/// The columns of `porting/batches.tsv`, its first line.
+pub const BATCHES_HEADER: &str = "date\tagent\tcommits\tmodules\tlean_lines\twriting_h\tverifying_h\tdebugging_porting_h\tdebugging_infra_h\tnotes";
+
+/// The rows of a batches file: tab-separated, after the header line; empty lines and lines
+/// starting with `#` are skipped. Errors name the line.
+pub fn parse_batches(text: &str) -> Result<Vec<Batch>, String> {
+    let mut out = vec![];
+    let mut header = false;
+    for (n, line) in text.lines().enumerate() {
+        let n = n + 1;
+        if line.trim().is_empty() || line.starts_with('#') {
+            continue;
+        }
+        if !header {
+            if line.trim_end() != BATCHES_HEADER {
+                return Err(format!(
+                    "line {n}: the header must be `{}`",
+                    BATCHES_HEADER.replace('\t', "<TAB>")
+                ));
+            }
+            header = true;
+            continue;
+        }
+        let f: Vec<&str> = line.split('\t').collect();
+        if f.len() < 9 || f.len() > 10 {
+            return Err(format!(
+                "line {n}: {} tab-separated fields, expected 9 or 10 ({})",
+                f.len(),
+                BATCHES_HEADER.replace('\t', ", ")
+            ));
+        }
+        let hours = |i: usize, what: &str| -> Result<f64, String> {
+            f[i].trim()
+                .parse::<f64>()
+                .ok()
+                .filter(|h| *h >= 0.0)
+                .ok_or_else(|| format!("line {n}: {what} {:?} is not a number of hours", f[i]))
+        };
+        out.push(Batch {
+            date: f[0].trim().to_string(),
+            agent: f[1].trim().to_string(),
+            commits: f[2].trim().to_string(),
+            modules: f[3].trim().to_string(),
+            lean_lines: f[4]
+                .trim()
+                .parse()
+                .map_err(|_| format!("line {n}: lean_lines {:?} is not a count", f[4]))?,
+            writing_h: hours(5, "writing_h")?,
+            verifying_h: hours(6, "verifying_h")?,
+            debugging_porting_h: hours(7, "debugging_porting_h")?,
+            debugging_infra_h: hours(8, "debugging_infra_h")?,
+            notes: f.get(9).map(|s| s.trim().to_string()).unwrap_or_default(),
+        });
+    }
+    Ok(out)
+}
+
+/// `porting/batches.tsv` of the repository at `repo` (no file: no batches).
+pub fn read_batches(repo: &Path) -> Result<Vec<Batch>, String> {
+    let p = repo.join("porting").join("batches.tsv");
+    match std::fs::read_to_string(&p) {
+        Ok(text) => parse_batches(&text).map_err(|e| format!("{}: {e}", p.display())),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(vec![]),
+        Err(e) => Err(format!("{}: {e}", p.display())),
+    }
+}
+
+/// Per agent and overall: batches, Lean lines, and hours writing, verifying and debugging
+/// (porting bugs, infrastructure bugs), with each share of the total.
+pub fn time_split_table(batches: &[Batch]) -> String {
+    let mut by: BTreeMap<&str, Vec<&Batch>> = BTreeMap::new();
+    for b in batches {
+        by.entry(b.agent.as_str()).or_default().push(b);
+    }
+    let mut rows: Vec<(String, Vec<&Batch>)> =
+        by.into_iter().map(|(a, bs)| (a.to_string(), bs)).collect();
+    rows.push(("all".to_string(), batches.iter().collect()));
+    let mut s = String::from(
+        "| agent | batches | Lean lines | writing | verifying | debugging (porting) | debugging (infrastructure) | hours | Lean lines per hour |\n|---|--:|--:|--:|--:|--:|--:|--:|--:|\n",
+    );
+    for (agent, bs) in rows {
+        // `+ 0.0`: an empty sum is -0.0.
+        let sum = |f: &dyn Fn(&Batch) -> f64| bs.iter().map(|b| f(b)).sum::<f64>() + 0.0;
+        let (w, v, dp, di) = (
+            sum(&|b| b.writing_h),
+            sum(&|b| b.verifying_h),
+            sum(&|b| b.debugging_porting_h),
+            sum(&|b| b.debugging_infra_h),
+        );
+        let total = w + v + dp + di;
+        let lines: u64 = bs.iter().map(|b| b.lean_lines).sum();
+        let cell = |h: f64| {
+            if total > 0.0 {
+                format!("{h:.1} h ({:.0}%)", 100.0 * h / total)
+            } else {
+                "—".to_string()
+            }
+        };
+        s.push_str(&format!(
+            "| {agent} | {} | {lines} | {} | {} | {} | {} | {total:.1} | {} |\n",
+            bs.len(),
+            cell(w),
+            cell(v),
+            cell(dp),
+            cell(di),
+            if total > 0.0 {
+                format!("{:.0}", lines as f64 / total)
+            } else {
+                "—".to_string()
+            }
+        ));
+    }
+    s
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn batches_time_split() {
+        let text = format!(
+            "# how each landed port batch's time was spent\n{BATCHES_HEADER}\n2026-12-09\tolean/db\tabc123\tLean.Data.SMap\t120\t1.5\t0.5\t1\t0\n\n2026-12-09\tfrontend\tdef456..0a1b2c\tLean.Elab.Foo, Lean.Elab.Bar\t300\t2\t1\t0.5\t0.5\tharness bug\n"
+        );
+        let b = parse_batches(&text).unwrap();
+        assert_eq!(b.len(), 2);
+        assert_eq!(
+            (b[1].agent.as_str(), b[1].lean_lines, b[1].notes.as_str()),
+            ("frontend", 300, "harness bug")
+        );
+        let t = time_split_table(&b);
+        assert!(t.contains("| olean/db | 1 | 120 | 1.5 h (50%) | 0.5 h (17%) | 1.0 h (33%) | 0.0 h (0%) | 3.0 | 40 |"), "{t}");
+        assert!(t.contains("| all | 2 | 420 | 3.5 h (50%) | 1.5 h (21%) | 1.5 h (21%) | 0.5 h (7%) | 7.0 | 60 |"), "{t}");
+        // Errors name the line.
+        let bad = format!("{BATCHES_HEADER}\n2026-12-09\tx\tc\tM\t10\tone\t0\t0\t0\n");
+        assert!(
+            parse_batches(&bad)
+                .unwrap_err()
+                .starts_with("line 2: writing_h")
+        );
+        assert!(
+            parse_batches("date agent\n")
+                .unwrap_err()
+                .starts_with("line 1: the header")
+        );
+    }
 
     #[test]
     fn mismatches_by_function() {

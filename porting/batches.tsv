@@ -1,0 +1,12 @@
+# How each landed port batch's time was spent, one row per batch, appended by the porter in the
+# batch's landing commit (tab-separated; `cargo xtask oracle port-progress` checks and sums it,
+# and the perf README's port section shows the sums). Hours are wall-clock hours of the agent's
+# own work on the batch, measured (from its timestamps), not estimated:
+#   writing_h            translating Lean to Rust and writing tests
+#   verifying_h          running checks: oracle corpora, gates, the test suite, lean-bench
+#   debugging_porting_h  finding and fixing behavior differences in the ported code
+#   debugging_infra_h    finding and fixing problems outside it: harness, build, generated code,
+#                        other tracks' bugs, broken main
+# commits: the batch's commit hashes or a range; modules: the Lean modules it ports (comma-
+# separated); lean_lines: their Lean code lines; notes: optional.
+date	agent	commits	modules	lean_lines	writing_h	verifying_h	debugging_porting_h	debugging_infra_h	notes
