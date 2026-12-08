@@ -556,6 +556,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "slean-hooks"
+version = "0.0.0"
+dependencies = [
+ "blake3",
+ "serde_json",
+ "slean-build",
+]
+
+[[package]]
 name = "slean-ir"
 version = "0.0.0"
 dependencies = [

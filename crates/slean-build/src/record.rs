@@ -77,6 +77,8 @@ pub enum Read {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Recording {
     pub reads: Vec<(Read, Fp)>,
+    /// The state the query wrote, in the order of the first write to each.
+    pub writes: Vec<Read>,
 }
 
 impl Recording {
@@ -117,6 +119,7 @@ struct FrameState {
     reads: Vec<(Read, Fp)>,
     seen: HashMap<Read, ()>,
     written: HashMap<Read, ()>,
+    writes: Vec<Read>,
 }
 
 /// A recording frame. Cloning shares the frame, also across threads (for tasks spawned inside
@@ -134,6 +137,7 @@ impl Frame {
             reads: Vec::new(),
             seen: HashMap::new(),
             written: HashMap::new(),
+            writes: Vec::new(),
         })))
     }
 
@@ -141,6 +145,7 @@ impl Frame {
         let st = self.0.lock().unwrap();
         Recording {
             reads: st.reads.clone(),
+            writes: st.writes.clone(),
         }
     }
 }
@@ -209,7 +214,10 @@ pub fn wrote(read: Read) {
     CURRENT.with(|c| {
         let c = c.borrow();
         if let Some(frame) = c.last() {
-            frame.0.lock().unwrap().written.insert(read, ());
+            let mut st = frame.0.lock().unwrap();
+            if st.written.insert(read, ()).is_none() {
+                st.writes.push(read);
+            }
         }
     });
 }

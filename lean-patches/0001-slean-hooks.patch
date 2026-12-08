@@ -1,0 +1,235 @@
+diff --git a/src/Lean/Environment.lean b/src/Lean/Environment.lean
+index 1dc15fc..44eaf2e 100644
+--- a/src/Lean/Environment.lean
++++ b/src/Lean/Environment.lean
+@@ -942,6 +942,24 @@ private def findTaskCore (env : Environment) (n : Name) (skipRealize := false) :
+     -- see `findAsyncCore?`
+     .pure <| .ofConstantInfo <$> (env.base.get env |>.constants.map₂.find? n)
+ 
++/-!
++slean read hooks (slean's `lean-patches/`). Each is the identity on its last argument unless a
++recorder registered itself in the runtime (`slean_hooks_register`). They are externs so that the
++compiler neither drops, inlines nor reduces the arity of their calls.
++-/
++/-- slean hook: `findAsync?` looked up `n`. The identity on `r`. -/
++@[extern "slean_hook_const_async"]
++opaque sleanHookConstAsync (n : @& Name) (r : Option AsyncConstantInfo) : Option AsyncConstantInfo
++/-- slean hook: `findConstVal?` looked up `n`. The identity on `r`. -/
++@[extern "slean_hook_const_val"]
++opaque sleanHookConstVal (n : @& Name) (r : Option ConstantVal) : Option ConstantVal
++/-- slean hook: `find?` looked up `n`. The identity on `r`. -/
++@[extern "slean_hook_const_info"]
++opaque sleanHookConstInfo (n : @& Name) (r : Option ConstantInfo) : Option ConstantInfo
++/-- slean hook: `contains` looked up `n`. The identity on `r`. -/
++@[extern "slean_hook_const_exists"]
++opaque sleanHookConstExists (n : @& Name) (r : Bool) : Bool
++
+ /--
+ Looks up the given declaration name in the environment, avoiding forcing any in-progress elaboration
+ tasks unless necessary. This can usually be done efficiently because `addConstAsync` ensures that
+@@ -956,10 +974,11 @@ negative lookups are as fast as positive ones.
+ 
+ Use `findTask` instead if any blocking should be avoided.
+ -/
+-def findAsync? (env : Environment) (n : Name) (skipRealize := false) : Option AsyncConstantInfo := do
++def findAsync? (env : Environment) (n : Name) (skipRealize := false) : Option AsyncConstantInfo :=
++  sleanHookConstAsync n <| Id.run do
+   -- Avoid going through `AsyncConstantInfo` for `base` access
+   if let some c := env.base.get env |>.constants.map₁[n]? then
+-    return .ofConstantInfo c
++    return some (.ofConstantInfo c)
+   findAsyncCore? (skipRealize := skipRealize) env n
+ 
+ /-- Like `findAsync?` but returns a task instead of resorting to blocking. -/
+@@ -973,16 +992,18 @@ def findTask (env : Environment) (n : Name) (skipRealize := false) : Task (Optio
+ Like `findAsync` but blocks on everything but the constant's body (if any), which is not accessible
+ through the result.
+ -/
+-def findConstVal? (env : Environment) (n : Name) (skipRealize := false) : Option ConstantVal := do
++def findConstVal? (env : Environment) (n : Name) (skipRealize := false) : Option ConstantVal :=
++  sleanHookConstVal n <| Id.run do
+   -- Avoid going through `AsyncConstantInfo` for `base` access
+   if let some c := env.base.get env |>.constants.map₁[n]? then
+-    return c.toConstantVal
++    return some c.toConstantVal
+   env.findAsyncCore? n (skipRealize := skipRealize) |>.map (·.toConstantVal)
+ 
+ /-- Like `findAsync?`, but blocks until the constant's info is fully available.  -/
+-def find? (env : Environment) (n : Name) (skipRealize := false) : Option ConstantInfo := do
++def find? (env : Environment) (n : Name) (skipRealize := false) : Option ConstantInfo :=
++  sleanHookConstInfo n <| Id.run do
+   if let some c := env.base.get env |>.constants.map₁[n]? then
+-    return c
++    return some c
+   env.findAsyncCore? n (skipRealize := skipRealize) |>.map (·.toConstantInfo)
+ 
+ /-- Checks if, in the public scope (`Environment.isExporting`), the given name refers to a
+@@ -1304,7 +1325,10 @@ blocking on realizations, which should always be brought into scope by running `
+ does its own, optimized existence check.
+ -/
+ def contains (env : Environment) (n : Name) (skipRealize := true) : Bool :=
+-  env.findAsync? (skipRealize := skipRealize) n |>.isSome
++  -- `findAsync?` without its read hook, which would record more than existence
++  sleanHookConstExists n <|
++    (env.base.get env |>.constants.map₁[n]?).isSome ||
++    (findAsyncCore? (skipRealize := skipRealize) env n).isSome
+ 
+ /--
+ Checks whether the given declaration is known on the current branch, in which case `findAsync?` will
+@@ -1585,9 +1609,23 @@ where
+ 
+ private def invalidExtMsg := "invalid environment extension has been accessed"
+ 
++/-!
++slean read hooks for extension state (slean's `lean-patches/`; see `sleanHookConstInfo`).
++-/
++/-- slean hook: the state `s` of the extension with index `idx` and name `name` was read. The
++identity on `s`. -/
++@[extern "slean_hook_ext_read"]
++opaque sleanHookExtRead (idx : @& Nat) (name : @& Name) (s : EnvExtensionState) :
++    EnvExtensionState
++/-- slean hook: the extension with index `idx` and name `name` was written. The identity on
++`exts`. -/
++@[extern "slean_hook_ext_write"]
++opaque sleanHookExtWrite (idx : @& Nat) (name : @& Name) (exts : Array EnvExtensionState) :
++    Array EnvExtensionState
++
+ private unsafe def setStateImpl {σ} (ext : EnvExtension σ) (exts : Array EnvExtensionState) (s : σ) : Array EnvExtensionState :=
+   if h : ext.idx < exts.size then
+-    exts.set ext.idx (unsafeCast s)
++    sleanHookExtWrite ext.idx ext.name (exts.set ext.idx (unsafeCast s))
+   else
+     -- do not return an empty array on panic, avoiding follow-up out-of-bounds accesses
+     have : Inhabited (Array EnvExtensionState) := ⟨exts⟩
+@@ -1595,7 +1633,7 @@ private unsafe def setStateImpl {σ} (ext : EnvExtension σ) (exts : Array EnvEx
+ 
+ private unsafe def modifyStateImpl {σ : Type} (ext : EnvExtension σ) (exts : Array EnvExtensionState) (f : σ → σ) : Array EnvExtensionState :=
+   if ext.idx < exts.size then
+-    exts.modify ext.idx fun s =>
++    sleanHookExtWrite ext.idx ext.name <| exts.modify ext.idx fun s =>
+       let s : σ := unsafeCast s
+       let s : σ := f s
+       unsafeCast s
+@@ -1606,7 +1644,7 @@ private unsafe def modifyStateImpl {σ : Type} (ext : EnvExtension σ) (exts : A
+ 
+ private unsafe def getStateImpl {σ} [Inhabited σ] (ext : EnvExtension σ) (exts : Array EnvExtensionState) : σ :=
+   if h : ext.idx < exts.size then
+-    unsafeCast exts[ext.idx]
++    unsafeCast (sleanHookExtRead ext.idx ext.name exts[ext.idx])
+   else
+     panic! invalidExtMsg
+ 
+diff --git a/src/Lean/Language/Lean.lean b/src/Lean/Language/Lean.lean
+index 85743c0..f99db3c 100644
+--- a/src/Lean/Language/Lean.lean
++++ b/src/Lean/Language/Lean.lean
+@@ -364,6 +364,17 @@ register_builtin_option experimental.module : Bool := {
+   descr := "no-op, deprecated"
+ }
+ 
++/-!
++slean command hooks (slean's `lean-patches/`; see `Environment.sleanHookConstInfo`): the start and
++end of a command's elaboration, given the command's byte position.
++-/
++/-- slean hook: a command starts at byte position `pos`. The identity on `stx`. -/
++@[extern "slean_hook_command_begin"]
++opaque sleanHookCommandBegin (pos : @& Nat) (stx : Syntax) : Syntax
++/-- slean hook: the command at byte position `pos` ended with state `s`. The identity on `s`. -/
++@[extern "slean_hook_command_end"]
++opaque sleanHookCommandEnd (pos : @& Nat) (s : Command.State) : Command.State
++
+ /--
+ Entry point of the Lean language processor.
+ 
+@@ -756,6 +767,7 @@ where
+       (snap : SnapshotBundle DynamicSnapshot) (cancelTk : IO.CancelToken) :
+       LeanProcessingM Command.State := do
+     let ctx ← read
++    let stx := sleanHookCommandBegin beginPos.byteIdx stx
+     let scope := cmdState.scopes.head!
+     -- reset per-command state
+     let cmdStateRef ← IO.mkRef { cmdState with
+@@ -775,6 +787,7 @@ where
+         EIO.toBaseIO do
+           withLoggingExceptions act cmdCtx cmdStateRef
+     let cmdState ← cmdStateRef.get
++    let cmdState := sleanHookCommandEnd beginPos.byteIdx cmdState
+     let mut messages := cmdState.messages
+     if !output.isEmpty then
+       messages := messages.add {
+diff --git a/src/runtime/object.cpp b/src/runtime/object.cpp
+index fb7a5cc..66a57be 100644
+--- a/src/runtime/object.cpp
++++ b/src/runtime/object.cpp
+@@ -3001,5 +3001,50 @@ extern "C" LEAN_EXPORT double lean_float_once_cold(double* loc, lean_once_cell_t
+     return *loc;
+ }
+ 
++// slean read hooks (slean's `lean-patches/`, declared in `Lean/Environment.lean` and
++// `Lean/Language/Lean.lean`): the identity on their last argument, unless a recorder registered
++// itself with `slean_hooks_register` (slean's incremental engine, or a preloaded recorder; a table
++// rather than symbol interposition, because libleanshared binds its own symbols locally).
++struct slean_hooks {
++    size_t size; // sizeof(slean_hooks), checked on registration
++    obj_res (*const_async)(b_obj_arg, obj_arg);
++    obj_res (*const_val)(b_obj_arg, obj_arg);
++    obj_res (*const_info)(b_obj_arg, obj_arg);
++    uint8 (*const_exists)(b_obj_arg, uint8);
++    obj_res (*ext_read)(b_obj_arg, b_obj_arg, obj_arg);
++    obj_res (*ext_write)(b_obj_arg, b_obj_arg, obj_arg);
++    obj_res (*command_begin)(b_obj_arg, obj_arg);
++    obj_res (*command_end)(b_obj_arg, obj_arg);
++};
++static slean_hooks g_slean_hooks;
++extern "C" LEAN_EXPORT bool slean_hooks_register(slean_hooks const * h) {
++    if (h->size != sizeof(slean_hooks)) return false;
++    g_slean_hooks = *h;
++    return true;
++}
++extern "C" LEAN_EXPORT obj_res slean_hook_const_async(b_obj_arg n, obj_arg r) {
++    return g_slean_hooks.const_async ? g_slean_hooks.const_async(n, r) : r;
++}
++extern "C" LEAN_EXPORT obj_res slean_hook_const_val(b_obj_arg n, obj_arg r) {
++    return g_slean_hooks.const_val ? g_slean_hooks.const_val(n, r) : r;
++}
++extern "C" LEAN_EXPORT obj_res slean_hook_const_info(b_obj_arg n, obj_arg r) {
++    return g_slean_hooks.const_info ? g_slean_hooks.const_info(n, r) : r;
++}
++extern "C" LEAN_EXPORT uint8 slean_hook_const_exists(b_obj_arg n, uint8 r) {
++    return g_slean_hooks.const_exists ? g_slean_hooks.const_exists(n, r) : r;
++}
++extern "C" LEAN_EXPORT obj_res slean_hook_ext_read(b_obj_arg idx, b_obj_arg name, obj_arg s) {
++    return g_slean_hooks.ext_read ? g_slean_hooks.ext_read(idx, name, s) : s;
++}
++extern "C" LEAN_EXPORT obj_res slean_hook_ext_write(b_obj_arg idx, b_obj_arg name, obj_arg exts) {
++    return g_slean_hooks.ext_write ? g_slean_hooks.ext_write(idx, name, exts) : exts;
++}
++extern "C" LEAN_EXPORT obj_res slean_hook_command_begin(b_obj_arg pos, obj_arg stx) {
++    return g_slean_hooks.command_begin ? g_slean_hooks.command_begin(pos, stx) : stx;
++}
++extern "C" LEAN_EXPORT obj_res slean_hook_command_end(b_obj_arg pos, obj_arg s) {
++    return g_slean_hooks.command_end ? g_slean_hooks.command_end(pos, s) : s;
++}
+ 
+ }
+diff --git a/stage0/src/runtime/object.cpp b/stage0/src/runtime/object.cpp
+index abeb7e0..137d19e 100644
+--- a/stage0/src/runtime/object.cpp
++++ b/stage0/src/runtime/object.cpp
+@@ -3004,5 +3004,16 @@ extern "C" LEAN_EXPORT double lean_float_once_cold(double* loc, lean_once_cell_t
+     return *loc;
+ }
+ 
++// slean's lean-patches: boxed versions of the read hooks declared in src/Lean (Environment.lean,
++// Language/Lean.lean), for the stage0 interpreter, which runs stage1 code while building stage1,
++// before stage1's native code exists. The identity, like the hooks when nothing is registered.
++extern "C" LEAN_EXPORT obj_res l_Lean_Environment_sleanHookConstAsync___boxed(obj_arg n, obj_arg r) { lean_dec(n); return r; }
++extern "C" LEAN_EXPORT obj_res l_Lean_Environment_sleanHookConstVal___boxed(obj_arg n, obj_arg r) { lean_dec(n); return r; }
++extern "C" LEAN_EXPORT obj_res l_Lean_Environment_sleanHookConstInfo___boxed(obj_arg n, obj_arg r) { lean_dec(n); return r; }
++extern "C" LEAN_EXPORT obj_res l_Lean_Environment_sleanHookConstExists___boxed(obj_arg n, obj_arg r) { lean_dec(n); return r; }
++extern "C" LEAN_EXPORT obj_res l_Lean_EnvExtension_sleanHookExtRead___boxed(obj_arg idx, obj_arg name, obj_arg s) { lean_dec(idx); lean_dec(name); return s; }
++extern "C" LEAN_EXPORT obj_res l_Lean_EnvExtension_sleanHookExtWrite___boxed(obj_arg idx, obj_arg name, obj_arg exts) { lean_dec(idx); lean_dec(name); return exts; }
++extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanHookCommandBegin___boxed(obj_arg pos, obj_arg stx) { lean_dec(pos); return stx; }
++extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanHookCommandEnd___boxed(obj_arg pos, obj_arg s) { lean_dec(pos); return s; }
+ 
+ }
