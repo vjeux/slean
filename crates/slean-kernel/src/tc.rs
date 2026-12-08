@@ -168,6 +168,10 @@ pub struct Checker<'a> {
     pub overlay: FxHashMap<NameId, Rc<ConstantInfo>>,
     /// Free variables, indexed by their id.
     pub lctx: Vec<LocalDecl>,
+    /// For each free variable: its expression and whether a binder scope has it open.
+    fvar_exprs: Vec<(ExprId, bool)>,
+    /// Canonical free variables by (binder node, instantiated domain).
+    fvar_cache: FxHashMap<(u32, u32), u32>,
     /// Universe parameters allowed in the declaration being checked (`None`: any).
     pub lparams: Option<Vec<NameId>>,
     /// Safety of the declaration being checked.
@@ -254,6 +258,8 @@ impl<'a> Checker<'a> {
             limit: u32::MAX,
             overlay: FxHashMap::default(),
             lctx: Vec::new(),
+            fvar_exprs: Vec::new(),
+            fvar_cache: FxHashMap::default(),
             lparams: None,
             safety: DefinitionSafety::Safe,
             eager_reduce: false,
@@ -276,6 +282,8 @@ impl<'a> Checker<'a> {
     pub fn reset_session(&mut self) {
         self.clear_caches();
         self.lctx.clear();
+        self.fvar_exprs.clear();
+        self.fvar_cache.clear();
         self.overlay.clear();
         self.st.clear();
         self.names = Names::new(&mut self.st);
@@ -491,7 +499,9 @@ impl<'a> Checker<'a> {
             value: None,
             bi,
         });
-        self.st.mk_fvar(FVarId(id))
+        let fv = self.st.mk_fvar(FVarId(id));
+        self.fvar_exprs.push((fv, false));
+        fv
     }
 
     /// A fresh `let` variable.
@@ -503,7 +513,60 @@ impl<'a> Checker<'a> {
             value: Some(value),
             bi: BinderInfo::Default,
         });
-        self.st.mk_fvar(FVarId(id))
+        let fv = self.st.mk_fvar(FVarId(id));
+        self.fvar_exprs.push((fv, false));
+        fv
+    }
+
+    /// The free variable that opens the binder node `binder` (a `fun`, `Pi` or `let`)
+    /// whose instantiated domain is `dom` (and value `value` for a `let`).
+    ///
+    /// The variable is canonical: opening the same binder with the same domain again
+    /// gives the same variable, so the instantiated bodies are the same terms and every
+    /// cache keyed by them hits. Its type is part of the key, so cached facts stay true.
+    /// A variable already open in an enclosing scope is never handed out twice (that
+    /// would capture); a fresh one is used instead. Close it with `close_fvars`.
+    fn open_binder(
+        &mut self,
+        binder: ExprId,
+        name: NameId,
+        dom: ExprId,
+        bi: BinderInfo,
+        value: Option<ExprId>,
+    ) -> ExprId {
+        let key = (binder.raw(), dom.raw());
+        if let Some(&i) = self.fvar_cache.get(&key) {
+            let i = i as usize;
+            if !self.fvar_exprs[i].1 && self.lctx[i].value == value {
+                self.fvar_exprs[i].1 = true;
+                return self.fvar_exprs[i].0;
+            }
+            let fv = match value {
+                Some(v) => self.mk_let_decl(name, dom, v),
+                None => self.mk_local_decl(name, dom, bi),
+            };
+            self.fvar_exprs.last_mut().expect("pushed").1 = true;
+            return fv;
+        }
+        let fv = match value {
+            Some(v) => self.mk_let_decl(name, dom, v),
+            None => self.mk_local_decl(name, dom, bi),
+        };
+        let i = self.fvar_exprs.len() - 1;
+        self.fvar_exprs[i].1 = true;
+        self.fvar_cache.insert(key, i as u32);
+        fv
+    }
+
+    /// Ends the scopes of free variables opened by `open_binder`.
+    fn close_fvars(&mut self, fvars: &[ExprId]) {
+        for &fv in fvars {
+            if let ExprView::FVar(FVarId(i)) = self.view(fv)
+                && let Some(slot) = self.fvar_exprs.get_mut(i as usize)
+            {
+                slot.1 = false;
+            }
+        }
     }
 
     /// The local declaration of a free variable expression.
@@ -746,37 +809,54 @@ impl<'a> Checker<'a> {
 
     fn infer_lambda(&mut self, e: ExprId, infer_only: bool) -> R<ExprId> {
         let mut fvars = Vec::new();
+        let r = self.infer_lambda_in(e, infer_only, &mut fvars);
+        self.close_fvars(&fvars);
+        r
+    }
+
+    fn infer_lambda_in(
+        &mut self,
+        e: ExprId,
+        infer_only: bool,
+        fvars: &mut Vec<ExprId>,
+    ) -> R<ExprId> {
         let mut cur = e;
         while let ExprView::Lam(n, d, b, bi) = self.view(cur) {
-            let d = instantiate_rev(&mut self.st, d, &fvars);
+            let d = instantiate_rev(&mut self.st, d, fvars);
             if !infer_only {
                 let t = self.infer_core(d, infer_only)?;
                 self.ensure_sort(t)?;
             }
-            let fv = self.mk_local_decl(n, d, bi);
+            let fv = self.open_binder(cur, n, d, bi, None);
             fvars.push(fv);
             cur = b;
         }
-        let body = instantiate_rev(&mut self.st, cur, &fvars);
+        let body = instantiate_rev(&mut self.st, cur, fvars);
         let r = self.infer_core(body, infer_only)?;
         let r = cheap_beta_reduce(&mut self.st, r);
-        Ok(self.mk_pi(&fvars, r))
+        Ok(self.mk_pi(fvars, r))
     }
 
     fn infer_pi(&mut self, e: ExprId, infer_only: bool) -> R<ExprId> {
         let mut fvars = Vec::new();
+        let r = self.infer_pi_in(e, infer_only, &mut fvars);
+        self.close_fvars(&fvars);
+        r
+    }
+
+    fn infer_pi_in(&mut self, e: ExprId, infer_only: bool, fvars: &mut Vec<ExprId>) -> R<ExprId> {
         let mut us = Vec::new();
         let mut cur = e;
         while let ExprView::Pi(n, d, b, bi) = self.view(cur) {
-            let d = instantiate_rev(&mut self.st, d, &fvars);
+            let d = instantiate_rev(&mut self.st, d, fvars);
             let t = self.infer_core(d, infer_only)?;
             let t1 = self.ensure_sort(t)?;
             us.push(self.sort_level(t1));
-            let fv = self.mk_local_decl(n, d, bi);
+            let fv = self.open_binder(cur, n, d, bi, None);
             fvars.push(fv);
             cur = b;
         }
-        let body = instantiate_rev(&mut self.st, cur, &fvars);
+        let body = instantiate_rev(&mut self.st, cur, fvars);
         let t = self.infer_core(body, infer_only)?;
         let s = self.ensure_sort(t)?;
         let mut r = self.sort_level(s);
@@ -839,10 +919,16 @@ impl<'a> Checker<'a> {
 
     fn infer_let(&mut self, e: ExprId, infer_only: bool) -> R<ExprId> {
         let mut fvars = Vec::new();
+        let r = self.infer_let_in(e, infer_only, &mut fvars);
+        self.close_fvars(&fvars);
+        r
+    }
+
+    fn infer_let_in(&mut self, e: ExprId, infer_only: bool, fvars: &mut Vec<ExprId>) -> R<ExprId> {
         let mut cur = e;
         while let ExprView::Let(n, t, v, b, _) = self.view(cur) {
-            let ty = instantiate_rev(&mut self.st, t, &fvars);
-            let val = instantiate_rev(&mut self.st, v, &fvars);
+            let ty = instantiate_rev(&mut self.st, t, fvars);
+            let val = instantiate_rev(&mut self.st, v, fvars);
             if !infer_only {
                 let tt = self.infer_core(ty, infer_only)?;
                 self.ensure_sort(tt)?;
@@ -854,14 +940,14 @@ impl<'a> Checker<'a> {
                     ));
                 }
             }
-            let fv = self.mk_let_decl(n, ty, val);
+            let fv = self.open_binder(cur, n, ty, BinderInfo::Default, Some(val));
             fvars.push(fv);
             cur = b;
         }
-        let body = instantiate_rev(&mut self.st, cur, &fvars);
+        let body = instantiate_rev(&mut self.st, cur, fvars);
         let r = self.infer_core(body, infer_only)?;
         let r = cheap_beta_reduce(&mut self.st, r);
-        Ok(self.mk_binding(&fvars, r, false, true))
+        Ok(self.mk_binding(fvars, r, false, true))
     }
 
     fn infer_proj(&mut self, e: ExprId, infer_only: bool) -> R<ExprId> {
@@ -1560,6 +1646,14 @@ impl<'a> Checker<'a> {
     // Definitional equality
     // -----------------------------------------------------------------------------
 
+    /// Lean's `==` on expressions: structural equality up to binder names and binder
+    /// infos. Ids differ for alpha-equivalent terms whose binder names differ; their
+    /// hashes do not, so unequal terms are told apart in O(1).
+    fn alpha_eqv(&self, t: ExprId, s: ExprId) -> bool {
+        let (nt, ns) = (self.st.expr(t), self.st.expr(s));
+        nt.hash() == ns.hash() && nt.kind() == ns.kind() && expr_eqv(&self.st, t, s)
+    }
+
     fn levels_def_eq(&mut self, a: LevelsId, b: LevelsId) -> bool {
         if a == b {
             return true;
@@ -1570,7 +1664,7 @@ impl<'a> Checker<'a> {
     }
 
     fn quick_is_def_eq(&mut self, t: ExprId, s: ExprId) -> R<Option<bool>> {
-        if t == s || self.success.contains(&pair_key(t, s)) {
+        if t == s || self.success.contains(&pair_key(t, s)) || self.alpha_eqv(t, s) {
             return Ok(Some(true));
         }
         let (kt, ks) = (self.kind(t), self.kind(s));
@@ -1602,17 +1696,28 @@ impl<'a> Checker<'a> {
         Ok(None)
     }
 
-    fn is_def_eq_binding(&mut self, mut t: ExprId, mut s: ExprId) -> R<bool> {
-        let k = self.kind(t);
+    fn is_def_eq_binding(&mut self, t: ExprId, s: ExprId) -> R<bool> {
         let mut subst: Vec<ExprId> = Vec::new();
+        let r = self.is_def_eq_binding_in(t, s, &mut subst);
+        self.close_fvars(&subst);
+        r
+    }
+
+    fn is_def_eq_binding_in(
+        &mut self,
+        mut t: ExprId,
+        mut s: ExprId,
+        subst: &mut Vec<ExprId>,
+    ) -> R<bool> {
+        let k = self.kind(t);
         loop {
             let (nt, ns) = (*self.st.expr(t), *self.st.expr(s));
             let (dt, ds) = (nt.binder_type(), ns.binder_type());
             let (bt, bs) = (nt.binder_body(), ns.binder_body());
             let mut var_s_type = None;
-            if dt != ds {
-                let vs = instantiate_rev(&mut self.st, ds, &subst);
-                let vt = instantiate_rev(&mut self.st, dt, &subst);
+            if dt != ds && !self.alpha_eqv(dt, ds) {
+                let vs = instantiate_rev(&mut self.st, ds, subst);
+                let vt = instantiate_rev(&mut self.st, dt, subst);
                 if !self.is_def_eq(vt, vs)? {
                     return Ok(false);
                 }
@@ -1621,9 +1726,9 @@ impl<'a> Checker<'a> {
             if self.st.expr(bt).loose_bvar_range() > 0 || self.st.expr(bs).loose_bvar_range() > 0 {
                 let vs = match var_s_type {
                     Some(v) => v,
-                    None => instantiate_rev(&mut self.st, ds, &subst),
+                    None => instantiate_rev(&mut self.st, ds, subst),
                 };
-                let fv = self.mk_local_decl(ns.binder_name(), vs, ns.binder_info());
+                let fv = self.open_binder(s, ns.binder_name(), vs, ns.binder_info(), None);
                 subst.push(fv);
             } else {
                 subst.push(self.e.dont_care);
@@ -1634,8 +1739,8 @@ impl<'a> Checker<'a> {
                 break;
             }
         }
-        let t2 = instantiate_rev(&mut self.st, t, &subst);
-        let s2 = instantiate_rev(&mut self.st, s, &subst);
+        let t2 = instantiate_rev(&mut self.st, t, subst);
+        let s2 = instantiate_rev(&mut self.st, s, subst);
         self.is_def_eq(t2, s2)
     }
 

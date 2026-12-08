@@ -682,13 +682,10 @@ impl ExprNode {
                 n.c = b.0;
                 n.flags = nt.flags | nb.flags;
                 n.lbr = nt.lbr.max(nb.lbr.saturating_sub(1));
-                n.hash = hash::hash4(
-                    if lam { SEED_LAM } else { SEED_PI },
-                    env.name_hash(x),
-                    nt.hash,
-                    nb.hash,
-                    bi as u64,
-                );
+                // Like Lean's `Expr.hash`, the hash ignores binder names and binder
+                // infos, so alpha-equivalent terms hash alike (identity still compares
+                // them).
+                n.hash = hash::hash2(if lam { SEED_LAM } else { SEED_PI }, nt.hash, nb.hash);
             }
             ExprView::Let(x, t, val, b, nondep) => {
                 let (nt, nv, nb) = (env.e(t), env.e(val), env.e(b));
@@ -700,14 +697,7 @@ impl ExprNode {
                 n.d = b.0;
                 n.flags = nt.flags | nv.flags | nb.flags;
                 n.lbr = nt.lbr.max(nv.lbr).max(nb.lbr.saturating_sub(1));
-                n.hash = hash::hash5(
-                    SEED_LET,
-                    env.name_hash(x),
-                    nt.hash,
-                    nv.hash,
-                    nb.hash,
-                    u64::from(nondep),
-                );
+                n.hash = hash::hash4(SEED_LET, nt.hash, nv.hash, nb.hash, u64::from(nondep));
             }
             ExprView::NatSmall(v) => {
                 n.kind = ExprKind::NatLit;

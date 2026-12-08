@@ -210,3 +210,20 @@ fn frozen_iteration_skips_unused_slots() {
     frozen.for_each_name(|_, _| names += 1);
     assert_eq!(names, 1);
 }
+
+#[test]
+fn alpha_equivalent_terms_hash_alike() {
+    let store = Store::new();
+    let mut b = store.builder();
+    let n = b.mk_name_from_dotted("Nat");
+    let c = b.mk_const(n, LevelsId::EMPTY);
+    let v = b.mk_bvar(0);
+    let x = b.mk_name_from_dotted("x");
+    let y = b.mk_name_from_dotted("y");
+    let e1 = b.mk_lam(x, c, v, BinderInfo::Default);
+    let e2 = b.mk_lam(y, c, v, BinderInfo::Implicit);
+    assert_ne!(e1, e2);
+    assert_eq!(b.expr(e1).hash(), b.expr(e2).hash());
+    let p = b.mk_pi(x, c, v, BinderInfo::Default);
+    assert_ne!(b.expr(e1).hash(), b.expr(p).hash());
+}
