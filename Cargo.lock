@@ -830,6 +830,7 @@ version = "0.0.0"
 dependencies = [
  "slean-ir",
  "slean-leanobj",
+ "slean-olean-abi",
  "slean-rt",
 ]
 

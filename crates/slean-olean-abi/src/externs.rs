@@ -303,3 +303,13 @@ pub unsafe extern "C" fn lean_compacted_region_free(
         lean_io_result_mk_ok(lean_box(0))
     }
 }
+
+/// The three externs, for a reference that keeps them in a link (Rust crates are linked only
+/// when something references them).
+pub fn entry_points() -> [*const (); 3] {
+    [
+        lean_compacted_region_read as *const (),
+        lean_compacted_region_save as *const (),
+        lean_compacted_region_free as *const (),
+    ]
+}
