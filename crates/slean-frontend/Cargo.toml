@@ -16,6 +16,7 @@ slean-elab = { path = "../slean-elab" }
 slean-kernel-lean = { path = "../slean-kernel-lean" }
 slean-grind = { path = "../slean-grind" }
 slean-olean-abi = { path = "../slean-olean-abi" }
+slean-parser = { path = "../slean-parser" }
 slean-rt = { path = "../slean-rt" }
 
 [dev-dependencies]

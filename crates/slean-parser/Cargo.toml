@@ -1,9 +1,16 @@
 [package]
 name = "slean-parser"
-description = "Lean's parser (Lean.Parser, Lean.ParserCompiler) in Rust over lean-abi (PORT-DESIGN.md; runtime track)"
+description = "Rust port of Lean's parser: combinators and built-in grammars, formatter/parenthesizer, ParserCompiler (runtime track)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
 [dependencies]
+lean-abi = { path = "../lean-abi" }
+slean-leanobj = { path = "../slean-leanobj" }
+slean-rt = { path = "../slean-rt" }
+
+[dev-dependencies]
+# Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).
+slean-rt = { path = "../slean-rt", features = ["abi"] }

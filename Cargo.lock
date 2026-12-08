@@ -922,6 +922,7 @@ dependencies = [
  "slean-leanobj",
  "slean-meta",
  "slean-olean-abi",
+ "slean-parser",
  "slean-rt",
 ]
 
@@ -1069,6 +1070,11 @@ version = "0.0.0"
 [[package]]
 name = "slean-parser"
 version = "0.0.0"
+dependencies = [
+ "lean-abi",
+ "slean-leanobj",
+ "slean-rt",
+]
 
 [[package]]
 name = "slean-pp"
