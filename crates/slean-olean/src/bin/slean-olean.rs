@@ -5,6 +5,8 @@
 //! - `module <olean>`          imports, constant count, extension entries
 //! - `decls <olean> [--types]` decode every constant (optionally print types)
 //! - `bench <dir>...`          decode every module under the directories, in parallel
+//! - `recompact <path>...`     re-compact module chains (files or directories) and compare
+//!                             the bytes with the originals
 
 use rayon::prelude::*;
 use slean_olean::decode::{ConstantInfo, Decoder};
@@ -12,8 +14,10 @@ use slean_olean::image::{
     TAG_ARRAY, TAG_CLOSURE, TAG_MAX_CTOR, TAG_MPZ, TAG_PROMISE, TAG_REF, TAG_SCALAR_ARRAY,
     TAG_STRING, TAG_TASK, TAG_THUNK, check_child,
 };
-use slean_olean::store::Store;
+use slean_olean::print::expr_string;
+use slean_olean::term::TermsSink;
 use slean_olean::{Image, ModuleData, Part, Ptr, Result};
+use slean_term::{Store, Terms};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -27,8 +31,9 @@ fn main() -> ExitCode {
         Some("module") => cmd_module(&args[1..]),
         Some("decls") => cmd_decls(&args[1..]),
         Some("bench") => cmd_bench(&args[1..]),
+        Some("recompact") => cmd_recompact(&args[1..]),
         _ => {
-            eprintln!("usage: slean-olean header|objects|module|decls|bench ...");
+            eprintln!("usage: slean-olean header|objects|module|decls|bench|recompact ...");
             return ExitCode::from(2);
         }
     };
@@ -164,32 +169,28 @@ fn cmd_decls(args: &[String]) -> Result<()> {
     let img = Image::open_module(Path::new(&args[0]))?;
     let types = args.iter().any(|a| a == "--types");
     let md = ModuleData::read(&img, img.root())?;
-    let mut store = Store::new();
-    let mut dec = Decoder::new(&img, &mut store);
+    let store = Store::new();
+    let mut b = store.builder();
+    let mut sink = TermsSink(&mut b);
+    let mut dec = Decoder::new(&img, &mut sink);
     let mut out = Vec::new();
     for &c in &md.constants {
         out.push(dec.constant(c)?);
     }
     drop(dec);
     for c in &out {
-        let name = store.name_string(*c.name());
+        let name = b.name_to_string(*c.name());
         if types {
             println!(
                 "{} {name} : {}",
                 c.kind_str(),
-                store.expr_string(c.cv().ty, 200)
+                expr_string(&b, c.cv().ty, 200)
             );
         } else {
             println!("{} {name}", c.kind_str());
         }
     }
-    eprintln!(
-        "{} constants, {} names, {} levels, {} exprs",
-        out.len(),
-        store.names.len(),
-        store.levels.len(),
-        store.exprs.len()
-    );
+    eprintln!("{} constants", out.len());
     Ok(())
 }
 
@@ -214,41 +215,49 @@ fn cmd_bench(args: &[String]) -> Result<()> {
     files.sort();
     let t0 = Instant::now();
     let consts = AtomicUsize::new(0);
-    let exprs = AtomicUsize::new(0);
     let bytes = AtomicUsize::new(0);
+    // One shared store: every module interns into it concurrently, one builder per thread.
+    let store = Store::new();
     let errors: Vec<String> = files
         .par_iter()
-        .filter_map(|f| {
-            let r = (|| -> Result<()> {
-                let img = Image::open_module(f)?;
-                bytes.fetch_add(img.byte_len(), Ordering::Relaxed);
-                let md = ModuleData::read(&img, img.root())?;
-                let mut store = Store::new();
-                let mut dec = Decoder::new(&img, &mut store);
-                let mut n = 0;
-                for &c in &md.constants {
-                    let ci: ConstantInfo<_, _> = dec.constant(c)?;
-                    std::hint::black_box(&ci);
-                    n += 1;
-                }
-                drop(dec);
-                consts.fetch_add(n, Ordering::Relaxed);
-                exprs.fetch_add(store.exprs.len(), Ordering::Relaxed);
-                Ok(())
-            })();
-            r.err().map(|e| format!("{}: {e}", f.display()))
-        })
+        .map_init(
+            || store.builder(),
+            |b, f| {
+                let r = (|| -> Result<()> {
+                    let img = Image::open_module(f)?;
+                    bytes.fetch_add(img.byte_len(), Ordering::Relaxed);
+                    let md = ModuleData::read(&img, img.root())?;
+                    let mut sink = TermsSink(b);
+                    let mut dec = Decoder::new(&img, &mut sink);
+                    let mut n = 0;
+                    for &c in &md.constants {
+                        let ci: ConstantInfo<_, _> = dec.constant(c)?;
+                        std::hint::black_box(&ci);
+                        n += 1;
+                    }
+                    consts.fetch_add(n, Ordering::Relaxed);
+                    Ok(())
+                })();
+                r.err().map(|e| format!("{}: {e}", f.display()))
+            },
+        )
+        .flatten()
         .collect();
     let dt = t0.elapsed();
     for e in errors.iter().take(20) {
         eprintln!("{e}");
     }
     println!(
-        "{} modules ({} MB), {} constants, {} distinct exprs (summed per module), {} errors in {:.2?}",
+        "{} modules ({} MB), {} constants, {} distinct exprs in one shared store, {} errors in {:.2?}",
         files.len(),
         bytes.load(Ordering::Relaxed) / 1_000_000,
         consts.load(Ordering::Relaxed),
-        exprs.load(Ordering::Relaxed),
+        {
+            let frozen = store.freeze();
+            let mut n = 0usize;
+            frozen.for_each_expr(|_, _| n += 1);
+            n
+        },
         errors.len(),
         dt
     );
@@ -257,6 +266,86 @@ fn cmd_bench(args: &[String]) -> Result<()> {
     } else {
         Err(slean_olean::Error::Corrupt(format!(
             "{} modules failed",
+            errors.len()
+        )))
+    }
+}
+
+/// Re-compact every module chain under the given files or directories with slean's writer and
+/// check that each part comes out byte for byte identical.
+fn cmd_recompact(args: &[String]) -> Result<()> {
+    let mut files = Vec::new();
+    for a in args {
+        let p = Path::new(a);
+        if p.is_dir() {
+            find_oleans(p, &mut files).map_err(|e| slean_olean::Error::Io(a.into(), e))?;
+        } else {
+            files.push(p.to_path_buf());
+        }
+    }
+    files.sort();
+    let t0 = Instant::now();
+    let bytes = AtomicUsize::new(0);
+    let errors: Vec<String> = files
+        .par_iter()
+        .flat_map(|f| {
+            let mut errs = Vec::new();
+            let mut chains = vec![f.clone()];
+            let ir = f.with_extension("ir");
+            if ir.is_file() {
+                chains.push(ir);
+            }
+            for c in chains {
+                let r = (|| -> Result<Vec<String>> {
+                    let img = if c.extension().is_some_and(|x| x == "ir") {
+                        Image::open_chain(&[c.with_extension("ir.sig"), c.clone()])?
+                    } else {
+                        Image::open_module(&c)?
+                    };
+                    let out = slean_olean::writer::recompact(&img)?;
+                    let mut bad = Vec::new();
+                    for (part, new) in img.parts().iter().zip(&out) {
+                        bytes.fetch_add(new.len(), Ordering::Relaxed);
+                        if part.bytes() != new.as_slice() {
+                            let at = part
+                                .bytes()
+                                .iter()
+                                .zip(new)
+                                .position(|(a, b)| a != b)
+                                .unwrap_or(part.len().min(new.len()));
+                            bad.push(format!(
+                                "{}: differs at byte {at} (sizes {} vs {})",
+                                part.path().display(),
+                                part.len(),
+                                new.len()
+                            ));
+                        }
+                    }
+                    Ok(bad)
+                })();
+                match r {
+                    Ok(bad) => errs.extend(bad),
+                    Err(e) => errs.push(format!("{}: {e}", c.display())),
+                }
+            }
+            errs
+        })
+        .collect();
+    for e in errors.iter().take(20) {
+        eprintln!("{e}");
+    }
+    println!(
+        "{} modules, {} MB rewritten, {} parts differ, {:.2?}",
+        files.len(),
+        bytes.load(Ordering::Relaxed) / 1_000_000,
+        errors.len(),
+        t0.elapsed()
+    );
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(slean_olean::Error::Corrupt(format!(
+            "{} parts differ",
             errors.len()
         )))
     }

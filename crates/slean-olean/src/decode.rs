@@ -72,13 +72,13 @@ pub enum Syntax<N> {
 pub enum SourceInfo {
     Original {
         leading: Substring,
-        pos: Nat,
+        pos: u64,
         trailing: Substring,
-        end_pos: Nat,
+        end_pos: u64,
     },
     Synthetic {
-        pos: Nat,
-        end_pos: Nat,
+        pos: u64,
+        end_pos: u64,
         canonical: bool,
     },
     None,
@@ -88,8 +88,8 @@ pub enum SourceInfo {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Substring {
     pub str: String,
-    pub start: Nat,
-    pub stop: Nat,
+    pub start: u64,
+    pub stop: u64,
 }
 
 /// `Lean.Syntax.Preresolved`.
@@ -120,7 +120,7 @@ pub trait TermSink {
     fn level_mvar(&mut self, n: Self::Name) -> Self::Level;
     fn levels(&mut self, ls: &[Self::Level]) -> Self::Levels;
 
-    fn expr_bvar(&mut self, idx: &Nat) -> Self::Expr;
+    fn expr_bvar(&mut self, idx: u32) -> Self::Expr;
     fn expr_fvar(&mut self, id: Self::Name) -> Self::Expr;
     fn expr_mvar(&mut self, id: Self::Name) -> Self::Expr;
     fn expr_sort(&mut self, l: Self::Level) -> Self::Expr;
@@ -151,7 +151,7 @@ pub trait TermSink {
     fn expr_lit_nat(&mut self, n: &Nat) -> Self::Expr;
     fn expr_lit_str(&mut self, s: &str) -> Self::Expr;
     fn expr_mdata(&mut self, m: Self::MData, e: Self::Expr) -> Self::Expr;
-    fn expr_proj(&mut self, struct_name: Self::Name, idx: &Nat, e: Self::Expr) -> Self::Expr;
+    fn expr_proj(&mut self, struct_name: Self::Name, idx: u32, e: Self::Expr) -> Self::Expr;
 
     fn mdata(&mut self, kvs: Vec<(Self::Name, DataValue<Self::Name>)>) -> Self::MData;
 }
@@ -607,8 +607,10 @@ impl<'a, S: TermSink> Decoder<'a, S> {
         };
         Ok(match t {
             tag::EXPR_BVAR => {
-                let n = self.img.nat(o.field(0)?)?;
-                self.sink.expr_bvar(&n)
+                let n = self.img.small_nat(o.field(0)?)?;
+                let i = u32::try_from(n)
+                    .map_err(|_| corrupt(format!("bvar index {n} at {q:?} exceeds 32 bits")))?;
+                self.sink.expr_bvar(i)
             }
             tag::EXPR_FVAR => {
                 let n = self.name(o.field(0)?)?;
@@ -678,9 +680,11 @@ impl<'a, S: TermSink> Decoder<'a, S> {
             }
             tag::EXPR_PROJ => {
                 let n = self.name(o.field(0)?)?;
-                let i = self.img.nat(o.field(1)?)?;
+                let i = self.img.small_nat(o.field(1)?)?;
+                let i = u32::try_from(i)
+                    .map_err(|_| corrupt(format!("proj index {i} at {q:?} exceeds 32 bits")))?;
                 let e = child(self, 2)?;
-                self.sink.expr_proj(n, &i, e)
+                self.sink.expr_proj(n, i, e)
             }
             _ => unreachable!(),
         })
@@ -797,13 +801,13 @@ impl<'a, S: TermSink> Decoder<'a, S> {
         Ok(match (o.tag(), o.num_objs()) {
             (0, 4) => SourceInfo::Original {
                 leading: self.substring(o.field(0)?)?,
-                pos: self.img.nat(o.field(1)?)?,
+                pos: self.img.small_nat(o.field(1)?)?,
                 trailing: self.substring(o.field(2)?)?,
-                end_pos: self.img.nat(o.field(3)?)?,
+                end_pos: self.img.small_nat(o.field(3)?)?,
             },
             (1, 2) => SourceInfo::Synthetic {
-                pos: self.img.nat(o.field(0)?)?,
-                end_pos: self.img.nat(o.field(1)?)?,
+                pos: self.img.small_nat(o.field(0)?)?,
+                end_pos: self.img.small_nat(o.field(1)?)?,
                 canonical: o.scalar_bool(0)?,
             },
             (t, n) => {
@@ -821,8 +825,8 @@ impl<'a, S: TermSink> Decoder<'a, S> {
         }
         Ok(Substring {
             str: self.img.str(o.field(0)?)?.to_owned(),
-            start: self.img.nat(o.field(1)?)?,
-            stop: self.img.nat(o.field(2)?)?,
+            start: self.img.small_nat(o.field(1)?)?,
+            stop: self.img.small_nat(o.field(2)?)?,
         })
     }
 

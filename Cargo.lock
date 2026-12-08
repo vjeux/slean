@@ -414,9 +414,12 @@ dependencies = [
 name = "slean-olean"
 version = "0.0.0"
 dependencies = [
+ "hashbrown",
  "memmap2",
  "rayon",
  "rustc-hash",
+ "serde_json",
+ "slean-term",
 ]
 
 [[package]]

@@ -8,18 +8,22 @@
 //! - [`module`]: `ModuleData`, the root of every module file.
 //! - [`decode`]: typed decoding of names, levels, expressions and declarations into any
 //!   [`decode::TermSink`].
-//! - [`store`]: a simple hash-consed term store (until `slean-term` provides the shared one).
+//! - [`term`]: decoding into `slean-term` (the shared interned store); [`print`] renders terms.
+//! - [`writer`]: Lean's object compactor, writing byte-identical files.
 //!
 //! Olean bytes are untrusted: malformed input yields [`Error`]s, never panics.
 
 #![deny(unsafe_code)]
 
+pub mod closure;
 pub mod decode;
 pub mod error;
 pub mod header;
 pub mod image;
 pub mod module;
-pub mod store;
+pub mod print;
+pub mod term;
+pub mod writer;
 
 pub use error::{Error, Result};
 pub use header::Header;
