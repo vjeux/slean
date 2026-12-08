@@ -39,6 +39,44 @@ impl<S: Value> StateCell<S> {
     fn raw(&self) -> *mut lean_object {
         self.cell.as_raw()
     }
+
+    /// The state taken out until the guard drops; the guard's lifetime is the borrow of the
+    /// handle that owns this cell (see [`Layer::state`]).
+    fn guard(&self) -> StateGuard<'_, S> {
+        // SAFETY: the cell holds an `S` and gives its reference to us; the placeholder it holds
+        // until the guard puts the value back is unobservable, since every path into Lean takes a
+        // handle over this cell and the guard borrows this one mutably (an export's own handle
+        // exists only while Rust is inside a call into Lean).
+        let v = S::from_obj(unsafe { Obj::from_raw(lean_st_ref_take(self.raw())) });
+        StateGuard {
+            cell: self,
+            val: ManuallyDrop::new(v),
+            taken: false,
+            _h: PhantomData,
+        }
+    }
+
+    fn with<R>(&self, f: impl FnOnce(&S) -> R) -> R {
+        let raw = self.raw();
+        // SAFETY: `raw` is an `ST.Ref`; a multi-threaded or persistent one is read with a new
+        // reference instead.
+        if !unsafe { lean_is_st(raw) } {
+            return f(&self.get());
+        }
+        // SAFETY: a single-threaded `ST.Ref`'s value slot holds an `S`; it cannot change while the
+        // handle is borrowed (writers need `&mut` to a handle over this cell), and `Obj` is
+        // `repr(transparent)` over the pointer it holds.
+        let v: &S = unsafe {
+            let slot = &(*(raw as *mut lean_ref_object)).m_value;
+            S::cast_ref(&*(slot as *const *mut lean_object as *const Obj))
+        };
+        f(v)
+    }
+
+    fn get(&self) -> S {
+        // SAFETY: `lean_st_ref_get` returns a new reference to the cell's value, an `S`.
+        S::from_obj(unsafe { Obj::from_raw(lean_st_ref_get(self.raw())) })
+    }
 }
 
 /// The bottom of every monad stack: `EIO`, whose world token compiled code does not pass.
@@ -65,6 +103,13 @@ pub trait MonadHandle {
     fn reborrow<'b>(&'b mut self) -> Self::Reborrowed<'b>;
     #[doc(hidden)]
     fn push_args(&self, out: &mut AbiArgs);
+    /// The trailing arguments of a call into compiled Lean, for the tier-2 glue.
+    #[doc(hidden)]
+    fn abi_args(&self) -> AbiArgs {
+        let mut a = AbiArgs::new();
+        self.push_args(&mut a);
+        a
+    }
 }
 
 /// A handle's trailing arguments: borrowed raw pointers, for the tier-2 glue only.
@@ -212,51 +257,19 @@ impl<'a, C: Value, S: Value, I: MonadHandle> Layer<'a, C, S, I> {
     /// The state, taken out of its cell until the guard drops (also during unwinding). The guard
     /// borrows the handle mutably, so nothing calls into Lean meanwhile.
     pub fn state(&mut self) -> StateGuard<'_, S> {
-        // SAFETY: the cell holds an `S` and gives its reference to us; the placeholder it holds
-        // until the guard puts the value back is unobservable, since every path into Lean takes a
-        // handle over this cell and the guard borrows this one (an export's own handle exists
-        // only while Rust is inside a call into Lean).
-        let v = S::from_obj(unsafe { Obj::from_raw(lean_st_ref_take(self.st.raw())) });
-        StateGuard {
-            cell: self.st,
-            val: ManuallyDrop::new(v),
-            taken: false,
-            _h: PhantomData,
-        }
+        self.st.guard()
     }
 
     /// Reads the state borrowed (no new reference). `f` gets no handle, so it cannot call into
     /// Lean, which alone could replace the value meanwhile.
     pub fn with_state<R>(&self, f: impl FnOnce(&S) -> R) -> R {
-        let raw = self.st.raw();
-        // SAFETY: `raw` is an `ST.Ref`; a multi-threaded or persistent one is read with a new
-        // reference instead.
-        if !unsafe { lean_is_st(raw) } {
-            return f(&self.get_state());
-        }
-        // SAFETY: a single-threaded `ST.Ref`'s value slot holds an `S`; it cannot change while
-        // `self` is borrowed (writers need `&mut` to a handle over this cell), and `Obj` is
-        // `repr(transparent)` over the pointer it holds.
-        let v: &S = unsafe {
-            let slot = &(*(raw as *mut lean_ref_object)).m_value;
-            S::cast_ref(&*(slot as *const *mut lean_object as *const Obj))
-        };
-        f(v)
+        self.st.with(f)
     }
 
     /// The state with a new reference. Prefer [`Layer::with_state`]: the extra reference makes
     /// the next update copy the whole state.
     pub fn get_state(&self) -> S {
-        // SAFETY: `lean_st_ref_get` returns a new reference to the cell's value, an `S`.
-        S::from_obj(unsafe { Obj::from_raw(lean_st_ref_get(self.st.raw())) })
-    }
-
-    /// The trailing arguments of a call into compiled Lean, for the tier-2 glue.
-    #[doc(hidden)]
-    pub fn abi_args(&self) -> AbiArgs {
-        let mut a = AbiArgs::new();
-        self.push_args(&mut a);
-        a
+        self.st.get()
     }
 }
 
@@ -312,5 +325,129 @@ impl<S: Value> Drop for StateGuard<'_, S> {
             let v = ManuallyDrop::take(&mut self.val);
             lean_dec(lean_st_ref_put(self.cell.raw(), v.into_obj().into_raw()));
         }
+    }
+}
+
+/// A `ReaderT C Inner` layer without a state cell (`GrindM`'s `ReaderT MethodsRef`): one
+/// argument, the borrowed context, before the inner layer's.
+pub struct ReaderLayer<'a, C: Value, I> {
+    ctx: &'a C,
+    inner: I,
+}
+
+/// A `StateRefT S Inner` layer without a context (`GoalM := StateRefT Goal GrindM`): one
+/// argument, the borrowed state cell, before the inner layer's.
+pub struct StateLayer<'a, S: Value, I> {
+    st: &'a StateCell<S>,
+    inner: I,
+}
+
+impl<'a, C: Value, I: MonadHandle> MonadHandle for ReaderLayer<'a, C, I> {
+    const ARGS: usize = 1 + I::ARGS;
+    type Reborrowed<'b>
+        = ReaderLayer<'b, C, I::Reborrowed<'b>>
+    where
+        Self: 'b;
+    fn reborrow<'b>(&'b mut self) -> Self::Reborrowed<'b> {
+        ReaderLayer {
+            ctx: self.ctx,
+            inner: self.inner.reborrow(),
+        }
+    }
+    fn push_args(&self, out: &mut AbiArgs) {
+        out.push(self.ctx.as_obj().as_raw());
+        self.inner.push_args(out);
+    }
+}
+
+impl<'a, C: Value, I: FromArgs<'a>> FromArgs<'a> for ReaderLayer<'a, C, I> {
+    unsafe fn from_args(slots: &'a [*mut lean_object]) -> Self {
+        assert!(!slots.is_empty(), "monad handle: missing context argument");
+        // SAFETY: the caller's contract: `slots[0]` is a `C` alive for `'a`; `Obj` is
+        // `repr(transparent)` over the pointer.
+        unsafe {
+            ReaderLayer {
+                ctx: C::cast_ref(&*(&slots[0] as *const *mut lean_object as *const Obj)),
+                inner: I::from_args(&slots[1..]),
+            }
+        }
+    }
+}
+
+impl<'a, C: Value, I: MonadHandle> ReaderLayer<'a, C, I> {
+    /// The context, borrowed for the handle's lifetime.
+    pub fn ctx(&self) -> &'a C {
+        self.ctx
+    }
+    pub fn inner_mut(&mut self) -> &mut I {
+        &mut self.inner
+    }
+    pub fn inner(&self) -> &I {
+        &self.inner
+    }
+    /// Runs `f` with the context replaced by `ctx` (`withReader`).
+    pub fn with_ctx<'b, R>(
+        &'b mut self,
+        ctx: &'b C,
+        f: impl FnOnce(&mut ReaderLayer<'b, C, I::Reborrowed<'b>>) -> R,
+    ) -> R {
+        let mut m = ReaderLayer {
+            ctx,
+            inner: self.inner.reborrow(),
+        };
+        f(&mut m)
+    }
+}
+
+impl<'a, S: Value, I: MonadHandle> MonadHandle for StateLayer<'a, S, I> {
+    const ARGS: usize = 1 + I::ARGS;
+    type Reborrowed<'b>
+        = StateLayer<'b, S, I::Reborrowed<'b>>
+    where
+        Self: 'b;
+    fn reborrow<'b>(&'b mut self) -> Self::Reborrowed<'b> {
+        StateLayer {
+            st: self.st,
+            inner: self.inner.reborrow(),
+        }
+    }
+    fn push_args(&self, out: &mut AbiArgs) {
+        out.push(self.st.raw());
+        self.inner.push_args(out);
+    }
+}
+
+impl<'a, S: Value, I: FromArgs<'a>> FromArgs<'a> for StateLayer<'a, S, I> {
+    unsafe fn from_args(slots: &'a [*mut lean_object]) -> Self {
+        assert!(!slots.is_empty(), "monad handle: missing state argument");
+        // SAFETY: the caller's contract: `slots[0]` is an `ST.Ref` of an `S` alive for `'a`;
+        // `StateCell` is `repr(transparent)` over the pointer.
+        unsafe {
+            StateLayer {
+                st: &*(&slots[0] as *const *mut lean_object as *const StateCell<S>),
+                inner: I::from_args(&slots[1..]),
+            }
+        }
+    }
+}
+
+impl<'a, S: Value, I: MonadHandle> StateLayer<'a, S, I> {
+    pub fn inner_mut(&mut self) -> &mut I {
+        &mut self.inner
+    }
+    pub fn inner(&self) -> &I {
+        &self.inner
+    }
+    /// The state, taken out of its cell until the guard drops (as [`Layer::state`]).
+    pub fn state(&mut self) -> StateGuard<'_, S> {
+        self.st.guard()
+    }
+    /// Reads the state borrowed (as [`Layer::with_state`]).
+    pub fn with_state<R>(&self, f: impl FnOnce(&S) -> R) -> R {
+        self.st.with(f)
+    }
+    /// The state with a new reference (as [`Layer::get_state`]).
+    pub fn get_state(&self) -> S {
+        self.st.get()
     }
 }

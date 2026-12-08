@@ -30,7 +30,7 @@ Ported code runs in Lean's monads (`CoreM`, `MetaM`, `TermElabM`, `TacticM`) thr
 
 | Req | Verification | Level |
 |---|---|---|
-| FR1 | `with_ctx_shares_the_state_cell`; `ci check` (the borrow checker) | unit, CI |
+| FR1 | `with_ctx_shares_the_state_cell`; `reader_and_state_layers_compose`; `ci check` (the borrow checker) | unit, CI |
 | FR2 | `state_guard_updates_in_place`; `state_guard_puts_back_on_unwind`; `ci check` (the borrow checker rejects a call while a guard is alive) | unit, CI |
 | FR3 | `borrowed_read_keeps_state_exclusive` | unit |
 | FR4 | `oracle lean-tests`; `oracle tc-unifier-traces` | integration |

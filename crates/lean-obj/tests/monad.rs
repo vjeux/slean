@@ -169,3 +169,25 @@ fn est_out_reuses_the_decoded_cell() {
     assert_eq!(decode_est_out(shared).unwrap().unbox(), Some(3));
     assert_eq!(keep.ctor().unwrap().field(0).unbox(), Some(3));
 }
+
+/// spec 021 FR1: reader-only and state-only layers (grind's `ReaderT MethodsRef` and
+/// `StateRefT Goal`) take one argument each, in compiled order, over the inner layer.
+#[test]
+fn reader_and_state_layers_compose() {
+    use lean_obj::monad::{MonadHandle, ReaderLayer, StateLayer};
+    type Goal<'a> = StateLayer<'a, Obj, ReaderLayer<'a, Obj, TestM<'a>>>;
+    assert_eq!(<Goal<'static> as MonadHandle>::ARGS, 4);
+    let [ctx, inner_cell] = cell(1);
+    let [methods, goal_cell] = cell(2);
+    let slots = [goal_cell, methods, ctx, inner_cell];
+    // SAFETY: a goal cell, a methods context, a context and a cell, alive until released.
+    let mut g: Goal<'_> = unsafe { FromArgs::from_args(&slots) };
+    assert_eq!(g.with_state(field0), 2);
+    g.state().set(state(3));
+    assert_eq!(g.inner().ctx().ptr_eq(&g.inner().ctx().clone()), true);
+    assert_eq!(g.inner_mut().inner_mut().with_state(field0), 1);
+    assert_eq!(g.abi_args().as_slice(), &slots);
+    assert_eq!(g.with_state(field0), 3);
+    release([ctx, inner_cell]);
+    release([methods, goal_cell]);
+}
