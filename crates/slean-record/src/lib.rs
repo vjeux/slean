@@ -168,6 +168,7 @@ pub fn recording<T>(f: impl FnOnce() -> T) -> (T, Recording) {
 
 /// Makes `frame` current on this thread while `f` runs (for runtime tasks).
 pub fn with_frame<T>(frame: Frame, f: impl FnOnce() -> T) -> T {
+    RECORDING.store(true, std::sync::atomic::Ordering::Relaxed);
     CURRENT.with(|c| c.borrow_mut().push(frame));
     struct Pop;
     impl Drop for Pop {
@@ -189,6 +190,7 @@ pub fn current_frame() -> Option<Frame> {
 /// Opens a frame on this thread without a closure, for hooks that see a query's start and end as
 /// two calls (`slean_hook_command_begin` and `_end`). Pair with [`pop_frame`].
 pub fn push_frame() {
+    RECORDING.store(true, std::sync::atomic::Ordering::Relaxed);
     CURRENT.with(|c| c.borrow_mut().push(Frame::new()));
 }
 
@@ -227,6 +229,65 @@ pub fn local(name: Fp) -> Option<Fp> {
 /// Forgets the local constants (a new file).
 pub fn clear_locals() {
     *LOCALS.lock().unwrap() = None;
+}
+
+/// Whether any frame was ever made current in this process: writes bump extension versions
+/// only then (a write on a thread without a frame still invalidates readers in other frames).
+static RECORDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Whether this process records (see [`RECORDING`]); one relaxed load.
+#[inline]
+pub fn recording_enabled() -> bool {
+    RECORDING.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// The current version of each environment extension's state, by the extension's name
+/// fingerprint: 0 until the file writes it, then a hash of the extension and the count of its
+/// writes (deterministic for a sequential elaboration).
+static EXT_VERSIONS: Mutex<Option<HashMap<Fp, (Fp, u64)>>> = Mutex::new(None);
+
+fn ext_version(ext: Fp) -> Fp {
+    EXT_VERSIONS
+        .lock()
+        .unwrap()
+        .as_ref()
+        .and_then(|m| m.get(&ext))
+        .map_or(0, |v| v.0)
+}
+
+/// Records a read of the extension `ext`'s state (INCREMENTAL.md 11) in the current frame.
+pub fn record_ext(ext: Fp) {
+    if active() {
+        record(Read::Ext { ext }, ext_version(ext));
+    }
+}
+
+/// A write of the extension `ext`'s state: its version changes, and the current frame's own
+/// later reads of it are not dependencies.
+pub fn write_ext(ext: Fp) {
+    if !recording_enabled() {
+        return;
+    }
+    {
+        let mut g = EXT_VERSIONS.lock().unwrap();
+        let e = g
+            .get_or_insert_with(HashMap::new)
+            .entry(ext)
+            .or_insert((0, 0));
+        e.1 += 1;
+        let mut b = Vec::with_capacity(24);
+        b.extend_from_slice(&ext.to_le_bytes());
+        b.extend_from_slice(&e.1.to_le_bytes());
+        e.0 = fp_bytes(&b);
+    }
+    if active() {
+        wrote(Read::Ext { ext });
+    }
+}
+
+/// Forgets the extension versions (a new file).
+pub fn clear_exts() {
+    *EXT_VERSIONS.lock().unwrap() = None;
 }
 
 /// Records a read of the local constant `name` (`part` of it) in the current frame: the seen
@@ -455,6 +516,24 @@ mod tests {
         );
         // Outside a frame nothing is recorded.
         env.find(1, ConstPart::Interface);
+    }
+
+    #[test]
+    fn extension_reads_see_versions_and_own_writes_are_not_reads() {
+        clear_exts();
+        let ((), first) = recording(|| {
+            record_ext(5);
+            write_ext(5);
+            record_ext(5); // written by this frame: not a dependency
+        });
+        assert_eq!(first.reads, vec![(Read::Ext { ext: 5 }, 0)]);
+        let ((), second) = recording(|| record_ext(5));
+        let v = second.reads[0].1;
+        assert_ne!(v, 0);
+        write_ext(5);
+        let ((), third) = recording(|| record_ext(5));
+        assert_ne!(third.reads[0].1, v);
+        clear_exts();
     }
 
     #[test]
