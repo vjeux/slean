@@ -98,6 +98,9 @@ pub struct Recording {
     /// The keys the query wrote in map-like extensions ([`write_ext_key`]), in order:
     /// (extension, key, value fingerprint).
     pub key_writes: Vec<(Fp, Fp, Fp)>,
+    /// The extensions the query wrote other than key by key (any write but [`write_ext_key`]):
+    /// their key-by-key readers depend on these too ([`record_ext_key`]).
+    pub whole: Vec<Fp>,
 }
 
 impl Read {
@@ -175,6 +178,7 @@ struct FrameState {
     entries: Vec<(Fp, Fp)>,
     opaque: Vec<Fp>,
     key_writes: Vec<(Fp, Fp, Fp)>,
+    whole: Vec<Fp>,
 }
 
 /// A recording frame. Cloning shares the frame, also across threads (for tasks spawned inside
@@ -198,6 +202,7 @@ impl Frame {
             entries: Vec::new(),
             opaque: Vec::new(),
             key_writes: Vec::new(),
+            whole: Vec::new(),
         })))
     }
 
@@ -211,6 +216,7 @@ impl Frame {
             entries: st.entries.clone(),
             opaque: st.opaque.clone(),
             key_writes: st.key_writes.clone(),
+            whole: st.whole.clone(),
         }
     }
 }
@@ -399,7 +405,11 @@ fn key_version(ext: Fp, key: Fp) -> Fp {
 /// keys do not invalidate it.
 pub fn record_ext_key(ext: Fp, key: Fp) {
     if active() {
-        record(Read::ExtKey { ext, key }, key_version(ext, key));
+        let (k, e) = (key_version(ext, key), epoch(ext));
+        record(
+            Read::ExtKey { ext, key },
+            if e == 0 { k } else { mix(k, e, key) },
+        );
     }
 }
 
@@ -426,7 +436,7 @@ pub fn write_ext_key(ext: Fp, key: Fp, value: Fp) {
         let v = m.get(&(ext, key)).copied().unwrap_or(0);
         m.insert((ext, key), mix(v, value, key));
     }
-    write_ext_entry(ext, Some(mix(key, value, 3)));
+    write_entry(ext, Some(mix(key, value, 3)), false);
 }
 
 /// A write of the extension `ext`'s state: the current frame's own later reads of it are not
@@ -444,6 +454,9 @@ pub fn write_ext(ext: Fp) {
                 if !st.opaque.contains(&ext) {
                     st.opaque.push(ext);
                 }
+                if !st.whole.contains(&ext) {
+                    st.whole.push(ext);
+                }
             }
         });
     } else {
@@ -456,8 +469,33 @@ pub fn write_ext(ext: Fp) {
         let mut g = EXT_VERSIONS.lock().unwrap();
         let m = g.get_or_insert_with(HashMap::new);
         let v = m.get(&ext).copied().unwrap_or(0);
-        m.insert(ext, mix(v, frameless_fp(ext), ext));
+        let v = mix(v, frameless_fp(ext), ext);
+        m.insert(ext, v);
+        bump_epoch(ext, v);
     }
+}
+
+/// Each extension's whole-write epoch: it moves with every write that is not key by key (by the
+/// version that write gave the extension, so it follows content as the version does), and every
+/// key-by-key read depends on it as well as on its key ([`record_ext_key`]). A write that bypasses
+/// an extension's keyed accessors (a realization's replay, a `modifyState` on a map's state) then
+/// invalidates the keyed readers too, while the keyed writes of [`write_ext_key`] leave it alone.
+static EPOCHS: Mutex<Option<HashMap<Fp, Fp>>> = Mutex::new(None);
+
+fn epoch(ext: Fp) -> Fp {
+    EPOCHS
+        .lock()
+        .unwrap()
+        .as_ref()
+        .and_then(|m| m.get(&ext).copied())
+        .unwrap_or(0)
+}
+
+fn bump_epoch(ext: Fp, version: Fp) {
+    let mut g = EPOCHS.lock().unwrap();
+    let m = g.get_or_insert_with(HashMap::new);
+    let e = m.get(&ext).copied().unwrap_or(0);
+    m.insert(ext, mix(e, version, ext ^ 1));
 }
 
 /// An entry added to the persistent extension `ext` (`PersistentEnvExtension.addEntry`), with
@@ -466,6 +504,11 @@ pub fn write_ext(ext: Fp) {
 /// moves by the entries' contents, in order, rather than by the command's inputs, so a command
 /// that is re-elaborated but adds the same entries leaves the same version.
 pub fn write_ext_entry(ext: Fp, entry: Option<Fp>) {
+    write_entry(ext, entry, true);
+}
+
+/// [`write_ext_entry`]; `whole` unless it implements a key-by-key write ([`write_ext_key`]).
+fn write_entry(ext: Fp, entry: Option<Fp>, whole: bool) {
     let Some(efp) = entry else {
         return write_ext(ext);
     };
@@ -476,14 +519,22 @@ pub fn write_ext_entry(ext: Fp, entry: Option<Fp>) {
         wrote(Read::Ext { ext });
         CURRENT.with(|c| {
             if let Some(frame) = c.borrow().last() {
-                frame.0.lock().unwrap().entries.push((ext, efp));
+                let mut st = frame.0.lock().unwrap();
+                st.entries.push((ext, efp));
+                if whole && !st.whole.contains(&ext) {
+                    st.whole.push(ext);
+                }
             }
         });
     } else {
         let mut g = EXT_VERSIONS.lock().unwrap();
         let m = g.get_or_insert_with(HashMap::new);
         let v = m.get(&ext).copied().unwrap_or(0);
-        m.insert(ext, mix(v, efp, ext));
+        let v = mix(v, efp, ext);
+        m.insert(ext, v);
+        if whole {
+            bump_epoch(ext, v);
+        }
     }
 }
 
@@ -897,6 +948,9 @@ pub fn finish(syntax: Fp, rec: &Recording) -> Fp {
                     }
                 }
                 m.insert(ext, v);
+                if rec.whole.contains(&ext) {
+                    bump_epoch(ext, v);
+                }
             }
         }
     }
@@ -918,6 +972,7 @@ pub fn finish(syntax: Fp, rec: &Recording) -> Fp {
 pub fn clear_exts() {
     *EXT_VERSIONS.lock().unwrap() = None;
     *KEY_VERSIONS.lock().unwrap() = None;
+    *EPOCHS.lock().unwrap() = None;
 }
 
 /// Records a read of the local constant `name` (`part` of it) in the current frame: the seen
@@ -1533,6 +1588,22 @@ mod tests {
         clear_exts();
         finish(6, &recording(|| write_ext_key(30, 1, 77)).1);
         assert_eq!(key_version(30, 1), k);
+        // A write that is not key by key (a replay, a `modifyState` on the map's state) moves
+        // every key's reader; keyed writes did not (key 2 above).
+        let before = read();
+        finish(7, &recording(|| write_ext_entry(30, Some(5))).1);
+        let after = read();
+        assert_ne!(after[0], before[0]);
+        assert_ne!(after[1], before[1]);
+        assert_ne!(after[2], before[2]);
+        // ... by content: the same whole write from a fresh start gives the same readings.
+        let again = || {
+            clear_exts();
+            finish(6, &recording(|| write_ext_key(30, 1, 77)).1);
+            finish(8, &recording(|| write_ext_entry(30, Some(5))).1);
+            read()
+        };
+        assert_eq!(again(), again());
         clear_exts();
     }
 
