@@ -194,3 +194,81 @@ impl LCtx {
         LCtx(unsafe { self.0.with_field(5, crate::obj::into_obj(v), 6, 0) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Array_replicate(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_Compiler_LCNF_instInhabitedLCtx_default: *mut lean_object;
+    }
+
+    /// `Lean.Compiler.LCNF.instInhabitedLCtx.default._closed_0`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = lean_box(16);
+            let x_3: *mut lean_object = l_Array_replicate(lean_box(0), x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.instInhabitedLCtx.default._closed_1`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            let x_2: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.instInhabitedLCtx.default._closed_2`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 6);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 6, 0);
+                lean_ctor_set(o, 0, x_1);
+                lean_ctor_set(o, 1, x_1);
+                lean_ctor_set(o, 2, x_1);
+                lean_ctor_set(o, 3, x_1);
+                lean_ctor_set(o, 4, x_1);
+                lean_ctor_set(o, 5, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.instInhabitedLCtx`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedLCtx() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_instInhabitedLCtx_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.instInhabitedLCtx.default`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedLCtx_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

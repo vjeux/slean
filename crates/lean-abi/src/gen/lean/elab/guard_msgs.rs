@@ -185,9 +185,9 @@ impl crate::BoxScalar for WhitespaceMode {
     }
 }
 
-/// The module's built-in registrations, in initialization order (lean-abi-gen's builtins).
-pub mod registrations {
-    #![allow(unused_unsafe, clippy::all)]
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
     use slean_rt::lean::*;
 
     unsafe extern "C" {
@@ -222,6 +222,8 @@ pub mod registrations {
             a4: *mut lean_object,
             a5: *mut lean_object,
         ) -> *mut lean_object;
+        static l_Lean_Elab_Tactic_GuardMsgs_instImpl_00___x40_Lean_Elab_GuardMsgs_1707083452____hygCtx___hyg_8_:
+            *mut lean_object;
         fn l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -242,47 +244,19 @@ pub mod registrations {
         ) -> *mut lean_object;
     }
 
-    /// `Lean.Elab.Tactic.GuardMsgs.elabGuardMsgs._closed_0`
+    /// `Lean.Elab.Tactic.GuardMsgs.instImpl._closed_3._@.Lean.Elab.GuardMsgs.1707083452._hygCtx._hyg.8`
     unsafe fn closed_1() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("guardMsgsCmd".as_ptr() as *const core::ffi::c_char, 12);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Elab.GuardMsgs.0.Lean.initFn._closed_5._@.Lean.Elab.GuardMsgs.2868335979._hygCtx._hyg.4`
-    unsafe fn closed_2() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.GuardMsgs.elabGuardMsgs._closed_1`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_1();
-            let x_2: *mut lean_object = closed_2();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `_private.Lean.Elab.GuardMsgs.0.Lean.Elab.Tactic.GuardMsgs.elabGuardMsgs._regBuiltin.Lean.Elab.Tactic.GuardMsgs.elabGuardMsgs_1._closed_0`
-    unsafe fn closed_4() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("elabGuardMsgs".as_ptr() as *const core::ffi::c_char, 13);
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "GuardMsgFailure".as_ptr() as *const core::ffi::c_char,
+                15,
+            );
             x_1
         }
     }
 
     /// `Lean.Elab.Tactic.GuardMsgs.instImpl._closed_2._@.Lean.Elab.GuardMsgs.1707083452._hygCtx._hyg.8`
-    unsafe fn closed_5() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("GuardMsgs".as_ptr() as *const core::ffi::c_char, 9);
@@ -291,7 +265,7 @@ pub mod registrations {
     }
 
     /// `Lean.Elab.Tactic.GuardMsgs.instImpl._closed_1._@.Lean.Elab.GuardMsgs.1707083452._hygCtx._hyg.8`
-    unsafe fn closed_6() -> *mut lean_object {
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Tactic".as_ptr() as *const core::ffi::c_char, 6);
@@ -300,7 +274,7 @@ pub mod registrations {
     }
 
     /// `Lean.Elab.Tactic.GuardMsgs.instImpl._closed_0._@.Lean.Elab.GuardMsgs.1707083452._hygCtx._hyg.8`
-    unsafe fn closed_7() -> *mut lean_object {
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Elab".as_ptr() as *const core::ffi::c_char, 4);
@@ -308,14 +282,71 @@ pub mod registrations {
         }
     }
 
-    /// `_private.Lean.Elab.GuardMsgs.0.Lean.Elab.Tactic.GuardMsgs.elabGuardMsgs._regBuiltin.Lean.Elab.Tactic.GuardMsgs.elabGuardMsgs_1._closed_1`
-    unsafe fn closed_3() -> *mut lean_object {
+    /// `_private.Lean.Elab.GuardMsgs.0.Lean.initFn._closed_5._@.Lean.Elab.GuardMsgs.2868335979._hygCtx._hyg.4`
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_4();
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.GuardMsgs.instImpl._closed_4._@.Lean.Elab.GuardMsgs.1707083452._hygCtx._hyg.8`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            let x_4: *mut lean_object = closed_4();
+            let x_5: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_5, 1);
+            let x_6: *mut lean_object = l_Lean_Name_mkStr5(x_5, x_4, x_3, x_2, x_1);
+            x_6
+        }
+    }
+
+    /// `Lean.Elab.Tactic.GuardMsgs.elabGuardMsgs._closed_0`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("guardMsgsCmd".as_ptr() as *const core::ffi::c_char, 12);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.GuardMsgs.elabGuardMsgs._closed_1`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
             let x_2: *mut lean_object = closed_5();
-            let x_3: *mut lean_object = closed_6();
-            let x_4: *mut lean_object = closed_7();
-            let x_5: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Elab.GuardMsgs.0.Lean.Elab.Tactic.GuardMsgs.elabGuardMsgs._regBuiltin.Lean.Elab.Tactic.GuardMsgs.elabGuardMsgs_1._closed_0`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("elabGuardMsgs".as_ptr() as *const core::ffi::c_char, 13);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.GuardMsgs.0.Lean.Elab.Tactic.GuardMsgs.elabGuardMsgs._regBuiltin.Lean.Elab.Tactic.GuardMsgs.elabGuardMsgs_1._closed_1`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            let x_4: *mut lean_object = closed_4();
+            let x_5: *mut lean_object = closed_5();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -327,7 +358,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.GuardMsgs.0.Lean.Elab.Tactic.GuardMsgs.elabGuardMsgs._regBuiltin.Lean.Elab.Tactic.GuardMsgs.elabGuardMsgs.declRange_3._closed_4`
-    unsafe fn closed_10() -> *mut lean_object {
+    unsafe fn closed_12() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(59);
             let x_2: *mut lean_object = lean_box(137);
@@ -342,7 +373,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.GuardMsgs.0.Lean.Elab.Tactic.GuardMsgs.elabGuardMsgs._regBuiltin.Lean.Elab.Tactic.GuardMsgs.elabGuardMsgs.declRange_3._closed_3`
-    unsafe fn closed_11() -> *mut lean_object {
+    unsafe fn closed_13() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(46);
             let x_2: *mut lean_object = lean_box(137);
@@ -357,12 +388,12 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.GuardMsgs.0.Lean.Elab.Tactic.GuardMsgs.elabGuardMsgs._regBuiltin.Lean.Elab.Tactic.GuardMsgs.elabGuardMsgs.declRange_3._closed_5`
-    unsafe fn closed_9() -> *mut lean_object {
+    unsafe fn closed_11() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(59);
-            let x_2: *mut lean_object = closed_10();
+            let x_2: *mut lean_object = closed_12();
             let x_3: *mut lean_object = lean_box(46);
-            let x_4: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_13();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -378,7 +409,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.GuardMsgs.0.Lean.Elab.Tactic.GuardMsgs.elabGuardMsgs._regBuiltin.Lean.Elab.Tactic.GuardMsgs.elabGuardMsgs.declRange_3._closed_1`
-    unsafe fn closed_13() -> *mut lean_object {
+    unsafe fn closed_15() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(31);
             let x_2: *mut lean_object = lean_box(168);
@@ -393,7 +424,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.GuardMsgs.0.Lean.Elab.Tactic.GuardMsgs.elabGuardMsgs._regBuiltin.Lean.Elab.Tactic.GuardMsgs.elabGuardMsgs.declRange_3._closed_0`
-    unsafe fn closed_14() -> *mut lean_object {
+    unsafe fn closed_16() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(42);
             let x_2: *mut lean_object = lean_box(137);
@@ -408,12 +439,12 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.GuardMsgs.0.Lean.Elab.Tactic.GuardMsgs.elabGuardMsgs._regBuiltin.Lean.Elab.Tactic.GuardMsgs.elabGuardMsgs.declRange_3._closed_2`
-    unsafe fn closed_12() -> *mut lean_object {
+    unsafe fn closed_14() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(31);
-            let x_2: *mut lean_object = closed_13();
+            let x_2: *mut lean_object = closed_15();
             let x_3: *mut lean_object = lean_box(42);
-            let x_4: *mut lean_object = closed_14();
+            let x_4: *mut lean_object = closed_16();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -429,10 +460,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.GuardMsgs.0.Lean.Elab.Tactic.GuardMsgs.elabGuardMsgs._regBuiltin.Lean.Elab.Tactic.GuardMsgs.elabGuardMsgs.declRange_3._closed_6`
-    unsafe fn closed_8() -> *mut lean_object {
+    unsafe fn closed_10() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_9();
-            let x_2: *mut lean_object = closed_12();
+            let x_1: *mut lean_object = closed_11();
+            let x_2: *mut lean_object = closed_14();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -446,9 +477,9 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.GuardMsgs.0.Lean.Elab.Tactic.GuardMsgs.guardMsgsCodeAction._regBuiltin.Lean.Elab.Tactic.GuardMsgs.guardMsgsCodeAction.declare_1._closed_0._@.Lean.Elab.GuardMsgs.1904941021._hygCtx._hyg.354`
-    unsafe fn closed_15() -> *mut lean_object {
+    unsafe fn closed_17() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_0();
+            let x_1: *mut lean_object = closed_6();
             let x_2: *mut lean_object = lean_box(1);
             let x_3: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_2);
             lean_inc_n(x_1, 1);
@@ -458,7 +489,7 @@ pub mod registrations {
     }
 
     /// `Lean.Elab.Tactic.GuardMsgs.elabGuardPanic._closed_0`
-    unsafe fn closed_17() -> *mut lean_object {
+    unsafe fn closed_19() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("guardPanicCmd".as_ptr() as *const core::ffi::c_char, 13);
@@ -467,10 +498,10 @@ pub mod registrations {
     }
 
     /// `Lean.Elab.Tactic.GuardMsgs.elabGuardPanic._closed_1`
-    unsafe fn closed_16() -> *mut lean_object {
+    unsafe fn closed_18() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_17();
-            let x_2: *mut lean_object = closed_2();
+            let x_1: *mut lean_object = closed_19();
+            let x_2: *mut lean_object = closed_5();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -479,7 +510,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.GuardMsgs.0.Lean.Elab.Tactic.GuardMsgs.elabGuardPanic._regBuiltin.Lean.Elab.Tactic.GuardMsgs.elabGuardPanic_1._closed_0`
-    unsafe fn closed_19() -> *mut lean_object {
+    unsafe fn closed_21() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "elabGuardPanic".as_ptr() as *const core::ffi::c_char,
@@ -490,13 +521,13 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.GuardMsgs.0.Lean.Elab.Tactic.GuardMsgs.elabGuardPanic._regBuiltin.Lean.Elab.Tactic.GuardMsgs.elabGuardPanic_1._closed_1`
-    unsafe fn closed_18() -> *mut lean_object {
+    unsafe fn closed_20() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_19();
-            let x_2: *mut lean_object = closed_5();
-            let x_3: *mut lean_object = closed_6();
-            let x_4: *mut lean_object = closed_7();
-            let x_5: *mut lean_object = closed_2();
+            let x_1: *mut lean_object = closed_21();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            let x_4: *mut lean_object = closed_4();
+            let x_5: *mut lean_object = closed_5();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -507,12 +538,33 @@ pub mod registrations {
         }
     }
 
+    /// `Lean.Elab.Tactic.GuardMsgs.instImpl._@.Lean.Elab.GuardMsgs.1707083452._hygCtx._hyg.8`
+    pub unsafe fn init_l_Lean_Elab_Tactic_GuardMsgs_instImpl_00___x40_Lean_Elab_GuardMsgs_1707083452____hygCtx___hyg_8_()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.GuardMsgs.instTypeNameGuardMsgFailure`
+    pub unsafe fn init_l_Lean_Elab_Tactic_GuardMsgs_instTypeNameGuardMsgFailure() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Elab_Tactic_GuardMsgs_instImpl_00___x40_Lean_Elab_GuardMsgs_1707083452____hygCtx___hyg_8_;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
     /// `_private.Lean.Elab.GuardMsgs.0.Lean.Elab.Tactic.GuardMsgs.elabGuardMsgs._regBuiltin.Lean.Elab.Tactic.GuardMsgs.elabGuardMsgs_1`
-    pub unsafe fn reg_0() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_GuardMsgs_0__Lean_Elab_Tactic_GuardMsgs_elabGuardMsgs___regBuiltin_Lean_Elab_Tactic_GuardMsgs_elabGuardMsgs__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Command_commandElabAttribute;
-            let x_3: *mut lean_object = closed_0();
-            let x_4: *mut lean_object = closed_3();
+            let x_3: *mut lean_object = closed_6();
+            let x_4: *mut lean_object = closed_8();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
                     l_Lean_Elab_Tactic_GuardMsgs_elabGuardMsgs___boxed as *mut core::ffi::c_void,
@@ -530,10 +582,11 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.GuardMsgs.0.Lean.Elab.Tactic.GuardMsgs.elabGuardMsgs._regBuiltin.Lean.Elab.Tactic.GuardMsgs.elabGuardMsgs.declRange_3`
-    pub unsafe fn reg_1() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_GuardMsgs_0__Lean_Elab_Tactic_GuardMsgs_elabGuardMsgs___regBuiltin_Lean_Elab_Tactic_GuardMsgs_elabGuardMsgs_declRange__3()
+    -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_3();
-            let x_3: *mut lean_object = closed_8();
+            let x_2: *mut lean_object = closed_8();
+            let x_3: *mut lean_object = closed_10();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);
@@ -542,9 +595,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.GuardMsgs.0.Lean.Elab.Tactic.GuardMsgs.guardMsgsCodeAction._regBuiltin.Lean.Elab.Tactic.GuardMsgs.guardMsgsCodeAction.declare_1._@.Lean.Elab.GuardMsgs.1904941021._hygCtx._hyg.354`
-    pub unsafe fn reg_2() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_GuardMsgs_0__Lean_Elab_Tactic_GuardMsgs_guardMsgsCodeAction___regBuiltin_Lean_Elab_Tactic_GuardMsgs_guardMsgsCodeAction_declare__1_00___x40_Lean_Elab_GuardMsgs_1904941021____hygCtx___hyg_354_()
+    -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_15();
+            let x_2: *mut lean_object = closed_17();
             let x_3: *mut lean_object = {
                 let c = lean_alloc_closure(
                     l_Lean_Elab_Tactic_GuardMsgs_guardMsgsCodeAction___boxed
@@ -560,11 +614,12 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.GuardMsgs.0.Lean.Elab.Tactic.GuardMsgs.elabGuardPanic._regBuiltin.Lean.Elab.Tactic.GuardMsgs.elabGuardPanic_1`
-    pub unsafe fn reg_3() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_GuardMsgs_0__Lean_Elab_Tactic_GuardMsgs_elabGuardPanic___regBuiltin_Lean_Elab_Tactic_GuardMsgs_elabGuardPanic__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Command_commandElabAttribute;
-            let x_3: *mut lean_object = closed_16();
-            let x_4: *mut lean_object = closed_18();
+            let x_3: *mut lean_object = closed_18();
+            let x_4: *mut lean_object = closed_20();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
                     l_Lean_Elab_Tactic_GuardMsgs_elabGuardPanic___boxed as *mut core::ffi::c_void,

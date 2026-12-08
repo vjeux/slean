@@ -33,9 +33,9 @@ impl EvalAction {
     }
 }
 
-/// The module's built-in registrations, in initialization order (lean-abi-gen's builtins).
-pub mod registrations {
-    #![allow(unused_unsafe, clippy::all)]
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
     use slean_rt::lean::*;
 
     unsafe extern "C" {
@@ -840,7 +840,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.elabEval._regBuiltin.Lean.Elab.Command.elabEval_1`
-    pub unsafe fn reg_0() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_elabEval___regBuiltin_Lean_Elab_Command_elabEval__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Command_commandElabAttribute;
             let x_3: *mut lean_object = closed_0();
@@ -862,7 +863,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.elabEval._regBuiltin.Lean.Elab.Command.elabEval.declRange_3`
-    pub unsafe fn reg_1() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_elabEval___regBuiltin_Lean_Elab_Command_elabEval_declRange__3()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_5();
             let x_3: *mut lean_object = closed_8();
@@ -874,7 +876,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.elabEvalBang._regBuiltin.Lean.Elab.Command.elabEvalBang_1`
-    pub unsafe fn reg_2() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_elabEvalBang___regBuiltin_Lean_Elab_Command_elabEvalBang__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Command_commandElabAttribute;
             let x_3: *mut lean_object = closed_15();
@@ -896,7 +899,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.elabRunCmd._regBuiltin.Lean.Elab.Command.elabRunCmd_1`
-    pub unsafe fn reg_3() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_elabRunCmd___regBuiltin_Lean_Elab_Command_elabRunCmd__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Command_commandElabAttribute;
             let x_3: *mut lean_object = closed_19();
@@ -918,7 +922,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.elabRunCmd._regBuiltin.Lean.Elab.Command.elabRunCmd.declRange_3`
-    pub unsafe fn reg_4() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_elabRunCmd___regBuiltin_Lean_Elab_Command_elabRunCmd_declRange__3()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_21();
             let x_3: *mut lean_object = closed_23();
@@ -930,7 +935,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.elabRunElab._regBuiltin.Lean.Elab.Command.elabRunElab_1`
-    pub unsafe fn reg_5() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_elabRunElab___regBuiltin_Lean_Elab_Command_elabRunElab__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Command_commandElabAttribute;
             let x_3: *mut lean_object = closed_30();
@@ -952,7 +958,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.elabRunElab._regBuiltin.Lean.Elab.Command.elabRunElab.declRange_3`
-    pub unsafe fn reg_6() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_elabRunElab___regBuiltin_Lean_Elab_Command_elabRunElab_declRange__3()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_32();
             let x_3: *mut lean_object = closed_34();
@@ -964,7 +971,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.elabRunMeta._regBuiltin.Lean.Elab.Command.elabRunMeta_1`
-    pub unsafe fn reg_7() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_elabRunMeta___regBuiltin_Lean_Elab_Command_elabRunMeta__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Command_commandElabAttribute;
             let x_3: *mut lean_object = closed_41();
@@ -986,7 +994,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.elabRunMeta._regBuiltin.Lean.Elab.Command.elabRunMeta.declRange_3`
-    pub unsafe fn reg_8() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_elabRunMeta___regBuiltin_Lean_Elab_Command_elabRunMeta_declRange__3()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_43();
             let x_3: *mut lean_object = closed_45();

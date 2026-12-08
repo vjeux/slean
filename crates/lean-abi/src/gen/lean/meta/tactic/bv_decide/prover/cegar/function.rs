@@ -120,3 +120,114 @@ impl Entry {
         &self.0
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Array_replicate(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_Meta_Tactic_BVDecide_Cegar_FunModel_instInhabitedEntry_default:
+            *mut lean_object;
+        static l_Lean_Meta_Tactic_BVDecide_Cegar_instInhabitedFunModel_default: *mut lean_object;
+    }
+
+    /// `Lean.Meta.Tactic.BVDecide.Cegar.instInhabitedFunModel.default._closed_0`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = lean_box(16);
+            let x_3: *mut lean_object = l_Array_replicate(lean_box(0), x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Tactic.BVDecide.Cegar.instInhabitedFunModel.default._closed_1`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Tactic.BVDecide.Cegar.FunModel.instInhabitedEntry.default._closed_0`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = lean_box(16);
+            let x_3: *mut lean_object = l_Array_replicate(lean_box(0), x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Tactic.BVDecide.Cegar.FunModel.instInhabitedEntry.default._closed_1`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            let x_2: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.FunModel.instInhabitedEntry`
+    pub unsafe fn init_l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function_0__Lean_Meta_Tactic_BVDecide_Cegar_FunModel_instInhabitedEntry()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                l_Lean_Meta_Tactic_BVDecide_Cegar_FunModel_instInhabitedEntry_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.BVDecide.Cegar.instInhabitedFunModel.default`
+    pub unsafe fn init_l_Lean_Meta_Tactic_BVDecide_Cegar_instInhabitedFunModel_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.BVDecide.Cegar.FunModel.instInhabitedEntry.default`
+    pub unsafe fn init_l_Lean_Meta_Tactic_BVDecide_Cegar_FunModel_instInhabitedEntry_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.instInhabitedFunModel`
+    pub unsafe fn init_l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function_0__Lean_Meta_Tactic_BVDecide_Cegar_instInhabitedFunModel()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                l_Lean_Meta_Tactic_BVDecide_Cegar_instInhabitedFunModel_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

@@ -49,3 +49,18 @@ impl IntrosResult {
         }
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    /// `_private.Lean.Meta.Sym.Intro.0.Lean.Meta.Sym.hugeNat`
+    pub unsafe fn init_l___private_Lean_Meta_Sym_Intro_0__Lean_Meta_Sym_hugeNat() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(1000000);
+            x_1
+        }
+    }
+}

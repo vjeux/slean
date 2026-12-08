@@ -2917,3 +2917,2512 @@ impl PendingSolverPropagationsData {
         }
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Array_emptyWithCapacity(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Array_mkEmpty(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
+        fn l_Array_replicate(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Id_instMonad___lam__0(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Id_instMonad___lam__1___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Id_instMonad___lam__2___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Id_instMonad___lam__3(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Id_instMonad___lam__4___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Id_instMonad___lam__5___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Id_instMonad___lam__6(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Expr_const___override(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Meta_Grind_Action_notApplicable___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+            a7: *mut lean_object,
+            a8: *mut lean_object,
+            a9: *mut lean_object,
+            a10: *mut lean_object,
+            a11: *mut lean_object,
+            a12: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Meta_Grind_AnchorRef_toString___boxed(a0: *mut lean_object) -> *mut lean_object;
+        static l_Lean_Meta_Grind_Clean_instInhabitedState_default: *mut lean_object;
+        static l_Lean_Meta_Grind_EMatch_instInhabitedState_default: *mut lean_object;
+        fn l_Lean_Meta_Grind_EvalTactic_skip___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+            a7: *mut lean_object,
+            a8: *mut lean_object,
+            a9: *mut lean_object,
+            a10: *mut lean_object,
+            a11: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_Meta_Grind_Injective_instInhabitedState_default: *mut lean_object;
+        static l_Lean_Meta_Grind_SolverExtensionStateSpec: *mut lean_object;
+        fn l_Lean_Meta_Grind_SplitInfo_beq___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Meta_Grind_SplitInfo_hash___boxed(a0: *mut lean_object) -> *mut lean_object;
+        static l_Lean_Meta_Grind_Split_instInhabitedState_default: *mut lean_object;
+        static l_Lean_Meta_Grind_UnitLike_instInhabitedState_default: *mut lean_object;
+        fn l_Lean_Meta_Grind_instBEqCanonArgKey_beq___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Meta_Grind_instBEqCongrTheoremCacheKey___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Meta_Grind_instBEqEMatchDiagNode_beq___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Meta_Grind_instBEqPreInstance___lam__1___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Meta_Grind_instHashableCanonArgKey_hash___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Meta_Grind_instHashableCongrTheoremCacheKey___lam__0___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Meta_Grind_instHashableEMatchDiagNode_hash___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Meta_Grind_instHashablePreInstance___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Meta_Grind_instHashablePreInstance___lam__1___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_Meta_Grind_instInhabitedActionResult_default: *mut lean_object;
+        static l_Lean_Meta_Grind_instInhabitedCaseTrace_default: *mut lean_object;
+        static l_Lean_Meta_Grind_instInhabitedCounters_default: *mut lean_object;
+        static l_Lean_Meta_Grind_instInhabitedDelayedTheoremInstance_default: *mut lean_object;
+        static l_Lean_Meta_Grind_instInhabitedEMatchDiagInfo_default: *mut lean_object;
+        static l_Lean_Meta_Grind_instInhabitedEMatchDiagNode_default: *mut lean_object;
+        static l_Lean_Meta_Grind_instInhabitedEMatchDiagSource_default: *mut lean_object;
+        static l_Lean_Meta_Grind_instInhabitedEMatchTheorem_default: *mut lean_object;
+        static l_Lean_Meta_Grind_instInhabitedENode_default: *mut lean_object;
+        static l_Lean_Meta_Grind_instInhabitedGoalState_default: *mut lean_object;
+        static l_Lean_Meta_Grind_instInhabitedGoal_default: *mut lean_object;
+        static l_Lean_Meta_Grind_instInhabitedInjectiveInfo_default: *mut lean_object;
+        static l_Lean_Meta_Grind_instInhabitedMethods_default: *mut lean_object;
+        fn l_Lean_Meta_Grind_instInhabitedMethods_default___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+            a7: *mut lean_object,
+            a8: *mut lean_object,
+            a9: *mut lean_object,
+            a10: *mut lean_object,
+            a11: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_Meta_Grind_instInhabitedNewRawFact_default: *mut lean_object;
+        static l_Lean_Meta_Grind_instInhabitedOrigin_default: *mut lean_object;
+        static l_Lean_Meta_Grind_instInhabitedSplitInfo_default: *mut lean_object;
+        static l_Lean_Meta_Grind_instInhabitedSplitSource_default: *mut lean_object;
+        static l_Lean_Meta_Grind_instInhabitedTheoremGuard_default: *mut lean_object;
+        fn l_Lean_Meta_Grind_instMonadBacktrackSavedStateGrindM___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+            a7: *mut lean_object,
+            a8: *mut lean_object,
+            a9: *mut lean_object,
+            a10: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Meta_Grind_instReprSolverTerms_repr___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Meta_Grind_saveState___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+            a7: *mut lean_object,
+            a8: *mut lean_object,
+            a9: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Name_mkStr4(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Name_str___override(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PersistentHashMap_empty___at___00Lean_Meta_Grind_EMatch_instInhabitedState_default_spec__0___redArg()
+        -> *mut lean_object;
+        fn l_Lean_PersistentHashMap_empty___at___00Lean_Meta_Grind_EMatch_instInhabitedState_default_spec__1___redArg()
+        -> *mut lean_object;
+        fn l_Lean_PersistentHashMap_empty___at___00Lean_Meta_Grind_Split_instInhabitedState_default_spec__0___redArg()
+        -> *mut lean_object;
+        fn l_Lean_PersistentHashMap_empty___at___00Lean_Meta_Grind_instInhabitedGoalState_default_spec__0___redArg()
+        -> *mut lean_object;
+        fn l_Lean_PersistentHashMap_empty___at___00Lean_Meta_Grind_instInhabitedGoalState_default_spec__1___redArg()
+        -> *mut lean_object;
+        fn l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg() -> *mut lean_object;
+        static l_Lean_ShareCommon_objectFactory: *mut lean_object;
+        static l_Lean_instInhabitedLocalContext_default: *mut lean_object;
+        fn l_Lean_mkConst(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
+        fn l_ShareCommon_mkStateImpl(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Std_Queue_empty___redArg() -> *mut lean_object;
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedEMatchDiagSource.default._closed_0`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "_inhabitedExprDummy".as_ptr() as *const core::ffi::c_char,
+                19,
+            );
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedEMatchDiagSource.default._closed_1`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedEMatchDiagSource.default._closed_2`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_2();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedCaseTrace.default._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_instInhabitedSplitSource_default;
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 4, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedCounters.default._closed_0`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg();
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Split.instInhabitedState.default._closed_2`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.PersistentHashMap.empty._at_.Lean.Meta.Grind.Split.instInhabitedState.default.spec_0._closed_0`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_PersistentHashMap_empty___at___00Lean_Meta_Grind_Split_instInhabitedState_default_spec__0___redArg();
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Split.instInhabitedState.default._closed_0`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = lean_box(16);
+            let x_3: *mut lean_object = l_Array_replicate(lean_box(0), x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.Split.instInhabitedState.default._closed_1`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            let x_2: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.Split.instInhabitedState.default._closed_3`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_8();
+            let x_4: *mut lean_object = lean_box(0);
+            let x_5: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 2);
+            let x_6: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 8, 0);
+                lean_ctor_set(o, 0, x_5);
+                lean_ctor_set(o, 1, x_4);
+                lean_ctor_set(o, 2, x_3);
+                lean_ctor_set(o, 3, x_2);
+                lean_ctor_set(o, 4, x_4);
+                lean_ctor_set(o, 5, x_4);
+                lean_ctor_set(o, 6, x_3);
+                lean_ctor_set(o, 7, x_1);
+                o
+            };
+            x_6
+        }
+    }
+
+    /// `Lean.Meta.Grind.Clean.instInhabitedState.default._closed_0`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.PersistentHashMap.empty._at_.Lean.Meta.Grind.EMatch.instInhabitedState.default.spec_1._closed_0`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_PersistentHashMap_empty___at___00Lean_Meta_Grind_EMatch_instInhabitedState_default_spec__1___redArg();
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Clean.instInhabitedState.default._closed_1`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_11();
+            let x_2: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.emptySC._closed_0`
+    unsafe fn closed_13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_ShareCommon_objectFactory;
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_ShareCommon_mkStateImpl(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedENode.default._closed_0`
+    unsafe fn closed_14() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_instInhabitedEMatchDiagSource_default;
+            let x_2: u8 = 1u8;
+            let x_3: *mut lean_object = lean_box(0);
+            let x_4: *mut lean_object = lean_box(0);
+            let x_5: *mut lean_object = lean_box(1);
+            let x_6: u8 = 0u8;
+            let x_7: *mut lean_object = lean_box(0);
+            let x_8: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_8, 4);
+            let x_9: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 12, 6);
+                lean_ctor_set(o, 0, x_8);
+                lean_ctor_set(o, 1, x_8);
+                lean_ctor_set(o, 2, x_8);
+                lean_ctor_set(o, 3, x_8);
+                lean_ctor_set(o, 4, x_7);
+                lean_ctor_set(o, 5, x_7);
+                lean_ctor_set(o, 6, x_5);
+                lean_ctor_set(o, 7, x_4);
+                lean_ctor_set(o, 8, x_4);
+                lean_ctor_set(o, 9, x_4);
+                lean_ctor_set(o, 10, x_3);
+                lean_ctor_set(o, 11, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_9, 12 * 8 + 0, x_6);
+            lean_ctor_set_uint8(x_9, 12 * 8 + 1, x_6);
+            lean_ctor_set_uint8(x_9, 12 * 8 + 2, x_6);
+            lean_ctor_set_uint8(x_9, 12 * 8 + 3, x_6);
+            lean_ctor_set_uint8(x_9, 12 * 8 + 4, x_6);
+            lean_ctor_set_uint8(x_9, 12 * 8 + 5, x_2);
+            x_9
+        }
+    }
+
+    /// `Lean.Meta.Grind.instReprSolverTerms._closed_0`
+    unsafe fn closed_15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Grind_instReprSolverTerms_repr___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedCounters.default._closed_1`
+    unsafe fn closed_17() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedCounters.default._closed_2`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_17();
+            lean_inc_n(x_1, 4);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 4, 0);
+                lean_ctor_set(o, 0, x_1);
+                lean_ctor_set(o, 1, x_1);
+                lean_ctor_set(o, 2, x_1);
+                lean_ctor_set(o, 3, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Injective.instInhabitedState.default._closed_1`
+    unsafe fn closed_19() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Injective.instInhabitedState.default._closed_0`
+    unsafe fn closed_20() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Injective.instInhabitedState.default._closed_2`
+    unsafe fn closed_18() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_19();
+            let x_2: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.instHashableCanonArgKey._closed_0`
+    unsafe fn closed_21() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Grind_instHashableCanonArgKey_hash___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instHashableCongrTheoremCacheKey._closed_0`
+    unsafe fn closed_22() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Grind_instHashableCongrTheoremCacheKey___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.SolverExtensionStateSpec._closed_0`
+    unsafe fn closed_23() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, lean_box(0));
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.instBEqCanonArgKey._closed_0`
+    unsafe fn closed_24() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Grind_instBEqCanonArgKey_beq___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedInjectiveInfo.default._closed_0`
+    unsafe fn closed_25() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_1();
+            let x_3: *mut lean_object = lean_box(0);
+            lean_inc_n(x_2, 3);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 5, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_2);
+                lean_ctor_set(o, 4, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedTheoremGuard.default._closed_0`
+    unsafe fn closed_26() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: *mut lean_object = closed_1();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 1);
+                lean_ctor_set(o, 0, x_2);
+                o
+            };
+            lean_ctor_set_uint8(x_3, 1 * 8 + 0, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedEMatchDiagNode.default._closed_0`
+    unsafe fn closed_27() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = l_Lean_Meta_Grind_instInhabitedOrigin_default;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.instToStringAnchorRef._closed_0`
+    unsafe fn closed_28() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Grind_AnchorRef_toString___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.EMatch.instInhabitedState.default._closed_3`
+    unsafe fn closed_30() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.PersistentHashMap.empty._at_.Lean.Meta.Grind.EMatch.instInhabitedState.default.spec_0._closed_0`
+    unsafe fn closed_31() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_PersistentHashMap_empty___at___00Lean_Meta_Grind_EMatch_instInhabitedState_default_spec__0___redArg();
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.EMatch.instInhabitedState.default._closed_1`
+    unsafe fn closed_33() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(32);
+            let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_2);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.EMatch.instInhabitedState.default._closed_2`
+    unsafe fn closed_32() -> *mut lean_object {
+        unsafe {
+            let x_1: usize = 5usize;
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object = lean_box(32);
+            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_5: *mut lean_object = closed_33();
+            lean_inc_n(x_5, 1);
+            let x_6: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 4, 8);
+                lean_ctor_set(o, 0, x_5);
+                lean_ctor_set(o, 1, x_4);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_2);
+                o
+            };
+            lean_ctor_set_usize(x_6, 4, x_1);
+            x_6
+        }
+    }
+
+    /// `Lean.Meta.Grind.EMatch.instInhabitedState.default._closed_0`
+    unsafe fn closed_34() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.EMatch.instInhabitedState.default._closed_4`
+    unsafe fn closed_29() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_30();
+            let x_2: *mut lean_object = closed_12();
+            let x_3: *mut lean_object = closed_31();
+            let x_4: *mut lean_object = closed_32();
+            let x_5: *mut lean_object = lean_box(0);
+            let x_6: *mut lean_object = closed_34();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 2);
+            lean_inc_n(x_6, 1);
+            let x_7: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 11, 0);
+                lean_ctor_set(o, 0, x_6);
+                lean_ctor_set(o, 1, x_5);
+                lean_ctor_set(o, 2, x_4);
+                lean_ctor_set(o, 3, x_4);
+                lean_ctor_set(o, 4, x_5);
+                lean_ctor_set(o, 5, x_5);
+                lean_ctor_set(o, 6, x_5);
+                lean_ctor_set(o, 7, x_3);
+                lean_ctor_set(o, 8, x_5);
+                lean_ctor_set(o, 9, x_2);
+                lean_ctor_set(o, 10, x_1);
+                o
+            };
+            x_7
+        }
+    }
+
+    /// `Lean.Meta.Grind.eqCongrSymmPlaceholderProof._closed_0`
+    unsafe fn closed_37() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "[eq_congr_symm]".as_ptr() as *const core::ffi::c_char,
+                15,
+            );
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.eqCongrSymmPlaceholderProof._closed_1`
+    unsafe fn closed_36() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_37();
+            let x_2: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 1);
+            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.eqCongrSymmPlaceholderProof._closed_2`
+    unsafe fn closed_35() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_36();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedGoal.default._closed_0`
+    unsafe fn closed_38() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Lean_Meta_Grind_instInhabitedGoalState_default;
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedENodeMap._private_1._closed_0`
+    unsafe fn closed_39() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.instMonadBacktrackSavedStateGrindM._closed_0`
+    unsafe fn closed_41() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Grind_instMonadBacktrackSavedStateGrindM___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    11,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instMonadBacktrackSavedStateGrindM._closed_1`
+    unsafe fn closed_40() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_41();
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Grind_saveState___boxed as *mut core::ffi::c_void,
+                    10,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_1, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.instHashablePreInstance._closed_0`
+    unsafe fn closed_43() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Grind_instHashablePreInstance___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    3,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instHashablePreInstance._closed_7`
+    unsafe fn closed_45() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Id_instMonad___lam__6 as *mut core::ffi::c_void, 4, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instHashablePreInstance._closed_6`
+    unsafe fn closed_47() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Id_instMonad___lam__5___boxed as *mut core::ffi::c_void,
+                    4,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instHashablePreInstance._closed_5`
+    unsafe fn closed_48() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Id_instMonad___lam__4___boxed as *mut core::ffi::c_void,
+                    4,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instHashablePreInstance._closed_4`
+    unsafe fn closed_49() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Id_instMonad___lam__3 as *mut core::ffi::c_void, 4, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instHashablePreInstance._closed_3`
+    unsafe fn closed_50() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Id_instMonad___lam__2___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instHashablePreInstance._closed_2`
+    unsafe fn closed_52() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Id_instMonad___lam__1___boxed as *mut core::ffi::c_void,
+                    4,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instHashablePreInstance._closed_1`
+    unsafe fn closed_53() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Id_instMonad___lam__0 as *mut core::ffi::c_void, 4, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instHashablePreInstance._closed_8`
+    unsafe fn closed_51() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_52();
+            let x_2: *mut lean_object = closed_53();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.instHashablePreInstance._closed_9`
+    unsafe fn closed_46() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_47();
+            let x_2: *mut lean_object = closed_48();
+            let x_3: *mut lean_object = closed_49();
+            let x_4: *mut lean_object = closed_50();
+            let x_5: *mut lean_object = closed_51();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_5, 1);
+            let x_6: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 5, 0);
+                lean_ctor_set(o, 0, x_5);
+                lean_ctor_set(o, 1, x_4);
+                lean_ctor_set(o, 2, x_3);
+                lean_ctor_set(o, 3, x_2);
+                lean_ctor_set(o, 4, x_1);
+                o
+            };
+            x_6
+        }
+    }
+
+    /// `Lean.Meta.Grind.instHashablePreInstance._closed_10`
+    unsafe fn closed_44() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_45();
+            let x_2: *mut lean_object = closed_46();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.instHashablePreInstance._closed_11`
+    unsafe fn closed_42() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_43();
+            let x_2: *mut lean_object = closed_44();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Grind_instHashablePreInstance___lam__1___boxed
+                        as *mut core::ffi::c_void,
+                    3,
+                    2,
+                );
+                lean_closure_set(c, 0, x_2);
+                lean_closure_set(c, 1, x_1);
+                c
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedDelayedTheoremInstance.default._closed_0`
+    unsafe fn closed_54() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object = closed_1();
+            let x_4: *mut lean_object = l_Lean_Meta_Grind_instInhabitedEMatchTheorem_default;
+            lean_inc_n(x_3, 2);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 6, 0);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_3);
+                lean_ctor_set(o, 2, x_3);
+                lean_ctor_set(o, 3, x_2);
+                lean_ctor_set(o, 4, x_1);
+                lean_ctor_set(o, 5, x_1);
+                o
+            };
+            x_5
+        }
+    }
+
+    /// `Lean.Meta.Grind.instBEqCongrTheoremCacheKey._closed_0`
+    unsafe fn closed_55() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Grind_instBEqCongrTheoremCacheKey___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.UnitLike.instInhabitedState.default._closed_0`
+    unsafe fn closed_56() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.instBEqPreInstance._closed_0`
+    unsafe fn closed_57() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_44();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Grind_instBEqPreInstance___lam__1___boxed as *mut core::ffi::c_void,
+                    3,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedSplitSource.default._closed_0`
+    unsafe fn closed_58() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_instInhabitedOrigin_default;
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedEMatchDiagSource.default._closed_3`
+    unsafe fn closed_59() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = l_Lean_Meta_Grind_instInhabitedOrigin_default;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedEMatchDiagInfo.default._closed_0`
+    unsafe fn closed_60() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_instInhabitedEMatchDiagNode_default;
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object = l_Lean_instInhabitedLocalContext_default;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedGoalState.default._closed_5`
+    unsafe fn closed_62() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_39();
+            let x_2: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedGoalState.default._closed_4`
+    unsafe fn closed_63() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_39();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_8();
+            let x_4: *mut lean_object = lean_box(0);
+            let x_5: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 2);
+            let x_6: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 8, 0);
+                lean_ctor_set(o, 0, x_5);
+                lean_ctor_set(o, 1, x_4);
+                lean_ctor_set(o, 2, x_3);
+                lean_ctor_set(o, 3, x_2);
+                lean_ctor_set(o, 4, x_4);
+                lean_ctor_set(o, 5, x_4);
+                lean_ctor_set(o, 6, x_3);
+                lean_ctor_set(o, 7, x_1);
+                o
+            };
+            x_6
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedGoalState.default._closed_3`
+    unsafe fn closed_64() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Std_Queue_empty___redArg();
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedGoalState.default._closed_2`
+    unsafe fn closed_65() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.PersistentHashMap.empty._at_.Lean.Meta.Grind.instInhabitedGoalState.default.spec_1._closed_0`
+    unsafe fn closed_66() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_PersistentHashMap_empty___at___00Lean_Meta_Grind_instInhabitedGoalState_default_spec__1___redArg();
+            x_1
+        }
+    }
+
+    /// `Lean.PersistentHashMap.empty._at_.Lean.Meta.Grind.instInhabitedGoalState.default.spec_0._closed_0`
+    unsafe fn closed_67() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_PersistentHashMap_empty___at___00Lean_Meta_Grind_instInhabitedGoalState_default_spec__0___redArg();
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedGoalState.default._closed_0`
+    unsafe fn closed_69() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(32);
+            let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_2);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedGoalState.default._closed_1`
+    unsafe fn closed_68() -> *mut lean_object {
+        unsafe {
+            let x_1: usize = 5usize;
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object = lean_box(32);
+            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_5: *mut lean_object = closed_69();
+            lean_inc_n(x_5, 1);
+            let x_6: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 4, 8);
+                lean_ctor_set(o, 0, x_5);
+                lean_ctor_set(o, 1, x_4);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_2);
+                o
+            };
+            lean_ctor_set_usize(x_6, 4, x_1);
+            x_6
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedGoalState.default._closed_6`
+    unsafe fn closed_61() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_62();
+            let x_2: *mut lean_object = closed_63();
+            let x_3: *mut lean_object = l_Lean_Meta_Grind_Injective_instInhabitedState_default;
+            let x_4: *mut lean_object = l_Lean_Meta_Grind_EMatch_instInhabitedState_default;
+            let x_5: *mut lean_object = closed_64();
+            let x_6: u8 = 0u8;
+            let x_7: *mut lean_object = closed_65();
+            let x_8: *mut lean_object = closed_66();
+            let x_9: *mut lean_object = closed_67();
+            let x_10: *mut lean_object = closed_68();
+            let x_11: *mut lean_object = closed_39();
+            let x_12: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_5, 1);
+            lean_inc_n(x_7, 3);
+            lean_inc_n(x_8, 1);
+            lean_inc_n(x_9, 1);
+            lean_inc_n(x_10, 2);
+            lean_inc_n(x_11, 4);
+            let x_13: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 18, 1);
+                lean_ctor_set(o, 0, x_12);
+                lean_ctor_set(o, 1, x_11);
+                lean_ctor_set(o, 2, x_10);
+                lean_ctor_set(o, 3, x_11);
+                lean_ctor_set(o, 4, x_9);
+                lean_ctor_set(o, 5, x_11);
+                lean_ctor_set(o, 6, x_8);
+                lean_ctor_set(o, 7, x_7);
+                lean_ctor_set(o, 8, x_7);
+                lean_ctor_set(o, 9, x_12);
+                lean_ctor_set(o, 10, x_5);
+                lean_ctor_set(o, 11, x_10);
+                lean_ctor_set(o, 12, x_11);
+                lean_ctor_set(o, 13, x_4);
+                lean_ctor_set(o, 14, x_3);
+                lean_ctor_set(o, 15, x_2);
+                lean_ctor_set(o, 16, x_1);
+                lean_ctor_set(o, 17, x_7);
+                o
+            };
+            lean_ctor_set_uint8(x_13, 18 * 8 + 0, x_6);
+            x_13
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedMethods.default._closed_0`
+    unsafe fn closed_71() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Grind_instInhabitedMethods_default___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    12,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedMethods.default._closed_1`
+    unsafe fn closed_70() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Grind_EvalTactic_skip___boxed as *mut core::ffi::c_void,
+                    12,
+                    0,
+                );
+                c
+            };
+            let x_2: *mut lean_object = closed_71();
+            lean_inc_n(x_2, 2);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedSplitInfo.default._closed_0`
+    unsafe fn closed_72() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_instInhabitedSplitSource_default;
+            let x_2: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.instBEqEMatchDiagNode._closed_0`
+    unsafe fn closed_73() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Grind_instBEqEMatchDiagNode_beq___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instHashableSplitInfo._closed_0`
+    unsafe fn closed_74() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Grind_SplitInfo_hash___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.congrPlaceholderProof._closed_0`
+    unsafe fn closed_77() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("[congruence]".as_ptr() as *const core::ffi::c_char, 12);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.congrPlaceholderProof._closed_1`
+    unsafe fn closed_76() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_77();
+            let x_2: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 1);
+            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.congrPlaceholderProof._closed_2`
+    unsafe fn closed_75() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_76();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.instHashableEMatchDiagNode._closed_0`
+    unsafe fn closed_78() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Grind_instHashableEMatchDiagNode_hash___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedNewRawFact.default._closed_0`
+    unsafe fn closed_79() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_instInhabitedEMatchDiagSource_default;
+            let x_2: *mut lean_object = l_Lean_Meta_Grind_instInhabitedSplitSource_default;
+            let x_3: *mut lean_object = lean_box(0);
+            let x_4: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 2);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 5, 0);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_4);
+                lean_ctor_set(o, 2, x_3);
+                lean_ctor_set(o, 3, x_2);
+                lean_ctor_set(o, 4, x_1);
+                o
+            };
+            x_5
+        }
+    }
+
+    /// `Lean.Meta.Grind.«doElemTrace_goal[_]__»._closed_17`
+    unsafe fn closed_85() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("term".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.«doElemTrace_goal[_]__»._closed_18`
+    unsafe fn closed_84() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_85();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.«doElemTrace_goal[_]__»._closed_19`
+    unsafe fn closed_83() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_84();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(7, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.«doElemTrace_goal[_]__»._closed_15`
+    unsafe fn closed_88() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "interpolatedStr".as_ptr() as *const core::ffi::c_char,
+                15,
+            );
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.«doElemTrace_goal[_]__»._closed_16`
+    unsafe fn closed_87() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_88();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.«doElemTrace_goal[_]__»._closed_20`
+    unsafe fn closed_86() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_83();
+            let x_2: *mut lean_object = closed_87();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.«doElemTrace_goal[_]__»._closed_13`
+    unsafe fn closed_90() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("orelse".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.«doElemTrace_goal[_]__»._closed_14`
+    unsafe fn closed_89() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_90();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.«doElemTrace_goal[_]__»._closed_21`
+    unsafe fn closed_82() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_83();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: *mut lean_object = closed_89();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(2, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Meta.Grind.«doElemTrace_goal[_]__»._closed_10`
+    unsafe fn closed_93() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("]".as_ptr() as *const core::ffi::c_char, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.«doElemTrace_goal[_]__»._closed_11`
+    unsafe fn closed_92() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_93();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(5, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.«doElemTrace_goal[_]__»._closed_6`
+    unsafe fn closed_97() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("ident".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.«doElemTrace_goal[_]__»._closed_7`
+    unsafe fn closed_96() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_97();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.«doElemTrace_goal[_]__»._closed_8`
+    unsafe fn closed_95() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_96();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.«doElemTrace_goal[_]__»._closed_4`
+    unsafe fn closed_99() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("trace_goal[".as_ptr() as *const core::ffi::c_char, 11);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.«doElemTrace_goal[_]__»._closed_5`
+    unsafe fn closed_98() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_99();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(5, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.«doElemTrace_goal[_]__»._closed_2`
+    unsafe fn closed_101() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("andthen".as_ptr() as *const core::ffi::c_char, 7);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.«doElemTrace_goal[_]__»._closed_3`
+    unsafe fn closed_100() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_101();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.«doElemTrace_goal[_]__»._closed_9`
+    unsafe fn closed_94() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_95();
+            let x_2: *mut lean_object = closed_98();
+            let x_3: *mut lean_object = closed_100();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(2, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Meta.Grind.«doElemTrace_goal[_]__»._closed_12`
+    unsafe fn closed_91() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_92();
+            let x_2: *mut lean_object = closed_94();
+            let x_3: *mut lean_object = closed_100();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(2, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Meta.Grind.«doElemTrace_goal[_]__»._closed_22`
+    unsafe fn closed_81() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_82();
+            let x_2: *mut lean_object = closed_91();
+            let x_3: *mut lean_object = closed_100();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(2, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Meta.Grind.«doElemTrace_goal[_]__»._closed_0`
+    unsafe fn closed_103() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "doElemTrace_goal[_]__".as_ptr() as *const core::ffi::c_char,
+                21,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._closed_7._@.Lean.Meta.Tactic.Grind.Types.1294673021._hygCtx._hyg.4`
+    unsafe fn closed_104() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Grind".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._closed_6._@.Lean.Meta.Tactic.Grind.Types.1294673021._hygCtx._hyg.4`
+    unsafe fn closed_105() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Meta".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._closed_5._@.Lean.Meta.Tactic.Grind.Types.1294673021._hygCtx._hyg.4`
+    unsafe fn closed_106() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.«doElemTrace_goal[_]__»._closed_1`
+    unsafe fn closed_102() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_103();
+            let x_2: *mut lean_object = closed_104();
+            let x_3: *mut lean_object = closed_105();
+            let x_4: *mut lean_object = closed_106();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Meta.Grind.«doElemTrace_goal[_]__»._closed_23`
+    unsafe fn closed_80() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_81();
+            let x_2: *mut lean_object = lean_box(1022);
+            let x_3: *mut lean_object = closed_102();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(3, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedActionResult.default._closed_0`
+    unsafe fn closed_107() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.instBEqSplitInfo._closed_0`
+    unsafe fn closed_108() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Grind_SplitInfo_beq___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedMethods`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedMethods() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_instInhabitedMethods_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedCaseTrace.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedCaseTrace_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedSplitInfo`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedSplitInfo() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_instInhabitedSplitInfo_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Split.instInhabitedState.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_Split_instInhabitedState_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.UnitLike.instInhabitedState`
+    pub unsafe fn init_l_Lean_Meta_Grind_UnitLike_instInhabitedState() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_UnitLike_instInhabitedState_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Clean.instInhabitedState.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_Clean_instInhabitedState_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.emptySC`
+    pub unsafe fn init_l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_emptySC()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_13();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedENode.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedENode_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_14();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instReprSolverTerms`
+    pub unsafe fn init_l_Lean_Meta_Grind_instReprSolverTerms() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_15();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedCounters.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedCounters_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_16();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Injective.instInhabitedState.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_Injective_instInhabitedState_default() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object = closed_18();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instHashableCanonArgKey`
+    pub unsafe fn init_l_Lean_Meta_Grind_instHashableCanonArgKey() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_21();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instHashableCongrTheoremCacheKey`
+    pub unsafe fn init_l_Lean_Meta_Grind_instHashableCongrTheoremCacheKey() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_22();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.SolverExtensionStateSpec`
+    pub unsafe fn init_l_Lean_Meta_Grind_SolverExtensionStateSpec() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_23();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instBEqCanonArgKey`
+    pub unsafe fn init_l_Lean_Meta_Grind_instBEqCanonArgKey() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_24();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedInjectiveInfo.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedInjectiveInfo_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_25();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedEMatchDiagInfo`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedEMatchDiagInfo() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_instInhabitedEMatchDiagInfo_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedSplitSource`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedSplitSource() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_instInhabitedSplitSource_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedSolverTerms`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedSolverTerms() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedTheoremGuard.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedTheoremGuard_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_26();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.EMatch.instInhabitedState`
+    pub unsafe fn init_l_Lean_Meta_Grind_EMatch_instInhabitedState() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_EMatch_instInhabitedState_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedEMatchDiagNode.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedEMatchDiagNode_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_27();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instToStringAnchorRef`
+    pub unsafe fn init_l_Lean_Meta_Grind_instToStringAnchorRef() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_28();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.EMatch.instInhabitedState.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_EMatch_instInhabitedState_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_29();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Split.instInhabitedState`
+    pub unsafe fn init_l_Lean_Meta_Grind_Split_instInhabitedState() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_Split_instInhabitedState_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.anchorPrefixToString._boxed_const_1`
+    pub unsafe fn init_l_Lean_Meta_Grind_anchorPrefixToString___boxed__const__1() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: u32 = 48u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.eqCongrSymmPlaceholderProof`
+    pub unsafe fn init_l_Lean_Meta_Grind_eqCongrSymmPlaceholderProof() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_35();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedGoal.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedGoal_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_38();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedENodeMap._private_1`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedENodeMap___private__1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_39();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instMonadBacktrackSavedStateGrindM`
+    pub unsafe fn init_l_Lean_Meta_Grind_instMonadBacktrackSavedStateGrindM() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_40();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instHashablePreInstance`
+    pub unsafe fn init_l_Lean_Meta_Grind_instHashablePreInstance() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_42();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedDelayedTheoremInstance.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedDelayedTheoremInstance_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_54();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instBEqCongrTheoremCacheKey`
+    pub unsafe fn init_l_Lean_Meta_Grind_instBEqCongrTheoremCacheKey() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_55();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Clean.instInhabitedState`
+    pub unsafe fn init_l_Lean_Meta_Grind_Clean_instInhabitedState() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_Clean_instInhabitedState_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedEMatchDiagNode`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedEMatchDiagNode() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_instInhabitedEMatchDiagNode_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Injective.instInhabitedState`
+    pub unsafe fn init_l_Lean_Meta_Grind_Injective_instInhabitedState() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_Injective_instInhabitedState_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedGoalState`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedGoalState() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_instInhabitedGoalState_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.UnitLike.instInhabitedState.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_UnitLike_instInhabitedState_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_56();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedENodeMap`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedENodeMap() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_39();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instBEqPreInstance`
+    pub unsafe fn init_l_Lean_Meta_Grind_instBEqPreInstance() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_57();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedParentSet.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedParentSet_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedTheoremGuard`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedTheoremGuard() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_instInhabitedTheoremGuard_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedSolverExtensionState`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedSolverExtensionState() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_SolverExtensionStateSpec;
+            let x_2: *mut lean_object = lean_ctor_get(x_1, 1);
+            lean_inc_n(x_2, 1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedENode`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedENode() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_instInhabitedENode_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedSplitSource.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedSplitSource_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_58();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedCaseTrace`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedCaseTrace() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_instInhabitedCaseTrace_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedSolverTerms.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedSolverTerms_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedInjectiveInfo`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedInjectiveInfo() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_instInhabitedInjectiveInfo_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedCounters`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedCounters() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_instInhabitedCounters_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedEMatchDiagSource.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedEMatchDiagSource_default() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object = closed_59();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedEMatchDiagInfo.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedEMatchDiagInfo_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_60();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedGoalState.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedGoalState_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_61();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedMethods.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedMethods_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_70();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedSplitInfo.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedSplitInfo_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_72();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedEMatchDiagSource`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedEMatchDiagSource() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_instInhabitedEMatchDiagSource_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instBEqEMatchDiagNode`
+    pub unsafe fn init_l_Lean_Meta_Grind_instBEqEMatchDiagNode() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_73();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instHashableSplitInfo`
+    pub unsafe fn init_l_Lean_Meta_Grind_instHashableSplitInfo() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_74();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedAction`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedAction() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Grind_Action_notApplicable___boxed as *mut core::ffi::c_void,
+                    13,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.congrPlaceholderProof`
+    pub unsafe fn init_l_Lean_Meta_Grind_congrPlaceholderProof() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_75();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instHashableEMatchDiagNode`
+    pub unsafe fn init_l_Lean_Meta_Grind_instHashableEMatchDiagNode() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_78();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedNewRawFact.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedNewRawFact_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_79();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.MethodsRefPointed`
+    pub unsafe fn init_l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_MethodsRefPointed()
+    -> *mut lean_object {
+        unsafe { lean_box(0) }
+    }
+
+    /// `Lean.Meta.Grind.«doElemTrace_goal[_]__»`
+    pub unsafe fn init_l_Lean_Meta_Grind_doElemTrace__goal_x5b___x5d____() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_80();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedParentSet`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedParentSet() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedNewRawFact`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedNewRawFact() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_instInhabitedNewRawFact_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedActionResult.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedActionResult_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_107();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedDelayedTheoremInstance`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedDelayedTheoremInstance() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                l_Lean_Meta_Grind_instInhabitedDelayedTheoremInstance_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instBEqSplitInfo`
+    pub unsafe fn init_l_Lean_Meta_Grind_instBEqSplitInfo() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_108();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedGoal`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedGoal() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_instInhabitedGoal_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedActionResult`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedActionResult() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_instInhabitedActionResult_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

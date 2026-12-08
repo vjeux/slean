@@ -104,3 +104,17 @@ impl RecArgCandidates {
         RecArgCandidates(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    /// `Lean.Elab.Structural.maxCombinationSize`
+    pub unsafe fn init_l_Lean_Elab_Structural_maxCombinationSize() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(10);
+            x_1
+        }
+    }
+}

@@ -575,3 +575,122 @@ impl TheoryState {
         TheoryState(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 4, 0) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Array_mkEmpty(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
+        fn l_Array_push(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Array_replicate(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+    }
+
+    /// `Std.Sat.AIG.empty._at_._private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic.0.Lean.Meta.Tactic.BVDecide.CegarM.TheoryState.new.spec_0._closed_1`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = lean_box(16);
+            let x_3: *mut lean_object = l_Array_replicate(lean_box(0), x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Std.Sat.AIG.empty._at_._private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic.0.Lean.Meta.Tactic.BVDecide.CegarM.TheoryState.new.spec_0._closed_2`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            let x_2: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Std.Sat.AIG.empty._at_._private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic.0.Lean.Meta.Tactic.BVDecide.CegarM.TheoryState.new.spec_0._closed_0`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = lean_box(1);
+            let x_3: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_2);
+            let x_4: *mut lean_object = l_Array_push(lean_box(0), x_3, x_1);
+            x_4
+        }
+    }
+
+    /// `Std.Sat.AIG.empty._at_._private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic.0.Lean.Meta.Tactic.BVDecide.CegarM.TheoryState.new.spec_0._closed_3`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Tactic.BVDecide.CegarM.drainNewHyps._redArg._closed_0`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Tactic.BVDecide.CegarCert.solvedWithPreProcessing._closed_0`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_5();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Std.Sat.AIG.empty._at_._private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic.0.Lean.Meta.Tactic.BVDecide.CegarM.TheoryState.new.spec_0`
+    pub unsafe fn init_l_Std_Sat_AIG_empty___at___00__private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Basic_0__Lean_Meta_Tactic_BVDecide_CegarM_TheoryState_new_spec__0()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.BVDecide.CegarCert.solvedWithPreProcessing`
+    pub unsafe fn init_l_Lean_Meta_Tactic_BVDecide_CegarCert_solvedWithPreProcessing()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

@@ -82,12 +82,23 @@ impl ControlInfo {
     }
 }
 
-/// The module's built-in registrations, in initialization order (lean-abi-gen's builtins).
-pub mod registrations {
-    #![allow(unused_unsafe, clippy::all)]
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
     use slean_rt::lean::*;
 
     unsafe extern "C" {
+        static l_Lean_Elab_Do_instInhabitedControlInfo_default: *mut lean_object;
+        fn l_Lean_Elab_Do_instToMessageDataControlInfo___lam__0(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Elab_Do_instToMessageDataControlInfo___lam__1(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_NameSet_empty: *mut lean_object;
         fn l_Lean_Name_mkStr4(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -104,8 +115,84 @@ pub mod registrations {
         ) -> *mut lean_object;
     }
 
-    /// `_private.Lean.Elab.Do.InferControlInfo.0.Lean.Elab.Do.initFn._closed_0._@.Lean.Elab.Do.InferControlInfo.1357362724._hygCtx._hyg.2`
+    /// `Lean.Elab.Do.instInhabitedControlInfo.default._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_NameSet_empty;
+            let x_2: *mut lean_object = lean_box(1);
+            let x_3: u8 = 0u8;
+            lean_inc_n(x_1, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 4);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_4, 2 * 8 + 0, x_3);
+            lean_ctor_set_uint8(x_4, 2 * 8 + 1, x_3);
+            lean_ctor_set_uint8(x_4, 2 * 8 + 2, x_3);
+            lean_ctor_set_uint8(x_4, 2 * 8 + 3, x_3);
+            x_4
+        }
+    }
+
+    /// `Lean.Elab.Do.ControlInfo.empty._closed_0`
     unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_NameSet_empty;
+            let x_2: u8 = 1u8;
+            let x_3: *mut lean_object = lean_box(0);
+            let x_4: u8 = 0u8;
+            lean_inc_n(x_1, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 4);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 2 * 8 + 0, x_4);
+            lean_ctor_set_uint8(x_5, 2 * 8 + 1, x_4);
+            lean_ctor_set_uint8(x_5, 2 * 8 + 2, x_4);
+            lean_ctor_set_uint8(x_5, 2 * 8 + 3, x_2);
+            x_5
+        }
+    }
+
+    /// `Lean.Elab.Do.instToMessageDataControlInfo._closed_0`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Elab_Do_instToMessageDataControlInfo___lam__0 as *mut core::ffi::c_void,
+                    3,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Do.instToMessageDataControlInfo._closed_1`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Elab_Do_instToMessageDataControlInfo___lam__1 as *mut core::ffi::c_void,
+                    2,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Elab.Do.InferControlInfo.0.Lean.Elab.Do.initFn._closed_0._@.Lean.Elab.Do.InferControlInfo.1357362724._hygCtx._hyg.2`
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "controlInfoElemAttribute".as_ptr() as *const core::ffi::c_char,
@@ -116,7 +203,7 @@ pub mod registrations {
     }
 
     /// `Lean.Elab.Do.mkControlInfoElemAttributeUnsafe._closed_10`
-    unsafe fn closed_2() -> *mut lean_object {
+    unsafe fn closed_6() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Do".as_ptr() as *const core::ffi::c_char, 2);
@@ -125,7 +212,7 @@ pub mod registrations {
     }
 
     /// `Lean.Elab.Do.mkControlInfoElemAttributeUnsafe._closed_9`
-    unsafe fn closed_3() -> *mut lean_object {
+    unsafe fn closed_7() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Elab".as_ptr() as *const core::ffi::c_char, 4);
@@ -134,7 +221,7 @@ pub mod registrations {
     }
 
     /// `Lean.Elab.Do.mkControlInfoElemAttributeUnsafe._closed_4`
-    unsafe fn closed_4() -> *mut lean_object {
+    unsafe fn closed_8() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
@@ -143,12 +230,12 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Do.InferControlInfo.0.Lean.Elab.Do.initFn._closed_1._@.Lean.Elab.Do.InferControlInfo.1357362724._hygCtx._hyg.2`
-    unsafe fn closed_0() -> *mut lean_object {
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1();
-            let x_2: *mut lean_object = closed_2();
-            let x_3: *mut lean_object = closed_3();
-            let x_4: *mut lean_object = closed_4();
+            let x_1: *mut lean_object = closed_5();
+            let x_2: *mut lean_object = closed_6();
+            let x_3: *mut lean_object = closed_7();
+            let x_4: *mut lean_object = closed_8();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -159,7 +246,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Do.InferControlInfo.0.Lean.Elab.Do.controlInfoElemAttribute._regBuiltin.Lean.Elab.Do.controlInfoElemAttribute.docString_1._closed_0`
-    unsafe fn closed_5() -> *mut lean_object {
+    unsafe fn closed_9() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes("Registers a `ControlInfo` inference handler for the given `doElem` syntax node kind.\n\nA handler should have type `ControlInfoHandler` (i.e. `DoElem → TermElabM ControlInfo`).\nFor pure handlers, use `fun stx => return ControlInfo.pure`.".as_ptr() as *const core::ffi::c_char, 237);
             x_1
@@ -167,7 +254,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Do.InferControlInfo.0.Lean.Elab.Do.controlInfoElemAttribute._regBuiltin.Lean.Elab.Do.controlInfoElemAttribute.declRange_3._closed_4`
-    unsafe fn closed_8() -> *mut lean_object {
+    unsafe fn closed_12() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(43);
             let x_2: *mut lean_object = lean_box(126);
@@ -182,7 +269,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Do.InferControlInfo.0.Lean.Elab.Do.controlInfoElemAttribute._regBuiltin.Lean.Elab.Do.controlInfoElemAttribute.declRange_3._closed_3`
-    unsafe fn closed_9() -> *mut lean_object {
+    unsafe fn closed_13() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(19);
             let x_2: *mut lean_object = lean_box(126);
@@ -197,12 +284,12 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Do.InferControlInfo.0.Lean.Elab.Do.controlInfoElemAttribute._regBuiltin.Lean.Elab.Do.controlInfoElemAttribute.declRange_3._closed_5`
-    unsafe fn closed_7() -> *mut lean_object {
+    unsafe fn closed_11() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(43);
-            let x_2: *mut lean_object = closed_8();
+            let x_2: *mut lean_object = closed_12();
             let x_3: *mut lean_object = lean_box(19);
-            let x_4: *mut lean_object = closed_9();
+            let x_4: *mut lean_object = closed_13();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -218,7 +305,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Do.InferControlInfo.0.Lean.Elab.Do.controlInfoElemAttribute._regBuiltin.Lean.Elab.Do.controlInfoElemAttribute.declRange_3._closed_1`
-    unsafe fn closed_11() -> *mut lean_object {
+    unsafe fn closed_15() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(39);
             let x_2: *mut lean_object = lean_box(127);
@@ -233,7 +320,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Do.InferControlInfo.0.Lean.Elab.Do.controlInfoElemAttribute._regBuiltin.Lean.Elab.Do.controlInfoElemAttribute.declRange_3._closed_0`
-    unsafe fn closed_12() -> *mut lean_object {
+    unsafe fn closed_16() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(119);
@@ -248,12 +335,12 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Do.InferControlInfo.0.Lean.Elab.Do.controlInfoElemAttribute._regBuiltin.Lean.Elab.Do.controlInfoElemAttribute.declRange_3._closed_2`
-    unsafe fn closed_10() -> *mut lean_object {
+    unsafe fn closed_14() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(39);
-            let x_2: *mut lean_object = closed_11();
+            let x_2: *mut lean_object = closed_15();
             let x_3: *mut lean_object = lean_box(0);
-            let x_4: *mut lean_object = closed_12();
+            let x_4: *mut lean_object = closed_16();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -269,10 +356,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Do.InferControlInfo.0.Lean.Elab.Do.controlInfoElemAttribute._regBuiltin.Lean.Elab.Do.controlInfoElemAttribute.declRange_3._closed_6`
-    unsafe fn closed_6() -> *mut lean_object {
+    unsafe fn closed_10() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_7();
-            let x_2: *mut lean_object = closed_10();
+            let x_1: *mut lean_object = closed_11();
+            let x_2: *mut lean_object = closed_14();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -285,11 +372,57 @@ pub mod registrations {
         }
     }
 
-    /// `_private.Lean.Elab.Do.InferControlInfo.0.Lean.Elab.Do.controlInfoElemAttribute._regBuiltin.Lean.Elab.Do.controlInfoElemAttribute.docString_1`
-    pub unsafe fn reg_0() -> *mut lean_object {
+    /// `Lean.Elab.Do.ControlInfo.pure`
+    pub unsafe fn init_l_Lean_Elab_Do_ControlInfo_pure() -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_0();
-            let x_3: *mut lean_object = closed_5();
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Do.instInhabitedControlInfo`
+    pub unsafe fn init_l_Lean_Elab_Do_instInhabitedControlInfo() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Elab_Do_instInhabitedControlInfo_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Do.instInhabitedControlInfo.default`
+    pub unsafe fn init_l_Lean_Elab_Do_instInhabitedControlInfo_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Do.ControlInfo.empty`
+    pub unsafe fn init_l_Lean_Elab_Do_ControlInfo_empty() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Do.instToMessageDataControlInfo`
+    pub unsafe fn init_l_Lean_Elab_Do_instToMessageDataControlInfo() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.Do.InferControlInfo.0.Lean.Elab.Do.controlInfoElemAttribute._regBuiltin.Lean.Elab.Do.controlInfoElemAttribute.docString_1`
+    pub unsafe fn reg_l___private_Lean_Elab_Do_InferControlInfo_0__Lean_Elab_Do_controlInfoElemAttribute___regBuiltin_Lean_Elab_Do_controlInfoElemAttribute_docString__1()
+    -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_9();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
@@ -298,10 +431,11 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Do.InferControlInfo.0.Lean.Elab.Do.controlInfoElemAttribute._regBuiltin.Lean.Elab.Do.controlInfoElemAttribute.declRange_3`
-    pub unsafe fn reg_1() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Do_InferControlInfo_0__Lean_Elab_Do_controlInfoElemAttribute___regBuiltin_Lean_Elab_Do_controlInfoElemAttribute_declRange__3()
+    -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_0();
-            let x_3: *mut lean_object = closed_6();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_10();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);

@@ -602,3 +602,741 @@ impl<T0: crate::Handle> ResponseError<T0> {
         )
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Lean_JsonRpc_instBEqErrorCode_beq___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_JsonRpc_instBEqRequestID_beq___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_JsonRpc_instCoeJsonNumberRequestID___lam__0(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_JsonRpc_instCoeOutResponseErrorUnitMessage___lam__0(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_JsonRpc_instCoeStringRequestID___lam__0(a0: *mut lean_object)
+        -> *mut lean_object;
+        fn l_Lean_JsonRpc_instFromJsonErrorCode___lam__0___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_JsonRpc_instFromJsonMessageDirection_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_JsonRpc_instFromJsonMessageKind_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_JsonRpc_instFromJsonMessage___lam__0(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_JsonRpc_instFromJsonRequestID___lam__0(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_JsonRpc_instHashableRequestID_hash___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_JsonRpc_instInhabitedMessageMetaData_default: *mut lean_object;
+        static l_Lean_JsonRpc_instInhabitedMessage_default: *mut lean_object;
+        static l_Lean_JsonRpc_instInhabitedRequestID_default: *mut lean_object;
+        fn l_Lean_JsonRpc_instOrdRequestID_ord___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_JsonRpc_instToJsonErrorCode___lam__0___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_JsonRpc_instToJsonMessageDirection_toJson___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_JsonRpc_instToJsonMessageKind_toJson___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_JsonRpc_instToJsonMessage___lam__0(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_JsonRpc_instToJsonRequestID___lam__0(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_JsonRpc_instToStringRequestID___lam__0(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Json_Structured_fromJson_x3f(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Json_Structured_toJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Json_getStr_x3f(a0: *mut lean_object) -> *mut lean_object;
+        fn l_id___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
+    }
+
+    /// `Lean.JsonRpc.instCoeStringRequestID._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_JsonRpc_instCoeStringRequestID___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instFromJsonMessage._closed_1`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Json_Structured_fromJson_x3f as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instFromJsonMessage._closed_0`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Json_getStr_x3f as *mut core::ffi::c_void, 1, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instFromJsonErrorCode._closed_0`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_JsonRpc_instFromJsonErrorCode___lam__0___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instFromJsonRequestID._closed_0`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_JsonRpc_instFromJsonRequestID___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instFromJsonMessage._closed_2`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            let x_2: *mut lean_object = closed_3();
+            let x_3: *mut lean_object = closed_4();
+            let x_4: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_JsonRpc_instFromJsonMessage___lam__0 as *mut core::ffi::c_void,
+                    5,
+                    4,
+                );
+                lean_closure_set(c, 0, x_4);
+                lean_closure_set(c, 1, x_3);
+                lean_closure_set(c, 2, x_2);
+                lean_closure_set(c, 3, x_1);
+                c
+            };
+            x_5
+        }
+    }
+
+    /// `Lean.JsonRpc.instToJsonMessageKind._closed_0`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_JsonRpc_instToJsonMessageKind_toJson___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instToJsonRequestID._closed_0`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_JsonRpc_instToJsonRequestID___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instInhabitedRequestID.default._closed_0`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("".as_ptr() as *const core::ffi::c_char, 0);
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instInhabitedMessage.default._closed_0`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_9();
+            let x_3: *mut lean_object = l_Lean_JsonRpc_instInhabitedRequestID_default;
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.JsonRpc.instToJsonErrorCode._closed_0`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_JsonRpc_instToJsonErrorCode___lam__0___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instFromJsonMessageKind._closed_0`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_JsonRpc_instFromJsonMessageKind_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instInhabitedRequestID.default._closed_1`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.JsonRpc.instBEqRequestID._closed_0`
+    unsafe fn closed_13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_JsonRpc_instBEqRequestID_beq___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instOrdRequestID._closed_0`
+    unsafe fn closed_14() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_JsonRpc_instOrdRequestID_ord___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instInhabitedMessageMetaData.default._closed_0`
+    unsafe fn closed_15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            let x_2: *mut lean_object = l_Lean_JsonRpc_instInhabitedRequestID_default;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.JsonRpc.instToJsonMessage._closed_1`
+    unsafe fn closed_17() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_id___boxed as *mut core::ffi::c_void, 2, 1);
+                lean_closure_set(c, 0, lean_box(0));
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instToJsonMessage._closed_0`
+    unsafe fn closed_18() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Json_Structured_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instToJsonMessage._closed_2`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_17();
+            let x_2: *mut lean_object = closed_18();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_JsonRpc_instToJsonMessage___lam__0 as *mut core::ffi::c_void,
+                    3,
+                    2,
+                );
+                lean_closure_set(c, 0, x_2);
+                lean_closure_set(c, 1, x_1);
+                c
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.JsonRpc.instBEqErrorCode._closed_0`
+    unsafe fn closed_19() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_JsonRpc_instBEqErrorCode_beq___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instFromJsonMessageDirection._closed_0`
+    unsafe fn closed_20() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_JsonRpc_instFromJsonMessageDirection_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instHashableRequestID._closed_0`
+    unsafe fn closed_21() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_JsonRpc_instHashableRequestID_hash___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instCoeOutResponseErrorUnitMessage._closed_0`
+    unsafe fn closed_22() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_JsonRpc_instCoeOutResponseErrorUnitMessage___lam__0
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instToJsonMessageDirection._closed_0`
+    unsafe fn closed_23() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_JsonRpc_instToJsonMessageDirection_toJson___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instToStringRequestID._closed_0`
+    unsafe fn closed_24() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_JsonRpc_instToStringRequestID___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instCoeJsonNumberRequestID._closed_0`
+    unsafe fn closed_25() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_JsonRpc_instCoeJsonNumberRequestID___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instInhabitedRequestID`
+    pub unsafe fn init_l_Lean_JsonRpc_instInhabitedRequestID() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_JsonRpc_instInhabitedRequestID_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instCoeStringRequestID`
+    pub unsafe fn init_l_Lean_JsonRpc_instCoeStringRequestID() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instFromJsonMessage`
+    pub unsafe fn init_l_Lean_JsonRpc_instFromJsonMessage() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instFromJsonErrorCode`
+    pub unsafe fn init_l_Lean_JsonRpc_instFromJsonErrorCode() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instInhabitedErrorCode`
+    pub unsafe fn init_l_Lean_JsonRpc_instInhabitedErrorCode() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instToJsonMessageKind`
+    pub unsafe fn init_l_Lean_JsonRpc_instToJsonMessageKind() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instInhabitedErrorCode.default`
+    pub unsafe fn init_l_Lean_JsonRpc_instInhabitedErrorCode_default() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instToJsonRequestID`
+    pub unsafe fn init_l_Lean_JsonRpc_instToJsonRequestID() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instInhabitedMessage.default`
+    pub unsafe fn init_l_Lean_JsonRpc_instInhabitedMessage_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instToJsonErrorCode`
+    pub unsafe fn init_l_Lean_JsonRpc_instToJsonErrorCode() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instFromJsonMessageKind`
+    pub unsafe fn init_l_Lean_JsonRpc_instFromJsonMessageKind() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_11();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instLTRequestID`
+    pub unsafe fn init_l_Lean_JsonRpc_instLTRequestID() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instInhabitedRequestID.default`
+    pub unsafe fn init_l_Lean_JsonRpc_instInhabitedRequestID_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instBEqRequestID`
+    pub unsafe fn init_l_Lean_JsonRpc_instBEqRequestID() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_13();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instInhabitedMessageDirection.default`
+    pub unsafe fn init_l_Lean_JsonRpc_instInhabitedMessageDirection_default() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.RequestID.ltProp`
+    pub unsafe fn init_l_Lean_JsonRpc_RequestID_ltProp() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instInhabitedMessage`
+    pub unsafe fn init_l_Lean_JsonRpc_instInhabitedMessage() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_JsonRpc_instInhabitedMessage_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instOrdRequestID`
+    pub unsafe fn init_l_Lean_JsonRpc_instOrdRequestID() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_14();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instInhabitedMessageMetaData.default`
+    pub unsafe fn init_l_Lean_JsonRpc_instInhabitedMessageMetaData_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_15();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instToJsonMessage`
+    pub unsafe fn init_l_Lean_JsonRpc_instToJsonMessage() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_16();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instInhabitedMessageDirection`
+    pub unsafe fn init_l_Lean_JsonRpc_instInhabitedMessageDirection() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instBEqErrorCode`
+    pub unsafe fn init_l_Lean_JsonRpc_instBEqErrorCode() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_19();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instFromJsonMessageDirection`
+    pub unsafe fn init_l_Lean_JsonRpc_instFromJsonMessageDirection() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instHashableRequestID`
+    pub unsafe fn init_l_Lean_JsonRpc_instHashableRequestID() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_21();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instCoeOutResponseErrorUnitMessage`
+    pub unsafe fn init_l_Lean_JsonRpc_instCoeOutResponseErrorUnitMessage() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_22();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instToJsonMessageDirection`
+    pub unsafe fn init_l_Lean_JsonRpc_instToJsonMessageDirection() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_23();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instFromJsonRequestID`
+    pub unsafe fn init_l_Lean_JsonRpc_instFromJsonRequestID() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instToStringRequestID`
+    pub unsafe fn init_l_Lean_JsonRpc_instToStringRequestID() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_24();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instInhabitedMessageMetaData`
+    pub unsafe fn init_l_Lean_JsonRpc_instInhabitedMessageMetaData() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_JsonRpc_instInhabitedMessageMetaData_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.JsonRpc.instCoeJsonNumberRequestID`
+    pub unsafe fn init_l_Lean_JsonRpc_instCoeJsonNumberRequestID() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_25();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

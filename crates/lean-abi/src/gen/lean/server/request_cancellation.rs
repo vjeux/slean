@@ -140,3 +140,17 @@ impl RequestCancellationToken {
         RequestCancellationToken(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 4, 0) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    /// `Lean.Server.RequestCancellation.requestCancelled`
+    pub unsafe fn init_l_Lean_Server_RequestCancellation_requestCancelled() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            x_1
+        }
+    }
+}

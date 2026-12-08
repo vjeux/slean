@@ -121,3 +121,111 @@ impl PreDefinition {
         PreDefinition(unsafe { self.0.with_field(8, crate::obj::into_obj(v), 9, 1) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        static l_Lean_Elab_instInhabitedModifiers_default: *mut lean_object;
+        static l_Lean_Elab_instInhabitedPreDefinition_default: *mut lean_object;
+        static l_Lean_Elab_instInhabitedTerminationHints_default: *mut lean_object;
+        fn l_Lean_Expr_const___override(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
+    }
+
+    /// `Lean.Elab.instInhabitedPreDefinition.default._closed_0`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "_inhabitedExprDummy".as_ptr() as *const core::ffi::c_char,
+                19,
+            );
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.instInhabitedPreDefinition.default._closed_1`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Elab.instInhabitedPreDefinition.default._closed_2`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_2();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Elab.instInhabitedPreDefinition.default._closed_3`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Elab_instInhabitedTerminationHints_default;
+            let x_2: *mut lean_object = closed_1();
+            let x_3: *mut lean_object = lean_box(0);
+            let x_4: *mut lean_object = lean_box(0);
+            let x_5: *mut lean_object = l_Lean_Elab_instInhabitedModifiers_default;
+            let x_6: *mut lean_object = lean_box(0);
+            let x_7: u8 = 0u8;
+            let x_8: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 2);
+            lean_inc_n(x_5, 1);
+            let x_9: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 9, 1);
+                lean_ctor_set(o, 0, x_8);
+                lean_ctor_set(o, 1, x_6);
+                lean_ctor_set(o, 2, x_5);
+                lean_ctor_set(o, 3, x_4);
+                lean_ctor_set(o, 4, x_8);
+                lean_ctor_set(o, 5, x_3);
+                lean_ctor_set(o, 6, x_2);
+                lean_ctor_set(o, 7, x_2);
+                lean_ctor_set(o, 8, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_9, 9 * 8 + 0, x_7);
+            x_9
+        }
+    }
+
+    /// `Lean.Elab.instInhabitedPreDefinition`
+    pub unsafe fn init_l_Lean_Elab_instInhabitedPreDefinition() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Elab_instInhabitedPreDefinition_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.shareCommonPreDefs._boxed_const_1`
+    pub unsafe fn init_l_Lean_Elab_shareCommonPreDefs___boxed__const__1() -> *mut lean_object {
+        unsafe {
+            let x_1: usize = 0usize;
+            let x_2: *mut lean_object = lean_box_usize(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Elab.instInhabitedPreDefinition.default`
+    pub unsafe fn init_l_Lean_Elab_instInhabitedPreDefinition_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

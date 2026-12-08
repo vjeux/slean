@@ -99,3 +99,56 @@ impl IntroResult {
         }
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        static l_Lean_Meta_Grind_instInhabitedGoal_default: *mut lean_object;
+        static l_Lean_Meta_Grind_instInhabitedIntroResult_default: *mut lean_object;
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedIntroResult.default._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_instInhabitedGoal_default;
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.instInhabitedIntroResult`
+    pub unsafe fn init_l___private_Lean_Meta_Tactic_Grind_Intro_0__Lean_Meta_Grind_instInhabitedIntroResult()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_instInhabitedIntroResult_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedIntroResult.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedIntroResult_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.Action.hugeNumber`
+    pub unsafe fn init_l___private_Lean_Meta_Tactic_Grind_Intro_0__Lean_Meta_Grind_Action_hugeNumber()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(1000000);
+            x_1
+        }
+    }
+}

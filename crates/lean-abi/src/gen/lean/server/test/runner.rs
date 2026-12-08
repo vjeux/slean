@@ -1183,3 +1183,1173 @@ impl RunnerState {
         RunnerState(unsafe { self.0.with_field(8, crate::obj::into_obj(v), 9, 1) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Id_instMonad___lam__0(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Id_instMonad___lam__1___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Id_instMonad___lam__2___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Id_instMonad___lam__3(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Id_instMonad___lam__4___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Id_instMonad___lam__5___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Id_instMonad___lam__6(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonRange_fromJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Name_fromJson_x3f(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Option_fromJson_x3f(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Server_Test_Runner_Client_instFromJsonGetGoToLocationParams_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Server_Test_Runner_Client_instFromJsonHighlightMatchesParams_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Server_Test_Runner_Client_instFromJsonHighlightedMsgEmbed_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Server_Test_Runner_Client_instFromJsonHighlightedSubexprInfo_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Server_Test_Runner_Client_instFromJsonHyp_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Server_Test_Runner_Client_instFromJsonInfoPopup_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveGoalCore_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveGoal_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveGoals_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveTermGoal_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Server_Test_Runner_Client_instFromJsonMsgEmbed_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Server_Test_Runner_Client_instFromJsonRpcRef___lam__0(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Server_Test_Runner_Client_instFromJsonSubexprInfo_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Server_Test_Runner_Client_instFromJsonWidgetInstance_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Server_Test_Runner_Client_instToJsonGetGoToLocationParams_toJson___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Server_Test_Runner_Client_instToJsonHighlightMatchesParams_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Server_Test_Runner_Client_instToJsonHighlightedMsgEmbed_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Server_Test_Runner_Client_instToJsonHighlightedSubexprInfo_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Server_Test_Runner_Client_instToJsonHyp_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Server_Test_Runner_Client_instToJsonInfoPopup_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Server_Test_Runner_Client_instToJsonInteractiveGoalCore_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Server_Test_Runner_Client_instToJsonInteractiveGoal_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Server_Test_Runner_Client_instToJsonInteractiveGoals_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Server_Test_Runner_Client_instToJsonInteractiveTermGoal_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Server_Test_Runner_Client_instToJsonMsgEmbed_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Server_Test_Runner_Client_instToJsonRpcRef___lam__0___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Server_Test_Runner_Client_instToJsonSubexprInfo_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Server_Test_Runner_Client_instToJsonWidgetInstance_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Server_Test_Runner_instFromJsonGetWidgetsResponse_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Server_Test_Runner_instFromJsonPanelWidgetInstance___lam__0(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_UInt64_fromJson_x3f(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_USize_fromJson_x3f(a0: *mut lean_object) -> *mut lean_object;
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instToJsonInteractiveGoalCore._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Server_Test_Runner_Client_instToJsonInteractiveGoalCore_toJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instToJsonMsgEmbed._closed_0`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Server_Test_Runner_Client_instToJsonMsgEmbed_toJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instFromJsonRpcRef._closed_0`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c =
+                    lean_alloc_closure(l_Lean_USize_fromJson_x3f as *mut core::ffi::c_void, 1, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instFromJsonRpcRef._closed_1`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Server_Test_Runner_Client_instFromJsonRpcRef___lam__0
+                        as *mut core::ffi::c_void,
+                    2,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instToJsonHyp._closed_0`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Server_Test_Runner_Client_instToJsonHyp_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instToJsonInteractiveTermGoal._closed_0`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Server_Test_Runner_Client_instToJsonInteractiveTermGoal_toJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instToJsonInfoPopup._closed_0`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Server_Test_Runner_Client_instToJsonInfoPopup_toJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instToJsonInteractiveGoals._closed_0`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Server_Test_Runner_Client_instToJsonInteractiveGoals_toJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instFromJsonInteractiveGoalCore._closed_0`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveGoalCore_fromJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instToJsonHighlightMatchesParams._closed_0`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Server_Test_Runner_Client_instToJsonHighlightMatchesParams_toJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instToJsonHighlightedMsgEmbed._closed_0`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Server_Test_Runner_Client_instToJsonHighlightedMsgEmbed_toJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instFromJsonGetGoToLocationParams._closed_0`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Server_Test_Runner_Client_instFromJsonGetGoToLocationParams_fromJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instToJsonGetGoToLocationParams._closed_0`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Server_Test_Runner_Client_instToJsonGetGoToLocationParams_toJson___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.instFromJsonPanelWidgetInstance._closed_10`
+    unsafe fn closed_15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Id_instMonad___lam__6 as *mut core::ffi::c_void, 4, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.instFromJsonPanelWidgetInstance._closed_9`
+    unsafe fn closed_17() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Id_instMonad___lam__5___boxed as *mut core::ffi::c_void,
+                    4,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.instFromJsonPanelWidgetInstance._closed_8`
+    unsafe fn closed_18() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Id_instMonad___lam__4___boxed as *mut core::ffi::c_void,
+                    4,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.instFromJsonPanelWidgetInstance._closed_7`
+    unsafe fn closed_19() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Id_instMonad___lam__3 as *mut core::ffi::c_void, 4, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.instFromJsonPanelWidgetInstance._closed_6`
+    unsafe fn closed_20() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Id_instMonad___lam__2___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.instFromJsonPanelWidgetInstance._closed_5`
+    unsafe fn closed_22() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Id_instMonad___lam__1___boxed as *mut core::ffi::c_void,
+                    4,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.instFromJsonPanelWidgetInstance._closed_4`
+    unsafe fn closed_23() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Id_instMonad___lam__0 as *mut core::ffi::c_void, 4, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.instFromJsonPanelWidgetInstance._closed_11`
+    unsafe fn closed_21() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_22();
+            let x_2: *mut lean_object = closed_23();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.instFromJsonPanelWidgetInstance._closed_12`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_17();
+            let x_2: *mut lean_object = closed_18();
+            let x_3: *mut lean_object = closed_19();
+            let x_4: *mut lean_object = closed_20();
+            let x_5: *mut lean_object = closed_21();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_5, 1);
+            let x_6: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 5, 0);
+                lean_ctor_set(o, 0, x_5);
+                lean_ctor_set(o, 1, x_4);
+                lean_ctor_set(o, 2, x_3);
+                lean_ctor_set(o, 3, x_2);
+                lean_ctor_set(o, 4, x_1);
+                o
+            };
+            x_6
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.instFromJsonPanelWidgetInstance._closed_13`
+    unsafe fn closed_14() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_15();
+            let x_2: *mut lean_object = closed_16();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.instFromJsonPanelWidgetInstance._closed_2`
+    unsafe fn closed_25() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonRange_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.instFromJsonPanelWidgetInstance._closed_3`
+    unsafe fn closed_24() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_25();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c =
+                    lean_alloc_closure(l_Lean_Option_fromJson_x3f as *mut core::ffi::c_void, 3, 2);
+                lean_closure_set(c, 0, lean_box(0));
+                lean_closure_set(c, 1, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.instFromJsonPanelWidgetInstance._closed_1`
+    unsafe fn closed_26() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c =
+                    lean_alloc_closure(l_Lean_UInt64_fromJson_x3f as *mut core::ffi::c_void, 1, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.instFromJsonPanelWidgetInstance._closed_0`
+    unsafe fn closed_27() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c =
+                    lean_alloc_closure(l_Lean_Name_fromJson_x3f as *mut core::ffi::c_void, 1, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.instFromJsonPanelWidgetInstance._closed_14`
+    unsafe fn closed_13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_14();
+            let x_2: *mut lean_object = closed_24();
+            let x_3: *mut lean_object = closed_26();
+            let x_4: *mut lean_object = closed_27();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Server_Test_Runner_instFromJsonPanelWidgetInstance___lam__0
+                        as *mut core::ffi::c_void,
+                    5,
+                    4,
+                );
+                lean_closure_set(c, 0, x_4);
+                lean_closure_set(c, 1, x_3);
+                lean_closure_set(c, 2, x_2);
+                lean_closure_set(c, 3, x_1);
+                c
+            };
+            x_5
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instFromJsonHighlightMatchesParams._closed_0`
+    unsafe fn closed_28() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Server_Test_Runner_Client_instFromJsonHighlightMatchesParams_fromJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instFromJsonInteractiveGoals._closed_0`
+    unsafe fn closed_29() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveGoals_fromJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instToJsonWidgetInstance._closed_0`
+    unsafe fn closed_30() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Server_Test_Runner_Client_instToJsonWidgetInstance_toJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instFromJsonHighlightedMsgEmbed._closed_0`
+    unsafe fn closed_31() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Server_Test_Runner_Client_instFromJsonHighlightedMsgEmbed_fromJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instFromJsonInteractiveTermGoal._closed_0`
+    unsafe fn closed_32() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveTermGoal_fromJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instFromJsonHighlightedSubexprInfo._closed_0`
+    unsafe fn closed_33() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Server_Test_Runner_Client_instFromJsonHighlightedSubexprInfo_fromJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instToJsonHighlightedSubexprInfo._closed_0`
+    unsafe fn closed_34() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Server_Test_Runner_Client_instToJsonHighlightedSubexprInfo_toJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instFromJsonInfoPopup._closed_0`
+    unsafe fn closed_35() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Server_Test_Runner_Client_instFromJsonInfoPopup_fromJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instFromJsonHyp._closed_0`
+    unsafe fn closed_36() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Server_Test_Runner_Client_instFromJsonHyp_fromJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.instFromJsonGetWidgetsResponse._closed_0`
+    unsafe fn closed_37() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Server_Test_Runner_instFromJsonGetWidgetsResponse_fromJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instFromJsonMsgEmbed._closed_0`
+    unsafe fn closed_38() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Server_Test_Runner_Client_instFromJsonMsgEmbed_fromJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instFromJsonWidgetInstance._closed_0`
+    unsafe fn closed_39() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Server_Test_Runner_Client_instFromJsonWidgetInstance_fromJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instToJsonSubexprInfo._closed_0`
+    unsafe fn closed_40() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Server_Test_Runner_Client_instToJsonSubexprInfo_toJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instToJsonInteractiveGoal._closed_0`
+    unsafe fn closed_41() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Server_Test_Runner_Client_instToJsonInteractiveGoal_toJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instFromJsonInteractiveGoal._closed_0`
+    unsafe fn closed_42() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveGoal_fromJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instToJsonRpcRef._closed_0`
+    unsafe fn closed_43() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Server_Test_Runner_Client_instToJsonRpcRef___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instFromJsonSubexprInfo._closed_0`
+    unsafe fn closed_44() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Server_Test_Runner_Client_instFromJsonSubexprInfo_fromJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instToJsonInteractiveGoalCore`
+    pub unsafe fn init_l_Lean_Server_Test_Runner_Client_instToJsonInteractiveGoalCore()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instToJsonMsgEmbed`
+    pub unsafe fn init_l_Lean_Server_Test_Runner_Client_instToJsonMsgEmbed() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `panic._at_.Lean.Server.Test.Runner.rpcRequest._at_.Lean.Server.Test.Runner.expandTraces.spec_2.spec_4._boxed_const_1`
+    pub unsafe fn init_l_panic___at___00Lean_Server_Test_Runner_rpcRequest___at___00Lean_Server_Test_Runner_expandTraces_spec__2_spec__4___boxed__const__1()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: u64 = 0u64;
+            let x_2: *mut lean_object = lean_box_uint64(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instFromJsonRpcRef`
+    pub unsafe fn init_l_Lean_Server_Test_Runner_Client_instFromJsonRpcRef() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instToJsonHyp`
+    pub unsafe fn init_l_Lean_Server_Test_Runner_Client_instToJsonHyp() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instToJsonInteractiveTermGoal`
+    pub unsafe fn init_l_Lean_Server_Test_Runner_Client_instToJsonInteractiveTermGoal()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instToJsonInfoPopup`
+    pub unsafe fn init_l_Lean_Server_Test_Runner_Client_instToJsonInfoPopup() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instToJsonInteractiveGoals`
+    pub unsafe fn init_l_Lean_Server_Test_Runner_Client_instToJsonInteractiveGoals()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instFromJsonInteractiveGoalCore`
+    pub unsafe fn init_l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveGoalCore()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instToJsonHighlightMatchesParams`
+    pub unsafe fn init_l_Lean_Server_Test_Runner_Client_instToJsonHighlightMatchesParams()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instToJsonHighlightedMsgEmbed`
+    pub unsafe fn init_l_Lean_Server_Test_Runner_Client_instToJsonHighlightedMsgEmbed()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instFromJsonGetGoToLocationParams`
+    pub unsafe fn init_l_Lean_Server_Test_Runner_Client_instFromJsonGetGoToLocationParams()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_11();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instToJsonGetGoToLocationParams`
+    pub unsafe fn init_l_Lean_Server_Test_Runner_Client_instToJsonGetGoToLocationParams()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.instFromJsonPanelWidgetInstance`
+    pub unsafe fn init_l_Lean_Server_Test_Runner_instFromJsonPanelWidgetInstance()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_13();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instFromJsonHighlightMatchesParams`
+    pub unsafe fn init_l_Lean_Server_Test_Runner_Client_instFromJsonHighlightMatchesParams()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_28();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instFromJsonInteractiveGoals`
+    pub unsafe fn init_l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveGoals()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_29();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instToJsonWidgetInstance`
+    pub unsafe fn init_l_Lean_Server_Test_Runner_Client_instToJsonWidgetInstance()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_30();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instFromJsonHighlightedMsgEmbed`
+    pub unsafe fn init_l_Lean_Server_Test_Runner_Client_instFromJsonHighlightedMsgEmbed()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_31();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instFromJsonInteractiveTermGoal`
+    pub unsafe fn init_l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveTermGoal()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_32();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instFromJsonHighlightedSubexprInfo`
+    pub unsafe fn init_l_Lean_Server_Test_Runner_Client_instFromJsonHighlightedSubexprInfo()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_33();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instToJsonHighlightedSubexprInfo`
+    pub unsafe fn init_l_Lean_Server_Test_Runner_Client_instToJsonHighlightedSubexprInfo()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_34();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instFromJsonInfoPopup`
+    pub unsafe fn init_l_Lean_Server_Test_Runner_Client_instFromJsonInfoPopup() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object = closed_35();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instFromJsonHyp`
+    pub unsafe fn init_l_Lean_Server_Test_Runner_Client_instFromJsonHyp() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_36();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.instFromJsonGetWidgetsResponse`
+    pub unsafe fn init_l_Lean_Server_Test_Runner_instFromJsonGetWidgetsResponse() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object = closed_37();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instFromJsonMsgEmbed`
+    pub unsafe fn init_l_Lean_Server_Test_Runner_Client_instFromJsonMsgEmbed() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_38();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instFromJsonWidgetInstance`
+    pub unsafe fn init_l_Lean_Server_Test_Runner_Client_instFromJsonWidgetInstance()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_39();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instToJsonSubexprInfo`
+    pub unsafe fn init_l_Lean_Server_Test_Runner_Client_instToJsonSubexprInfo() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object = closed_40();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instToJsonInteractiveGoal`
+    pub unsafe fn init_l_Lean_Server_Test_Runner_Client_instToJsonInteractiveGoal()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_41();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instFromJsonInteractiveGoal`
+    pub unsafe fn init_l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveGoal()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_42();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instToJsonRpcRef`
+    pub unsafe fn init_l_Lean_Server_Test_Runner_Client_instToJsonRpcRef() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_43();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Test.Runner.Client.instFromJsonSubexprInfo`
+    pub unsafe fn init_l_Lean_Server_Test_Runner_Client_instFromJsonSubexprInfo() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object = closed_44();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

@@ -121,3 +121,497 @@ impl LeanOptions {
         &self.0
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Lean_LeanOptionValue_ofDataValue_x3f(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_LeanOptionValue_toDataValue(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_LeanOptions_append(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_LeanOptions_appendArray___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_instCoeBoolLeanOptionValue___lam__0___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_instCoeNatLeanOptionValue___lam__0(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_instCoeStringLeanOptionValue___lam__0(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_instFromJsonLeanOptionValue___lam__0(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_instFromJsonLeanOptions___lam__0(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_instInhabitedLeanOptionValue_default: *mut lean_object;
+        static l_Lean_instInhabitedLeanOption_default: *mut lean_object;
+        fn l_Lean_instReprLeanOptionValue_repr___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_instReprLeanOption_repr___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_instReprLeanOptions_repr___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_instToJsonLeanOptionValue___lam__0(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_instToJsonLeanOptions___lam__0(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+    }
+
+    /// `Lean.instReprLeanOptionValue._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instReprLeanOptionValue_repr___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instCoeBoolLeanOptionValue._closed_0`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instCoeBoolLeanOptionValue___lam__0___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instToJsonLeanOptionValue._closed_0`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instToJsonLeanOptionValue___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedLeanOptionValue.default._closed_0`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("".as_ptr() as *const core::ffi::c_char, 0);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedLeanOptionValue.default._closed_1`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.instInhabitedLeanOption.default._closed_0`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_instInhabitedLeanOptionValue_default;
+            let x_2: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.instCoeStringLeanOptionValue._closed_0`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instCoeStringLeanOptionValue___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instReprLeanOptions._closed_0`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instReprLeanOptions_repr___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instAppendLeanOptions._closed_0`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c =
+                    lean_alloc_closure(l_Lean_LeanOptions_append as *mut core::ffi::c_void, 2, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instCoeNatLeanOptionValue._closed_0`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instCoeNatLeanOptionValue___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instFromJsonLeanOptionValue._closed_0`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instFromJsonLeanOptionValue___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instReprLeanOption._closed_0`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instReprLeanOption_repr___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instValueLeanOptionValue._closed_1`
+    unsafe fn closed_13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_LeanOptionValue_ofDataValue_x3f as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instValueLeanOptionValue._closed_0`
+    unsafe fn closed_14() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_LeanOptionValue_toDataValue as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instValueLeanOptionValue._closed_2`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_13();
+            let x_2: *mut lean_object = closed_14();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.instFromJsonLeanOptions._closed_0`
+    unsafe fn closed_15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instFromJsonLeanOptions___lam__0 as *mut core::ffi::c_void,
+                    2,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.instHAppendLeanOptionsArrayLeanOption._closed_0`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_LeanOptions_appendArray___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instToJsonLeanOptions._closed_0`
+    unsafe fn closed_17() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instToJsonLeanOptions___lam__0 as *mut core::ffi::c_void,
+                    2,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.instInhabitedLeanOption`
+    pub unsafe fn init_l_Lean_instInhabitedLeanOption() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_instInhabitedLeanOption_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instReprLeanOptionValue`
+    pub unsafe fn init_l_Lean_instReprLeanOptionValue() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedLeanOptions.default`
+    pub unsafe fn init_l_Lean_instInhabitedLeanOptions_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(1);
+            x_1
+        }
+    }
+
+    /// `Lean.instCoeBoolLeanOptionValue`
+    pub unsafe fn init_l_Lean_instCoeBoolLeanOptionValue() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instToJsonLeanOptionValue`
+    pub unsafe fn init_l_Lean_instToJsonLeanOptionValue() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedLeanOptionValue.default`
+    pub unsafe fn init_l_Lean_instInhabitedLeanOptionValue_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedLeanOption.default`
+    pub unsafe fn init_l_Lean_instInhabitedLeanOption_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instCoeStringLeanOptionValue`
+    pub unsafe fn init_l_Lean_instCoeStringLeanOptionValue() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instEmptyCollectionLeanOptions`
+    pub unsafe fn init_l_Lean_instEmptyCollectionLeanOptions() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedLeanOptionValue`
+    pub unsafe fn init_l_Lean_instInhabitedLeanOptionValue() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_instInhabitedLeanOptionValue_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instReprLeanOptions`
+    pub unsafe fn init_l_Lean_instReprLeanOptions() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedLeanOptions`
+    pub unsafe fn init_l_Lean_instInhabitedLeanOptions() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(1);
+            x_1
+        }
+    }
+
+    /// `Lean.instAppendLeanOptions`
+    pub unsafe fn init_l_Lean_instAppendLeanOptions() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instCoeNatLeanOptionValue`
+    pub unsafe fn init_l_Lean_instCoeNatLeanOptionValue() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instFromJsonLeanOptionValue`
+    pub unsafe fn init_l_Lean_instFromJsonLeanOptionValue() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instReprLeanOption`
+    pub unsafe fn init_l_Lean_instReprLeanOption() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_11();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instValueLeanOptionValue`
+    pub unsafe fn init_l_Lean_instValueLeanOptionValue() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instFromJsonLeanOptions`
+    pub unsafe fn init_l_Lean_instFromJsonLeanOptions() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_15();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instHAppendLeanOptionsArrayLeanOption`
+    pub unsafe fn init_l_Lean_instHAppendLeanOptionsArrayLeanOption() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_16();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instToJsonLeanOptions`
+    pub unsafe fn init_l_Lean_instToJsonLeanOptions() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_17();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

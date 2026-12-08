@@ -39,12 +39,19 @@ impl crate::BoxScalar for InlineAttributeKind {
     }
 }
 
-/// The module's built-in registrations, in initialization order (lean-abi-gen's builtins).
-pub mod registrations {
-    #![allow(unused_unsafe, clippy::all)]
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
     use slean_rt::lean::*;
 
     unsafe extern "C" {
+        fn l_Lean_Compiler_instBEqInlineAttributeKind_beq___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Compiler_instHashableInlineAttributeKind_hash___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
         fn l_Lean_Name_mkStr3(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -60,8 +67,40 @@ pub mod registrations {
         ) -> *mut lean_object;
     }
 
-    /// `_private.Lean.Compiler.InlineAttrs.0.Lean.Compiler.initFn._closed_29._@.Lean.Compiler.InlineAttrs.1525986753._hygCtx._hyg.2`
+    /// `Lean.Compiler.instHashableInlineAttributeKind._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Compiler_instHashableInlineAttributeKind_hash___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.instBEqInlineAttributeKind._closed_0`
     unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Compiler_instBEqInlineAttributeKind_beq___boxed
+                        as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Compiler.InlineAttrs.0.Lean.Compiler.initFn._closed_29._@.Lean.Compiler.InlineAttrs.1525986753._hygCtx._hyg.2`
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("inlineAttrs".as_ptr() as *const core::ffi::c_char, 11);
@@ -70,7 +109,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.InlineAttrs.0.Lean.Compiler.initFn._closed_28._@.Lean.Compiler.InlineAttrs.1525986753._hygCtx._hyg.2`
-    unsafe fn closed_2() -> *mut lean_object {
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Compiler".as_ptr() as *const core::ffi::c_char, 8);
@@ -79,7 +118,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.InlineAttrs.0.Lean.Compiler.initFn._closed_27._@.Lean.Compiler.InlineAttrs.1525986753._hygCtx._hyg.2`
-    unsafe fn closed_3() -> *mut lean_object {
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
@@ -88,11 +127,11 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.InlineAttrs.0.Lean.Compiler.initFn._closed_30._@.Lean.Compiler.InlineAttrs.1525986753._hygCtx._hyg.2`
-    unsafe fn closed_0() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1();
-            let x_2: *mut lean_object = closed_2();
-            let x_3: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_3();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -102,7 +141,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.InlineAttrs.0.Lean.Compiler.inlineAttrs._regBuiltin.Lean.Compiler.inlineAttrs.docString_1._closed_0`
-    unsafe fn closed_4() -> *mut lean_object {
+    unsafe fn closed_6() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes("Changes the inlining behavior. This attribute comes in several variants:\n- `@[inline]`: marks the definition to be inlined when it is appropriate.\n- `@[inline_if_reduce]`: marks the definition to be inlined if an application of it after inlining\n  and applying reduction isn't a `match` expression. This attribute can be used for inlining\n  structurally recursive functions.\n- `@[noinline]`: marks the definition to never be inlined.\n- `@[always_inline]`: marks the definition to always be inlined.\n- `@[macro_inline]`: marks the definition to always be inlined at the beginning of compilation.\n  This makes it possible to define functions that evaluate some of their parameters lazily.\n  Example:\n  ```\n  @[macro_inline]\n  def test (x y : Nat) : Nat :=\n    if x = 42 then x else y\n\n  #eval test 42 (2^1000000000000) -- doesn't compute 2^1000000000000\n  ```\n  Only non-recursive functions may be marked `@[macro_inline]`.".as_ptr() as *const core::ffi::c_char, 921);
             x_1
@@ -110,7 +149,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.InlineAttrs.0.Lean.Compiler.inlineAttrs._regBuiltin.Lean.Compiler.inlineAttrs.declRange_3._closed_4`
-    unsafe fn closed_7() -> *mut lean_object {
+    unsafe fn closed_9() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(30);
             let x_2: *mut lean_object = lean_box(63);
@@ -125,7 +164,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.InlineAttrs.0.Lean.Compiler.inlineAttrs._regBuiltin.Lean.Compiler.inlineAttrs.declRange_3._closed_3`
-    unsafe fn closed_8() -> *mut lean_object {
+    unsafe fn closed_10() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(19);
             let x_2: *mut lean_object = lean_box(63);
@@ -140,12 +179,12 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.InlineAttrs.0.Lean.Compiler.inlineAttrs._regBuiltin.Lean.Compiler.inlineAttrs.declRange_3._closed_5`
-    unsafe fn closed_6() -> *mut lean_object {
+    unsafe fn closed_8() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(30);
-            let x_2: *mut lean_object = closed_7();
+            let x_2: *mut lean_object = closed_9();
             let x_3: *mut lean_object = lean_box(19);
-            let x_4: *mut lean_object = closed_8();
+            let x_4: *mut lean_object = closed_10();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -161,7 +200,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.InlineAttrs.0.Lean.Compiler.inlineAttrs._regBuiltin.Lean.Compiler.inlineAttrs.declRange_3._closed_1`
-    unsafe fn closed_10() -> *mut lean_object {
+    unsafe fn closed_12() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(63);
             let x_2: *mut lean_object = lean_box(78);
@@ -176,7 +215,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.InlineAttrs.0.Lean.Compiler.inlineAttrs._regBuiltin.Lean.Compiler.inlineAttrs.declRange_3._closed_0`
-    unsafe fn closed_11() -> *mut lean_object {
+    unsafe fn closed_13() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(42);
@@ -191,12 +230,12 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.InlineAttrs.0.Lean.Compiler.inlineAttrs._regBuiltin.Lean.Compiler.inlineAttrs.declRange_3._closed_2`
-    unsafe fn closed_9() -> *mut lean_object {
+    unsafe fn closed_11() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(63);
-            let x_2: *mut lean_object = closed_10();
+            let x_2: *mut lean_object = closed_12();
             let x_3: *mut lean_object = lean_box(0);
-            let x_4: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_13();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -212,10 +251,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.InlineAttrs.0.Lean.Compiler.inlineAttrs._regBuiltin.Lean.Compiler.inlineAttrs.declRange_3._closed_6`
-    unsafe fn closed_5() -> *mut lean_object {
+    unsafe fn closed_7() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_6();
-            let x_2: *mut lean_object = closed_9();
+            let x_1: *mut lean_object = closed_8();
+            let x_2: *mut lean_object = closed_11();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -228,11 +267,46 @@ pub mod registrations {
         }
     }
 
-    /// `_private.Lean.Compiler.InlineAttrs.0.Lean.Compiler.inlineAttrs._regBuiltin.Lean.Compiler.inlineAttrs.docString_1`
-    pub unsafe fn reg_0() -> *mut lean_object {
+    /// `Lean.Compiler.instInhabitedInlineAttributeKind`
+    pub unsafe fn init_l_Lean_Compiler_instInhabitedInlineAttributeKind() -> u8 {
         unsafe {
-            let x_2: *mut lean_object = closed_0();
-            let x_3: *mut lean_object = closed_4();
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.instHashableInlineAttributeKind`
+    pub unsafe fn init_l_Lean_Compiler_instHashableInlineAttributeKind() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.instBEqInlineAttributeKind`
+    pub unsafe fn init_l_Lean_Compiler_instBEqInlineAttributeKind() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.instInhabitedInlineAttributeKind.default`
+    pub unsafe fn init_l_Lean_Compiler_instInhabitedInlineAttributeKind_default() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Compiler.InlineAttrs.0.Lean.Compiler.inlineAttrs._regBuiltin.Lean.Compiler.inlineAttrs.docString_1`
+    pub unsafe fn reg_l___private_Lean_Compiler_InlineAttrs_0__Lean_Compiler_inlineAttrs___regBuiltin_Lean_Compiler_inlineAttrs_docString__1()
+    -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_6();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
@@ -241,10 +315,11 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.InlineAttrs.0.Lean.Compiler.inlineAttrs._regBuiltin.Lean.Compiler.inlineAttrs.declRange_3`
-    pub unsafe fn reg_1() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Compiler_InlineAttrs_0__Lean_Compiler_inlineAttrs___regBuiltin_Lean_Compiler_inlineAttrs_declRange__3()
+    -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_0();
-            let x_3: *mut lean_object = closed_5();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_7();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);

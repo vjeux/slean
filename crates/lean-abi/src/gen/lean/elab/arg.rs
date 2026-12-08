@@ -97,3 +97,187 @@ impl NamedArg {
         NamedArg(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 4, 0) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        static l_Lean_Elab_Term_instInhabitedArg_default: *mut lean_object;
+        static l_Lean_Elab_Term_instInhabitedNamedArg_default: *mut lean_object;
+        fn l_Lean_Elab_Term_instToMessageDataArg___lam__0(a0: *mut lean_object)
+        -> *mut lean_object;
+        fn l_Lean_Elab_Term_instToMessageDataNamedArg___lam__0(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Elab_Term_instToStringArg___lam__0(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Elab_Term_instToStringNamedArg___lam__0(a0: *mut lean_object)
+        -> *mut lean_object;
+    }
+
+    /// `Lean.Elab.Term.instToMessageDataNamedArg._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Elab_Term_instToMessageDataNamedArg___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Term.instInhabitedArg.default._closed_0`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Elab.Term.instToStringNamedArg._closed_0`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Elab_Term_instToStringNamedArg___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Term.instInhabitedNamedArg.default._closed_0`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Lean_Elab_Term_instInhabitedArg_default;
+            let x_3: *mut lean_object = lean_box(0);
+            let x_4: *mut lean_object = lean_box(0);
+            lean_inc_n(x_2, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 4, 0);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_3);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_1);
+                o
+            };
+            x_5
+        }
+    }
+
+    /// `Lean.Elab.Term.instToStringArg._closed_0`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Elab_Term_instToStringArg___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Term.instToMessageDataArg._closed_0`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Elab_Term_instToMessageDataArg___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Term.instToMessageDataNamedArg`
+    pub unsafe fn init_l_Lean_Elab_Term_instToMessageDataNamedArg() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Term.instInhabitedNamedArg`
+    pub unsafe fn init_l_Lean_Elab_Term_instInhabitedNamedArg() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Elab_Term_instInhabitedNamedArg_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Term.instInhabitedArg.default`
+    pub unsafe fn init_l_Lean_Elab_Term_instInhabitedArg_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Term.instInhabitedArg`
+    pub unsafe fn init_l_Lean_Elab_Term_instInhabitedArg() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Elab_Term_instInhabitedArg_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Term.instToStringNamedArg`
+    pub unsafe fn init_l_Lean_Elab_Term_instToStringNamedArg() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Term.instInhabitedNamedArg.default`
+    pub unsafe fn init_l_Lean_Elab_Term_instInhabitedNamedArg_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Term.instToStringArg`
+    pub unsafe fn init_l_Lean_Elab_Term_instToStringArg() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Term.instToMessageDataArg`
+    pub unsafe fn init_l_Lean_Elab_Term_instToMessageDataArg() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

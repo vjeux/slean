@@ -87,3 +87,123 @@ impl State {
         State(unsafe { self.0.with_scalar::<u8>(8, v as u8, 1, 1) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Array_replicate(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Compiler_LCNF_instBEqOwnedness_beq___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_Compiler_LCNF_instInhabitedState_default: *mut lean_object;
+    }
+
+    /// `Lean.Compiler.LCNF.instBEqOwnedness._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Compiler_LCNF_instBEqOwnedness_beq___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.instInhabitedState.default._closed_0`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = lean_box(16);
+            let x_3: *mut lean_object = l_Array_replicate(lean_box(0), x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.instInhabitedState.default._closed_1`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            let x_2: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.instInhabitedState.default._closed_2`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: *mut lean_object = closed_2();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 1);
+                lean_ctor_set(o, 0, x_2);
+                o
+            };
+            lean_ctor_set_uint8(x_3, 1 * 8 + 0, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Compiler.LCNF.PropagateBorrow.0.Lean.Compiler.LCNF.instInhabitedState`
+    pub unsafe fn init_l___private_Lean_Compiler_LCNF_PropagateBorrow_0__Lean_Compiler_LCNF_instInhabitedState()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_instInhabitedState_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.instInhabitedOwnedness.default`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedOwnedness_default() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.instInhabitedOwnedness`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedOwnedness() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.instBEqOwnedness`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_instBEqOwnedness() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.instInhabitedState.default`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedState_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

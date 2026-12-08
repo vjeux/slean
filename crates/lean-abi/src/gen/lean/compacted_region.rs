@@ -71,3 +71,15 @@ impl CompactedRegion {
         CompactedRegion(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 25) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    /// `_private.Lean.CompactedRegion.0.Lean.CompactorSpec`
+    pub unsafe fn init_l___private_Lean_CompactedRegion_0__Lean_CompactorSpec() -> *mut lean_object
+    {
+        unsafe { lean_box(0) }
+    }
+}

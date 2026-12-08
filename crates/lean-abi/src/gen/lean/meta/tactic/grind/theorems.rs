@@ -216,3 +216,127 @@ impl<T0: crate::Handle> Theorems<T0> {
         )
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Lean_Meta_Grind_instBEqOrigin___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Meta_Grind_instHashableOrigin___lam__0___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_Meta_Grind_instInhabitedOrigin_default: *mut lean_object;
+        fn l_Lean_Meta_Grind_instReprOrigin_repr___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+    }
+
+    /// `Lean.Meta.Grind.instReprOrigin._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Grind_instReprOrigin_repr___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instBEqOrigin._closed_0`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Grind_instBEqOrigin___lam__0___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instHashableOrigin._closed_0`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Grind_instHashableOrigin___lam__0___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedOrigin.default._closed_0`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedOrigin`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedOrigin() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_instInhabitedOrigin_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instReprOrigin`
+    pub unsafe fn init_l_Lean_Meta_Grind_instReprOrigin() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instBEqOrigin`
+    pub unsafe fn init_l_Lean_Meta_Grind_instBEqOrigin() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instHashableOrigin`
+    pub unsafe fn init_l_Lean_Meta_Grind_instHashableOrigin() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.instInhabitedOrigin.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedOrigin_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

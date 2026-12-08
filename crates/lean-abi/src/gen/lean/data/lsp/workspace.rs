@@ -206,3 +206,357 @@ impl WorkspaceFolder {
         WorkspaceFolder(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Lean_Lsp_instFromJsonDidChangeWatchedFilesParams_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonDidChangeWatchedFilesRegistrationOptions_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonFileChangeType___lam__0(a0: *mut lean_object)
+        -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonFileEvent_fromJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonFileSystemWatcher_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonWorkspaceFolder_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonDidChangeWatchedFilesParams_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonDidChangeWatchedFilesRegistrationOptions_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonFileChangeType___lam__0___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonFileEvent_toJson___boxed(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonFileSystemWatcher_toJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonWorkspaceFolder_toJson(a0: *mut lean_object) -> *mut lean_object;
+    }
+
+    /// `Lean.Lsp.instToJsonWorkspaceFolder._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonWorkspaceFolder_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonDidChangeWatchedFilesParams._closed_0`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonDidChangeWatchedFilesParams_fromJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonFileChangeType._closed_0`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonFileChangeType___lam__0___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonWorkspaceFolder._closed_0`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonWorkspaceFolder_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonDidChangeWatchedFilesParams._closed_0`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonDidChangeWatchedFilesParams_toJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonFileChangeType._closed_0`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonFileChangeType___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonFileSystemWatcher._closed_0`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonFileSystemWatcher_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonFileEvent._closed_0`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonFileEvent_toJson___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonFileEvent._closed_0`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonFileEvent_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonFileSystemWatcher._closed_0`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonFileSystemWatcher_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonDidChangeWatchedFilesRegistrationOptions._closed_0`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonDidChangeWatchedFilesRegistrationOptions_fromJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonDidChangeWatchedFilesRegistrationOptions._closed_0`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonDidChangeWatchedFilesRegistrationOptions_toJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonWorkspaceFolder`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonWorkspaceFolder() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonDidChangeWatchedFilesParams`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonDidChangeWatchedFilesParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.FileSystemWatcher.delete`
+    pub unsafe fn init_l_Lean_Lsp_FileSystemWatcher_delete() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(4);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonFileChangeType`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonFileChangeType() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonWorkspaceFolder`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonWorkspaceFolder() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonDidChangeWatchedFilesParams`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonDidChangeWatchedFilesParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonFileChangeType`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonFileChangeType() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonFileSystemWatcher`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonFileSystemWatcher() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.FileSystemWatcher.change`
+    pub unsafe fn init_l_Lean_Lsp_FileSystemWatcher_change() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(2);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonFileEvent`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonFileEvent() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonFileEvent`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonFileEvent() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonFileSystemWatcher`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonFileSystemWatcher() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonDidChangeWatchedFilesRegistrationOptions`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonDidChangeWatchedFilesRegistrationOptions()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.FileSystemWatcher.create`
+    pub unsafe fn init_l_Lean_Lsp_FileSystemWatcher_create() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonDidChangeWatchedFilesRegistrationOptions`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonDidChangeWatchedFilesRegistrationOptions()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_11();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

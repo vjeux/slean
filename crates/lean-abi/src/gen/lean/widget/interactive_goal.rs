@@ -717,3 +717,544 @@ impl _562241082_hygCtx_hyg1 {
         _562241082_hygCtx_hyg1(unsafe { self.0.with_field(7, crate::obj::into_obj(v), 8, 0) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Array_emptyWithCapacity(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Array_mkEmpty(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Widget_InteractiveGoals_append___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instFromJsonRpcEncodablePacket_fromJson_00___x40_Lean_Widget_InteractiveGoal_1056429149____hygCtx___hyg_27_(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instFromJsonRpcEncodablePacket_fromJson_00___x40_Lean_Widget_InteractiveGoal_1924226853____hygCtx___hyg_29_(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instFromJsonRpcEncodablePacket_fromJson_00___x40_Lean_Widget_InteractiveGoal_2032952811____hygCtx___hyg_10_(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instFromJsonRpcEncodablePacket_fromJson_00___x40_Lean_Widget_InteractiveGoal_2427803292____hygCtx___hyg_18_(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_Widget_instInhabitedInteractiveHypothesisBundle_default: *mut lean_object;
+        fn l_Lean_Widget_instInhabitedTaggedText_default___redArg() -> *mut lean_object;
+        fn l_Lean_Widget_instRpcEncodableInteractiveGoal_dec_00___x40_Lean_Widget_InteractiveGoal_3114798910____hygCtx___hyg_1____boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instRpcEncodableInteractiveGoal_enc_00___x40_Lean_Widget_InteractiveGoal_3114798910____hygCtx___hyg_1_(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instRpcEncodableInteractiveGoals_dec_00___x40_Lean_Widget_InteractiveGoal_1490754142____hygCtx___hyg_1____boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instRpcEncodableInteractiveGoals_enc_00___x40_Lean_Widget_InteractiveGoal_1490754142____hygCtx___hyg_1_(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instRpcEncodableInteractiveHypothesisBundle_dec_00___x40_Lean_Widget_InteractiveGoal_562241082____hygCtx___hyg_1____boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instRpcEncodableInteractiveHypothesisBundle_enc_00___x40_Lean_Widget_InteractiveGoal_562241082____hygCtx___hyg_1_(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instRpcEncodableInteractiveTermGoal_dec_00___x40_Lean_Widget_InteractiveGoal_2553565095____hygCtx___hyg_1____boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instRpcEncodableInteractiveTermGoal_enc_00___x40_Lean_Widget_InteractiveGoal_2553565095____hygCtx___hyg_1_(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instToJsonRpcEncodablePacket_toJson_00___x40_Lean_Widget_InteractiveGoal_1056429149____hygCtx___hyg_46____boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instToJsonRpcEncodablePacket_toJson_00___x40_Lean_Widget_InteractiveGoal_1924226853____hygCtx___hyg_48____boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instToJsonRpcEncodablePacket_toJson_00___x40_Lean_Widget_InteractiveGoal_2032952811____hygCtx___hyg_29_(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instToJsonRpcEncodablePacket_toJson_00___x40_Lean_Widget_InteractiveGoal_2427803292____hygCtx___hyg_37____boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+    }
+
+    /// `Lean.Widget.instFromJsonRpcEncodablePacket._closed_0._@.Lean.Widget.InteractiveGoal.1924226853._hygCtx._hyg.29`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instFromJsonRpcEncodablePacket_fromJson_00___x40_Lean_Widget_InteractiveGoal_1924226853____hygCtx___hyg_29_ as *mut core::ffi::c_void, 1, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instFromJsonRpcEncodablePacket._closed_0._@.Lean.Widget.InteractiveGoal.1056429149._hygCtx._hyg.27`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instFromJsonRpcEncodablePacket_fromJson_00___x40_Lean_Widget_InteractiveGoal_1056429149____hygCtx___hyg_27_ as *mut core::ffi::c_void, 1, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instToJsonRpcEncodablePacket._closed_0._@.Lean.Widget.InteractiveGoal.1056429149._hygCtx._hyg.46`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instToJsonRpcEncodablePacket_toJson_00___x40_Lean_Widget_InteractiveGoal_1056429149____hygCtx___hyg_46____boxed as *mut core::ffi::c_void, 1, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instEmptyCollectionInteractiveGoals._closed_0`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Widget.instToJsonRpcEncodablePacket._closed_0._@.Lean.Widget.InteractiveGoal.1924226853._hygCtx._hyg.48`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instToJsonRpcEncodablePacket_toJson_00___x40_Lean_Widget_InteractiveGoal_1924226853____hygCtx___hyg_48____boxed as *mut core::ffi::c_void, 1, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableInteractiveHypothesisBundle._closed_1`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instRpcEncodableInteractiveHypothesisBundle_dec_00___x40_Lean_Widget_InteractiveGoal_562241082____hygCtx___hyg_1____boxed as *mut core::ffi::c_void, 2, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableInteractiveHypothesisBundle._closed_0`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instRpcEncodableInteractiveHypothesisBundle_enc_00___x40_Lean_Widget_InteractiveGoal_562241082____hygCtx___hyg_1_ as *mut core::ffi::c_void, 2, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableInteractiveHypothesisBundle._closed_2`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            let x_2: *mut lean_object = closed_7();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Widget.instToJsonRpcEncodablePacket._closed_0._@.Lean.Widget.InteractiveGoal.2427803292._hygCtx._hyg.37`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instToJsonRpcEncodablePacket_toJson_00___x40_Lean_Widget_InteractiveGoal_2427803292____hygCtx___hyg_37____boxed as *mut core::ffi::c_void, 1, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instAppendInteractiveGoals._closed_0`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Widget_InteractiveGoals_append___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instToJsonRpcEncodablePacket._closed_0._@.Lean.Widget.InteractiveGoal.2032952811._hygCtx._hyg.29`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instToJsonRpcEncodablePacket_toJson_00___x40_Lean_Widget_InteractiveGoal_2032952811____hygCtx___hyg_29_ as *mut core::ffi::c_void, 1, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableInteractiveTermGoal._closed_1`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instRpcEncodableInteractiveTermGoal_dec_00___x40_Lean_Widget_InteractiveGoal_2553565095____hygCtx___hyg_1____boxed as *mut core::ffi::c_void, 2, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableInteractiveTermGoal._closed_0`
+    unsafe fn closed_13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instRpcEncodableInteractiveTermGoal_enc_00___x40_Lean_Widget_InteractiveGoal_2553565095____hygCtx___hyg_1_ as *mut core::ffi::c_void, 2, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableInteractiveTermGoal._closed_2`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            let x_2: *mut lean_object = closed_13();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableInteractiveGoals._closed_1`
+    unsafe fn closed_15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instRpcEncodableInteractiveGoals_dec_00___x40_Lean_Widget_InteractiveGoal_1490754142____hygCtx___hyg_1____boxed as *mut core::ffi::c_void, 2, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableInteractiveGoals._closed_0`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instRpcEncodableInteractiveGoals_enc_00___x40_Lean_Widget_InteractiveGoal_1490754142____hygCtx___hyg_1_ as *mut core::ffi::c_void, 2, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableInteractiveGoals._closed_2`
+    unsafe fn closed_14() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_15();
+            let x_2: *mut lean_object = closed_16();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Widget.instInhabitedInteractiveHypothesisBundle.default._closed_1`
+    unsafe fn closed_18() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Widget_instInhabitedTaggedText_default___redArg();
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instInhabitedInteractiveHypothesisBundle.default._closed_0`
+    unsafe fn closed_19() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Widget.instInhabitedInteractiveHypothesisBundle.default._closed_2`
+    unsafe fn closed_17() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_18();
+            let x_3: *mut lean_object = closed_19();
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 2);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 8, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_3);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_1);
+                lean_ctor_set(o, 4, x_1);
+                lean_ctor_set(o, 5, x_1);
+                lean_ctor_set(o, 6, x_1);
+                lean_ctor_set(o, 7, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableInteractiveGoal._closed_1`
+    unsafe fn closed_21() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instRpcEncodableInteractiveGoal_dec_00___x40_Lean_Widget_InteractiveGoal_3114798910____hygCtx___hyg_1____boxed as *mut core::ffi::c_void, 2, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableInteractiveGoal._closed_0`
+    unsafe fn closed_22() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instRpcEncodableInteractiveGoal_enc_00___x40_Lean_Widget_InteractiveGoal_3114798910____hygCtx___hyg_1_ as *mut core::ffi::c_void, 2, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableInteractiveGoal._closed_2`
+    unsafe fn closed_20() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_21();
+            let x_2: *mut lean_object = closed_22();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Widget.instFromJsonRpcEncodablePacket._closed_0._@.Lean.Widget.InteractiveGoal.2032952811._hygCtx._hyg.10`
+    unsafe fn closed_23() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instFromJsonRpcEncodablePacket_fromJson_00___x40_Lean_Widget_InteractiveGoal_2032952811____hygCtx___hyg_10_ as *mut core::ffi::c_void, 1, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instFromJsonRpcEncodablePacket._closed_0._@.Lean.Widget.InteractiveGoal.2427803292._hygCtx._hyg.18`
+    unsafe fn closed_24() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instFromJsonRpcEncodablePacket_fromJson_00___x40_Lean_Widget_InteractiveGoal_2427803292____hygCtx___hyg_18_ as *mut core::ffi::c_void, 1, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instFromJsonRpcEncodablePacket._@.Lean.Widget.InteractiveGoal.1924226853._hygCtx._hyg.29`
+    pub unsafe fn init_l_Lean_Widget_instFromJsonRpcEncodablePacket_00___x40_Lean_Widget_InteractiveGoal_1924226853____hygCtx___hyg_29_()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instFromJsonRpcEncodablePacket._@.Lean.Widget.InteractiveGoal.1056429149._hygCtx._hyg.27`
+    pub unsafe fn init_l_Lean_Widget_instFromJsonRpcEncodablePacket_00___x40_Lean_Widget_InteractiveGoal_1056429149____hygCtx___hyg_27_()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instToJsonRpcEncodablePacket._@.Lean.Widget.InteractiveGoal.1056429149._hygCtx._hyg.46`
+    pub unsafe fn init_l_Lean_Widget_instToJsonRpcEncodablePacket_00___x40_Lean_Widget_InteractiveGoal_1056429149____hygCtx___hyg_46_()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instEmptyCollectionInteractiveGoals`
+    pub unsafe fn init_l_Lean_Widget_instEmptyCollectionInteractiveGoals() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instToJsonRpcEncodablePacket._@.Lean.Widget.InteractiveGoal.1924226853._hygCtx._hyg.48`
+    pub unsafe fn init_l_Lean_Widget_instToJsonRpcEncodablePacket_00___x40_Lean_Widget_InteractiveGoal_1924226853____hygCtx___hyg_48_()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableInteractiveHypothesisBundle`
+    pub unsafe fn init_l_Lean_Widget_instRpcEncodableInteractiveHypothesisBundle()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instToJsonRpcEncodablePacket._@.Lean.Widget.InteractiveGoal.2427803292._hygCtx._hyg.37`
+    pub unsafe fn init_l_Lean_Widget_instToJsonRpcEncodablePacket_00___x40_Lean_Widget_InteractiveGoal_2427803292____hygCtx___hyg_37_()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instAppendInteractiveGoals`
+    pub unsafe fn init_l_Lean_Widget_instAppendInteractiveGoals() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instToJsonRpcEncodablePacket._@.Lean.Widget.InteractiveGoal.2032952811._hygCtx._hyg.29`
+    pub unsafe fn init_l_Lean_Widget_instToJsonRpcEncodablePacket_00___x40_Lean_Widget_InteractiveGoal_2032952811____hygCtx___hyg_29_()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableInteractiveTermGoal`
+    pub unsafe fn init_l_Lean_Widget_instRpcEncodableInteractiveTermGoal() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_11();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableInteractiveGoals`
+    pub unsafe fn init_l_Lean_Widget_instRpcEncodableInteractiveGoals() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_14();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instInhabitedInteractiveHypothesisBundle.default`
+    pub unsafe fn init_l_Lean_Widget_instInhabitedInteractiveHypothesisBundle_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_17();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableInteractiveGoal`
+    pub unsafe fn init_l_Lean_Widget_instRpcEncodableInteractiveGoal() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instFromJsonRpcEncodablePacket._@.Lean.Widget.InteractiveGoal.2032952811._hygCtx._hyg.10`
+    pub unsafe fn init_l_Lean_Widget_instFromJsonRpcEncodablePacket_00___x40_Lean_Widget_InteractiveGoal_2032952811____hygCtx___hyg_10_()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_23();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instFromJsonRpcEncodablePacket._@.Lean.Widget.InteractiveGoal.2427803292._hygCtx._hyg.18`
+    pub unsafe fn init_l_Lean_Widget_instFromJsonRpcEncodablePacket_00___x40_Lean_Widget_InteractiveGoal_2427803292____hygCtx___hyg_18_()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_24();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instInhabitedInteractiveHypothesisBundle`
+    pub unsafe fn init_l_Lean_Widget_instInhabitedInteractiveHypothesisBundle() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object =
+                l_Lean_Widget_instInhabitedInteractiveHypothesisBundle_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

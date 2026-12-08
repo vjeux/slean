@@ -103,3 +103,173 @@ impl MGoal {
         MGoal(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 4, 0) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        static l_Lean_Elab_Tactic_Do_ProofMode_instInhabitedMGoal_default: *mut lean_object;
+        fn l_Lean_Expr_const___override(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
+    }
+
+    /// `_private.Lean.Elab.Tactic.Do.ProofMode.MGoal.0.Lean.Elab.Tactic.Do.ProofMode.uniqAnnotation._closed_0`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("uniq".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Do.ProofMode.MGoal.0.Lean.Elab.Tactic.Do.ProofMode.uniqAnnotation._closed_1`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Elab.Tactic.Do.ProofMode.emptyHypName._closed_0`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("emptyHyp".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.Do.ProofMode.emptyHypName._closed_1`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Do.ProofMode.MGoal.0.Lean.Elab.Tactic.Do.ProofMode.nameAnnotation._closed_0`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("name".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Do.ProofMode.MGoal.0.Lean.Elab.Tactic.Do.ProofMode.nameAnnotation._closed_1`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Elab.Tactic.Do.ProofMode.instInhabitedMGoal.default._closed_0`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "_inhabitedExprDummy".as_ptr() as *const core::ffi::c_char,
+                19,
+            );
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.Do.ProofMode.instInhabitedMGoal.default._closed_1`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Elab.Tactic.Do.ProofMode.instInhabitedMGoal.default._closed_2`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_8();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Elab.Tactic.Do.ProofMode.instInhabitedMGoal.default._closed_3`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            let x_2: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 3);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 4, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                lean_ctor_set(o, 2, x_1);
+                lean_ctor_set(o, 3, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Do.ProofMode.MGoal.0.Lean.Elab.Tactic.Do.ProofMode.uniqAnnotation`
+    pub unsafe fn init_l___private_Lean_Elab_Tactic_Do_ProofMode_MGoal_0__Lean_Elab_Tactic_Do_ProofMode_uniqAnnotation()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.Do.ProofMode.emptyHypName`
+    pub unsafe fn init_l_Lean_Elab_Tactic_Do_ProofMode_emptyHypName() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Do.ProofMode.MGoal.0.Lean.Elab.Tactic.Do.ProofMode.nameAnnotation`
+    pub unsafe fn init_l___private_Lean_Elab_Tactic_Do_ProofMode_MGoal_0__Lean_Elab_Tactic_Do_ProofMode_nameAnnotation()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.Do.ProofMode.instInhabitedMGoal.default`
+    pub unsafe fn init_l_Lean_Elab_Tactic_Do_ProofMode_instInhabitedMGoal_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.Do.ProofMode.instInhabitedMGoal`
+    pub unsafe fn init_l_Lean_Elab_Tactic_Do_ProofMode_instInhabitedMGoal() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Elab_Tactic_Do_ProofMode_instInhabitedMGoal_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

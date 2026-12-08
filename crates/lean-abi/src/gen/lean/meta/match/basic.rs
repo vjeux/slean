@@ -503,3 +503,264 @@ impl Problem {
         Problem(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 4, 0) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Array_emptyWithCapacity(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Expr_const___override(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_Meta_Match_instInhabitedAltLHS_default: *mut lean_object;
+        static l_Lean_Meta_Match_instInhabitedAlt_default: *mut lean_object;
+        static l_Lean_Meta_Match_instInhabitedPattern_default: *mut lean_object;
+        static l_Lean_Meta_Match_instInhabitedProblem_default: *mut lean_object;
+        fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
+    }
+
+    /// `Lean.Meta.Match.instInhabitedAltLHS.default._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Match.congrEqnThmSuffixBase._closed_0`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("congr_eq".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Match.instInhabitedPattern.default._closed_0`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "_inhabitedExprDummy".as_ptr() as *const core::ffi::c_char,
+                19,
+            );
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Match.instInhabitedPattern.default._closed_1`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Match.instInhabitedPattern.default._closed_2`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_4();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Match.instInhabitedPattern.default._closed_3`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Match.instInhabitedAlt.default._closed_0`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Match.instInhabitedAlt.default._closed_1`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object = closed_3();
+            let x_4: *mut lean_object = lean_box(0);
+            let x_5: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 7, 0);
+                lean_ctor_set(o, 0, x_5);
+                lean_ctor_set(o, 1, x_4);
+                lean_ctor_set(o, 2, x_3);
+                lean_ctor_set(o, 3, x_2);
+                lean_ctor_set(o, 4, x_2);
+                lean_ctor_set(o, 5, x_2);
+                lean_ctor_set(o, 6, x_1);
+                o
+            };
+            x_6
+        }
+    }
+
+    /// `Lean.Meta.Match.congrEqnThmSuffixBasePrefix._closed_0`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("congr_eq_".as_ptr() as *const core::ffi::c_char, 9);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Match.instInhabitedProblem.default._closed_0`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 4, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                lean_ctor_set(o, 2, x_1);
+                lean_ctor_set(o, 3, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Match.congrEqn1ThmSuffix._closed_0`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("congr_eq_1".as_ptr() as *const core::ffi::c_char, 10);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Match.instInhabitedAltLHS.default`
+    pub unsafe fn init_l_Lean_Meta_Match_instInhabitedAltLHS_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Match.congrEqnThmSuffixBase`
+    pub unsafe fn init_l_Lean_Meta_Match_congrEqnThmSuffixBase() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Match.instInhabitedPattern.default`
+    pub unsafe fn init_l_Lean_Meta_Match_instInhabitedPattern_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Match.instInhabitedAlt.default`
+    pub unsafe fn init_l_Lean_Meta_Match_instInhabitedAlt_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Match.instInhabitedAltLHS`
+    pub unsafe fn init_l_Lean_Meta_Match_instInhabitedAltLHS() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Match_instInhabitedAltLHS_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Match.congrEqnThmSuffixBasePrefix`
+    pub unsafe fn init_l_Lean_Meta_Match_congrEqnThmSuffixBasePrefix() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Match.instInhabitedProblem.default`
+    pub unsafe fn init_l_Lean_Meta_Match_instInhabitedProblem_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Match.instInhabitedAlt`
+    pub unsafe fn init_l_Lean_Meta_Match_instInhabitedAlt() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Match_instInhabitedAlt_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Match.congrEqn1ThmSuffix`
+    pub unsafe fn init_l_Lean_Meta_Match_congrEqn1ThmSuffix() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Match.instInhabitedPattern`
+    pub unsafe fn init_l_Lean_Meta_Match_instInhabitedPattern() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Match_instInhabitedPattern_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Match.instInhabitedProblem`
+    pub unsafe fn init_l_Lean_Meta_Match_instInhabitedProblem() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Match_instInhabitedProblem_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

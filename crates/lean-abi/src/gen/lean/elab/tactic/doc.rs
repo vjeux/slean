@@ -73,9 +73,9 @@ impl TacticDoc {
     }
 }
 
-/// The module's built-in registrations, in initialization order (lean-abi-gen's builtins).
-pub mod registrations {
-    #![allow(unused_unsafe, clippy::all)]
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
     use slean_rt::lean::*;
 
     unsafe extern "C" {
@@ -716,8 +716,19 @@ pub mod registrations {
         }
     }
 
+    /// `_private.Lean.DocString.Markdown.0.Lean.Doc.inlineMarkdown._at_.Lean.Doc.partMarkdown._at_._private.Lean.Elab.Tactic.Doc.0.Lean.Elab.Tactic.Doc.docCommentMarkdown.spec_1.spec_2._boxed_const_1`
+    pub unsafe fn init_l___private_Lean_DocString_Markdown_0__Lean_Doc_inlineMarkdown___at___00Lean_Doc_partMarkdown___at___00__private_Lean_Elab_Tactic_Doc_0__Lean_Elab_Tactic_Doc_docCommentMarkdown_spec__1_spec__2___boxed__const__1()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: usize = 0usize;
+            let x_2: *mut lean_object = lean_box_usize(x_1);
+            x_2
+        }
+    }
+
     /// `_private.Lean.Elab.Tactic.Doc.0.Lean.Elab.Tactic.Doc.elabTacticExtension._regBuiltin.Lean.Elab.Tactic.Doc.elabTacticExtension_1`
-    pub unsafe fn reg_0() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Tactic_Doc_0__Lean_Elab_Tactic_Doc_elabTacticExtension___regBuiltin_Lean_Elab_Tactic_Doc_elabTacticExtension__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Command_commandElabAttribute;
             let x_3: *mut lean_object = closed_0();
@@ -739,7 +750,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.Doc.0.Lean.Elab.Tactic.Doc.elabTacticExtension._regBuiltin.Lean.Elab.Tactic.Doc.elabTacticExtension.declRange_3`
-    pub unsafe fn reg_1() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Tactic_Doc_0__Lean_Elab_Tactic_Doc_elabTacticExtension___regBuiltin_Lean_Elab_Tactic_Doc_elabTacticExtension_declRange__3()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_5();
             let x_3: *mut lean_object = closed_10();
@@ -751,7 +763,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.Doc.0.Lean.Elab.Tactic.Doc.elabRegisterTacticTag._regBuiltin.Lean.Elab.Tactic.Doc.elabRegisterTacticTag_1`
-    pub unsafe fn reg_2() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Tactic_Doc_0__Lean_Elab_Tactic_Doc_elabRegisterTacticTag___regBuiltin_Lean_Elab_Tactic_Doc_elabRegisterTacticTag__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Command_commandElabAttribute;
             let x_3: *mut lean_object = closed_17();
@@ -773,7 +786,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.Doc.0.Lean.Elab.Tactic.Doc.elabRegisterTacticTag._regBuiltin.Lean.Elab.Tactic.Doc.elabRegisterTacticTag.declRange_3`
-    pub unsafe fn reg_3() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Tactic_Doc_0__Lean_Elab_Tactic_Doc_elabRegisterTacticTag___regBuiltin_Lean_Elab_Tactic_Doc_elabRegisterTacticTag_declRange__3()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_19();
             let x_3: *mut lean_object = closed_21();
@@ -785,7 +799,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.Doc.0.Lean.Elab.Tactic.Doc.elabPrintTacTags._regBuiltin.Lean.Elab.Tactic.Doc.elabPrintTacTags_1`
-    pub unsafe fn reg_4() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Tactic_Doc_0__Lean_Elab_Tactic_Doc_elabPrintTacTags___regBuiltin_Lean_Elab_Tactic_Doc_elabPrintTacTags__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Command_commandElabAttribute;
             let x_3: *mut lean_object = closed_28();
@@ -807,7 +822,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.Doc.0.Lean.Elab.Tactic.Doc.elabPrintTacTags._regBuiltin.Lean.Elab.Tactic.Doc.elabPrintTacTags.docString_3`
-    pub unsafe fn reg_5() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Tactic_Doc_0__Lean_Elab_Tactic_Doc_elabPrintTacTags___regBuiltin_Lean_Elab_Tactic_Doc_elabPrintTacTags_docString__3()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_30();
             let x_3: *mut lean_object = closed_32();
@@ -819,7 +835,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.Doc.0.Lean.Elab.Tactic.Doc.elabPrintTacTags._regBuiltin.Lean.Elab.Tactic.Doc.elabPrintTacTags.declRange_5`
-    pub unsafe fn reg_6() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Tactic_Doc_0__Lean_Elab_Tactic_Doc_elabPrintTacTags___regBuiltin_Lean_Elab_Tactic_Doc_elabPrintTacTags_declRange__5()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_30();
             let x_3: *mut lean_object = closed_33();

@@ -136,3 +136,91 @@ impl ReduceArityContext {
         ReduceArityContext(unsafe { self.0.with_scalar::<u8>(24, v as u8, 3, 1) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Lean_Compiler_LCNF_reduceArity___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
+    }
+
+    /// `Lean.Compiler.LCNF.reduceArity._closed_0`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Compiler_LCNF_reduceArity___lam__0___boxed as *mut core::ffi::c_void,
+                    7,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Decl.reduceArity._closed_11`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("reduceArity".as_ptr() as *const core::ffi::c_char, 11);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.reduceArity._closed_1`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.reduceArity._closed_2`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: u8 = 0u8;
+            let x_4: u8 = 1u8;
+            let x_5: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_6: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 3);
+                lean_ctor_set(o, 0, x_5);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_6, 3 * 8 + 0, x_4);
+            lean_ctor_set_uint8(x_6, 3 * 8 + 1, x_4);
+            lean_ctor_set_uint8(x_6, 3 * 8 + 2, x_3);
+            x_6
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.reduceArity`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_reduceArity() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

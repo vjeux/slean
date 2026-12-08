@@ -54,3 +54,136 @@ impl ToPull {
         ToPull(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 1) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Lean_Compiler_LCNF_Decl_pullFunDecls___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Compiler_LCNF_Pass_mkPerDeclaration(
+            a0: *mut lean_object,
+            a1: u8,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_Compiler_LCNF_PullFunDecls_instInhabitedToPull_default: *mut lean_object;
+        fn l_Lean_Compiler_LCNF_instInhabitedFunDecl_default__1___redArg() -> *mut lean_object;
+        fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
+        static l_Lean_instInhabitedFVarIdHashSet: *mut lean_object;
+    }
+
+    /// `Lean.Compiler.LCNF.PullFunDecls.instInhabitedToPull.default._closed_0`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                l_Lean_Compiler_LCNF_instInhabitedFunDecl_default__1___redArg();
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.PullFunDecls.instInhabitedToPull.default._closed_1`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_instInhabitedFVarIdHashSet;
+            let x_2: *mut lean_object = closed_1();
+            let x_3: u8 = 0u8;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 1);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_4, 2 * 8 + 0, x_3);
+            x_4
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.pullFunDecls._closed_2`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Compiler_LCNF_Decl_pullFunDecls___boxed as *mut core::ffi::c_void,
+                    6,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.pullFunDecls._closed_0`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("pullFunDecls".as_ptr() as *const core::ffi::c_char, 12);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.pullFunDecls._closed_1`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.pullFunDecls._closed_3`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_3();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_4();
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object =
+                l_Lean_Compiler_LCNF_Pass_mkPerDeclaration(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.PullFunDecls.instInhabitedToPull.default`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_PullFunDecls_instInhabitedToPull_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.pullFunDecls`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_pullFunDecls() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.PullFunDecls.instInhabitedToPull`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_PullFunDecls_instInhabitedToPull() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                l_Lean_Compiler_LCNF_PullFunDecls_instInhabitedToPull_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

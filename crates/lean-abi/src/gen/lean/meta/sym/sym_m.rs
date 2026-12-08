@@ -566,3 +566,508 @@ impl<T0: crate::Handle> SymExtension<T0> {
         )
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Array_emptyWithCapacity(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_Meta_Sym_SymExtensionStateSpec: *mut lean_object;
+        static l_Lean_Meta_Sym_instInhabitedConfig_default: *mut lean_object;
+        static l_Lean_Meta_Sym_instInhabitedProofInstArgInfo_default: *mut lean_object;
+        static l_Lean_Meta_Sym_instInhabitedProofInstInfo_default: *mut lean_object;
+        fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Name_mkStr4(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+    }
+
+    /// `Lean.Meta.Sym.instInhabitedProofInstArgInfo.default._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 0, 2);
+                o
+            };
+            lean_ctor_set_uint8(x_2, 0 * 8 + 0, x_1);
+            lean_ctor_set_uint8(x_2, 0 * 8 + 1, x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Sym.instInhabitedConfig.default._closed_0`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 1u8;
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 0, 3);
+                o
+            };
+            lean_ctor_set_uint8(x_2, 0 * 8 + 0, x_1);
+            lean_ctor_set_uint8(x_2, 0 * 8 + 1, x_1);
+            lean_ctor_set_uint8(x_2, 0 * 8 + 2, x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Sym.doElemReportIssue!__._closed_10`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("term".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Sym.doElemReportIssue!__._closed_11`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Sym.doElemReportIssue!__._closed_12`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_6();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(7, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Sym.doElemReportIssue!__._closed_8`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "interpolatedStr".as_ptr() as *const core::ffi::c_char,
+                15,
+            );
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Sym.doElemReportIssue!__._closed_9`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Sym.doElemReportIssue!__._closed_13`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            let x_2: *mut lean_object = closed_9();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Sym.doElemReportIssue!__._closed_6`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("orelse".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Sym.doElemReportIssue!__._closed_7`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Sym.doElemReportIssue!__._closed_14`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            let x_2: *mut lean_object = closed_8();
+            let x_3: *mut lean_object = closed_11();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(2, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Meta.Sym.doElemReportIssue!__._closed_4`
+    unsafe fn closed_14() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("reportIssue!".as_ptr() as *const core::ffi::c_char, 12);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Sym.doElemReportIssue!__._closed_5`
+    unsafe fn closed_13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_14();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(5, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Sym.doElemReportIssue!__._closed_2`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("andthen".as_ptr() as *const core::ffi::c_char, 7);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Sym.doElemReportIssue!__._closed_3`
+    unsafe fn closed_15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_16();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Sym.doElemReportIssue!__._closed_15`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            let x_2: *mut lean_object = closed_13();
+            let x_3: *mut lean_object = closed_15();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(2, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Meta.Sym.doElemReportIssue!__._closed_0`
+    unsafe fn closed_18() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "doElemReportIssue!__".as_ptr() as *const core::ffi::c_char,
+                20,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.initFn._closed_7._@.Lean.Meta.Sym.SymM.3481378630._hygCtx._hyg.4`
+    unsafe fn closed_19() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Sym".as_ptr() as *const core::ffi::c_char, 3);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.initFn._closed_6._@.Lean.Meta.Sym.SymM.3481378630._hygCtx._hyg.4`
+    unsafe fn closed_20() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Meta".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.initFn._closed_5._@.Lean.Meta.Sym.SymM.3481378630._hygCtx._hyg.4`
+    unsafe fn closed_21() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Sym.doElemReportIssue!__._closed_1`
+    unsafe fn closed_17() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_18();
+            let x_2: *mut lean_object = closed_19();
+            let x_3: *mut lean_object = closed_20();
+            let x_4: *mut lean_object = closed_21();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Meta.Sym.doElemReportIssue!__._closed_16`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            let x_2: *mut lean_object = lean_box(1022);
+            let x_3: *mut lean_object = closed_17();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(3, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Meta.Sym.SymExtensionStateSpec._closed_0`
+    unsafe fn closed_22() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, lean_box(0));
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Sym.doElemReportDbgIssue!__._closed_2`
+    unsafe fn closed_26() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "reportDbgIssue!".as_ptr() as *const core::ffi::c_char,
+                15,
+            );
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Sym.doElemReportDbgIssue!__._closed_3`
+    unsafe fn closed_25() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_26();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(5, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Sym.doElemReportDbgIssue!__._closed_4`
+    unsafe fn closed_24() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            let x_2: *mut lean_object = closed_25();
+            let x_3: *mut lean_object = closed_15();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(2, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Meta.Sym.doElemReportDbgIssue!__._closed_0`
+    unsafe fn closed_28() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "doElemReportDbgIssue!__".as_ptr() as *const core::ffi::c_char,
+                23,
+            );
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Sym.doElemReportDbgIssue!__._closed_1`
+    unsafe fn closed_27() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_28();
+            let x_2: *mut lean_object = closed_19();
+            let x_3: *mut lean_object = closed_20();
+            let x_4: *mut lean_object = closed_21();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Meta.Sym.doElemReportDbgIssue!__._closed_5`
+    unsafe fn closed_23() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_24();
+            let x_2: *mut lean_object = lean_box(1022);
+            let x_3: *mut lean_object = closed_27();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(3, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Meta.Sym.instInhabitedProofInstInfo.default._closed_0`
+    unsafe fn closed_29() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Sym.instInhabitedProofInstInfo`
+    pub unsafe fn init_l_Lean_Meta_Sym_instInhabitedProofInstInfo() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Sym_instInhabitedProofInstInfo_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Sym.instInhabitedProofInstArgInfo.default`
+    pub unsafe fn init_l_Lean_Meta_Sym_instInhabitedProofInstArgInfo_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Sym.instInhabitedConfig`
+    pub unsafe fn init_l_Lean_Meta_Sym_instInhabitedConfig() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Sym_instInhabitedConfig_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Sym.instInhabitedConfig.default`
+    pub unsafe fn init_l_Lean_Meta_Sym_instInhabitedConfig_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Sym.doElemReportIssue!__`
+    pub unsafe fn init_l_Lean_Meta_Sym_doElemReportIssue_x21____() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Sym.SymExtensionStateSpec`
+    pub unsafe fn init_l_Lean_Meta_Sym_SymExtensionStateSpec() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_22();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Sym.doElemReportDbgIssue!__`
+    pub unsafe fn init_l_Lean_Meta_Sym_doElemReportDbgIssue_x21____() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_23();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Sym.instInhabitedProofInstInfo.default`
+    pub unsafe fn init_l_Lean_Meta_Sym_instInhabitedProofInstInfo_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_29();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Sym.instInhabitedSymExtensionState`
+    pub unsafe fn init_l_Lean_Meta_Sym_instInhabitedSymExtensionState() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Sym_SymExtensionStateSpec;
+            let x_2: *mut lean_object = lean_ctor_get(x_1, 1);
+            lean_inc_n(x_2, 1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Sym.instInhabitedProofInstArgInfo`
+    pub unsafe fn init_l_Lean_Meta_Sym_instInhabitedProofInstArgInfo() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Sym_instInhabitedProofInstArgInfo_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

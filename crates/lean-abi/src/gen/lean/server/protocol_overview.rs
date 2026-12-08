@@ -323,3 +323,4189 @@ impl RpcRequestOverview {
         RpcRequestOverview(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Array_mkEmpty(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
+        fn l_Array_push(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Name_mkStr3(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Name_mkStr4(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_20`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Emitted in VS Code in some widgets to convert non-interactive messages to interactive ones.".as_ptr() as *const core::ffi::c_char, 91);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_18`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "msgToInteractive".as_ptr() as *const core::ffi::c_char,
+                16,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_17`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "InteractiveDiagnostics".as_ptr() as *const core::ffi::c_char,
+                22,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_1`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Widget".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_0`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_19`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            let x_2: *mut lean_object = closed_6();
+            let x_3: *mut lean_object = closed_7();
+            let x_4: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_21`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            let x_2: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_22`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_14`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "Emitted in VS Code when a widget is imported from another widget.".as_ptr()
+                    as *const core::ffi::c_char,
+                65,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_12`
+    unsafe fn closed_13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "getWidgetSource".as_ptr() as *const core::ffi::c_char,
+                15,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_13`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_13();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_15`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_11();
+            let x_2: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_16`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_9`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "Emitted in VS Code when using the trace search in the InfoView.".as_ptr()
+                    as *const core::ffi::c_char,
+                63,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_7`
+    unsafe fn closed_18() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "highlightMatches".as_ptr() as *const core::ffi::c_char,
+                16,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_8`
+    unsafe fn closed_17() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_18();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_10`
+    unsafe fn closed_15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_16();
+            let x_2: *mut lean_object = closed_17();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_11`
+    unsafe fn closed_14() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_15();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_4`
+    unsafe fn closed_21() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "Emitted in VS Code when unfolding a lazy trace message in the InfoView.".as_ptr()
+                    as *const core::ffi::c_char,
+                71,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_2`
+    unsafe fn closed_23() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "lazyTraceChildrenToInteractive".as_ptr() as *const core::ffi::c_char,
+                30,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_3`
+    unsafe fn closed_22() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_23();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_5`
+    unsafe fn closed_20() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_21();
+            let x_2: *mut lean_object = closed_22();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_6`
+    unsafe fn closed_19() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_39`
+    unsafe fn closed_26() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Emitted in VS Code when clicking 'Go to Definition' in the context menu of the InfoView or using Ctrl+Click in the InfoView.".as_ptr() as *const core::ffi::c_char, 124);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_37`
+    unsafe fn closed_28() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "getGoToLocation".as_ptr() as *const core::ffi::c_char,
+                15,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_38`
+    unsafe fn closed_27() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_28();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_40`
+    unsafe fn closed_25() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_26();
+            let x_2: *mut lean_object = closed_27();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_41`
+    unsafe fn closed_24() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_25();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_34`
+    unsafe fn closed_31() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "Emitted in VS Code when hovering over terms in the InfoView.".as_ptr()
+                    as *const core::ffi::c_char,
+                60,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_32`
+    unsafe fn closed_33() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "infoToInteractive".as_ptr() as *const core::ffi::c_char,
+                17,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_33`
+    unsafe fn closed_32() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_33();
+            let x_2: *mut lean_object = closed_6();
+            let x_3: *mut lean_object = closed_7();
+            let x_4: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_35`
+    unsafe fn closed_30() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_31();
+            let x_2: *mut lean_object = closed_32();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_36`
+    unsafe fn closed_29() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_30();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_25`
+    unsafe fn closed_36() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Emitted in VS Code when the text cursor is moved, the set of diagnostics at the cursor position changes or the file starts or finishes processing.".as_ptr() as *const core::ffi::c_char, 146);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_28`
+    unsafe fn closed_38() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("getWidgets".as_ptr() as *const core::ffi::c_char, 10);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_29`
+    unsafe fn closed_37() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_38();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_30`
+    unsafe fn closed_35() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_36();
+            let x_2: *mut lean_object = closed_37();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_31`
+    unsafe fn closed_34() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_35();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_23`
+    unsafe fn closed_42() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "getInteractiveTermGoal".as_ptr() as *const core::ffi::c_char,
+                22,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_24`
+    unsafe fn closed_41() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_42();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_26`
+    unsafe fn closed_40() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_36();
+            let x_2: *mut lean_object = closed_41();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_27`
+    unsafe fn closed_39() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_40();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_67`
+    unsafe fn closed_46() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "getInteractiveGoals".as_ptr() as *const core::ffi::c_char,
+                19,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_68`
+    unsafe fn closed_45() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_46();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_69`
+    unsafe fn closed_44() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_36();
+            let x_2: *mut lean_object = closed_45();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_70`
+    unsafe fn closed_43() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_44();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_63`
+    unsafe fn closed_50() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "getInteractiveDiagnostics".as_ptr() as *const core::ffi::c_char,
+                25,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_64`
+    unsafe fn closed_49() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_50();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_65`
+    unsafe fn closed_48() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_36();
+            let x_2: *mut lean_object = closed_49();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_66`
+    unsafe fn closed_47() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_48();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_60`
+    unsafe fn closed_53() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Emitted in VS Code when an RPC method is called. `RpcCallParams.method` and `RpcCallParams.params` can be any of the builtin `.rpcRequest`s described in this overview or any custom RPC methods tagged with `@[server_rpc_method]` that can be set up for use in the widget system.".as_ptr() as *const core::ffi::c_char, 276);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_43`
+    unsafe fn closed_54() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(1);
+            let x_2: *mut lean_object = lean_box(1);
+            let x_3: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_2);
+            let x_4: *mut lean_object = l_Array_push(lean_box(0), x_3, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_59`
+    unsafe fn closed_55() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "$/lean/rpc/call".as_ptr() as *const core::ffi::c_char,
+                15,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_61`
+    unsafe fn closed_52() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_53();
+            let x_2: *mut lean_object = closed_54();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_55();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_62`
+    unsafe fn closed_51() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_52();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_56`
+    unsafe fn closed_58() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Emitted periodically in VS Code to signal that the RPC client has not disconnected yet to keep the RPC session alive.".as_ptr() as *const core::ffi::c_char, 117);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_55`
+    unsafe fn closed_59() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "$/lean/rpc/keepAlive".as_ptr() as *const core::ffi::c_char,
+                20,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_57`
+    unsafe fn closed_57() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_58();
+            let x_2: *mut lean_object = closed_54();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_59();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_58`
+    unsafe fn closed_56() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_57();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(2, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_52`
+    unsafe fn closed_62() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Emitted in VS Code when an RPC object in the server (the lifecycle of which is managed by the client) is freed by the client.".as_ptr() as *const core::ffi::c_char, 125);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_51`
+    unsafe fn closed_63() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "$/lean/rpc/release".as_ptr() as *const core::ffi::c_char,
+                18,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_53`
+    unsafe fn closed_61() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_62();
+            let x_2: *mut lean_object = closed_54();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_63();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_54`
+    unsafe fn closed_60() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_61();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(2, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_48`
+    unsafe fn closed_66() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Emitted in VS Code when an RPC session for InfoView interactivity is initially set up.".as_ptr() as *const core::ffi::c_char, 86);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_47`
+    unsafe fn closed_67() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "$/lean/rpc/connect".as_ptr() as *const core::ffi::c_char,
+                18,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_49`
+    unsafe fn closed_65() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_66();
+            let x_2: *mut lean_object = closed_54();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_67();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_50`
+    unsafe fn closed_64() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_65();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_44`
+    unsafe fn closed_70() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Not used in the editor. Emitted in interactive tests to wait for all .ileans in the project and the .ilean of the given file to be loaded.".as_ptr() as *const core::ffi::c_char, 138);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_42`
+    unsafe fn closed_71() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "$/lean/waitForILeans".as_ptr() as *const core::ffi::c_char,
+                20,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_45`
+    unsafe fn closed_69() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_70();
+            let x_2: *mut lean_object = closed_54();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_71();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_46`
+    unsafe fn closed_68() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_69();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_84`
+    unsafe fn closed_74() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Not used in the editor. Emitted in interactive tests to wait for all diagnostics up to a given point.".as_ptr() as *const core::ffi::c_char, 101);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_83`
+    unsafe fn closed_75() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "textDocument/waitForDiagnostics".as_ptr() as *const core::ffi::c_char,
+                31,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_85`
+    unsafe fn closed_73() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_74();
+            let x_2: *mut lean_object = closed_54();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_75();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_86`
+    unsafe fn closed_72() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_73();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_77`
+    unsafe fn closed_78() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Not used in VS Code. Emitted in editors that do not support an interactive InfoView (e.g. Emacs) and interactive tests.".as_ptr() as *const core::ffi::c_char, 119);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_80`
+    unsafe fn closed_79() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "$/lean/plainTermGoal".as_ptr() as *const core::ffi::c_char,
+                20,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_81`
+    unsafe fn closed_77() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_78();
+            let x_2: *mut lean_object = closed_54();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_79();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_82`
+    unsafe fn closed_76() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_77();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_76`
+    unsafe fn closed_82() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "$/lean/plainGoal".as_ptr() as *const core::ffi::c_char,
+                16,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_78`
+    unsafe fn closed_81() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_78();
+            let x_2: *mut lean_object = closed_54();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_82();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_79`
+    unsafe fn closed_80() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_81();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_73`
+    unsafe fn closed_85() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Emitted in VS Code when opening the command prompt and entering a `#` prefix with a query after it.".as_ptr() as *const core::ffi::c_char, 99);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_72`
+    unsafe fn closed_86() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = lean_box(1);
+            let x_3: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_2);
+            let x_4: *mut lean_object = l_Array_push(lean_box(0), x_3, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_71`
+    unsafe fn closed_87() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "workspace/symbol".as_ptr() as *const core::ffi::c_char,
+                16,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_74`
+    unsafe fn closed_84() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_85();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_87();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_75`
+    unsafe fn closed_83() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_84();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_100`
+    unsafe fn closed_90() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Emitted in VS Code when entering an identifier after clicking 'Rename Symbol' in the context menu.".as_ptr() as *const core::ffi::c_char, 98);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_99`
+    unsafe fn closed_91() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "textDocument/rename".as_ptr() as *const core::ffi::c_char,
+                19,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_101`
+    unsafe fn closed_89() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_90();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_91();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_102`
+    unsafe fn closed_88() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_89();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_96`
+    unsafe fn closed_94() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "Emitted in VS Code when clicking 'Rename Symbol' in the context menu.".as_ptr()
+                    as *const core::ffi::c_char,
+                69,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_95`
+    unsafe fn closed_95() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "textDocument/prepareRename".as_ptr() as *const core::ffi::c_char,
+                26,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_97`
+    unsafe fn closed_93() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_94();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_95();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_98`
+    unsafe fn closed_92() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_93();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_92`
+    unsafe fn closed_98() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "Emitted in VS Code when expanding a node in the inverse module hierarchy.".as_ptr()
+                    as *const core::ffi::c_char,
+                73,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_91`
+    unsafe fn closed_99() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "$/lean/moduleHierarchy/importedBy".as_ptr() as *const core::ffi::c_char,
+                33,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_93`
+    unsafe fn closed_97() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_98();
+            let x_2: *mut lean_object = closed_54();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_99();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_94`
+    unsafe fn closed_96() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_97();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_88`
+    unsafe fn closed_102() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "Emitted in VS Code when expanding a node in the module hierarchy.".as_ptr()
+                    as *const core::ffi::c_char,
+                65,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_87`
+    unsafe fn closed_103() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "$/lean/moduleHierarchy/imports".as_ptr() as *const core::ffi::c_char,
+                30,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_89`
+    unsafe fn closed_101() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_102();
+            let x_2: *mut lean_object = closed_54();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_103();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_90`
+    unsafe fn closed_100() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_101();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_128`
+    unsafe fn closed_106() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Emitted in VS Code when clicking 'Show Module Hierarchy' or 'Show Inverse Module Hierarchy' in the context menu.".as_ptr() as *const core::ffi::c_char, 112);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_127`
+    unsafe fn closed_107() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "$/lean/prepareModuleHierarchy".as_ptr() as *const core::ffi::c_char,
+                29,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_129`
+    unsafe fn closed_105() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_106();
+            let x_2: *mut lean_object = closed_54();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_107();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_130`
+    unsafe fn closed_104() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_105();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_124`
+    unsafe fn closed_110() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Emitted in VS Code when expanding a node in the call hierarchy in 'outgoing calls' mode.".as_ptr() as *const core::ffi::c_char, 88);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_123`
+    unsafe fn closed_111() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "callHierarchy/outgoingCalls".as_ptr() as *const core::ffi::c_char,
+                27,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_125`
+    unsafe fn closed_109() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_110();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_111();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_126`
+    unsafe fn closed_108() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_109();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_120`
+    unsafe fn closed_114() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Emitted in VS Code when expanding a node in the call hierarchy in 'incoming calls' mode.".as_ptr() as *const core::ffi::c_char, 88);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_119`
+    unsafe fn closed_115() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "callHierarchy/incomingCalls".as_ptr() as *const core::ffi::c_char,
+                27,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_121`
+    unsafe fn closed_113() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_114();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_115();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_122`
+    unsafe fn closed_112() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_113();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_116`
+    unsafe fn closed_118() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "Emitted in VS Code when clicking 'Show Call Hierarchy' in the context menu."
+                    .as_ptr() as *const core::ffi::c_char,
+                75,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_115`
+    unsafe fn closed_119() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "textDocument/prepareCallHierarchy".as_ptr() as *const core::ffi::c_char,
+                33,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_117`
+    unsafe fn closed_117() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_118();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_119();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_118`
+    unsafe fn closed_116() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_117();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_112`
+    unsafe fn closed_122() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Emitted in VS Code when clicking 'Find All References' or 'Go to References' in the context menu.".as_ptr() as *const core::ffi::c_char, 97);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_111`
+    unsafe fn closed_123() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "textDocument/references".as_ptr() as *const core::ffi::c_char,
+                23,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_113`
+    unsafe fn closed_121() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_122();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_123();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_114`
+    unsafe fn closed_120() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_121();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_108`
+    unsafe fn closed_126() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "Emitted in VS Code when clicking 'Go to Type Definition' in the context menu."
+                    .as_ptr() as *const core::ffi::c_char,
+                77,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_107`
+    unsafe fn closed_127() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "textDocument/typeDefinition".as_ptr() as *const core::ffi::c_char,
+                27,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_109`
+    unsafe fn closed_125() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_126();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_127();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_110`
+    unsafe fn closed_124() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_125();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_104`
+    unsafe fn closed_130() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "Emitted in VS Code when clicking 'Go to Declaration' in the context menu.".as_ptr()
+                    as *const core::ffi::c_char,
+                73,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_103`
+    unsafe fn closed_131() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "textDocument/declaration".as_ptr() as *const core::ffi::c_char,
+                24,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_105`
+    unsafe fn closed_129() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_130();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_131();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_106`
+    unsafe fn closed_128() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_129();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_147`
+    unsafe fn closed_134() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Emitted in VS Code when clicking 'Go to Definition' in the context menu or using Ctrl+Click.".as_ptr() as *const core::ffi::c_char, 92);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_146`
+    unsafe fn closed_135() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "textDocument/definition".as_ptr() as *const core::ffi::c_char,
+                23,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_148`
+    unsafe fn closed_133() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_134();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_135();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_149`
+    unsafe fn closed_132() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_133();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_143`
+    unsafe fn closed_138() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Emitted by the language server to request another `textDocument/inlayHint` request from the client.".as_ptr() as *const core::ffi::c_char, 99);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_142`
+    unsafe fn closed_139() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "workspace/inlayHint/refresh".as_ptr() as *const core::ffi::c_char,
+                27,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_144`
+    unsafe fn closed_137() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_138();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: u8 = 1u8;
+            let x_4: *mut lean_object = closed_139();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_145`
+    unsafe fn closed_136() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_137();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_139`
+    unsafe fn closed_142() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Emitted in VS Code when a file is first opened, when it is changed or when VS Code receives a `workspace/inlayHint/refresh` request from the server.".as_ptr() as *const core::ffi::c_char, 148);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_136`
+    unsafe fn closed_145() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Instead of reporting the full inlay hints for the full file as specified by LSP, the Lean language server will only report the inlay hints for the part of the file that has been processed so far. If the response is incomplete, the language server periodically emits `workspace/inlayHint/refresh` to request another `textDocument/inlayHint` request from the client. This process is repeated until the file has been fully processed and all inlay hints have been reported. We use this trick to stream inlay hints to VS Code, despite the fact that VS Code does not support result streaming.".as_ptr() as *const core::ffi::c_char, 586);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_137`
+    unsafe fn closed_144() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_145();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(5, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_138`
+    unsafe fn closed_143() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_144();
+            let x_2: *mut lean_object = lean_box(1);
+            let x_3: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_2);
+            lean_inc_n(x_1, 1);
+            let x_4: *mut lean_object = l_Array_push(lean_box(0), x_3, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_135`
+    unsafe fn closed_146() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "textDocument/inlayHint".as_ptr() as *const core::ffi::c_char,
+                22,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_140`
+    unsafe fn closed_141() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_142();
+            let x_2: *mut lean_object = closed_143();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_146();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_141`
+    unsafe fn closed_140() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_141();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_132`
+    unsafe fn closed_149() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Emitted by the language server to request another `textDocument/semanticTokens/full` request from the client.".as_ptr() as *const core::ffi::c_char, 109);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_131`
+    unsafe fn closed_150() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "workspace/semanticTokens/refresh".as_ptr() as *const core::ffi::c_char,
+                32,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_133`
+    unsafe fn closed_148() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_149();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: u8 = 1u8;
+            let x_4: *mut lean_object = closed_150();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_134`
+    unsafe fn closed_147() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_148();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_166`
+    unsafe fn closed_153() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Emitted in VS Code when a file is first opened, when it is changed or when VS Code receives a `workspace/semanticTokens/refresh` request from the server.".as_ptr() as *const core::ffi::c_char, 153);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_163`
+    unsafe fn closed_156() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Instead of reporting the full semantic tokens for the full file as specified by LSP, the Lean language server will only report the semantic tokens for the part of the file that has been processed so far. If the response is incomplete, the language server periodically emits `workspace/semanticTokens/refresh` to request another `textDocument/semanticTokens/full` request from the client. This process is repeated until the file has been fully processed and all semantic tokens have been reported. We use this trick to stream semantic tokens to VS Code, despite the fact that VS Code does not support result streaming.".as_ptr() as *const core::ffi::c_char, 617);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_164`
+    unsafe fn closed_155() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_156();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(5, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_165`
+    unsafe fn closed_154() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_155();
+            let x_2: *mut lean_object = lean_box(1);
+            let x_3: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_2);
+            lean_inc_n(x_1, 1);
+            let x_4: *mut lean_object = l_Array_push(lean_box(0), x_3, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_162`
+    unsafe fn closed_157() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "textDocument/semanticTokens/full".as_ptr() as *const core::ffi::c_char,
+                32,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_167`
+    unsafe fn closed_152() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_153();
+            let x_2: *mut lean_object = closed_154();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_157();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_168`
+    unsafe fn closed_151() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_152();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_159`
+    unsafe fn closed_160() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "Emitted in VS Code when a file is changed.".as_ptr() as *const core::ffi::c_char,
+                42,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_158`
+    unsafe fn closed_161() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "textDocument/semanticTokens/range".as_ptr() as *const core::ffi::c_char,
+                33,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_160`
+    unsafe fn closed_159() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_160();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_161();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_161`
+    unsafe fn closed_158() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_159();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_155`
+    unsafe fn closed_164() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Emitted in VS Code when a file is first opened or when it is changed. The language server defines this handler to override the default document color handler of VS Code with an empty one.".as_ptr() as *const core::ffi::c_char, 187);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_154`
+    unsafe fn closed_165() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "textDocument/documentColor".as_ptr() as *const core::ffi::c_char,
+                26,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_156`
+    unsafe fn closed_163() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_164();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_165();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_157`
+    unsafe fn closed_162() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_163();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_151`
+    unsafe fn closed_168() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "Emitted in VS Code when a file is first opened or when it is changed.".as_ptr()
+                    as *const core::ffi::c_char,
+                69,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_150`
+    unsafe fn closed_169() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "textDocument/foldingRange".as_ptr() as *const core::ffi::c_char,
+                25,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_152`
+    unsafe fn closed_167() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_168();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_169();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_153`
+    unsafe fn closed_166() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_167();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_193`
+    unsafe fn closed_172() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "textDocument/documentSymbol".as_ptr() as *const core::ffi::c_char,
+                27,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_194`
+    unsafe fn closed_171() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_168();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_172();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_195`
+    unsafe fn closed_170() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_171();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_190`
+    unsafe fn closed_175() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "Emitted in VS Code when the text cursor is on an identifier.".as_ptr()
+                    as *const core::ffi::c_char,
+                60,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_189`
+    unsafe fn closed_176() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "textDocument/documentHighlight".as_ptr() as *const core::ffi::c_char,
+                30,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_191`
+    unsafe fn closed_174() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_175();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_176();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_192`
+    unsafe fn closed_173() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_174();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_186`
+    unsafe fn closed_179() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "Emitted in VS Code when hovering over an identifier in the editor.".as_ptr()
+                    as *const core::ffi::c_char,
+                66,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_185`
+    unsafe fn closed_180() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "textDocument/hover".as_ptr() as *const core::ffi::c_char,
+                18,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_187`
+    unsafe fn closed_178() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_179();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_180();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_188`
+    unsafe fn closed_177() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_178();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_182`
+    unsafe fn closed_183() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Emitted in VS Code when the signature help is triggered, e.g. automatically while typing or after hitting Ctrl+Shift+Space.".as_ptr() as *const core::ffi::c_char, 123);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_181`
+    unsafe fn closed_184() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "textDocument/signatureHelp".as_ptr() as *const core::ffi::c_char,
+                26,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_183`
+    unsafe fn closed_182() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_183();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_184();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_184`
+    unsafe fn closed_181() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_182();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_178`
+    unsafe fn closed_187() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "Emitted in VS Code when a code action in the light bulb menu is selected.".as_ptr()
+                    as *const core::ffi::c_char,
+                73,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_177`
+    unsafe fn closed_188() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "codeAction/resolve".as_ptr() as *const core::ffi::c_char,
+                18,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_179`
+    unsafe fn closed_186() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_187();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_188();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_180`
+    unsafe fn closed_185() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_186();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_174`
+    unsafe fn closed_191() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Emitted in VS Code when code actions are triggered, e.g. automatically while typing, moving the text cursor or when hovering over a diagnostic.".as_ptr() as *const core::ffi::c_char, 143);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_173`
+    unsafe fn closed_192() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "textDocument/codeAction".as_ptr() as *const core::ffi::c_char,
+                23,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_175`
+    unsafe fn closed_190() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_191();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_192();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_176`
+    unsafe fn closed_189() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_190();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_170`
+    unsafe fn closed_195() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "Emitted in VS Code when an auto-completion entry is selected.".as_ptr()
+                    as *const core::ffi::c_char,
+                61,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_169`
+    unsafe fn closed_196() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "completionItem/resolve".as_ptr() as *const core::ffi::c_char,
+                22,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_171`
+    unsafe fn closed_194() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_195();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_196();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_172`
+    unsafe fn closed_193() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_194();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_237`
+    unsafe fn closed_199() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Emitted in VS Code when auto-completion is triggered, e.g. automatically while typing or after hitting Ctrl+Space.".as_ptr() as *const core::ffi::c_char, 114);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_236`
+    unsafe fn closed_200() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "textDocument/completion".as_ptr() as *const core::ffi::c_char,
+                23,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_238`
+    unsafe fn closed_198() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_199();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_200();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_239`
+    unsafe fn closed_197() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_198();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_233`
+    unsafe fn closed_203() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Emitted by the language server whenever the elaboration progress of a file changes.".as_ptr() as *const core::ffi::c_char, 83);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_232`
+    unsafe fn closed_204() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "$/lean/fileProgress".as_ptr() as *const core::ffi::c_char,
+                19,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_234`
+    unsafe fn closed_202() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_203();
+            let x_2: *mut lean_object = closed_54();
+            let x_3: u8 = 1u8;
+            let x_4: *mut lean_object = closed_204();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_235`
+    unsafe fn closed_201() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_202();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(2, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_229`
+    unsafe fn closed_207() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Emitted by the language server whenever a new set of diagnostics becomes available for a file. Unlike most language servers, the Lean language server emits this notification incrementally while processing the file, not only when the full file has been processed. If the client sets `LeanClientCapabilities.incrementalDiagnosticSupport` and `isIncremental` is `true`, the diagnostics in the notification should be appended to the existing diagnostics for the same document version rather than replacing them.".as_ptr() as *const core::ffi::c_char, 507);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_224`
+    unsafe fn closed_212() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("leanTags?".as_ptr() as *const core::ffi::c_char, 9);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_219`
+    unsafe fn closed_213() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "DiagnosticWith".as_ptr() as *const core::ffi::c_char,
+                14,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_213`
+    unsafe fn closed_214() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Lsp".as_ptr() as *const core::ffi::c_char, 3);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_225`
+    unsafe fn closed_211() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_212();
+            let x_2: *mut lean_object = closed_213();
+            let x_3: *mut lean_object = closed_214();
+            let x_4: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_222`
+    unsafe fn closed_216() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("isSilent?".as_ptr() as *const core::ffi::c_char, 9);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_223`
+    unsafe fn closed_215() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_216();
+            let x_2: *mut lean_object = closed_213();
+            let x_3: *mut lean_object = closed_214();
+            let x_4: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_220`
+    unsafe fn closed_218() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("fullRange?".as_ptr() as *const core::ffi::c_char, 10);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_221`
+    unsafe fn closed_217() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_218();
+            let x_2: *mut lean_object = closed_213();
+            let x_3: *mut lean_object = closed_214();
+            let x_4: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_217`
+    unsafe fn closed_220() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("diagnostics".as_ptr() as *const core::ffi::c_char, 11);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_214`
+    unsafe fn closed_221() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "PublishDiagnosticsParams".as_ptr() as *const core::ffi::c_char,
+                24,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_218`
+    unsafe fn closed_219() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_220();
+            let x_2: *mut lean_object = closed_221();
+            let x_3: *mut lean_object = closed_214();
+            let x_4: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_215`
+    unsafe fn closed_223() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "isIncremental?".as_ptr() as *const core::ffi::c_char,
+                14,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_216`
+    unsafe fn closed_222() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_223();
+            let x_2: *mut lean_object = closed_221();
+            let x_3: *mut lean_object = closed_214();
+            let x_4: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_226`
+    unsafe fn closed_210() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_211();
+            let x_2: *mut lean_object = closed_215();
+            let x_3: *mut lean_object = closed_217();
+            let x_4: *mut lean_object = closed_219();
+            let x_5: *mut lean_object = closed_222();
+            let x_6: *mut lean_object = lean_box(5);
+            let x_7: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_6);
+            lean_inc_n(x_5, 1);
+            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_5);
+            lean_inc_n(x_4, 1);
+            let x_9: *mut lean_object = l_Array_push(lean_box(0), x_8, x_4);
+            lean_inc_n(x_3, 1);
+            let x_10: *mut lean_object = l_Array_push(lean_box(0), x_9, x_3);
+            lean_inc_n(x_2, 1);
+            let x_11: *mut lean_object = l_Array_push(lean_box(0), x_10, x_2);
+            lean_inc_n(x_1, 1);
+            let x_12: *mut lean_object = l_Array_push(lean_box(0), x_11, x_1);
+            x_12
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_227`
+    unsafe fn closed_209() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_210();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(2, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_228`
+    unsafe fn closed_208() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_209();
+            let x_2: *mut lean_object = lean_box(1);
+            let x_3: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_2);
+            lean_inc_n(x_1, 1);
+            let x_4: *mut lean_object = l_Array_push(lean_box(0), x_3, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_212`
+    unsafe fn closed_224() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "textDocument/publishDiagnostics".as_ptr() as *const core::ffi::c_char,
+                31,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_230`
+    unsafe fn closed_206() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_207();
+            let x_2: *mut lean_object = closed_208();
+            let x_3: u8 = 1u8;
+            let x_4: *mut lean_object = closed_224();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_231`
+    unsafe fn closed_205() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_206();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(2, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_209`
+    unsafe fn closed_227() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Emitted in VS Code when one of the files that the language server registered a file watcher for changes.".as_ptr() as *const core::ffi::c_char, 104);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_208`
+    unsafe fn closed_228() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "workspace/didChangeWatchedFiles".as_ptr() as *const core::ffi::c_char,
+                31,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_210`
+    unsafe fn closed_226() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_227();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_228();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_211`
+    unsafe fn closed_225() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_226();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(2, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_205`
+    unsafe fn closed_231() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "Emitted in VS Code when a text document is saved.".as_ptr()
+                    as *const core::ffi::c_char,
+                49,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_204`
+    unsafe fn closed_232() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "textDocument/didSave".as_ptr() as *const core::ffi::c_char,
+                20,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_206`
+    unsafe fn closed_230() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_231();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_232();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_207`
+    unsafe fn closed_229() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_230();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(2, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_201`
+    unsafe fn closed_235() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "Emitted in VS Code when a text document is edited.".as_ptr()
+                    as *const core::ffi::c_char,
+                50,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_200`
+    unsafe fn closed_236() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "textDocument/didChange".as_ptr() as *const core::ffi::c_char,
+                22,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_202`
+    unsafe fn closed_234() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_235();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_236();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_203`
+    unsafe fn closed_233() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_234();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(2, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_197`
+    unsafe fn closed_239() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Emitted in VS Code when a text document is closed. VS Code may sometimes emit this notification for files that were not opened in an editor.".as_ptr() as *const core::ffi::c_char, 140);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_196`
+    unsafe fn closed_240() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "textDocument/didClose".as_ptr() as *const core::ffi::c_char,
+                21,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_198`
+    unsafe fn closed_238() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_239();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_240();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_199`
+    unsafe fn closed_237() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_238();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(2, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_286`
+    unsafe fn closed_243() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Emitted in VS Code when a text document is opened. VS Code may sometimes emit this notification for files that were not opened in an editor.".as_ptr() as *const core::ffi::c_char, 140);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_281`
+    unsafe fn closed_248() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "dependencyBuildMode?".as_ptr() as *const core::ffi::c_char,
+                20,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_280`
+    unsafe fn closed_249() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "LeanDidOpenTextDocumentParams".as_ptr() as *const core::ffi::c_char,
+                29,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_282`
+    unsafe fn closed_247() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_248();
+            let x_2: *mut lean_object = closed_249();
+            let x_3: *mut lean_object = closed_214();
+            let x_4: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_283`
+    unsafe fn closed_246() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_247();
+            let x_2: *mut lean_object = lean_box(1);
+            let x_3: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_2);
+            lean_inc_n(x_1, 1);
+            let x_4: *mut lean_object = l_Array_push(lean_box(0), x_3, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_284`
+    unsafe fn closed_245() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_246();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(2, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_285`
+    unsafe fn closed_244() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_245();
+            let x_2: *mut lean_object = lean_box(1);
+            let x_3: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_2);
+            lean_inc_n(x_1, 1);
+            let x_4: *mut lean_object = l_Array_push(lean_box(0), x_3, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_279`
+    unsafe fn closed_250() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "textDocument/didOpen".as_ptr() as *const core::ffi::c_char,
+                20,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_287`
+    unsafe fn closed_242() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_243();
+            let x_2: *mut lean_object = closed_244();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_250();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_288`
+    unsafe fn closed_241() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_242();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(2, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_276`
+    unsafe fn closed_253() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Emitted by the language server after receiving the `initialized` notification to register file watchers for `.lean` and `.ilean` files using the `workspace/didChangeWatchedFiles` registration.".as_ptr() as *const core::ffi::c_char, 192);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_275`
+    unsafe fn closed_254() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "client/registerCapability".as_ptr() as *const core::ffi::c_char,
+                25,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_277`
+    unsafe fn closed_252() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_253();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: u8 = 1u8;
+            let x_4: *mut lean_object = closed_254();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_278`
+    unsafe fn closed_251() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_252();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_272`
+    unsafe fn closed_257() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "Emitted once the language server should shut down after a `shutdown` request."
+                    .as_ptr() as *const core::ffi::c_char,
+                77,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_271`
+    unsafe fn closed_258() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("exit".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_273`
+    unsafe fn closed_256() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_257();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_258();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_274`
+    unsafe fn closed_255() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_256();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(2, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_268`
+    unsafe fn closed_261() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Emitted when the language server is being asked to shut down and deliver responses for all pending requests.".as_ptr() as *const core::ffi::c_char, 108);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_267`
+    unsafe fn closed_262() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("shutdown".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_269`
+    unsafe fn closed_260() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_261();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_262();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_270`
+    unsafe fn closed_259() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_260();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_264`
+    unsafe fn closed_265() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "Emitted after a response to the `initialize` request to start the server.".as_ptr()
+                    as *const core::ffi::c_char,
+                73,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_263`
+    unsafe fn closed_266() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("initialized".as_ptr() as *const core::ffi::c_char, 11);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_265`
+    unsafe fn closed_264() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_265();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_266();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_266`
+    unsafe fn closed_263() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_264();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(2, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_260`
+    unsafe fn closed_269() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Emitted when the language server is being initialized. The server is only started once an `initialized` notification is emitted after the `initialize` request.".as_ptr() as *const core::ffi::c_char, 159);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_255`
+    unsafe fn closed_274() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("lean?".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_254`
+    unsafe fn closed_275() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "ClientCapabilities".as_ptr() as *const core::ffi::c_char,
+                18,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_256`
+    unsafe fn closed_273() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_274();
+            let x_2: *mut lean_object = closed_275();
+            let x_3: *mut lean_object = closed_214();
+            let x_4: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_252`
+    unsafe fn closed_277() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("capabilities".as_ptr() as *const core::ffi::c_char, 12);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_249`
+    unsafe fn closed_278() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "InitializeParams".as_ptr() as *const core::ffi::c_char,
+                16,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_253`
+    unsafe fn closed_276() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_277();
+            let x_2: *mut lean_object = closed_278();
+            let x_3: *mut lean_object = closed_214();
+            let x_4: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_250`
+    unsafe fn closed_280() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "initializationOptions?".as_ptr() as *const core::ffi::c_char,
+                22,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_251`
+    unsafe fn closed_279() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_280();
+            let x_2: *mut lean_object = closed_278();
+            let x_3: *mut lean_object = closed_214();
+            let x_4: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_257`
+    unsafe fn closed_272() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_273();
+            let x_2: *mut lean_object = closed_276();
+            let x_3: *mut lean_object = closed_279();
+            let x_4: *mut lean_object = lean_box(3);
+            let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_3);
+            lean_inc_n(x_2, 1);
+            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_2);
+            lean_inc_n(x_1, 1);
+            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
+            x_8
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_258`
+    unsafe fn closed_271() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_272();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(2, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_247`
+    unsafe fn closed_282() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("The `InitializeParams.rootUri?` field is not used by the language server - it instead uses the cwd of the language server process.".as_ptr() as *const core::ffi::c_char, 130);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_248`
+    unsafe fn closed_281() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_282();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(5, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_245`
+    unsafe fn closed_284() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("The Lean language server currently ignores almost all standard client capabilities and expects clients to be sufficiently fully-featured.".as_ptr() as *const core::ffi::c_char, 137);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_246`
+    unsafe fn closed_283() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_284();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(5, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_259`
+    unsafe fn closed_270() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_271();
+            let x_2: *mut lean_object = closed_281();
+            let x_3: *mut lean_object = closed_283();
+            let x_4: *mut lean_object = lean_box(3);
+            let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_3);
+            lean_inc_n(x_2, 1);
+            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_2);
+            lean_inc_n(x_1, 1);
+            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
+            x_8
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_244`
+    unsafe fn closed_285() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("initialize".as_ptr() as *const core::ffi::c_char, 10);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_261`
+    unsafe fn closed_268() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_269();
+            let x_2: *mut lean_object = closed_270();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_285();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_262`
+    unsafe fn closed_267() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_268();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_241`
+    unsafe fn closed_288() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Emitted in VS Code when a running request is cancelled, e.g. when the document state has changed.".as_ptr() as *const core::ffi::c_char, 97);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_240`
+    unsafe fn closed_289() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "$/cancelRequest".as_ptr() as *const core::ffi::c_char,
+                15,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_242`
+    unsafe fn closed_287() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_288();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_289();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_243`
+    unsafe fn closed_286() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_287();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(2, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview._closed_289`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_9();
+            let x_3: *mut lean_object = closed_14();
+            let x_4: *mut lean_object = closed_19();
+            let x_5: *mut lean_object = closed_24();
+            let x_6: *mut lean_object = closed_29();
+            let x_7: *mut lean_object = closed_34();
+            let x_8: *mut lean_object = closed_39();
+            let x_9: *mut lean_object = closed_43();
+            let x_10: *mut lean_object = closed_47();
+            let x_11: *mut lean_object = closed_51();
+            let x_12: *mut lean_object = closed_56();
+            let x_13: *mut lean_object = closed_60();
+            let x_14: *mut lean_object = closed_64();
+            let x_15: *mut lean_object = closed_68();
+            let x_16: *mut lean_object = closed_72();
+            let x_17: *mut lean_object = closed_76();
+            let x_18: *mut lean_object = closed_80();
+            let x_19: *mut lean_object = closed_83();
+            let x_20: *mut lean_object = closed_88();
+            let x_21: *mut lean_object = closed_92();
+            let x_22: *mut lean_object = closed_96();
+            let x_23: *mut lean_object = closed_100();
+            let x_24: *mut lean_object = closed_104();
+            let x_25: *mut lean_object = closed_108();
+            let x_26: *mut lean_object = closed_112();
+            let x_27: *mut lean_object = closed_116();
+            let x_28: *mut lean_object = closed_120();
+            let x_29: *mut lean_object = closed_124();
+            let x_30: *mut lean_object = closed_128();
+            let x_31: *mut lean_object = closed_132();
+            let x_32: *mut lean_object = closed_136();
+            let x_33: *mut lean_object = closed_140();
+            let x_34: *mut lean_object = closed_147();
+            let x_35: *mut lean_object = closed_151();
+            let x_36: *mut lean_object = closed_158();
+            let x_37: *mut lean_object = closed_162();
+            let x_38: *mut lean_object = closed_166();
+            let x_39: *mut lean_object = closed_170();
+            let x_40: *mut lean_object = closed_173();
+            let x_41: *mut lean_object = closed_177();
+            let x_42: *mut lean_object = closed_181();
+            let x_43: *mut lean_object = closed_185();
+            let x_44: *mut lean_object = closed_189();
+            let x_45: *mut lean_object = closed_193();
+            let x_46: *mut lean_object = closed_197();
+            let x_47: *mut lean_object = closed_201();
+            let x_48: *mut lean_object = closed_205();
+            let x_49: *mut lean_object = closed_225();
+            let x_50: *mut lean_object = closed_229();
+            let x_51: *mut lean_object = closed_233();
+            let x_52: *mut lean_object = closed_237();
+            let x_53: *mut lean_object = closed_241();
+            let x_54: *mut lean_object = closed_251();
+            let x_55: *mut lean_object = closed_255();
+            let x_56: *mut lean_object = closed_259();
+            let x_57: *mut lean_object = closed_263();
+            let x_58: *mut lean_object = closed_267();
+            let x_59: *mut lean_object = closed_286();
+            let x_60: *mut lean_object = lean_box(59);
+            let x_61: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_60);
+            lean_inc_n(x_59, 1);
+            let x_62: *mut lean_object = l_Array_push(lean_box(0), x_61, x_59);
+            lean_inc_n(x_58, 1);
+            let x_63: *mut lean_object = l_Array_push(lean_box(0), x_62, x_58);
+            lean_inc_n(x_57, 1);
+            let x_64: *mut lean_object = l_Array_push(lean_box(0), x_63, x_57);
+            lean_inc_n(x_56, 1);
+            let x_65: *mut lean_object = l_Array_push(lean_box(0), x_64, x_56);
+            lean_inc_n(x_55, 1);
+            let x_66: *mut lean_object = l_Array_push(lean_box(0), x_65, x_55);
+            lean_inc_n(x_54, 1);
+            let x_67: *mut lean_object = l_Array_push(lean_box(0), x_66, x_54);
+            lean_inc_n(x_53, 1);
+            let x_68: *mut lean_object = l_Array_push(lean_box(0), x_67, x_53);
+            lean_inc_n(x_52, 1);
+            let x_69: *mut lean_object = l_Array_push(lean_box(0), x_68, x_52);
+            lean_inc_n(x_51, 1);
+            let x_70: *mut lean_object = l_Array_push(lean_box(0), x_69, x_51);
+            lean_inc_n(x_50, 1);
+            let x_71: *mut lean_object = l_Array_push(lean_box(0), x_70, x_50);
+            lean_inc_n(x_49, 1);
+            let x_72: *mut lean_object = l_Array_push(lean_box(0), x_71, x_49);
+            lean_inc_n(x_48, 1);
+            let x_73: *mut lean_object = l_Array_push(lean_box(0), x_72, x_48);
+            lean_inc_n(x_47, 1);
+            let x_74: *mut lean_object = l_Array_push(lean_box(0), x_73, x_47);
+            lean_inc_n(x_46, 1);
+            let x_75: *mut lean_object = l_Array_push(lean_box(0), x_74, x_46);
+            lean_inc_n(x_45, 1);
+            let x_76: *mut lean_object = l_Array_push(lean_box(0), x_75, x_45);
+            lean_inc_n(x_44, 1);
+            let x_77: *mut lean_object = l_Array_push(lean_box(0), x_76, x_44);
+            lean_inc_n(x_43, 1);
+            let x_78: *mut lean_object = l_Array_push(lean_box(0), x_77, x_43);
+            lean_inc_n(x_42, 1);
+            let x_79: *mut lean_object = l_Array_push(lean_box(0), x_78, x_42);
+            lean_inc_n(x_41, 1);
+            let x_80: *mut lean_object = l_Array_push(lean_box(0), x_79, x_41);
+            lean_inc_n(x_40, 1);
+            let x_81: *mut lean_object = l_Array_push(lean_box(0), x_80, x_40);
+            lean_inc_n(x_39, 1);
+            let x_82: *mut lean_object = l_Array_push(lean_box(0), x_81, x_39);
+            lean_inc_n(x_38, 1);
+            let x_83: *mut lean_object = l_Array_push(lean_box(0), x_82, x_38);
+            lean_inc_n(x_37, 1);
+            let x_84: *mut lean_object = l_Array_push(lean_box(0), x_83, x_37);
+            lean_inc_n(x_36, 1);
+            let x_85: *mut lean_object = l_Array_push(lean_box(0), x_84, x_36);
+            lean_inc_n(x_35, 1);
+            let x_86: *mut lean_object = l_Array_push(lean_box(0), x_85, x_35);
+            lean_inc_n(x_34, 1);
+            let x_87: *mut lean_object = l_Array_push(lean_box(0), x_86, x_34);
+            lean_inc_n(x_33, 1);
+            let x_88: *mut lean_object = l_Array_push(lean_box(0), x_87, x_33);
+            lean_inc_n(x_32, 1);
+            let x_89: *mut lean_object = l_Array_push(lean_box(0), x_88, x_32);
+            lean_inc_n(x_31, 1);
+            let x_90: *mut lean_object = l_Array_push(lean_box(0), x_89, x_31);
+            lean_inc_n(x_30, 1);
+            let x_91: *mut lean_object = l_Array_push(lean_box(0), x_90, x_30);
+            lean_inc_n(x_29, 1);
+            let x_92: *mut lean_object = l_Array_push(lean_box(0), x_91, x_29);
+            lean_inc_n(x_28, 1);
+            let x_93: *mut lean_object = l_Array_push(lean_box(0), x_92, x_28);
+            lean_inc_n(x_27, 1);
+            let x_94: *mut lean_object = l_Array_push(lean_box(0), x_93, x_27);
+            lean_inc_n(x_26, 1);
+            let x_95: *mut lean_object = l_Array_push(lean_box(0), x_94, x_26);
+            lean_inc_n(x_25, 1);
+            let x_96: *mut lean_object = l_Array_push(lean_box(0), x_95, x_25);
+            lean_inc_n(x_24, 1);
+            let x_97: *mut lean_object = l_Array_push(lean_box(0), x_96, x_24);
+            lean_inc_n(x_23, 1);
+            let x_98: *mut lean_object = l_Array_push(lean_box(0), x_97, x_23);
+            lean_inc_n(x_22, 1);
+            let x_99: *mut lean_object = l_Array_push(lean_box(0), x_98, x_22);
+            lean_inc_n(x_21, 1);
+            let x_100: *mut lean_object = l_Array_push(lean_box(0), x_99, x_21);
+            lean_inc_n(x_20, 1);
+            let x_101: *mut lean_object = l_Array_push(lean_box(0), x_100, x_20);
+            lean_inc_n(x_19, 1);
+            let x_102: *mut lean_object = l_Array_push(lean_box(0), x_101, x_19);
+            lean_inc_n(x_18, 1);
+            let x_103: *mut lean_object = l_Array_push(lean_box(0), x_102, x_18);
+            lean_inc_n(x_17, 1);
+            let x_104: *mut lean_object = l_Array_push(lean_box(0), x_103, x_17);
+            lean_inc_n(x_16, 1);
+            let x_105: *mut lean_object = l_Array_push(lean_box(0), x_104, x_16);
+            lean_inc_n(x_15, 1);
+            let x_106: *mut lean_object = l_Array_push(lean_box(0), x_105, x_15);
+            lean_inc_n(x_14, 1);
+            let x_107: *mut lean_object = l_Array_push(lean_box(0), x_106, x_14);
+            lean_inc_n(x_13, 1);
+            let x_108: *mut lean_object = l_Array_push(lean_box(0), x_107, x_13);
+            lean_inc_n(x_12, 1);
+            let x_109: *mut lean_object = l_Array_push(lean_box(0), x_108, x_12);
+            lean_inc_n(x_11, 1);
+            let x_110: *mut lean_object = l_Array_push(lean_box(0), x_109, x_11);
+            lean_inc_n(x_10, 1);
+            let x_111: *mut lean_object = l_Array_push(lean_box(0), x_110, x_10);
+            lean_inc_n(x_9, 1);
+            let x_112: *mut lean_object = l_Array_push(lean_box(0), x_111, x_9);
+            lean_inc_n(x_8, 1);
+            let x_113: *mut lean_object = l_Array_push(lean_box(0), x_112, x_8);
+            lean_inc_n(x_7, 1);
+            let x_114: *mut lean_object = l_Array_push(lean_box(0), x_113, x_7);
+            lean_inc_n(x_6, 1);
+            let x_115: *mut lean_object = l_Array_push(lean_box(0), x_114, x_6);
+            lean_inc_n(x_5, 1);
+            let x_116: *mut lean_object = l_Array_push(lean_box(0), x_115, x_5);
+            lean_inc_n(x_4, 1);
+            let x_117: *mut lean_object = l_Array_push(lean_box(0), x_116, x_4);
+            lean_inc_n(x_3, 1);
+            let x_118: *mut lean_object = l_Array_push(lean_box(0), x_117, x_3);
+            lean_inc_n(x_2, 1);
+            let x_119: *mut lean_object = l_Array_push(lean_box(0), x_118, x_2);
+            lean_inc_n(x_1, 1);
+            let x_120: *mut lean_object = l_Array_push(lean_box(0), x_119, x_1);
+            x_120
+        }
+    }
+
+    /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview`
+    pub unsafe fn init_l___private_Lean_Server_ProtocolOverview_0__Lean_Server_Overview_protocolOverview()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

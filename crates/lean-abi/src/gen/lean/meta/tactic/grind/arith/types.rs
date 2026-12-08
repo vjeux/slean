@@ -26,3 +26,25 @@ impl State {
         }
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    /// `Lean.Meta.Grind.Arith.instInhabitedState.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_Arith_instInhabitedState_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.instInhabitedState`
+    pub unsafe fn init_l_Lean_Meta_Grind_Arith_instInhabitedState() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            x_1
+        }
+    }
+}

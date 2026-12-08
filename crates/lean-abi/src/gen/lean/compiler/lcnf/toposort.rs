@@ -97,3 +97,102 @@ impl TopoState {
         TopoState(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Lean_Compiler_LCNF_Phase_toPurity(a0: u8) -> u8;
+        fn l_Lean_Compiler_LCNF_toposortPass___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
+    }
+
+    /// `Lean.Compiler.LCNF.toposortPass._closed_2`
+    unsafe fn closed_2() -> u8 {
+        unsafe {
+            let x_1: u8 = 2u8;
+            let x_2: u8 = l_Lean_Compiler_LCNF_Phase_toPurity(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.toposortPass._closed_3`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = closed_2();
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            let x_3: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Compiler_LCNF_toposortPass___lam__0___boxed as *mut core::ffi::c_void,
+                    7,
+                    1,
+                );
+                lean_closure_set(c, 0, x_2);
+                c
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.toposortPass._closed_0`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("toposort".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.toposortPass._closed_1`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.toposortPass._closed_4`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_3();
+            let x_3: u8 = 0u8;
+            let x_4: u8 = 2u8;
+            let x_5: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_6: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 3);
+                lean_ctor_set(o, 0, x_5);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_6, 3 * 8 + 0, x_4);
+            lean_ctor_set_uint8(x_6, 3 * 8 + 1, x_4);
+            lean_ctor_set_uint8(x_6, 3 * 8 + 2, x_3);
+            x_6
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.toposortPass`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_toposortPass() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

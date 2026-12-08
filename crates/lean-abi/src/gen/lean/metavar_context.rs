@@ -1053,6 +1053,1674 @@ impl SynthNormMemoSlot {
     }
 }
 
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Array_emptyWithCapacity(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_EStateM_bind(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_EStateM_instMonad___redArg___lam__0(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_EStateM_instMonad___redArg___lam__1(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_EStateM_instMonad___redArg___lam__2(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_EStateM_map(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_EStateM_pure(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_EStateM_seqRight(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Id_instMonad___lam__0(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Id_instMonad___lam__1___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Id_instMonad___lam__2___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Id_instMonad___lam__3(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Id_instMonad___lam__4___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Id_instMonad___lam__5___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Id_instMonad___lam__6(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_ExprStructEq_beq___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_ExprStructEq_hash___boxed(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Expr_const___override(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_MetavarContext_LevelMVarToParam_instMonadCacheExprStructEqExprM___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_MetavarContext_LevelMVarToParam_instMonadCacheExprStructEqExprM___lam__1___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_MetavarContext_LevelMVarToParam_instMonadMCtxM___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_MetavarContext_LevelMVarToParam_instMonadMCtxM___lam__1___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_MetavarContext_LevelMVarToParam_instMonadMCtxM___lam__2___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_MetavarContext_MkBinding_instMonadHashMapCacheAdapterExprStructEqExprM___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_MetavarContext_MkBinding_instMonadHashMapCacheAdapterExprStructEqExprM___lam__1___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_MetavarContext_MkBinding_instMonadMCtxM___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_MetavarContext_MkBinding_instMonadMCtxM___lam__1___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_MetavarContext_MkBinding_instMonadMCtxM___lam__2___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_MetavarContext_MkBinding_instToStringException___lam__1(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg() -> *mut lean_object;
+        fn l_Lean_instBEqLocalInstance___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_instHashableLocalInstance___lam__0___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_instInhabitedLevelMetavarDecl_default: *mut lean_object;
+        static l_Lean_instInhabitedLocalContext_default: *mut lean_object;
+        static l_Lean_instInhabitedLocalInstance_default: *mut lean_object;
+        static l_Lean_instInhabitedMetavarDecl_default: *mut lean_object;
+        fn l_Lean_instReprMetavarKind_repr___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_ReaderT_bind___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+            a7: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_StateT_bind(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+            a7: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_StateT_get(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_StateT_instMonad___redArg___lam__1(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_StateT_instMonad___redArg___lam__4(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_StateT_instMonad___redArg___lam__7(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_StateT_instMonad___redArg___lam__9(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_StateT_map(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+            a7: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_StateT_pure(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l___private_Lean_MetavarContext_0__Lean_DependsOn_instMonadMCtxM___lam__0(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l___private_Lean_MetavarContext_0__Lean_DependsOn_instMonadMCtxM___lam__1(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_instMonadStateOfMonadStateOf___redArg(a0: *mut lean_object) -> *mut lean_object;
+        fn l_instMonadStateOfStateTOfMonad___redArg(a0: *mut lean_object) -> *mut lean_object;
+        fn l_instToStringString___lam__0___boxed(a0: *mut lean_object) -> *mut lean_object;
+        fn l_modify(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+    }
+
+    /// `Lean.instReprMetavarKind._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instReprMetavarKind_repr___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.MetavarContext.MkBinding.instMonadHashMapCacheAdapterExprStructEqExprM._closed_1`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_MetavarContext_MkBinding_instMonadHashMapCacheAdapterExprStructEqExprM___lam__0___boxed as *mut core::ffi::c_void, 3, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.MetavarContext.MkBinding.instMonadHashMapCacheAdapterExprStructEqExprM._closed_0`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_MetavarContext_MkBinding_instMonadHashMapCacheAdapterExprStructEqExprM___lam__1___boxed as *mut core::ffi::c_void, 3, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.MetavarContext.MkBinding.instMonadMCtxM._closed_0`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_MetavarContext_MkBinding_instMonadMCtxM___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.MetavarContext.MkBinding.instMonadMCtxM._closed_11`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_EStateM_bind as *mut core::ffi::c_void, 7, 2);
+                lean_closure_set(c, 0, lean_box(0));
+                lean_closure_set(c, 1, lean_box(0));
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.MetavarContext.MkBinding.instMonadMCtxM._closed_9`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_EStateM_seqRight as *mut core::ffi::c_void, 7, 2);
+                lean_closure_set(c, 0, lean_box(0));
+                lean_closure_set(c, 1, lean_box(0));
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.MetavarContext.MkBinding.instMonadMCtxM._closed_5`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_EStateM_instMonad___redArg___lam__2 as *mut core::ffi::c_void,
+                    5,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.MetavarContext.MkBinding.instMonadMCtxM._closed_4`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_EStateM_instMonad___redArg___lam__1 as *mut core::ffi::c_void,
+                    5,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.MetavarContext.MkBinding.instMonadMCtxM._closed_8`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_EStateM_pure as *mut core::ffi::c_void, 5, 2);
+                lean_closure_set(c, 0, lean_box(0));
+                lean_closure_set(c, 1, lean_box(0));
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.MetavarContext.MkBinding.instMonadMCtxM._closed_3`
+    unsafe fn closed_14() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_EStateM_instMonad___redArg___lam__0 as *mut core::ffi::c_void,
+                    5,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.MetavarContext.MkBinding.instMonadMCtxM._closed_6`
+    unsafe fn closed_15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_EStateM_map as *mut core::ffi::c_void, 7, 2);
+                lean_closure_set(c, 0, lean_box(0));
+                lean_closure_set(c, 1, lean_box(0));
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.MetavarContext.MkBinding.instMonadMCtxM._closed_7`
+    unsafe fn closed_13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_14();
+            let x_2: *mut lean_object = closed_15();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.MetavarContext.MkBinding.instMonadMCtxM._closed_10`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            let x_2: *mut lean_object = closed_10();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
+            let x_5: *mut lean_object = closed_13();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_5, 1);
+            let x_6: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 5, 0);
+                lean_ctor_set(o, 0, x_5);
+                lean_ctor_set(o, 1, x_4);
+                lean_ctor_set(o, 2, x_3);
+                lean_ctor_set(o, 3, x_2);
+                lean_ctor_set(o, 4, x_1);
+                o
+            };
+            x_6
+        }
+    }
+
+    /// `Lean.MetavarContext.MkBinding.instMonadMCtxM._closed_12`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            let x_2: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.MetavarContext.MkBinding.instMonadHashMapCacheAdapterExprStructEqExprM._closed_2`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            let x_2: *mut lean_object = closed_5();
+            let x_3: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let c = lean_alloc_closure(l_ReaderT_bind___boxed as *mut core::ffi::c_void, 8, 7);
+                lean_closure_set(c, 0, lean_box(0));
+                lean_closure_set(c, 1, lean_box(0));
+                lean_closure_set(c, 2, x_3);
+                lean_closure_set(c, 3, lean_box(0));
+                lean_closure_set(c, 4, lean_box(0));
+                lean_closure_set(c, 5, x_2);
+                lean_closure_set(c, 6, x_1);
+                c
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.MetavarContext.MkBinding.instMonadHashMapCacheAdapterExprStructEqExprM._closed_3`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            let x_2: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.MetavarContext.LevelMVarToParam.instMonadCacheExprStructEqExprM._closed_1`
+    unsafe fn closed_18() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_ExprStructEq_hash___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.MetavarContext.LevelMVarToParam.instMonadCacheExprStructEqExprM._closed_0`
+    unsafe fn closed_19() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_ExprStructEq_beq___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.MetavarContext.LevelMVarToParam.instMonadCacheExprStructEqExprM._closed_3`
+    unsafe fn closed_17() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_18();
+            let x_2: *mut lean_object = closed_19();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_MetavarContext_LevelMVarToParam_instMonadCacheExprStructEqExprM___lam__1___boxed as *mut core::ffi::c_void, 6, 2);
+                lean_closure_set(c, 0, x_2);
+                lean_closure_set(c, 1, x_1);
+                c
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.MetavarContext.LevelMVarToParam.instMonadCacheExprStructEqExprM._closed_2`
+    unsafe fn closed_20() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_18();
+            let x_2: *mut lean_object = closed_19();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_MetavarContext_LevelMVarToParam_instMonadCacheExprStructEqExprM___lam__0___boxed as *mut core::ffi::c_void, 5, 2);
+                lean_closure_set(c, 0, x_2);
+                lean_closure_set(c, 1, x_1);
+                c
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.MetavarContext.LevelMVarToParam.instMonadCacheExprStructEqExprM._closed_4`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_17();
+            let x_2: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.MetavarContext.MkBinding.instToStringException._closed_0`
+    unsafe fn closed_22() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_instToStringString___lam__0___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.MetavarContext.MkBinding.instToStringException._closed_1`
+    unsafe fn closed_21() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_22();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_MetavarContext_MkBinding_instToStringException___lam__1
+                        as *mut core::ffi::c_void,
+                    2,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.MetavarContext.0.Lean.DependsOn.instMonadMCtxM._closed_1`
+    unsafe fn closed_24() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l___private_Lean_MetavarContext_0__Lean_DependsOn_instMonadMCtxM___lam__1
+                        as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `_private.Lean.MetavarContext.0.Lean.DependsOn.instMonadMCtxM._closed_0`
+    unsafe fn closed_26() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l___private_Lean_MetavarContext_0__Lean_DependsOn_instMonadMCtxM___lam__0
+                        as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instMonadMCtxStateMMetavarContext._closed_6`
+    unsafe fn closed_29() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Id_instMonad___lam__6 as *mut core::ffi::c_void, 4, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instMonadMCtxStateMMetavarContext._closed_5`
+    unsafe fn closed_31() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Id_instMonad___lam__5___boxed as *mut core::ffi::c_void,
+                    4,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instMonadMCtxStateMMetavarContext._closed_4`
+    unsafe fn closed_32() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Id_instMonad___lam__4___boxed as *mut core::ffi::c_void,
+                    4,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instMonadMCtxStateMMetavarContext._closed_3`
+    unsafe fn closed_33() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Id_instMonad___lam__3 as *mut core::ffi::c_void, 4, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instMonadMCtxStateMMetavarContext._closed_2`
+    unsafe fn closed_34() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Id_instMonad___lam__2___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instMonadMCtxStateMMetavarContext._closed_1`
+    unsafe fn closed_36() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Id_instMonad___lam__1___boxed as *mut core::ffi::c_void,
+                    4,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instMonadMCtxStateMMetavarContext._closed_0`
+    unsafe fn closed_37() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Id_instMonad___lam__0 as *mut core::ffi::c_void, 4, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instMonadMCtxStateMMetavarContext._closed_7`
+    unsafe fn closed_35() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_36();
+            let x_2: *mut lean_object = closed_37();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.instMonadMCtxStateMMetavarContext._closed_8`
+    unsafe fn closed_30() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_31();
+            let x_2: *mut lean_object = closed_32();
+            let x_3: *mut lean_object = closed_33();
+            let x_4: *mut lean_object = closed_34();
+            let x_5: *mut lean_object = closed_35();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_5, 1);
+            let x_6: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 5, 0);
+                lean_ctor_set(o, 0, x_5);
+                lean_ctor_set(o, 1, x_4);
+                lean_ctor_set(o, 2, x_3);
+                lean_ctor_set(o, 3, x_2);
+                lean_ctor_set(o, 4, x_1);
+                o
+            };
+            x_6
+        }
+    }
+
+    /// `Lean.instMonadMCtxStateMMetavarContext._closed_9`
+    unsafe fn closed_28() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_29();
+            let x_2: *mut lean_object = closed_30();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.MetavarContext.0.Lean.DependsOn.instMonadMCtxM._closed_2`
+    unsafe fn closed_27() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_28();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(l_StateT_get as *mut core::ffi::c_void, 4, 3);
+                lean_closure_set(c, 0, lean_box(0));
+                lean_closure_set(c, 1, lean_box(0));
+                lean_closure_set(c, 2, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.MetavarContext.0.Lean.DependsOn.instMonadMCtxM._closed_3`
+    unsafe fn closed_25() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_26();
+            let x_2: *mut lean_object = closed_27();
+            let x_3: *mut lean_object = closed_28();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let c = lean_alloc_closure(l_StateT_bind as *mut core::ffi::c_void, 8, 7);
+                lean_closure_set(c, 0, lean_box(0));
+                lean_closure_set(c, 1, lean_box(0));
+                lean_closure_set(c, 2, x_3);
+                lean_closure_set(c, 3, lean_box(0));
+                lean_closure_set(c, 4, lean_box(0));
+                lean_closure_set(c, 5, x_2);
+                lean_closure_set(c, 6, x_1);
+                c
+            };
+            x_4
+        }
+    }
+
+    /// `_private.Lean.MetavarContext.0.Lean.DependsOn.instMonadMCtxM._closed_4`
+    unsafe fn closed_23() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_24();
+            let x_2: *mut lean_object = closed_25();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.instMonadMCtxStateMMetavarContext._closed_10`
+    unsafe fn closed_41() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_28();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_instMonadStateOfStateTOfMonad___redArg(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.instMonadMCtxStateMMetavarContext._closed_11`
+    unsafe fn closed_40() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_41();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_instMonadStateOfMonadStateOf___redArg(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.instMonadMCtxStateMMetavarContext._closed_13`
+    unsafe fn closed_39() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_40();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(l_modify as *mut core::ffi::c_void, 4, 3);
+                lean_closure_set(c, 0, lean_box(0));
+                lean_closure_set(c, 1, lean_box(0));
+                lean_closure_set(c, 2, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.instMonadMCtxStateMMetavarContext._closed_12`
+    unsafe fn closed_42() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_28();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(l_StateT_get as *mut core::ffi::c_void, 4, 3);
+                lean_closure_set(c, 0, lean_box(0));
+                lean_closure_set(c, 1, lean_box(0));
+                lean_closure_set(c, 2, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.instMonadMCtxStateMMetavarContext._closed_14`
+    unsafe fn closed_38() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_39();
+            let x_2: *mut lean_object = closed_42();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.instBEqLocalInstance._closed_0`
+    unsafe fn closed_43() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instBEqLocalInstance___lam__0___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.MetavarContext.LevelMVarToParam.instMonadMCtxM._closed_2`
+    unsafe fn closed_45() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_MetavarContext_LevelMVarToParam_instMonadMCtxM___lam__2___boxed
+                        as *mut core::ffi::c_void,
+                    3,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.MetavarContext.LevelMVarToParam.instMonadMCtxM._closed_1`
+    unsafe fn closed_47() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_MetavarContext_LevelMVarToParam_instMonadMCtxM___lam__1___boxed
+                        as *mut core::ffi::c_void,
+                    3,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.MetavarContext.LevelMVarToParam.instMonadMCtxM._closed_0`
+    unsafe fn closed_48() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_MetavarContext_LevelMVarToParam_instMonadMCtxM___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.MetavarContext.LevelMVarToParam.instMonadMCtxM._closed_11`
+    unsafe fn closed_50() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_28();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(l_StateT_bind as *mut core::ffi::c_void, 8, 3);
+                lean_closure_set(c, 0, lean_box(0));
+                lean_closure_set(c, 1, lean_box(0));
+                lean_closure_set(c, 2, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.MetavarContext.LevelMVarToParam.instMonadMCtxM._closed_6`
+    unsafe fn closed_52() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_28();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_StateT_instMonad___redArg___lam__9 as *mut core::ffi::c_void,
+                    6,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.MetavarContext.LevelMVarToParam.instMonadMCtxM._closed_5`
+    unsafe fn closed_53() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_28();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_StateT_instMonad___redArg___lam__7 as *mut core::ffi::c_void,
+                    6,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.MetavarContext.LevelMVarToParam.instMonadMCtxM._closed_4`
+    unsafe fn closed_54() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_28();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_StateT_instMonad___redArg___lam__4 as *mut core::ffi::c_void,
+                    6,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.MetavarContext.LevelMVarToParam.instMonadMCtxM._closed_9`
+    unsafe fn closed_55() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_28();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(l_StateT_pure as *mut core::ffi::c_void, 6, 3);
+                lean_closure_set(c, 0, lean_box(0));
+                lean_closure_set(c, 1, lean_box(0));
+                lean_closure_set(c, 2, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.MetavarContext.LevelMVarToParam.instMonadMCtxM._closed_3`
+    unsafe fn closed_57() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_28();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_StateT_instMonad___redArg___lam__1 as *mut core::ffi::c_void,
+                    6,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.MetavarContext.LevelMVarToParam.instMonadMCtxM._closed_7`
+    unsafe fn closed_58() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_28();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(l_StateT_map as *mut core::ffi::c_void, 8, 3);
+                lean_closure_set(c, 0, lean_box(0));
+                lean_closure_set(c, 1, lean_box(0));
+                lean_closure_set(c, 2, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.MetavarContext.LevelMVarToParam.instMonadMCtxM._closed_8`
+    unsafe fn closed_56() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_57();
+            let x_2: *mut lean_object = closed_58();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.MetavarContext.LevelMVarToParam.instMonadMCtxM._closed_10`
+    unsafe fn closed_51() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_52();
+            let x_2: *mut lean_object = closed_53();
+            let x_3: *mut lean_object = closed_54();
+            let x_4: *mut lean_object = closed_55();
+            let x_5: *mut lean_object = closed_56();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_5, 1);
+            let x_6: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 5, 0);
+                lean_ctor_set(o, 0, x_5);
+                lean_ctor_set(o, 1, x_4);
+                lean_ctor_set(o, 2, x_3);
+                lean_ctor_set(o, 3, x_2);
+                lean_ctor_set(o, 4, x_1);
+                o
+            };
+            x_6
+        }
+    }
+
+    /// `Lean.MetavarContext.LevelMVarToParam.instMonadMCtxM._closed_12`
+    unsafe fn closed_49() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_50();
+            let x_2: *mut lean_object = closed_51();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.MetavarContext.LevelMVarToParam.instMonadMCtxM._closed_13`
+    unsafe fn closed_46() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_47();
+            let x_2: *mut lean_object = closed_48();
+            let x_3: *mut lean_object = closed_49();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let c = lean_alloc_closure(l_ReaderT_bind___boxed as *mut core::ffi::c_void, 8, 7);
+                lean_closure_set(c, 0, lean_box(0));
+                lean_closure_set(c, 1, lean_box(0));
+                lean_closure_set(c, 2, x_3);
+                lean_closure_set(c, 3, lean_box(0));
+                lean_closure_set(c, 4, lean_box(0));
+                lean_closure_set(c, 5, x_2);
+                lean_closure_set(c, 6, x_1);
+                c
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.MetavarContext.LevelMVarToParam.instMonadMCtxM._closed_14`
+    unsafe fn closed_44() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_45();
+            let x_2: *mut lean_object = closed_46();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.MetavarContext.MkBinding.instMonadMCtxM._closed_2`
+    unsafe fn closed_60() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_MetavarContext_MkBinding_instMonadMCtxM___lam__2___boxed
+                        as *mut core::ffi::c_void,
+                    3,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.MetavarContext.MkBinding.instMonadMCtxM._closed_1`
+    unsafe fn closed_62() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_MetavarContext_MkBinding_instMonadMCtxM___lam__1___boxed
+                        as *mut core::ffi::c_void,
+                    3,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.MetavarContext.MkBinding.instMonadMCtxM._closed_13`
+    unsafe fn closed_61() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_62();
+            let x_2: *mut lean_object = closed_5();
+            let x_3: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let c = lean_alloc_closure(l_ReaderT_bind___boxed as *mut core::ffi::c_void, 8, 7);
+                lean_closure_set(c, 0, lean_box(0));
+                lean_closure_set(c, 1, lean_box(0));
+                lean_closure_set(c, 2, x_3);
+                lean_closure_set(c, 3, lean_box(0));
+                lean_closure_set(c, 4, lean_box(0));
+                lean_closure_set(c, 5, x_2);
+                lean_closure_set(c, 6, x_1);
+                c
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.MetavarContext.MkBinding.instMonadMCtxM._closed_14`
+    unsafe fn closed_59() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_60();
+            let x_2: *mut lean_object = closed_61();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.instInhabitedLocalInstance.default._closed_0`
+    unsafe fn closed_66() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "_inhabitedExprDummy".as_ptr() as *const core::ffi::c_char,
+                19,
+            );
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedLocalInstance.default._closed_1`
+    unsafe fn closed_65() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_66();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.instInhabitedLocalInstance.default._closed_2`
+    unsafe fn closed_64() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_65();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.instInhabitedLocalInstance.default._closed_3`
+    unsafe fn closed_63() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_64();
+            let x_2: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.instHashableLocalInstance._closed_0`
+    unsafe fn closed_67() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instHashableLocalInstance___lam__0___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedLevelMetavarDecl.default._closed_0`
+    unsafe fn closed_68() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_1);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.instInhabitedMetavarContext._closed_0`
+    unsafe fn closed_71() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg();
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedMetavarContext._closed_1`
+    unsafe fn closed_70() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_71();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.instInhabitedMetavarContext._closed_2`
+    unsafe fn closed_69() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_70();
+            let x_3: *mut lean_object = lean_box(0);
+            lean_inc_n(x_2, 7);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 12, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_3);
+                lean_ctor_set(o, 2, x_3);
+                lean_ctor_set(o, 3, x_3);
+                lean_ctor_set(o, 4, x_2);
+                lean_ctor_set(o, 5, x_2);
+                lean_ctor_set(o, 6, x_2);
+                lean_ctor_set(o, 7, x_2);
+                lean_ctor_set(o, 8, x_2);
+                lean_ctor_set(o, 9, x_2);
+                lean_ctor_set(o, 10, x_2);
+                lean_ctor_set(o, 11, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.instInhabitedMetavarDecl.default._closed_0`
+    unsafe fn closed_73() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.instInhabitedMetavarDecl.default._closed_1`
+    unsafe fn closed_72() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: *mut lean_object = closed_73();
+            let x_3: *mut lean_object = lean_box(0);
+            let x_4: *mut lean_object = closed_64();
+            let x_5: *mut lean_object = l_Lean_instInhabitedLocalContext_default;
+            let x_6: *mut lean_object = lean_box(0);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_5, 1);
+            let x_7: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 7, 1);
+                lean_ctor_set(o, 0, x_6);
+                lean_ctor_set(o, 1, x_5);
+                lean_ctor_set(o, 2, x_4);
+                lean_ctor_set(o, 3, x_3);
+                lean_ctor_set(o, 4, x_2);
+                lean_ctor_set(o, 5, x_3);
+                lean_ctor_set(o, 6, x_3);
+                o
+            };
+            lean_ctor_set_uint8(x_7, 7 * 8 + 0, x_1);
+            x_7
+        }
+    }
+
+    /// `Lean.instReprMetavarKind`
+    pub unsafe fn init_l_Lean_instReprMetavarKind() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.MetavarContext.MkBinding.instMonadHashMapCacheAdapterExprStructEqExprM`
+    pub unsafe fn init_l_Lean_MetavarContext_MkBinding_instMonadHashMapCacheAdapterExprStructEqExprM()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.MetavarContext.LevelMVarToParam.instMonadCacheExprStructEqExprM`
+    pub unsafe fn init_l_Lean_MetavarContext_LevelMVarToParam_instMonadCacheExprStructEqExprM()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_16();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.MetavarContext.MkBinding.instToStringException`
+    pub unsafe fn init_l_Lean_MetavarContext_MkBinding_instToStringException() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_21();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.MetavarContext.0.Lean.DependsOn.instMonadMCtxM`
+    pub unsafe fn init_l___private_Lean_MetavarContext_0__Lean_DependsOn_instMonadMCtxM()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_23();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedLocalInstance`
+    pub unsafe fn init_l_Lean_instInhabitedLocalInstance() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_instInhabitedLocalInstance_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instMonadMCtxStateMMetavarContext`
+    pub unsafe fn init_l_Lean_instMonadMCtxStateMMetavarContext() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_38();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedMetavarKind.default`
+    pub unsafe fn init_l_Lean_instInhabitedMetavarKind_default() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.instBEqLocalInstance`
+    pub unsafe fn init_l_Lean_instBEqLocalInstance() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_43();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedSynthNormMemoSlot.default`
+    pub unsafe fn init_l_Lean_instInhabitedSynthNormMemoSlot_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            x_1
+        }
+    }
+
+    /// `Lean.MetavarContext.LevelMVarToParam.instMonadMCtxM`
+    pub unsafe fn init_l_Lean_MetavarContext_LevelMVarToParam_instMonadMCtxM() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_44();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedLevelMetavarDecl`
+    pub unsafe fn init_l_Lean_instInhabitedLevelMetavarDecl() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_instInhabitedLevelMetavarDecl_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.MetavarContext.MkBinding.instMonadMCtxM`
+    pub unsafe fn init_l_Lean_MetavarContext_MkBinding_instMonadMCtxM() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_59();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedSynthNormMemoSlot`
+    pub unsafe fn init_l_Lean_instInhabitedSynthNormMemoSlot() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedMetavarDecl`
+    pub unsafe fn init_l_Lean_instInhabitedMetavarDecl() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_instInhabitedMetavarDecl_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedLocalInstance.default`
+    pub unsafe fn init_l_Lean_instInhabitedLocalInstance_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_63();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instHashableLocalInstance`
+    pub unsafe fn init_l_Lean_instHashableLocalInstance() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_67();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedLevelMetavarDecl.default`
+    pub unsafe fn init_l_Lean_instInhabitedLevelMetavarDecl_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_68();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedMetavarContext`
+    pub unsafe fn init_l_Lean_instInhabitedMetavarContext() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_69();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedMetavarKind`
+    pub unsafe fn init_l_Lean_instInhabitedMetavarKind() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedMetavarDecl.default`
+    pub unsafe fn init_l_Lean_instInhabitedMetavarDecl_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_72();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}
 // The module's compiled definitions, typed (lean-abi-gen's calls).
 /// `Lean.instReprMetavarKind` (compiled: `l_Lean_instReprMetavarKind`)
 pub fn inst_repr_metavar_kind()

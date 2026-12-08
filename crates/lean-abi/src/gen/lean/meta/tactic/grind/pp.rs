@@ -32,3 +32,26 @@ impl crate::BoxScalar for Result {
         Result::from_repr(slean_rt::lean::lean_unbox(p) as u8)
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    /// `Lean.Meta.Grind.instInhabitedResult.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedResult_default() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.Grind.PP.0.Lean.Meta.Grind.instInhabitedResult`
+    pub unsafe fn init_l___private_Lean_Meta_Tactic_Grind_PP_0__Lean_Meta_Grind_instInhabitedResult()
+    -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+}

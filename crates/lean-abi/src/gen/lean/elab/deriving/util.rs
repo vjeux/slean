@@ -118,3 +118,60 @@ impl Header {
         Header(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 4, 0) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Lean_Parser_Term_explicitBinder(a0: u8) -> *mut lean_object;
+        fn l_Lean_Parser_Term_implicitBinder(a0: u8) -> *mut lean_object;
+        static l_Lean_Parser_Term_instBinder: *mut lean_object;
+    }
+
+    /// `Lean.Elab.Deriving.explicitBinderF._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: *mut lean_object = l_Lean_Parser_Term_explicitBinder(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Elab.Deriving.implicitBinderF._closed_0`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: *mut lean_object = l_Lean_Parser_Term_implicitBinder(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Elab.Deriving.explicitBinderF`
+    pub unsafe fn init_l_Lean_Elab_Deriving_explicitBinderF() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Deriving.implicitBinderF`
+    pub unsafe fn init_l_Lean_Elab_Deriving_implicitBinderF() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Deriving.instBinderF`
+    pub unsafe fn init_l_Lean_Elab_Deriving_instBinderF() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Parser_Term_instBinder;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

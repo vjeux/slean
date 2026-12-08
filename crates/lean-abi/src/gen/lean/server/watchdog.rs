@@ -1182,3 +1182,777 @@ impl crate::BoxScalar for WorkerState {
         WorkerState::from_repr(slean_rt::lean::lean_unbox(p) as u8)
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Array_mkEmpty(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
+        fn l_Array_push(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_JsonRpc_instInhabitedMessage_default: *mut lean_object;
+        static l_Lean_Lsp_SemanticTokenModifier_names: *mut lean_object;
+        static l_Lean_Lsp_SemanticTokenType_names: *mut lean_object;
+        static l_Lean_Server_Watchdog_RequestQueueMap_empty: *mut lean_object;
+        fn l_Lean_Server_Watchdog_instFromJsonCallHierarchyItemData_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_Server_Watchdog_instInhabitedLogMsg_default: *mut lean_object;
+        static l_Lean_Server_Watchdog_instInhabitedRequestData_default: *mut lean_object;
+        static l_Lean_Server_Watchdog_instInhabitedRequestQueueMap_default: *mut lean_object;
+        fn l_Lean_Server_Watchdog_instToJsonCallHierarchyItemData_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+    }
+
+    /// `Lean.Server.Watchdog.mkLeanServerCapabilities._closed_27`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 1u8;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, x_2);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Server.Watchdog.mkLeanServerCapabilities._closed_26`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Server.Watchdog.mkLeanServerCapabilities._closed_28`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            let x_2: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Server.Watchdog.mkLeanServerCapabilities._closed_29`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Server.Watchdog.mkLeanServerCapabilities._closed_25`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Server.Watchdog.mkLeanServerCapabilities._closed_30`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            let x_2: *mut lean_object = closed_7();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Server.Watchdog.mkLeanServerCapabilities._closed_31`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Server.Watchdog.mkLeanServerCapabilities._closed_17`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, x_2);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Server.Watchdog.mkLeanServerCapabilities._closed_20`
+    unsafe fn closed_13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes(" ".as_ptr() as *const core::ffi::c_char, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Watchdog.mkLeanServerCapabilities._closed_21`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_13();
+            let x_2: *mut lean_object = lean_box(1);
+            let x_3: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_2);
+            lean_inc_n(x_1, 1);
+            let x_4: *mut lean_object = l_Array_push(lean_box(0), x_3, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Server.Watchdog.mkLeanServerCapabilities._closed_22`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Server.Watchdog.mkLeanServerCapabilities._closed_23`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_11();
+            let x_3: u8 = 0u8;
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 1);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_4, 2 * 8 + 0, x_3);
+            x_4
+        }
+    }
+
+    /// `Lean.Server.Watchdog.mkLeanServerCapabilities._closed_24`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Server.Watchdog.mkLeanServerCapabilities._closed_18`
+    unsafe fn closed_15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_8();
+            let x_2: u8 = 0u8;
+            lean_inc_n(x_1, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 1);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_3, 1 * 8 + 0, x_2);
+            x_3
+        }
+    }
+
+    /// `Lean.Server.Watchdog.mkLeanServerCapabilities._closed_19`
+    unsafe fn closed_14() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_15();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Server.Watchdog.mkLeanServerCapabilities._closed_0`
+    unsafe fn closed_18() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 1u8;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, x_2);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Server.Watchdog.mkLeanServerCapabilities._closed_12`
+    unsafe fn closed_21() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "source.organizeImports".as_ptr() as *const core::ffi::c_char,
+                22,
+            );
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Watchdog.mkLeanServerCapabilities._closed_11`
+    unsafe fn closed_22() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("refactor".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Watchdog.mkLeanServerCapabilities._closed_10`
+    unsafe fn closed_23() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("quickfix".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Watchdog.mkLeanServerCapabilities._closed_13`
+    unsafe fn closed_20() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_21();
+            let x_2: *mut lean_object = closed_22();
+            let x_3: *mut lean_object = closed_23();
+            let x_4: *mut lean_object = lean_box(3);
+            let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_3);
+            lean_inc_n(x_2, 1);
+            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_2);
+            lean_inc_n(x_1, 1);
+            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
+            x_8
+        }
+    }
+
+    /// `Lean.Server.Watchdog.mkLeanServerCapabilities._closed_14`
+    unsafe fn closed_19() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Server.Watchdog.mkLeanServerCapabilities._closed_15`
+    unsafe fn closed_17() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_18();
+            let x_2: *mut lean_object = closed_19();
+            let x_3: u8 = 0u8;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 1);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_4, 2 * 8 + 0, x_3);
+            x_4
+        }
+    }
+
+    /// `Lean.Server.Watchdog.mkLeanServerCapabilities._closed_16`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_17();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Server.Watchdog.mkLeanServerCapabilities._closed_7`
+    unsafe fn closed_26() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Lsp_SemanticTokenModifier_names;
+            let x_2: *mut lean_object = l_Lean_Lsp_SemanticTokenType_names;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Server.Watchdog.mkLeanServerCapabilities._closed_8`
+    unsafe fn closed_25() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 1u8;
+            let x_2: *mut lean_object = closed_26();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 2);
+                lean_ctor_set(o, 0, x_2);
+                o
+            };
+            lean_ctor_set_uint8(x_3, 1 * 8 + 0, x_1);
+            lean_ctor_set_uint8(x_3, 1 * 8 + 1, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Server.Watchdog.mkLeanServerCapabilities._closed_9`
+    unsafe fn closed_24() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_25();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Server.Watchdog.instFromJsonCallHierarchyItemData.fromJson._closed_7`
+    unsafe fn closed_31() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes(".".as_ptr() as *const core::ffi::c_char, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Watchdog.mkLeanServerCapabilities._closed_3`
+    unsafe fn closed_30() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_31();
+            let x_2: *mut lean_object = lean_box(1);
+            let x_3: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_2);
+            lean_inc_n(x_1, 1);
+            let x_4: *mut lean_object = l_Array_push(lean_box(0), x_3, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Server.Watchdog.mkLeanServerCapabilities._closed_4`
+    unsafe fn closed_29() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_30();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Server.Watchdog.mkLeanServerCapabilities._closed_5`
+    unsafe fn closed_28() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 1u8;
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object = closed_29();
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 1);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                o
+            };
+            lean_ctor_set_uint8(x_4, 2 * 8 + 0, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Server.Watchdog.mkLeanServerCapabilities._closed_6`
+    unsafe fn closed_27() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_28();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Server.Watchdog.mkLeanServerCapabilities._closed_1`
+    unsafe fn closed_33() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_18();
+            let x_2: u8 = 0u8;
+            let x_3: u8 = 2u8;
+            let x_4: u8 = 1u8;
+            lean_inc_n(x_1, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 4);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 1 * 8 + 0, x_4);
+            lean_ctor_set_uint8(x_5, 1 * 8 + 1, x_3);
+            lean_ctor_set_uint8(x_5, 1 * 8 + 2, x_2);
+            lean_ctor_set_uint8(x_5, 1 * 8 + 3, x_2);
+            x_5
+        }
+    }
+
+    /// `Lean.Server.Watchdog.mkLeanServerCapabilities._closed_2`
+    unsafe fn closed_32() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_33();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Server.Watchdog.mkLeanServerCapabilities._closed_32`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_8();
+            let x_3: *mut lean_object = closed_9();
+            let x_4: *mut lean_object = closed_14();
+            let x_5: *mut lean_object = closed_16();
+            let x_6: *mut lean_object = closed_24();
+            let x_7: *mut lean_object = closed_18();
+            let x_8: u8 = 1u8;
+            let x_9: *mut lean_object = closed_27();
+            let x_10: *mut lean_object = closed_32();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_5, 1);
+            lean_inc_n(x_6, 1);
+            lean_inc_n(x_7, 1);
+            lean_inc_n(x_9, 1);
+            lean_inc_n(x_10, 1);
+            let x_11: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 9, 10);
+                lean_ctor_set(o, 0, x_10);
+                lean_ctor_set(o, 1, x_9);
+                lean_ctor_set(o, 2, x_7);
+                lean_ctor_set(o, 3, x_6);
+                lean_ctor_set(o, 4, x_5);
+                lean_ctor_set(o, 5, x_4);
+                lean_ctor_set(o, 6, x_3);
+                lean_ctor_set(o, 7, x_2);
+                lean_ctor_set(o, 8, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_11, 9 * 8 + 0, x_8);
+            lean_ctor_set_uint8(x_11, 9 * 8 + 1, x_8);
+            lean_ctor_set_uint8(x_11, 9 * 8 + 2, x_8);
+            lean_ctor_set_uint8(x_11, 9 * 8 + 3, x_8);
+            lean_ctor_set_uint8(x_11, 9 * 8 + 4, x_8);
+            lean_ctor_set_uint8(x_11, 9 * 8 + 5, x_8);
+            lean_ctor_set_uint8(x_11, 9 * 8 + 6, x_8);
+            lean_ctor_set_uint8(x_11, 9 * 8 + 7, x_8);
+            lean_ctor_set_uint8(x_11, 9 * 8 + 8, x_8);
+            lean_ctor_set_uint8(x_11, 9 * 8 + 9, x_8);
+            x_11
+        }
+    }
+
+    /// `Lean.Server.Watchdog.instInhabitedLogMsg.default._closed_0`
+    unsafe fn closed_34() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_JsonRpc_instInhabitedMessage_default;
+            let x_2: u8 = 0u8;
+            lean_inc_n(x_1, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 1);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_3, 1 * 8 + 0, x_2);
+            x_3
+        }
+    }
+
+    /// `Lean.Server.Watchdog.instInhabitedRequestData.default._closed_0`
+    unsafe fn closed_35() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_1);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Server.Watchdog.instInhabitedRequestQueueMap.default._closed_0`
+    unsafe fn closed_36() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(1);
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Server.Watchdog.workerCfg._closed_0`
+    unsafe fn closed_37() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 1u8;
+            let x_2: u8 = 0u8;
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 0, 3);
+                o
+            };
+            lean_ctor_set_uint8(x_3, 0 * 8 + 0, x_2);
+            lean_ctor_set_uint8(x_3, 0 * 8 + 1, x_2);
+            lean_ctor_set_uint8(x_3, 0 * 8 + 2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Server.Watchdog.instFromJsonCallHierarchyItemData._closed_0`
+    unsafe fn closed_38() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Server_Watchdog_instFromJsonCallHierarchyItemData_fromJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Watchdog.instToJsonCallHierarchyItemData._closed_0`
+    unsafe fn closed_39() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Server_Watchdog_instToJsonCallHierarchyItemData_toJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Watchdog.handleQueryModule._boxed_const_1`
+    pub unsafe fn init_l_Lean_Server_Watchdog_handleQueryModule___boxed__const__1()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: usize = 0usize;
+            let x_2: *mut lean_object = lean_box_usize(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Server.Watchdog.mkLeanServerCapabilities`
+    pub unsafe fn init_l_Lean_Server_Watchdog_mkLeanServerCapabilities() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Watchdog.instInhabitedLogMsg.default`
+    pub unsafe fn init_l_Lean_Server_Watchdog_instInhabitedLogMsg_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_34();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Watchdog.instInhabitedRequestData.default`
+    pub unsafe fn init_l_Lean_Server_Watchdog_instInhabitedRequestData_default() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object = closed_35();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Watchdog.instInhabitedRequestQueueMap`
+    pub unsafe fn init_l_Lean_Server_Watchdog_instInhabitedRequestQueueMap() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Server_Watchdog_instInhabitedRequestQueueMap_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Watchdog.RequestQueueMap.instEmptyCollection`
+    pub unsafe fn init_l_Lean_Server_Watchdog_RequestQueueMap_instEmptyCollection()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Server_Watchdog_RequestQueueMap_empty;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Watchdog.instInhabitedRequestQueueMap.default`
+    pub unsafe fn init_l_Lean_Server_Watchdog_instInhabitedRequestQueueMap_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_36();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Watchdog.workerCfg`
+    pub unsafe fn init_l_Lean_Server_Watchdog_workerCfg() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_37();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Watchdog.instInhabitedRequestData`
+    pub unsafe fn init_l_Lean_Server_Watchdog_instInhabitedRequestData() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Server_Watchdog_instInhabitedRequestData_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Watchdog.RequestQueueMap.empty`
+    pub unsafe fn init_l_Lean_Server_Watchdog_RequestQueueMap_empty() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_36();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Watchdog.instInhabitedLogMsg`
+    pub unsafe fn init_l_Lean_Server_Watchdog_instInhabitedLogMsg() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Server_Watchdog_instInhabitedLogMsg_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Watchdog.instFromJsonCallHierarchyItemData`
+    pub unsafe fn init_l_Lean_Server_Watchdog_instFromJsonCallHierarchyItemData() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object = closed_38();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Watchdog.RequestData.empty`
+    pub unsafe fn init_l_Lean_Server_Watchdog_RequestData_empty() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_35();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Watchdog.instToJsonCallHierarchyItemData`
+    pub unsafe fn init_l_Lean_Server_Watchdog_instToJsonCallHierarchyItemData() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object = closed_39();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

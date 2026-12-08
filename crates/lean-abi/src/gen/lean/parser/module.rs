@@ -38,4 +38,48 @@ impl ModuleParserState {
     }
 }
 
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        static l_Lean_Parser_instInhabitedModuleParserState_default: *mut lean_object;
+    }
+
+    /// `Lean.Parser.instInhabitedModuleParserState.default._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 1u8;
+            let x_2: u8 = 0u8;
+            let x_3: *mut lean_object = lean_box(0);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 2);
+                lean_ctor_set(o, 0, x_3);
+                o
+            };
+            lean_ctor_set_uint8(x_4, 1 * 8 + 0, x_2);
+            lean_ctor_set_uint8(x_4, 1 * 8 + 1, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Parser.instInhabitedModuleParserState.default`
+    pub unsafe fn init_l_Lean_Parser_instInhabitedModuleParserState_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.instInhabitedModuleParserState`
+    pub unsafe fn init_l_Lean_Parser_instInhabitedModuleParserState() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Parser_instInhabitedModuleParserState_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}
 pub mod syntax;

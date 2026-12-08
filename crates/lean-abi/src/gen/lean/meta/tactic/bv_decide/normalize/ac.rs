@@ -159,3 +159,176 @@ impl VarState {
         VarState(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 3, 0) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Lean_Meta_Tactic_BVDecide_Normalize_Op_instToMessageData___lam__0(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Meta_Tactic_BVDecide_Normalize_bvAcNormalizePass___lam__1___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+            a7: *mut lean_object,
+            a8: *mut lean_object,
+            a9: *mut lean_object,
+            a10: *mut lean_object,
+            a11: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqOp_beq___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Meta_Tactic_BVDecide_Normalize_instReprOp_repr___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
+    }
+
+    /// `Lean.Meta.Tactic.BVDecide.Normalize.instBEqOp._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqOp_beq___boxed
+                        as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.BVDecide.Normalize.instReprOp._closed_0`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Tactic_BVDecide_Normalize_instReprOp_repr___boxed
+                        as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.BVDecide.Normalize.Op.instToMessageData._closed_0`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Tactic_BVDecide_Normalize_Op_instToMessageData___lam__0
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.BVDecide.Normalize.bvAcNormalizePass._closed_0`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Tactic_BVDecide_Normalize_bvAcNormalizePass___lam__1___boxed
+                        as *mut core::ffi::c_void,
+                    12,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.BVDecide.Normalize.bvAcNormalizePass._closed_1`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("bv_ac_nf".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.BVDecide.Normalize.bvAcNormalizePass._closed_2`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Tactic.BVDecide.Normalize.bvAcNormalizePass._closed_3`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            let x_2: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Tactic.BVDecide.Normalize.instBEqOp`
+    pub unsafe fn init_l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqOp() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.BVDecide.Normalize.instReprOp`
+    pub unsafe fn init_l_Lean_Meta_Tactic_BVDecide_Normalize_instReprOp() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.BVDecide.Normalize.Op.instToMessageData`
+    pub unsafe fn init_l_Lean_Meta_Tactic_BVDecide_Normalize_Op_instToMessageData()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.BVDecide.Normalize.bvAcNormalizePass`
+    pub unsafe fn init_l_Lean_Meta_Tactic_BVDecide_Normalize_bvAcNormalizePass() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

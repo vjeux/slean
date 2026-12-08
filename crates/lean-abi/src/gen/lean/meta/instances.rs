@@ -231,12 +231,32 @@ impl Instances {
     }
 }
 
-/// The module's built-in registrations, in initialization order (lean-abi-gen's builtins).
-pub mod registrations {
-    #![allow(unused_unsafe, clippy::all)]
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
     use slean_rt::lean::*;
 
     unsafe extern "C" {
+        fn l_Array_emptyWithCapacity(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Expr_const___override(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Meta_DiscrTree_empty___redArg() -> *mut lean_object;
+        fn l_Lean_Meta_instBEqInstanceEntry___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_Meta_instInhabitedDefaultInstances_default: *mut lean_object;
+        static l_Lean_Meta_instInhabitedInstanceEntry_default: *mut lean_object;
+        static l_Lean_Meta_instInhabitedInstances_default: *mut lean_object;
+        fn l_Lean_Meta_instToFormatInstanceEntry___lam__0(a0: *mut lean_object)
+        -> *mut lean_object;
+        fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Name_mkStr2(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
         fn l_Lean_Name_num___override(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -245,14 +265,233 @@ pub mod registrations {
             a0: *mut lean_object,
             a1: *mut lean_object,
         ) -> *mut lean_object;
+        fn l_Lean_PersistentHashMap_empty___at___00Lean_Meta_instInhabitedInstances_default_spec__0___redArg()
+        -> *mut lean_object;
+        fn l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg() -> *mut lean_object;
         fn l_Lean_addBuiltinDocString(
             a0: *mut lean_object,
             a1: *mut lean_object,
         ) -> *mut lean_object;
     }
 
-    /// `_private.Lean.Meta.Instances.0.Lean.Meta.initFn._closed_21._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2`
+    /// `Lean.Meta.instToFormatInstanceEntry._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_instToFormatInstanceEntry___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.PersistentHashMap.empty._at_.Lean.Meta.instInhabitedInstances.default.spec_0._closed_0`
     unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_PersistentHashMap_empty___at___00Lean_Meta_instInhabitedInstances_default_spec__0___redArg();
+            x_1
+        }
+    }
+
+    /// `Lean.PersistentHashMap.empty._at_.Lean.Meta.instInhabitedInstances.default.spec_0._redArg._closed_0`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg();
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.instInhabitedInstances.default._closed_1`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.instInhabitedInstances.default._closed_0`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_DiscrTree_empty___redArg();
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.instInhabitedInstances.default._closed_2`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            let x_2: *mut lean_object = closed_3();
+            let x_3: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Meta.instInhabitedDefaultInstances.default._closed_0`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_1);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.instBEqInstanceEntry._closed_0`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_instBEqInstanceEntry___lam__0___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.Instances.0.Lean.Meta.warnClassDefReducibility._closed_1`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "classDefReducibility".as_ptr() as *const core::ffi::c_char,
+                20,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.Instances.0.Lean.Meta.warnClassDefReducibility._closed_0`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("warn".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.Instances.0.Lean.Meta.warnClassDefReducibility._closed_2`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            let x_2: *mut lean_object = closed_11();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Meta.Instances.0.Lean.Meta.warnClassDefReducibility._closed_3`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 1u8;
+            let x_2: *mut lean_object = closed_9();
+            let x_3: *mut lean_object = lean_box(x_1 as usize);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_3);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Meta.instInhabitedInstanceEntry.default._closed_1`
+    unsafe fn closed_15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "_inhabitedExprDummy".as_ptr() as *const core::ffi::c_char,
+                19,
+            );
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.instInhabitedInstanceEntry.default._closed_2`
+    unsafe fn closed_14() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_15();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.instInhabitedInstanceEntry.default._closed_3`
+    unsafe fn closed_13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_14();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.instInhabitedInstanceEntry.default._closed_0`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.instInhabitedInstanceEntry.default._closed_4`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object = lean_box(0);
+            let x_4: *mut lean_object = closed_13();
+            let x_5: *mut lean_object = closed_16();
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_5, 2);
+            let x_6: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 5, 1);
+                lean_ctor_set(o, 0, x_5);
+                lean_ctor_set(o, 1, x_4);
+                lean_ctor_set(o, 2, x_3);
+                lean_ctor_set(o, 3, x_2);
+                lean_ctor_set(o, 4, x_5);
+                o
+            };
+            lean_ctor_set_uint8(x_6, 5 * 8 + 0, x_1);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.Meta.Instances.0.Lean.Meta.initFn._closed_21._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2`
+    unsafe fn closed_19() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("_hyg".as_ptr() as *const core::ffi::c_char, 4);
@@ -261,7 +500,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.Instances.0.Lean.Meta.initFn._closed_19._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2`
-    unsafe fn closed_4() -> *mut lean_object {
+    unsafe fn closed_21() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("_hygCtx".as_ptr() as *const core::ffi::c_char, 7);
@@ -270,7 +509,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.Instances.0.Lean.Meta.initFn._closed_5._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2`
-    unsafe fn closed_7() -> *mut lean_object {
+    unsafe fn closed_24() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Instances".as_ptr() as *const core::ffi::c_char, 9);
@@ -279,7 +518,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.Instances.0.Lean.Meta.initFn._closed_6._@.Lean.Meta.Instances.3022255136._hygCtx._hyg.4`
-    unsafe fn closed_9() -> *mut lean_object {
+    unsafe fn closed_26() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Meta".as_ptr() as *const core::ffi::c_char, 4);
@@ -288,7 +527,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.Instances.0.Lean.Meta.initFn._closed_5._@.Lean.Meta.Instances.3022255136._hygCtx._hyg.4`
-    unsafe fn closed_11() -> *mut lean_object {
+    unsafe fn closed_28() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
@@ -297,7 +536,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.Instances.0.Lean.Meta.initFn._closed_13._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2`
-    unsafe fn closed_13() -> *mut lean_object {
+    unsafe fn closed_30() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("_@".as_ptr() as *const core::ffi::c_char, 2);
@@ -306,7 +545,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.Instances.0.Lean.Meta.initFn._closed_11._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2`
-    unsafe fn closed_15() -> *mut lean_object {
+    unsafe fn closed_32() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("initFn".as_ptr() as *const core::ffi::c_char, 6);
@@ -315,7 +554,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.Instances.0.Lean.Meta.initFn._closed_1._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2`
-    unsafe fn closed_23() -> *mut lean_object {
+    unsafe fn closed_40() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("_private".as_ptr() as *const core::ffi::c_char, 8);
@@ -324,9 +563,9 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.Instances.0.Lean.Meta.initFn._closed_2._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2`
-    unsafe fn closed_22() -> *mut lean_object {
+    unsafe fn closed_39() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_23();
+            let x_1: *mut lean_object = closed_40();
             let x_2: *mut lean_object = lean_box(0);
             lean_inc_n(x_1, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -335,10 +574,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.Instances.0.Lean.Meta.initFn._closed_3._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2`
-    unsafe fn closed_21() -> *mut lean_object {
+    unsafe fn closed_38() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_11();
-            let x_2: *mut lean_object = closed_22();
+            let x_1: *mut lean_object = closed_28();
+            let x_2: *mut lean_object = closed_39();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -347,10 +586,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.Instances.0.Lean.Meta.initFn._closed_4._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2`
-    unsafe fn closed_20() -> *mut lean_object {
+    unsafe fn closed_37() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_9();
-            let x_2: *mut lean_object = closed_21();
+            let x_1: *mut lean_object = closed_26();
+            let x_2: *mut lean_object = closed_38();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -359,10 +598,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.Instances.0.Lean.Meta.initFn._closed_6._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2`
-    unsafe fn closed_19() -> *mut lean_object {
+    unsafe fn closed_36() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_7();
-            let x_2: *mut lean_object = closed_20();
+            let x_1: *mut lean_object = closed_24();
+            let x_2: *mut lean_object = closed_37();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -371,10 +610,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.Instances.0.Lean.Meta.initFn._closed_8._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2`
-    unsafe fn closed_18() -> *mut lean_object {
+    unsafe fn closed_35() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_19();
+            let x_2: *mut lean_object = closed_36();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_num___override(x_2, x_1);
             x_3
@@ -382,10 +621,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.Instances.0.Lean.Meta.initFn._closed_9._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2`
-    unsafe fn closed_17() -> *mut lean_object {
+    unsafe fn closed_34() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_11();
-            let x_2: *mut lean_object = closed_18();
+            let x_1: *mut lean_object = closed_28();
+            let x_2: *mut lean_object = closed_35();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -394,10 +633,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.Instances.0.Lean.Meta.initFn._closed_10._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2`
-    unsafe fn closed_16() -> *mut lean_object {
+    unsafe fn closed_33() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_9();
-            let x_2: *mut lean_object = closed_17();
+            let x_1: *mut lean_object = closed_26();
+            let x_2: *mut lean_object = closed_34();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -406,10 +645,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.Instances.0.Lean.Meta.initFn._closed_12._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2`
-    unsafe fn closed_14() -> *mut lean_object {
+    unsafe fn closed_31() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_15();
-            let x_2: *mut lean_object = closed_16();
+            let x_1: *mut lean_object = closed_32();
+            let x_2: *mut lean_object = closed_33();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -418,10 +657,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.Instances.0.Lean.Meta.initFn._closed_14._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2`
-    unsafe fn closed_12() -> *mut lean_object {
+    unsafe fn closed_29() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_13();
-            let x_2: *mut lean_object = closed_14();
+            let x_1: *mut lean_object = closed_30();
+            let x_2: *mut lean_object = closed_31();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -430,10 +669,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.Instances.0.Lean.Meta.initFn._closed_15._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2`
-    unsafe fn closed_10() -> *mut lean_object {
+    unsafe fn closed_27() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_11();
-            let x_2: *mut lean_object = closed_12();
+            let x_1: *mut lean_object = closed_28();
+            let x_2: *mut lean_object = closed_29();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -442,10 +681,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.Instances.0.Lean.Meta.initFn._closed_16._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2`
-    unsafe fn closed_8() -> *mut lean_object {
+    unsafe fn closed_25() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_9();
-            let x_2: *mut lean_object = closed_10();
+            let x_1: *mut lean_object = closed_26();
+            let x_2: *mut lean_object = closed_27();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -454,10 +693,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.Instances.0.Lean.Meta.initFn._closed_17._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2`
-    unsafe fn closed_6() -> *mut lean_object {
+    unsafe fn closed_23() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_7();
-            let x_2: *mut lean_object = closed_8();
+            let x_1: *mut lean_object = closed_24();
+            let x_2: *mut lean_object = closed_25();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -466,10 +705,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.Instances.0.Lean.Meta.initFn._closed_18._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2`
-    unsafe fn closed_5() -> *mut lean_object {
+    unsafe fn closed_22() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(1841422150);
-            let x_2: *mut lean_object = closed_6();
+            let x_2: *mut lean_object = closed_23();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_num___override(x_2, x_1);
             x_3
@@ -477,10 +716,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.Instances.0.Lean.Meta.initFn._closed_20._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2`
-    unsafe fn closed_3() -> *mut lean_object {
+    unsafe fn closed_20() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_4();
-            let x_2: *mut lean_object = closed_5();
+            let x_1: *mut lean_object = closed_21();
+            let x_2: *mut lean_object = closed_22();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -489,10 +728,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.Instances.0.Lean.Meta.initFn._closed_22._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2`
-    unsafe fn closed_1() -> *mut lean_object {
+    unsafe fn closed_18() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_2();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_19();
+            let x_2: *mut lean_object = closed_20();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -501,10 +740,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.Instances.0.Lean.Meta.initFn._closed_23._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2`
-    unsafe fn closed_0() -> *mut lean_object {
+    unsafe fn closed_17() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(2);
-            let x_2: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_18();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_num___override(x_2, x_1);
             x_3
@@ -512,18 +751,101 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.Instances.0.Lean.Meta.initFn._regBuiltin._private.Lean.Meta.Instances.0.Lean.Meta.initFn.docString_1._closed_0._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2`
-    unsafe fn closed_24() -> *mut lean_object {
+    unsafe fn closed_41() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes("Registers type class instances.\n\nThe `instance` command, which expands to `@[instance] def`, is usually preferred over using this\nattribute directly. However it might sometimes still be necessary to use this attribute directly,\nin particular for `opaque` instances.\n\nTo assign priorities to instances, `@[instance prio]` can be used (where `prio` is a priority).\nThis corresponds to the `instance (priority := prio)` notation.".as_ptr() as *const core::ffi::c_char, 426);
             x_1
         }
     }
 
-    /// `_private.Lean.Meta.Instances.0.Lean.Meta.initFn._regBuiltin._private.Lean.Meta.Instances.0.Lean.Meta.initFn.docString_1._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2`
-    pub unsafe fn reg_0() -> *mut lean_object {
+    /// `Lean.Meta.instInhabitedInstanceEntry`
+    pub unsafe fn init_l_Lean_Meta_instInhabitedInstanceEntry() -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_0();
-            let x_3: *mut lean_object = closed_24();
+            let x_1: *mut lean_object = l_Lean_Meta_instInhabitedInstanceEntry_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.instInhabitedInstances`
+    pub unsafe fn init_l_Lean_Meta_instInhabitedInstances() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_instInhabitedInstances_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.instToFormatInstanceEntry`
+    pub unsafe fn init_l_Lean_Meta_instToFormatInstanceEntry() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.instInhabitedDefaultInstances`
+    pub unsafe fn init_l_Lean_Meta_instInhabitedDefaultInstances() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_instInhabitedDefaultInstances_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.instInhabitedInstances.default`
+    pub unsafe fn init_l_Lean_Meta_instInhabitedInstances_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.instInhabitedDefaultInstances.default`
+    pub unsafe fn init_l_Lean_Meta_instInhabitedDefaultInstances_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.instBEqInstanceEntry`
+    pub unsafe fn init_l_Lean_Meta_instBEqInstanceEntry() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.Instances.0.Lean.Meta.warnClassDefReducibility`
+    pub unsafe fn init_l___private_Lean_Meta_Instances_0__Lean_Meta_warnClassDefReducibility()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.instInhabitedInstanceEntry.default`
+    pub unsafe fn init_l_Lean_Meta_instInhabitedInstanceEntry_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.Instances.0.Lean.Meta.initFn._regBuiltin._private.Lean.Meta.Instances.0.Lean.Meta.initFn.docString_1._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2`
+    pub unsafe fn reg_l___private_Lean_Meta_Instances_0__Lean_Meta_initFn___regBuiltin___private_Lean_Meta_Instances_0__Lean_Meta_initFn_docString__1_00___x40_Lean_Meta_Instances_1841422150____hygCtx___hyg_2_()
+    -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_17();
+            let x_3: *mut lean_object = closed_41();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);

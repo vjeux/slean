@@ -264,3 +264,476 @@ impl LevelMVarId {
         &self.0
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Lean_Level_beq___boxed(a0: *mut lean_object, a1: *mut lean_object)
+        -> *mut lean_object;
+        fn l_Lean_Level_hash___boxed(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Level_instQuoteMkStr1___lam__1(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Level_instToFormat___lam__0___boxed(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Level_instToFormat___lam__1(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Level_instToString___lam__1(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Level_succ___override(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Name_reprPrec___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_instBEqLevelMVarId_beq___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_instHashableLevelMVarId_hash___boxed(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_instReprData___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_instReprLevelMVarId_repr___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_instReprLevel_repr___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_UInt64_decEq___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
+    }
+
+    /// `Lean.instBEqData._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_UInt64_decEq___boxed as *mut core::ffi::c_void, 2, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Level.instToFormat._closed_0`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Level_instToFormat___lam__0___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Level.instToFormat._closed_1`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Level_instToFormat___lam__1 as *mut core::ffi::c_void,
+                    2,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Level.instQuoteMkStr1._closed_0`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Level_instQuoteMkStr1___lam__1 as *mut core::ffi::c_void,
+                    2,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.instReprData._closed_0`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instReprData___lam__0___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instReprLMVarId._closed_0`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Name_reprPrec___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instReprLevel._closed_0`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instReprLevel_repr___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Level.one._closed_0`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Lean_Level_succ___override(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.instReprLevelMVarId._closed_0`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instReprLevelMVarId_repr___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Level.instToString._closed_0`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Level_instToString___lam__1 as *mut core::ffi::c_void,
+                    2,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.instBEqLevelMVarId._closed_0`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instBEqLevelMVarId_beq___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Level.instHashable._closed_0`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c =
+                    lean_alloc_closure(l_Lean_Level_hash___boxed as *mut core::ffi::c_void, 1, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Level.instBEq._closed_0`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c =
+                    lean_alloc_closure(l_Lean_Level_beq___boxed as *mut core::ffi::c_void, 2, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instHashableLevelMVarId._closed_0`
+    unsafe fn closed_13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instHashableLevelMVarId_hash___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedData._aux_1`
+    pub unsafe fn init_l_Lean_instInhabitedData___aux__1() -> u64 {
+        unsafe {
+            let x_1: u64 = 0u64;
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedLevelMVarId.default`
+    pub unsafe fn init_l_Lean_instInhabitedLevelMVarId_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            x_1
+        }
+    }
+
+    /// `Lean.instBEqData`
+    pub unsafe fn init_l_Lean_instBEqData() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Level.instToFormat`
+    pub unsafe fn init_l_Lean_Level_instToFormat() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Level.zero._override`
+    pub unsafe fn init_l_Lean_Level_zero___override() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            x_1
+        }
+    }
+
+    /// `Lean.Level.instQuoteMkStr1`
+    pub unsafe fn init_l_Lean_Level_instQuoteMkStr1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instReprData`
+    pub unsafe fn init_l_Lean_instReprData() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instReprLMVarId`
+    pub unsafe fn init_l_Lean_instReprLMVarId() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedLevel`
+    pub unsafe fn init_l_Lean_instInhabitedLevel() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedLevel.default`
+    pub unsafe fn init_l_Lean_instInhabitedLevel_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            x_1
+        }
+    }
+
+    /// `Lean.instReprLevel`
+    pub unsafe fn init_l_Lean_instReprLevel() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Level.one`
+    pub unsafe fn init_l_Lean_Level_one() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instReprLevelMVarId`
+    pub unsafe fn init_l_Lean_instReprLevelMVarId() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.levelZero`
+    pub unsafe fn init_l_Lean_levelZero() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedLMVarIdSet`
+    pub unsafe fn init_l_Lean_instInhabitedLMVarIdSet() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedData`
+    pub unsafe fn init_l_Lean_instInhabitedData() -> u64 {
+        unsafe {
+            let x_1: u64 = 0u64;
+            x_1
+        }
+    }
+
+    /// `Lean.Level.instToString`
+    pub unsafe fn init_l_Lean_Level_instToString() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedLMVarIdSet._aux_1`
+    pub unsafe fn init_l_Lean_instInhabitedLMVarIdSet___aux__1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(1);
+            x_1
+        }
+    }
+
+    /// `Lean.levelOne`
+    pub unsafe fn init_l_Lean_levelOne() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instBEqLevelMVarId`
+    pub unsafe fn init_l_Lean_instBEqLevelMVarId() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Level.instHashable`
+    pub unsafe fn init_l_Lean_Level_instHashable() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_11();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedLevelMVarId`
+    pub unsafe fn init_l_Lean_instInhabitedLevelMVarId() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            x_1
+        }
+    }
+
+    /// `Lean.instEmptyCollectionLMVarIdSet._aux_1`
+    pub unsafe fn init_l_Lean_instEmptyCollectionLMVarIdSet___aux__1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(1);
+            x_1
+        }
+    }
+
+    /// `Lean.Level.instBEq`
+    pub unsafe fn init_l_Lean_Level_instBEq() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instEmptyCollectionLMVarIdSet`
+    pub unsafe fn init_l_Lean_instEmptyCollectionLMVarIdSet() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(1);
+            x_1
+        }
+    }
+
+    /// `Lean.instHashableLevelMVarId`
+    pub unsafe fn init_l_Lean_instHashableLevelMVarId() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_13();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

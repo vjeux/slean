@@ -2011,3 +2011,735 @@ impl UnorderedListView {
         UnorderedListView(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Array_emptyWithCapacity(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Doc_instCoeBlockquoteViewBlockView___lam__0(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Doc_instCoeBoldViewInlineView___lam__0(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Doc_instCoeCodeBlockViewBlockView___lam__0(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Doc_instCoeCodeViewInlineView___lam__0(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Doc_instCoeCommandViewBlockView___lam__0(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Doc_instCoeDescListViewBlockView___lam__0(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Doc_instCoeDirectiveViewBlockView___lam__0(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Doc_instCoeEmphViewInlineView___lam__0(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Doc_instCoeFootnoteRefViewBlockView___lam__0(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Doc_instCoeFootnoteViewInlineView___lam__0(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Doc_instCoeHeaderViewBlockView___lam__0(a0: *mut lean_object)
+        -> *mut lean_object;
+        fn l_Lean_Doc_instCoeImageViewInlineView___lam__0(a0: *mut lean_object)
+        -> *mut lean_object;
+        fn l_Lean_Doc_instCoeLinebreakViewInlineView___lam__0(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Doc_instCoeLinkRefViewBlockView___lam__0(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Doc_instCoeLinkViewInlineView___lam__0(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Doc_instCoeMathViewInlineView___lam__0(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Doc_instCoeMetadataViewBlockView___lam__0(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Doc_instCoeOrderedListViewBlockView___lam__0(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Doc_instCoeParaViewBlockView___lam__0(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Doc_instCoeRoleViewInlineView___lam__0(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Doc_instCoeTextViewInlineView___lam__0(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Doc_instCoeUnorderedListViewBlockView___lam__0(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_Doc_instInhabitedBlockView_default: *mut lean_object;
+        static l_Lean_Doc_instInhabitedInlineView_default: *mut lean_object;
+        static l_Lean_Doc_instInhabitedParaView_default: *mut lean_object;
+        static l_Lean_Doc_instInhabitedTextView_default: *mut lean_object;
+    }
+
+    /// `Lean.Doc.instInhabitedInlineView.default._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Doc_instInhabitedTextView_default;
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Doc.instCoeLinkViewInlineView._closed_0`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Doc_instCoeLinkViewInlineView___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instInhabitedTextView.default._closed_0`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_1);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Doc.instCoeUnorderedListViewBlockView._closed_0`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Doc_instCoeUnorderedListViewBlockView___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeBoldViewInlineView._closed_0`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Doc_instCoeBoldViewInlineView___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeMetadataViewBlockView._closed_0`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Doc_instCoeMetadataViewBlockView___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeRoleViewInlineView._closed_0`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Doc_instCoeRoleViewInlineView___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instInhabitedParaView.default._closed_0`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Doc.instInhabitedParaView.default._closed_1`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_8();
+            let x_2: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Doc.instCoeHeaderViewBlockView._closed_0`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Doc_instCoeHeaderViewBlockView___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeLinkRefViewBlockView._closed_0`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Doc_instCoeLinkRefViewBlockView___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeCodeViewInlineView._closed_0`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Doc_instCoeCodeViewInlineView___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeEmphViewInlineView._closed_0`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Doc_instCoeEmphViewInlineView___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeTextViewInlineView._closed_0`
+    unsafe fn closed_13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Doc_instCoeTextViewInlineView___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeDirectiveViewBlockView._closed_0`
+    unsafe fn closed_14() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Doc_instCoeDirectiveViewBlockView___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeParaViewBlockView._closed_0`
+    unsafe fn closed_15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Doc_instCoeParaViewBlockView___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeBlockquoteViewBlockView._closed_0`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Doc_instCoeBlockquoteViewBlockView___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeFootnoteViewInlineView._closed_0`
+    unsafe fn closed_17() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Doc_instCoeFootnoteViewInlineView___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeCodeBlockViewBlockView._closed_0`
+    unsafe fn closed_18() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Doc_instCoeCodeBlockViewBlockView___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeMathViewInlineView._closed_0`
+    unsafe fn closed_19() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Doc_instCoeMathViewInlineView___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeOrderedListViewBlockView._closed_0`
+    unsafe fn closed_20() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Doc_instCoeOrderedListViewBlockView___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeImageViewInlineView._closed_0`
+    unsafe fn closed_21() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Doc_instCoeImageViewInlineView___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeLinebreakViewInlineView._closed_0`
+    unsafe fn closed_22() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Doc_instCoeLinebreakViewInlineView___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeDescListViewBlockView._closed_0`
+    unsafe fn closed_23() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Doc_instCoeDescListViewBlockView___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeFootnoteRefViewBlockView._closed_0`
+    unsafe fn closed_24() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Doc_instCoeFootnoteRefViewBlockView___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instInhabitedBlockView.default._closed_0`
+    unsafe fn closed_25() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Doc_instInhabitedParaView_default;
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Doc.instCoeCommandViewBlockView._closed_0`
+    unsafe fn closed_26() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Doc_instCoeCommandViewBlockView___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instInhabitedInlineView.default`
+    pub unsafe fn init_l_Lean_Doc_instInhabitedInlineView_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instInhabitedParaView`
+    pub unsafe fn init_l_Lean_Doc_instInhabitedParaView() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Doc_instInhabitedParaView_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instInhabitedTextView`
+    pub unsafe fn init_l_Lean_Doc_instInhabitedTextView() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Doc_instInhabitedTextView_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeLinkViewInlineView`
+    pub unsafe fn init_l_Lean_Doc_instCoeLinkViewInlineView() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instInhabitedTextView.default`
+    pub unsafe fn init_l_Lean_Doc_instInhabitedTextView_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeUnorderedListViewBlockView`
+    pub unsafe fn init_l_Lean_Doc_instCoeUnorderedListViewBlockView() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeBoldViewInlineView`
+    pub unsafe fn init_l_Lean_Doc_instCoeBoldViewInlineView() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeMetadataViewBlockView`
+    pub unsafe fn init_l_Lean_Doc_instCoeMetadataViewBlockView() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeRoleViewInlineView`
+    pub unsafe fn init_l_Lean_Doc_instCoeRoleViewInlineView() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instInhabitedParaView.default`
+    pub unsafe fn init_l_Lean_Doc_instInhabitedParaView_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeHeaderViewBlockView`
+    pub unsafe fn init_l_Lean_Doc_instCoeHeaderViewBlockView() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeLinkRefViewBlockView`
+    pub unsafe fn init_l_Lean_Doc_instCoeLinkRefViewBlockView() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instInhabitedInlineView`
+    pub unsafe fn init_l_Lean_Doc_instInhabitedInlineView() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Doc_instInhabitedInlineView_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeCodeViewInlineView`
+    pub unsafe fn init_l_Lean_Doc_instCoeCodeViewInlineView() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_11();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeEmphViewInlineView`
+    pub unsafe fn init_l_Lean_Doc_instCoeEmphViewInlineView() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeTextViewInlineView`
+    pub unsafe fn init_l_Lean_Doc_instCoeTextViewInlineView() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_13();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeDirectiveViewBlockView`
+    pub unsafe fn init_l_Lean_Doc_instCoeDirectiveViewBlockView() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_14();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeParaViewBlockView`
+    pub unsafe fn init_l_Lean_Doc_instCoeParaViewBlockView() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_15();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeBlockquoteViewBlockView`
+    pub unsafe fn init_l_Lean_Doc_instCoeBlockquoteViewBlockView() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_16();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instInhabitedBlockView`
+    pub unsafe fn init_l_Lean_Doc_instInhabitedBlockView() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Doc_instInhabitedBlockView_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeFootnoteViewInlineView`
+    pub unsafe fn init_l_Lean_Doc_instCoeFootnoteViewInlineView() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_17();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeCodeBlockViewBlockView`
+    pub unsafe fn init_l_Lean_Doc_instCoeCodeBlockViewBlockView() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_18();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeMathViewInlineView`
+    pub unsafe fn init_l_Lean_Doc_instCoeMathViewInlineView() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_19();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeOrderedListViewBlockView`
+    pub unsafe fn init_l_Lean_Doc_instCoeOrderedListViewBlockView() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeImageViewInlineView`
+    pub unsafe fn init_l_Lean_Doc_instCoeImageViewInlineView() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_21();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeLinebreakViewInlineView`
+    pub unsafe fn init_l_Lean_Doc_instCoeLinebreakViewInlineView() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_22();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeDescListViewBlockView`
+    pub unsafe fn init_l_Lean_Doc_instCoeDescListViewBlockView() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_23();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeFootnoteRefViewBlockView`
+    pub unsafe fn init_l_Lean_Doc_instCoeFootnoteRefViewBlockView() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_24();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instInhabitedBlockView.default`
+    pub unsafe fn init_l_Lean_Doc_instInhabitedBlockView_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_25();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.instCoeCommandViewBlockView`
+    pub unsafe fn init_l_Lean_Doc_instCoeCommandViewBlockView() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_26();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

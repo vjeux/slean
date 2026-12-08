@@ -630,6 +630,231 @@ impl ReportSnapshotsState {
     }
 }
 
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Array_mkEmpty(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Name_mkStr4(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_Server_FileWorker_instImpl_00___x40_Lean_Server_FileWorker_3439114125____hygCtx___hyg_9_:
+            *mut lean_object;
+        static l_Lean_Server_FileWorker_instInhabitedOutputMessage_default: *mut lean_object;
+        static l_Lean_Server_FileWorker_instInhabitedPartialHandlerInfo_default: *mut lean_object;
+        static l_Lean_Server_FileWorker_instInhabitedReportSnapshotsState_default: *mut lean_object;
+    }
+
+    /// `Lean.Server.FileWorker.instInhabitedPartialHandlerInfo.default._closed_0`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("".as_ptr() as *const core::ffi::c_char, 0);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.FileWorker.instInhabitedOutputMessage.default._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Server.FileWorker.instInhabitedReportSnapshotsState.default._closed_0`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Server.FileWorker.instInhabitedReportSnapshotsState.default._closed_1`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            let x_2: u8 = 0u8;
+            lean_inc_n(x_1, 2);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 2);
+                lean_ctor_set(o, 0, x_1);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_3, 2 * 8 + 0, x_2);
+            lean_ctor_set_uint8(x_3, 2 * 8 + 1, x_2);
+            x_3
+        }
+    }
+
+    /// `Lean.Server.FileWorker.instImpl._closed_0._@.Lean.Server.FileWorker.3439114125._hygCtx._hyg.9`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "MemorizedInteractiveDiagnostics".as_ptr() as *const core::ffi::c_char,
+                31,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.initFn._closed_7._@.Lean.Server.FileWorker.3591085687._hygCtx._hyg.4`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("FileWorker".as_ptr() as *const core::ffi::c_char, 10);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.initFn._closed_6._@.Lean.Server.FileWorker.3591085687._hygCtx._hyg.4`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Server".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.initFn._closed_5._@.Lean.Server.FileWorker.3591085687._hygCtx._hyg.4`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.FileWorker.instImpl._closed_1._@.Lean.Server.FileWorker.3439114125._hygCtx._hyg.9`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            let x_2: *mut lean_object = closed_6();
+            let x_3: *mut lean_object = closed_7();
+            let x_4: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Server.FileWorker.instInhabitedPartialHandlerInfo.default._closed_1`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object = closed_1();
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Server.FileWorker.instInhabitedOutputMessage.default`
+    pub unsafe fn init_l_Lean_Server_FileWorker_instInhabitedOutputMessage_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.instInhabitedReportSnapshotsState`
+    pub unsafe fn init_l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_instInhabitedReportSnapshotsState()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                l_Lean_Server_FileWorker_instInhabitedReportSnapshotsState_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.FileWorker.instInhabitedPartialHandlerInfo`
+    pub unsafe fn init_l_Lean_Server_FileWorker_instInhabitedPartialHandlerInfo() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object =
+                l_Lean_Server_FileWorker_instInhabitedPartialHandlerInfo_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.FileWorker.instInhabitedReportSnapshotsState.default`
+    pub unsafe fn init_l_Lean_Server_FileWorker_instInhabitedReportSnapshotsState_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.FileWorker.instTypeNameMemorizedInteractiveDiagnostics`
+    pub unsafe fn init_l_Lean_Server_FileWorker_instTypeNameMemorizedInteractiveDiagnostics()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Server_FileWorker_instImpl_00___x40_Lean_Server_FileWorker_3439114125____hygCtx___hyg_9_;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.FileWorker.instInhabitedOutputMessage`
+    pub unsafe fn init_l_Lean_Server_FileWorker_instInhabitedOutputMessage() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Server_FileWorker_instInhabitedOutputMessage_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.3439114125._hygCtx._hyg.9`
+    pub unsafe fn init_l_Lean_Server_FileWorker_instImpl_00___x40_Lean_Server_FileWorker_3439114125____hygCtx___hyg_9_()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.FileWorker.instInhabitedPartialHandlerInfo.default`
+    pub unsafe fn init_l_Lean_Server_FileWorker_instInhabitedPartialHandlerInfo_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}
 pub mod example_hover;
 pub mod inlay_hints;
 pub mod request_handling;

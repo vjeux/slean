@@ -242,3 +242,189 @@ impl<T0: crate::Handle> WithRpcRef<T0> {
         )
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Lean_Lsp_instBEqRpcRef_beq___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonRpcWireFormat_fromJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instHashableRpcRef_hash___boxed(a0: *mut lean_object) -> *mut lean_object;
+        static l_Lean_Lsp_instInhabitedRpcRef_default: usize;
+        fn l_Lean_Lsp_instToJsonRpcWireFormat_toJson___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToStringRpcRef___lam__0___boxed(a0: *mut lean_object)
+        -> *mut lean_object;
+        fn l_USize_ofNatLT(a0: *mut lean_object, a1: *mut lean_object) -> usize;
+    }
+
+    /// `Lean.Lsp.instInhabitedRpcRef.default._closed_0`
+    unsafe fn closed_0() -> usize {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: usize = l_USize_ofNatLT(x_1, lean_box(0));
+            x_2
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonRpcWireFormat._closed_0`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonRpcWireFormat_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instBEqRpcRef._closed_0`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instBEqRpcRef_beq___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instHashableRpcRef._closed_0`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instHashableRpcRef_hash___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonRpcWireFormat._closed_0`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonRpcWireFormat_toJson___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToStringRpcRef._closed_0`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToStringRpcRef___lam__0___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedRpcRef.default`
+    pub unsafe fn init_l_Lean_Lsp_instInhabitedRpcRef_default() -> usize {
+        unsafe {
+            let x_1: usize = closed_0();
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonRpcWireFormat`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonRpcWireFormat() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instBEqRpcRef`
+    pub unsafe fn init_l_Lean_Lsp_instBEqRpcRef() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedRpcRef`
+    pub unsafe fn init_l_Lean_Lsp_instInhabitedRpcRef() -> usize {
+        unsafe {
+            let x_1: usize = l_Lean_Lsp_instInhabitedRpcRef_default;
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instHashableRpcRef`
+    pub unsafe fn init_l_Lean_Lsp_instHashableRpcRef() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.rpcStoreRef._redArg._boxed_const_1`
+    pub unsafe fn init_l_Lean_Server_rpcStoreRef___redArg___boxed__const__1() -> *mut lean_object {
+        unsafe {
+            let x_1: usize = l_Lean_Lsp_instInhabitedRpcRef_default;
+            let x_2: *mut lean_object = lean_box_usize(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonRpcWireFormat`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonRpcWireFormat() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToStringRpcRef`
+    pub unsafe fn init_l_Lean_Lsp_instToStringRpcRef() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.Rpc.Basic.0.Lean.Server.initFn._boxed_const_1._@.Lean.Server.Rpc.Basic.1605303199._hygCtx._hyg.2`
+    pub unsafe fn init_l___private_Lean_Server_Rpc_Basic_0__Lean_Server_initFn___boxed__const__1_00___x40_Lean_Server_Rpc_Basic_1605303199____hygCtx___hyg_2_()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: usize = 1usize;
+            let x_2: *mut lean_object = lean_box_usize(x_1);
+            x_2
+        }
+    }
+}

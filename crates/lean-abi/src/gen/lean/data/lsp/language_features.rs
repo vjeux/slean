@@ -3472,3 +3472,4786 @@ impl WorkspaceSymbolParams {
         &self.0
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Array_emptyWithCapacity(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Array_mkEmpty(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
+        fn l_Array_push(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instBEqCallHierarchyItem_beq___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instBEqCompletionIdentifier_beq___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instBEqCompletionItem_beq___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instBEqInsertReplaceEdit_beq___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instBEqResolvableCompletionItemData_beq___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instBEqResolvableCompletionItem_beq___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instBEqSemanticTokenType_beq___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instBEqSymbolKind_beq___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instBEqSymbolTag_beq___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonCallHierarchyIncomingCall_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonCallHierarchyIncomingCallsParams_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonCallHierarchyItem_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonCallHierarchyOutgoingCall_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonCallHierarchyOutgoingCallsParams_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonCallHierarchyPrepareParams_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonColorInformation_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonColor_fromJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonCompletionIdentifier___lam__0(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonCompletionItemKind___lam__0(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonCompletionItemTag___lam__0(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonCompletionItem_fromJson(a0: *mut lean_object)
+        -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonCompletionList_fromJson(a0: *mut lean_object)
+        -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonCompletionOptions_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonCompletionParams_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonDeclarationParams_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonDefinitionParams_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonDocumentColorOptions_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonDocumentColorParams_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonDocumentHighlightParams_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonDocumentSymbolParams_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonFoldingRangeParams_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonHoverParams_fromJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonHover_fromJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonInlayHintClientCapabilities_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonInlayHintKind___lam__0(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonInlayHintLabelPart_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonInlayHintLabel___lam__0(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonInlayHintOptions_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonInlayHintParams_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonInlayHintTooltip___lam__0(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonInlayHint_fromJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonInsertReplaceEdit_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonParameterInformationLabel___lam__0(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonParameterInformation_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonPrepareRenameParams_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonReferenceContext_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonReferenceParams_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonRenameOptions_fromJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonRenameParams_fromJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonResolvableCompletionItemData___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonResolvableCompletionItem_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonResolvableCompletionList_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonSemanticTokenModifier_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonSemanticTokenType_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonSemanticTokensLegend_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonSemanticTokensOptions_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonSemanticTokensParams_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonSemanticTokensRangeParams_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonSemanticTokens_fromJson(a0: *mut lean_object)
+        -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonSignatureHelpContext_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonSignatureHelpOptions_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonSignatureHelpParams_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonSignatureHelpTriggerKind___lam__0___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonSignatureHelp_fromJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonSignatureInformation_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonSymbolInformation_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonSymbolKind___lam__0(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonSymbolTag___lam__0(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonTypeDefinitionParams_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonWorkspaceSymbolParams_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instHashableCallHierarchyItem_hash___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instHashableCompletionIdentifier_hash___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instHashableCompletionItemKind_hash___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instHashableCompletionItemTag_hash___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instHashableCompletionItem_hash___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instHashableInsertReplaceEdit_hash___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instHashableResolvableCompletionItemData_hash___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instHashableResolvableCompletionItem_hash___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instHashableSemanticTokenType_hash___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instHashableSymbolKind_hash___boxed(a0: *mut lean_object)
+        -> *mut lean_object;
+        fn l_Lean_Lsp_instHashableSymbolTag_hash___boxed(a0: *mut lean_object) -> *mut lean_object;
+        static l_Lean_Lsp_instInhabitedCallHierarchyIncomingCall_default: *mut lean_object;
+        static l_Lean_Lsp_instInhabitedCallHierarchyItem_default: *mut lean_object;
+        static l_Lean_Lsp_instInhabitedCallHierarchyOutgoingCall_default: *mut lean_object;
+        static l_Lean_Lsp_instInhabitedCompletionItem_default: *mut lean_object;
+        static l_Lean_Lsp_instInhabitedRange_default: *mut lean_object;
+        static l_Lean_Lsp_instInhabitedResolvableCompletionItem_default: *mut lean_object;
+        fn l_Lean_Lsp_instReprCompletionItemKind_repr___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instReprCompletionItemTag_repr___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonCallHierarchyIncomingCall_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonCallHierarchyIncomingCallsParams_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonCallHierarchyItem_toJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonCallHierarchyOutgoingCall_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonCallHierarchyOutgoingCallsParams_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonCallHierarchyPrepareParams_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonColorInformation_toJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonColor_toJson___boxed(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonCompletionIdentifier___lam__0(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonCompletionItemKind___lam__0___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonCompletionItemTag___lam__0(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonCompletionItem_toJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonCompletionList_toJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonCompletionOptions_toJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonCompletionParams_toJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonDeclarationParams_toJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonDefinitionParams_toJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonDocumentColorOptions_toJson___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonDocumentColorParams_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonDocumentHighlightKind___lam__0___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonDocumentHighlightParams_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonDocumentHighlight_toJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonDocumentSymbolParams_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonDocumentSymbolResult___lam__0(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonDocumentSymbol_go(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonFoldingRangeKind___lam__0___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonFoldingRangeParams_toJson(a0: *mut lean_object)
+        -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonFoldingRange_toJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonHoverParams_toJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonHover_toJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonInlayHintClientCapabilities_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonInlayHintKind___lam__0___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonInlayHintLabelPart_toJson(a0: *mut lean_object)
+        -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonInlayHintLabel___lam__0(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonInlayHintOptions_toJson___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonInlayHintParams_toJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonInlayHintTooltip___lam__0(a0: *mut lean_object)
+        -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonInlayHint_toJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonInsertReplaceEdit_toJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonParameterInformationLabel___lam__0(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonParameterInformation_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonPrepareRenameParams_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonReferenceContext_toJson___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonReferenceParams_toJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonRenameOptions_toJson___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonRenameParams_toJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonResolvableCompletionItemData___lam__0(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonResolvableCompletionItem_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonResolvableCompletionList_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonSemanticTokenModifier_toJson___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonSemanticTokenType_toJson___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonSemanticTokensLegend_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonSemanticTokensOptions_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonSemanticTokensParams_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonSemanticTokensRangeParams_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonSemanticTokens_toJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonSignatureHelpContext_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonSignatureHelpOptions_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonSignatureHelpParams_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonSignatureHelpTriggerKind___lam__0___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonSignatureHelp_toJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonSignatureInformation_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonSymbolInformation_toJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonSymbolKind___lam__0___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonSymbolTag___lam__0(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonTypeDefinitionParams_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonWorkspaceSymbolParams_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokens._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonSemanticTokens_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instHashableCallHierarchyItem._closed_0`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instHashableCallHierarchyItem_hash___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonFoldingRangeParams._closed_0`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonFoldingRangeParams_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonFoldingRangeParams._closed_0`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonFoldingRangeParams_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonReferenceContext._closed_0`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonReferenceContext_toJson___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonColor._closed_0`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonColor_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonReferenceContext._closed_0`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonReferenceContext_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonCallHierarchyOutgoingCall._closed_0`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonCallHierarchyOutgoingCall_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonHover._closed_0`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonHover_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonColorInformation._closed_0`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonColorInformation_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenModifier._closed_0`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonSemanticTokenModifier_toJson___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonInlayHintTooltip._closed_0`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonInlayHintTooltip___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonParameterInformation._closed_0`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonParameterInformation_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokensLegend._closed_0`
+    unsafe fn closed_13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonSemanticTokensLegend_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonSemanticTokensRangeParams._closed_0`
+    unsafe fn closed_14() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonSemanticTokensRangeParams_fromJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonCallHierarchyPrepareParams._closed_0`
+    unsafe fn closed_15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonCallHierarchyPrepareParams_fromJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonHoverParams._closed_0`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonHoverParams_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonCompletionParams._closed_0`
+    unsafe fn closed_17() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonCompletionParams_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonCallHierarchyOutgoingCallsParams._closed_0`
+    unsafe fn closed_18() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonCallHierarchyOutgoingCallsParams_fromJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSignatureHelpParams._closed_0`
+    unsafe fn closed_19() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonSignatureHelpParams_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSignatureHelpOptions._closed_0`
+    unsafe fn closed_20() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonSignatureHelpOptions_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonInlayHintClientCapabilities._closed_0`
+    unsafe fn closed_21() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonInlayHintClientCapabilities_toJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSignatureInformation._closed_0`
+    unsafe fn closed_22() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonSignatureInformation_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenType.toJson._closed_46`
+    unsafe fn closed_24() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("leanSorryLike".as_ptr() as *const core::ffi::c_char, 13);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenType.toJson._closed_44`
+    unsafe fn closed_25() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("decorator".as_ptr() as *const core::ffi::c_char, 9);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenType.toJson._closed_42`
+    unsafe fn closed_26() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("operator".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenType.toJson._closed_40`
+    unsafe fn closed_27() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("regexp".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenType.toJson._closed_38`
+    unsafe fn closed_28() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("number".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenType.toJson._closed_36`
+    unsafe fn closed_29() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("string".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenType.toJson._closed_34`
+    unsafe fn closed_30() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("comment".as_ptr() as *const core::ffi::c_char, 7);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenType.toJson._closed_32`
+    unsafe fn closed_31() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("modifier".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenType.toJson._closed_30`
+    unsafe fn closed_32() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("macro".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenType.toJson._closed_28`
+    unsafe fn closed_33() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("method".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenType.toJson._closed_26`
+    unsafe fn closed_34() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("event".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenType.toJson._closed_24`
+    unsafe fn closed_35() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("enumMember".as_ptr() as *const core::ffi::c_char, 10);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenType.toJson._closed_22`
+    unsafe fn closed_36() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("parameter".as_ptr() as *const core::ffi::c_char, 9);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenType.toJson._closed_20`
+    unsafe fn closed_37() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("typeParameter".as_ptr() as *const core::ffi::c_char, 13);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenType.toJson._closed_18`
+    unsafe fn closed_38() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("struct".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenType.toJson._closed_16`
+    unsafe fn closed_39() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("interface".as_ptr() as *const core::ffi::c_char, 9);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenType.toJson._closed_14`
+    unsafe fn closed_40() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("enum".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenType.toJson._closed_12`
+    unsafe fn closed_41() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("class".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenType.toJson._closed_10`
+    unsafe fn closed_42() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("type".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenType.toJson._closed_8`
+    unsafe fn closed_43() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("namespace".as_ptr() as *const core::ffi::c_char, 9);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenType.toJson._closed_6`
+    unsafe fn closed_44() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("function".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenType.toJson._closed_4`
+    unsafe fn closed_45() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("property".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenType.toJson._closed_2`
+    unsafe fn closed_46() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("variable".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenType.toJson._closed_0`
+    unsafe fn closed_47() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("keyword".as_ptr() as *const core::ffi::c_char, 7);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.SemanticTokenType.names._closed_0`
+    unsafe fn closed_23() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_24();
+            let x_2: *mut lean_object = closed_25();
+            let x_3: *mut lean_object = closed_26();
+            let x_4: *mut lean_object = closed_27();
+            let x_5: *mut lean_object = closed_28();
+            let x_6: *mut lean_object = closed_29();
+            let x_7: *mut lean_object = closed_30();
+            let x_8: *mut lean_object = closed_31();
+            let x_9: *mut lean_object = closed_32();
+            let x_10: *mut lean_object = closed_33();
+            let x_11: *mut lean_object = closed_34();
+            let x_12: *mut lean_object = closed_35();
+            let x_13: *mut lean_object = closed_36();
+            let x_14: *mut lean_object = closed_37();
+            let x_15: *mut lean_object = closed_38();
+            let x_16: *mut lean_object = closed_39();
+            let x_17: *mut lean_object = closed_40();
+            let x_18: *mut lean_object = closed_41();
+            let x_19: *mut lean_object = closed_42();
+            let x_20: *mut lean_object = closed_43();
+            let x_21: *mut lean_object = closed_44();
+            let x_22: *mut lean_object = closed_45();
+            let x_23: *mut lean_object = closed_46();
+            let x_24: *mut lean_object = closed_47();
+            let x_25: *mut lean_object = lean_box(24);
+            let x_26: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_25);
+            lean_inc_n(x_24, 1);
+            let x_27: *mut lean_object = l_Array_push(lean_box(0), x_26, x_24);
+            lean_inc_n(x_23, 1);
+            let x_28: *mut lean_object = l_Array_push(lean_box(0), x_27, x_23);
+            lean_inc_n(x_22, 1);
+            let x_29: *mut lean_object = l_Array_push(lean_box(0), x_28, x_22);
+            lean_inc_n(x_21, 1);
+            let x_30: *mut lean_object = l_Array_push(lean_box(0), x_29, x_21);
+            lean_inc_n(x_20, 1);
+            let x_31: *mut lean_object = l_Array_push(lean_box(0), x_30, x_20);
+            lean_inc_n(x_19, 1);
+            let x_32: *mut lean_object = l_Array_push(lean_box(0), x_31, x_19);
+            lean_inc_n(x_18, 1);
+            let x_33: *mut lean_object = l_Array_push(lean_box(0), x_32, x_18);
+            lean_inc_n(x_17, 1);
+            let x_34: *mut lean_object = l_Array_push(lean_box(0), x_33, x_17);
+            lean_inc_n(x_16, 1);
+            let x_35: *mut lean_object = l_Array_push(lean_box(0), x_34, x_16);
+            lean_inc_n(x_15, 1);
+            let x_36: *mut lean_object = l_Array_push(lean_box(0), x_35, x_15);
+            lean_inc_n(x_14, 1);
+            let x_37: *mut lean_object = l_Array_push(lean_box(0), x_36, x_14);
+            lean_inc_n(x_13, 1);
+            let x_38: *mut lean_object = l_Array_push(lean_box(0), x_37, x_13);
+            lean_inc_n(x_12, 1);
+            let x_39: *mut lean_object = l_Array_push(lean_box(0), x_38, x_12);
+            lean_inc_n(x_11, 1);
+            let x_40: *mut lean_object = l_Array_push(lean_box(0), x_39, x_11);
+            lean_inc_n(x_10, 1);
+            let x_41: *mut lean_object = l_Array_push(lean_box(0), x_40, x_10);
+            lean_inc_n(x_9, 1);
+            let x_42: *mut lean_object = l_Array_push(lean_box(0), x_41, x_9);
+            lean_inc_n(x_8, 1);
+            let x_43: *mut lean_object = l_Array_push(lean_box(0), x_42, x_8);
+            lean_inc_n(x_7, 1);
+            let x_44: *mut lean_object = l_Array_push(lean_box(0), x_43, x_7);
+            lean_inc_n(x_6, 1);
+            let x_45: *mut lean_object = l_Array_push(lean_box(0), x_44, x_6);
+            lean_inc_n(x_5, 1);
+            let x_46: *mut lean_object = l_Array_push(lean_box(0), x_45, x_5);
+            lean_inc_n(x_4, 1);
+            let x_47: *mut lean_object = l_Array_push(lean_box(0), x_46, x_4);
+            lean_inc_n(x_3, 1);
+            let x_48: *mut lean_object = l_Array_push(lean_box(0), x_47, x_3);
+            lean_inc_n(x_2, 1);
+            let x_49: *mut lean_object = l_Array_push(lean_box(0), x_48, x_2);
+            lean_inc_n(x_1, 1);
+            let x_50: *mut lean_object = l_Array_push(lean_box(0), x_49, x_1);
+            x_50
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonInlayHintKind._closed_0`
+    unsafe fn closed_48() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonInlayHintKind___lam__0___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonResolvableCompletionList._closed_0`
+    unsafe fn closed_49() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonResolvableCompletionList_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokensRangeParams._closed_0`
+    unsafe fn closed_50() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonSemanticTokensRangeParams_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonSemanticTokens._closed_0`
+    unsafe fn closed_51() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonSemanticTokens_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonInsertReplaceEdit._closed_0`
+    unsafe fn closed_52() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonInsertReplaceEdit_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonCompletionItem._closed_0`
+    unsafe fn closed_53() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonCompletionItem_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonInlayHint._closed_0`
+    unsafe fn closed_54() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonInlayHint_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonInlayHintLabelPart._closed_0`
+    unsafe fn closed_56() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonInlayHintLabelPart_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonInlayHintLabel._closed_0`
+    unsafe fn closed_55() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_56();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonInlayHintLabel___lam__0 as *mut core::ffi::c_void,
+                    2,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonHover._closed_0`
+    unsafe fn closed_57() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonHover_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonSemanticTokensParams._closed_0`
+    unsafe fn closed_58() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonSemanticTokensParams_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonResolvableCompletionList._closed_0`
+    unsafe fn closed_59() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonResolvableCompletionList_fromJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonParameterInformationLabel._closed_0`
+    unsafe fn closed_60() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonParameterInformationLabel___lam__0
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instBEqCompletionIdentifier._closed_0`
+    unsafe fn closed_61() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instBEqCompletionIdentifier_beq___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenType._closed_0`
+    unsafe fn closed_62() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonSemanticTokenType_toJson___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonWorkspaceSymbolParams._closed_0`
+    unsafe fn closed_63() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonWorkspaceSymbolParams_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonPrepareRenameParams._closed_0`
+    unsafe fn closed_64() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonPrepareRenameParams_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instBEqSemanticTokenType._closed_0`
+    unsafe fn closed_65() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instBEqSemanticTokenType_beq___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instBEqResolvableCompletionItemData._closed_0`
+    unsafe fn closed_66() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instBEqResolvableCompletionItemData_beq___boxed
+                        as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonHoverParams._closed_0`
+    unsafe fn closed_67() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonHoverParams_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonParameterInformationLabel._closed_0`
+    unsafe fn closed_68() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonParameterInformationLabel___lam__0
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonRenameOptions._closed_0`
+    unsafe fn closed_69() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonRenameOptions_toJson___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonInlayHintParams._closed_0`
+    unsafe fn closed_70() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonInlayHintParams_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonDeclarationParams._closed_0`
+    unsafe fn closed_71() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonDeclarationParams_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instHashableCompletionIdentifier._closed_0`
+    unsafe fn closed_72() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instHashableCompletionIdentifier_hash___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedCallHierarchyIncomingCall.default._closed_0`
+    unsafe fn closed_74() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedCallHierarchyOutgoingCall.default._closed_0`
+    unsafe fn closed_73() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_74();
+            let x_2: *mut lean_object = l_Lean_Lsp_instInhabitedCallHierarchyItem_default;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonCallHierarchyOutgoingCallsParams._closed_0`
+    unsafe fn closed_75() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonCallHierarchyOutgoingCallsParams_toJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonSignatureHelpOptions._closed_0`
+    unsafe fn closed_76() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonSignatureHelpOptions_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instHashableInsertReplaceEdit._closed_0`
+    unsafe fn closed_77() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instHashableInsertReplaceEdit_hash___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonDocumentColorOptions._closed_0`
+    unsafe fn closed_78() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonDocumentColorOptions_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonColorInformation._closed_0`
+    unsafe fn closed_79() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonColorInformation_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonCallHierarchyIncomingCall._closed_0`
+    unsafe fn closed_80() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonCallHierarchyIncomingCall_fromJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSignatureHelp._closed_0`
+    unsafe fn closed_81() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonSignatureHelp_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonSemanticTokenModifier._closed_0`
+    unsafe fn closed_82() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonSemanticTokenModifier_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonInlayHintKind._closed_0`
+    unsafe fn closed_83() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonInlayHintKind___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonResolvableCompletionItemData._closed_0`
+    unsafe fn closed_84() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonResolvableCompletionItemData___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    2,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonResolvableCompletionItem._closed_0`
+    unsafe fn closed_85() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonResolvableCompletionItem_fromJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonReferenceParams._closed_0`
+    unsafe fn closed_86() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonReferenceParams_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonCompletionIdentifier._closed_0`
+    unsafe fn closed_87() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonCompletionIdentifier___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokensParams._closed_0`
+    unsafe fn closed_88() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonSemanticTokensParams_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonCallHierarchyIncomingCall._closed_0`
+    unsafe fn closed_89() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonCallHierarchyIncomingCall_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instHashableResolvableCompletionItem._closed_0`
+    unsafe fn closed_90() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instHashableResolvableCompletionItem_hash___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonInlayHintOptions._closed_0`
+    unsafe fn closed_91() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonInlayHintOptions_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonCompletionItemTag._closed_0`
+    unsafe fn closed_92() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonCompletionItemTag___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedCompletionItem.default._closed_0`
+    unsafe fn closed_94() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("".as_ptr() as *const core::ffi::c_char, 0);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedCompletionItem.default._closed_1`
+    unsafe fn closed_93() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_94();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 8, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                lean_ctor_set(o, 2, x_1);
+                lean_ctor_set(o, 3, x_1);
+                lean_ctor_set(o, 4, x_1);
+                lean_ctor_set(o, 5, x_1);
+                lean_ctor_set(o, 6, x_1);
+                lean_ctor_set(o, 7, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokensOptions._closed_0`
+    unsafe fn closed_95() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonSemanticTokensOptions_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonCallHierarchyItem._closed_0`
+    unsafe fn closed_96() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonCallHierarchyItem_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonFoldingRangeKind._closed_0`
+    unsafe fn closed_97() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonFoldingRangeKind___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonPrepareRenameParams._closed_0`
+    unsafe fn closed_98() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonPrepareRenameParams_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonCallHierarchyPrepareParams._closed_0`
+    unsafe fn closed_99() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonCallHierarchyPrepareParams_toJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonCompletionList._closed_0`
+    unsafe fn closed_100() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonCompletionList_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instHashableSemanticTokenType._closed_0`
+    unsafe fn closed_101() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instHashableSemanticTokenType_hash___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedCallHierarchyItem.default._closed_0`
+    unsafe fn closed_102() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Lsp_instInhabitedRange_default;
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = closed_94();
+            lean_inc_n(x_1, 2);
+            lean_inc_n(x_4, 2);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 7, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_4);
+                lean_ctor_set(o, 4, x_1);
+                lean_ctor_set(o, 5, x_1);
+                lean_ctor_set(o, 6, x_2);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 7 * 8 + 0, x_3);
+            x_5
+        }
+    }
+
+    /// `Lean.Lsp.instBEqCallHierarchyItem._closed_0`
+    unsafe fn closed_103() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instBEqCallHierarchyItem_beq___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonCallHierarchyOutgoingCall._closed_0`
+    unsafe fn closed_104() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonCallHierarchyOutgoingCall_fromJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonInlayHintClientCapabilities._closed_0`
+    unsafe fn closed_105() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonInlayHintClientCapabilities_fromJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonSemanticTokensLegend._closed_0`
+    unsafe fn closed_106() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonSemanticTokensLegend_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instBEqCompletionItem._closed_0`
+    unsafe fn closed_107() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instBEqCompletionItem_beq___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonInlayHintOptions._closed_0`
+    unsafe fn closed_108() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonInlayHintOptions_toJson___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonResolvableCompletionItem._closed_0`
+    unsafe fn closed_109() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonResolvableCompletionItem_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonFoldingRange._closed_0`
+    unsafe fn closed_110() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonFoldingRange_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonInlayHint._closed_0`
+    unsafe fn closed_111() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonInlayHint_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instBEqResolvableCompletionItem._closed_0`
+    unsafe fn closed_112() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instBEqResolvableCompletionItem_beq___boxed
+                        as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonInsertReplaceEdit._closed_0`
+    unsafe fn closed_113() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonInsertReplaceEdit_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonCompletionItemKind._closed_0`
+    unsafe fn closed_114() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonCompletionItemKind___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instHashableCompletionItemKind._closed_0`
+    unsafe fn closed_115() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instHashableCompletionItemKind_hash___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instBEqSymbolTag._closed_0`
+    unsafe fn closed_116() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instBEqSymbolTag_beq___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instReprCompletionItemKind._closed_0`
+    unsafe fn closed_117() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instReprCompletionItemKind_repr___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonInlayHintLabelPart._closed_0`
+    unsafe fn closed_119() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonInlayHintLabelPart_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonInlayHintLabel._closed_0`
+    unsafe fn closed_118() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_119();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonInlayHintLabel___lam__0 as *mut core::ffi::c_void,
+                    2,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonCompletionList._closed_0`
+    unsafe fn closed_120() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonCompletionList_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonParameterInformation._closed_0`
+    unsafe fn closed_121() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonParameterInformation_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonCallHierarchyIncomingCallsParams._closed_0`
+    unsafe fn closed_122() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonCallHierarchyIncomingCallsParams_toJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instReprCompletionItemTag._closed_0`
+    unsafe fn closed_123() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instReprCompletionItemTag_repr___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonTypeDefinitionParams._closed_0`
+    unsafe fn closed_124() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonTypeDefinitionParams_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonRenameParams._closed_0`
+    unsafe fn closed_125() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonRenameParams_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonCompletionOptions._closed_0`
+    unsafe fn closed_126() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonCompletionOptions_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonCompletionParams._closed_0`
+    unsafe fn closed_127() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonCompletionParams_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonCallHierarchyItem._closed_0`
+    unsafe fn closed_128() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonCallHierarchyItem_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonDocumentColorParams._closed_0`
+    unsafe fn closed_129() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonDocumentColorParams_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonDefinitionParams._closed_0`
+    unsafe fn closed_130() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonDefinitionParams_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonDocumentColorParams._closed_0`
+    unsafe fn closed_131() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonDocumentColorParams_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonDocumentSymbolParams._closed_0`
+    unsafe fn closed_132() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonDocumentSymbolParams_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonReferenceParams._closed_0`
+    unsafe fn closed_133() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonReferenceParams_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenModifier.toJson._closed_17`
+    unsafe fn closed_135() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "defaultLibrary".as_ptr() as *const core::ffi::c_char,
+                14,
+            );
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonCompletionItem.fromJson._closed_15`
+    unsafe fn closed_136() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("documentation".as_ptr() as *const core::ffi::c_char, 13);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenModifier.toJson._closed_14`
+    unsafe fn closed_137() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("modification".as_ptr() as *const core::ffi::c_char, 12);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenModifier.toJson._closed_12`
+    unsafe fn closed_138() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("async".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenModifier.toJson._closed_10`
+    unsafe fn closed_139() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("abstract".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenModifier.toJson._closed_8`
+    unsafe fn closed_140() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("deprecated".as_ptr() as *const core::ffi::c_char, 10);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenModifier.toJson._closed_6`
+    unsafe fn closed_141() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("static".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenModifier.toJson._closed_4`
+    unsafe fn closed_142() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("readonly".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenModifier.toJson._closed_2`
+    unsafe fn closed_143() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("definition".as_ptr() as *const core::ffi::c_char, 10);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenModifier.toJson._closed_0`
+    unsafe fn closed_144() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("declaration".as_ptr() as *const core::ffi::c_char, 11);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.SemanticTokenModifier.names._closed_0`
+    unsafe fn closed_134() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_135();
+            let x_2: *mut lean_object = closed_136();
+            let x_3: *mut lean_object = closed_137();
+            let x_4: *mut lean_object = closed_138();
+            let x_5: *mut lean_object = closed_139();
+            let x_6: *mut lean_object = closed_140();
+            let x_7: *mut lean_object = closed_141();
+            let x_8: *mut lean_object = closed_142();
+            let x_9: *mut lean_object = closed_143();
+            let x_10: *mut lean_object = closed_144();
+            let x_11: *mut lean_object = lean_box(10);
+            let x_12: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_11);
+            lean_inc_n(x_10, 1);
+            let x_13: *mut lean_object = l_Array_push(lean_box(0), x_12, x_10);
+            lean_inc_n(x_9, 1);
+            let x_14: *mut lean_object = l_Array_push(lean_box(0), x_13, x_9);
+            lean_inc_n(x_8, 1);
+            let x_15: *mut lean_object = l_Array_push(lean_box(0), x_14, x_8);
+            lean_inc_n(x_7, 1);
+            let x_16: *mut lean_object = l_Array_push(lean_box(0), x_15, x_7);
+            lean_inc_n(x_6, 1);
+            let x_17: *mut lean_object = l_Array_push(lean_box(0), x_16, x_6);
+            lean_inc_n(x_5, 1);
+            let x_18: *mut lean_object = l_Array_push(lean_box(0), x_17, x_5);
+            lean_inc_n(x_4, 1);
+            let x_19: *mut lean_object = l_Array_push(lean_box(0), x_18, x_4);
+            lean_inc_n(x_3, 1);
+            let x_20: *mut lean_object = l_Array_push(lean_box(0), x_19, x_3);
+            lean_inc_n(x_2, 1);
+            let x_21: *mut lean_object = l_Array_push(lean_box(0), x_20, x_2);
+            lean_inc_n(x_1, 1);
+            let x_22: *mut lean_object = l_Array_push(lean_box(0), x_21, x_1);
+            x_22
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonSymbolTag._closed_0`
+    unsafe fn closed_145() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonSymbolTag___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSymbolInformation._closed_0`
+    unsafe fn closed_146() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonSymbolInformation_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonCompletionItemKind._closed_0`
+    unsafe fn closed_147() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonCompletionItemKind___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instHashableResolvableCompletionItemData._closed_0`
+    unsafe fn closed_148() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instHashableResolvableCompletionItemData_hash___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonWorkspaceSymbolParams._closed_0`
+    unsafe fn closed_149() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonWorkspaceSymbolParams_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonSignatureInformation._closed_0`
+    unsafe fn closed_150() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonSignatureInformation_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instHashableSymbolKind._closed_0`
+    unsafe fn closed_151() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instHashableSymbolKind_hash___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedCallHierarchyIncomingCall.default._closed_1`
+    unsafe fn closed_152() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_74();
+            let x_2: *mut lean_object = l_Lean_Lsp_instInhabitedCallHierarchyItem_default;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonSignatureHelpParams._closed_0`
+    unsafe fn closed_153() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonSignatureHelpParams_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instHashableSymbolTag._closed_0`
+    unsafe fn closed_154() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instHashableSymbolTag_hash___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonDeclarationParams._closed_0`
+    unsafe fn closed_155() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonDeclarationParams_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonSemanticTokensOptions._closed_0`
+    unsafe fn closed_156() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonSemanticTokensOptions_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonInlayHintTooltip._closed_0`
+    unsafe fn closed_157() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonInlayHintTooltip___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonDocumentSymbol._closed_0`
+    unsafe fn closed_159() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonDocumentSymbol_go as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonDocumentSymbolResult._closed_0`
+    unsafe fn closed_158() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_159();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonDocumentSymbolResult___lam__0 as *mut core::ffi::c_void,
+                    2,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonCompletionOptions._closed_0`
+    unsafe fn closed_160() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonCompletionOptions_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonResolvableCompletionItemData._closed_0`
+    unsafe fn closed_161() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonResolvableCompletionItemData___lam__0
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonCompletionItem._closed_0`
+    unsafe fn closed_162() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonCompletionItem_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instBEqSymbolKind._closed_0`
+    unsafe fn closed_163() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instBEqSymbolKind_beq___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSymbolTag._closed_0`
+    unsafe fn closed_164() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonSymbolTag___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonSymbolInformation._closed_0`
+    unsafe fn closed_165() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonSymbolInformation_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSignatureHelpContext._closed_0`
+    unsafe fn closed_166() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonSignatureHelpContext_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instHashableCompletionItem._closed_0`
+    unsafe fn closed_167() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instHashableCompletionItem_hash___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonSignatureHelpContext._closed_0`
+    unsafe fn closed_168() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonSignatureHelpContext_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonRenameOptions._closed_0`
+    unsafe fn closed_169() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonRenameOptions_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonColor._closed_0`
+    unsafe fn closed_170() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonColor_toJson___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonDocumentHighlight._closed_0`
+    unsafe fn closed_171() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonDocumentHighlight_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonDocumentHighlightKind._closed_0`
+    unsafe fn closed_172() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonDocumentHighlightKind___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonDocumentSymbolParams._closed_0`
+    unsafe fn closed_173() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonDocumentSymbolParams_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonSymbolKind._closed_0`
+    unsafe fn closed_174() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonSymbolKind___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonSignatureHelp._closed_0`
+    unsafe fn closed_175() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonSignatureHelp_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonDefinitionParams._closed_0`
+    unsafe fn closed_176() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonDefinitionParams_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonCompletionItemTag._closed_0`
+    unsafe fn closed_177() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonCompletionItemTag___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonInlayHintParams._closed_0`
+    unsafe fn closed_178() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonInlayHintParams_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonDocumentHighlightParams._closed_0`
+    unsafe fn closed_179() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonDocumentHighlightParams_fromJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonDocumentHighlightParams._closed_0`
+    unsafe fn closed_180() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonDocumentHighlightParams_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instBEqInsertReplaceEdit._closed_0`
+    unsafe fn closed_181() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instBEqInsertReplaceEdit_beq___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedResolvableCompletionItem.default._closed_0`
+    unsafe fn closed_182() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_94();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 8, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                lean_ctor_set(o, 2, x_1);
+                lean_ctor_set(o, 3, x_1);
+                lean_ctor_set(o, 4, x_1);
+                lean_ctor_set(o, 5, x_1);
+                lean_ctor_set(o, 6, x_1);
+                lean_ctor_set(o, 7, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonSignatureHelpTriggerKind._closed_0`
+    unsafe fn closed_183() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonSignatureHelpTriggerKind___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instHashableCompletionItemTag._closed_0`
+    unsafe fn closed_184() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instHashableCompletionItemTag_hash___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonDocumentColorOptions._closed_0`
+    unsafe fn closed_185() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonDocumentColorOptions_toJson___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonCompletionIdentifier._closed_0`
+    unsafe fn closed_186() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonCompletionIdentifier___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonSemanticTokenType._closed_0`
+    unsafe fn closed_187() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonSemanticTokenType_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSignatureHelpTriggerKind._closed_0`
+    unsafe fn closed_188() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonSignatureHelpTriggerKind___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonRenameParams._closed_0`
+    unsafe fn closed_189() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonRenameParams_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonCallHierarchyIncomingCallsParams._closed_0`
+    unsafe fn closed_190() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonCallHierarchyIncomingCallsParams_fromJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonTypeDefinitionParams._closed_0`
+    unsafe fn closed_191() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonTypeDefinitionParams_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSymbolKind._closed_0`
+    unsafe fn closed_192() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonSymbolKind___lam__0___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokens`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonSemanticTokens() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedResolvableCompletionItem`
+    pub unsafe fn init_l_Lean_Lsp_instInhabitedResolvableCompletionItem() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Lsp_instInhabitedResolvableCompletionItem_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instHashableCallHierarchyItem`
+    pub unsafe fn init_l_Lean_Lsp_instHashableCallHierarchyItem() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonFoldingRangeParams`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonFoldingRangeParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonFoldingRangeParams`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonFoldingRangeParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonReferenceContext`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonReferenceContext() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonColor`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonColor() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonReferenceContext`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonReferenceContext() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonCallHierarchyOutgoingCall`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonCallHierarchyOutgoingCall() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonHover`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonHover() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonColorInformation`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonColorInformation() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenModifier`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonSemanticTokenModifier() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonInlayHintTooltip`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonInlayHintTooltip() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_11();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonParameterInformation`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonParameterInformation() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokensLegend`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonSemanticTokensLegend() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_13();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonSemanticTokensRangeParams`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonSemanticTokensRangeParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_14();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonCallHierarchyPrepareParams`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonCallHierarchyPrepareParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_15();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonHoverParams`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonHoverParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_16();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedSymbolTag.default`
+    pub unsafe fn init_l_Lean_Lsp_instInhabitedSymbolTag_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonCompletionParams`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonCompletionParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_17();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonCallHierarchyOutgoingCallsParams`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonCallHierarchyOutgoingCallsParams() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object = closed_18();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSignatureHelpParams`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonSignatureHelpParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_19();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedSymbolTag`
+    pub unsafe fn init_l_Lean_Lsp_instInhabitedSymbolTag() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSignatureHelpOptions`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonSignatureHelpOptions() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonInlayHintClientCapabilities`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonInlayHintClientCapabilities() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_21();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSignatureInformation`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonSignatureInformation() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_22();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.SemanticTokenType.names`
+    pub unsafe fn init_l_Lean_Lsp_SemanticTokenType_names() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_23();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonInlayHintKind`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonInlayHintKind() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_48();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonResolvableCompletionList`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonResolvableCompletionList() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_49();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokensRangeParams`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonSemanticTokensRangeParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_50();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonSemanticTokens`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonSemanticTokens() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_51();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonInsertReplaceEdit`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonInsertReplaceEdit() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_52();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonCompletionItem`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonCompletionItem() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_53();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonInlayHint`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonInlayHint() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_54();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonInlayHintLabel`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonInlayHintLabel() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_55();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonHover`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonHover() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_57();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonSemanticTokensParams`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonSemanticTokensParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_58();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonResolvableCompletionList`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonResolvableCompletionList() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_59();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonParameterInformationLabel`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonParameterInformationLabel() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_60();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instBEqCompletionIdentifier`
+    pub unsafe fn init_l_Lean_Lsp_instBEqCompletionIdentifier() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_61();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokenType`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonSemanticTokenType() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_62();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonWorkspaceSymbolParams`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonWorkspaceSymbolParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_63();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonPrepareRenameParams`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonPrepareRenameParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_64();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instBEqSemanticTokenType`
+    pub unsafe fn init_l_Lean_Lsp_instBEqSemanticTokenType() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_65();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instBEqResolvableCompletionItemData`
+    pub unsafe fn init_l_Lean_Lsp_instBEqResolvableCompletionItemData() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_66();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonHoverParams`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonHoverParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_67();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonParameterInformationLabel`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonParameterInformationLabel() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_68();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonRenameOptions`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonRenameOptions() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_69();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonInlayHintParams`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonInlayHintParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_70();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedCompletionItemTag`
+    pub unsafe fn init_l_Lean_Lsp_instInhabitedCompletionItemTag() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonDeclarationParams`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonDeclarationParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_71();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instHashableCompletionIdentifier`
+    pub unsafe fn init_l_Lean_Lsp_instHashableCompletionIdentifier() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_72();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedCallHierarchyOutgoingCall.default`
+    pub unsafe fn init_l_Lean_Lsp_instInhabitedCallHierarchyOutgoingCall_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_73();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonCallHierarchyOutgoingCallsParams`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonCallHierarchyOutgoingCallsParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_75();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonSignatureHelpOptions`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonSignatureHelpOptions() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_76();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instHashableInsertReplaceEdit`
+    pub unsafe fn init_l_Lean_Lsp_instHashableInsertReplaceEdit() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_77();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonDocumentColorOptions`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonDocumentColorOptions() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_78();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonColorInformation`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonColorInformation() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_79();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonCallHierarchyIncomingCall`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonCallHierarchyIncomingCall() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_80();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSignatureHelp`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonSignatureHelp() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_81();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonSemanticTokenModifier`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonSemanticTokenModifier() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_82();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonInlayHintKind`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonInlayHintKind() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_83();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedCompletionItemTag.default`
+    pub unsafe fn init_l_Lean_Lsp_instInhabitedCompletionItemTag_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonResolvableCompletionItemData`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonResolvableCompletionItemData() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_84();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonResolvableCompletionItem`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonResolvableCompletionItem() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_85();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonReferenceParams`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonReferenceParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_86();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonCompletionIdentifier`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonCompletionIdentifier() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_87();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokensParams`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonSemanticTokensParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_88();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonCallHierarchyIncomingCall`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonCallHierarchyIncomingCall() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_89();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instHashableResolvableCompletionItem`
+    pub unsafe fn init_l_Lean_Lsp_instHashableResolvableCompletionItem() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_90();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonInlayHintOptions`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonInlayHintOptions() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_91();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonCompletionItemTag`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonCompletionItemTag() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_92();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedCompletionItem.default`
+    pub unsafe fn init_l_Lean_Lsp_instInhabitedCompletionItem_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_93();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSemanticTokensOptions`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonSemanticTokensOptions() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_95();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonCallHierarchyItem`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonCallHierarchyItem() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_96();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonFoldingRangeKind`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonFoldingRangeKind() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_97();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonPrepareRenameParams`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonPrepareRenameParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_98();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonCallHierarchyPrepareParams`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonCallHierarchyPrepareParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_99();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonCompletionList`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonCompletionList() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_100();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instHashableSemanticTokenType`
+    pub unsafe fn init_l_Lean_Lsp_instHashableSemanticTokenType() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_101();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedCallHierarchyItem.default`
+    pub unsafe fn init_l_Lean_Lsp_instInhabitedCallHierarchyItem_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_102();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instBEqCallHierarchyItem`
+    pub unsafe fn init_l_Lean_Lsp_instBEqCallHierarchyItem() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_103();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonCallHierarchyOutgoingCall`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonCallHierarchyOutgoingCall() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_104();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedCompletionItem`
+    pub unsafe fn init_l_Lean_Lsp_instInhabitedCompletionItem() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Lsp_instInhabitedCompletionItem_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonInlayHintClientCapabilities`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonInlayHintClientCapabilities() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_105();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonSemanticTokensLegend`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonSemanticTokensLegend() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_106();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instBEqCompletionItem`
+    pub unsafe fn init_l_Lean_Lsp_instBEqCompletionItem() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_107();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonInlayHintOptions`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonInlayHintOptions() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_108();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedCallHierarchyItem`
+    pub unsafe fn init_l_Lean_Lsp_instInhabitedCallHierarchyItem() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Lsp_instInhabitedCallHierarchyItem_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonResolvableCompletionItem`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonResolvableCompletionItem() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_109();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonFoldingRange`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonFoldingRange() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_110();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonInlayHint`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonInlayHint() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_111();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instBEqResolvableCompletionItem`
+    pub unsafe fn init_l_Lean_Lsp_instBEqResolvableCompletionItem() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_112();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedCompletionItemKind.default`
+    pub unsafe fn init_l_Lean_Lsp_instInhabitedCompletionItemKind_default() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonInsertReplaceEdit`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonInsertReplaceEdit() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_113();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonCompletionItemKind`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonCompletionItemKind() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_114();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instHashableCompletionItemKind`
+    pub unsafe fn init_l_Lean_Lsp_instHashableCompletionItemKind() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_115();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instBEqSymbolTag`
+    pub unsafe fn init_l_Lean_Lsp_instBEqSymbolTag() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_116();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instReprCompletionItemKind`
+    pub unsafe fn init_l_Lean_Lsp_instReprCompletionItemKind() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_117();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonInlayHintLabel`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonInlayHintLabel() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_118();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonCompletionList`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonCompletionList() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_120();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonParameterInformation`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonParameterInformation() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_121();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonCallHierarchyIncomingCallsParams`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonCallHierarchyIncomingCallsParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_122();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instReprCompletionItemTag`
+    pub unsafe fn init_l_Lean_Lsp_instReprCompletionItemTag() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_123();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonTypeDefinitionParams`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonTypeDefinitionParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_124();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonRenameParams`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonRenameParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_125();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonCompletionOptions`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonCompletionOptions() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_126();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonCompletionParams`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonCompletionParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_127();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedSymbolKind`
+    pub unsafe fn init_l_Lean_Lsp_instInhabitedSymbolKind() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonCallHierarchyItem`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonCallHierarchyItem() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_128();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonDocumentColorParams`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonDocumentColorParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_129();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonDefinitionParams`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonDefinitionParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_130();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonDocumentColorParams`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonDocumentColorParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_131();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonDocumentSymbolParams`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonDocumentSymbolParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_132();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonReferenceParams`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonReferenceParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_133();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.SemanticTokenModifier.names`
+    pub unsafe fn init_l_Lean_Lsp_SemanticTokenModifier_names() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_134();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonSymbolTag`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonSymbolTag() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_145();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSymbolInformation`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonSymbolInformation() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_146();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonCompletionItemKind`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonCompletionItemKind() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_147();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instHashableResolvableCompletionItemData`
+    pub unsafe fn init_l_Lean_Lsp_instHashableResolvableCompletionItemData() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_148();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonWorkspaceSymbolParams`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonWorkspaceSymbolParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_149();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonSignatureInformation`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonSignatureInformation() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_150();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonInlayHintLabelPart`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonInlayHintLabelPart() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_119();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instHashableSymbolKind`
+    pub unsafe fn init_l_Lean_Lsp_instHashableSymbolKind() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_151();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedCallHierarchyIncomingCall.default`
+    pub unsafe fn init_l_Lean_Lsp_instInhabitedCallHierarchyIncomingCall_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_152();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonSignatureHelpParams`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonSignatureHelpParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_153();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instHashableSymbolTag`
+    pub unsafe fn init_l_Lean_Lsp_instHashableSymbolTag() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_154();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonDeclarationParams`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonDeclarationParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_155();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonSemanticTokensOptions`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonSemanticTokensOptions() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_156();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonInlayHintTooltip`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonInlayHintTooltip() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_157();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonInlayHintLabelPart`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonInlayHintLabelPart() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_56();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonDocumentSymbolResult`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonDocumentSymbolResult() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_158();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonCompletionOptions`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonCompletionOptions() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_160();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonDocumentSymbol`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonDocumentSymbol() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_159();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedCompletionItemKind`
+    pub unsafe fn init_l_Lean_Lsp_instInhabitedCompletionItemKind() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonResolvableCompletionItemData`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonResolvableCompletionItemData() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_161();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonCompletionItem`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonCompletionItem() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_162();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instBEqSymbolKind`
+    pub unsafe fn init_l_Lean_Lsp_instBEqSymbolKind() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_163();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSymbolTag`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonSymbolTag() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_164();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonSymbolInformation`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonSymbolInformation() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_165();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSignatureHelpContext`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonSignatureHelpContext() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_166();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instHashableCompletionItem`
+    pub unsafe fn init_l_Lean_Lsp_instHashableCompletionItem() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_167();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonSignatureHelpContext`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonSignatureHelpContext() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_168();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonRenameOptions`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonRenameOptions() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_169();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonColor`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonColor() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_170();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedCallHierarchyOutgoingCall`
+    pub unsafe fn init_l_Lean_Lsp_instInhabitedCallHierarchyOutgoingCall() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Lsp_instInhabitedCallHierarchyOutgoingCall_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonDocumentHighlight`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonDocumentHighlight() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_171();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonDocumentHighlightKind`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonDocumentHighlightKind() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_172();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedCallHierarchyIncomingCall`
+    pub unsafe fn init_l_Lean_Lsp_instInhabitedCallHierarchyIncomingCall() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Lsp_instInhabitedCallHierarchyIncomingCall_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonDocumentSymbolParams`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonDocumentSymbolParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_173();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonSymbolKind`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonSymbolKind() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_174();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonSignatureHelp`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonSignatureHelp() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_175();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonDefinitionParams`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonDefinitionParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_176();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonCompletionItemTag`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonCompletionItemTag() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_177();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonInlayHintParams`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonInlayHintParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_178();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonDocumentHighlightParams`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonDocumentHighlightParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_179();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonDocumentHighlightParams`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonDocumentHighlightParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_180();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instBEqInsertReplaceEdit`
+    pub unsafe fn init_l_Lean_Lsp_instBEqInsertReplaceEdit() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_181();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedResolvableCompletionItem.default`
+    pub unsafe fn init_l_Lean_Lsp_instInhabitedResolvableCompletionItem_default() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object = closed_182();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonSignatureHelpTriggerKind`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonSignatureHelpTriggerKind() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_183();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instHashableCompletionItemTag`
+    pub unsafe fn init_l_Lean_Lsp_instHashableCompletionItemTag() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_184();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonDocumentColorOptions`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonDocumentColorOptions() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_185();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonCompletionIdentifier`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonCompletionIdentifier() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_186();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonSemanticTokenType`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonSemanticTokenType() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_187();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSignatureHelpTriggerKind`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonSignatureHelpTriggerKind() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_188();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonRenameParams`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonRenameParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_189();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonCallHierarchyIncomingCallsParams`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonCallHierarchyIncomingCallsParams() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object = closed_190();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonTypeDefinitionParams`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonTypeDefinitionParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_191();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonSymbolKind`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonSymbolKind() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_192();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedSymbolKind.default`
+    pub unsafe fn init_l_Lean_Lsp_instInhabitedSymbolKind_default() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+}

@@ -94,3 +94,561 @@ impl State {
         State(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 3, 0) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_EStateM_bind(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_EStateM_instMonad___redArg___lam__0(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_EStateM_instMonad___redArg___lam__1(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_EStateM_instMonad___redArg___lam__2(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_EStateM_map(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_EStateM_pure(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_EStateM_seqRight(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Elab_Level_instAddMessageContextLevelElabM___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Elab_Level_instMonadNameGeneratorLevelElabM___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Elab_Level_instMonadNameGeneratorLevelElabM___lam__1___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Elab_Level_instMonadNameGeneratorLevelElabM___lam__2___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Elab_Level_instMonadOptionsLevelElabM___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Elab_Level_instMonadRefLevelElabM___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Elab_Level_instMonadRefLevelElabM___lam__1___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_ReaderT_bind___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+            a7: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_ReaderT_read___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+    }
+
+    /// `Lean.Elab.Level.instMonadOptionsLevelElabM._closed_0`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Elab_Level_instMonadOptionsLevelElabM___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    3,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Level.instMonadOptionsLevelElabM._closed_9`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_EStateM_bind as *mut core::ffi::c_void, 7, 2);
+                lean_closure_set(c, 0, lean_box(0));
+                lean_closure_set(c, 1, lean_box(0));
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Level.instMonadOptionsLevelElabM._closed_7`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_EStateM_seqRight as *mut core::ffi::c_void, 7, 2);
+                lean_closure_set(c, 0, lean_box(0));
+                lean_closure_set(c, 1, lean_box(0));
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Level.instMonadOptionsLevelElabM._closed_3`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_EStateM_instMonad___redArg___lam__2 as *mut core::ffi::c_void,
+                    5,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Level.instMonadOptionsLevelElabM._closed_2`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_EStateM_instMonad___redArg___lam__1 as *mut core::ffi::c_void,
+                    5,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Level.instMonadOptionsLevelElabM._closed_6`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_EStateM_pure as *mut core::ffi::c_void, 5, 2);
+                lean_closure_set(c, 0, lean_box(0));
+                lean_closure_set(c, 1, lean_box(0));
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Level.instMonadOptionsLevelElabM._closed_1`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_EStateM_instMonad___redArg___lam__0 as *mut core::ffi::c_void,
+                    5,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Level.instMonadOptionsLevelElabM._closed_4`
+    unsafe fn closed_13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_EStateM_map as *mut core::ffi::c_void, 7, 2);
+                lean_closure_set(c, 0, lean_box(0));
+                lean_closure_set(c, 1, lean_box(0));
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Level.instMonadOptionsLevelElabM._closed_5`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            let x_2: *mut lean_object = closed_13();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Elab.Level.instMonadOptionsLevelElabM._closed_8`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            let x_2: *mut lean_object = closed_8();
+            let x_3: *mut lean_object = closed_9();
+            let x_4: *mut lean_object = closed_10();
+            let x_5: *mut lean_object = closed_11();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_5, 1);
+            let x_6: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 5, 0);
+                lean_ctor_set(o, 0, x_5);
+                lean_ctor_set(o, 1, x_4);
+                lean_ctor_set(o, 2, x_3);
+                lean_ctor_set(o, 3, x_2);
+                lean_ctor_set(o, 4, x_1);
+                o
+            };
+            x_6
+        }
+    }
+
+    /// `Lean.Elab.Level.instMonadOptionsLevelElabM._closed_10`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            let x_2: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Elab.Level.instMonadOptionsLevelElabM._closed_11`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(l_ReaderT_read___boxed as *mut core::ffi::c_void, 4, 3);
+                lean_closure_set(c, 0, lean_box(0));
+                lean_closure_set(c, 1, lean_box(0));
+                lean_closure_set(c, 2, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Elab.Level.instMonadOptionsLevelElabM._closed_12`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            let x_2: *mut lean_object = closed_3();
+            let x_3: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let c = lean_alloc_closure(l_ReaderT_bind___boxed as *mut core::ffi::c_void, 8, 7);
+                lean_closure_set(c, 0, lean_box(0));
+                lean_closure_set(c, 1, lean_box(0));
+                lean_closure_set(c, 2, x_3);
+                lean_closure_set(c, 3, lean_box(0));
+                lean_closure_set(c, 4, lean_box(0));
+                lean_closure_set(c, 5, x_2);
+                lean_closure_set(c, 6, x_1);
+                c
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Elab.Level.instMonadOptionsLevelElabM._closed_13`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 2);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_1);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Elab.Level.instAddMessageContextLevelElabM._closed_0`
+    unsafe fn closed_14() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Elab_Level_instAddMessageContextLevelElabM___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    3,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Level.instMonadRefLevelElabM._closed_1`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Elab_Level_instMonadRefLevelElabM___lam__1___boxed
+                        as *mut core::ffi::c_void,
+                    5,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Level.instMonadRefLevelElabM._closed_0`
+    unsafe fn closed_18() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Elab_Level_instMonadRefLevelElabM___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    3,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Level.instMonadRefLevelElabM._closed_2`
+    unsafe fn closed_17() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_18();
+            let x_2: *mut lean_object = closed_3();
+            let x_3: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let c = lean_alloc_closure(l_ReaderT_bind___boxed as *mut core::ffi::c_void, 8, 7);
+                lean_closure_set(c, 0, lean_box(0));
+                lean_closure_set(c, 1, lean_box(0));
+                lean_closure_set(c, 2, x_3);
+                lean_closure_set(c, 3, lean_box(0));
+                lean_closure_set(c, 4, lean_box(0));
+                lean_closure_set(c, 5, x_2);
+                lean_closure_set(c, 6, x_1);
+                c
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Elab.Level.instMonadRefLevelElabM._closed_3`
+    unsafe fn closed_15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_16();
+            let x_2: *mut lean_object = closed_17();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Elab.Level.instMonadNameGeneratorLevelElabM._closed_2`
+    unsafe fn closed_20() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Elab_Level_instMonadNameGeneratorLevelElabM___lam__2___boxed
+                        as *mut core::ffi::c_void,
+                    3,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Level.instMonadNameGeneratorLevelElabM._closed_1`
+    unsafe fn closed_22() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Elab_Level_instMonadNameGeneratorLevelElabM___lam__1___boxed
+                        as *mut core::ffi::c_void,
+                    3,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Level.instMonadNameGeneratorLevelElabM._closed_0`
+    unsafe fn closed_23() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Elab_Level_instMonadNameGeneratorLevelElabM___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Level.instMonadNameGeneratorLevelElabM._closed_3`
+    unsafe fn closed_21() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_22();
+            let x_2: *mut lean_object = closed_23();
+            let x_3: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let c = lean_alloc_closure(l_ReaderT_bind___boxed as *mut core::ffi::c_void, 8, 7);
+                lean_closure_set(c, 0, lean_box(0));
+                lean_closure_set(c, 1, lean_box(0));
+                lean_closure_set(c, 2, x_3);
+                lean_closure_set(c, 3, lean_box(0));
+                lean_closure_set(c, 4, lean_box(0));
+                lean_closure_set(c, 5, x_2);
+                lean_closure_set(c, 6, x_1);
+                c
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Elab.Level.instMonadNameGeneratorLevelElabM._closed_4`
+    unsafe fn closed_19() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_21();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Elab.Level.instMonadOptionsLevelElabM`
+    pub unsafe fn init_l_Lean_Elab_Level_instMonadOptionsLevelElabM() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Level.instAddMessageContextLevelElabM`
+    pub unsafe fn init_l_Lean_Elab_Level_instAddMessageContextLevelElabM() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_14();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Level.instMonadRefLevelElabM`
+    pub unsafe fn init_l_Lean_Elab_Level_instMonadRefLevelElabM() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_15();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Level.instMonadNameGeneratorLevelElabM`
+    pub unsafe fn init_l_Lean_Elab_Level_instMonadNameGeneratorLevelElabM() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_19();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

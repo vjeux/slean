@@ -233,3 +233,262 @@ impl State {
         State(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 3, 1) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Array_emptyWithCapacity(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Int_ofNat(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Expr_const___override(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Meta_Grind_Arith_Cutsat_Search_instBEqKind_beq___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedCaseKind_default: *mut lean_object;
+        static l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedCase_default: *mut lean_object;
+        static l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedState_default: *mut lean_object;
+        fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCaseKind.default._closed_8`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCaseKind.default._closed_2`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "_inhabitedExprDummy".as_ptr() as *const core::ffi::c_char,
+                19,
+            );
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCaseKind.default._closed_3`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCaseKind.default._closed_4`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_6();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCaseKind.default._closed_5`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCaseKind.default._closed_0`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Int_ofNat(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCaseKind.default._closed_1`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCaseKind.default._closed_6`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            let x_2: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCaseKind.default._closed_7`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_3();
+            let x_3: u8 = 0u8;
+            lean_inc_n(x_2, 2);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_4, 3 * 8 + 0, x_3);
+            x_4
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCaseKind.default._closed_9`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(1);
+            let x_2: *mut lean_object = closed_1();
+            let x_3: *mut lean_object = closed_2();
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCase.default._closed_0`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedState_default;
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object =
+                l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedCaseKind_default;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.Search.instBEqKind._closed_0`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Grind_Arith_Cutsat_Search_instBEqKind_beq___boxed
+                        as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCaseKind`
+    pub unsafe fn init_l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedCaseKind() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedCaseKind_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCase`
+    pub unsafe fn init_l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedCase() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedCase_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.Search.instInhabitedKind`
+    pub unsafe fn init_l_Lean_Meta_Grind_Arith_Cutsat_Search_instInhabitedKind() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.Search.instInhabitedKind.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_Arith_Cutsat_Search_instInhabitedKind_default() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCaseKind.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedCaseKind_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCase.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedCase_default() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.Search.instBEqKind`
+    pub unsafe fn init_l_Lean_Meta_Grind_Arith_Cutsat_Search_instBEqKind() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_11();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

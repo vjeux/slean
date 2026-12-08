@@ -67,9 +67,9 @@ impl PatternMatchState {
     }
 }
 
-/// The module's built-in registrations, in initialization order (lean-abi-gen's builtins).
-pub mod registrations {
-    #![allow(unused_unsafe, clippy::all)]
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
     use slean_rt::lean::*;
 
     unsafe extern "C" {
@@ -324,7 +324,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.Conv.Pattern.0.Lean.Elab.Tactic.Conv.evalPattern._regBuiltin.Lean.Elab.Tactic.Conv.evalPattern_1`
-    pub unsafe fn reg_0() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Tactic_Conv_Pattern_0__Lean_Elab_Tactic_Conv_evalPattern___regBuiltin_Lean_Elab_Tactic_Conv_evalPattern__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Tactic_tacticElabAttribute;
             let x_3: *mut lean_object = closed_0();
@@ -346,7 +347,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.Conv.Pattern.0.Lean.Elab.Tactic.Conv.evalPattern._regBuiltin.Lean.Elab.Tactic.Conv.evalPattern.declRange_3`
-    pub unsafe fn reg_1() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Tactic_Conv_Pattern_0__Lean_Elab_Tactic_Conv_evalPattern___regBuiltin_Lean_Elab_Tactic_Conv_evalPattern_declRange__3()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_6();
             let x_3: *mut lean_object = closed_9();

@@ -29,3 +29,98 @@ impl AutoBoundImplicitContext {
         AutoBoundImplicitContext(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 1, 1) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Array_mkEmpty(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
+        static l_Lean_Elab_instInhabitedAutoBoundImplicitContext_default: *mut lean_object;
+    }
+
+    /// `Lean.Elab.instInhabitedAutoBoundImplicitContext.default._closed_0`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(32);
+            let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_2);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Elab.instInhabitedAutoBoundImplicitContext.default._closed_1`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: usize = 5usize;
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object = lean_box(32);
+            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_5: *mut lean_object = closed_2();
+            lean_inc_n(x_5, 1);
+            let x_6: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 4, 8);
+                lean_ctor_set(o, 0, x_5);
+                lean_ctor_set(o, 1, x_4);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_2);
+                o
+            };
+            lean_ctor_set_usize(x_6, 4, x_1);
+            x_6
+        }
+    }
+
+    /// `Lean.Elab.instInhabitedAutoBoundImplicitContext.default._closed_2`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            let x_2: u8 = 0u8;
+            lean_inc_n(x_1, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 1);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_3, 1 * 8 + 0, x_2);
+            x_3
+        }
+    }
+
+    /// `Lean.Elab.instInhabitedAutoBoundImplicitContext`
+    pub unsafe fn init_l_Lean_Elab_instInhabitedAutoBoundImplicitContext() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Elab_instInhabitedAutoBoundImplicitContext_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.instInhabitedAutoBoundImplicitContext.default`
+    pub unsafe fn init_l_Lean_Elab_instInhabitedAutoBoundImplicitContext_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.instEmptyCollectionAutoBoundImplicitContext`
+    pub unsafe fn init_l_Lean_Elab_instEmptyCollectionAutoBoundImplicitContext() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(32);
+            let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
+            lean_dec(x_2);
+            let x_3: *mut lean_object = closed_0();
+            lean_inc_n(x_3, 1);
+            x_3
+        }
+    }
+}

@@ -90,9 +90,9 @@ impl TraceResult {
     }
 }
 
-/// The module's built-in registrations, in initialization order (lean-abi-gen's builtins).
-pub mod registrations {
-    #![allow(unused_unsafe, clippy::all)]
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
     use slean_rt::lean::*;
 
     unsafe extern "C" {
@@ -425,8 +425,19 @@ pub mod registrations {
         }
     }
 
+    /// `Lean.Elab.Tactic.BVDecide.evalBvTraceTactic._lam_1._boxed_const_1`
+    pub unsafe fn init_l_Lean_Elab_Tactic_BVDecide_evalBvTraceTactic___lam__1___boxed__const__1()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: usize = 0usize;
+            let x_2: *mut lean_object = lean_box_usize(x_1);
+            x_2
+        }
+    }
+
     /// `_private.Lean.Elab.Tactic.BVDecide.0.Lean.Elab.Tactic.BVDecide.evalBvDecide._regBuiltin.Lean.Elab.Tactic.BVDecide.evalBvDecide_1`
-    pub unsafe fn reg_0() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Tactic_BVDecide_0__Lean_Elab_Tactic_BVDecide_evalBvDecide___regBuiltin_Lean_Elab_Tactic_BVDecide_evalBvDecide__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Tactic_tacticElabAttribute;
             let x_3: *mut lean_object = closed_0();
@@ -448,7 +459,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.BVDecide.0.Lean.Elab.Tactic.BVDecide.evalBvTraceTactic._regBuiltin.Lean.Elab.Tactic.BVDecide.evalBvTraceTactic_1`
-    pub unsafe fn reg_1() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Tactic_BVDecide_0__Lean_Elab_Tactic_BVDecide_evalBvTraceTactic___regBuiltin_Lean_Elab_Tactic_BVDecide_evalBvTraceTactic__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Tactic_tacticElabAttribute;
             let x_3: *mut lean_object = closed_9();
@@ -470,7 +482,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.BVDecide.0.Lean.Elab.Tactic.BVDecide.evalBvCheckTactic._regBuiltin.Lean.Elab.Tactic.BVDecide.evalBvCheckTactic_1`
-    pub unsafe fn reg_2() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Tactic_BVDecide_0__Lean_Elab_Tactic_BVDecide_evalBvCheckTactic___regBuiltin_Lean_Elab_Tactic_BVDecide_evalBvCheckTactic__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Tactic_tacticElabAttribute;
             let x_3: *mut lean_object = closed_13();
@@ -492,7 +505,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.BVDecide.0.Lean.Elab.Tactic.BVDecide.evalBVNormalize._regBuiltin.Lean.Elab.Tactic.BVDecide.evalBVNormalize_1`
-    pub unsafe fn reg_3() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Tactic_BVDecide_0__Lean_Elab_Tactic_BVDecide_evalBVNormalize___regBuiltin_Lean_Elab_Tactic_BVDecide_evalBVNormalize__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Tactic_tacticElabAttribute;
             let x_3: *mut lean_object = closed_17();

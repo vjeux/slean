@@ -416,3 +416,387 @@ impl StructureState {
         &self.0
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Array_emptyWithCapacity(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Array_mkEmpty(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg() -> *mut lean_object;
+        static l_Lean_instInhabitedStructureDescr_default: *mut lean_object;
+        static l_Lean_instInhabitedStructureFieldInfo_default: *mut lean_object;
+        static l_Lean_instInhabitedStructureInfo_default: *mut lean_object;
+        static l_Lean_instInhabitedStructureParentInfo_default: *mut lean_object;
+        static l_Lean_instInhabitedStructureResolutionOrderConflict_default: *mut lean_object;
+        static l_Lean_instInhabitedStructureResolutionOrderResult_default: *mut lean_object;
+        static l_Lean_instInhabitedStructureResolutionState_default: *mut lean_object;
+        static l_Lean_instInhabitedStructureState_default: *mut lean_object;
+        fn l_Lean_instReprStructureFieldInfo_repr___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+    }
+
+    /// `Lean.instInhabitedStructureResolutionOrderResult.default._closed_1`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.instInhabitedStructureResolutionOrderResult.default._closed_0`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.instInhabitedStructureResolutionOrderResult.default._closed_2`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.instInhabitedStructureFieldInfo.default._closed_0`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object = lean_box(0);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 4, 1);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_3);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_2);
+                o
+            };
+            lean_ctor_set_uint8(x_4, 4 * 8 + 0, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.instInhabitedStructureState.default._closed_0`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg();
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedStructureResolutionState.default._closed_0`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.instReprStructureFieldInfo._closed_0`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instReprStructureFieldInfo_repr___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedStructureState.default._closed_1`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.instInhabitedStructureResolutionOrderConflict.default._closed_0`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.instInhabitedStructureResolutionOrderConflict.default._closed_1`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: u8 = 0u8;
+            lean_inc_n(x_1, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 1);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_4, 2 * 8 + 0, x_3);
+            x_4
+        }
+    }
+
+    /// `Lean.instInhabitedStructureDescr.default._closed_0`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.instInhabitedStructureDescr.default._closed_1`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_11();
+            let x_2: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.instInhabitedStructureInfo.default._closed_0`
+    unsafe fn closed_13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.instInhabitedStructureInfo.default._closed_1`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_13();
+            let x_2: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 3);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 4, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                lean_ctor_set(o, 2, x_1);
+                lean_ctor_set(o, 3, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.instInhabitedStructureParentInfo.default._closed_0`
+    unsafe fn closed_14() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 1);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_2);
+                o
+            };
+            lean_ctor_set_uint8(x_3, 2 * 8 + 0, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.instInhabitedStructureInfo`
+    pub unsafe fn init_l_Lean_instInhabitedStructureInfo() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_instInhabitedStructureInfo_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedStructureResolutionOrderResult.default`
+    pub unsafe fn init_l_Lean_instInhabitedStructureResolutionOrderResult_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedStructureFieldInfo.default`
+    pub unsafe fn init_l_Lean_instInhabitedStructureFieldInfo_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedStructureResolutionState.default`
+    pub unsafe fn init_l_Lean_instInhabitedStructureResolutionState_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instReprStructureFieldInfo`
+    pub unsafe fn init_l_Lean_instReprStructureFieldInfo() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedStructureState.default`
+    pub unsafe fn init_l_Lean_instInhabitedStructureState_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedStructureResolutionOrderConflict.default`
+    pub unsafe fn init_l_Lean_instInhabitedStructureResolutionOrderConflict_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedStructureParentInfo`
+    pub unsafe fn init_l_Lean_instInhabitedStructureParentInfo() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_instInhabitedStructureParentInfo_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedStructureDescr.default`
+    pub unsafe fn init_l_Lean_instInhabitedStructureDescr_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedStructureDescr`
+    pub unsafe fn init_l_Lean_instInhabitedStructureDescr() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_instInhabitedStructureDescr_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedStructureResolutionOrderResult`
+    pub unsafe fn init_l_Lean_instInhabitedStructureResolutionOrderResult() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_instInhabitedStructureResolutionOrderResult_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedStructureInfo.default`
+    pub unsafe fn init_l_Lean_instInhabitedStructureInfo_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Structure.0.Lean.instInhabitedStructureState`
+    pub unsafe fn init_l___private_Lean_Structure_0__Lean_instInhabitedStructureState()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_instInhabitedStructureState_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedStructureFieldInfo`
+    pub unsafe fn init_l_Lean_instInhabitedStructureFieldInfo() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_instInhabitedStructureFieldInfo_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedStructureParentInfo.default`
+    pub unsafe fn init_l_Lean_instInhabitedStructureParentInfo_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_14();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedStructureResolutionState`
+    pub unsafe fn init_l_Lean_instInhabitedStructureResolutionState() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_instInhabitedStructureResolutionState_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedStructureResolutionOrderConflict`
+    pub unsafe fn init_l_Lean_instInhabitedStructureResolutionOrderConflict() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                l_Lean_instInhabitedStructureResolutionOrderConflict_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

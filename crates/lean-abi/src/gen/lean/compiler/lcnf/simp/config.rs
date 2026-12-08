@@ -51,3 +51,48 @@ impl Config {
         Config(unsafe { self.0.with_scalar::<u8>(3, v as u8, 0, 4) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        static l_Lean_Compiler_LCNF_Simp_instInhabitedConfig_default: *mut lean_object;
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.instInhabitedConfig.default._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 1u8;
+            let x_2: u8 = 0u8;
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 0, 4);
+                o
+            };
+            lean_ctor_set_uint8(x_3, 0 * 8 + 0, x_2);
+            lean_ctor_set_uint8(x_3, 0 * 8 + 1, x_2);
+            lean_ctor_set_uint8(x_3, 0 * 8 + 2, x_2);
+            lean_ctor_set_uint8(x_3, 0 * 8 + 3, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.instInhabitedConfig.default`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_instInhabitedConfig_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.instInhabitedConfig`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_instInhabitedConfig() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_Simp_instInhabitedConfig_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

@@ -150,3 +150,278 @@ impl ShowMessageRequestParams {
         ShowMessageRequestParams(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 1) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Lean_Lsp_instFromJsonMessageActionItem_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonMessageType___lam__0___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonShowMessageParams_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonShowMessageRequestParams_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonMessageActionItem_toJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonMessageType___lam__0___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonShowMessageParams_toJson___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonShowMessageRequestParams_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Option_fromJson_x3f___at___00Lean_Lsp_instFromJsonShowMessageResponse_spec__0(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Option_toJson___at___00Lean_Lsp_instToJsonShowMessageResponse_spec__0(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+    }
+
+    /// `Lean.Lsp.instToJsonShowMessageResponse._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Option_toJson___at___00Lean_Lsp_instToJsonShowMessageResponse_spec__0
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonShowMessageParams._closed_0`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonShowMessageParams_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonShowMessageRequestParams._closed_0`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonShowMessageRequestParams_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonShowMessageRequestParams._closed_0`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonShowMessageRequestParams_fromJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonMessageActionItem._closed_0`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonMessageActionItem_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonMessageType._closed_0`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonMessageType___lam__0___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonMessageActionItem._closed_0`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonMessageActionItem_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonShowMessageResponse._closed_0`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Option_fromJson_x3f___at___00Lean_Lsp_instFromJsonShowMessageResponse_spec__0 as *mut core::ffi::c_void, 1, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonMessageType._closed_0`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonMessageType___lam__0___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonShowMessageParams._closed_0`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonShowMessageParams_toJson___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonShowMessageResponse`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonShowMessageResponse() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonShowMessageParams`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonShowMessageParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonShowMessageRequestParams`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonShowMessageRequestParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonShowMessageRequestParams`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonShowMessageRequestParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonMessageActionItem`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonMessageActionItem() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonMessageType`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonMessageType() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonMessageActionItem`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonMessageActionItem() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonShowMessageResponse`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonShowMessageResponse() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonMessageType`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonMessageType() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonShowMessageParams`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonShowMessageParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

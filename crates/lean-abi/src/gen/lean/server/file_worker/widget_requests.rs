@@ -836,3 +836,810 @@ impl TaggedTextHighlightState {
         TaggedTextHighlightState(unsafe { self.0.with_scalar::<u8>(24, v as u8, 3, 1) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Lean_Server_instInhabitedWithRpcRef_default___redArg(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instFromJsonGetInteractiveDiagnosticsParams_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instFromJsonRpcEncodablePacket_fromJson_00___x40_Lean_Server_FileWorker_WidgetRequests_1691946469____hygCtx___hyg_14_(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instFromJsonRpcEncodablePacket_fromJson_00___x40_Lean_Server_FileWorker_WidgetRequests_3927793126____hygCtx___hyg_12_(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instFromJsonRpcEncodablePacket_fromJson_00___x40_Lean_Server_FileWorker_WidgetRequests_3934210649____hygCtx___hyg_12_(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instFromJsonRpcEncodablePacket_fromJson_00___x40_Lean_Server_FileWorker_WidgetRequests_433270988____hygCtx___hyg_12_(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instFromJsonRpcEncodablePacket_fromJson_00___x40_Lean_Server_FileWorker_WidgetRequests_433376973____hygCtx___hyg_39_(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_Widget_instInhabitedHighlightedMsgEmbed_default: *mut lean_object;
+        static l_Lean_Widget_instInhabitedInfoPopup_default: *mut lean_object;
+        static l_Lean_Widget_instInhabitedMsgToInteractive_default: *mut lean_object;
+        fn l_Lean_Widget_instInhabitedTaggedText_default___redArg() -> *mut lean_object;
+        fn l_Lean_Widget_instRpcEncodableGetGoToLocationParams_dec_00___x40_Lean_Server_FileWorker_WidgetRequests_1564534894____hygCtx___hyg_1____boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instRpcEncodableGetGoToLocationParams_enc_00___x40_Lean_Server_FileWorker_WidgetRequests_1564534894____hygCtx___hyg_1____boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instRpcEncodableHighlightMatchesParams_dec_00___x40_Lean_Server_FileWorker_WidgetRequests_4177755762____hygCtx___hyg_1____boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instRpcEncodableHighlightMatchesParams_enc_00___x40_Lean_Server_FileWorker_WidgetRequests_4177755762____hygCtx___hyg_1_(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instRpcEncodableHighlightedMsgEmbed_dec_00___x40_Lean_Server_FileWorker_WidgetRequests_2377472685____hygCtx___hyg_1____boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instRpcEncodableHighlightedMsgEmbed_enc_00___x40_Lean_Server_FileWorker_WidgetRequests_2377472685____hygCtx___hyg_1_(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instRpcEncodableHighlightedSubexprInfo___lam__0(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instRpcEncodableHighlightedSubexprInfo___lam__1___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instRpcEncodableInfoPopup_dec_00___x40_Lean_Server_FileWorker_WidgetRequests_2734021171____hygCtx___hyg_1____boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instRpcEncodableInfoPopup_enc_00___x40_Lean_Server_FileWorker_WidgetRequests_2734021171____hygCtx___hyg_1_(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instRpcEncodableMsgToInteractive_dec_00___x40_Lean_Server_FileWorker_WidgetRequests_1923616455____hygCtx___hyg_1____boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instRpcEncodableMsgToInteractive_enc_00___x40_Lean_Server_FileWorker_WidgetRequests_1923616455____hygCtx___hyg_1_(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instToJsonGetInteractiveDiagnosticsParams_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instToJsonRpcEncodablePacket_toJson_00___x40_Lean_Server_FileWorker_WidgetRequests_1691946469____hygCtx___hyg_33____boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instToJsonRpcEncodablePacket_toJson_00___x40_Lean_Server_FileWorker_WidgetRequests_3927793126____hygCtx___hyg_31_(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instToJsonRpcEncodablePacket_toJson_00___x40_Lean_Server_FileWorker_WidgetRequests_3934210649____hygCtx___hyg_31_(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instToJsonRpcEncodablePacket_toJson_00___x40_Lean_Server_FileWorker_WidgetRequests_433270988____hygCtx___hyg_31_(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Widget_instToJsonRpcEncodablePacket_toJson_00___x40_Lean_Server_FileWorker_WidgetRequests_433376973____hygCtx___hyg_67_(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_instInhabitedMessageData_default: *mut lean_object;
+    }
+
+    /// `Lean.Widget.instRpcEncodableGetGoToLocationParams._closed_1`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instRpcEncodableGetGoToLocationParams_dec_00___x40_Lean_Server_FileWorker_WidgetRequests_1564534894____hygCtx___hyg_1____boxed as *mut core::ffi::c_void, 2, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableGetGoToLocationParams._closed_0`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instRpcEncodableGetGoToLocationParams_enc_00___x40_Lean_Server_FileWorker_WidgetRequests_1564534894____hygCtx___hyg_1____boxed as *mut core::ffi::c_void, 2, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableGetGoToLocationParams._closed_2`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Widget.instFromJsonRpcEncodablePacket._closed_0._@.Lean.Server.FileWorker.WidgetRequests.433270988._hygCtx._hyg.12`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instFromJsonRpcEncodablePacket_fromJson_00___x40_Lean_Server_FileWorker_WidgetRequests_433270988____hygCtx___hyg_12_ as *mut core::ffi::c_void, 1, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instToJsonRpcEncodablePacket._closed_0._@.Lean.Server.FileWorker.WidgetRequests.3927793126._hygCtx._hyg.31`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instToJsonRpcEncodablePacket_toJson_00___x40_Lean_Server_FileWorker_WidgetRequests_3927793126____hygCtx___hyg_31_ as *mut core::ffi::c_void, 1, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instFromJsonRpcEncodablePacket._closed_0._@.Lean.Server.FileWorker.WidgetRequests.433376973._hygCtx._hyg.39`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instFromJsonRpcEncodablePacket_fromJson_00___x40_Lean_Server_FileWorker_WidgetRequests_433376973____hygCtx___hyg_39_ as *mut core::ffi::c_void, 1, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instToJsonRpcEncodablePacket._closed_0._@.Lean.Server.FileWorker.WidgetRequests.433270988._hygCtx._hyg.31`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instToJsonRpcEncodablePacket_toJson_00___x40_Lean_Server_FileWorker_WidgetRequests_433270988____hygCtx___hyg_31_ as *mut core::ffi::c_void, 1, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instFromJsonRpcEncodablePacket._closed_0._@.Lean.Server.FileWorker.WidgetRequests.3934210649._hygCtx._hyg.12`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instFromJsonRpcEncodablePacket_fromJson_00___x40_Lean_Server_FileWorker_WidgetRequests_3934210649____hygCtx___hyg_12_ as *mut core::ffi::c_void, 1, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableHighlightedMsgEmbed._closed_1`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instRpcEncodableHighlightedMsgEmbed_dec_00___x40_Lean_Server_FileWorker_WidgetRequests_2377472685____hygCtx___hyg_1____boxed as *mut core::ffi::c_void, 2, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableHighlightedMsgEmbed._closed_0`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instRpcEncodableHighlightedMsgEmbed_enc_00___x40_Lean_Server_FileWorker_WidgetRequests_2377472685____hygCtx___hyg_1_ as *mut core::ffi::c_void, 2, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableHighlightedMsgEmbed._closed_2`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            let x_2: *mut lean_object = closed_10();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Widget.instFromJsonRpcEncodablePacket._closed_0._@.Lean.Server.FileWorker.WidgetRequests.3927793126._hygCtx._hyg.12`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instFromJsonRpcEncodablePacket_fromJson_00___x40_Lean_Server_FileWorker_WidgetRequests_3927793126____hygCtx___hyg_12_ as *mut core::ffi::c_void, 1, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instFromJsonRpcEncodablePacket._closed_0._@.Lean.Server.FileWorker.WidgetRequests.1691946469._hygCtx._hyg.14`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instFromJsonRpcEncodablePacket_fromJson_00___x40_Lean_Server_FileWorker_WidgetRequests_1691946469____hygCtx___hyg_14_ as *mut core::ffi::c_void, 1, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instFromJsonGetInteractiveDiagnosticsParams._closed_0`
+    unsafe fn closed_13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Widget_instFromJsonGetInteractiveDiagnosticsParams_fromJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableMsgToInteractive._closed_1`
+    unsafe fn closed_15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instRpcEncodableMsgToInteractive_dec_00___x40_Lean_Server_FileWorker_WidgetRequests_1923616455____hygCtx___hyg_1____boxed as *mut core::ffi::c_void, 2, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableMsgToInteractive._closed_0`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instRpcEncodableMsgToInteractive_enc_00___x40_Lean_Server_FileWorker_WidgetRequests_1923616455____hygCtx___hyg_1_ as *mut core::ffi::c_void, 2, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableMsgToInteractive._closed_2`
+    unsafe fn closed_14() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_15();
+            let x_2: *mut lean_object = closed_16();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Widget.instInhabitedHighlightedMsgEmbed.default._closed_0`
+    unsafe fn closed_18() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Widget_instInhabitedTaggedText_default___redArg();
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instInhabitedHighlightedMsgEmbed.default._closed_1`
+    unsafe fn closed_17() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_18();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableHighlightedSubexprInfo._closed_1`
+    unsafe fn closed_20() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Widget_instRpcEncodableHighlightedSubexprInfo___lam__1___boxed
+                        as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableHighlightedSubexprInfo._closed_0`
+    unsafe fn closed_21() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Widget_instRpcEncodableHighlightedSubexprInfo___lam__0
+                        as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableHighlightedSubexprInfo._closed_2`
+    unsafe fn closed_19() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_21();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Widget.instToJsonRpcEncodablePacket._closed_0._@.Lean.Server.FileWorker.WidgetRequests.433376973._hygCtx._hyg.67`
+    unsafe fn closed_22() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instToJsonRpcEncodablePacket_toJson_00___x40_Lean_Server_FileWorker_WidgetRequests_433376973____hygCtx___hyg_67_ as *mut core::ffi::c_void, 1, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instToJsonRpcEncodablePacket._closed_0._@.Lean.Server.FileWorker.WidgetRequests.1691946469._hygCtx._hyg.33`
+    unsafe fn closed_23() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instToJsonRpcEncodablePacket_toJson_00___x40_Lean_Server_FileWorker_WidgetRequests_1691946469____hygCtx___hyg_33____boxed as *mut core::ffi::c_void, 1, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instInhabitedMsgToInteractive.default._closed_0`
+    unsafe fn closed_25() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_instInhabitedMessageData_default;
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Server_instInhabitedWithRpcRef_default___redArg(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Widget.instInhabitedMsgToInteractive.default._closed_1`
+    unsafe fn closed_24() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_25();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableInfoPopup._closed_1`
+    unsafe fn closed_27() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instRpcEncodableInfoPopup_dec_00___x40_Lean_Server_FileWorker_WidgetRequests_2734021171____hygCtx___hyg_1____boxed as *mut core::ffi::c_void, 2, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableInfoPopup._closed_0`
+    unsafe fn closed_28() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instRpcEncodableInfoPopup_enc_00___x40_Lean_Server_FileWorker_WidgetRequests_2734021171____hygCtx___hyg_1_ as *mut core::ffi::c_void, 2, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableInfoPopup._closed_2`
+    unsafe fn closed_26() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_27();
+            let x_2: *mut lean_object = closed_28();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Widget.instToJsonRpcEncodablePacket._closed_0._@.Lean.Server.FileWorker.WidgetRequests.3934210649._hygCtx._hyg.31`
+    unsafe fn closed_29() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instToJsonRpcEncodablePacket_toJson_00___x40_Lean_Server_FileWorker_WidgetRequests_3934210649____hygCtx___hyg_31_ as *mut core::ffi::c_void, 1, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableHighlightMatchesParams._closed_1`
+    unsafe fn closed_31() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instRpcEncodableHighlightMatchesParams_dec_00___x40_Lean_Server_FileWorker_WidgetRequests_4177755762____hygCtx___hyg_1____boxed as *mut core::ffi::c_void, 2, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableHighlightMatchesParams._closed_0`
+    unsafe fn closed_32() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Widget_instRpcEncodableHighlightMatchesParams_enc_00___x40_Lean_Server_FileWorker_WidgetRequests_4177755762____hygCtx___hyg_1_ as *mut core::ffi::c_void, 2, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableHighlightMatchesParams._closed_2`
+    unsafe fn closed_30() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_31();
+            let x_2: *mut lean_object = closed_32();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Widget.instInhabitedInfoPopup.default._closed_0`
+    unsafe fn closed_33() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 0);
+                lean_ctor_set(o, 0, x_1);
+                lean_ctor_set(o, 1, x_1);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Widget.instToJsonGetInteractiveDiagnosticsParams._closed_0`
+    unsafe fn closed_34() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Widget_instToJsonGetInteractiveDiagnosticsParams_toJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableGetGoToLocationParams`
+    pub unsafe fn init_l_Lean_Widget_instRpcEncodableGetGoToLocationParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instFromJsonRpcEncodablePacket._@.Lean.Server.FileWorker.WidgetRequests.433270988._hygCtx._hyg.12`
+    pub unsafe fn init_l_Lean_Widget_instFromJsonRpcEncodablePacket_00___x40_Lean_Server_FileWorker_WidgetRequests_433270988____hygCtx___hyg_12_()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instInhabitedGetInteractiveDiagnosticsParams`
+    pub unsafe fn init_l_Lean_Widget_instInhabitedGetInteractiveDiagnosticsParams()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instToJsonRpcEncodablePacket._@.Lean.Server.FileWorker.WidgetRequests.3927793126._hygCtx._hyg.31`
+    pub unsafe fn init_l_Lean_Widget_instToJsonRpcEncodablePacket_00___x40_Lean_Server_FileWorker_WidgetRequests_3927793126____hygCtx___hyg_31_()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instFromJsonRpcEncodablePacket._@.Lean.Server.FileWorker.WidgetRequests.433376973._hygCtx._hyg.39`
+    pub unsafe fn init_l_Lean_Widget_instFromJsonRpcEncodablePacket_00___x40_Lean_Server_FileWorker_WidgetRequests_433376973____hygCtx___hyg_39_()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instToJsonRpcEncodablePacket._@.Lean.Server.FileWorker.WidgetRequests.433270988._hygCtx._hyg.31`
+    pub unsafe fn init_l_Lean_Widget_instToJsonRpcEncodablePacket_00___x40_Lean_Server_FileWorker_WidgetRequests_433270988____hygCtx___hyg_31_()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instFromJsonRpcEncodablePacket._@.Lean.Server.FileWorker.WidgetRequests.3934210649._hygCtx._hyg.12`
+    pub unsafe fn init_l_Lean_Widget_instFromJsonRpcEncodablePacket_00___x40_Lean_Server_FileWorker_WidgetRequests_3934210649____hygCtx___hyg_12_()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instInhabitedHighlightedMsgEmbed`
+    pub unsafe fn init_l_Lean_Widget_instInhabitedHighlightedMsgEmbed() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Widget_instInhabitedHighlightedMsgEmbed_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableHighlightedMsgEmbed`
+    pub unsafe fn init_l_Lean_Widget_instRpcEncodableHighlightedMsgEmbed() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instFromJsonRpcEncodablePacket._@.Lean.Server.FileWorker.WidgetRequests.3927793126._hygCtx._hyg.12`
+    pub unsafe fn init_l_Lean_Widget_instFromJsonRpcEncodablePacket_00___x40_Lean_Server_FileWorker_WidgetRequests_3927793126____hygCtx___hyg_12_()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_11();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instFromJsonRpcEncodablePacket._@.Lean.Server.FileWorker.WidgetRequests.1691946469._hygCtx._hyg.14`
+    pub unsafe fn init_l_Lean_Widget_instFromJsonRpcEncodablePacket_00___x40_Lean_Server_FileWorker_WidgetRequests_1691946469____hygCtx___hyg_14_()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instFromJsonGetInteractiveDiagnosticsParams`
+    pub unsafe fn init_l_Lean_Widget_instFromJsonGetInteractiveDiagnosticsParams()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_13();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableMsgToInteractive`
+    pub unsafe fn init_l_Lean_Widget_instRpcEncodableMsgToInteractive() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_14();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instInhabitedMsgToInteractive`
+    pub unsafe fn init_l_Lean_Widget_instInhabitedMsgToInteractive() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Widget_instInhabitedMsgToInteractive_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.initFn._lam_1._boxed_const_1._@.Lean.Server.FileWorker.WidgetRequests.4152489880._hygCtx._hyg.2`
+    pub unsafe fn init_l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn___lam__1___boxed__const__1_00___x40_Lean_Server_FileWorker_WidgetRequests_4152489880____hygCtx___hyg_2_()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: usize = 0usize;
+            let x_2: *mut lean_object = lean_box_usize(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Widget.instInhabitedHighlightedMsgEmbed.default`
+    pub unsafe fn init_l_Lean_Widget_instInhabitedHighlightedMsgEmbed_default() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object = closed_17();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableHighlightedSubexprInfo`
+    pub unsafe fn init_l_Lean_Widget_instRpcEncodableHighlightedSubexprInfo() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_19();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instToJsonRpcEncodablePacket._@.Lean.Server.FileWorker.WidgetRequests.433376973._hygCtx._hyg.67`
+    pub unsafe fn init_l_Lean_Widget_instToJsonRpcEncodablePacket_00___x40_Lean_Server_FileWorker_WidgetRequests_433376973____hygCtx___hyg_67_()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_22();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instToJsonRpcEncodablePacket._@.Lean.Server.FileWorker.WidgetRequests.1691946469._hygCtx._hyg.33`
+    pub unsafe fn init_l_Lean_Widget_instToJsonRpcEncodablePacket_00___x40_Lean_Server_FileWorker_WidgetRequests_1691946469____hygCtx___hyg_33_()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_23();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instInhabitedMsgToInteractive.default`
+    pub unsafe fn init_l_Lean_Widget_instInhabitedMsgToInteractive_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_24();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instInhabitedGetInteractiveDiagnosticsParams.default`
+    pub unsafe fn init_l_Lean_Widget_instInhabitedGetInteractiveDiagnosticsParams_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableInfoPopup`
+    pub unsafe fn init_l_Lean_Widget_instRpcEncodableInfoPopup() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_26();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instToJsonRpcEncodablePacket._@.Lean.Server.FileWorker.WidgetRequests.3934210649._hygCtx._hyg.31`
+    pub unsafe fn init_l_Lean_Widget_instToJsonRpcEncodablePacket_00___x40_Lean_Server_FileWorker_WidgetRequests_3934210649____hygCtx___hyg_31_()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_29();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instRpcEncodableHighlightMatchesParams`
+    pub unsafe fn init_l_Lean_Widget_instRpcEncodableHighlightMatchesParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_30();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instInhabitedInfoPopup.default`
+    pub unsafe fn init_l_Lean_Widget_instInhabitedInfoPopup_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_33();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instToJsonGetInteractiveDiagnosticsParams`
+    pub unsafe fn init_l_Lean_Widget_instToJsonGetInteractiveDiagnosticsParams() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object = closed_34();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Widget.instInhabitedInfoPopup`
+    pub unsafe fn init_l_Lean_Widget_instInhabitedInfoPopup() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Widget_instInhabitedInfoPopup_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

@@ -829,3 +829,396 @@ impl State {
         State(unsafe { self.0.with_field(7, crate::obj::into_obj(v), 8, 0) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Array_emptyWithCapacity(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Expr_const___override(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_Meta_Sym_Arith_instInhabitedClassifyResult_default: *mut lean_object;
+        static l_Lean_Meta_Sym_Arith_instInhabitedCommRing_default: *mut lean_object;
+        static l_Lean_Meta_Sym_Arith_instInhabitedCommSemiring_default: *mut lean_object;
+        static l_Lean_Meta_Sym_Arith_instInhabitedOrder_default: *mut lean_object;
+        static l_Lean_Meta_Sym_Arith_instInhabitedRing_default: *mut lean_object;
+        static l_Lean_Meta_Sym_Arith_instInhabitedSemiring_default: *mut lean_object;
+        static l_Lean_Meta_Sym_Arith_instInhabitedState_default: *mut lean_object;
+        fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg() -> *mut lean_object;
+    }
+
+    /// `Lean.Meta.Sym.Arith.instInhabitedSemiring.default._closed_0`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "_inhabitedExprDummy".as_ptr() as *const core::ffi::c_char,
+                19,
+            );
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instInhabitedSemiring.default._closed_1`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instInhabitedSemiring.default._closed_2`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_2();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instInhabitedOrder.default._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 1u8;
+            let x_2: u8 = 0u8;
+            let x_3: *mut lean_object = lean_box(0);
+            let x_4: *mut lean_object = lean_box(0);
+            let x_5: *mut lean_object = closed_1();
+            let x_6: *mut lean_object = lean_box(0);
+            lean_inc_n(x_5, 4);
+            let x_7: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 15, 2);
+                lean_ctor_set(o, 0, x_6);
+                lean_ctor_set(o, 1, x_5);
+                lean_ctor_set(o, 2, x_4);
+                lean_ctor_set(o, 3, x_5);
+                lean_ctor_set(o, 4, x_5);
+                lean_ctor_set(o, 5, x_3);
+                lean_ctor_set(o, 6, x_3);
+                lean_ctor_set(o, 7, x_3);
+                lean_ctor_set(o, 8, x_3);
+                lean_ctor_set(o, 9, x_3);
+                lean_ctor_set(o, 10, x_3);
+                lean_ctor_set(o, 11, x_3);
+                lean_ctor_set(o, 12, x_3);
+                lean_ctor_set(o, 13, x_5);
+                lean_ctor_set(o, 14, x_3);
+                o
+            };
+            lean_ctor_set_uint8(x_7, 15 * 8 + 0, x_2);
+            lean_ctor_set_uint8(x_7, 15 * 8 + 1, x_1);
+            x_7
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instInhabitedCommRing.default._closed_0`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object = l_Lean_Meta_Sym_Arith_instInhabitedRing_default;
+            lean_inc_n(x_1, 2);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 9, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_2);
+                lean_ctor_set(o, 4, x_1);
+                lean_ctor_set(o, 5, x_1);
+                lean_ctor_set(o, 6, x_2);
+                lean_ctor_set(o, 7, x_2);
+                lean_ctor_set(o, 8, x_2);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instInhabitedSemiring.default._closed_3`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object = closed_1();
+            let x_4: *mut lean_object = lean_box(0);
+            lean_inc_n(x_3, 2);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 9, 0);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_3);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_3);
+                lean_ctor_set(o, 4, x_1);
+                lean_ctor_set(o, 5, x_1);
+                lean_ctor_set(o, 6, x_1);
+                lean_ctor_set(o, 7, x_1);
+                lean_ctor_set(o, 8, x_1);
+                o
+            };
+            x_5
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instInhabitedState.default._closed_1`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg();
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instInhabitedState.default._closed_2`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instInhabitedState.default._closed_0`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instInhabitedState.default._closed_3`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            let x_2: *mut lean_object = closed_9();
+            let x_3: *mut lean_object = lean_box(1048576);
+            lean_inc_n(x_1, 2);
+            lean_inc_n(x_2, 5);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 8, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_2);
+                lean_ctor_set(o, 4, x_2);
+                lean_ctor_set(o, 5, x_1);
+                lean_ctor_set(o, 6, x_2);
+                lean_ctor_set(o, 7, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instInhabitedCommSemiring.default._closed_0`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_1();
+            let x_3: *mut lean_object = lean_box(0);
+            let x_4: *mut lean_object = l_Lean_Meta_Sym_Arith_instInhabitedSemiring_default;
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 5, 0);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_3);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_1);
+                lean_ctor_set(o, 4, x_1);
+                o
+            };
+            x_5
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instInhabitedRing.default._closed_0`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object = closed_1();
+            let x_4: *mut lean_object = lean_box(0);
+            lean_inc_n(x_3, 3);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 16, 0);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_3);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_3);
+                lean_ctor_set(o, 4, x_3);
+                lean_ctor_set(o, 5, x_1);
+                lean_ctor_set(o, 6, x_1);
+                lean_ctor_set(o, 7, x_1);
+                lean_ctor_set(o, 8, x_1);
+                lean_ctor_set(o, 9, x_1);
+                lean_ctor_set(o, 10, x_1);
+                lean_ctor_set(o, 11, x_1);
+                lean_ctor_set(o, 12, x_1);
+                lean_ctor_set(o, 13, x_1);
+                lean_ctor_set(o, 14, x_1);
+                lean_ctor_set(o, 15, x_1);
+                o
+            };
+            x_5
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instInhabitedClassifyResult.default._closed_0`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instInhabitedCommRing`
+    pub unsafe fn init_l_Lean_Meta_Sym_Arith_instInhabitedCommRing() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Sym_Arith_instInhabitedCommRing_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instInhabitedRing`
+    pub unsafe fn init_l_Lean_Meta_Sym_Arith_instInhabitedRing() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Sym_Arith_instInhabitedRing_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instInhabitedOrder.default`
+    pub unsafe fn init_l_Lean_Meta_Sym_Arith_instInhabitedOrder_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instInhabitedCommRing.default`
+    pub unsafe fn init_l_Lean_Meta_Sym_Arith_instInhabitedCommRing_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instInhabitedState`
+    pub unsafe fn init_l_Lean_Meta_Sym_Arith_instInhabitedState() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Sym_Arith_instInhabitedState_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instInhabitedSemiring.default`
+    pub unsafe fn init_l_Lean_Meta_Sym_Arith_instInhabitedSemiring_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instInhabitedOrder`
+    pub unsafe fn init_l_Lean_Meta_Sym_Arith_instInhabitedOrder() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Sym_Arith_instInhabitedOrder_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instInhabitedState.default`
+    pub unsafe fn init_l_Lean_Meta_Sym_Arith_instInhabitedState_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instInhabitedCommSemiring.default`
+    pub unsafe fn init_l_Lean_Meta_Sym_Arith_instInhabitedCommSemiring_default() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instInhabitedSemiring`
+    pub unsafe fn init_l_Lean_Meta_Sym_Arith_instInhabitedSemiring() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Sym_Arith_instInhabitedSemiring_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instInhabitedCommSemiring`
+    pub unsafe fn init_l_Lean_Meta_Sym_Arith_instInhabitedCommSemiring() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Sym_Arith_instInhabitedCommSemiring_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instInhabitedRing.default`
+    pub unsafe fn init_l_Lean_Meta_Sym_Arith_instInhabitedRing_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_11();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instInhabitedClassifyResult`
+    pub unsafe fn init_l_Lean_Meta_Sym_Arith_instInhabitedClassifyResult() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Sym_Arith_instInhabitedClassifyResult_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instInhabitedClassifyResult.default`
+    pub unsafe fn init_l_Lean_Meta_Sym_Arith_instInhabitedClassifyResult_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

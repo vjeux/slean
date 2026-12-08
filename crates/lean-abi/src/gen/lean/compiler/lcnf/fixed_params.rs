@@ -155,3 +155,87 @@ impl State {
         State(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Lean_Compiler_LCNF_FixedParams_instBEqAbsValue_beq___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Compiler_LCNF_FixedParams_instHashableAbsValue_hash___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+    }
+
+    /// `Lean.Compiler.LCNF.FixedParams.instBEqAbsValue._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Compiler_LCNF_FixedParams_instBEqAbsValue_beq___boxed
+                        as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.FixedParams.instHashableAbsValue._closed_0`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Compiler_LCNF_FixedParams_instHashableAbsValue_hash___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.FixedParams.instInhabitedAbsValue.default`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_FixedParams_instInhabitedAbsValue_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.FixedParams.instBEqAbsValue`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_FixedParams_instBEqAbsValue() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.FixedParams.instInhabitedAbsValue`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_FixedParams_instInhabitedAbsValue() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.FixedParams.instHashableAbsValue`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_FixedParams_instHashableAbsValue() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

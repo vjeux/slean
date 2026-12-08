@@ -70,12 +70,25 @@ impl MetaProblem {
     }
 }
 
-/// The module's built-in registrations, in initialization order (lean-abi-gen's builtins).
-pub mod registrations {
-    #![allow(unused_unsafe, clippy::all)]
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
     use slean_rt::lean::*;
 
     unsafe extern "C" {
+        fn l_Array_emptyWithCapacity(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Array_replicate(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_Elab_Tactic_Omega_MetaProblem_trivial: *mut lean_object;
+        fn l_Lean_Elab_Tactic_Omega_MetaProblem_trivial___lam__0(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
         fn l_Lean_Elab_Tactic_Omega_evalOmega___boxed(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -89,6 +102,10 @@ pub mod registrations {
             a9: *mut lean_object,
         ) -> *mut lean_object;
         static l_Lean_Elab_Tactic_tacticElabAttribute: *mut lean_object;
+        fn l_Lean_Expr_const___override(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
         fn l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -112,10 +129,255 @@ pub mod registrations {
             a0: *mut lean_object,
             a1: *mut lean_object,
         ) -> *mut lean_object;
+        fn l_Thunk_mk(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
+        fn l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_elabOmegaConfig_evalConfigItem___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+            a7: *mut lean_object,
+            a8: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_instEvalExprOmegaConfig_evalExpr___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+        ) -> *mut lean_object;
+    }
+
+    /// `_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.instEvalExprOmegaConfig.evalExpr._closed_4`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("OmegaConfig".as_ptr() as *const core::ffi::c_char, 11);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.instEvalExprOmegaConfig.evalExpr._closed_3`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Omega".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.instEvalExprOmegaConfig.evalExpr._closed_2`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Meta".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.instEvalExprOmegaConfig.evalExpr._closed_1`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.instEvalExprOmegaConfig.evalExpr._closed_5`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            let x_2: *mut lean_object = closed_5();
+            let x_3: *mut lean_object = closed_6();
+            let x_4: *mut lean_object = closed_7();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.instEvalExprOmegaConfig._closed_1`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_3();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.instEvalExprOmegaConfig._closed_2`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.instEvalExprOmegaConfig._closed_0`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_instEvalExprOmegaConfig_evalExpr___boxed as *mut core::ffi::c_void, 6, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.instEvalExprOmegaConfig._closed_3`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Elab.Tactic.Omega.MetaProblem.trivial._closed_2`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = lean_box(16);
+            let x_3: *mut lean_object = l_Array_replicate(lean_box(0), x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Elab.Tactic.Omega.MetaProblem.trivial._closed_3`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_11();
+            let x_2: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Elab.Tactic.Omega.MetaProblem.trivial._closed_0`
+    unsafe fn closed_14() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Elab_Tactic_Omega_MetaProblem_trivial___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.Omega.MetaProblem.trivial._closed_4`
+    unsafe fn closed_13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_14();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Thunk_mk(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Elab.Tactic.Omega.MetaProblem.trivial._closed_1`
+    unsafe fn closed_15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Elab.Tactic.Omega.MetaProblem.trivial._closed_5`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_13();
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: u8 = 1u8;
+            let x_4: *mut lean_object = lean_box(0);
+            let x_5: *mut lean_object = closed_10();
+            let x_6: *mut lean_object = lean_box(0);
+            let x_7: *mut lean_object = closed_15();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_5, 2);
+            lean_inc_n(x_7, 1);
+            let x_8: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 7, 1);
+                lean_ctor_set(o, 0, x_7);
+                lean_ctor_set(o, 1, x_6);
+                lean_ctor_set(o, 2, x_5);
+                lean_ctor_set(o, 3, x_5);
+                lean_ctor_set(o, 4, x_4);
+                lean_ctor_set(o, 5, x_2);
+                lean_ctor_set(o, 6, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_8, 7 * 8 + 0, x_3);
+            x_8
+        }
+    }
+
+    /// `Lean.Elab.Tactic.Omega.MetaProblem.trivial._closed_6`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 4, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.elabOmegaConfig.evalConfigItem._closed_0`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_elabOmegaConfig_evalConfigItem___lam__0___boxed as *mut core::ffi::c_void, 9, 0);
+                c
+            };
+            x_1
+        }
     }
 
     /// `Lean.Elab.Tactic.Omega.asLinearCombo._closed_0`
-    unsafe fn closed_1() -> *mut lean_object {
+    unsafe fn closed_18() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("omega".as_ptr() as *const core::ffi::c_char, 5);
@@ -124,7 +386,7 @@ pub mod registrations {
     }
 
     /// `Lean.logAt._at_.Lean.log._at_.Lean.logWarning._at_.Lean.checkPrivateInPublic._at_.Lean.resolveGlobalName._at_._private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.formatErrorMessage.inScope.spec_0.spec_1.spec_3.spec_4.spec_5._lam_0._closed_1`
-    unsafe fn closed_2() -> *mut lean_object {
+    unsafe fn closed_19() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Tactic".as_ptr() as *const core::ffi::c_char, 6);
@@ -133,7 +395,7 @@ pub mod registrations {
     }
 
     /// `Lean.Elab.Tactic.Omega.evalOmega._closed_0`
-    unsafe fn closed_3() -> *mut lean_object {
+    unsafe fn closed_20() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Parser".as_ptr() as *const core::ffi::c_char, 6);
@@ -141,22 +403,13 @@ pub mod registrations {
         }
     }
 
-    /// `_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.instEvalExprOmegaConfig.evalExpr._closed_1`
-    unsafe fn closed_4() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
     /// `Lean.Elab.Tactic.Omega.evalOmega._closed_1`
-    unsafe fn closed_0() -> *mut lean_object {
+    unsafe fn closed_17() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1();
-            let x_2: *mut lean_object = closed_2();
-            let x_3: *mut lean_object = closed_3();
-            let x_4: *mut lean_object = closed_4();
+            let x_1: *mut lean_object = closed_18();
+            let x_2: *mut lean_object = closed_19();
+            let x_3: *mut lean_object = closed_20();
+            let x_4: *mut lean_object = closed_7();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -167,7 +420,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.evalOmega._regBuiltin.Lean.Elab.Tactic.Omega.evalOmega_1._closed_0`
-    unsafe fn closed_6() -> *mut lean_object {
+    unsafe fn closed_22() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("evalOmega".as_ptr() as *const core::ffi::c_char, 9);
@@ -175,17 +428,8 @@ pub mod registrations {
         }
     }
 
-    /// `_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.instEvalExprOmegaConfig.evalExpr._closed_3`
-    unsafe fn closed_7() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Omega".as_ptr() as *const core::ffi::c_char, 5);
-            x_1
-        }
-    }
-
     /// `Lean.logAt._at_.Lean.log._at_.Lean.logWarning._at_.Lean.checkPrivateInPublic._at_.Lean.resolveGlobalName._at_._private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.formatErrorMessage.inScope.spec_0.spec_1.spec_3.spec_4.spec_5._lam_0._closed_0`
-    unsafe fn closed_8() -> *mut lean_object {
+    unsafe fn closed_23() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Elab".as_ptr() as *const core::ffi::c_char, 4);
@@ -194,13 +438,13 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.evalOmega._regBuiltin.Lean.Elab.Tactic.Omega.evalOmega_1._closed_1`
-    unsafe fn closed_5() -> *mut lean_object {
+    unsafe fn closed_21() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_6();
-            let x_2: *mut lean_object = closed_7();
-            let x_3: *mut lean_object = closed_2();
-            let x_4: *mut lean_object = closed_8();
-            let x_5: *mut lean_object = closed_4();
+            let x_1: *mut lean_object = closed_22();
+            let x_2: *mut lean_object = closed_5();
+            let x_3: *mut lean_object = closed_19();
+            let x_4: *mut lean_object = closed_23();
+            let x_5: *mut lean_object = closed_7();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -212,7 +456,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.evalOmega._regBuiltin.Lean.Elab.Tactic.Omega.evalOmega.declRange_3._closed_4`
-    unsafe fn closed_11() -> *mut lean_object {
+    unsafe fn closed_26() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(13);
             let x_2: *mut lean_object = lean_box(694);
@@ -227,7 +471,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.evalOmega._regBuiltin.Lean.Elab.Tactic.Omega.evalOmega.declRange_3._closed_3`
-    unsafe fn closed_12() -> *mut lean_object {
+    unsafe fn closed_27() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(4);
             let x_2: *mut lean_object = lean_box(694);
@@ -242,12 +486,12 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.evalOmega._regBuiltin.Lean.Elab.Tactic.Omega.evalOmega.declRange_3._closed_5`
-    unsafe fn closed_10() -> *mut lean_object {
+    unsafe fn closed_25() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(13);
-            let x_2: *mut lean_object = closed_11();
+            let x_2: *mut lean_object = closed_26();
             let x_3: *mut lean_object = lean_box(4);
-            let x_4: *mut lean_object = closed_12();
+            let x_4: *mut lean_object = closed_27();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -263,7 +507,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.evalOmega._regBuiltin.Lean.Elab.Tactic.Omega.evalOmega.declRange_3._closed_1`
-    unsafe fn closed_14() -> *mut lean_object {
+    unsafe fn closed_29() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(31);
             let x_2: *mut lean_object = lean_box(698);
@@ -278,7 +522,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.evalOmega._regBuiltin.Lean.Elab.Tactic.Omega.evalOmega.declRange_3._closed_0`
-    unsafe fn closed_15() -> *mut lean_object {
+    unsafe fn closed_30() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(694);
@@ -293,12 +537,12 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.evalOmega._regBuiltin.Lean.Elab.Tactic.Omega.evalOmega.declRange_3._closed_2`
-    unsafe fn closed_13() -> *mut lean_object {
+    unsafe fn closed_28() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(31);
-            let x_2: *mut lean_object = closed_14();
+            let x_2: *mut lean_object = closed_29();
             let x_3: *mut lean_object = lean_box(0);
-            let x_4: *mut lean_object = closed_15();
+            let x_4: *mut lean_object = closed_30();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -314,10 +558,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.evalOmega._regBuiltin.Lean.Elab.Tactic.Omega.evalOmega.declRange_3._closed_6`
-    unsafe fn closed_9() -> *mut lean_object {
+    unsafe fn closed_24() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_10();
-            let x_2: *mut lean_object = closed_13();
+            let x_1: *mut lean_object = closed_25();
+            let x_2: *mut lean_object = closed_28();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -330,12 +574,51 @@ pub mod registrations {
         }
     }
 
+    /// `_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.instEvalExprOmegaConfig`
+    pub unsafe fn init_l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_instEvalExprOmegaConfig()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.Omega.MetaProblem.trivial`
+    pub unsafe fn init_l_Lean_Elab_Tactic_Omega_MetaProblem_trivial() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.Omega.MetaProblem.instInhabited`
+    pub unsafe fn init_l_Lean_Elab_Tactic_Omega_MetaProblem_instInhabited() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Elab_Tactic_Omega_MetaProblem_trivial;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.elabOmegaConfig.evalConfigItem`
+    pub unsafe fn init_l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_elabOmegaConfig_evalConfigItem()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_16();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
     /// `_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.evalOmega._regBuiltin.Lean.Elab.Tactic.Omega.evalOmega_1`
-    pub unsafe fn reg_0() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_evalOmega___regBuiltin_Lean_Elab_Tactic_Omega_evalOmega__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Tactic_tacticElabAttribute;
-            let x_3: *mut lean_object = closed_0();
-            let x_4: *mut lean_object = closed_5();
+            let x_3: *mut lean_object = closed_17();
+            let x_4: *mut lean_object = closed_21();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
                     l_Lean_Elab_Tactic_Omega_evalOmega___boxed as *mut core::ffi::c_void,
@@ -353,10 +636,11 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.evalOmega._regBuiltin.Lean.Elab.Tactic.Omega.evalOmega.declRange_3`
-    pub unsafe fn reg_1() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_evalOmega___regBuiltin_Lean_Elab_Tactic_Omega_evalOmega_declRange__3()
+    -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_5();
-            let x_3: *mut lean_object = closed_9();
+            let x_2: *mut lean_object = closed_21();
+            let x_3: *mut lean_object = closed_24();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);

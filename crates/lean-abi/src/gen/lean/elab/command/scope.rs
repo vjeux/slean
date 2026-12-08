@@ -146,3 +146,84 @@ impl Scope {
         Scope(unsafe { self.0.with_field(9, crate::obj::into_obj(v), 10, 3) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Array_mkEmpty(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
+        static l_Lean_Elab_Command_instInhabitedScope_default: *mut lean_object;
+        static l_Lean_Options_empty: *mut lean_object;
+    }
+
+    /// `Lean.Elab.Command.instInhabitedScope.default._closed_1`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Elab.Command.instInhabitedScope.default._closed_0`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("".as_ptr() as *const core::ffi::c_char, 0);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Command.instInhabitedScope.default._closed_2`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: *mut lean_object = closed_1();
+            let x_3: *mut lean_object = lean_box(0);
+            let x_4: *mut lean_object = lean_box(0);
+            let x_5: *mut lean_object = l_Lean_Options_empty;
+            let x_6: *mut lean_object = closed_2();
+            lean_inc_n(x_2, 2);
+            lean_inc_n(x_5, 1);
+            lean_inc_n(x_6, 1);
+            let x_7: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 10, 3);
+                lean_ctor_set(o, 0, x_6);
+                lean_ctor_set(o, 1, x_5);
+                lean_ctor_set(o, 2, x_4);
+                lean_ctor_set(o, 3, x_3);
+                lean_ctor_set(o, 4, x_3);
+                lean_ctor_set(o, 5, x_2);
+                lean_ctor_set(o, 6, x_2);
+                lean_ctor_set(o, 7, x_3);
+                lean_ctor_set(o, 8, x_3);
+                lean_ctor_set(o, 9, x_3);
+                o
+            };
+            lean_ctor_set_uint8(x_7, 10 * 8 + 0, x_1);
+            lean_ctor_set_uint8(x_7, 10 * 8 + 1, x_1);
+            lean_ctor_set_uint8(x_7, 10 * 8 + 2, x_1);
+            x_7
+        }
+    }
+
+    /// `Lean.Elab.Command.instInhabitedScope.default`
+    pub unsafe fn init_l_Lean_Elab_Command_instInhabitedScope_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Command.instInhabitedScope`
+    pub unsafe fn init_l_Lean_Elab_Command_instInhabitedScope() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Elab_Command_instInhabitedScope_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

@@ -148,9 +148,9 @@ impl MethodSpecsInfo {
     }
 }
 
-/// The module's built-in registrations, in initialization order (lean-abi-gen's builtins).
-pub mod registrations {
-    #![allow(unused_unsafe, clippy::all)]
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
     use slean_rt::lean::*;
 
     unsafe extern "C" {
@@ -170,10 +170,26 @@ pub mod registrations {
             a0: *mut lean_object,
             a1: *mut lean_object,
         ) -> *mut lean_object;
+        static l_Lean_instInhabitedMethodSpecsAttrData_default: *mut lean_object;
+    }
+
+    /// `Lean.instInhabitedMethodSpecsAttrData.default._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 1);
+                lean_ctor_set(o, 0, x_2);
+                o
+            };
+            lean_ctor_set_uint8(x_3, 1 * 8 + 0, x_1);
+            x_3
+        }
     }
 
     /// `_private.Lean.Meta.MethodSpecs.0.Lean.initFn._closed_9._@.Lean.Meta.MethodSpecs.2656789414._hygCtx._hyg.2`
-    unsafe fn closed_1() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "methodSpecsAttr".as_ptr() as *const core::ffi::c_char,
@@ -184,7 +200,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.MethodSpecs.0.Lean.initFn._closed_3._@.Lean.Meta.MethodSpecs.2656789414._hygCtx._hyg.2`
-    unsafe fn closed_3() -> *mut lean_object {
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
@@ -193,7 +209,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.MethodSpecs.0.Lean.getMethodSpecsInfo._lam_1._closed_2`
-    unsafe fn closed_6() -> *mut lean_object {
+    unsafe fn closed_7() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("MethodSpecs".as_ptr() as *const core::ffi::c_char, 11);
@@ -202,7 +218,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.MethodSpecs.0.Lean.getMethodSpecsInfo._lam_1._closed_1`
-    unsafe fn closed_8() -> *mut lean_object {
+    unsafe fn closed_9() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Meta".as_ptr() as *const core::ffi::c_char, 4);
@@ -211,7 +227,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.MethodSpecs.0.Lean.initFn._closed_1._@.Lean.Meta.MethodSpecs.2656789414._hygCtx._hyg.2`
-    unsafe fn closed_11() -> *mut lean_object {
+    unsafe fn closed_12() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("_private".as_ptr() as *const core::ffi::c_char, 8);
@@ -220,9 +236,9 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.MethodSpecs.0.Lean.initFn._closed_2._@.Lean.Meta.MethodSpecs.2656789414._hygCtx._hyg.2`
-    unsafe fn closed_10() -> *mut lean_object {
+    unsafe fn closed_11() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_11();
+            let x_1: *mut lean_object = closed_12();
             let x_2: *mut lean_object = lean_box(0);
             lean_inc_n(x_1, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -231,10 +247,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.MethodSpecs.0.Lean.initFn._closed_4._@.Lean.Meta.MethodSpecs.2656789414._hygCtx._hyg.2`
-    unsafe fn closed_9() -> *mut lean_object {
+    unsafe fn closed_10() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_3();
-            let x_2: *mut lean_object = closed_10();
+            let x_1: *mut lean_object = closed_4();
+            let x_2: *mut lean_object = closed_11();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -243,10 +259,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.MethodSpecs.0.Lean.initFn._closed_5._@.Lean.Meta.MethodSpecs.2656789414._hygCtx._hyg.2`
-    unsafe fn closed_7() -> *mut lean_object {
+    unsafe fn closed_8() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_8();
-            let x_2: *mut lean_object = closed_9();
+            let x_1: *mut lean_object = closed_9();
+            let x_2: *mut lean_object = closed_10();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -255,10 +271,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.MethodSpecs.0.Lean.initFn._closed_6._@.Lean.Meta.MethodSpecs.2656789414._hygCtx._hyg.2`
-    unsafe fn closed_5() -> *mut lean_object {
+    unsafe fn closed_6() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_6();
-            let x_2: *mut lean_object = closed_7();
+            let x_1: *mut lean_object = closed_7();
+            let x_2: *mut lean_object = closed_8();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -267,10 +283,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.MethodSpecs.0.Lean.initFn._closed_7._@.Lean.Meta.MethodSpecs.2656789414._hygCtx._hyg.2`
-    unsafe fn closed_4() -> *mut lean_object {
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_5();
+            let x_2: *mut lean_object = closed_6();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_num___override(x_2, x_1);
             x_3
@@ -278,10 +294,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.MethodSpecs.0.Lean.initFn._closed_8._@.Lean.Meta.MethodSpecs.2656789414._hygCtx._hyg.2`
-    unsafe fn closed_2() -> *mut lean_object {
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_3();
-            let x_2: *mut lean_object = closed_4();
+            let x_1: *mut lean_object = closed_4();
+            let x_2: *mut lean_object = closed_5();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -290,10 +306,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.MethodSpecs.0.Lean.initFn._closed_10._@.Lean.Meta.MethodSpecs.2656789414._hygCtx._hyg.2`
-    unsafe fn closed_0() -> *mut lean_object {
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1();
-            let x_2: *mut lean_object = closed_2();
+            let x_1: *mut lean_object = closed_2();
+            let x_2: *mut lean_object = closed_3();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -302,7 +318,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsAttr._regBuiltin._private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsAttr.docString_1._closed_0`
-    unsafe fn closed_12() -> *mut lean_object {
+    unsafe fn closed_13() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes("Generate method specification theorems for the methods of the given type class instance.\n\nThis expects all (non-proof) methods of the instance to be defined via separate helper functions,\nwhich must take the same arguments as the instance itself, in the same order.\n\nIf it is applied to an instance\n```\ninstance instClsT : Cls T where op := opImpl\n```\nit produces a theorem `instClsT.op_spec` based on `opImpl.eq_def`, but phrased in terms of the\noverloaded `Cls.op` operation, and similarly `instClsT.op_spec_<n>` based on the equational theorems\n`opImpl.eq_<n>`.".as_ptr() as *const core::ffi::c_char, 564);
             x_1
@@ -310,7 +326,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsAttr._regBuiltin._private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsAttr.declRange_3._closed_4`
-    unsafe fn closed_15() -> *mut lean_object {
+    unsafe fn closed_16() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(34);
             let x_2: *mut lean_object = lean_box(115);
@@ -325,7 +341,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsAttr._regBuiltin._private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsAttr.declRange_3._closed_3`
-    unsafe fn closed_16() -> *mut lean_object {
+    unsafe fn closed_17() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(19);
             let x_2: *mut lean_object = lean_box(115);
@@ -340,12 +356,12 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsAttr._regBuiltin._private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsAttr.declRange_3._closed_5`
-    unsafe fn closed_14() -> *mut lean_object {
+    unsafe fn closed_15() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(34);
-            let x_2: *mut lean_object = closed_15();
+            let x_2: *mut lean_object = closed_16();
             let x_3: *mut lean_object = lean_box(19);
-            let x_4: *mut lean_object = closed_16();
+            let x_4: *mut lean_object = closed_17();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -361,7 +377,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsAttr._regBuiltin._private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsAttr.declRange_3._closed_1`
-    unsafe fn closed_18() -> *mut lean_object {
+    unsafe fn closed_19() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(44);
             let x_2: *mut lean_object = lean_box(124);
@@ -376,7 +392,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsAttr._regBuiltin._private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsAttr.declRange_3._closed_0`
-    unsafe fn closed_19() -> *mut lean_object {
+    unsafe fn closed_20() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(100);
@@ -391,12 +407,12 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsAttr._regBuiltin._private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsAttr.declRange_3._closed_2`
-    unsafe fn closed_17() -> *mut lean_object {
+    unsafe fn closed_18() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(44);
-            let x_2: *mut lean_object = closed_18();
+            let x_2: *mut lean_object = closed_19();
             let x_3: *mut lean_object = lean_box(0);
-            let x_4: *mut lean_object = closed_19();
+            let x_4: *mut lean_object = closed_20();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -412,10 +428,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsAttr._regBuiltin._private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsAttr.declRange_3._closed_6`
-    unsafe fn closed_13() -> *mut lean_object {
+    unsafe fn closed_14() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_14();
-            let x_2: *mut lean_object = closed_17();
+            let x_1: *mut lean_object = closed_15();
+            let x_2: *mut lean_object = closed_18();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -428,11 +444,30 @@ pub mod registrations {
         }
     }
 
-    /// `_private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsAttr._regBuiltin._private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsAttr.docString_1`
-    pub unsafe fn reg_0() -> *mut lean_object {
+    /// `Lean.instInhabitedMethodSpecsAttrData`
+    pub unsafe fn init_l_Lean_instInhabitedMethodSpecsAttrData() -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_0();
-            let x_3: *mut lean_object = closed_12();
+            let x_1: *mut lean_object = l_Lean_instInhabitedMethodSpecsAttrData_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedMethodSpecsAttrData.default`
+    pub unsafe fn init_l_Lean_instInhabitedMethodSpecsAttrData_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsAttr._regBuiltin._private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsAttr.docString_1`
+    pub unsafe fn reg_l___private_Lean_Meta_MethodSpecs_0__Lean_methodSpecsAttr___regBuiltin___private_Lean_Meta_MethodSpecs_0__Lean_methodSpecsAttr_docString__1()
+    -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_1();
+            let x_3: *mut lean_object = closed_13();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
@@ -441,10 +476,11 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsAttr._regBuiltin._private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsAttr.declRange_3`
-    pub unsafe fn reg_1() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Meta_MethodSpecs_0__Lean_methodSpecsAttr___regBuiltin___private_Lean_Meta_MethodSpecs_0__Lean_methodSpecsAttr_declRange__3()
+    -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_0();
-            let x_3: *mut lean_object = closed_13();
+            let x_2: *mut lean_object = closed_1();
+            let x_3: *mut lean_object = closed_14();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);

@@ -191,3 +191,57 @@ impl State {
         State(unsafe { self.0.with_scalar::<u8>(24, v as u8, 3, 1) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Lean_Util_ParamMinimizer_instReprStatus_repr___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+    }
+
+    /// `Lean.Util.ParamMinimizer.instReprStatus._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Util_ParamMinimizer_instReprStatus_repr___boxed
+                        as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Util.ParamMinimizer.instInhabitedStatus.default`
+    pub unsafe fn init_l_Lean_Util_ParamMinimizer_instInhabitedStatus_default() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.Util.ParamMinimizer.instReprStatus`
+    pub unsafe fn init_l_Lean_Util_ParamMinimizer_instReprStatus() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Util.ParamMinimizer.instInhabitedStatus`
+    pub unsafe fn init_l_Lean_Util_ParamMinimizer_instInhabitedStatus() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+}

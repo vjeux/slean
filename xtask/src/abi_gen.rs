@@ -309,10 +309,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let nregs: usize = regs.values().map(|(_, n)| n).sum();
     for (m, (r, _)) in regs {
         code.entry(m).or_default().push_str(&format!(
-            "/// The module's built-in registrations, in initialization order (lean-abi-gen's builtins).\npub mod registrations {{\n    #![allow(unused_unsafe, clippy::all)]\n    use slean_rt::lean::*;\n\n{r}}}\n"
+            "/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).\npub mod init {{\n    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]\n    use slean_rt::lean::*;\n\n{r}}}\n"
         ));
     }
-    eprintln!("abi-gen: {nregs} built-in registrations translated");
+    eprintln!("abi-gen: {nregs} eager constants and built-in registrations translated");
     // The skeletons (calls, IR track) of the modules listed in crates/lean-abi-gen/skeletons.txt
     // (or named after --skeletons), after their views.
     let listed: Vec<String> = match args.iter().position(|a| a == "--skeletons") {
@@ -811,30 +811,63 @@ pub fn dump_ir(lib: &std::path::Path, module: &str, pat: &str) -> Result<(), Str
     Ok(())
 }
 
-/// `--registrations [MODULE]`: translates every Lean module's built-in registrations to Rust and
-/// reports what the translator does not handle (with MODULE, prints that module's code).
+/// A Lean module's initialization code ([`lean_abi_gen::builtins::translate`]): its eagerly
+/// evaluated constants and built-in registrations.
+fn module_init_code(
+    env: &slean_ir::fileenv::FileEnv,
+    search: &[PathBuf],
+    module: &str,
+) -> Result<Option<lean_abi_gen::builtins::Registrations>, String> {
+    use slean_ir::name::Name;
+    let order = lean_abi_gen::calls::init_order(search, module)?;
+    let init_globals: std::collections::BTreeSet<String> = order
+        .iter()
+        .filter(|e| e.init_fn.is_some())
+        .map(|e| e.decl.to_string())
+        .collect();
+    let regs: Vec<Name> = order.into_iter().map(|e| e.decl).collect();
+    let ir = lean_abi_gen::calls::module_ir(search, module)?;
+    let constants = lean_abi_gen::builtins::eager_constant_candidates(&ir, &init_globals);
+    if constants.is_empty() && !regs.iter().any(lean_abi_gen::builtins::is_registration) {
+        return Ok(None);
+    }
+    Ok(Some(lean_abi_gen::builtins::translate(
+        env, &ir, &constants, &regs,
+    )))
+}
+
+/// The file environment of Lean's modules, for the callees' signatures.
+fn lean_file_env(
+    lib: &std::path::Path,
+    modules: &[String],
+) -> Result<slean_ir::fileenv::FileEnv, String> {
+    let roots: Vec<slean_ir::name::Name> = modules
+        .iter()
+        .filter(|m| m.starts_with("Lean"))
+        .map(|m| slean_ir::name::Name::from_dotted(m))
+        .collect();
+    slean_ir::fileenv::FileEnv::open_modules(&roots, &[lib.to_path_buf()])
+}
+
+/// `--registrations [MODULE]`: translates every Lean module's initialization code (eager
+/// constants and built-in registrations) to Rust and reports what the translator does not handle
+/// (with MODULE, prints that module's code).
 pub fn registrations_report(
     lib: &std::path::Path,
     modules: &[String],
     show: Option<&str>,
 ) -> Result<(), String> {
-    use slean_ir::name::Name;
     let search = vec![lib.to_path_buf()];
-    let lean: Vec<&String> = modules.iter().filter(|m| m.starts_with("Lean")).collect();
-    let roots: Vec<Name> = lean.iter().map(|m| Name::from_dotted(m)).collect();
-    let env = slean_ir::fileenv::FileEnv::open_modules(&roots, &search)?;
+    let env = lean_file_env(lib, modules)?;
     let (mut ok, mut bad) = (0usize, 0usize);
     let mut reasons: std::collections::BTreeMap<String, usize> = Default::default();
-    for m in lean {
+    for m in modules.iter().filter(|m| m.starts_with("Lean")) {
         if show.is_some_and(|s| s != m.as_str()) {
             continue;
         }
-        let ir = lean_abi_gen::calls::module_ir(&search, m)?;
-        let order: Vec<Name> = lean_abi_gen::calls::init_order(&search, m)?
-            .into_iter()
-            .map(|e| e.decl)
-            .collect();
-        let r = lean_abi_gen::builtins::translate(&env, &ir, &order);
+        let Some(r) = module_init_code(&env, &search, m)? else {
+            continue;
+        };
         ok += r.translated.len();
         bad += r.unsupported.len();
         for (_, why) in &r.unsupported {
@@ -844,36 +877,27 @@ pub fn registrations_report(
             println!("{}", r.code);
         }
     }
-    println!("registrations: {ok} translated, {bad} not handled");
+    println!("initialization code: {ok} constants and registrations translated, {bad} not handled");
     for (why, n) in reasons.iter().take(20) {
         println!("  {n} x {why}");
     }
     Ok(())
 }
 
-/// Per Lean module with registrations: their Rust code and count.
+/// Per Lean module with initialization code: its Rust code and the number of functions.
 fn registration_code(
     lib: &std::path::Path,
     modules: &[String],
 ) -> Result<std::collections::BTreeMap<String, (String, usize)>, String> {
-    use slean_ir::name::Name;
     let search = vec![lib.to_path_buf()];
-    let lean: Vec<&String> = modules.iter().filter(|m| m.starts_with("Lean")).collect();
-    let roots: Vec<Name> = lean.iter().map(|m| Name::from_dotted(m)).collect();
-    let env = slean_ir::fileenv::FileEnv::open_modules(&roots, &search)?;
+    let env = lean_file_env(lib, modules)?;
     let mut out = std::collections::BTreeMap::new();
-    for m in lean {
-        let order: Vec<Name> = lean_abi_gen::calls::init_order(&search, m)?
-            .into_iter()
-            .map(|e| e.decl)
-            .collect();
-        if !order.iter().any(lean_abi_gen::builtins::is_registration) {
+    for m in modules.iter().filter(|m| m.starts_with("Lean")) {
+        let Some(r) = module_init_code(&env, &search, m)? else {
             continue;
-        }
-        let ir = lean_abi_gen::calls::module_ir(&search, m)?;
-        let r = lean_abi_gen::builtins::translate(&env, &ir, &order);
+        };
         if let Some((n, why)) = r.unsupported.first() {
-            return Err(format!("{m}: registration {n} not translated: {why}"));
+            return Err(format!("{m}: {n} not translated: {why}"));
         }
         out.insert(m.clone(), (r.code, r.translated.len()));
     }

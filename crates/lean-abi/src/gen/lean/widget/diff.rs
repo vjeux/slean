@@ -67,3 +67,256 @@ impl crate::BoxScalar for ExprDiffTag {
         ExprDiffTag::from_repr(slean_rt::lean::lean_unbox(p) as u8)
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l___private_Lean_Widget_Diff_0__Lean_Widget_ExprDiffTag_toString___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l___private_Lean_Widget_Diff_0__Lean_Widget_instAppendExprDiff___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l___private_Lean_Widget_Diff_0__Lean_Widget_instAppendExprDiff___lam__2___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l___private_Lean_Widget_Diff_0__Lean_Widget_instAppendExprDiff___lam__5(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l___private_Lean_Widget_Diff_0__Lean_Widget_instToStringExprDiff___lam__0___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l___private_Lean_Widget_Diff_0__Lean_Widget_instToStringExprDiff___lam__1___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l___private_Lean_Widget_Diff_0__Lean_Widget_instToStringExprDiff___lam__2(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l___private_Lean_Widget_Diff_0__Lean_Widget_instToStringExprDiff___lam__3(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_instToStringString___lam__0___boxed(a0: *mut lean_object) -> *mut lean_object;
+    }
+
+    /// `_private.Lean.Widget.Diff.0.Lean.Widget.instEmptyCollectionExprDiff._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_1);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Widget.Diff.0.Lean.Widget.instAppendExprDiff._closed_0`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l___private_Lean_Widget_Diff_0__Lean_Widget_instAppendExprDiff___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Widget.Diff.0.Lean.Widget.instAppendExprDiff._closed_1`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l___private_Lean_Widget_Diff_0__Lean_Widget_instAppendExprDiff___lam__2___boxed
+                        as *mut core::ffi::c_void,
+                    4,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Widget.Diff.0.Lean.Widget.instAppendExprDiff._closed_2`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 2);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l___private_Lean_Widget_Diff_0__Lean_Widget_instAppendExprDiff___lam__5
+                        as *mut core::ffi::c_void,
+                    4,
+                    2,
+                );
+                lean_closure_set(c, 0, x_1);
+                lean_closure_set(c, 1, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Widget.Diff.0.Lean.Widget.instToStringExprDiffTag._closed_0`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l___private_Lean_Widget_Diff_0__Lean_Widget_ExprDiffTag_toString___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Widget.Diff.0.Lean.Widget.instToStringExprDiff._closed_3`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_instToStringString___lam__0___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Widget.Diff.0.Lean.Widget.instToStringExprDiff._closed_0`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l___private_Lean_Widget_Diff_0__Lean_Widget_instToStringExprDiff___lam__0___boxed as *mut core::ffi::c_void, 1, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Widget.Diff.0.Lean.Widget.instToStringExprDiff._closed_1`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l___private_Lean_Widget_Diff_0__Lean_Widget_instToStringExprDiff___lam__1___boxed as *mut core::ffi::c_void, 3, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Widget.Diff.0.Lean.Widget.instToStringExprDiff._closed_2`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_8();
+            let x_2: *mut lean_object = closed_9();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l___private_Lean_Widget_Diff_0__Lean_Widget_instToStringExprDiff___lam__2
+                        as *mut core::ffi::c_void,
+                    3,
+                    2,
+                );
+                lean_closure_set(c, 0, x_2);
+                lean_closure_set(c, 1, x_1);
+                c
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Widget.Diff.0.Lean.Widget.instToStringExprDiff._closed_4`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            let x_2: *mut lean_object = closed_7();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l___private_Lean_Widget_Diff_0__Lean_Widget_instToStringExprDiff___lam__3
+                        as *mut core::ffi::c_void,
+                    3,
+                    2,
+                );
+                lean_closure_set(c, 0, x_2);
+                lean_closure_set(c, 1, x_1);
+                c
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Widget.Diff.0.Lean.Widget.instEmptyCollectionExprDiff`
+    pub unsafe fn init_l___private_Lean_Widget_Diff_0__Lean_Widget_instEmptyCollectionExprDiff()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Widget.Diff.0.Lean.Widget.instAppendExprDiff`
+    pub unsafe fn init_l___private_Lean_Widget_Diff_0__Lean_Widget_instAppendExprDiff()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Widget.Diff.0.Lean.Widget.instToStringExprDiffTag`
+    pub unsafe fn init_l___private_Lean_Widget_Diff_0__Lean_Widget_instToStringExprDiffTag()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Widget.Diff.0.Lean.Widget.instToStringExprDiff`
+    pub unsafe fn init_l___private_Lean_Widget_Diff_0__Lean_Widget_instToStringExprDiff()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

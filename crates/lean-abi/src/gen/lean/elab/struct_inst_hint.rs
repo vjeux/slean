@@ -101,3 +101,19 @@ impl FieldsHintView {
         FieldsHintView(unsafe { self.0.with_field(6, crate::obj::into_obj(v), 7, 1) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    /// `Lean.Elab.Term.StructInst.mkMissingFieldsHint._boxed_const_1`
+    pub unsafe fn init_l_Lean_Elab_Term_StructInst_mkMissingFieldsHint___boxed__const__1()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: u32 = 32u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
+        }
+    }
+}

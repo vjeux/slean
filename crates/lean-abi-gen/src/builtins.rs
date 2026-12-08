@@ -98,11 +98,13 @@ impl Ctx<'_> {
         sym
     }
 
-    fn declare_static(&mut self, f: &Name) -> String {
+    /// Declares the global holding constant `f` (of type `ty`: an object or a scalar).
+    fn declare_static(&mut self, f: &Name, ty: &IrType) -> String {
         let sym = f.mangle("l_");
+        let t = cty(ty);
         self.externs
             .entry(sym.clone())
-            .or_insert_with(|| format!("    static {sym}: *mut lean_object;"));
+            .or_insert_with(|| format!("    static {sym}: {t};"));
         sym
     }
 
@@ -120,7 +122,13 @@ impl Ctx<'_> {
         };
         let id = format!("closed_{}", self.next_closed);
         self.next_closed += 1;
-        let code = self.body(body)?;
+        let code = match self.body(body, ty) {
+            Ok(c) => c,
+            Err(e) => {
+                self.in_progress.remove(&key);
+                return Err(e);
+            }
+        };
         let _ = writeln!(
             self.closed_code,
             "/// `{f}`\nunsafe fn {id}() -> {} {{\n    unsafe {{\n{code}    }}\n}}\n",
@@ -149,7 +157,8 @@ impl Ctx<'_> {
                     {
                         format!("{}()", self.closed_term(f, &d)?)
                     } else {
-                        self.declare_static(f)
+                        let ty = Self::params_of(&d).1.clone();
+                        self.declare_static(f, &ty)
                     }
                 } else {
                     let params = params.to_vec();
@@ -219,17 +228,45 @@ impl Ctx<'_> {
             Expr::Box(IrType::UInt8 | IrType::UInt16 | IrType::UInt32, x) => {
                 format!("lean_box({} as usize)", var(*x))
             }
+            Expr::Box(IrType::USize, x) => format!("lean_box_usize({})", var(*x)),
+            Expr::Box(IrType::UInt64, x) => format!("lean_box_uint64({})", var(*x)),
+            Expr::Box(IrType::Float, x) => format!("lean_box_float({})", var(*x)),
+            Expr::Box(IrType::Float32, x) => format!("lean_box_float32({})", var(*x)),
             Expr::Unbox(x) => match ty {
-                IrType::UInt8 | IrType::UInt16 | IrType::UInt32 | IrType::USize => {
+                IrType::UInt8 | IrType::UInt16 | IrType::UInt32 => {
                     format!("lean_unbox({}) as {}", var(*x), cty(ty))
                 }
+                IrType::USize => format!("lean_unbox_usize({})", var(*x)),
+                IrType::UInt64 => format!("lean_unbox_uint64({})", var(*x)),
+                IrType::Float => format!("lean_unbox_float({})", var(*x)),
+                IrType::Float32 => format!("lean_unbox_float32({})", var(*x)),
                 _ => return Err(format!("unbox to {ty:?}")),
             },
+            Expr::UProj(i, x) => format!("lean_ctor_get_usize({}, {i})", var(*x)),
+            Expr::IsShared(x) => format!("(!lean_is_exclusive({})) as u8", var(*x)),
+            Expr::Ap(f, args) if (1..=16).contains(&args.len()) => {
+                let xs: Vec<String> = args.iter().map(Self::arg).collect();
+                format!("lean_apply_{}({}, {})", args.len(), var(*f), xs.join(", "))
+            }
+            Expr::SProj(n, off, x) => {
+                let getter = match ty {
+                    IrType::UInt8 => "lean_ctor_get_uint8",
+                    IrType::UInt16 => "lean_ctor_get_uint16",
+                    IrType::UInt32 => "lean_ctor_get_uint32",
+                    IrType::UInt64 => "lean_ctor_get_uint64",
+                    IrType::Float => "lean_ctor_get_float",
+                    IrType::Float32 => "lean_ctor_get_float32",
+                    _ => return Err(format!("sproj of {ty:?}")),
+                };
+                format!("{getter}({}, {n} * 8 + {off})", var(*x))
+            }
             other => return Err(format!("expression {other:?}")),
         })
     }
 
-    fn body(&mut self, b: &FnBody) -> Result<String, String> {
+    /// A function body as a Rust block's contents (statements, then the value); `ret` is the
+    /// function's result type (join points are closures returning it).
+    fn body(&mut self, b: &FnBody, ret: &IrType) -> Result<String, String> {
         let mut s = String::new();
         for i in &b.instrs {
             match i {
@@ -242,11 +279,38 @@ impl Ctx<'_> {
                         self.expr(ty, e)?
                     );
                 }
+                Instr::Jdecl(j, params, jb) => {
+                    let ps: Vec<String> = params
+                        .iter()
+                        .map(|p| format!("{}: {}", var(p.x), cty(&p.ty)))
+                        .collect();
+                    let code = self.body(jb, ret)?;
+                    let _ = writeln!(
+                        s,
+                        "        let jp_{j} = |{}| -> {} {{\n{code}        }};",
+                        ps.join(", "),
+                        cty(ret)
+                    );
+                }
                 Instr::Inc { x, n, .. } => {
                     let _ = writeln!(s, "        lean_inc_n({}, {n});", var(*x));
                 }
                 Instr::Dec { x, .. } => {
                     let _ = writeln!(s, "        lean_dec({});", var(*x));
+                }
+                Instr::Del(x) => {
+                    let _ = writeln!(s, "        lean_free_object({});", var(*x));
+                }
+                Instr::SetTag(x, i) => {
+                    let _ = writeln!(s, "        lean_ctor_set_tag({}, {i});", var(*x));
+                }
+                Instr::USet(x, n, y) => {
+                    let _ = writeln!(
+                        s,
+                        "        lean_ctor_set_usize({}, {n}, {});",
+                        var(*x),
+                        var(*y)
+                    );
                 }
                 Instr::SSet(x, n, off, y, ty) => {
                     let setter = match ty {
@@ -255,6 +319,7 @@ impl Ctx<'_> {
                         IrType::UInt32 => "lean_ctor_set_uint32",
                         IrType::UInt64 => "lean_ctor_set_uint64",
                         IrType::Float => "lean_ctor_set_float",
+                        IrType::Float32 => "lean_ctor_set_float32",
                         _ => return Err(format!("sset of {ty:?}")),
                     };
                     let _ = writeln!(
@@ -273,25 +338,62 @@ impl Ctx<'_> {
                         Self::arg(a)
                     );
                 }
-                other => return Err(format!("instruction {other:?}")),
             }
         }
         match &b.term {
             Terminal::Ret(a) => {
                 let _ = writeln!(s, "        {}", Self::arg(a));
             }
-            other => return Err(format!("terminal {other:?}")),
+            Terminal::Jmp(j, args) => {
+                let xs: Vec<String> = args.iter().map(Self::arg).collect();
+                let _ = writeln!(s, "        jp_{j}({})", xs.join(", "));
+            }
+            Terminal::Case { x, x_ty, alts, .. } => {
+                let scrutinee = match x_ty {
+                    IrType::UInt8
+                    | IrType::UInt16
+                    | IrType::UInt32
+                    | IrType::UInt64
+                    | IrType::USize => {
+                        format!("{} as u32", var(*x))
+                    }
+                    _ => format!("lean_obj_tag({})", var(*x)),
+                };
+                let _ = writeln!(s, "        match {scrutinee} {{");
+                let mut has_default = false;
+                for alt in alts {
+                    let code = self.body(alt.body(), ret)?;
+                    let pat = match alt {
+                        slean_ir::types::Alt::Ctor(info, _) => info.cidx.to_string(),
+                        slean_ir::types::Alt::Default(_) => {
+                            has_default = true;
+                            "_".to_string()
+                        }
+                    };
+                    let _ = writeln!(s, "        {pat} => {{\n{code}        }}");
+                }
+                if !has_default {
+                    let _ = writeln!(s, "        _ => lean_internal_panic_unreachable(),");
+                }
+                let _ = writeln!(s, "        }}");
+            }
+            Terminal::Unreachable => {
+                let _ = writeln!(s, "        lean_internal_panic_unreachable()");
+            }
         }
         Ok(s)
     }
 }
 
-/// Translates `module`'s registrations (in the order of `order`, the module's initialization
-/// order) to Rust.
+/// Translates a module's initialization code to Rust: its eagerly evaluated constants
+/// (`init_<symbol>()`, the value the C initializer stores into `<symbol>`) and its built-in
+/// registrations (`reg_<symbol>()`, an `IO Unit` action's result), sharing one block of `extern`
+/// declarations and closed terms. The caller runs them in the module's initialization order.
 pub fn translate(
     env: &FileEnv,
     module_ir: &slean_ir::load::ModuleIr,
-    order: &[Name],
+    constants: &[Name],
+    registrations: &[Name],
 ) -> Registrations {
     let module_decls: BTreeMap<String, Decl> = module_ir
         .decls
@@ -310,17 +412,24 @@ pub fn translate(
     let mut fns = String::new();
     let mut translated = Vec::new();
     let mut unsupported = Vec::new();
-    for n in order.iter().filter(|n| is_registration(n)) {
-        let Some(Decl::Fdecl { body, .. }) = module_decls.get(&n.to_string()) else {
+    let items = constants.iter().map(|n| ("init", n)).chain(
+        registrations
+            .iter()
+            .filter(|n| is_registration(n))
+            .map(|n| ("reg", n)),
+    );
+    for (prefix, n) in items {
+        let Some(Decl::Fdecl { body, ty, .. }) = module_decls.get(&n.to_string()) else {
             unsupported.push((n.to_string(), "no IR body".into()));
             continue;
         };
-        match ctx.body(body) {
+        match ctx.body(body, ty) {
             Ok(code) => {
-                let k = translated.len();
                 let _ = writeln!(
                     fns,
-                    "/// `{n}`\npub unsafe fn reg_{k}() -> *mut lean_object {{\n    unsafe {{\n{code}    }}\n}}\n"
+                    "/// `{n}`\npub unsafe fn {prefix}_{}() -> {} {{\n    unsafe {{\n{code}    }}\n}}\n",
+                    n.mangle("l_"),
+                    cty(ty)
                 );
                 translated.push(n.to_string());
             }
@@ -343,4 +452,23 @@ pub fn translate(
         translated,
         unsupported,
     }
+}
+
+/// The nullary declarations of a module's IR that its C initializer evaluates eagerly, as far as
+/// the IR tells (not closed terms, not init globals); `calls::init_schedule` gives the exact list.
+pub fn eager_constant_candidates(
+    module_ir: &slean_ir::load::ModuleIr,
+    init_globals: &BTreeSet<String>,
+) -> Vec<Name> {
+    module_ir
+        .decls
+        .iter()
+        .filter_map(|d| match d {
+            Decl::Fdecl { name, params, .. } if params.is_empty() => {
+                let s = name.to_string();
+                (!s.contains("._closed_") && !init_globals.contains(&s)).then(|| name.clone())
+            }
+            _ => None,
+        })
+        .collect()
 }

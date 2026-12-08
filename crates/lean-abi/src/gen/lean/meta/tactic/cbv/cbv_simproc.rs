@@ -412,3 +412,593 @@ impl CbvSimprocs {
         CbvSimprocs(unsafe { self.0.with_field(4, crate::obj::into_obj(v), 5, 0) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Array_emptyWithCapacity(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Array_mkEmpty(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
+        fn l_Array_replicate(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Meta_Tactic_Cbv_instBEqCbvSimprocEntry___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Meta_Tactic_Cbv_instBEqCbvSimprocPhase_beq___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Meta_Tactic_Cbv_instHashableCbvSimprocPhase_hash___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_Meta_Tactic_Cbv_instInhabitedBuiltinCbvSimprocs_default: *mut lean_object;
+        static l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocDeclExtState_default: *mut lean_object;
+        static l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocDecl_default: *mut lean_object;
+        static l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocOLeanEntry_default: *mut lean_object;
+        static l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocs_default: *mut lean_object;
+        fn l_Lean_Meta_Tactic_Cbv_instReprCbvSimprocPhase_repr___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Meta_Tactic_Cbv_instToExprCbvSimprocPhase___lam__0___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Meta_Tactic_Cbv_instToFormatCbvSimprocEntry___lam__0(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Name_mkStr5(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PersistentHashMap_empty___at___00Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocs_default_spec__0___redArg()
+        -> *mut lean_object;
+        fn l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg() -> *mut lean_object;
+        fn l_Lean_mkConst(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instBEqCbvSimprocEntry._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Tactic_Cbv_instBEqCbvSimprocEntry___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instHashableCbvSimprocPhase._closed_0`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Tactic_Cbv_instHashableCbvSimprocPhase_hash___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instToExprCbvSimprocPhase._lam_0._closed_4`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "CbvSimprocPhase".as_ptr() as *const core::ffi::c_char,
+                15,
+            );
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instToExprCbvSimprocPhase._lam_0._closed_3`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Cbv".as_ptr() as *const core::ffi::c_char, 3);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instToExprCbvSimprocPhase._lam_0._closed_2`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Tactic".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instToExprCbvSimprocPhase._lam_0._closed_1`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Meta".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instToExprCbvSimprocPhase._lam_0._closed_0`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instToExprCbvSimprocPhase._closed_1`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            let x_2: *mut lean_object = closed_6();
+            let x_3: *mut lean_object = closed_7();
+            let x_4: *mut lean_object = closed_8();
+            let x_5: *mut lean_object = closed_9();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_5, 1);
+            let x_6: *mut lean_object = l_Lean_Name_mkStr5(x_5, x_4, x_3, x_2, x_1);
+            x_6
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instToExprCbvSimprocPhase._closed_2`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_4();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instToExprCbvSimprocPhase._closed_0`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Tactic_Cbv_instToExprCbvSimprocPhase___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instToExprCbvSimprocPhase._closed_3`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            let x_2: *mut lean_object = closed_10();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocDecl.default._closed_0`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocDecl.default._closed_1`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            let x_2: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocOLeanEntry.default._closed_0`
+    unsafe fn closed_14() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocOLeanEntry.default._closed_1`
+    unsafe fn closed_13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_14();
+            let x_2: u8 = 2u8;
+            let x_3: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 1);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_4, 2 * 8 + 0, x_2);
+            x_4
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instReprCbvSimprocPhase._closed_0`
+    unsafe fn closed_15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Tactic_Cbv_instReprCbvSimprocPhase_repr___boxed
+                        as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.PersistentHashMap.empty._at_.Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocs.default.spec_0._closed_0`
+    unsafe fn closed_17() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_PersistentHashMap_empty___at___00Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocs_default_spec__0___redArg();
+            x_1
+        }
+    }
+
+    /// `Lean.PersistentHashMap.empty._at_.Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocs.default.spec_0._redArg._closed_0`
+    unsafe fn closed_19() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg();
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocs.default._closed_0`
+    unsafe fn closed_18() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_19();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocs.default._closed_1`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_17();
+            let x_2: *mut lean_object = closed_18();
+            lean_inc_n(x_1, 2);
+            lean_inc_n(x_2, 3);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 5, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_1);
+                lean_ctor_set(o, 4, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instToFormatCbvSimprocEntry._closed_0`
+    unsafe fn closed_20() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Tactic_Cbv_instToFormatCbvSimprocEntry___lam__0
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instBEqCbvSimprocPhase._closed_0`
+    unsafe fn closed_21() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Tactic_Cbv_instBEqCbvSimprocPhase_beq___boxed
+                        as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocDeclExtState.default._closed_0`
+    unsafe fn closed_23() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_19();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instInhabitedBuiltinCbvSimprocs.default._closed_0`
+    unsafe fn closed_25() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = lean_box(16);
+            let x_3: *mut lean_object = l_Array_replicate(lean_box(0), x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instInhabitedBuiltinCbvSimprocs.default._closed_1`
+    unsafe fn closed_24() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_25();
+            let x_2: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocDeclExtState.default._closed_1`
+    unsafe fn closed_22() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_23();
+            let x_2: *mut lean_object = closed_24();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instInhabitedBuiltinCbvSimprocs.default._closed_2`
+    unsafe fn closed_26() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_24();
+            lean_inc_n(x_1, 2);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_1);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instBEqCbvSimprocEntry`
+    pub unsafe fn init_l_Lean_Meta_Tactic_Cbv_instBEqCbvSimprocEntry() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instHashableCbvSimprocPhase`
+    pub unsafe fn init_l_Lean_Meta_Tactic_Cbv_instHashableCbvSimprocPhase() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocPhase.default`
+    pub unsafe fn init_l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocPhase_default() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instToExprCbvSimprocPhase`
+    pub unsafe fn init_l_Lean_Meta_Tactic_Cbv_instToExprCbvSimprocPhase() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocDecl.default`
+    pub unsafe fn init_l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocDecl_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_11();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocOLeanEntry.default`
+    pub unsafe fn init_l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocOLeanEntry_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_13();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocDecl`
+    pub unsafe fn init_l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocDecl() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocDecl_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocDeclExtState`
+    pub unsafe fn init_l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocDeclExtState()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocDeclExtState_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instReprCbvSimprocPhase`
+    pub unsafe fn init_l_Lean_Meta_Tactic_Cbv_instReprCbvSimprocPhase() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_15();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocs.default`
+    pub unsafe fn init_l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocs_default() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object = closed_16();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instToFormatCbvSimprocEntry`
+    pub unsafe fn init_l_Lean_Meta_Tactic_Cbv_instToFormatCbvSimprocEntry() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instInhabitedBuiltinCbvSimprocs`
+    pub unsafe fn init_l_Lean_Meta_Tactic_Cbv_instInhabitedBuiltinCbvSimprocs() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object =
+                l_Lean_Meta_Tactic_Cbv_instInhabitedBuiltinCbvSimprocs_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instBEqCbvSimprocPhase`
+    pub unsafe fn init_l_Lean_Meta_Tactic_Cbv_instBEqCbvSimprocPhase() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_21();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocs`
+    pub unsafe fn init_l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocs() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocs_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocDeclExtState.default`
+    pub unsafe fn init_l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocDeclExtState_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_22();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocPhase`
+    pub unsafe fn init_l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocPhase() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocOLeanEntry`
+    pub unsafe fn init_l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocOLeanEntry() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object =
+                l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocOLeanEntry_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Tactic.Cbv.instInhabitedBuiltinCbvSimprocs.default`
+    pub unsafe fn init_l_Lean_Meta_Tactic_Cbv_instInhabitedBuiltinCbvSimprocs_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_26();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

@@ -65,3 +65,19 @@ impl TransformAltFVars {
         TransformAltFVars(unsafe { self.0.with_field(4, crate::obj::into_obj(v), 5, 0) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    /// `Lean.Meta.MatcherApp.transform._at_.Lean.Meta.MatcherApp.inferMatchType.spec_4._boxed_const_1`
+    pub unsafe fn init_l_Lean_Meta_MatcherApp_transform___at___00Lean_Meta_MatcherApp_inferMatchType_spec__4___boxed__const__1()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: usize = 0usize;
+            let x_2: *mut lean_object = lean_box_usize(x_1);
+            x_2
+        }
+    }
+}

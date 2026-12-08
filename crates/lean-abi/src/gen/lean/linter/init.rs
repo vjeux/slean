@@ -100,3 +100,144 @@ impl LinterSetsState {
         LinterSetsState(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Array_mkEmpty(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
+        static l_Lean_Linter_instInhabitedLinterSetsState_default: *mut lean_object;
+        fn l_Lean_Name_mkStr3(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+    }
+
+    /// `Lean.Linter.instInhabitedLinterSetsState.default._closed_0`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Linter.instInhabitedLinterSetsState.default._closed_1`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = lean_box(1);
+            lean_inc_n(x_1, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Linter.linterMessageTag._closed_0`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("_linter".as_ptr() as *const core::ffi::c_char, 7);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Linter.Init.0.Lean.Linter.initFn._closed_5._@.Lean.Linter.Init.426764049._hygCtx._hyg.2`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Linter".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Linter.Init.0.Lean.Linter.initFn._closed_4._@.Lean.Linter.Init.426764049._hygCtx._hyg.2`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.Linter.linterMessageTag._closed_1`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Linter.instEmptyCollectionLinterSets`
+    pub unsafe fn init_l_Lean_Linter_instEmptyCollectionLinterSets() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(1);
+            x_1
+        }
+    }
+
+    /// `Lean.Linter.instInhabitedLinterSets._aux_1`
+    pub unsafe fn init_l_Lean_Linter_instInhabitedLinterSets___aux__1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(1);
+            x_1
+        }
+    }
+
+    /// `Lean.Linter.instEmptyCollectionLinterSets._aux_1`
+    pub unsafe fn init_l_Lean_Linter_instEmptyCollectionLinterSets___aux__1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(1);
+            x_1
+        }
+    }
+
+    /// `Lean.Linter.instInhabitedLinterSetsState.default`
+    pub unsafe fn init_l_Lean_Linter_instInhabitedLinterSetsState_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Linter.instInhabitedLinterSets`
+    pub unsafe fn init_l_Lean_Linter_instInhabitedLinterSets() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(1);
+            x_1
+        }
+    }
+
+    /// `Lean.Linter.linterMessageTag`
+    pub unsafe fn init_l_Lean_Linter_linterMessageTag() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Linter.instInhabitedLinterSetsState`
+    pub unsafe fn init_l_Lean_Linter_instInhabitedLinterSetsState() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Linter_instInhabitedLinterSetsState_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

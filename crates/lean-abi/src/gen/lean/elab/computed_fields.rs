@@ -84,9 +84,9 @@ impl Context {
     }
 }
 
-/// The module's built-in registrations, in initialization order (lean-abi-gen's builtins).
-pub mod registrations {
-    #![allow(unused_unsafe, clippy::all)]
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
     use slean_rt::lean::*;
 
     unsafe extern "C" {
@@ -289,8 +289,19 @@ pub mod registrations {
         }
     }
 
+    /// `_private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_._private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_.Lean.Elab.ComputedFields.overrideComputedFields.spec_2.spec_2._boxed_const_1`
+    pub unsafe fn init_l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00__private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00Lean_Elab_ComputedFields_overrideComputedFields_spec__2_spec__2___boxed__const__1()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: usize = 0usize;
+            let x_2: *mut lean_object = lean_box_usize(x_1);
+            x_2
+        }
+    }
+
     /// `_private.Lean.Elab.ComputedFields.0.Lean.Elab.ComputedFields.computedFieldAttr._regBuiltin.Lean.Elab.ComputedFields.computedFieldAttr.docString_1`
-    pub unsafe fn reg_0() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_ComputedFields_0__Lean_Elab_ComputedFields_computedFieldAttr___regBuiltin_Lean_Elab_ComputedFields_computedFieldAttr_docString__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_0();
             let x_3: *mut lean_object = closed_5();
@@ -302,7 +313,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.ComputedFields.0.Lean.Elab.ComputedFields.computedFieldAttr._regBuiltin.Lean.Elab.ComputedFields.computedFieldAttr.declRange_3`
-    pub unsafe fn reg_1() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_ComputedFields_0__Lean_Elab_ComputedFields_computedFieldAttr___regBuiltin_Lean_Elab_ComputedFields_computedFieldAttr_declRange__3()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_0();
             let x_3: *mut lean_object = closed_6();

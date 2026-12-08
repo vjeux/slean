@@ -277,3 +277,17 @@ impl RpcSession {
         RpcSession(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    /// `Lean.Server.FileWorker.RpcSession.keepAliveTimeMs`
+    pub unsafe fn init_l_Lean_Server_FileWorker_RpcSession_keepAliveTimeMs() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(30000);
+            x_1
+        }
+    }
+}

@@ -32,3 +32,180 @@ impl EqnsExtState {
         &self.0
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Array_mkEmpty(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
+        fn l_Array_push(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_Meta_backward_eqns_deepRecursiveSplit: *mut lean_object;
+        static l_Lean_Meta_backward_eqns_nonrecursive: *mut lean_object;
+        static l_Lean_Meta_instInhabitedEqnsExtState_default: *mut lean_object;
+        fn l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg() -> *mut lean_object;
+        static l_Lean_backward_defeqAttrib_useBackward: *mut lean_object;
+    }
+
+    /// `Lean.Meta.eqnThmSuffixBasePrefix._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("eq_".as_ptr() as *const core::ffi::c_char, 3);
+            x_1
+        }
+    }
+
+    /// `Lean.addMessageContextPartial._at_.Lean.throwError._at_.Lean.throwReservedNameNotAvailable._at_.Lean.ensureReservedNameAvailable._at_.Lean.Meta.ensureEqnReservedNamesAvailable.spec_0.spec_0.spec_1.spec_2._closed_0`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg();
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.instInhabitedEqnsExtState.default._closed_0`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.eqnThmSuffixBase._closed_0`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("eq".as_ptr() as *const core::ffi::c_char, 2);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.eqn1ThmSuffix._closed_0`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("eq_1".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.eqUnfoldThmSuffix._closed_0`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("eq_unfold".as_ptr() as *const core::ffi::c_char, 9);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.unfoldThmSuffix._closed_0`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("eq_def".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.eqnAffectingOptions._closed_0`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_backward_defeqAttrib_useBackward;
+            let x_2: *mut lean_object = l_Lean_Meta_backward_eqns_deepRecursiveSplit;
+            let x_3: *mut lean_object = l_Lean_Meta_backward_eqns_nonrecursive;
+            let x_4: *mut lean_object = lean_box(3);
+            let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_3);
+            lean_inc_n(x_2, 1);
+            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_2);
+            lean_inc_n(x_1, 1);
+            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
+            x_8
+        }
+    }
+
+    /// `Lean.Meta.eqnThmSuffixBasePrefix`
+    pub unsafe fn init_l_Lean_Meta_eqnThmSuffixBasePrefix() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.instInhabitedEqnsExtState.default`
+    pub unsafe fn init_l_Lean_Meta_instInhabitedEqnsExtState_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.instInhabitedEqnsExtState`
+    pub unsafe fn init_l_Lean_Meta_instInhabitedEqnsExtState() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_instInhabitedEqnsExtState_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.eqnThmSuffixBase`
+    pub unsafe fn init_l_Lean_Meta_eqnThmSuffixBase() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.eqn1ThmSuffix`
+    pub unsafe fn init_l_Lean_Meta_eqn1ThmSuffix() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.eqUnfoldThmSuffix`
+    pub unsafe fn init_l_Lean_Meta_eqUnfoldThmSuffix() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.unfoldThmSuffix`
+    pub unsafe fn init_l_Lean_Meta_unfoldThmSuffix() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.eqnAffectingOptions`
+    pub unsafe fn init_l_Lean_Meta_eqnAffectingOptions() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

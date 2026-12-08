@@ -81,3 +81,98 @@ impl RecArgInfo {
         RecArgInfo(unsafe { self.0.with_field(5, crate::obj::into_obj(v), 6, 0) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Array_emptyWithCapacity(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_Elab_Structural_instInhabitedIndGroupInst_default: *mut lean_object;
+        static l_Lean_Elab_Structural_instInhabitedRecArgInfo_default: *mut lean_object;
+        fn l_Lean_Elab_Structural_instReprRecArgInfo_repr___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+    }
+
+    /// `Lean.Elab.Structural.instReprRecArgInfo._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Elab_Structural_instReprRecArgInfo_repr___boxed
+                        as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Structural.instInhabitedRecArgInfo.default._closed_0`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Elab.Structural.instInhabitedRecArgInfo.default._closed_1`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Elab_Structural_instInhabitedIndGroupInst_default;
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object = closed_2();
+            let x_4: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 2);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 6, 0);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_3);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_3);
+                lean_ctor_set(o, 4, x_1);
+                lean_ctor_set(o, 5, x_2);
+                o
+            };
+            x_5
+        }
+    }
+
+    /// `Lean.Elab.Structural.instInhabitedRecArgInfo`
+    pub unsafe fn init_l_Lean_Elab_Structural_instInhabitedRecArgInfo() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Elab_Structural_instInhabitedRecArgInfo_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Structural.instReprRecArgInfo`
+    pub unsafe fn init_l_Lean_Elab_Structural_instReprRecArgInfo() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Structural.instInhabitedRecArgInfo.default`
+    pub unsafe fn init_l_Lean_Elab_Structural_instInhabitedRecArgInfo_default() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

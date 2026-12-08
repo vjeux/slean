@@ -268,3 +268,82 @@ impl DeltaStepResult {
         }
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Lean_Meta_CheckAssignment_instMonadCacheExprCheckAssignmentM___private__1___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+            a7: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Meta_CheckAssignment_instMonadCacheExprCheckAssignmentM___private__3___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+            a7: *mut lean_object,
+            a8: *mut lean_object,
+        ) -> *mut lean_object;
+    }
+
+    /// `Lean.Meta.CheckAssignment.instMonadCacheExprCheckAssignmentM._closed_1`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Meta_CheckAssignment_instMonadCacheExprCheckAssignmentM___private__3___boxed as *mut core::ffi::c_void, 9, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.CheckAssignment.instMonadCacheExprCheckAssignmentM._closed_0`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Meta_CheckAssignment_instMonadCacheExprCheckAssignmentM___private__1___boxed as *mut core::ffi::c_void, 8, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.CheckAssignment.instMonadCacheExprCheckAssignmentM._closed_2`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.CheckAssignment.instMonadCacheExprCheckAssignmentM`
+    pub unsafe fn init_l_Lean_Meta_CheckAssignment_instMonadCacheExprCheckAssignmentM()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

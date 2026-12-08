@@ -837,34 +837,228 @@ impl TokenCacheEntry {
     }
 }
 
-/// The module's built-in registrations, in initialization order (lean-abi-gen's builtins).
-pub mod registrations {
-    #![allow(unused_unsafe, clippy::all)]
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
     use slean_rt::lean::*;
 
     unsafe extern "C" {
+        fn l_Array_emptyWithCapacity(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Array_mkEmpty(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
+        fn l_Array_push(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
         fn l_Lean_Name_mkStr3(
             a0: *mut lean_object,
             a1: *mut lean_object,
             a2: *mut lean_object,
         ) -> *mut lean_object;
+        fn l_Lean_Name_mkStr4(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Parser_Error_toString(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Parser_FirstTokens_toStr___boxed(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Parser_SyntaxStack_instHAppendArraySyntax___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Parser_instBEqCacheableParserContext___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Parser_instBEqError_beq___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Parser_instBEqParserCacheKey_beq___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Parser_instCoeParserContextInputContext___lam__0___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Parser_instHashableParserCacheKey___lam__0___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_Parser_instInhabitedError_default: *mut lean_object;
+        fn l_Lean_Parser_instInhabitedParserFn___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_Parser_instInhabitedParserInfo_default: *mut lean_object;
+        fn l_Lean_Parser_instInhabitedParserInfo_default___lam__0___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Parser_instInhabitedParserInfo_default___lam__1___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_Parser_instInhabitedParser_default: *mut lean_object;
         fn l_Lean_addBuiltinDocString(
             a0: *mut lean_object,
             a1: *mut lean_object,
         ) -> *mut lean_object;
+        static l_Lean_instInhabitedFileMap_default: *mut lean_object;
+        fn l_Lean_mkAtom(a0: *mut lean_object) -> *mut lean_object;
+        fn l_String_decEq___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
     }
 
-    /// `_private.Lean.Parser.Types.0.Lean.Parser.withCache._regBuiltin.Lean.Parser.withCache.docString_1._closed_0`
+    /// `Lean.Parser.instInhabitedInputContext._closed_0`
     unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("withCache".as_ptr() as *const core::ffi::c_char, 9);
+                lean_mk_string_from_bytes("".as_ptr() as *const core::ffi::c_char, 0);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.instInhabitedError.default._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_1();
+            let x_3: *mut lean_object = lean_box(0);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Parser.SyntaxStack.empty._closed_0`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.SyntaxStack.empty._closed_1`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_3();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.instHashableParserCacheKey._closed_0`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Parser_instHashableParserCacheKey___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.InputContext.endPos_valid._autoParam._closed_5`
+    unsafe fn closed_14() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.InputContext.endPos_valid._autoParam._closed_8`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("null".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.InputContext.endPos_valid._autoParam._closed_9`
+    unsafe fn closed_15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_16();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.InputContext.endPos_valid._autoParam._closed_16`
+    unsafe fn closed_13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_14();
+            let x_2: *mut lean_object = closed_15();
+            let x_3: *mut lean_object = lean_box(2);
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Parser.InputContext.endPos_valid._autoParam._closed_17`
+    unsafe fn closed_22() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_13();
+            let x_2: *mut lean_object = closed_14();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Array_push(lean_box(0), x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.InputContext.endPos_valid._autoParam._closed_14`
+    unsafe fn closed_24() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("optConfig".as_ptr() as *const core::ffi::c_char, 9);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.InputContext.endPos_valid._autoParam._closed_2`
+    unsafe fn closed_25() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Tactic".as_ptr() as *const core::ffi::c_char, 6);
             x_1
         }
     }
 
     /// `Lean.Parser.InputContext.endPos_valid._autoParam._closed_1`
-    unsafe fn closed_2() -> *mut lean_object {
+    unsafe fn closed_26() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Parser".as_ptr() as *const core::ffi::c_char, 6);
@@ -873,7 +1067,7 @@ pub mod registrations {
     }
 
     /// `Lean.Parser.InputContext.endPos_valid._autoParam._closed_0`
-    unsafe fn closed_3() -> *mut lean_object {
+    unsafe fn closed_27() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
@@ -881,12 +1075,552 @@ pub mod registrations {
         }
     }
 
-    /// `_private.Lean.Parser.Types.0.Lean.Parser.withCache._regBuiltin.Lean.Parser.withCache.docString_1._closed_1`
-    unsafe fn closed_0() -> *mut lean_object {
+    /// `Lean.Parser.InputContext.endPos_valid._autoParam._closed_15`
+    unsafe fn closed_23() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1();
-            let x_2: *mut lean_object = closed_2();
-            let x_3: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_24();
+            let x_2: *mut lean_object = closed_25();
+            let x_3: *mut lean_object = closed_26();
+            let x_4: *mut lean_object = closed_27();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.InputContext.endPos_valid._autoParam._closed_18`
+    unsafe fn closed_21() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_22();
+            let x_2: *mut lean_object = closed_23();
+            let x_3: *mut lean_object = lean_box(2);
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Parser.InputContext.endPos_valid._autoParam._closed_10`
+    unsafe fn closed_30() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("simp".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.InputContext.endPos_valid._autoParam._closed_12`
+    unsafe fn closed_29() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_30();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_mkAtom(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.InputContext.endPos_valid._autoParam._closed_13`
+    unsafe fn closed_28() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_29();
+            let x_2: *mut lean_object = closed_14();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Array_push(lean_box(0), x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.InputContext.endPos_valid._autoParam._closed_19`
+    unsafe fn closed_20() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_21();
+            let x_2: *mut lean_object = closed_28();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Array_push(lean_box(0), x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.InputContext.endPos_valid._autoParam._closed_20`
+    unsafe fn closed_19() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_13();
+            let x_2: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Array_push(lean_box(0), x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.InputContext.endPos_valid._autoParam._closed_21`
+    unsafe fn closed_18() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_13();
+            let x_2: *mut lean_object = closed_19();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Array_push(lean_box(0), x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.InputContext.endPos_valid._autoParam._closed_22`
+    unsafe fn closed_17() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_13();
+            let x_2: *mut lean_object = closed_18();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Array_push(lean_box(0), x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.InputContext.endPos_valid._autoParam._closed_23`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_13();
+            let x_2: *mut lean_object = closed_17();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Array_push(lean_box(0), x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.InputContext.endPos_valid._autoParam._closed_11`
+    unsafe fn closed_31() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_30();
+            let x_2: *mut lean_object = closed_25();
+            let x_3: *mut lean_object = closed_26();
+            let x_4: *mut lean_object = closed_27();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.InputContext.endPos_valid._autoParam._closed_24`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            let x_2: *mut lean_object = closed_31();
+            let x_3: *mut lean_object = lean_box(2);
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Parser.InputContext.endPos_valid._autoParam._closed_25`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_11();
+            let x_2: *mut lean_object = closed_14();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Array_push(lean_box(0), x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.InputContext.endPos_valid._autoParam._closed_26`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            let x_2: *mut lean_object = closed_15();
+            let x_3: *mut lean_object = lean_box(2);
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Parser.InputContext.endPos_valid._autoParam._closed_27`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            let x_2: *mut lean_object = closed_14();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Array_push(lean_box(0), x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.InputContext.endPos_valid._autoParam._closed_6`
+    unsafe fn closed_33() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "tacticSeq1Indented".as_ptr() as *const core::ffi::c_char,
+                18,
+            );
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.InputContext.endPos_valid._autoParam._closed_7`
+    unsafe fn closed_32() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_33();
+            let x_2: *mut lean_object = closed_25();
+            let x_3: *mut lean_object = closed_26();
+            let x_4: *mut lean_object = closed_27();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.InputContext.endPos_valid._autoParam._closed_28`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_8();
+            let x_2: *mut lean_object = closed_32();
+            let x_3: *mut lean_object = lean_box(2);
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Parser.InputContext.endPos_valid._autoParam._closed_29`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            let x_2: *mut lean_object = closed_14();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Array_push(lean_box(0), x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.InputContext.endPos_valid._autoParam._closed_3`
+    unsafe fn closed_35() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("tacticSeq".as_ptr() as *const core::ffi::c_char, 9);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.InputContext.endPos_valid._autoParam._closed_4`
+    unsafe fn closed_34() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_35();
+            let x_2: *mut lean_object = closed_25();
+            let x_3: *mut lean_object = closed_26();
+            let x_4: *mut lean_object = closed_27();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.InputContext.endPos_valid._autoParam._closed_30`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            let x_2: *mut lean_object = closed_34();
+            let x_3: *mut lean_object = lean_box(2);
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Parser.Error.instToString._closed_0`
+    unsafe fn closed_36() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Parser_Error_toString as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.instBEqParserCacheKey._closed_0`
+    unsafe fn closed_37() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Parser_instBEqParserCacheKey_beq___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.instInhabitedParserFn._closed_0`
+    unsafe fn closed_38() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Parser_instInhabitedParserFn___lam__0___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.instCoeParserContextInputContext._closed_0`
+    unsafe fn closed_39() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Parser_instCoeParserContextInputContext___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.SyntaxStack.instHAppendArraySyntax._closed_0`
+    unsafe fn closed_40() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Parser_SyntaxStack_instHAppendArraySyntax___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.instBEqCacheableParserContext.unsafe_2._closed_0`
+    unsafe fn closed_42() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_String_decEq___boxed as *mut core::ffi::c_void, 2, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.instBEqCacheableParserContext._closed_0`
+    unsafe fn closed_41() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_42();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Parser_instBEqCacheableParserContext___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    3,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.instInhabitedParserInfo.default._closed_1`
+    unsafe fn closed_44() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Parser_instInhabitedParserInfo_default___lam__1___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.instInhabitedParserInfo.default._closed_0`
+    unsafe fn closed_45() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Parser_instInhabitedParserInfo_default___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.instInhabitedParserInfo.default._closed_2`
+    unsafe fn closed_43() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(1);
+            let x_2: *mut lean_object = closed_44();
+            let x_3: *mut lean_object = closed_45();
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Parser.instInhabitedInputContext._closed_1`
+    unsafe fn closed_46() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Lean_instInhabitedFileMap_default;
+            let x_3: *mut lean_object = closed_1();
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 2);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 4, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_3);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Parser.instInhabitedParser.default._closed_0`
+    unsafe fn closed_47() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_38();
+            let x_2: *mut lean_object = closed_43();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.instBEqError._closed_0`
+    unsafe fn closed_48() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Parser_instBEqError_beq___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.FirstTokens.instToString._closed_0`
+    unsafe fn closed_49() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Parser_FirstTokens_toStr___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Types.0.Lean.Parser.withCache._regBuiltin.Lean.Parser.withCache.docString_1._closed_0`
+    unsafe fn closed_51() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("withCache".as_ptr() as *const core::ffi::c_char, 9);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Types.0.Lean.Parser.withCache._regBuiltin.Lean.Parser.withCache.docString_1._closed_1`
+    unsafe fn closed_50() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_51();
+            let x_2: *mut lean_object = closed_26();
+            let x_3: *mut lean_object = closed_27();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -896,18 +1630,238 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Parser.Types.0.Lean.Parser.withCache._regBuiltin.Lean.Parser.withCache.docString_1._closed_2`
-    unsafe fn closed_4() -> *mut lean_object {
+    unsafe fn closed_52() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes("Run `p` and record result in parser cache for any further invocation with this `parserName`, parser context, and parser state.\n`p` cannot access syntax stack elements pushed before the invocation in order to make caching independent of parser history.\nAs this excludes trailing parsers from being cached, we also reset `lhsPrec`, which is not read but set by leading parsers, to 0\nin order to increase cache hits. Finally, `errorMsg` is also reset to `none` as a leading parser should not be called in the first\nplace if there was an error.".as_ptr() as *const core::ffi::c_char, 540);
             x_1
         }
     }
 
-    /// `_private.Lean.Parser.Types.0.Lean.Parser.withCache._regBuiltin.Lean.Parser.withCache.docString_1`
-    pub unsafe fn reg_0() -> *mut lean_object {
+    /// `Lean.Parser.instInhabitedParserInfo`
+    pub unsafe fn init_l_Lean_Parser_instInhabitedParserInfo() -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_0();
-            let x_3: *mut lean_object = closed_4();
+            let x_1: *mut lean_object = l_Lean_Parser_instInhabitedParserInfo_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.instInhabitedError.default`
+    pub unsafe fn init_l_Lean_Parser_instInhabitedError_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.instInhabitedFirstTokens.default`
+    pub unsafe fn init_l_Lean_Parser_instInhabitedFirstTokens_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.SyntaxStack.empty`
+    pub unsafe fn init_l_Lean_Parser_SyntaxStack_empty() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.instHashableParserCacheKey`
+    pub unsafe fn init_l_Lean_Parser_instHashableParserCacheKey() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.InputContext.endPos_valid._autoParam`
+    pub unsafe fn init_l_Lean_Parser_InputContext_endPos__valid___autoParam() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Error.instToString`
+    pub unsafe fn init_l_Lean_Parser_Error_instToString() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_36();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.instBEqParserCacheKey`
+    pub unsafe fn init_l_Lean_Parser_instBEqParserCacheKey() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_37();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.instInhabitedParserFn`
+    pub unsafe fn init_l_Lean_Parser_instInhabitedParserFn() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_38();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.instCoeParserContextInputContext`
+    pub unsafe fn init_l_Lean_Parser_instCoeParserContextInputContext() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_39();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.SyntaxStack.instHAppendArraySyntax`
+    pub unsafe fn init_l_Lean_Parser_SyntaxStack_instHAppendArraySyntax() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_40();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.instBEqCacheableParserContext`
+    pub unsafe fn init_l_Lean_Parser_instBEqCacheableParserContext() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_41();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.instInhabitedParserInfo.default`
+    pub unsafe fn init_l_Lean_Parser_instInhabitedParserInfo_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_43();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.instInhabitedInputContext`
+    pub unsafe fn init_l_Lean_Parser_instInhabitedInputContext() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_46();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.instInhabitedError`
+    pub unsafe fn init_l_Lean_Parser_instInhabitedError() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Parser_instInhabitedError_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.instInhabitedParser`
+    pub unsafe fn init_l_Lean_Parser_instInhabitedParser() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Parser_instInhabitedParser_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.instInhabitedParser.default`
+    pub unsafe fn init_l_Lean_Parser_instInhabitedParser_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_47();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.argPrec`
+    pub unsafe fn init_l_Lean_Parser_argPrec() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(1023);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.InputContext.mk._auto_1`
+    pub unsafe fn init_l_Lean_Parser_InputContext_mk___auto__1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.instBEqError`
+    pub unsafe fn init_l_Lean_Parser_instBEqError() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_48();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.maxPrec`
+    pub unsafe fn init_l_Lean_Parser_maxPrec() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(1024);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.minPrec`
+    pub unsafe fn init_l_Lean_Parser_minPrec() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(10);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.FirstTokens.instToString`
+    pub unsafe fn init_l_Lean_Parser_FirstTokens_instToString() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_49();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.leadPrec`
+    pub unsafe fn init_l_Lean_Parser_leadPrec() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(1022);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.instInhabitedFirstTokens`
+    pub unsafe fn init_l_Lean_Parser_instInhabitedFirstTokens() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Types.0.Lean.Parser.withCache._regBuiltin.Lean.Parser.withCache.docString_1`
+    pub unsafe fn reg_l___private_Lean_Parser_Types_0__Lean_Parser_withCache___regBuiltin_Lean_Parser_withCache_docString__1()
+    -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_50();
+            let x_3: *mut lean_object = closed_52();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);

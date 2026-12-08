@@ -212,3 +212,161 @@ impl State {
         State(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 3, 0) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Array_emptyWithCapacity(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Array_mkEmpty(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
+        fn l_Array_replicate(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_Elab_Term_CollectPatternVars_instInhabitedContext_default: *mut lean_object;
+        static l_Lean_Elab_Term_CollectPatternVars_instInhabitedState_default: *mut lean_object;
+        static l_Lean_NameSet_empty: *mut lean_object;
+    }
+
+    /// `Lean.Elab.Term.CollectPatternVars.instInhabitedState.default._closed_0`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Elab.Term.CollectPatternVars.instInhabitedContext.default._closed_1`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = lean_box(16);
+            let x_3: *mut lean_object = l_Array_replicate(lean_box(0), x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Elab.Term.CollectPatternVars.instInhabitedContext.default._closed_2`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            let x_2: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Elab.Term.CollectPatternVars.instInhabitedContext.default._closed_0`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Elab.Term.CollectPatternVars.instInhabitedContext.default._closed_3`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object = closed_2();
+            let x_4: *mut lean_object = lean_box(0);
+            let x_5: *mut lean_object = closed_4();
+            let x_6: u8 = 0u8;
+            let x_7: *mut lean_object = lean_box(0);
+            let x_8: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_5, 2);
+            let x_9: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 8, 2);
+                lean_ctor_set(o, 0, x_8);
+                lean_ctor_set(o, 1, x_7);
+                lean_ctor_set(o, 2, x_5);
+                lean_ctor_set(o, 3, x_4);
+                lean_ctor_set(o, 4, x_5);
+                lean_ctor_set(o, 5, x_3);
+                lean_ctor_set(o, 6, x_2);
+                lean_ctor_set(o, 7, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_9, 8 * 8 + 0, x_6);
+            lean_ctor_set_uint8(x_9, 8 * 8 + 1, x_6);
+            x_9
+        }
+    }
+
+    /// `Lean.Elab.Term.CollectPatternVars.instInhabitedState.default._closed_1`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = l_Lean_NameSet_empty;
+            lean_inc_n(x_1, 2);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Elab.Term.CollectPatternVars.instInhabitedContext`
+    pub unsafe fn init_l_Lean_Elab_Term_CollectPatternVars_instInhabitedContext() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object =
+                l_Lean_Elab_Term_CollectPatternVars_instInhabitedContext_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Term.CollectPatternVars.instInhabitedContext.default`
+    pub unsafe fn init_l_Lean_Elab_Term_CollectPatternVars_instInhabitedContext_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Term.CollectPatternVars.instInhabitedState`
+    pub unsafe fn init_l_Lean_Elab_Term_CollectPatternVars_instInhabitedState() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object =
+                l_Lean_Elab_Term_CollectPatternVars_instInhabitedState_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Term.CollectPatternVars.instInhabitedState.default`
+    pub unsafe fn init_l_Lean_Elab_Term_CollectPatternVars_instInhabitedState_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

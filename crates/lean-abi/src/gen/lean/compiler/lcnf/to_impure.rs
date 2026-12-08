@@ -59,12 +59,69 @@ impl BuilderState {
     }
 }
 
-/// The module's built-in registrations, in initialization order (lean-abi-gen's builtins).
-pub mod registrations {
-    #![allow(unused_unsafe, clippy::all)]
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
     use slean_rt::lean::*;
 
     unsafe extern "C" {
+        fn l_IO_instMonadLiftSTRealWorldBaseIO___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Compiler_LCNF_instMonadCompilerM___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Compiler_LCNF_instMonadCompilerM___lam__1___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+            a7: *mut lean_object,
+            a8: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Compiler_LCNF_toImpure___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Core_instMonadCoreM___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Core_instMonadCoreM___lam__1___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Core_liftIOCore___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
         fn l_Lean_Name_num___override(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -81,10 +138,492 @@ pub mod registrations {
             a0: *mut lean_object,
             a1: *mut lean_object,
         ) -> *mut lean_object;
+        fn l_ReaderT_bind___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+            a7: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_ReaderT_instApplicativeOfMonad___redArg___lam__1(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_ReaderT_instApplicativeOfMonad___redArg___lam__3(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_ReaderT_instApplicativeOfMonad___redArg___lam__4(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_ReaderT_instFunctorOfMonad___redArg___lam__0(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_ReaderT_instFunctorOfMonad___redArg___lam__1(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_ReaderT_instMonadLift___redArg___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_StateRefT_x27_get___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_StateRefT_x27_instMonad___redArg(a0: *mut lean_object) -> *mut lean_object;
+        fn l_StateRefT_x27_lift___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l___private_Lean_Compiler_LCNF_ToImpure_0__Lean_Compiler_LCNF_instMonadFVarSubstStateToImpureMPure___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l___private_Lean_Compiler_LCNF_ToImpure_0__Lean_Compiler_LCNF_instMonadFVarSubstToImpureMPureTrue___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_instMonadEIO___redArg() -> *mut lean_object;
+        fn l_instMonadLiftBaseIOEIO___redArg___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_instMonadLiftTOfMonadLift___redArg___lam__0(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_instMonadLiftT___redArg___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+    }
+
+    /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.instMonadFVarSubstStateToImpureMPure._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l___private_Lean_Compiler_LCNF_ToImpure_0__Lean_Compiler_LCNF_instMonadFVarSubstStateToImpureMPure___lam__0___boxed as *mut core::ffi::c_void, 7, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.instMonadFVarSubstToImpureMPureTrue._closed_0`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_instMonadEIO___redArg();
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.instMonadFVarSubstToImpureMPureTrue._closed_1`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_StateRefT_x27_instMonad___redArg(x_1);
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.instMonadFVarSubstToImpureMPureTrue._closed_2`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Core_instMonadCoreM___lam__0___boxed as *mut core::ffi::c_void,
+                    5,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.instMonadFVarSubstToImpureMPureTrue._closed_3`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Core_instMonadCoreM___lam__1___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.instMonadFVarSubstToImpureMPureTrue._closed_4`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l___private_Lean_Compiler_LCNF_ToImpure_0__Lean_Compiler_LCNF_instMonadFVarSubstToImpureMPureTrue___lam__0___boxed as *mut core::ffi::c_void, 7, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.instMonadFVarSubstToImpureMPureTrue._closed_5`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Compiler_LCNF_instMonadCompilerM___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.instMonadFVarSubstToImpureMPureTrue._closed_6`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Compiler_LCNF_instMonadCompilerM___lam__1___boxed
+                        as *mut core::ffi::c_void,
+                    9,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.instMonadFVarSubstToImpureMPureTrue._closed_7`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_ReaderT_instMonadLift___redArg___lam__0___boxed as *mut core::ffi::c_void,
+                    3,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.instMonadFVarSubstToImpureMPureTrue._closed_8`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_StateRefT_x27_lift___boxed as *mut core::ffi::c_void,
+                    6,
+                    3,
+                );
+                lean_closure_set(c, 0, lean_box(0));
+                lean_closure_set(c, 1, lean_box(0));
+                lean_closure_set(c, 2, lean_box(0));
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.instMonadFVarSubstToImpureMPureTrue._closed_9`
+    unsafe fn closed_14() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Core_liftIOCore___boxed as *mut core::ffi::c_void,
+                    5,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.instMonadFVarSubstToImpureMPureTrue._closed_10`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_instMonadLiftBaseIOEIO___redArg___lam__0___boxed as *mut core::ffi::c_void,
+                    3,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.instMonadFVarSubstToImpureMPureTrue._closed_11`
+    unsafe fn closed_18() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_IO_instMonadLiftSTRealWorldBaseIO___lam__0___boxed as *mut core::ffi::c_void,
+                    3,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.instMonadFVarSubstToImpureMPureTrue._closed_12`
+    unsafe fn closed_19() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_instMonadLiftT___redArg___lam__0___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.instMonadFVarSubstToImpureMPureTrue._closed_13`
+    unsafe fn closed_17() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_18();
+            let x_2: *mut lean_object = closed_19();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_instMonadLiftTOfMonadLift___redArg___lam__0 as *mut core::ffi::c_void,
+                    4,
+                    2,
+                );
+                lean_closure_set(c, 0, x_2);
+                lean_closure_set(c, 1, x_1);
+                c
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.instMonadFVarSubstToImpureMPureTrue._closed_14`
+    unsafe fn closed_15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_16();
+            let x_2: *mut lean_object = closed_17();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_instMonadLiftTOfMonadLift___redArg___lam__0 as *mut core::ffi::c_void,
+                    4,
+                    2,
+                );
+                lean_closure_set(c, 0, x_2);
+                lean_closure_set(c, 1, x_1);
+                c
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.instMonadFVarSubstToImpureMPureTrue._closed_15`
+    unsafe fn closed_13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_14();
+            let x_2: *mut lean_object = closed_15();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_instMonadLiftTOfMonadLift___redArg___lam__0 as *mut core::ffi::c_void,
+                    4,
+                    2,
+                );
+                lean_closure_set(c, 0, x_2);
+                lean_closure_set(c, 1, x_1);
+                c
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.instMonadFVarSubstToImpureMPureTrue._closed_16`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            let x_2: *mut lean_object = closed_13();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_instMonadLiftTOfMonadLift___redArg___lam__0 as *mut core::ffi::c_void,
+                    4,
+                    2,
+                );
+                lean_closure_set(c, 0, x_2);
+                lean_closure_set(c, 1, x_1);
+                c
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.instMonadFVarSubstToImpureMPureTrue._closed_17`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            let x_2: *mut lean_object = closed_11();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_instMonadLiftTOfMonadLift___redArg___lam__0 as *mut core::ffi::c_void,
+                    4,
+                    2,
+                );
+                lean_closure_set(c, 0, x_2);
+                lean_closure_set(c, 1, x_1);
+                c
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.instMonadFVarSubstToImpureMPureTrue._closed_18`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c =
+                    lean_alloc_closure(l_StateRefT_x27_get___boxed as *mut core::ffi::c_void, 5, 4);
+                lean_closure_set(c, 0, lean_box(0));
+                lean_closure_set(c, 1, lean_box(0));
+                lean_closure_set(c, 2, lean_box(0));
+                lean_closure_set(c, 3, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.toImpure._closed_0`
+    unsafe fn closed_21() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Compiler_LCNF_toImpure___lam__0___boxed as *mut core::ffi::c_void,
+                    6,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.toImpure._closed_1`
+    unsafe fn closed_23() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("toImpure".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.toImpure._closed_2`
+    unsafe fn closed_22() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_23();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.toImpure._closed_3`
+    unsafe fn closed_20() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_21();
+            let x_2: *mut lean_object = closed_22();
+            let x_3: u8 = 1u8;
+            let x_4: u8 = 2u8;
+            let x_5: u8 = 1u8;
+            let x_6: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_7: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 3);
+                lean_ctor_set(o, 0, x_6);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_7, 3 * 8 + 0, x_5);
+            lean_ctor_set_uint8(x_7, 3 * 8 + 1, x_4);
+            lean_ctor_set_uint8(x_7, 3 * 8 + 2, x_3);
+            x_7
+        }
     }
 
     /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.initFn._closed_18._@.Lean.Compiler.LCNF.ToImpure.1721792695._hygCtx._hyg.2`
-    unsafe fn closed_1() -> *mut lean_object {
+    unsafe fn closed_25() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "taggedReturnAttr".as_ptr() as *const core::ffi::c_char,
@@ -95,7 +634,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.initFn._closed_10._@.Lean.Compiler.LCNF.ToImpure.1721792695._hygCtx._hyg.2`
-    unsafe fn closed_3() -> *mut lean_object {
+    unsafe fn closed_27() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("LCNF".as_ptr() as *const core::ffi::c_char, 4);
@@ -104,7 +643,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.initFn._closed_8._@.Lean.Compiler.LCNF.ToImpure.1721792695._hygCtx._hyg.2`
-    unsafe fn closed_5() -> *mut lean_object {
+    unsafe fn closed_29() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Compiler".as_ptr() as *const core::ffi::c_char, 8);
@@ -113,7 +652,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.initFn._closed_6._@.Lean.Compiler.LCNF.ToImpure.1721792695._hygCtx._hyg.2`
-    unsafe fn closed_7() -> *mut lean_object {
+    unsafe fn closed_31() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
@@ -122,7 +661,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.initFn._closed_12._@.Lean.Compiler.LCNF.ToImpure.1721792695._hygCtx._hyg.2`
-    unsafe fn closed_10() -> *mut lean_object {
+    unsafe fn closed_34() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("ToImpure".as_ptr() as *const core::ffi::c_char, 8);
@@ -131,7 +670,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.initFn._closed_4._@.Lean.Compiler.LCNF.ToImpure.1721792695._hygCtx._hyg.2`
-    unsafe fn closed_15() -> *mut lean_object {
+    unsafe fn closed_39() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("_private".as_ptr() as *const core::ffi::c_char, 8);
@@ -140,9 +679,9 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.initFn._closed_5._@.Lean.Compiler.LCNF.ToImpure.1721792695._hygCtx._hyg.2`
-    unsafe fn closed_14() -> *mut lean_object {
+    unsafe fn closed_38() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_15();
+            let x_1: *mut lean_object = closed_39();
             let x_2: *mut lean_object = lean_box(0);
             lean_inc_n(x_1, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -151,10 +690,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.initFn._closed_7._@.Lean.Compiler.LCNF.ToImpure.1721792695._hygCtx._hyg.2`
-    unsafe fn closed_13() -> *mut lean_object {
+    unsafe fn closed_37() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_7();
-            let x_2: *mut lean_object = closed_14();
+            let x_1: *mut lean_object = closed_31();
+            let x_2: *mut lean_object = closed_38();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -163,10 +702,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.initFn._closed_9._@.Lean.Compiler.LCNF.ToImpure.1721792695._hygCtx._hyg.2`
-    unsafe fn closed_12() -> *mut lean_object {
+    unsafe fn closed_36() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_5();
-            let x_2: *mut lean_object = closed_13();
+            let x_1: *mut lean_object = closed_29();
+            let x_2: *mut lean_object = closed_37();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -175,10 +714,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.initFn._closed_11._@.Lean.Compiler.LCNF.ToImpure.1721792695._hygCtx._hyg.2`
-    unsafe fn closed_11() -> *mut lean_object {
+    unsafe fn closed_35() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_3();
-            let x_2: *mut lean_object = closed_12();
+            let x_1: *mut lean_object = closed_27();
+            let x_2: *mut lean_object = closed_36();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -187,10 +726,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.initFn._closed_13._@.Lean.Compiler.LCNF.ToImpure.1721792695._hygCtx._hyg.2`
-    unsafe fn closed_9() -> *mut lean_object {
+    unsafe fn closed_33() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_10();
-            let x_2: *mut lean_object = closed_11();
+            let x_1: *mut lean_object = closed_34();
+            let x_2: *mut lean_object = closed_35();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -199,10 +738,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.initFn._closed_14._@.Lean.Compiler.LCNF.ToImpure.1721792695._hygCtx._hyg.2`
-    unsafe fn closed_8() -> *mut lean_object {
+    unsafe fn closed_32() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_9();
+            let x_2: *mut lean_object = closed_33();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_num___override(x_2, x_1);
             x_3
@@ -210,10 +749,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.initFn._closed_15._@.Lean.Compiler.LCNF.ToImpure.1721792695._hygCtx._hyg.2`
-    unsafe fn closed_6() -> *mut lean_object {
+    unsafe fn closed_30() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_7();
-            let x_2: *mut lean_object = closed_8();
+            let x_1: *mut lean_object = closed_31();
+            let x_2: *mut lean_object = closed_32();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -222,10 +761,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.initFn._closed_16._@.Lean.Compiler.LCNF.ToImpure.1721792695._hygCtx._hyg.2`
-    unsafe fn closed_4() -> *mut lean_object {
+    unsafe fn closed_28() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_5();
-            let x_2: *mut lean_object = closed_6();
+            let x_1: *mut lean_object = closed_29();
+            let x_2: *mut lean_object = closed_30();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -234,10 +773,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.initFn._closed_17._@.Lean.Compiler.LCNF.ToImpure.1721792695._hygCtx._hyg.2`
-    unsafe fn closed_2() -> *mut lean_object {
+    unsafe fn closed_26() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_3();
-            let x_2: *mut lean_object = closed_4();
+            let x_1: *mut lean_object = closed_27();
+            let x_2: *mut lean_object = closed_28();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -246,10 +785,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.initFn._closed_19._@.Lean.Compiler.LCNF.ToImpure.1721792695._hygCtx._hyg.2`
-    unsafe fn closed_0() -> *mut lean_object {
+    unsafe fn closed_24() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1();
-            let x_2: *mut lean_object = closed_2();
+            let x_1: *mut lean_object = closed_25();
+            let x_2: *mut lean_object = closed_26();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -258,7 +797,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.taggedReturnAttr._regBuiltin._private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.taggedReturnAttr.docString_1._closed_0`
-    unsafe fn closed_16() -> *mut lean_object {
+    unsafe fn closed_40() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes("Marks an extern definition to be guaranteed to always return tagged values.\nThis information is used to optimize reference counting in the compiler.".as_ptr() as *const core::ffi::c_char, 148);
             x_1
@@ -266,7 +805,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.taggedReturnAttr._regBuiltin._private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.taggedReturnAttr.declRange_3._closed_4`
-    unsafe fn closed_19() -> *mut lean_object {
+    unsafe fn closed_43() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(35);
             let x_2: *mut lean_object = lean_box(23);
@@ -281,7 +820,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.taggedReturnAttr._regBuiltin._private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.taggedReturnAttr.declRange_3._closed_3`
-    unsafe fn closed_20() -> *mut lean_object {
+    unsafe fn closed_44() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(19);
             let x_2: *mut lean_object = lean_box(23);
@@ -296,12 +835,12 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.taggedReturnAttr._regBuiltin._private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.taggedReturnAttr.declRange_3._closed_5`
-    unsafe fn closed_18() -> *mut lean_object {
+    unsafe fn closed_42() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(35);
-            let x_2: *mut lean_object = closed_19();
+            let x_2: *mut lean_object = closed_43();
             let x_3: *mut lean_object = lean_box(19);
-            let x_4: *mut lean_object = closed_20();
+            let x_4: *mut lean_object = closed_44();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -317,7 +856,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.taggedReturnAttr._regBuiltin._private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.taggedReturnAttr.declRange_3._closed_1`
-    unsafe fn closed_22() -> *mut lean_object {
+    unsafe fn closed_46() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(93);
             let x_2: *mut lean_object = lean_box(24);
@@ -332,7 +871,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.taggedReturnAttr._regBuiltin._private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.taggedReturnAttr.declRange_3._closed_0`
-    unsafe fn closed_23() -> *mut lean_object {
+    unsafe fn closed_47() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(18);
@@ -347,12 +886,12 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.taggedReturnAttr._regBuiltin._private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.taggedReturnAttr.declRange_3._closed_2`
-    unsafe fn closed_21() -> *mut lean_object {
+    unsafe fn closed_45() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(93);
-            let x_2: *mut lean_object = closed_22();
+            let x_2: *mut lean_object = closed_46();
             let x_3: *mut lean_object = lean_box(0);
-            let x_4: *mut lean_object = closed_23();
+            let x_4: *mut lean_object = closed_47();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -368,10 +907,10 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.taggedReturnAttr._regBuiltin._private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.taggedReturnAttr.declRange_3._closed_6`
-    unsafe fn closed_17() -> *mut lean_object {
+    unsafe fn closed_41() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_18();
-            let x_2: *mut lean_object = closed_21();
+            let x_1: *mut lean_object = closed_42();
+            let x_2: *mut lean_object = closed_45();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -384,11 +923,284 @@ pub mod registrations {
         }
     }
 
-    /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.taggedReturnAttr._regBuiltin._private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.taggedReturnAttr.docString_1`
-    pub unsafe fn reg_0() -> *mut lean_object {
+    /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.instMonadFVarSubstStateToImpureMPure`
+    pub unsafe fn init_l___private_Lean_Compiler_LCNF_ToImpure_0__Lean_Compiler_LCNF_instMonadFVarSubstStateToImpureMPure()
+    -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_0();
-            let x_3: *mut lean_object = closed_16();
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.instMonadFVarSubstToImpureMPureTrue`
+    pub unsafe fn init_l___private_Lean_Compiler_LCNF_ToImpure_0__Lean_Compiler_LCNF_instMonadFVarSubstToImpureMPureTrue()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = lean_ctor_get(x_1, 0);
+            let x_3: *mut lean_object = lean_ctor_get(x_2, 0);
+            let x_4: *mut lean_object = lean_ctor_get(x_2, 2);
+            let x_5: *mut lean_object = lean_ctor_get(x_2, 3);
+            let x_6: *mut lean_object = lean_ctor_get(x_2, 4);
+            let x_7: *mut lean_object = closed_3();
+            let x_8: *mut lean_object = closed_4();
+            lean_inc_n(x_3, 2);
+            let x_9: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_ReaderT_instFunctorOfMonad___redArg___lam__0 as *mut core::ffi::c_void,
+                    6,
+                    1,
+                );
+                lean_closure_set(c, 0, x_3);
+                c
+            };
+            let x_10: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_ReaderT_instFunctorOfMonad___redArg___lam__1 as *mut core::ffi::c_void,
+                    6,
+                    1,
+                );
+                lean_closure_set(c, 0, x_3);
+                c
+            };
+            let x_11: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_9);
+                lean_ctor_set(o, 1, x_10);
+                o
+            };
+            lean_inc_n(x_6, 1);
+            let x_12: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_ReaderT_instApplicativeOfMonad___redArg___lam__1 as *mut core::ffi::c_void,
+                    6,
+                    1,
+                );
+                lean_closure_set(c, 0, x_6);
+                c
+            };
+            lean_inc_n(x_5, 1);
+            let x_13: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_ReaderT_instApplicativeOfMonad___redArg___lam__3 as *mut core::ffi::c_void,
+                    6,
+                    1,
+                );
+                lean_closure_set(c, 0, x_5);
+                c
+            };
+            lean_inc_n(x_4, 1);
+            let x_14: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_ReaderT_instApplicativeOfMonad___redArg___lam__4 as *mut core::ffi::c_void,
+                    6,
+                    1,
+                );
+                lean_closure_set(c, 0, x_4);
+                c
+            };
+            lean_inc_n(x_7, 1);
+            let x_15: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 5, 0);
+                lean_ctor_set(o, 0, x_11);
+                lean_ctor_set(o, 1, x_7);
+                lean_ctor_set(o, 2, x_14);
+                lean_ctor_set(o, 3, x_13);
+                lean_ctor_set(o, 4, x_12);
+                o
+            };
+            lean_inc_n(x_8, 1);
+            let x_16: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_15);
+                lean_ctor_set(o, 1, x_8);
+                o
+            };
+            let x_17: *mut lean_object = l_StateRefT_x27_instMonad___redArg(x_16);
+            let x_18: *mut lean_object = lean_ctor_get(x_17, 0);
+            let jp_1 = |x_19: *mut lean_object, x_20: u8| -> *mut lean_object {
+                let x_21: *mut lean_object = lean_ctor_get(x_18, 0);
+                let x_22: *mut lean_object = lean_ctor_get(x_18, 2);
+                let x_23: *mut lean_object = lean_ctor_get(x_18, 3);
+                let x_24: *mut lean_object = lean_ctor_get(x_18, 4);
+                let jp_2 = |x_25: *mut lean_object, x_26: u8| -> *mut lean_object {
+                    let x_27: *mut lean_object = closed_5();
+                    let x_28: *mut lean_object = closed_6();
+                    let x_29: *mut lean_object = closed_7();
+                    lean_inc_n(x_21, 1);
+                    let x_30: *mut lean_object = {
+                        let c = lean_alloc_closure(
+                            l_ReaderT_instFunctorOfMonad___redArg___lam__0
+                                as *mut core::ffi::c_void,
+                            6,
+                            1,
+                        );
+                        lean_closure_set(c, 0, x_21);
+                        c
+                    };
+                    let x_31: *mut lean_object = {
+                        let c = lean_alloc_closure(
+                            l_ReaderT_instFunctorOfMonad___redArg___lam__1
+                                as *mut core::ffi::c_void,
+                            6,
+                            1,
+                        );
+                        lean_closure_set(c, 0, x_21);
+                        c
+                    };
+                    let x_32: *mut lean_object = {
+                        let o = lean_alloc_ctor(0, 2, 0);
+                        lean_ctor_set(o, 0, x_30);
+                        lean_ctor_set(o, 1, x_31);
+                        o
+                    };
+                    let x_33: *mut lean_object = {
+                        let c = lean_alloc_closure(
+                            l_ReaderT_instApplicativeOfMonad___redArg___lam__1
+                                as *mut core::ffi::c_void,
+                            6,
+                            1,
+                        );
+                        lean_closure_set(c, 0, x_24);
+                        c
+                    };
+                    let x_34: *mut lean_object = {
+                        let c = lean_alloc_closure(
+                            l_ReaderT_instApplicativeOfMonad___redArg___lam__3
+                                as *mut core::ffi::c_void,
+                            6,
+                            1,
+                        );
+                        lean_closure_set(c, 0, x_23);
+                        c
+                    };
+                    let x_35: *mut lean_object = {
+                        let c = lean_alloc_closure(
+                            l_ReaderT_instApplicativeOfMonad___redArg___lam__4
+                                as *mut core::ffi::c_void,
+                            6,
+                            1,
+                        );
+                        lean_closure_set(c, 0, x_22);
+                        c
+                    };
+                    lean_inc_n(x_28, 1);
+                    let jp_3 = |x_36: *mut lean_object| -> *mut lean_object {
+                        lean_inc_n(x_29, 1);
+                        let jp_4 = |x_37: *mut lean_object| -> *mut lean_object {
+                            let x_38: *mut lean_object = closed_8();
+                            lean_inc_n(x_27, 1);
+                            lean_inc_n(x_38, 1);
+                            let x_39: *mut lean_object = {
+                                let c = lean_alloc_closure(
+                                    l_ReaderT_bind___boxed as *mut core::ffi::c_void,
+                                    8,
+                                    7,
+                                );
+                                lean_closure_set(c, 0, lean_box(0));
+                                lean_closure_set(c, 1, lean_box(0));
+                                lean_closure_set(c, 2, x_37);
+                                lean_closure_set(c, 3, lean_box(0));
+                                lean_closure_set(c, 4, lean_box(0));
+                                lean_closure_set(c, 5, x_38);
+                                lean_closure_set(c, 6, x_27);
+                                c
+                            };
+                            x_39
+                        };
+                        match x_20 as u32 {
+                            0 => {
+                                lean_ctor_set(x_19, 1, x_29);
+                                lean_ctor_set(x_19, 0, x_36);
+                                jp_4(x_19)
+                            }
+                            1 => {
+                                let x_40: *mut lean_object = {
+                                    let o = lean_alloc_ctor(0, 2, 0);
+                                    lean_ctor_set(o, 0, x_36);
+                                    lean_ctor_set(o, 1, x_29);
+                                    o
+                                };
+                                jp_4(x_40)
+                            }
+                            _ => lean_internal_panic_unreachable(),
+                        }
+                    };
+                    match x_26 as u32 {
+                        0 => {
+                            lean_ctor_set(x_25, 4, x_33);
+                            lean_ctor_set(x_25, 3, x_34);
+                            lean_ctor_set(x_25, 2, x_35);
+                            lean_ctor_set(x_25, 1, x_28);
+                            lean_ctor_set(x_25, 0, x_32);
+                            jp_3(x_25)
+                        }
+                        1 => {
+                            let x_41: *mut lean_object = {
+                                let o = lean_alloc_ctor(0, 5, 0);
+                                lean_ctor_set(o, 0, x_32);
+                                lean_ctor_set(o, 1, x_28);
+                                lean_ctor_set(o, 2, x_35);
+                                lean_ctor_set(o, 3, x_34);
+                                lean_ctor_set(o, 4, x_33);
+                                o
+                            };
+                            jp_3(x_41)
+                        }
+                        _ => lean_internal_panic_unreachable(),
+                    }
+                };
+                let x_42: u8 = (!lean_is_exclusive(x_18)) as u8;
+                match x_42 as u32 {
+                    0 => {
+                        let x_43: *mut lean_object = lean_ctor_get(x_18, 1);
+                        lean_dec(x_43);
+                        jp_2(x_18, x_42)
+                    }
+                    1 => {
+                        lean_inc_n(x_24, 1);
+                        lean_inc_n(x_23, 1);
+                        lean_inc_n(x_22, 1);
+                        lean_inc_n(x_21, 1);
+                        lean_dec(x_18);
+                        jp_2(lean_box(0), x_42)
+                    }
+                    _ => lean_internal_panic_unreachable(),
+                }
+            };
+            let x_44: u8 = (!lean_is_exclusive(x_17)) as u8;
+            match x_44 as u32 {
+                0 => {
+                    let x_45: *mut lean_object = lean_ctor_get(x_17, 1);
+                    lean_dec(x_45);
+                    jp_1(x_17, x_44)
+                }
+                1 => {
+                    lean_inc_n(x_18, 1);
+                    lean_dec(x_17);
+                    jp_1(lean_box(0), x_44)
+                }
+                _ => lean_internal_panic_unreachable(),
+            }
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.toImpure`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_toImpure() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.taggedReturnAttr._regBuiltin._private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.taggedReturnAttr.docString_1`
+    pub unsafe fn reg_l___private_Lean_Compiler_LCNF_ToImpure_0__Lean_Compiler_LCNF_taggedReturnAttr___regBuiltin___private_Lean_Compiler_LCNF_ToImpure_0__Lean_Compiler_LCNF_taggedReturnAttr_docString__1()
+    -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_24();
+            let x_3: *mut lean_object = closed_40();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
@@ -397,10 +1209,11 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.taggedReturnAttr._regBuiltin._private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.taggedReturnAttr.declRange_3`
-    pub unsafe fn reg_1() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Compiler_LCNF_ToImpure_0__Lean_Compiler_LCNF_taggedReturnAttr___regBuiltin___private_Lean_Compiler_LCNF_ToImpure_0__Lean_Compiler_LCNF_taggedReturnAttr_declRange__3()
+    -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_0();
-            let x_3: *mut lean_object = closed_17();
+            let x_2: *mut lean_object = closed_24();
+            let x_3: *mut lean_object = closed_41();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);

@@ -180,3 +180,156 @@ impl LogEntry {
         LogEntry(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 2) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        static l_Lean_Server_Logging_instInhabitedMessageMethod_default: *mut lean_object;
+        fn l___private_Lean_Server_Logging_0__Lean_Server_Logging_instFromJsonDateTime___lam__0(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l___private_Lean_Server_Logging_0__Lean_Server_Logging_instFromJsonLogEntry_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l___private_Lean_Server_Logging_0__Lean_Server_Logging_instToJsonDateTime___lam__0(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l___private_Lean_Server_Logging_0__Lean_Server_Logging_instToJsonLogEntry_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+    }
+
+    /// `Lean.Server.Logging.instInhabitedMessageMethod.default._closed_0`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("".as_ptr() as *const core::ffi::c_char, 0);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Logging.instInhabitedMessageMethod.default._closed_1`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Server.Logging.0.Lean.Server.Logging.instFromJsonLogEntry._closed_0`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l___private_Lean_Server_Logging_0__Lean_Server_Logging_instFromJsonLogEntry_fromJson as *mut core::ffi::c_void, 1, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.Logging.0.Lean.Server.Logging.instToJsonDateTime._closed_0`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l___private_Lean_Server_Logging_0__Lean_Server_Logging_instToJsonDateTime___lam__0 as *mut core::ffi::c_void, 1, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.Logging.0.Lean.Server.Logging.instToJsonLogEntry._closed_0`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l___private_Lean_Server_Logging_0__Lean_Server_Logging_instToJsonLogEntry_toJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.Logging.0.Lean.Server.Logging.instFromJsonDateTime._closed_0`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l___private_Lean_Server_Logging_0__Lean_Server_Logging_instFromJsonDateTime___lam__0 as *mut core::ffi::c_void, 1, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Logging.instInhabitedMessageMethod.default`
+    pub unsafe fn init_l_Lean_Server_Logging_instInhabitedMessageMethod_default() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.Logging.0.Lean.Server.Logging.instFromJsonLogEntry`
+    pub unsafe fn init_l___private_Lean_Server_Logging_0__Lean_Server_Logging_instFromJsonLogEntry()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.Logging.0.Lean.Server.Logging.instToJsonDateTime`
+    pub unsafe fn init_l___private_Lean_Server_Logging_0__Lean_Server_Logging_instToJsonDateTime()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.Logging.0.Lean.Server.Logging.instToJsonLogEntry`
+    pub unsafe fn init_l___private_Lean_Server_Logging_0__Lean_Server_Logging_instToJsonLogEntry()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Server.Logging.instInhabitedMessageMethod`
+    pub unsafe fn init_l_Lean_Server_Logging_instInhabitedMessageMethod() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Server_Logging_instInhabitedMessageMethod_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.Logging.0.Lean.Server.Logging.instFromJsonDateTime`
+    pub unsafe fn init_l___private_Lean_Server_Logging_0__Lean_Server_Logging_instFromJsonDateTime()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

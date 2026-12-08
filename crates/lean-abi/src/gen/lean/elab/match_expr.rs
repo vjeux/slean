@@ -116,9 +116,9 @@ impl ElseAlt {
     }
 }
 
-/// The module's built-in registrations, in initialization order (lean-abi-gen's builtins).
-pub mod registrations {
-    #![allow(unused_unsafe, clippy::all)]
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
     use slean_rt::lean::*;
 
     unsafe extern "C" {
@@ -528,7 +528,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.MatchExpr.0.Lean.Elab.Term.expandMatchExpr._regBuiltin.Lean.Elab.Term.expandMatchExpr_1`
-    pub unsafe fn reg_0() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_MatchExpr_0__Lean_Elab_Term_expandMatchExpr___regBuiltin_Lean_Elab_Term_expandMatchExpr__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_macroAttribute;
             let x_3: *mut lean_object = closed_0();
@@ -550,7 +551,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.MatchExpr.0.Lean.Elab.Term.expandMatchExpr._regBuiltin.Lean.Elab.Term.expandMatchExpr.declRange_3`
-    pub unsafe fn reg_1() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_MatchExpr_0__Lean_Elab_Term_expandMatchExpr___regBuiltin_Lean_Elab_Term_expandMatchExpr_declRange__3()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_5();
             let x_3: *mut lean_object = closed_8();
@@ -562,7 +564,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.MatchExpr.0.Lean.Elab.Term.expandLetExpr._regBuiltin.Lean.Elab.Term.expandLetExpr_1`
-    pub unsafe fn reg_2() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_MatchExpr_0__Lean_Elab_Term_expandLetExpr___regBuiltin_Lean_Elab_Term_expandLetExpr__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_macroAttribute;
             let x_3: *mut lean_object = closed_15();
@@ -584,7 +587,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.MatchExpr.0.Lean.Elab.Term.expandLetExpr._regBuiltin.Lean.Elab.Term.expandLetExpr.declRange_3`
-    pub unsafe fn reg_3() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_MatchExpr_0__Lean_Elab_Term_expandLetExpr___regBuiltin_Lean_Elab_Term_expandLetExpr_declRange__3()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_17();
             let x_3: *mut lean_object = closed_19();

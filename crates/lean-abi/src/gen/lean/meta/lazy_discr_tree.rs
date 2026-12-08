@@ -651,3 +651,237 @@ impl<T0: crate::Handle> Trie<T0> {
         )
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Array_emptyWithCapacity(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Meta_LazyDiscrTree_Key_hash___boxed(a0: *mut lean_object) -> *mut lean_object;
+        static l_Lean_Meta_LazyDiscrTree_MatchClone_tmpMVarId: *mut lean_object;
+        fn l_Lean_Meta_LazyDiscrTree_instBEqKey_beq___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_Meta_LazyDiscrTree_instInhabitedKey_default: *mut lean_object;
+        static l_Lean_Meta_LazyDiscrTree_instInhabitedPartialMatch_default: *mut lean_object;
+        fn l_Lean_Meta_LazyDiscrTree_instReprKey_repr___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_mkMVar(a0: *mut lean_object) -> *mut lean_object;
+    }
+
+    /// `Lean.Meta.LazyDiscrTree.instBEqKey._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_LazyDiscrTree_instBEqKey_beq___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.LazyDiscrTree.MatchClone.tmpStar._closed_0`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_LazyDiscrTree_MatchClone_tmpMVarId;
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_mkMVar(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.LazyDiscrTree.instInhabitedPartialMatch.default._closed_0`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.LazyDiscrTree.instInhabitedPartialMatch.default._closed_1`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_3();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.LazyDiscrTree.MatchClone.tmpMVarId._closed_0`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "_discr_tree_tmp".as_ptr() as *const core::ffi::c_char,
+                15,
+            );
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.LazyDiscrTree.MatchClone.tmpMVarId._closed_1`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.LazyDiscrTree.Key.instHashable._closed_0`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_LazyDiscrTree_Key_hash___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.LazyDiscrTree.instInhabitedKey.default._closed_0`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.LazyDiscrTree.instReprKey._closed_0`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_LazyDiscrTree_instReprKey_repr___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.LazyDiscrTree.instInhabitedPartialMatch`
+    pub unsafe fn init_l_Lean_Meta_LazyDiscrTree_instInhabitedPartialMatch() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_LazyDiscrTree_instInhabitedPartialMatch_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.LazyDiscrTree.instBEqKey`
+    pub unsafe fn init_l_Lean_Meta_LazyDiscrTree_instBEqKey() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.LazyDiscrTree.MatchClone.tmpStar`
+    pub unsafe fn init_l_Lean_Meta_LazyDiscrTree_MatchClone_tmpStar() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.LazyDiscrTree.instInhabitedPartialMatch.default`
+    pub unsafe fn init_l_Lean_Meta_LazyDiscrTree_instInhabitedPartialMatch_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.LazyDiscrTree.MatchClone.tmpMVarId`
+    pub unsafe fn init_l_Lean_Meta_LazyDiscrTree_MatchClone_tmpMVarId() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.LazyDiscrTree.initCapacity`
+    pub unsafe fn init_l_Lean_Meta_LazyDiscrTree_initCapacity() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(8);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.LazyDiscrTree.Key.instHashable`
+    pub unsafe fn init_l_Lean_Meta_LazyDiscrTree_Key_instHashable() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.LazyDiscrTree.instInhabitedKey`
+    pub unsafe fn init_l_Lean_Meta_LazyDiscrTree_instInhabitedKey() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_LazyDiscrTree_instInhabitedKey_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.LazyDiscrTree.instInhabitedKey.default`
+    pub unsafe fn init_l_Lean_Meta_LazyDiscrTree_instInhabitedKey_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.LazyDiscrTree.instReprKey`
+    pub unsafe fn init_l_Lean_Meta_LazyDiscrTree_instReprKey() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

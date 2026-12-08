@@ -2217,3 +2217,387 @@ impl UnsatProof {
         }
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Array_mkEmpty(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
+        fn l_Int_ofNat(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Expr_const___override(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Meta_Grind_Arith_Cutsat_instHashablePoly__lean_hash___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedState_default: *mut lean_object;
+        fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_PersistentHashMap_empty___at___00Lean_Meta_Grind_Arith_Cutsat_instInhabitedState_default_spec__0___redArg()
+        -> *mut lean_object;
+        fn l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg() -> *mut lean_object;
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instHashablePoly_lean._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Grind_Arith_Cutsat_instHashablePoly__lean_hash___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedLeCnstr._closed_1`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "_inhabitedExprDummy".as_ptr() as *const core::ffi::c_char,
+                19,
+            );
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedLeCnstr._closed_2`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedLeCnstr._closed_3`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_4();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedDvdCnstr._closed_0`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instHashablePoly_lean.hash._closed_0`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Int_ofNat(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedLeCnstr._closed_0`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedDvdCnstr._closed_1`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            let x_2: *mut lean_object = closed_6();
+            let x_3: *mut lean_object = closed_7();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCooperSplit._closed_0`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedLeCnstr._closed_4`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedLeCnstr._closed_5`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            let x_2: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCooperSplitPred._closed_0`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_11();
+            let x_3: u8 = 0u8;
+            lean_inc_n(x_2, 2);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 1);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_4, 3 * 8 + 0, x_3);
+            x_4
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCooperSplit._closed_1`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object = closed_10();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.PersistentHashMap.empty._at_.Lean.Meta.Grind.Arith.Cutsat.instInhabitedState.default.spec_0._closed_0`
+    unsafe fn closed_14() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_PersistentHashMap_empty___at___00Lean_Meta_Grind_Arith_Cutsat_instInhabitedState_default_spec__0___redArg();
+            x_1
+        }
+    }
+
+    /// `Lean.PersistentHashMap.empty._at_.Lean.Meta.Grind.Arith.Cutsat.instInhabitedState.default.spec_0._redArg._closed_0`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg();
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedState.default._closed_2`
+    unsafe fn closed_15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_16();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedState.default._closed_0`
+    unsafe fn closed_18() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(32);
+            let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_2);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedState.default._closed_1`
+    unsafe fn closed_17() -> *mut lean_object {
+        unsafe {
+            let x_1: usize = 5usize;
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object = lean_box(32);
+            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_5: *mut lean_object = closed_18();
+            lean_inc_n(x_5, 1);
+            let x_6: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 4, 8);
+                lean_ctor_set(o, 0, x_5);
+                lean_ctor_set(o, 1, x_4);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_2);
+                o
+            };
+            lean_ctor_set_usize(x_6, 4, x_1);
+            x_6
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedState.default._closed_3`
+    unsafe fn closed_13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_14();
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = lean_box(0);
+            let x_5: *mut lean_object = lean_box(0);
+            let x_6: *mut lean_object = closed_15();
+            let x_7: *mut lean_object = closed_17();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_6, 5);
+            lean_inc_n(x_7, 9);
+            let x_8: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 19, 2);
+                lean_ctor_set(o, 0, x_7);
+                lean_ctor_set(o, 1, x_6);
+                lean_ctor_set(o, 2, x_7);
+                lean_ctor_set(o, 3, x_6);
+                lean_ctor_set(o, 4, x_6);
+                lean_ctor_set(o, 5, x_7);
+                lean_ctor_set(o, 6, x_7);
+                lean_ctor_set(o, 7, x_7);
+                lean_ctor_set(o, 8, x_7);
+                lean_ctor_set(o, 9, x_7);
+                lean_ctor_set(o, 10, x_5);
+                lean_ctor_set(o, 11, x_7);
+                lean_ctor_set(o, 12, x_7);
+                lean_ctor_set(o, 13, x_4);
+                lean_ctor_set(o, 14, x_4);
+                lean_ctor_set(o, 15, x_2);
+                lean_ctor_set(o, 16, x_6);
+                lean_ctor_set(o, 17, x_1);
+                lean_ctor_set(o, 18, x_6);
+                o
+            };
+            lean_ctor_set_uint8(x_8, 19 * 8 + 0, x_3);
+            lean_ctor_set_uint8(x_8, 19 * 8 + 1, x_3);
+            x_8
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instHashablePoly_lean`
+    pub unsafe fn init_l_Lean_Meta_Grind_Arith_Cutsat_instHashablePoly__lean() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedDvdCnstr`
+    pub unsafe fn init_l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedDvdCnstr() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCooperSplit`
+    pub unsafe fn init_l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedCooperSplit() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedState.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedState_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_13();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedState`
+    pub unsafe fn init_l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedState() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedState_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedLeCnstr`
+    pub unsafe fn init_l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedLeCnstr() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_11();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCooperSplitPred`
+    pub unsafe fn init_l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedCooperSplitPred()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

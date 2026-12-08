@@ -39,9 +39,9 @@ impl Context {
     }
 }
 
-/// The module's built-in registrations, in initialization order (lean-abi-gen's builtins).
-pub mod registrations {
-    #![allow(unused_unsafe, clippy::all)]
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
     use slean_rt::lean::*;
 
     unsafe extern "C" {
@@ -1294,7 +1294,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.precheckAttribute._regBuiltin.Lean.Elab.Term.Quotation.precheckAttribute.docString_1`
-    pub unsafe fn reg_0() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Quotation_Precheck_0__Lean_Elab_Term_Quotation_precheckAttribute___regBuiltin_Lean_Elab_Term_Quotation_precheckAttribute_docString__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_0();
             let x_3: *mut lean_object = closed_6();
@@ -1306,7 +1307,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.precheckAttribute._regBuiltin.Lean.Elab.Term.Quotation.precheckAttribute.declRange_3`
-    pub unsafe fn reg_1() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Quotation_Precheck_0__Lean_Elab_Term_Quotation_precheckAttribute___regBuiltin_Lean_Elab_Term_Quotation_precheckAttribute_declRange__3()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_0();
             let x_3: *mut lean_object = closed_7();
@@ -1318,7 +1320,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.precheckIdent._regBuiltin.Lean.Elab.Term.Quotation.precheckIdent_1`
-    pub unsafe fn reg_2() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Quotation_Precheck_0__Lean_Elab_Term_Quotation_precheckIdent___regBuiltin_Lean_Elab_Term_Quotation_precheckIdent__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Term_Quotation_precheckAttribute;
             let x_3: *mut lean_object = closed_14();
@@ -1340,7 +1343,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.precheckApp._regBuiltin.Lean.Elab.Term.Quotation.precheckApp_1`
-    pub unsafe fn reg_3() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Quotation_Precheck_0__Lean_Elab_Term_Quotation_precheckApp___regBuiltin_Lean_Elab_Term_Quotation_precheckApp__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Term_Quotation_precheckAttribute;
             let x_3: *mut lean_object = closed_18();
@@ -1362,7 +1366,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.precheckTypeAscription._regBuiltin.Lean.Elab.Term.Quotation.precheckTypeAscription_1`
-    pub unsafe fn reg_4() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Quotation_Precheck_0__Lean_Elab_Term_Quotation_precheckTypeAscription___regBuiltin_Lean_Elab_Term_Quotation_precheckTypeAscription__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Term_Quotation_precheckAttribute;
             let x_3: *mut lean_object = closed_23();
@@ -1385,7 +1390,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.precheckExplicit._regBuiltin.Lean.Elab.Term.Quotation.precheckExplicit_1`
-    pub unsafe fn reg_5() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Quotation_Precheck_0__Lean_Elab_Term_Quotation_precheckExplicit___regBuiltin_Lean_Elab_Term_Quotation_precheckExplicit__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Term_Quotation_precheckAttribute;
             let x_3: *mut lean_object = closed_27();
@@ -1407,7 +1413,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.precheckChoice._regBuiltin.Lean.Elab.Term.Quotation.precheckChoice_1`
-    pub unsafe fn reg_6() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Quotation_Precheck_0__Lean_Elab_Term_Quotation_precheckChoice___regBuiltin_Lean_Elab_Term_Quotation_precheckChoice__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Term_Quotation_precheckAttribute;
             let x_3: *mut lean_object = closed_31();
@@ -1429,7 +1436,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.elabPrecheckedQuot._regBuiltin.Lean.Elab.Term.Quotation.elabPrecheckedQuot_1`
-    pub unsafe fn reg_7() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Quotation_Precheck_0__Lean_Elab_Term_Quotation_elabPrecheckedQuot___regBuiltin_Lean_Elab_Term_Quotation_elabPrecheckedQuot__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Term_termElabAttribute;
             let x_3: *mut lean_object = closed_35();
@@ -1451,7 +1459,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.elabPrecheckedQuot._regBuiltin.Lean.Elab.Term.Quotation.elabPrecheckedQuot.declRange_3`
-    pub unsafe fn reg_8() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Quotation_Precheck_0__Lean_Elab_Term_Quotation_elabPrecheckedQuot___regBuiltin_Lean_Elab_Term_Quotation_elabPrecheckedQuot_declRange__3()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_37();
             let x_3: *mut lean_object = closed_39();
@@ -1463,7 +1472,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.precheckBinrel._regBuiltin.Lean.Elab.Term.Quotation.precheckBinrel_1`
-    pub unsafe fn reg_9() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Quotation_Precheck_0__Lean_Elab_Term_Quotation_precheckBinrel___regBuiltin_Lean_Elab_Term_Quotation_precheckBinrel__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Term_Quotation_precheckAttribute;
             let x_3: *mut lean_object = closed_46();
@@ -1485,7 +1495,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.precheckBinrelNoProp._regBuiltin.Lean.Elab.Term.Quotation.precheckBinrelNoProp_1`
-    pub unsafe fn reg_10() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Quotation_Precheck_0__Lean_Elab_Term_Quotation_precheckBinrelNoProp___regBuiltin_Lean_Elab_Term_Quotation_precheckBinrelNoProp__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Term_Quotation_precheckAttribute;
             let x_3: *mut lean_object = closed_50();
@@ -1508,7 +1519,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.precheckBinop._regBuiltin.Lean.Elab.Term.Quotation.precheckBinop_1`
-    pub unsafe fn reg_11() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Quotation_Precheck_0__Lean_Elab_Term_Quotation_precheckBinop___regBuiltin_Lean_Elab_Term_Quotation_precheckBinop__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Term_Quotation_precheckAttribute;
             let x_3: *mut lean_object = closed_54();
@@ -1530,7 +1542,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.precheckBinopLazy._regBuiltin.Lean.Elab.Term.Quotation.precheckBinopLazy_1`
-    pub unsafe fn reg_12() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Quotation_Precheck_0__Lean_Elab_Term_Quotation_precheckBinopLazy___regBuiltin_Lean_Elab_Term_Quotation_precheckBinopLazy__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Term_Quotation_precheckAttribute;
             let x_3: *mut lean_object = closed_58();
@@ -1552,7 +1565,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.precheckLeftact._regBuiltin.Lean.Elab.Term.Quotation.precheckLeftact_1`
-    pub unsafe fn reg_13() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Quotation_Precheck_0__Lean_Elab_Term_Quotation_precheckLeftact___regBuiltin_Lean_Elab_Term_Quotation_precheckLeftact__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Term_Quotation_precheckAttribute;
             let x_3: *mut lean_object = closed_62();
@@ -1574,7 +1588,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.precheckRightact._regBuiltin.Lean.Elab.Term.Quotation.precheckRightact_1`
-    pub unsafe fn reg_14() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Quotation_Precheck_0__Lean_Elab_Term_Quotation_precheckRightact___regBuiltin_Lean_Elab_Term_Quotation_precheckRightact__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Term_Quotation_precheckAttribute;
             let x_3: *mut lean_object = closed_66();
@@ -1596,7 +1611,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.precheckUnop._regBuiltin.Lean.Elab.Term.Quotation.precheckUnop_1`
-    pub unsafe fn reg_15() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Quotation_Precheck_0__Lean_Elab_Term_Quotation_precheckUnop___regBuiltin_Lean_Elab_Term_Quotation_precheckUnop__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Term_Quotation_precheckAttribute;
             let x_3: *mut lean_object = closed_70();
@@ -1618,7 +1634,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.precheckHygieneInfo._regBuiltin.Lean.Elab.Term.Quotation.precheckHygieneInfo_1`
-    pub unsafe fn reg_16() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Quotation_Precheck_0__Lean_Elab_Term_Quotation_precheckHygieneInfo___regBuiltin_Lean_Elab_Term_Quotation_precheckHygieneInfo__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Term_Quotation_precheckAttribute;
             let x_3: *mut lean_object = closed_74();

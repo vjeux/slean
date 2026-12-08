@@ -544,3 +544,250 @@ impl HeaderProcessedState {
         HeaderProcessedState(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Lean_Language_Lean_instToSnapshotTreeCommandElaboratingSnapshot___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Language_Lean_instToSnapshotTreeCommandParsedSnapshot_go___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Language_Lean_instToSnapshotTreeCommandResultSnapshot___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Language_Lean_instToSnapshotTreeHeaderParsedSnapshot___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_Language_Lean_instToSnapshotTreeHeaderProcessedSnapshot: *mut lean_object;
+        fn l_Lean_Language_Lean_instToSnapshotTreeHeaderProcessedSnapshot___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Language_SnapshotTree_transform___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Language_instToSnapshotTreeDynamicSnapshot___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Language_instToSnapshotTreeSnapshotLeaf___lam__0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+    }
+
+    /// `Lean.Language.Lean.instToSnapshotTreeCommandParsedSnapshot._closed_0`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Language_Lean_instToSnapshotTreeCommandParsedSnapshot_go___boxed
+                        as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Language.Lean.instToSnapshotTreeCommandElaboratingSnapshot._closed_1`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Language_instToSnapshotTreeSnapshotLeaf___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Language.Lean.instToSnapshotTreeHeaderProcessedSnapshot._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Language_Lean_instToSnapshotTreeHeaderProcessedSnapshot___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    4,
+                    2,
+                );
+                lean_closure_set(c, 0, x_2);
+                lean_closure_set(c, 1, x_1);
+                c
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Language.Lean.instToSnapshotTreeCommandElaboratingSnapshot._closed_2`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Language_SnapshotTree_transform___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Language.Lean.instToSnapshotTreeCommandResultSnapshot._closed_0`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Language_Lean_instToSnapshotTreeCommandResultSnapshot___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Language.Lean.instToSnapshotTreeCommandElaboratingSnapshot._closed_0`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Language_instToSnapshotTreeDynamicSnapshot___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Language.Lean.instToSnapshotTreeCommandElaboratingSnapshot._closed_3`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_Language_Lean_instToSnapshotTreeCommandElaboratingSnapshot___lam__0___boxed as *mut core::ffi::c_void, 6, 4);
+                lean_closure_set(c, 0, x_4);
+                lean_closure_set(c, 1, x_3);
+                lean_closure_set(c, 2, x_2);
+                lean_closure_set(c, 3, x_1);
+                c
+            };
+            x_5
+        }
+    }
+
+    /// `Lean.Language.Lean.instToSnapshotTreeHeaderParsedSnapshot._closed_0`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                l_Lean_Language_Lean_instToSnapshotTreeHeaderProcessedSnapshot;
+            let x_2: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Language_Lean_instToSnapshotTreeHeaderParsedSnapshot___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    4,
+                    2,
+                );
+                lean_closure_set(c, 0, x_2);
+                lean_closure_set(c, 1, x_1);
+                c
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Language.Lean.instToSnapshotTreeHeaderProcessedSnapshot`
+    pub unsafe fn init_l_Lean_Language_Lean_instToSnapshotTreeHeaderProcessedSnapshot()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Language.Lean.instToSnapshotTreeCommandParsedSnapshot`
+    pub unsafe fn init_l_Lean_Language_Lean_instToSnapshotTreeCommandParsedSnapshot()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Language.Lean.instToSnapshotTreeCommandElaboratingSnapshot`
+    pub unsafe fn init_l_Lean_Language_Lean_instToSnapshotTreeCommandElaboratingSnapshot()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Language.Lean.instToSnapshotTreeHeaderParsedSnapshot`
+    pub unsafe fn init_l_Lean_Language_Lean_instToSnapshotTreeHeaderParsedSnapshot()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Language.Lean.instToSnapshotTreeCommandResultSnapshot`
+    pub unsafe fn init_l_Lean_Language_Lean_instToSnapshotTreeCommandResultSnapshot()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

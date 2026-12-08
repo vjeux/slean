@@ -50,9 +50,9 @@ impl MatchKind {
     }
 }
 
-/// The module's built-in registrations, in initialization order (lean-abi-gen's builtins).
-pub mod registrations {
-    #![allow(unused_unsafe, clippy::all)]
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
     use slean_rt::lean::*;
 
     unsafe extern "C" {
@@ -1566,7 +1566,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.Guard.0.Lean.Elab.Tactic.GuardExpr.evalGuardExpr._regBuiltin.Lean.Elab.Tactic.GuardExpr.evalGuardExpr_1`
-    pub unsafe fn reg_0() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Tactic_Guard_0__Lean_Elab_Tactic_GuardExpr_evalGuardExpr___regBuiltin_Lean_Elab_Tactic_GuardExpr_evalGuardExpr__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Tactic_tacticElabAttribute;
             let x_3: *mut lean_object = closed_0();
@@ -1588,7 +1589,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.Guard.0.Lean.Elab.Tactic.GuardExpr.evalGuardExpr._regBuiltin.Lean.Elab.Tactic.GuardExpr.evalGuardExpr.declRange_3`
-    pub unsafe fn reg_1() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Tactic_Guard_0__Lean_Elab_Tactic_GuardExpr_evalGuardExpr___regBuiltin_Lean_Elab_Tactic_GuardExpr_evalGuardExpr_declRange__3()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_5();
             let x_3: *mut lean_object = closed_9();
@@ -1600,7 +1602,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.Guard.0.Lean.Elab.Tactic.GuardExpr.evalGuardExprConv._regBuiltin.Lean.Elab.Tactic.GuardExpr.evalGuardExprConv_1`
-    pub unsafe fn reg_2() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Tactic_Guard_0__Lean_Elab_Tactic_GuardExpr_evalGuardExprConv___regBuiltin_Lean_Elab_Tactic_GuardExpr_evalGuardExprConv__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -1622,7 +1625,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.Guard.0.Lean.Elab.Tactic.GuardExpr.evalGuardExprConv._regBuiltin.Lean.Elab.Tactic.GuardExpr.evalGuardExprConv.declRange_3`
-    pub unsafe fn reg_3() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Tactic_Guard_0__Lean_Elab_Tactic_GuardExpr_evalGuardExprConv___regBuiltin_Lean_Elab_Tactic_GuardExpr_evalGuardExprConv_declRange__3()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_18();
             let x_3: *mut lean_object = closed_20();
@@ -1634,7 +1638,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.Guard.0.Lean.Elab.Tactic.GuardExpr.evalGuardTarget._regBuiltin.Lean.Elab.Tactic.GuardExpr.evalGuardTarget_1`
-    pub unsafe fn reg_4() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Tactic_Guard_0__Lean_Elab_Tactic_GuardExpr_evalGuardTarget___regBuiltin_Lean_Elab_Tactic_GuardExpr_evalGuardTarget__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Tactic_tacticElabAttribute;
             let x_3: *mut lean_object = closed_27();
@@ -1656,7 +1661,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.Guard.0.Lean.Elab.Tactic.GuardExpr.evalGuardTarget._regBuiltin.Lean.Elab.Tactic.GuardExpr.evalGuardTarget.declRange_3`
-    pub unsafe fn reg_5() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Tactic_Guard_0__Lean_Elab_Tactic_GuardExpr_evalGuardTarget___regBuiltin_Lean_Elab_Tactic_GuardExpr_evalGuardTarget_declRange__3()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_29();
             let x_3: *mut lean_object = closed_31();
@@ -1668,7 +1674,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.Guard.0.Lean.Elab.Tactic.GuardExpr.evalGuardTargetConv._regBuiltin.Lean.Elab.Tactic.GuardExpr.evalGuardTargetConv_1`
-    pub unsafe fn reg_6() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Tactic_Guard_0__Lean_Elab_Tactic_GuardExpr_evalGuardTargetConv___regBuiltin_Lean_Elab_Tactic_GuardExpr_evalGuardTargetConv__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -1690,7 +1697,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.Guard.0.Lean.Elab.Tactic.GuardExpr.evalGuardTargetConv._regBuiltin.Lean.Elab.Tactic.GuardExpr.evalGuardTargetConv.declRange_3`
-    pub unsafe fn reg_7() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Tactic_Guard_0__Lean_Elab_Tactic_GuardExpr_evalGuardTargetConv___regBuiltin_Lean_Elab_Tactic_GuardExpr_evalGuardTargetConv_declRange__3()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_40();
             let x_3: *mut lean_object = closed_42();
@@ -1702,7 +1710,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.Guard.0.Lean.Elab.Tactic.GuardExpr.evalGuardHyp._regBuiltin.Lean.Elab.Tactic.GuardExpr.evalGuardHyp_1`
-    pub unsafe fn reg_8() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Tactic_Guard_0__Lean_Elab_Tactic_GuardExpr_evalGuardHyp___regBuiltin_Lean_Elab_Tactic_GuardExpr_evalGuardHyp__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Tactic_tacticElabAttribute;
             let x_3: *mut lean_object = closed_49();
@@ -1724,7 +1733,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.Guard.0.Lean.Elab.Tactic.GuardExpr.evalGuardHyp._regBuiltin.Lean.Elab.Tactic.GuardExpr.evalGuardHyp.declRange_3`
-    pub unsafe fn reg_9() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Tactic_Guard_0__Lean_Elab_Tactic_GuardExpr_evalGuardHyp___regBuiltin_Lean_Elab_Tactic_GuardExpr_evalGuardHyp_declRange__3()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_51();
             let x_3: *mut lean_object = closed_53();
@@ -1736,7 +1746,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.Guard.0.Lean.Elab.Tactic.GuardExpr.evalGuardHypConv._regBuiltin.Lean.Elab.Tactic.GuardExpr.evalGuardHypConv_1`
-    pub unsafe fn reg_10() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Tactic_Guard_0__Lean_Elab_Tactic_GuardExpr_evalGuardHypConv___regBuiltin_Lean_Elab_Tactic_GuardExpr_evalGuardHypConv__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -1758,7 +1769,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.Guard.0.Lean.Elab.Tactic.GuardExpr.evalGuardHypConv._regBuiltin.Lean.Elab.Tactic.GuardExpr.evalGuardHypConv.declRange_3`
-    pub unsafe fn reg_11() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Tactic_Guard_0__Lean_Elab_Tactic_GuardExpr_evalGuardHypConv___regBuiltin_Lean_Elab_Tactic_GuardExpr_evalGuardHypConv_declRange__3()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_62();
             let x_3: *mut lean_object = closed_64();
@@ -1770,7 +1782,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.Guard.0.Lean.Elab.Tactic.GuardExpr.evalGuardExprCmd._regBuiltin.Lean.Elab.Tactic.GuardExpr.evalGuardExprCmd_1`
-    pub unsafe fn reg_12() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Tactic_Guard_0__Lean_Elab_Tactic_GuardExpr_evalGuardExprCmd___regBuiltin_Lean_Elab_Tactic_GuardExpr_evalGuardExprCmd__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Command_commandElabAttribute;
             let x_3: *mut lean_object = closed_71();
@@ -1792,7 +1805,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.Guard.0.Lean.Elab.Tactic.GuardExpr.evalGuardExprCmd._regBuiltin.Lean.Elab.Tactic.GuardExpr.evalGuardExprCmd.declRange_3`
-    pub unsafe fn reg_13() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Tactic_Guard_0__Lean_Elab_Tactic_GuardExpr_evalGuardExprCmd___regBuiltin_Lean_Elab_Tactic_GuardExpr_evalGuardExprCmd_declRange__3()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_74();
             let x_3: *mut lean_object = closed_76();
@@ -1804,7 +1818,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.Guard.0.Lean.Elab.Tactic.GuardExpr.evalGuardCmd._regBuiltin.Lean.Elab.Tactic.GuardExpr.evalGuardCmd_1`
-    pub unsafe fn reg_14() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Tactic_Guard_0__Lean_Elab_Tactic_GuardExpr_evalGuardCmd___regBuiltin_Lean_Elab_Tactic_GuardExpr_evalGuardCmd__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Command_commandElabAttribute;
             let x_3: *mut lean_object = closed_83();
@@ -1826,7 +1841,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.Tactic.Guard.0.Lean.Elab.Tactic.GuardExpr.evalGuardCmd._regBuiltin.Lean.Elab.Tactic.GuardExpr.evalGuardCmd.declRange_3`
-    pub unsafe fn reg_15() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_Tactic_Guard_0__Lean_Elab_Tactic_GuardExpr_evalGuardCmd___regBuiltin_Lean_Elab_Tactic_GuardExpr_evalGuardCmd_declRange__3()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_85();
             let x_3: *mut lean_object = closed_87();

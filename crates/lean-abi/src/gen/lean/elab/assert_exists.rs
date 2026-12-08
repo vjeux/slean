@@ -48,9 +48,9 @@ impl AssertExists {
     }
 }
 
-/// The module's built-in registrations, in initialization order (lean-abi-gen's builtins).
-pub mod registrations {
-    #![allow(unused_unsafe, clippy::all)]
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
     use slean_rt::lean::*;
 
     unsafe extern "C" {
@@ -79,6 +79,13 @@ pub mod registrations {
             a2: *mut lean_object,
             a3: *mut lean_object,
         ) -> *mut lean_object;
+        fn l_Lean_Elab_Command_instBEqAssertExists_beq___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Elab_Command_instHashableAssertExists_hash___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
         fn l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -97,8 +104,39 @@ pub mod registrations {
         ) -> *mut lean_object;
     }
 
-    /// `_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.elabImportPath._regBuiltin.Lean.Elab.Command.elabImportPath_1._closed_1`
+    /// `Lean.Elab.Command.instBEqAssertExists._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Elab_Command_instBEqAssertExists_beq___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Command.instHashableAssertExists._closed_0`
     unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Elab_Command_instHashableAssertExists_hash___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.elabImportPath._regBuiltin.Lean.Elab.Command.elabImportPath_1._closed_1`
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("importPath".as_ptr() as *const core::ffi::c_char, 10);
@@ -107,7 +145,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.initFn._closed_5._@.Lean.Elab.AssertExists.2003177635._hygCtx._hyg.2`
-    unsafe fn closed_2() -> *mut lean_object {
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Command".as_ptr() as *const core::ffi::c_char, 7);
@@ -116,7 +154,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.elabImportPath._regBuiltin.Lean.Elab.Command.elabImportPath_1._closed_0`
-    unsafe fn closed_3() -> *mut lean_object {
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Parser".as_ptr() as *const core::ffi::c_char, 6);
@@ -125,7 +163,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.initFn._closed_3._@.Lean.Elab.AssertExists.2003177635._hygCtx._hyg.2`
-    unsafe fn closed_4() -> *mut lean_object {
+    unsafe fn closed_6() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
@@ -134,12 +172,12 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.elabImportPath._regBuiltin.Lean.Elab.Command.elabImportPath_1._closed_2`
-    unsafe fn closed_0() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1();
-            let x_2: *mut lean_object = closed_2();
-            let x_3: *mut lean_object = closed_3();
-            let x_4: *mut lean_object = closed_4();
+            let x_1: *mut lean_object = closed_3();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -150,7 +188,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.elabImportPath._regBuiltin.Lean.Elab.Command.elabImportPath_1._closed_3`
-    unsafe fn closed_6() -> *mut lean_object {
+    unsafe fn closed_8() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "elabImportPath".as_ptr() as *const core::ffi::c_char,
@@ -161,7 +199,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.initFn._closed_4._@.Lean.Elab.AssertExists.2003177635._hygCtx._hyg.2`
-    unsafe fn closed_7() -> *mut lean_object {
+    unsafe fn closed_9() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Elab".as_ptr() as *const core::ffi::c_char, 4);
@@ -170,12 +208,12 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.elabImportPath._regBuiltin.Lean.Elab.Command.elabImportPath_1._closed_4`
-    unsafe fn closed_5() -> *mut lean_object {
+    unsafe fn closed_7() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_6();
-            let x_2: *mut lean_object = closed_2();
-            let x_3: *mut lean_object = closed_7();
-            let x_4: *mut lean_object = closed_4();
+            let x_1: *mut lean_object = closed_8();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_9();
+            let x_4: *mut lean_object = closed_6();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -186,7 +224,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.elabImportPath._regBuiltin.Lean.Elab.Command.elabImportPath.docString_3._closed_0`
-    unsafe fn closed_8() -> *mut lean_object {
+    unsafe fn closed_10() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes("`#import_path Foo` prints the transitive import chain that brings the declaration `Foo`\ninto the current file's scope.\n\nThis is useful for understanding why a particular declaration is available,\nespecially when debugging unexpected dependencies.".as_ptr() as *const core::ffi::c_char, 246);
             x_1
@@ -194,7 +232,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.elabAssertNotExists._regBuiltin.Lean.Elab.Command.elabAssertNotExists_1._closed_0`
-    unsafe fn closed_10() -> *mut lean_object {
+    unsafe fn closed_12() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "assertNotExists".as_ptr() as *const core::ffi::c_char,
@@ -205,12 +243,12 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.elabAssertNotExists._regBuiltin.Lean.Elab.Command.elabAssertNotExists_1._closed_1`
-    unsafe fn closed_9() -> *mut lean_object {
+    unsafe fn closed_11() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_10();
-            let x_2: *mut lean_object = closed_2();
-            let x_3: *mut lean_object = closed_3();
-            let x_4: *mut lean_object = closed_4();
+            let x_1: *mut lean_object = closed_12();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -221,7 +259,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.elabAssertNotExists._regBuiltin.Lean.Elab.Command.elabAssertNotExists_1._closed_2`
-    unsafe fn closed_12() -> *mut lean_object {
+    unsafe fn closed_14() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "elabAssertNotExists".as_ptr() as *const core::ffi::c_char,
@@ -232,12 +270,12 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.elabAssertNotExists._regBuiltin.Lean.Elab.Command.elabAssertNotExists_1._closed_3`
-    unsafe fn closed_11() -> *mut lean_object {
+    unsafe fn closed_13() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_12();
-            let x_2: *mut lean_object = closed_2();
-            let x_3: *mut lean_object = closed_7();
-            let x_4: *mut lean_object = closed_4();
+            let x_1: *mut lean_object = closed_14();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_9();
+            let x_4: *mut lean_object = closed_6();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -248,7 +286,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.elabAssertNotExists._regBuiltin.Lean.Elab.Command.elabAssertNotExists.docString_3._closed_0`
-    unsafe fn closed_13() -> *mut lean_object {
+    unsafe fn closed_15() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes("`assert_not_exists d₁ d₂ ... dₙ` is a command that asserts that the declarations named\n`d₁ d₂ ... dₙ` *do not exist* in the current import scope.\n\nBe careful to use names (e.g. `Rat`) rather than notations (e.g. `ℚ`).\n\nIt may be used (sparingly!) to enforce plans that certain files are independent of each other.\n\nIf you encounter an error on an `assert_not_exists` command while developing a library,\nit is probably because you have introduced new import dependencies to a file.\nIn this case, you should refactor your work\n(for example by creating new files rather than adding imports to existing files).\nYou should *not* delete the `assert_not_exists` statement without careful discussion ahead of time.\n\n`assert_not_exists` statements should generally live at the top of the file, after the module doc.".as_ptr() as *const core::ffi::c_char, 820);
             x_1
@@ -256,7 +294,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.elabAssertNotImported._regBuiltin.Lean.Elab.Command.elabAssertNotImported_1._closed_0`
-    unsafe fn closed_15() -> *mut lean_object {
+    unsafe fn closed_17() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "assertNotImported".as_ptr() as *const core::ffi::c_char,
@@ -267,12 +305,12 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.elabAssertNotImported._regBuiltin.Lean.Elab.Command.elabAssertNotImported_1._closed_1`
-    unsafe fn closed_14() -> *mut lean_object {
+    unsafe fn closed_16() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_15();
-            let x_2: *mut lean_object = closed_2();
-            let x_3: *mut lean_object = closed_3();
-            let x_4: *mut lean_object = closed_4();
+            let x_1: *mut lean_object = closed_17();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -283,7 +321,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.elabAssertNotImported._regBuiltin.Lean.Elab.Command.elabAssertNotImported_1._closed_2`
-    unsafe fn closed_17() -> *mut lean_object {
+    unsafe fn closed_19() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "elabAssertNotImported".as_ptr() as *const core::ffi::c_char,
@@ -294,12 +332,12 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.elabAssertNotImported._regBuiltin.Lean.Elab.Command.elabAssertNotImported_1._closed_3`
-    unsafe fn closed_16() -> *mut lean_object {
+    unsafe fn closed_18() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_17();
-            let x_2: *mut lean_object = closed_2();
-            let x_3: *mut lean_object = closed_7();
-            let x_4: *mut lean_object = closed_4();
+            let x_1: *mut lean_object = closed_19();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_9();
+            let x_4: *mut lean_object = closed_6();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -310,7 +348,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.elabAssertNotImported._regBuiltin.Lean.Elab.Command.elabAssertNotImported.docString_3._closed_0`
-    unsafe fn closed_18() -> *mut lean_object {
+    unsafe fn closed_20() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes("`assert_not_imported m₁ m₂ ... mₙ` checks that each one of the modules `m₁ m₂ ... mₙ` is not\namong the transitive imports of the current file.\n\nThe command does not currently check whether the modules `m₁ m₂ ... mₙ` actually exist.".as_ptr() as *const core::ffi::c_char, 249);
             x_1
@@ -318,7 +356,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.elabCheckAssertions._regBuiltin.Lean.Elab.Command.elabCheckAssertions_1._closed_0`
-    unsafe fn closed_20() -> *mut lean_object {
+    unsafe fn closed_22() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "checkAssertions".as_ptr() as *const core::ffi::c_char,
@@ -329,12 +367,12 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.elabCheckAssertions._regBuiltin.Lean.Elab.Command.elabCheckAssertions_1._closed_1`
-    unsafe fn closed_19() -> *mut lean_object {
+    unsafe fn closed_21() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_20();
-            let x_2: *mut lean_object = closed_2();
-            let x_3: *mut lean_object = closed_3();
-            let x_4: *mut lean_object = closed_4();
+            let x_1: *mut lean_object = closed_22();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -345,7 +383,7 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.elabCheckAssertions._regBuiltin.Lean.Elab.Command.elabCheckAssertions_1._closed_2`
-    unsafe fn closed_22() -> *mut lean_object {
+    unsafe fn closed_24() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "elabCheckAssertions".as_ptr() as *const core::ffi::c_char,
@@ -356,12 +394,12 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.elabCheckAssertions._regBuiltin.Lean.Elab.Command.elabCheckAssertions_1._closed_3`
-    unsafe fn closed_21() -> *mut lean_object {
+    unsafe fn closed_23() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_22();
-            let x_2: *mut lean_object = closed_2();
-            let x_3: *mut lean_object = closed_7();
-            let x_4: *mut lean_object = closed_4();
+            let x_1: *mut lean_object = closed_24();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_9();
+            let x_4: *mut lean_object = closed_6();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -372,19 +410,38 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.elabCheckAssertions._regBuiltin.Lean.Elab.Command.elabCheckAssertions.docString_3._closed_0`
-    unsafe fn closed_23() -> *mut lean_object {
+    unsafe fn closed_25() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes("`#check_assertions` retrieves all declarations and all imports that were declared\nnot to exist so far (including in transitively imported files) and reports their current\nstatus:\n* ✓ means the declaration or import exists,\n* × means the declaration or import does not exist.\n\nThis means that the expectation is that all checks *succeed* by the time `#check_assertions`\nis used, typically once all of the library has been built.\n\nIf all declarations and imports are available when `#check_assertions` is used,\nthen the command logs an info message. Otherwise, it emits a warning.\n\nThe variant `#check_assertions!` only prints declarations/imports that are not present in the\nenvironment. In particular, it is silent if everything is imported, making it useful for testing.".as_ptr() as *const core::ffi::c_char, 774);
             x_1
         }
     }
 
+    /// `Lean.Elab.Command.instBEqAssertExists`
+    pub unsafe fn init_l_Lean_Elab_Command_instBEqAssertExists() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Command.instHashableAssertExists`
+    pub unsafe fn init_l_Lean_Elab_Command_instHashableAssertExists() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
     /// `_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.elabImportPath._regBuiltin.Lean.Elab.Command.elabImportPath_1`
-    pub unsafe fn reg_0() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_AssertExists_0__Lean_Elab_Command_elabImportPath___regBuiltin_Lean_Elab_Command_elabImportPath__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Command_commandElabAttribute;
-            let x_3: *mut lean_object = closed_0();
-            let x_4: *mut lean_object = closed_5();
+            let x_3: *mut lean_object = closed_2();
+            let x_4: *mut lean_object = closed_7();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
                     l_Lean_Elab_Command_elabImportPath___boxed as *mut core::ffi::c_void,
@@ -402,10 +459,11 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.elabImportPath._regBuiltin.Lean.Elab.Command.elabImportPath.docString_3`
-    pub unsafe fn reg_1() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_AssertExists_0__Lean_Elab_Command_elabImportPath___regBuiltin_Lean_Elab_Command_elabImportPath_docString__3()
+    -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_5();
-            let x_3: *mut lean_object = closed_8();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_10();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
@@ -414,11 +472,12 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.elabAssertNotExists._regBuiltin.Lean.Elab.Command.elabAssertNotExists_1`
-    pub unsafe fn reg_2() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_AssertExists_0__Lean_Elab_Command_elabAssertNotExists___regBuiltin_Lean_Elab_Command_elabAssertNotExists__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Command_commandElabAttribute;
-            let x_3: *mut lean_object = closed_9();
-            let x_4: *mut lean_object = closed_11();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_13();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
                     l_Lean_Elab_Command_elabAssertNotExists___boxed as *mut core::ffi::c_void,
@@ -436,10 +495,11 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.elabAssertNotExists._regBuiltin.Lean.Elab.Command.elabAssertNotExists.docString_3`
-    pub unsafe fn reg_3() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_AssertExists_0__Lean_Elab_Command_elabAssertNotExists___regBuiltin_Lean_Elab_Command_elabAssertNotExists_docString__3()
+    -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_11();
-            let x_3: *mut lean_object = closed_13();
+            let x_2: *mut lean_object = closed_13();
+            let x_3: *mut lean_object = closed_15();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
@@ -448,11 +508,12 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.elabAssertNotImported._regBuiltin.Lean.Elab.Command.elabAssertNotImported_1`
-    pub unsafe fn reg_4() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_AssertExists_0__Lean_Elab_Command_elabAssertNotImported___regBuiltin_Lean_Elab_Command_elabAssertNotImported__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Command_commandElabAttribute;
-            let x_3: *mut lean_object = closed_14();
-            let x_4: *mut lean_object = closed_16();
+            let x_3: *mut lean_object = closed_16();
+            let x_4: *mut lean_object = closed_18();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
                     l_Lean_Elab_Command_elabAssertNotImported___boxed as *mut core::ffi::c_void,
@@ -470,10 +531,11 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.elabAssertNotImported._regBuiltin.Lean.Elab.Command.elabAssertNotImported.docString_3`
-    pub unsafe fn reg_5() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_AssertExists_0__Lean_Elab_Command_elabAssertNotImported___regBuiltin_Lean_Elab_Command_elabAssertNotImported_docString__3()
+    -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_16();
-            let x_3: *mut lean_object = closed_18();
+            let x_2: *mut lean_object = closed_18();
+            let x_3: *mut lean_object = closed_20();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
@@ -482,11 +544,12 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.elabCheckAssertions._regBuiltin.Lean.Elab.Command.elabCheckAssertions_1`
-    pub unsafe fn reg_6() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_AssertExists_0__Lean_Elab_Command_elabCheckAssertions___regBuiltin_Lean_Elab_Command_elabCheckAssertions__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Command_commandElabAttribute;
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_21();
+            let x_3: *mut lean_object = closed_21();
+            let x_4: *mut lean_object = closed_23();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
                     l_Lean_Elab_Command_elabCheckAssertions___boxed as *mut core::ffi::c_void,
@@ -504,10 +567,11 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.elabCheckAssertions._regBuiltin.Lean.Elab.Command.elabCheckAssertions.docString_3`
-    pub unsafe fn reg_7() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_AssertExists_0__Lean_Elab_Command_elabCheckAssertions___regBuiltin_Lean_Elab_Command_elabCheckAssertions_docString__3()
+    -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_21();
-            let x_3: *mut lean_object = closed_23();
+            let x_2: *mut lean_object = closed_23();
+            let x_3: *mut lean_object = closed_25();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);

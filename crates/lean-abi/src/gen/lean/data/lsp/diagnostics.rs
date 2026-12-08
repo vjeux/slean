@@ -453,3 +453,839 @@ impl PublishDiagnosticsParams {
         PublishDiagnosticsParams(unsafe { self.0.with_field(3, crate::obj::into_obj(v), 4, 0) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Array_emptyWithCapacity(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Int_ofNat(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instBEqDiagnosticCode_beq___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instBEqDiagnosticRelatedInformation_beq___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instBEqDiagnosticSeverity_beq___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instBEqDiagnosticTag_beq___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instBEqLeanDiagnosticTag_beq___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instBEqPublishDiagnosticsParams_beq___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonDiagnosticCode___lam__0(a0: *mut lean_object)
+        -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonDiagnosticRelatedInformation_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonDiagnosticSeverity___lam__0(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonDiagnosticTag___lam__0(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonLeanDiagnosticTag___lam__0(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instFromJsonPublishDiagnosticsParams_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_Lsp_instInhabitedDiagnosticCode_default: *mut lean_object;
+        static l_Lean_Lsp_instInhabitedDiagnosticRelatedInformation_default: *mut lean_object;
+        static l_Lean_Lsp_instInhabitedLocation_default: *mut lean_object;
+        static l_Lean_Lsp_instInhabitedPublishDiagnosticsParams_default: *mut lean_object;
+        fn l_Lean_Lsp_instOrdDiagnosticCode_ord___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instOrdDiagnosticRelatedInformation_ord___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instOrdDiagnosticSeverity_ord___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instOrdDiagnosticTag_ord___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instOrdLeanDiagnosticTag_ord___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonDiagnosticCode___lam__0(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonDiagnosticRelatedInformation_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonDiagnosticSeverity___lam__0___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonDiagnosticTag___lam__0___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonLeanDiagnosticTag___lam__0___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Lsp_instToJsonPublishDiagnosticsParams_toJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+    }
+
+    /// `Lean.Lsp.instFromJsonDiagnosticTag._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonDiagnosticTag___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instOrdDiagnosticCode._closed_0`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instOrdDiagnosticCode_ord___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonDiagnosticCode._closed_0`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonDiagnosticCode___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedDiagnosticRelatedInformation.default._closed_0`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("".as_ptr() as *const core::ffi::c_char, 0);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedDiagnosticRelatedInformation.default._closed_1`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            let x_2: *mut lean_object = l_Lean_Lsp_instInhabitedLocation_default;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Lsp.instBEqDiagnosticCode._closed_0`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instBEqDiagnosticCode_beq___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instOrdLeanDiagnosticTag._closed_0`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instOrdLeanDiagnosticTag_ord___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instBEqDiagnosticRelatedInformation._closed_0`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instBEqDiagnosticRelatedInformation_beq___boxed
+                        as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonDiagnosticSeverity._closed_0`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonDiagnosticSeverity___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonPublishDiagnosticsParams._closed_0`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonPublishDiagnosticsParams_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instBEqDiagnosticSeverity._closed_0`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instBEqDiagnosticSeverity_beq___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonPublishDiagnosticsParams._closed_0`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonPublishDiagnosticsParams_fromJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instBEqDiagnosticTag._closed_0`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instBEqDiagnosticTag_beq___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instOrdDiagnosticTag._closed_0`
+    unsafe fn closed_13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instOrdDiagnosticTag_ord___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonLeanDiagnosticTag._closed_0`
+    unsafe fn closed_14() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonLeanDiagnosticTag___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonLeanDiagnosticTag._closed_0`
+    unsafe fn closed_15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonLeanDiagnosticTag___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instBEqPublishDiagnosticsParams._closed_0`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instBEqPublishDiagnosticsParams_beq___boxed
+                        as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instBEqLeanDiagnosticTag._closed_0`
+    unsafe fn closed_17() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instBEqLeanDiagnosticTag_beq___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedPublishDiagnosticsParams.default._closed_0`
+    unsafe fn closed_19() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedPublishDiagnosticsParams.default._closed_1`
+    unsafe fn closed_18() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_19();
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 4, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonDiagnosticTag._closed_0`
+    unsafe fn closed_20() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonDiagnosticTag___lam__0___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonDiagnosticCode._closed_0`
+    unsafe fn closed_21() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonDiagnosticCode___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonDiagnosticRelatedInformation._closed_0`
+    unsafe fn closed_22() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instToJsonDiagnosticRelatedInformation_toJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedDiagnosticCode.default._closed_0`
+    unsafe fn closed_24() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Int_ofNat(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedDiagnosticCode.default._closed_1`
+    unsafe fn closed_23() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_24();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonDiagnosticSeverity._closed_0`
+    unsafe fn closed_25() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonDiagnosticSeverity___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonDiagnosticRelatedInformation._closed_0`
+    unsafe fn closed_26() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instFromJsonDiagnosticRelatedInformation_fromJson
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instOrdDiagnosticSeverity._closed_0`
+    unsafe fn closed_27() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instOrdDiagnosticSeverity_ord___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instOrdDiagnosticRelatedInformation._closed_0`
+    unsafe fn closed_28() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Lsp_instOrdDiagnosticRelatedInformation_ord___boxed
+                        as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonDiagnosticTag`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonDiagnosticTag() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instOrdDiagnosticCode`
+    pub unsafe fn init_l_Lean_Lsp_instOrdDiagnosticCode() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonDiagnosticCode`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonDiagnosticCode() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedPublishDiagnosticsParams`
+    pub unsafe fn init_l_Lean_Lsp_instInhabitedPublishDiagnosticsParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Lsp_instInhabitedPublishDiagnosticsParams_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedDiagnosticRelatedInformation.default`
+    pub unsafe fn init_l_Lean_Lsp_instInhabitedDiagnosticRelatedInformation_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instBEqDiagnosticCode`
+    pub unsafe fn init_l_Lean_Lsp_instBEqDiagnosticCode() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instOrdLeanDiagnosticTag`
+    pub unsafe fn init_l_Lean_Lsp_instOrdLeanDiagnosticTag() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instBEqDiagnosticRelatedInformation`
+    pub unsafe fn init_l_Lean_Lsp_instBEqDiagnosticRelatedInformation() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonDiagnosticSeverity`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonDiagnosticSeverity() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonPublishDiagnosticsParams`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonPublishDiagnosticsParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instBEqDiagnosticSeverity`
+    pub unsafe fn init_l_Lean_Lsp_instBEqDiagnosticSeverity() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedDiagnosticTag`
+    pub unsafe fn init_l_Lean_Lsp_instInhabitedDiagnosticTag() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonPublishDiagnosticsParams`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonPublishDiagnosticsParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_11();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instBEqDiagnosticTag`
+    pub unsafe fn init_l_Lean_Lsp_instBEqDiagnosticTag() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instOrdDiagnosticTag`
+    pub unsafe fn init_l_Lean_Lsp_instOrdDiagnosticTag() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_13();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedLeanDiagnosticTag`
+    pub unsafe fn init_l_Lean_Lsp_instInhabitedLeanDiagnosticTag() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonLeanDiagnosticTag`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonLeanDiagnosticTag() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_14();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedDiagnosticTag.default`
+    pub unsafe fn init_l_Lean_Lsp_instInhabitedDiagnosticTag_default() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonLeanDiagnosticTag`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonLeanDiagnosticTag() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_15();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instBEqPublishDiagnosticsParams`
+    pub unsafe fn init_l_Lean_Lsp_instBEqPublishDiagnosticsParams() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_16();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedDiagnosticSeverity.default`
+    pub unsafe fn init_l_Lean_Lsp_instInhabitedDiagnosticSeverity_default() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instBEqLeanDiagnosticTag`
+    pub unsafe fn init_l_Lean_Lsp_instBEqLeanDiagnosticTag() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_17();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedLeanDiagnosticTag.default`
+    pub unsafe fn init_l_Lean_Lsp_instInhabitedLeanDiagnosticTag_default() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedDiagnosticRelatedInformation`
+    pub unsafe fn init_l_Lean_Lsp_instInhabitedDiagnosticRelatedInformation() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                l_Lean_Lsp_instInhabitedDiagnosticRelatedInformation_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedPublishDiagnosticsParams.default`
+    pub unsafe fn init_l_Lean_Lsp_instInhabitedPublishDiagnosticsParams_default() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object = closed_18();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonDiagnosticTag`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonDiagnosticTag() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonDiagnosticCode`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonDiagnosticCode() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_21();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instToJsonDiagnosticRelatedInformation`
+    pub unsafe fn init_l_Lean_Lsp_instToJsonDiagnosticRelatedInformation() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_22();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedDiagnosticCode.default`
+    pub unsafe fn init_l_Lean_Lsp_instInhabitedDiagnosticCode_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_23();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedDiagnosticSeverity`
+    pub unsafe fn init_l_Lean_Lsp_instInhabitedDiagnosticSeverity() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonDiagnosticSeverity`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonDiagnosticSeverity() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_25();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instFromJsonDiagnosticRelatedInformation`
+    pub unsafe fn init_l_Lean_Lsp_instFromJsonDiagnosticRelatedInformation() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_26();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instOrdDiagnosticSeverity`
+    pub unsafe fn init_l_Lean_Lsp_instOrdDiagnosticSeverity() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_27();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instOrdDiagnosticRelatedInformation`
+    pub unsafe fn init_l_Lean_Lsp_instOrdDiagnosticRelatedInformation() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_28();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Lsp.instInhabitedDiagnosticCode`
+    pub unsafe fn init_l_Lean_Lsp_instInhabitedDiagnosticCode() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Lsp_instInhabitedDiagnosticCode_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

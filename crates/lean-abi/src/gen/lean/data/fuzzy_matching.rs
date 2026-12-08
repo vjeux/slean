@@ -67,3 +67,84 @@ impl crate::BoxScalar for CharType {
 
 /// `_private.Lean.Data.FuzzyMatching.0.Lean.FuzzyMatching.Score`, represented by its field `inner`.
 pub type Score = u16;
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Int16_neg(a0: u16) -> u16;
+        fn l_Int16_ofNat(a0: *mut lean_object) -> u16;
+        static l_Lean_FuzzyMatching_instInhabitedScore_default: u16;
+    }
+
+    /// `_private.Lean.Data.FuzzyMatching.0.Lean.FuzzyMatching.Score.awful._closed_0`
+    unsafe fn closed_1() -> u16 {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(32768);
+            let x_2: u16 = l_Int16_ofNat(x_1);
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Data.FuzzyMatching.0.Lean.FuzzyMatching.Score.awful._closed_1`
+    unsafe fn closed_0() -> u16 {
+        unsafe {
+            let x_1: u16 = closed_1();
+            let x_2: u16 = l_Int16_neg(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.FuzzyMatching.instInhabitedScore.default._closed_0`
+    unsafe fn closed_2() -> u16 {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: u16 = l_Int16_ofNat(x_1);
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Data.FuzzyMatching.0.Lean.FuzzyMatching.instInhabitedScore`
+    pub unsafe fn init_l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_instInhabitedScore()
+    -> u16 {
+        unsafe {
+            let x_1: u16 = l_Lean_FuzzyMatching_instInhabitedScore_default;
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Data.FuzzyMatching.0.Lean.FuzzyMatching.Score.awful`
+    pub unsafe fn init_l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_Score_awful() -> u16
+    {
+        unsafe {
+            let x_1: u16 = closed_0();
+            x_1
+        }
+    }
+
+    /// `Lean.FuzzyMatching.instInhabitedScore.default`
+    pub unsafe fn init_l_Lean_FuzzyMatching_instInhabitedScore_default() -> u16 {
+        unsafe {
+            let x_1: u16 = closed_2();
+            x_1
+        }
+    }
+
+    /// `Lean.FuzzyMatching.instInhabitedCharRole`
+    pub unsafe fn init_l_Lean_FuzzyMatching_instInhabitedCharRole() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.FuzzyMatching.instInhabitedCharRole.default`
+    pub unsafe fn init_l_Lean_FuzzyMatching_instInhabitedCharRole_default() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+}

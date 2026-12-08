@@ -1127,3 +1127,1211 @@ impl ThreadWithMaps {
         ThreadWithMaps(unsafe { self.0.with_scalar::<f64>(32, v, 4, 8) })
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Array_emptyWithCapacity(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Array_mkEmpty(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
+        fn l_Array_push(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Float_add___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
+        fn l_Float_ofScientific(a0: *mut lean_object, a1: u8, a2: *mut lean_object) -> f64;
+        fn l_Float_ofScientific___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Firefox_instCoeFloatMicroseconds___lam__0___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Firefox_instCoeFloatMilliseconds___lam__0___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Firefox_instFromJsonCategory_fromJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Firefox_instFromJsonFrameTable_fromJson(a0: *mut lean_object)
+        -> *mut lean_object;
+        fn l_Lean_Firefox_instFromJsonFuncTable_fromJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Firefox_instFromJsonMilliseconds___lam__0(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Firefox_instFromJsonProfileMeta_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Firefox_instFromJsonProfile_fromJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Firefox_instFromJsonRawMarkerTable_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Firefox_instFromJsonResourceTable_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Firefox_instFromJsonSampleUnits_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Firefox_instFromJsonSamplesTable_fromJson(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Firefox_instFromJsonStackTable_fromJson(a0: *mut lean_object)
+        -> *mut lean_object;
+        fn l_Lean_Firefox_instFromJsonThread_fromJson(a0: *mut lean_object) -> *mut lean_object;
+        static l_Lean_Firefox_instInhabitedFrameTable_default: *mut lean_object;
+        static l_Lean_Firefox_instInhabitedMilliseconds_default: f64;
+        fn l_Lean_Firefox_instToJsonCategory_toJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Firefox_instToJsonFrameTable_toJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Firefox_instToJsonFuncTable_toJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Firefox_instToJsonProfileMeta_toJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Firefox_instToJsonProfile_toJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Firefox_instToJsonRawMarkerTable_toJson(a0: *mut lean_object)
+        -> *mut lean_object;
+        fn l_Lean_Firefox_instToJsonResourceTable_toJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Firefox_instToJsonSampleUnits_toJson___boxed(
+            a0: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Firefox_instToJsonSamplesTable_toJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Firefox_instToJsonStackTable_toJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Firefox_instToJsonThread_toJson(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Float_toJson___boxed(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Name_mkStr2(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
+        fn l_UInt64_toFloat(a0: u64) -> f64;
+    }
+
+    /// `Lean.Firefox.instInhabitedFrameTable.default._closed_0`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Firefox.instInhabitedFrameTable.default._closed_1`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_1();
+            lean_inc_n(x_2, 10);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 11, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_2);
+                lean_ctor_set(o, 4, x_2);
+                lean_ctor_set(o, 5, x_2);
+                lean_ctor_set(o, 6, x_2);
+                lean_ctor_set(o, 7, x_2);
+                lean_ctor_set(o, 8, x_2);
+                lean_ctor_set(o, 9, x_2);
+                lean_ctor_set(o, 10, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Firefox.instToJsonProfileMeta._closed_0`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Firefox_instToJsonProfileMeta_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instToJsonRawMarkerTable._closed_0`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Firefox_instToJsonRawMarkerTable_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instFromJsonResourceTable._closed_0`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Firefox_instFromJsonResourceTable_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instToJsonStackTable._closed_0`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Firefox_instToJsonStackTable_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instCoeFloatMicroseconds._closed_0`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Firefox_instCoeFloatMicroseconds___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instToJsonMilliseconds._closed_0`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c =
+                    lean_alloc_closure(l_Lean_Float_toJson___boxed as *mut core::ffi::c_void, 1, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instFromJsonThread._closed_0`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Firefox_instFromJsonThread_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instToJsonSamplesTable._closed_0`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Firefox_instToJsonSamplesTable_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.categories._closed_3`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Firefox.categories._closed_22`
+    unsafe fn closed_13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("green".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.categories._closed_20`
+    unsafe fn closed_15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Kernel".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.categories._closed_21`
+    unsafe fn closed_14() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_15();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Firefox.categories._closed_23`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            let x_2: *mut lean_object = closed_13();
+            let x_3: *mut lean_object = closed_14();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Firefox.categories._closed_18`
+    unsafe fn closed_17() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("yellow".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.categories._closed_16`
+    unsafe fn closed_19() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Meta".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.categories._closed_17`
+    unsafe fn closed_18() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_19();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Firefox.categories._closed_19`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            let x_2: *mut lean_object = closed_17();
+            let x_3: *mut lean_object = closed_18();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Firefox.categories._closed_14`
+    unsafe fn closed_21() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("red".as_ptr() as *const core::ffi::c_char, 3);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.categories._closed_5`
+    unsafe fn closed_23() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Elab".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.categories._closed_13`
+    unsafe fn closed_22() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_23();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Firefox.categories._closed_15`
+    unsafe fn closed_20() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            let x_2: *mut lean_object = closed_21();
+            let x_3: *mut lean_object = closed_22();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Firefox.categories._closed_11`
+    unsafe fn closed_25() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("brown".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.categories._closed_9`
+    unsafe fn closed_27() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("block".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.categories._closed_10`
+    unsafe fn closed_26() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_27();
+            let x_2: *mut lean_object = closed_23();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Firefox.categories._closed_12`
+    unsafe fn closed_24() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            let x_2: *mut lean_object = closed_25();
+            let x_3: *mut lean_object = closed_26();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Firefox.categories._closed_2`
+    unsafe fn closed_29() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("gray".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.categories._closed_6`
+    unsafe fn closed_31() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("async".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.categories._closed_7`
+    unsafe fn closed_30() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_31();
+            let x_2: *mut lean_object = closed_23();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Firefox.categories._closed_8`
+    unsafe fn closed_28() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            let x_2: *mut lean_object = closed_29();
+            let x_3: *mut lean_object = closed_30();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Firefox.categories._closed_0`
+    unsafe fn closed_34() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Other".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.categories._closed_1`
+    unsafe fn closed_33() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_34();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Firefox.categories._closed_4`
+    unsafe fn closed_32() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            let x_2: *mut lean_object = closed_29();
+            let x_3: *mut lean_object = closed_33();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Firefox.categories._closed_24`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_11();
+            let x_2: *mut lean_object = closed_16();
+            let x_3: *mut lean_object = closed_20();
+            let x_4: *mut lean_object = closed_24();
+            let x_5: *mut lean_object = closed_28();
+            let x_6: *mut lean_object = closed_32();
+            let x_7: *mut lean_object = lean_box(6);
+            let x_8: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_7);
+            lean_inc_n(x_6, 1);
+            let x_9: *mut lean_object = l_Array_push(lean_box(0), x_8, x_6);
+            lean_inc_n(x_5, 1);
+            let x_10: *mut lean_object = l_Array_push(lean_box(0), x_9, x_5);
+            lean_inc_n(x_4, 1);
+            let x_11: *mut lean_object = l_Array_push(lean_box(0), x_10, x_4);
+            lean_inc_n(x_3, 1);
+            let x_12: *mut lean_object = l_Array_push(lean_box(0), x_11, x_3);
+            lean_inc_n(x_2, 1);
+            let x_13: *mut lean_object = l_Array_push(lean_box(0), x_12, x_2);
+            lean_inc_n(x_1, 1);
+            let x_14: *mut lean_object = l_Array_push(lean_box(0), x_13, x_1);
+            x_14
+        }
+    }
+
+    /// `_private.Lean.Util.Profiler.0.Lean.Firefox.addTrace.go._closed_0`
+    unsafe fn closed_35() -> f64 {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(1);
+            let x_2: u8 = 1u8;
+            let x_3: *mut lean_object = lean_box(0);
+            let x_4: f64 = l_Float_ofScientific(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Firefox.instFromJsonSampleUnits._closed_0`
+    unsafe fn closed_36() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Firefox_instFromJsonSampleUnits_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instFromJsonMilliseconds._closed_0`
+    unsafe fn closed_37() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Firefox_instFromJsonMilliseconds___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instFromJsonProfileMeta._closed_0`
+    unsafe fn closed_38() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Firefox_instFromJsonProfileMeta_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instToJsonFuncTable._closed_0`
+    unsafe fn closed_39() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Firefox_instToJsonFuncTable_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instOfScientificMilliseconds._closed_0`
+    unsafe fn closed_40() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Float_ofScientific___boxed as *mut core::ffi::c_void,
+                    3,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instCoeFloatMilliseconds._closed_0`
+    unsafe fn closed_41() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Firefox_instCoeFloatMilliseconds___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instInhabitedMilliseconds.default._closed_0`
+    unsafe fn closed_42() -> f64 {
+        unsafe {
+            let x_1: u64 = 0u64;
+            let x_2: f64 = l_UInt64_toFloat(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Firefox.instFromJsonProfile._closed_0`
+    unsafe fn closed_43() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Firefox_instFromJsonProfile_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instFromJsonFrameTable._closed_0`
+    unsafe fn closed_44() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Firefox_instFromJsonFrameTable_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instAddMilliseconds._closed_0`
+    unsafe fn closed_45() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Float_add___boxed as *mut core::ffi::c_void, 2, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instFromJsonCategory._closed_0`
+    unsafe fn closed_46() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Firefox_instFromJsonCategory_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instToJsonCategory._closed_0`
+    unsafe fn closed_47() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Firefox_instToJsonCategory_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instToJsonResourceTable._closed_0`
+    unsafe fn closed_48() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Firefox_instToJsonResourceTable_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instToJsonFrameTable._closed_0`
+    unsafe fn closed_49() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Firefox_instToJsonFrameTable_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instFromJsonFuncTable._closed_0`
+    unsafe fn closed_50() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Firefox_instFromJsonFuncTable_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instFromJsonStackTable._closed_0`
+    unsafe fn closed_51() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Firefox_instFromJsonStackTable_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instFromJsonRawMarkerTable._closed_0`
+    unsafe fn closed_52() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Firefox_instFromJsonRawMarkerTable_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instToJsonSampleUnits._closed_0`
+    unsafe fn closed_53() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Firefox_instToJsonSampleUnits_toJson___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instToJsonProfile._closed_0`
+    unsafe fn closed_54() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Firefox_instToJsonProfile_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instFromJsonSamplesTable._closed_0`
+    unsafe fn closed_55() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Firefox_instFromJsonSamplesTable_fromJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instToJsonThread._closed_0`
+    unsafe fn closed_56() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Firefox_instToJsonThread_toJson as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instInhabitedFrameTable.default`
+    pub unsafe fn init_l_Lean_Firefox_instInhabitedFrameTable_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instInhabitedFrameTable`
+    pub unsafe fn init_l_Lean_Firefox_instInhabitedFrameTable() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Firefox_instInhabitedFrameTable_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `WellFounded.opaqueFix₃._at_._private.Lean.Util.Profiler.0.Lean.Firefox.collideThreads.collideSamples.spec_0._redArg._boxed_const_1`
+    pub unsafe fn init_l_WellFounded_opaqueFix_u2083___at___00__private_Lean_Util_Profiler_0__Lean_Firefox_collideThreads_collideSamples_spec__0___redArg___boxed__const__1()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: f64 = l_Lean_Firefox_instInhabitedMilliseconds_default;
+            let x_2: *mut lean_object = lean_box_float(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Firefox.instInhabitedMilliseconds`
+    pub unsafe fn init_l_Lean_Firefox_instInhabitedMilliseconds() -> f64 {
+        unsafe {
+            let x_1: f64 = l_Lean_Firefox_instInhabitedMilliseconds_default;
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instToJsonProfileMeta`
+    pub unsafe fn init_l_Lean_Firefox_instToJsonProfileMeta() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instToJsonRawMarkerTable`
+    pub unsafe fn init_l_Lean_Firefox_instToJsonRawMarkerTable() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instFromJsonResourceTable`
+    pub unsafe fn init_l_Lean_Firefox_instFromJsonResourceTable() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instToJsonStackTable`
+    pub unsafe fn init_l_Lean_Firefox_instToJsonStackTable() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instCoeFloatMicroseconds`
+    pub unsafe fn init_l_Lean_Firefox_instCoeFloatMicroseconds() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instToJsonMilliseconds`
+    pub unsafe fn init_l_Lean_Firefox_instToJsonMilliseconds() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instFromJsonThread`
+    pub unsafe fn init_l_Lean_Firefox_instFromJsonThread() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instToJsonSamplesTable`
+    pub unsafe fn init_l_Lean_Firefox_instToJsonSamplesTable() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instToJsonMicroseconds`
+    pub unsafe fn init_l_Lean_Firefox_instToJsonMicroseconds() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.categories`
+    pub unsafe fn init_l_Lean_Firefox_categories() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Util.Profiler.0.Lean.Firefox.addTrace.go._boxed_const_1`
+    pub unsafe fn init_l___private_Lean_Util_Profiler_0__Lean_Firefox_addTrace_go___boxed__const__1()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: f64 = closed_35();
+            let x_2: *mut lean_object = lean_box_float(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Firefox.instFromJsonSampleUnits`
+    pub unsafe fn init_l_Lean_Firefox_instFromJsonSampleUnits() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_36();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instFromJsonMicroseconds`
+    pub unsafe fn init_l_Lean_Firefox_instFromJsonMicroseconds() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_37();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instFromJsonProfileMeta`
+    pub unsafe fn init_l_Lean_Firefox_instFromJsonProfileMeta() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_38();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instToJsonFuncTable`
+    pub unsafe fn init_l_Lean_Firefox_instToJsonFuncTable() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_39();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instOfScientificMicroseconds`
+    pub unsafe fn init_l_Lean_Firefox_instOfScientificMicroseconds() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_40();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instCoeFloatMilliseconds`
+    pub unsafe fn init_l_Lean_Firefox_instCoeFloatMilliseconds() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_41();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instInhabitedMilliseconds.default`
+    pub unsafe fn init_l_Lean_Firefox_instInhabitedMilliseconds_default() -> f64 {
+        unsafe {
+            let x_1: f64 = closed_42();
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instFromJsonProfile`
+    pub unsafe fn init_l_Lean_Firefox_instFromJsonProfile() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_43();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instFromJsonFrameTable`
+    pub unsafe fn init_l_Lean_Firefox_instFromJsonFrameTable() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_44();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instAddMilliseconds`
+    pub unsafe fn init_l_Lean_Firefox_instAddMilliseconds() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_45();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instFromJsonCategory`
+    pub unsafe fn init_l_Lean_Firefox_instFromJsonCategory() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_46();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instToJsonCategory`
+    pub unsafe fn init_l_Lean_Firefox_instToJsonCategory() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_47();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instToJsonResourceTable`
+    pub unsafe fn init_l_Lean_Firefox_instToJsonResourceTable() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_48();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instFromJsonMilliseconds`
+    pub unsafe fn init_l_Lean_Firefox_instFromJsonMilliseconds() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_37();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instToJsonFrameTable`
+    pub unsafe fn init_l_Lean_Firefox_instToJsonFrameTable() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_49();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instFromJsonFuncTable`
+    pub unsafe fn init_l_Lean_Firefox_instFromJsonFuncTable() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_50();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instFromJsonStackTable`
+    pub unsafe fn init_l_Lean_Firefox_instFromJsonStackTable() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_51();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instFromJsonRawMarkerTable`
+    pub unsafe fn init_l_Lean_Firefox_instFromJsonRawMarkerTable() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_52();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instOfScientificMilliseconds`
+    pub unsafe fn init_l_Lean_Firefox_instOfScientificMilliseconds() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_40();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instToJsonSampleUnits`
+    pub unsafe fn init_l_Lean_Firefox_instToJsonSampleUnits() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_53();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instToJsonProfile`
+    pub unsafe fn init_l_Lean_Firefox_instToJsonProfile() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_54();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instFromJsonSamplesTable`
+    pub unsafe fn init_l_Lean_Firefox_instFromJsonSamplesTable() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_55();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Firefox.instToJsonThread`
+    pub unsafe fn init_l_Lean_Firefox_instToJsonThread() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_56();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+}

@@ -81,9 +81,9 @@ impl ForInApp {
     }
 }
 
-/// The module's built-in registrations, in initialization order (lean-abi-gen's builtins).
-pub mod registrations {
-    #![allow(unused_unsafe, clippy::all)]
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
     use slean_rt::lean::*;
 
     unsafe extern "C" {
@@ -241,7 +241,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.expandDoFor._regBuiltin.Lean.Elab.Do.expandDoFor_1`
-    pub unsafe fn reg_0() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_BuiltinDo_For_0__Lean_Elab_Do_expandDoFor___regBuiltin_Lean_Elab_Do_expandDoFor__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_macroAttribute;
             let x_3: *mut lean_object = closed_0();
@@ -263,7 +264,8 @@ pub mod registrations {
     }
 
     /// `_private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.elabDoFor._regBuiltin.Lean.Elab.Do.elabDoFor_1`
-    pub unsafe fn reg_1() -> *mut lean_object {
+    pub unsafe fn reg_l___private_Lean_Elab_BuiltinDo_For_0__Lean_Elab_Do_elabDoFor___regBuiltin_Lean_Elab_Do_elabDoFor__1()
+    -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Do_doElemElabAttribute;
             let x_3: *mut lean_object = closed_0();
