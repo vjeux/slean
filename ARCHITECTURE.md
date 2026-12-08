@@ -1,0 +1,52 @@
+# Architecture
+
+slean keeps Lean's logic, its small trusted kernel and its surface language, and rebuilds everything around them for speed. Instead of one process per file that starts from zero, it is one persistent, content-addressed, query-driven system.
+
+## Ground rules
+
+- **A small trusted kernel; everything else is untrusted and replaceable.** Speed never costs soundness. Whatever the elaborator, caches or compiled code produce, the kernel checks it, and exports can be re-checked by the independent kernels of the [Lean Kernel Arena](https://github.com/leanprover/lean-kernel-arena).
+- **Results are pure functions of their inputs.** That means one specified tie-break order for instances and simp lemmas, limits counted in logical steps rather than allocations, and no hidden I/O. This is what makes caching, sharing and parallelism safe. Reversing today's implicit tie order breaks 86% of the files of a 794-file project, so the order is specified, not removed.
+- **Compatibility first.** Lean's frontend and tactics, and Mathlib's metaprograms, are Lean programs written against Lean's API. slean runs them with identical results. The reference Lean release is the oracle for every change: same messages, same declarations.
+
+## Components
+
+| Component | Crate | What it does |
+|---|---|---|
+| Terms | `slean-term` | Names, universe levels and expressions interned with 32-bit ids, hash-consed, with cached metadata. Identical terms are stored once across a whole project. |
+| Kernel | `slean-kernel` | The type checker: evaluation-based reduction, native bignums, parallel checking of independent declarations. |
+| Export | `slean-export` | The lean4export NDJSON format, the interface to the independent kernels. |
+| Olean | `slean-olean` | Reading and writing Lean's .olean files, so slean uses and produces the same artifacts as Lean. |
+| Knowledge database | `slean-db` | One memory-mapped, content-addressed store per dependency closure. It holds interfaces (statements and exposed definitions), proofs (compressed, loaded on demand), compiled code, and prebuilt indexes (names, instances, simp lemmas, notations) paged in on lookup. It replaces importing tens of thousands of files in every process. |
+| Runtime | `slean-rt` | Lean's object model, allocator, reference counting, closures, tasks, bignums and IO, behind Lean's C ABI (`lean.h`). Also heap images, which make a fully imported environment instant to load. |
+| IR | `slean-ir` | Lean's intermediate representation: an interpreter, plus native compilation (Cranelift) so library tactics run as native code. |
+| Frontend | `slean-frontend` | Lean's own frontend, standard library and Lake (Lean code, compiled), running on slean's runtime, kernel, IR engine and database. Hot paths are progressively replaced by Rust behind the same API. |
+| Build | `slean-build` | Lake-compatible builds from a resident server. Parsing, statements, proofs, kernel checks and code generation are memoized queries keyed by their inputs and by what they read. Adds a shared proof cache and statements-first scheduling across cores and machines. |
+| Oracle | `slean-oracle` | Compatibility and performance checks against the reference Lean. |
+| CLI | `slean-cli` | The `slean` command. |
+
+## How the pieces fit
+
+1. **Storage.** Libraries open as one mapped database, not tens of thousands of .olean files; importing was 42% of a 38,409-file build. Interning removes duplicate terms across modules.
+2. **Engine.** A resident server keeps libraries loaded and caches warm across files, the command line, the editor and CI. Every step is a memoized query. No proof is ever searched for twice: the statement's hash plus the facts the search read map to a checked certificate, shared like a build cache.
+3. **Scheduling.** Dependents need only statements, so proofs become independent jobs across cores and machines. The critical path shrinks to a chain of statements plus the longest single proof.
+4. **Elaborator.** Data-oriented:
+   - Traversals respect sharing. Three exponential blowups found in one day all came from walking a shared term once per path.
+   - Stuck problems wake only when a variable they wait on gets assigned. One file repeated the same type class query 292,000 times.
+   - Caches keyed by term ids persist across declarations.
+5. **Compiled knowledge.** Type class resolution is compiled per library version, the way Prolog's WAM compiles resolution, with the same answers in the same order. Simp sets become generated matching code, and library tactics become native code.
+6. **Kernel.** Fast and separate, sharing the term store, checking declarations in parallel. Exports are cross-checked by independent kernels.
+
+## Language contracts
+
+Kept small and explicit:
+- a canonical tie-break rule, with a lint for real ambiguities
+- the module system is mandatory: meta vs runtime phases, public vs private parts
+- statements never depend on proofs
+- elaboration is pure, and any I/O is declared
+
+## Staging
+
+1. **Faithful port.** Lean's frontend runs on slean's runtime, kernel and IR engine, matching Lean's output. Alongside it: a fast standalone kernel and an olean reader.
+2. **Knowledge database and heap images** for near-free imports, plus native library tactics.
+3. **Build server,** statements-first scheduling and the proof cache.
+4. **Rust elaborator core** behind Lean's API: whnf, definitional equality, instantiation, type classes, discrimination trees, simp.

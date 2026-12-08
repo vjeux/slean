@@ -1,0 +1,10 @@
+[package]
+name = "slean-olean"
+description = "Reader and writer for Lean's .olean files"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+slean-term = { path = "../slean-term" }

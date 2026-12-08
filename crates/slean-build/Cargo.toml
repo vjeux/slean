@@ -1,0 +1,9 @@
+[package]
+name = "slean-build"
+description = "Lake-compatible builds: build server, query-level incremental compilation, proof cache, statements-first scheduling"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]

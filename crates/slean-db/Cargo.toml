@@ -1,0 +1,11 @@
+[package]
+name = "slean-db"
+description = "The slean knowledge database: content-addressed, memory-mapped declarations, proofs, code and indexes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+slean-term = { path = "../slean-term" }
+slean-olean = { path = "../slean-olean" }

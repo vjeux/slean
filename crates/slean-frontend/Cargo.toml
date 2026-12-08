@@ -1,0 +1,9 @@
+[package]
+name = "slean-frontend"
+description = "Lean's frontend running on slean's runtime, kernel, IR engine and database"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]

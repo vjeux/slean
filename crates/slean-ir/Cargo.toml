@@ -1,0 +1,9 @@
+[package]
+name = "slean-ir"
+description = "Lean IR for slean: loader, interpreter and native compilation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
