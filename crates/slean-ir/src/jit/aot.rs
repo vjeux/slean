@@ -1052,10 +1052,85 @@ pub fn link_shared(objs: &[PathBuf], out: &Path) -> Result<(), String> {
     std::fs::rename(&tmp, out).map_err(|e| format!("{}: {e}", out.display()))
 }
 
+/// The slean-ir version that produced an object (the commit it was built from), for traces.
+pub const VERSION: &str = env!("SLEAN_IR_COMMIT");
+
+/// The GNU build-id of the running executable (`NT_GNU_BUILD_ID`), as hex: the same for copies
+/// of one build (`target/slean-toolchain/bin/lean` is a copy of slean).
+fn exe_build_id() -> Option<String> {
+    #[repr(C)]
+    struct PhdrInfo {
+        addr: usize,
+        name: *const std::ffi::c_char,
+        phdr: *const u8,
+        phnum: u16,
+    }
+    unsafe extern "C" {
+        fn dl_iterate_phdr(
+            cb: unsafe extern "C" fn(*mut PhdrInfo, usize, *mut std::ffi::c_void) -> i32,
+            data: *mut std::ffi::c_void,
+        ) -> i32;
+    }
+    /// Called for each loaded object, the executable first: reads its build-id note.
+    unsafe extern "C" fn first(info: *mut PhdrInfo, _: usize, data: *mut std::ffi::c_void) -> i32 {
+        // SAFETY: the loader passes valid program headers of a loaded object (Elf64_Phdr: 56
+        // bytes, p_type at 0, p_vaddr at 16, p_memsz at 40), whose PT_NOTE segments are mapped.
+        unsafe {
+            let info = &*info;
+            let out = &mut *(data as *mut Option<String>);
+            for i in 0..info.phnum as usize {
+                let ph = info.phdr.add(56 * i);
+                if (ph as *const u32).read_unaligned() != 4 {
+                    continue;
+                }
+                let vaddr = (ph.add(16) as *const u64).read_unaligned() as usize;
+                let size = (ph.add(40) as *const u64).read_unaligned() as usize;
+                let notes = std::slice::from_raw_parts((info.addr + vaddr) as *const u8, size);
+                let mut at = 0;
+                while at + 12 <= notes.len() {
+                    let word = |k: usize| {
+                        u32::from_ne_bytes(notes[at + k..at + k + 4].try_into().unwrap()) as usize
+                    };
+                    let (namesz, descsz, ty) = (word(0), word(4), word(8));
+                    let name = at + 12;
+                    let desc = name + namesz.div_ceil(4) * 4;
+                    if desc + descsz > notes.len() {
+                        break;
+                    }
+                    if ty == 3 && &notes[name..name + namesz] == b"GNU\0" {
+                        let id: String = notes[desc..desc + descsz]
+                            .iter()
+                            .map(|b| format!("{b:02x}"))
+                            .collect();
+                        *out = Some(id);
+                        return 1;
+                    }
+                    at = desc + descsz.div_ceil(4) * 4;
+                }
+            }
+            // Only the executable, the first object.
+            1
+        }
+    }
+    let mut out: Option<String> = None;
+    // SAFETY: the callback writes only through `data`, an `Option<String>` that outlives the call.
+    unsafe {
+        dl_iterate_phdr(
+            first,
+            &mut out as *mut Option<String> as *mut std::ffi::c_void,
+        )
+    };
+    out
+}
+
 /// What an object file depends on besides its module's IR and what it read: the compiler (the
-/// running executable, by path, size and modification time: any rebuild of slean recompiles)
-/// and the target.
+/// running executable's build-id, else its path, size and modification time: any rebuild of
+/// slean recompiles) and the target.
 pub fn compiler_key() -> String {
+    let target = super::host_isa(true).map_or_else(|e| e, |i| i.triple().to_string());
+    if let Some(id) = exe_build_id() {
+        return format!("build-id {id} {target}");
+    }
     let exe = std::env::current_exe().unwrap_or_default();
     let md = std::fs::metadata(&exe).ok();
     let mtime = md
@@ -1063,7 +1138,6 @@ pub fn compiler_key() -> String {
         .and_then(|m| m.modified().ok())
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
         .map_or(0, |d| d.as_nanos());
-    let target = super::host_isa(true).map_or_else(|e| e, |i| i.triple().to_string());
     format!(
         "{} {} {mtime} {target}",
         exe.display(),
@@ -1178,6 +1252,230 @@ pub fn manifest_for_lib_dir(lib_dir: &Path) -> Option<PathBuf> {
     Some(build.join("slean").join("manifest.toml"))
 }
 
+/// The file next to each manifest that loading reads (once per directory, at the first import
+/// from it): the library, the compiler that built it ([`compiler_key`]), then a line
+/// `<module> <IR hash>` per module of this package in the library ([`LibraryIndex`]).
+pub const LIBRARY_FILE: &str = "library";
+
+/// The contents of a [`LIBRARY_FILE`].
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct LibraryIndex {
+    pub lib: PathBuf,
+    pub compiler: String,
+    /// Module (dotted) → the IR hash its object was compiled from.
+    pub members: std::collections::HashMap<String, String>,
+}
+
+impl LibraryIndex {
+    pub fn write(&self, path: &Path) -> Result<(), String> {
+        let mut s = format!("{}\n{}\n", self.lib.display(), self.compiler);
+        let mut members: Vec<_> = self.members.iter().collect();
+        members.sort();
+        for (m, h) in members {
+            s.push_str(&format!("{m} {h}\n"));
+        }
+        let tmp = path.with_extension(format!("tmp{}", std::process::id()));
+        std::fs::write(&tmp, s).map_err(|e| format!("{}: {e}", tmp.display()))?;
+        std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
+    }
+
+    pub fn read(path: &Path) -> Option<LibraryIndex> {
+        let s = std::fs::read_to_string(path).ok()?;
+        let mut lines = s.lines();
+        let lib = PathBuf::from(lines.next()?);
+        let compiler = lines.next()?.to_string();
+        let members = lines
+            .filter_map(|l| {
+                let (m, h) = l.split_once(' ')?;
+                Some((m.to_string(), h.to_string()))
+            })
+            .collect();
+        Some(LibraryIndex {
+            lib,
+            compiler,
+            members,
+        })
+    }
+}
+
+/// A Lean library directory with an ahead-of-time library.
+struct LazyDir {
+    lib_dir: PathBuf,
+    slean_dir: PathBuf,
+    /// Its [`LIBRARY_FILE`], read at the first import from this directory.
+    index: Option<Option<LibraryIndex>>,
+}
+
+/// A library with an imported member.
+struct LazyLib {
+    lib: PathBuf,
+    compiler: String,
+    /// Whether every member imported so far is current, or why not.
+    fresh: Result<(), String>,
+    /// Once decided: whether it was loaded.
+    loaded: Option<bool>,
+}
+
+/// Ahead-of-time libraries this process may load. Each is decided at the first use of native
+/// code after one of its members was imported ([`note_import`]): imports are read before any
+/// module initializer runs, so the decision sees every imported member.
+#[derive(Default)]
+struct Lazy {
+    dirs: Vec<LazyDir>,
+    libs: Vec<LazyLib>,
+}
+
+static LAZY: std::sync::Mutex<Option<Lazy>> = std::sync::Mutex::new(None);
+/// Some directory has a library ([`register`]).
+static REGISTERED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Some library with an imported member is undecided.
+static PENDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn verbose() -> bool {
+    std::env::var_os("SLEAN_AOT_VERBOSE").is_some_and(|v| v == "1")
+}
+
+/// At startup: notes the Lean library directories of `search_path` that have an ahead-of-time
+/// library (one `stat` each). Nothing is read or loaded unless modules from them are imported.
+pub fn register(search_path: &[PathBuf]) {
+    let dirs: Vec<LazyDir> = search_path
+        .iter()
+        .filter_map(|d| {
+            let m = manifest_for_lib_dir(d)?;
+            m.is_file().then(|| LazyDir {
+                lib_dir: d.clone(),
+                slean_dir: m.parent().unwrap().to_path_buf(),
+                index: None,
+            })
+        })
+        .collect();
+    if dirs.is_empty() {
+        return;
+    }
+    *LAZY.lock().unwrap() = Some(Lazy {
+        dirs,
+        libs: Vec::new(),
+    });
+    REGISTERED.store(true, std::sync::atomic::Ordering::Release);
+}
+
+/// Called with the path of each imported module's `.olean` as it is read, before any module
+/// initializer runs: if the module belongs to an ahead-of-time library, records whether its
+/// object is current (the IR hash it was compiled from against the module's current one).
+pub fn note_import(olean: &Path) {
+    if !REGISTERED.load(std::sync::atomic::Ordering::Acquire) {
+        return;
+    }
+    let mut g = LAZY.lock().unwrap();
+    let Some(lazy) = g.as_mut() else {
+        return;
+    };
+    let Some(dir) = lazy.dirs.iter_mut().find(|d| olean.starts_with(&d.lib_dir)) else {
+        return;
+    };
+    let Ok(rel) = olean.strip_prefix(&dir.lib_dir) else {
+        return;
+    };
+    let module: Vec<String> = rel
+        .with_extension("")
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy().into_owned())
+        .collect();
+    let module = module.join(".");
+    let index = dir
+        .index
+        .get_or_insert_with(|| LibraryIndex::read(&dir.slean_dir.join(LIBRARY_FILE)));
+    let Some(index) = index.as_ref() else {
+        return;
+    };
+    let Some(built_from) = index.members.get(&module) else {
+        // Not a member: the library cannot refer to it.
+        return;
+    };
+    let (lib, compiler) = (index.lib.clone(), index.compiler.clone());
+    // The module's current IR hash ([`ir_hash`] of what the build compiled): its `.ir.hash`,
+    // else (not in the module system) its `.olean.hash`.
+    let current = std::fs::read_to_string(olean.with_extension("ir.hash"))
+        .map(|s| s.trim().to_string())
+        .or_else(|_| ir_hash(olean));
+    let fresh = match current {
+        Ok(h) if &h == built_from => Ok(()),
+        _ => Err(format!("{module} changed since the library was built")),
+    };
+    let entry = match lazy.libs.iter().position(|l| l.lib == lib) {
+        Some(i) => &mut lazy.libs[i],
+        None => {
+            lazy.libs.push(LazyLib {
+                lib,
+                compiler,
+                fresh: Ok(()),
+                loaded: None,
+            });
+            lazy.libs.last_mut().unwrap()
+        }
+    };
+    match entry.loaded {
+        None => {
+            if entry.fresh.is_ok() {
+                entry.fresh = fresh;
+            }
+            PENDING.store(true, std::sync::atomic::Ordering::Release);
+        }
+        // Imported after its library was loaded (a later `importModules` in the same process):
+        // the library cannot be unloaded.
+        Some(true) => {
+            if let Err(why) = fresh
+                && verbose()
+            {
+                eprintln!(
+                    "slean: warning: {} was loaded before an import found that {why}",
+                    entry.lib.display()
+                );
+            }
+        }
+        Some(false) => {}
+    }
+}
+
+/// At the first use of native code (a module initializer, or the interpreter looking up a native
+/// symbol) after members were imported: loads each such library if every imported member is
+/// current and this slean built it. `SLEAN_AOT_VERBOSE=1` says what was decided.
+pub fn ensure_loaded() -> Vec<Result<PathBuf, String>> {
+    if !PENDING.load(std::sync::atomic::Ordering::Acquire) {
+        return Vec::new();
+    }
+    let mut g = LAZY.lock().unwrap();
+    let Some(lazy) = g.as_mut() else {
+        return Vec::new();
+    };
+    PENDING.store(false, std::sync::atomic::Ordering::Release);
+    let compiler = compiler_key();
+    let mut out = Vec::new();
+    for l in lazy.libs.iter_mut().filter(|l| l.loaded.is_none()) {
+        let r = l
+            .fresh
+            .clone()
+            .and_then(|()| {
+                if l.compiler == compiler {
+                    Ok(())
+                } else {
+                    Err(format!("built by another slean ({})", l.compiler))
+                }
+            })
+            .map_err(|why| format!("{}: not loaded: {why}", l.lib.display()))
+            .and_then(|()| crate::abi::load_library(&l.lib));
+        l.loaded = Some(r.is_ok());
+        if verbose() {
+            match &r {
+                Ok(()) => eprintln!("slean: loaded {}", l.lib.display()),
+                Err(e) => eprintln!("slean: {e}"),
+            }
+        }
+        out.push(r.map(|()| l.lib.clone()));
+    }
+    out
+}
+
 /// Loads (`dlopen`, globally) the ahead-of-time libraries whose manifests sit next to the Lean
 /// library directories of `search_path`, when they are up to date. Returns, per manifest found,
 /// the library loaded or why it was not.
@@ -1270,6 +1568,73 @@ mod tests {
         let loaded = load_libraries(std::slice::from_ref(&lib_dir));
         assert_eq!(loaded.len(), 1);
         assert!(loaded[0].as_ref().unwrap_err().contains("not loaded"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn build_id_is_read() {
+        // The test executable is linked like slean, with a build-id.
+        let id = exe_build_id().expect("a build-id");
+        assert!(
+            id.len() >= 16 && id.chars().all(|c| c.is_ascii_hexdigit()),
+            "{id}"
+        );
+    }
+
+    /// The lazy path: a library is decided from the members actually imported.
+    #[test]
+    fn lazy_loading_decides_from_imports() {
+        let dir = std::env::temp_dir().join(format!("slean-ir-lazy-{}", std::process::id()));
+        let lib_dir = dir
+            .join("pkg")
+            .join(".lake")
+            .join("build")
+            .join("lib")
+            .join("lean");
+        let slean_dir = dir.join("pkg").join(".lake").join("build").join("slean");
+        std::fs::create_dir_all(lib_dir.join("A")).unwrap();
+        std::fs::create_dir_all(&slean_dir).unwrap();
+        std::fs::write(slean_dir.join("manifest.toml"), "").unwrap();
+        // Not a shared library: loading it fails, which shows it was attempted.
+        let lib = dir.join("libpkg.slean.so");
+        std::fs::write(&lib, b"").unwrap();
+        let library = |compiler: &str, hash: &str| {
+            let index = LibraryIndex {
+                lib: lib.clone(),
+                compiler: compiler.to_string(),
+                members: [("A.B".to_string(), hash.to_string())].into(),
+            };
+            let path = slean_dir.join(LIBRARY_FILE);
+            index.write(&path).unwrap();
+            assert_eq!(LibraryIndex::read(&path), Some(index));
+        };
+        std::fs::write(lib_dir.join("A").join("B.ir"), b"ir").unwrap();
+        std::fs::write(lib_dir.join("A").join("B.ir.hash"), "0123456789abcdef").unwrap();
+        let olean = lib_dir.join("A").join("B.olean");
+        let decide = |path: &Path| {
+            register(std::slice::from_ref(&lib_dir));
+            note_import(path);
+            ensure_loaded()
+        };
+        // A current member: the library is loaded.
+        library(&compiler_key(), "0123456789abcdef");
+        let r = decide(&olean);
+        assert_eq!(r.len(), 1);
+        assert!(r[0].as_ref().unwrap_err().contains("cannot load"), "{r:?}");
+        // A member that changed since: not loaded.
+        library(&compiler_key(), "fedcba9876543210");
+        let r = decide(&olean);
+        assert!(r[0].as_ref().unwrap_err().contains("A.B changed"), "{r:?}");
+        // Another compiler built it: not loaded.
+        library("another slean", "0123456789abcdef");
+        let r = decide(&olean);
+        assert!(
+            r[0].as_ref().unwrap_err().contains("another slean"),
+            "{r:?}"
+        );
+        // No member imported: nothing to decide.
+        let r = decide(&lib_dir.join("A").join("Other.olean"));
+        assert!(r.is_empty(), "{r:?}");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

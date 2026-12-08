@@ -111,9 +111,10 @@ fn trace_reads(trace: &Value, ir_hash: &str, compiler: &str) -> Option<Vec<(Name
         .collect()
 }
 
-/// At startup: loads the ahead-of-time libraries next to the package library directories of
-/// `LEAN_PATH` that are up to date ([`aot::load_libraries`]), unless `SLEAN_AOT=0`. A stale
-/// library is never loaded; `SLEAN_AOT_VERBOSE=1` says which were loaded and why others were not.
+/// At startup: notes the package library directories of `LEAN_PATH` that have an ahead-of-time
+/// library ([`aot::register`]: one `stat` each), unless `SLEAN_AOT=0`. A library is loaded only
+/// once modules of it are imported and all of those are current ([`note_import`],
+/// [`aot::ensure_loaded`]); `SLEAN_AOT_VERBOSE=1` says what was decided.
 pub fn load_from_env() {
     if std::env::var_os("SLEAN_AOT").is_some_and(|v| v == "0") {
         return;
@@ -122,15 +123,12 @@ pub fn load_from_env() {
         return;
     };
     let dirs: Vec<PathBuf> = std::env::split_paths(&lp).collect();
-    let verbose = std::env::var_os("SLEAN_AOT_VERBOSE").is_some_and(|v| v == "1");
-    for r in aot::load_libraries(&dirs) {
-        if verbose {
-            match r {
-                Ok(lib) => eprintln!("slean: loaded {}", lib.display()),
-                Err(e) => eprintln!("slean: {e}"),
-            }
-        }
-    }
+    aot::register(&dirs);
+}
+
+/// The import hook: called with each imported module's `.olean` path as it is read.
+pub fn note_import(olean: &Path) {
+    aot::note_import(olean);
 }
 
 /// Compiles the package modules of `plan` that are out of date and links the library.
@@ -255,6 +253,7 @@ pub fn build(plan: &Plan, jobs: usize) -> Result<AotReport, String> {
                 let trace = json!({
                     "ir": ir_hashes[i],
                     "compiler": compiler,
+                    "version": aot::VERSION,
                     "reads": stats.reads.iter()
                         .map(|(n, h)| json!([name_json(n), format!("{h:016x}")]))
                         .collect::<Vec<_>>(),
@@ -305,9 +304,22 @@ pub fn build(plan: &Plan, jobs: usize) -> Result<AotReport, String> {
             .map(|(u, h)| (u.info.name.to_string(), u.ir.clone(), h.clone()))
             .collect(),
     };
+    // Per package directory, what loading reads: the library, its compiler, and the IR hash
+    // each of the directory's modules was compiled from.
     for dir in &pkg_dirs {
         std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         manifest.write(&dir.join("manifest.toml"))?;
+        let index = aot::LibraryIndex {
+            lib: lib.clone(),
+            compiler: compiler.clone(),
+            members: units
+                .iter()
+                .zip(&ir_hashes)
+                .filter(|(u, _)| u.obj.parent() == Some(dir.as_path()))
+                .map(|(u, h)| (u.info.name.to_string(), h.clone()))
+                .collect(),
+        };
+        index.write(&dir.join(aot::LIBRARY_FILE))?;
     }
     Ok(AotReport {
         modules: units.len(),

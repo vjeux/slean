@@ -670,6 +670,8 @@ pub unsafe extern "C-unwind" fn lean_run_init(
 /// Called by Lean's compiled code with a valid borrowed string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C-unwind" fn lean_run_mod_init_core(sym: Obj) -> Obj {
+    // Imports are read: load the ahead-of-time libraries of the imported modules, if current.
+    crate::jit::aot::ensure_loaded();
     if use_cpp() {
         type F = unsafe extern "C-unwind" fn(Obj) -> Obj;
         // SAFETY: the C++ function of the same signature.

@@ -470,6 +470,7 @@ impl Interp {
     }
 
     fn resolve_native(&self, code: &Code) -> Option<Native> {
+        crate::jit::aot::ensure_loaded();
         if let Some(&n) = native_cache().read().unwrap().get(&code.id) {
             return n;
         }

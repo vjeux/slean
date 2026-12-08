@@ -266,6 +266,16 @@ unsafe fn mk_compacted_region(
     }
 }
 
+/// Called with the path of each module's main `.olean` as it is read, before any module
+/// initializer runs: slean decides from the imported modules which ahead-of-time libraries to
+/// load (`slean_build::aot::note_import`). Set once at startup.
+static OLEAN_READ_HOOK: std::sync::OnceLock<fn(&std::path::Path)> = std::sync::OnceLock::new();
+
+/// Sets the hook called with each module's main `.olean` path as it is read.
+pub fn set_olean_read_hook(hook: fn(&std::path::Path)) {
+    let _ = OLEAN_READ_HOOK.set(hook);
+}
+
 /// `Lean.CompactedRegion.read fname depRegions : IO (α × CompactedRegion)`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn lean_compacted_region_read(
@@ -275,7 +285,15 @@ pub unsafe extern "C" fn lean_compacted_region_read(
 ) -> lean_obj_res {
     unsafe {
         let path = str_of(fname);
-        match read_file(&path, dep_regions(deps)) {
+        let deps = dep_regions(deps);
+        // A module's main `.olean` (read with no earlier parts).
+        if deps.is_empty()
+            && path.ends_with(".olean")
+            && let Some(hook) = OLEAN_READ_HOOK.get()
+        {
+            hook(std::path::Path::new(&path));
+        }
+        match read_file(&path, deps) {
             Ok(l) => {
                 let pair = lean_alloc_ctor(0, 2, 0);
                 lean_ctor_set(pair, 0, l.root);

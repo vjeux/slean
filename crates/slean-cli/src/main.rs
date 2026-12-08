@@ -123,8 +123,9 @@ fn main() {
         }
         _ => {}
     }
-    // Native code of the packages, from `slean build --aot`, while it is up to date.
+    // Native code of the packages, from `slean build --aot`: decided from the imported modules.
     slean_build::aot::load_from_env();
+    slean_olean_abi::externs::set_olean_read_hook(slean_build::aot::note_import);
     match slean_frontend::lean_main_with(&args) {
         Some(code) => std::process::exit(code),
         None => unsupported(&format!(
