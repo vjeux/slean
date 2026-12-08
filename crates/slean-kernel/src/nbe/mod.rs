@@ -17,6 +17,7 @@
 
 mod conv;
 mod decl;
+mod derive;
 mod eval;
 mod infer;
 mod value;
@@ -153,6 +154,8 @@ pub(crate) struct Vk<'a> {
     const_ty: FxHashMap<(NameId, LevelsId), V>,
     delta: FxHashMap<(NameId, LevelsId), V>,
     rules: FxHashMap<(NameId, u32, LevelsId), V>,
+    /// Rules derived for hot definitions ([`derive`]).
+    derived: derive::Derived,
     sub_level: FxHashMap<(u32, LevelId), LevelId>,
     sub_levels: FxHashMap<(u32, LevelsId), LevelsId>,
     level_eq: FxHashMap<(LevelId, LevelId), bool>,
@@ -167,6 +170,9 @@ pub(crate) struct Vk<'a> {
     debug_unfolds: u64,
     /// Unfoldings by constant (`SLEAN_DEBUG_UNFOLD`), printed after each declaration.
     debug_unfold_counts: FxHashMap<NameId, u64>,
+    /// Derived rules fired, by constant (`SLEAN_DEBUG_UNFOLD`).
+    debug_fires: u64,
+    debug_fire_counts: FxHashMap<NameId, u64>,
     /// Counters for `SLEAN_NBE_STATS`.
     pub(crate) stats: Stats,
     /// Diagnostics (`SLEAN_DEBUG_UNFOLD`): the values being brought to whnf, and the
@@ -229,6 +235,7 @@ impl<'a> Vk<'a> {
             const_ty: FxHashMap::default(),
             delta: FxHashMap::default(),
             rules: FxHashMap::default(),
+            derived: Default::default(),
             sub_level: FxHashMap::default(),
             sub_levels: FxHashMap::default(),
             level_eq: FxHashMap::default(),
@@ -238,6 +245,8 @@ impl<'a> Vk<'a> {
             eager: false,
             debug_unfolds: 0,
             debug_unfold_counts: FxHashMap::default(),
+            debug_fires: 0,
+            debug_fire_counts: FxHashMap::default(),
             stats: Stats::default(),
             debug: std::env::var_os("SLEAN_DEBUG_UNFOLD").is_some(),
             debug_stack: Vec::new(),
@@ -292,6 +301,7 @@ impl<'a> Vk<'a> {
         self.const_ty.clear();
         self.delta.clear();
         self.rules.clear();
+        self.derived.clear();
         self.sub_level.clear();
         self.sub_levels.clear();
         self.level_eq.clear();
@@ -830,6 +840,39 @@ impl<'a> Vk<'a> {
                 }
             }
             Err(e) => Err(e),
+        }
+    }
+
+    /// Runs `f` with at most `ticks` steps, for a hypothetical computation: `None` when it
+    /// runs out or fails in any way (its rejections say nothing about the declaration).
+    /// Exhausting an enclosing probe's budget still stops that probe.
+    fn probe_any<T>(&mut self, ticks: u64, f: impl FnOnce(&mut Self) -> R<T>) -> Option<T> {
+        let outer = self.budget;
+        let mine = ticks.min(outer);
+        let (depth, eager) = (self.scope.len(), self.eager);
+        self.budget = mine;
+        let r = f(self);
+        let used = mine - self.budget;
+        self.budget = if outer == u64::MAX {
+            u64::MAX
+        } else {
+            outer - used
+        };
+        match r {
+            Ok(v) => Some(v),
+            Err(_) => {
+                while self.scope.len() > depth {
+                    let fv = *self.scope.last().expect("nonempty");
+                    self.close(fv);
+                }
+                self.eager = eager;
+                // Out of the enclosing budget: leave `budget_hit` set and the budget at 0
+                // so the enclosing probe stops at its next step.
+                if !(self.budget_hit && mine >= outer) {
+                    self.budget_hit = false;
+                }
+                None
+            }
         }
     }
 

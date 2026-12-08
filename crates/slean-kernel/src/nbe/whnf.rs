@@ -127,6 +127,25 @@ impl<'a> Vk<'a> {
             if let Some(r) = self.reduce_nat(t1)? {
                 break r;
             }
+            // An exploration for a derived rule leaves a natural number operation on its
+            // variables alone: unfolding it would put a unary computation in the rule,
+            // where its arguments, once literals, reduce natively. (The value mentions the
+            // exploration's variables, so its memos serve only the exploration.)
+            if self.derived.exploring
+                && self.open(t1)
+                && let Some((c, _, 2)) = self.const_head(t1)
+                && self.nat_op(c).is_some()
+            {
+                break t1;
+            }
+            if let Some(next) = self.fire_rule(t1)? {
+                let m = self.memo(next).whnf;
+                if !m.is_none() {
+                    break m;
+                }
+                t = next;
+                continue;
+            }
             match self.unfold(t1)? {
                 Some(next) => {
                     let m = self.memo(next).whnf;
@@ -261,7 +280,7 @@ impl<'a> Vk<'a> {
     }
 
     /// The inductive type of a recursor's major premise, read from its type.
-    fn major_induct(&self, r: &RecursorVal) -> Option<NameId> {
+    pub(super) fn major_induct(&self, r: &RecursorVal) -> Option<NameId> {
         let n = r.num_params + r.num_motives + r.num_minors + r.num_indices;
         let mut t = r.cval.ty;
         for _ in 0..n {
@@ -502,7 +521,7 @@ impl<'a> Vk<'a> {
     }
 
     /// Which `Nat` operation the kernel computes on literals a constant is (`reduce_nat`).
-    fn nat_op(&self, c: NameId) -> Option<u8> {
+    pub(super) fn nat_op(&self, c: NameId) -> Option<u8> {
         let n = &self.names;
         let ops = [
             n.nat_add,
