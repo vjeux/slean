@@ -21,6 +21,7 @@ Ten agents push to one branch. These gates keep `main` building and compatible, 
 - **FR9 — Regressions get tests.** *(review)* A bug fix MUST land with a test cited from a spec's Verification plan.
 - **FR10 — Specs are checked.** CI MUST run `cargo xtask spec-check`.
 - **FR11 — Heartbeat parity is enforced.** On a command whose heartbeats are the same in every reference run, slean MUST NOT charge more in any run, or the item fails. Charging less is allowed (spec 001 FR5) and MUST be reported, how many commands and by how much, per file and in aggregate, as MUST the share of exact commands. Commands that vary in the reference are compared with its observed range and reported.
+- **FR12 — Pushes are of committed work.** `cargo xtask pre-push` MUST refuse while any tracked file has uncommitted changes, staged or not, and MUST then build the rebased tree, so that a commit that took a pre-staged index along with it (Dec 8: a staged `git mv` rode along with an unrelated fix and broke main) is refused before it reaches main.
 
 ## Verification plan
 
@@ -37,6 +38,7 @@ Ten agents push to one branch. These gates keep `main` building and compatible, 
 | FR9 | `review: each fix's commit names the spec requirement its test protects` | review |
 | FR10 | `ci cargo xtask spec-check`; `spec_check_parses_a_spec`; `spec_check_rejects_what_the_rules_forbid` | CI, unit |
 | FR11 | `a_one_heartbeat_drift_on_a_stable_command_fails`; `stable_commands_exact_varying_within_range`; `oracle heartbeats` | unit, integration |
+| FR12 | `pre_push_refuses_a_staged_index`; `xtask pre-push` | unit, CI |
 
 ## Decision log
 

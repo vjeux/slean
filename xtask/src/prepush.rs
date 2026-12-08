@@ -87,12 +87,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             "HEAD ({head}) does not contain origin/main ({main}): rebase first (`git pull --rebase origin main`), then rerun"
         ));
     }
-    let dirty = git(&["status", "--porcelain", "--untracked-files=no"])?;
-    if !dirty.is_empty() {
-        return Err(format!(
-            "uncommitted changes to tracked files (the build must be of what you push; commit or stash them):\n{dirty}"
-        ));
-    }
+    clean_index(&git(&["status", "--porcelain", "--untracked-files=no"])?)?;
     let untracked = git(&["status", "--porcelain", "--untracked-files=all"])?;
     let stray: Vec<&str> = untracked
         .lines()
@@ -133,4 +128,29 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     println!("pre-push: OK, {ahead} commit(s) ({head}) ready to push onto origin/main {main}");
     Ok(())
+}
+
+/// Refuses uncommitted changes to tracked files, staged or not (`git status --porcelain` output):
+/// the build must be of what is pushed (spec 004 FR12: on Dec 8 a bare `git commit` took a
+/// pre-staged `git mv` along with an unrelated fix and broke main).
+fn clean_index(porcelain: &str) -> Result<(), String> {
+    if porcelain.trim().is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "uncommitted changes to tracked files (the build must be of what you push; commit or stash them):\n{porcelain}"
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::clean_index;
+
+    /// spec 004 FR12: staged-only and unstaged changes to tracked files are both refused.
+    #[test]
+    fn pre_push_refuses_a_staged_index() {
+        assert!(clean_index("").is_ok());
+        assert!(clean_index("R  crates/a/src/x.rs -> crates/b/src/x.rs\n").is_err());
+        assert!(clean_index(" M Cargo.lock\n").is_err());
+    }
 }
