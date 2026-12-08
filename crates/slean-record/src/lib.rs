@@ -199,6 +199,45 @@ pub fn pop_frame() -> Option<Recording> {
         .map(Frame::into_recording)
 }
 
+/// The fingerprints of the constants added so far by the file being elaborated, by name
+/// fingerprint: what a read of a local constant saw (INCREMENTAL.md 11). Imported constants are
+/// not here: they cannot change while a file elaborates, and the file's dependency on its imports
+/// is its module-level trace.
+static LOCALS: Mutex<Option<HashMap<Fp, Fp>>> = Mutex::new(None);
+
+/// Sets the fingerprint of the local constant `name` (the output fingerprint of the command that
+/// added it), called by the command driver as commands add constants.
+pub fn set_local(name: Fp, fp: Fp) {
+    LOCALS
+        .lock()
+        .unwrap()
+        .get_or_insert_with(HashMap::new)
+        .insert(name, fp);
+}
+
+/// The fingerprint of the local constant `name`, if the file added it.
+pub fn local(name: Fp) -> Option<Fp> {
+    LOCALS
+        .lock()
+        .unwrap()
+        .as_ref()
+        .and_then(|m| m.get(&name).copied())
+}
+
+/// Forgets the local constants (a new file).
+pub fn clear_locals() {
+    *LOCALS.lock().unwrap() = None;
+}
+
+/// Records a read of the local constant `name` (`part` of it) in the current frame: the seen
+/// fingerprint is [`local`]'s, or 0 for a name the file has not added (an absent constant).
+pub fn record_local(name: Fp, part: ConstPart) {
+    if !active() {
+        return;
+    }
+    record(Read::Const { name, part }, local(name).unwrap_or(0));
+}
+
 /// Whether recording `read` now would do nothing (no frame, or the frame already read or wrote
 /// it), so that a hook can skip computing its fingerprint.
 pub fn is_recorded(read: &Read) -> bool {
@@ -416,6 +455,34 @@ mod tests {
         );
         // Outside a frame nothing is recorded.
         env.find(1, ConstPart::Interface);
+    }
+
+    #[test]
+    fn local_constants_are_read_with_their_fingerprints() {
+        clear_locals();
+        set_local(7, 70);
+        let ((), rec) = recording(|| {
+            record_local(7, ConstPart::Body);
+            record_local(8, ConstPart::Exists);
+        });
+        let part = |p| Read::Const { name: 7, part: p };
+        assert_eq!(
+            rec.reads,
+            vec![
+                (part(ConstPart::Body), 70),
+                (
+                    Read::Const {
+                        name: 8,
+                        part: ConstPart::Exists
+                    },
+                    0
+                )
+            ]
+        );
+        // Outside a frame nothing is recorded.
+        record_local(7, ConstPart::Body);
+        clear_locals();
+        assert_eq!(local(7), None);
     }
 
     #[test]
