@@ -125,6 +125,7 @@ pub enum Task {
     Edits(crate::edits::EditsTask),
     OleanCheck(OleanCheckTask),
     Module(crate::modules::ModuleTask),
+    Heartbeats(crate::corpora::heartbeats::HeartbeatsTask),
 }
 
 /// A whole import closure checked from its `.olean` files: the reference's `leanchecker
@@ -225,9 +226,6 @@ pub enum OutputMode {
     Exact,
     /// Lake's output: build times removed and lines sorted (jobs finish in any order).
     Lake,
-    /// Byte for byte, the output of the heartbeat driver (`<line> <kind> <heartbeats>` per
-    /// command): a difference is reported as the first command whose heartbeats differ.
-    Heartbeats,
 }
 
 /// One command run on both sides, its exit code and output compared (lean-bench's
@@ -271,6 +269,7 @@ impl Item {
             Task::Edits(_) => Mode::Edits,
             Task::OleanCheck(_) => Mode::Kernel,
             Task::Module(_) => Mode::Elab,
+            Task::Heartbeats(_) => Mode::Elab,
         }
     }
 }
@@ -868,8 +867,12 @@ fn script_key(
 ) -> Result<String, String> {
     let mut k = KeyBuilder::new("script");
     // Bump when the way scripts run changes (tree layout, variables).
-    k.u64(6);
+    k.u64(7);
     k.hash(side.id);
+    if !side.is_slean {
+        // The reference side's padding variables (see `reference_padding`).
+        k.u64(reference_padding_count(ctx));
+    }
     match &t.kind {
         ScriptKind::Pile { pile, file } => k.str("pile").str(&pile.to_string_lossy()).str(file),
         ScriptKind::Dir { dir } => k.str("dir").str(&dir.to_string_lossy()),
@@ -897,6 +900,35 @@ fn script_key(
         }
     }
     Ok(k.finish().hex())
+}
+
+/// What the reference side gets so that it has as many environment variables as slean's side
+/// (code that reads the whole environment, like `IO.getEnv`'s map, charges heartbeats for
+/// every variable): with `trace`, a throwaway `SLEAN_TRACE` (slean's side gets a real one), and
+/// one `SLEAN_PAD_<i>` per extra variable of slean's. The reference ignores them all; its
+/// results are keyed on [`reference_padding_count`].
+pub fn reference_padding(ctx: &Ctx, trace: bool) -> Vec<(String, String)> {
+    let mut v = vec![];
+    if trace {
+        v.push((
+            "SLEAN_TRACE".to_string(),
+            ctx.work
+                .join("tmp")
+                .join("trace")
+                .join("reference.txt")
+                .to_string_lossy()
+                .to_string(),
+        ));
+    }
+    for i in 0..reference_padding_count(ctx) {
+        v.push((format!("SLEAN_PAD_{i}"), "0".to_string()));
+    }
+    v
+}
+
+/// The number of padding variables [`reference_padding`] adds for slean's extra ones.
+pub fn reference_padding_count(ctx: &Ctx) -> u64 {
+    ctx.slean.as_ref().map_or(0, |s| s.env.len() as u64)
 }
 
 fn run_script(
@@ -972,6 +1004,10 @@ fn run_script(
         spec = spec.env("SLEAN_TRACE", &trace);
         if let Some(sl) = &ctx.slean {
             spec = sl.apply(spec);
+        }
+    } else {
+        for (k, v) in reference_padding(ctx, true) {
+            spec = spec.env(k, v);
         }
     }
     if !t.hosts.is_empty() {
@@ -1428,7 +1464,13 @@ pub fn cmd_step_spec(t: &CmdTask, s: &Step, bin: &Path, dir: &Path) -> Result<Sp
 fn run_cmd_side(ctx: &Ctx, item: &Item, t: &CmdTask, slean_side: bool) -> Result<CmdRun, String> {
     let (bin, side_id) = cmd_side(ctx, slean_side)?;
     let mut k = KeyBuilder::new("cmd");
-    k.hash(side_id)
+    k.u64(2)
+        .u64(if slean_side {
+            0
+        } else {
+            reference_padding_count(ctx)
+        })
+        .hash(side_id)
         .str(&item.id)
         .str(&t.dir.to_string_lossy())
         .u64(t.copy as u64)
@@ -1469,7 +1511,9 @@ fn run_cmd_side(ctx: &Ctx, item: &Item, t: &CmdTask, slean_side: bool) -> Result
         let spec = cmd_step_spec(t, s, &bin, &dir)?;
         Ok(match (&ctx.slean, slean_side) {
             (Some(sl), true) => sl.apply(spec.env("SLEAN_TRACE", &trace)),
-            _ => spec,
+            _ => reference_padding(ctx, true)
+                .into_iter()
+                .fold(spec, |s, (k, v)| s.env(k, v)),
         })
     };
     let log = ctx.log(ns, &item.id);
@@ -1518,7 +1562,7 @@ fn run_cmd_side(ctx: &Ctx, item: &Item, t: &CmdTask, slean_side: bool) -> Result
                 exit: o.exit,
                 usage: o.usage,
                 output: match t.output {
-                    OutputMode::Exact | OutputMode::Heartbeats => raw,
+                    OutputMode::Exact => raw,
                     OutputMode::Lake => normalize_lake(&raw),
                 },
                 exercised: exercised(()),
@@ -1597,8 +1641,6 @@ fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> 
                 r.exit,
                 crate::normalize::line_diff(&r.output, &s.output, 60)
             )
-        } else if t.output == OutputMode::Heartbeats {
-            crate::corpora::heartbeats::divergence(&r.output, &s.output)
         } else {
             format!(
                 "output differs (- reference, + slean):\n{}",
@@ -1741,6 +1783,7 @@ pub fn check(ctx: &Ctx, item: &Item, sides: Option<&ScriptSides>) -> ItemResult 
         Task::Edits(t) => crate::edits::check(ctx, item, t),
         Task::OleanCheck(t) => check_olean_kernel(ctx, item, t),
         Task::Module(t) => crate::modules::check(ctx, item, t),
+        Task::Heartbeats(t) => crate::corpora::heartbeats::check(ctx, item, t),
     };
     r.unwrap_or_else(|e| ItemResult {
         id: item.id.clone(),

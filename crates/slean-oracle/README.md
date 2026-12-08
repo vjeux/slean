@@ -39,6 +39,9 @@ of differing `.olean` files). `cargo xtask perf` measures speed on the same item
 | `lean-bench` | the programs of [lean-bench](https://github.com/vjeux/lean-bench), with its Mathlib v4.36.0 project | elab, kernel, decls, oleans |
 | `mathlib` | Mathlib v4.36.0 from its cache: the export of the whole library, and the whole closure checked from its `.olean` files (`olean/Mathlib`) | kernel, decls |
 | `mathlib-slice` | the closure of `Mathlib.Order.Basic`, built by the reference's Lake; every Mathlib module of it compiled again on each side with Lake's own command line and setup file | elab (messages and outputs) |
+| `mathlib-modules` | the same for all of Mathlib (built here first: hours) | elab (messages and outputs) |
+| `grh` | lsernau/grh-lean's grh-compact ported to Mathlib v4.36.0 (once the port is in `corpora/grh-compact`): modules, the whole export | elab, kernel, decls |
+| `heartbeats` | per-command heartbeat parity on a fixed sample: every 20th tests/elab file and lean-bench's core programs through [`data/heartbeat-driver.lean`](data/heartbeat-driver.lean), and the runtime track's probe | elab (heartbeats) |
 | `edits` | edit replay on Lake projects: lean-bench's 42-module `LakeParallel`, the closure of `Mathlib.Order.Basic` | edits |
 
 ## Modes
@@ -78,6 +81,24 @@ project the way the reference's Lake compiled it: the command line its `.trace` 
 same `--setup` file, outputs redirected to fresh files. The `--json` messages, the exit code
 and every output (`.olean` with its `.server` and `.private` parts, `.ilean`, the C file) must
 be equal on both sides, and the reference's must equal what its Lake build wrote.
+
+## Heartbeats
+
+Exact per-command heartbeats are the default-mode compatibility contract: they decide every
+`maxHeartbeats` error. `cargo xtask oracle heartbeats` elaborates each sample file command by
+command on both sides (`Lean.Elab.Frontend.processCommand`, `Elab.async` off,
+`IO.getNumHeartbeats` read around that one call) and compares per command. Some commands'
+heartbeats vary from run to run in the release itself (task work charged to the main thread
+depending on timing), so each file runs 5 times on each side: a command that never varies on
+either side must have the same heartbeats on both; a varying one passes when the ranges seen on
+the two sides overlap or lie within the larger spread of each other; messages are compared
+where the reference's runs agree; each item reports how many commands vary. The release run
+against itself passes all 187 items under this rule. Measured on the sample, release against
+release (10 runs per file): 57 of 187 files have commands whose heartbeats vary (676 of 5,663
+commands; largest spread 3,050 heartbeats, on a command of tests/elab/grind_lint_misc.lean), so
+Lean's own heartbeat-budgeted outcomes are not deterministic on those commands. Both sides run with `LEAN_BACKTRACE=0` and the same number
+of environment variables (code that reads the whole environment charges heartbeats per
+variable; the reference side gets padding variables in every corpus).
 
 ## Rust ports of Lean's implementation
 

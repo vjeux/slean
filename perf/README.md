@@ -161,8 +161,57 @@ Run of 2026-12-08T10:44:44Z, slean commit `9f7fa1bb6ebb`, best of 3 rounds; Lean
 
 Geometric mean of the ratios over the 18 items both sides were measured on: instructions 0.339, wall time 0.159.
 
+## mathlib: kernel (exports: `leanchecker --from-export` against `slean check`; `olean/…`: `leanchecker --fresh` against `slean check --olean`)
+
+Run of 2026-12-08T12:43:37Z, slean commit `0d31c3e0f780`, best of 2 rounds; Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release); machine: AMD EPYC-Genoa Processor, 40 logical CPUs, 98.1 GiB, CentOS Stream 9, Linux 6.16.1.
+
+| item | Lean instructions | slean instructions | ratio | Lean wall | slean wall | ratio | Lean max RSS | slean max RSS |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|
+| olean/Mathlib | 10704.65 G | 5085.60 G | 0.475 | 1919.76 s | 71.68 s | 0.037 | 9116 MB | 23669 MB |
+
+Geometric mean of the ratios over the 1 items both sides were measured on: instructions 0.475, wall time 0.037.
+
+<details><summary>Notes (1)</summary>
+
+- olean/Mathlib: leanchecker's replay skips unsafe and partial constants, which slean checks
+
+</details>
+
+## Port progress
+
+The share of Lean's Lean-written implementation (the lean4 sources at v4.36.0 outside `Init` and `Std`, weighted by code lines) that slean replaced with Rust, as `slean --slean-ported` reports it; each port is checked on its own with `cargo xtask oracle <corpus> --rust each`. At slean commit `0d31c3e0f780` (2026-12-08T12:43:37Z):
+
+Lean's implementation replaced by Rust: 73 of 210446 code lines (0.03%), 2 of 1424 modules.
+
+| area | modules | ported | code lines | ported lines | share |
+|---|--:|--:|--:|--:|--:|
+| Lake | 165 | 0 | 20692 | 0 | 0.00% |
+| LakeMain | 1 | 0 | 7 | 0 | 0.00% |
+| Lean | 51 | 1 | 11228 | 41 | 0.37% |
+| Lean.Cadical | 3 | 0 | 281 | 0 | 0.00% |
+| Lean.Compiler | 119 | 0 | 18527 | 0 | 0.00% |
+| Lean.Data | 67 | 0 | 7388 | 0 | 0.00% |
+| Lean.DocString | 11 | 0 | 4492 | 0 | 0.00% |
+| Lean.Elab | 323 | 0 | 52131 | 0 | 0.00% |
+| Lean.Language | 5 | 0 | 934 | 0 | 0.00% |
+| Lean.LibrarySuggestions | 6 | 0 | 560 | 0 | 0.00% |
+| Lean.Linter | 34 | 0 | 2434 | 0 | 0.00% |
+| Lean.Meta | 494 | 1 | 68274 | 32 | 0.05% |
+| Lean.Parser | 18 | 0 | 4774 | 0 | 0.00% |
+| Lean.ParserCompiler | 2 | 0 | 166 | 0 | 0.00% |
+| Lean.PostprocessTraces | 5 | 0 | 316 | 0 | 0.00% |
+| Lean.PrettyPrinter | 14 | 0 | 3548 | 0 | 0.00% |
+| Lean.Server | 45 | 0 | 9985 | 0 | 0.00% |
+| Lean.Util | 45 | 0 | 2622 | 0 | 0.00% |
+| Lean.Widget | 10 | 0 | 962 | 0 | 0.00% |
+| LeanChecker | 1 | 0 | 114 | 0 | 0.00% |
+| LeanExport | 3 | 0 | 835 | 0 | 0.00% |
+| LeanIR | 1 | 0 | 130 | 0 | 0.00% |
+| Leanc | 1 | 0 | 46 | 0 | 0.00% |
+
 ## History
 
-| date | commit | corpora | items compared | instructions (geometric mean of ratios) | wall time (geometric mean of ratios) |
-|---|---|---|--:|--:|--:|
-| 2026-12-08T10:44:44Z | `9f7fa1bb6ebb` | lean-core, arena, lean-bench | 71 | 0.305 | 0.340 |
+| date | commit | corpora | items compared | instructions (geometric mean of ratios) | wall time (geometric mean of ratios) | ported |
+|---|---|---|--:|--:|--:|--:|
+| 2026-12-08T10:44:44Z | `9f7fa1bb6ebb` | lean-core, arena, lean-bench | 71 | 0.305 | 0.340 | — |
+| 2026-12-08T12:43:37Z | `0d31c3e0f780` | mathlib | 1 | 0.475 | 0.037 | 0.03% |

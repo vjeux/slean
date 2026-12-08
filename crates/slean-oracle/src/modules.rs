@@ -127,7 +127,14 @@ fn compile(ctx: &Ctx, t: &ModuleTask, slean_side: bool) -> Result<Compiled, Stri
         _ => (ctx.reference.bin("lean"), ctx.reference_id),
     };
     let mut k = KeyBuilder::new("module");
-    k.u64(1).hash(side_id).str(&t.lean_path);
+    k.u64(2)
+        .u64(if slean_side {
+            0
+        } else {
+            crate::corpus::reference_padding_count(ctx)
+        })
+        .hash(side_id)
+        .str(&t.lean_path);
     for a in &t.args {
         k.str(a);
     }
@@ -188,6 +195,10 @@ fn compile(ctx: &Ctx, t: &ModuleTask, slean_side: bool) -> Result<Compiled, Stri
     }
     if let (Some(sl), true) = (&ctx.slean, slean_side) {
         spec = sl.apply(spec);
+    } else {
+        for (k, v) in crate::corpus::reference_padding(ctx, false) {
+            spec = spec.env(k, v);
+        }
     }
     let out = dir.join("stdout.txt");
     let err = dir.join("stderr.txt");
