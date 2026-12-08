@@ -297,7 +297,7 @@ fn to_nat_lit(e: &ObjRef) -> ObjRef {
 
 /// `isNatType e`: `(← whnf e).isConstOf ``Nat`.
 fn is_nat_type(m: &Meta, e: ObjRef) -> M<Got> {
-    let g = m.whnf(e)?;
+    let g = m.whnf_cell(e)?;
     let b = unsafe { l_Lean_Expr_isConstOf(g.value.raw(), SyncPtr::of(&n_nat::N).get()) };
     obj::ret_in(g.cell, obj::boxed(b as usize))
 }
@@ -345,9 +345,9 @@ fn option(o: ObjRef) -> Option<ObjRef> {
 /// `reduce e`: `whnfCore`, unfolding definitions and eta-reducing until neither applies.
 pub fn reduce(m: &Meta, mut e: ObjRef) -> M<Got> {
     loop {
-        let g1 = m.whnf_core(e)?;
+        let g1 = m.whnf_core_cell(e)?;
         let e1 = g1.value;
-        let g2 = m.unfold_definition(e1.clone())?;
+        let g2 = m.unfold_definition_cell(e1.clone())?;
         match option(g2.value) {
             Some(e2) => e = e2,
             None => match eta_expanded_strict(&e1) {
@@ -369,9 +369,9 @@ fn is_bad_key(f: &ObjRef) -> bool {
 /// `reduceUntilBadKey.step e`.
 fn reduce_until_bad_key_step(m: &Meta, mut e: ObjRef) -> M<Got> {
     loop {
-        let g1 = m.whnf_core(e)?;
+        let g1 = m.whnf_core_cell(e)?;
         let e1 = g1.value;
-        let g2 = m.unfold_definition(e1.clone())?;
+        let g2 = m.unfold_definition_cell(e1.clone())?;
         match option(g2.value) {
             Some(e2) if !is_bad_key(&get_app_fn(&e2)) => {
                 drop(g1.cell);
@@ -443,12 +443,12 @@ fn ignore_arg(m: &Meta, a: ObjRef, i: usize, infos: &ObjRef) -> M<Got> {
                 || l_Lean_Meta_ParamInfo_isStrictImplicit(info.raw()) != 0
         };
         if implicit {
-            let g = m.is_type(a)?;
+            let g = m.is_type_cell(a)?;
             let b = lean_unbox(g.value.raw()) == 0;
             return obj::ret_in(g.cell, obj::boxed(b as usize));
         }
     }
-    m.is_proof(a)
+    m.is_proof_cell(a)
 }
 
 /// `pushArgsAux infos i e todo`: the arguments of `e` from the last, wildcards for the ignored.
@@ -495,7 +495,7 @@ fn push_key_args(
     no_index: bool,
 ) -> M<Got> {
     let n = nat_value(&nargs);
-    let info = m.get_fun_info_nargs(f, nargs)?;
+    let info = m.get_fun_info_nargs_cell(f, nargs)?;
     let todo = if no_index {
         push_wildcards(n, todo)
     } else {
@@ -559,7 +559,7 @@ fn push_args(m: &Meta, root: bool, todo: ObjRef, e: ObjRef, no_index: bool) -> M
                 return obj::ret_in(cell, pair(obj::boxed(KEY_STAR), todo));
             }
             drop(cell);
-            let g = m.is_read_only_or_synthetic_opaque(id.clone())?;
+            let g = m.is_read_only_or_synthetic_opaque_cell(id.clone())?;
             let k = if m_bool_ref(&g.value) {
                 KEY_OTHER
             } else {
@@ -712,12 +712,12 @@ fn get_app_rev_args(e: &ObjRef, nargs: &ObjRef) -> ObjRef {
 /// metavariables, or a recursor, are stuck.
 fn check_stuck(m: &Meta, c: &ObjRef, e: &ObjRef) -> M<()> {
     if is_reducible(m, c) {
-        return m.throw_is_def_eq_stuck();
+        return m.throw_is_def_eq_stuck_cell();
     }
     let info = call!(l_Lean_Meta_isMatcherAppCore_x3f, m.env(), e.clone());
     if info.is_scalar() {
         if is_rec(m, c) {
-            return m.throw_is_def_eq_stuck();
+            return m.throw_is_def_eq_stuck_cell();
         }
         return Ok(());
     }
@@ -740,7 +740,7 @@ fn check_stuck(m: &Meta, c: &ObjRef, e: &ObjRef) -> M<()> {
     let (start, stop) = (nat_value(sub.field(1)), nat_value(sub.field(2)));
     for i in start..stop {
         if unsafe { l_Lean_Expr_hasExprMVar(array_get(sub.field(0), i).raw()) } != 0 {
-            return m.throw_is_def_eq_stuck();
+            return m.throw_is_def_eq_stuck_cell();
         }
     }
     allocated_result();
@@ -790,7 +790,7 @@ fn get_key_args(m: &Meta, e: ObjRef, is_match: bool, root: bool) -> M<Got> {
             if unsafe { lean_ctor_get_uint8(m.config().raw(), 4) } != 0 {
                 return obj::ret(at(unsafe { P_STAR_NO_ARGS }));
             }
-            let g = m.is_read_only_or_synthetic_opaque(f.field(0).clone())?;
+            let g = m.is_read_only_or_synthetic_opaque_cell(f.field(0).clone())?;
             let r = unsafe {
                 if m_bool_ref(&g.value) {
                     P_OTHER_NO_ARGS

@@ -102,7 +102,7 @@ pub unsafe fn compare(
         // A heartbeat difference is confirmed by one more run of the port from the same state
         // (see `port::warm_heartbeats`: the first use of a shared closed term allocates in
         // whichever implementation runs first); Lean's resulting state is put back after it.
-        let heartbeats_agree = h_lean == h_port || {
+        let heartbeats_agree = h_lean == h_port || !heartbeats_compared() || {
             let after: Vec<*mut lean_object> = refs.iter().map(|&r| lean_st_ref_get(r)).collect();
             for (&r, &s) in refs.iter().zip(&snapshot) {
                 lean_inc(s);
@@ -207,7 +207,11 @@ pub unsafe fn monadic(
                 format!("state {index}: {lean} words of changes"),
                 format!("state {index}: {port} words of changes (differs)"),
             ),
-            Mismatch::Heartbeats { .. } if !port::compares_heartbeats(module) => continue,
+            Mismatch::Heartbeats { .. }
+                if !port::compares_heartbeats(module) || !heartbeats_compared() =>
+            {
+                continue;
+            }
             Mismatch::Heartbeats { lean, port } => {
                 (format!("{lean} heartbeats"), format!("{port} heartbeats"))
             }
@@ -247,12 +251,14 @@ pub unsafe fn serialize_value(o: *mut lean_object) -> Vec<u64> {
     out
 }
 
-/// [`crate::crosscheck::serialize_diff`] (nodes written on first visit, back references after,
-/// positions identical to `old` written as one marker) with structural closures and thunks.
-/// Every node gets an id, whatever its reference count: the counts are not the same in the two
-/// runs (the second runs after the first's effects outside the compared states, e.g. on objects
-/// they share), and counting the first visit of a node with one reference as "no id" made equal
-/// states serialize differently (even with Lean's own function in both runs).
+/// Memoized digests of the nodes already walked, by (node, `old` counterpart) address.
+pub type Digests = FxHashMap<(usize, usize), u64>;
+
+/// The serialization of `new` relative to `old`, compared structurally (the project's bar:
+/// results, not sharing): a position identical to `old`'s is one marker; any other node is its
+/// kind, scalars and its children's digests, a digest being the hash of that same serialization
+/// (memoized), so structurally equal values give the same words whatever is shared and whatever
+/// the reference counts. Closures by function and captured values, forced thunks by value.
 ///
 /// # Safety
 /// `new` and `old` are valid Lean objects or boxed scalars (`old` may be null).
@@ -260,7 +266,7 @@ pub unsafe fn serialize_value_diff(
     new: *mut lean_object,
     old: *mut lean_object,
     out: &mut Vec<u64>,
-    ids: &mut FxHashMap<usize, u64>,
+    digests: &mut Digests,
 ) {
     if new == old {
         out.push(u64::MAX);
@@ -270,13 +276,39 @@ pub unsafe fn serialize_value_diff(
         out.extend([0, new as u64]);
         return;
     }
+    unsafe { node_words(new, old, out, digests) }
+}
+
+/// The digest of `new` relative to `old` (see [`serialize_value_diff`]).
+unsafe fn digest(new: *mut lean_object, old: *mut lean_object, digests: &mut Digests) -> u64 {
+    if new == old {
+        return u64::MAX;
+    }
+    if lean_is_scalar(new) {
+        return (new as u64).rotate_left(1) ^ 0x9e37_79b9_7f4a_7c15;
+    }
+    let key = (new as usize, old as usize);
+    if let Some(&h) = digests.get(&key) {
+        return h;
+    }
+    let mut words = Vec::new();
+    unsafe { node_words(new, old, &mut words, digests) };
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for w in words {
+        h = (h ^ w).wrapping_mul(0x0100_0000_01b3);
+    }
+    digests.insert(key, h);
+    h
+}
+
+/// One node (not a scalar): its kind, scalars, and its children's digests.
+unsafe fn node_words(
+    new: *mut lean_object,
+    old: *mut lean_object,
+    out: &mut Vec<u64>,
+    digests: &mut Digests,
+) {
     unsafe {
-        if let Some(id) = ids.get(&(new as usize)) {
-            out.extend([1, *id]);
-            return;
-        }
-        let id = ids.len() as u64;
-        ids.insert(new as usize, id);
         let tag = lean_ptr_tag(new);
         out.push(2 + tag as u64);
         let same_kind = !old.is_null() && !lean_is_scalar(old) && lean_ptr_tag(old) == tag;
@@ -298,7 +330,7 @@ pub unsafe fn serialize_value_diff(
             };
             for i in 0..n {
                 let o = child(i, n_old, &|x, i| lean_ctor_get(x, i));
-                serialize_value_diff(lean_ctor_get(new, i), o, out, ids);
+                out.push(digest(lean_ctor_get(new, i), o, digests));
             }
         } else if tag == LeanArray {
             let n = lean_array_size(new);
@@ -310,7 +342,7 @@ pub unsafe fn serialize_value_diff(
                 } else {
                     std::ptr::null_mut()
                 };
-                serialize_value_diff(lean_array_get_core(new, i), o, out, ids);
+                out.push(digest(lean_array_get_core(new, i), o, digests));
             }
         } else if tag == LeanString {
             let bytes = std::slice::from_raw_parts(lean_string_cstr(new), lean_string_size(new));
@@ -331,7 +363,7 @@ pub unsafe fn serialize_value_diff(
             };
             for i in 0..n {
                 let o = child(i, n_old, &|x, i| lean_closure_get(x, i));
-                serialize_value_diff(lean_closure_get(new, i), o, out, ids);
+                out.push(digest(lean_closure_get(new, i), o, digests));
             }
         } else if tag == LeanThunk {
             // A forced thunk by its value, otherwise by its closure.
@@ -339,11 +371,11 @@ pub unsafe fn serialize_value_diff(
             let v = (*t).m_value.load(std::sync::atomic::Ordering::Acquire);
             if !v.is_null() {
                 out.push(0);
-                serialize_value_diff(v, std::ptr::null_mut(), out, ids);
+                out.push(digest(v, std::ptr::null_mut(), digests));
             } else {
                 out.push(1);
                 let c = (*t).m_closure.load(std::sync::atomic::Ordering::Acquire);
-                serialize_value_diff(c, std::ptr::null_mut(), out, ids);
+                out.push(digest(c, std::ptr::null_mut(), digests));
             }
         } else {
             // Numbers, tasks, references, external objects: by address (they come from the
@@ -459,14 +491,41 @@ mod tests {
     }
 
     #[test]
-    fn extra_allocations_are_reported() {
+    fn extra_allocations_are_not_a_mismatch() {
+        // Heartbeats are compared only under `SLEAN_RUST_CHECK_HEARTBEATS`.
         let h = heartbeats();
         let (_, m) = unsafe { run(1, 3) };
-        // Each step allocates a state, a list cell and the result, plus the port's 3 extra.
-        assert_eq!(m, vec![Mismatch::Heartbeats { lean: 3, port: 6 }]);
+        assert_eq!(m, vec![]);
         // The count continues from Lean's run alone: the ref and the initial state, then Lean's
         // 3.
         assert_eq!(heartbeats() - h, 2 + 3);
+    }
+
+    #[test]
+    fn sharing_is_not_compared() {
+        unsafe {
+            let leaf = || {
+                let c = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(c, 0, lean_box(7));
+                c
+            };
+            let pair = |a, b| {
+                let c = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(c, 0, a);
+                lean_ctor_set(c, 1, b);
+                c
+            };
+            let x = leaf();
+            lean_inc(x);
+            let shared = pair(x, x);
+            let unshared = pair(leaf(), leaf());
+            let other = pair(leaf(), lean_box(7));
+            assert_eq!(serialize_value(shared), serialize_value(unshared));
+            assert_ne!(serialize_value(shared), serialize_value(other));
+            for o in [shared, unshared, other] {
+                lean_dec(o);
+            }
+        }
     }
 
     #[test]
@@ -532,4 +591,11 @@ fn first_difference(a: &[u64], b: &[u64]) -> (String, String) {
         )
     };
     (show(a), show(b))
+}
+
+/// Whether heartbeats are compared: only with `SLEAN_RUST_CHECK_HEARTBEATS=1` (the project's bar
+/// is results; heartbeats are approximately Lean's).
+fn heartbeats_compared() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("SLEAN_RUST_CHECK_HEARTBEATS").is_some())
 }
