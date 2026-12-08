@@ -43,7 +43,7 @@ pub const LEAN_OBJECT_SIZE_DELTA: usize = 8;
 /// `MI_SMALL_SIZE_MAX` of the bundled mimalloc.
 const MI_SMALL_SIZE_MAX: usize = 128 * 8;
 pub const LEAN_MAX_SMALL_NAT: usize = usize::MAX >> 1;
-const LEAN_RC_STICKY: i32 = i32::MIN + 0x1000_0000;
+pub const LEAN_RC_STICKY: i32 = i32::MIN + 0x1000_0000;
 const LEAN_RC_INC_MAX: usize = 0x10000;
 
 macro_rules! runtime_fns {

@@ -5,6 +5,7 @@
 //! - `slean-ir run FILE [ARGS...]`: run `main` of a compiled module (the `.olean` of a non-module
 //!   file or a module's `.ir`) with slean-ir's interpreter, like `lean --run` does with Lean's;
 //!   compiled code comes from the reference toolchain (`$LEAN_SYSROOT` or `lean --print-prefix`).
+//! - `slean-ir aot ... ROOT_MODULE...`: compile packages to a shared library ([`slean_ir::jit::aot`]).
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -180,14 +181,103 @@ fn compile_main_module(
     Ok(jit)
 }
 
+/// `slean-ir aot`: compiles the modules of packages (every module with a package, by default all
+/// of the closure's but Lean's own) to object files and links them into one shared library.
+fn aot(args: &[String]) -> Result<u32, String> {
+    const USAGE: &str = "usage: slean-ir aot [--lean-path DIR]... [--package NAME]... [--jobs N] --out DIR --lib FILE ROOT_MODULE...
+  Compiles the IR of the modules of ROOT_MODULE's import closure that belong to a package (every
+  package, or those named by --package) to DIR/<Module>.o with Cranelift, and links them into the
+  shared library FILE (`lean --load-dynlib=FILE` runs them natively). The search path is
+  --lean-path, else $LEAN_PATH, followed by the toolchain's library.";
+    let mut search: Vec<PathBuf> = Vec::new();
+    let mut packages: Vec<String> = Vec::new();
+    let mut jobs = std::thread::available_parallelism().map_or(8, |n| n.get());
+    let mut out = None;
+    let mut lib = None;
+    let mut roots = Vec::new();
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        let mut val = || {
+            it.next()
+                .cloned()
+                .ok_or_else(|| format!("{a} needs a value\n{USAGE}"))
+        };
+        match a.as_str() {
+            "--lean-path" => search.push(PathBuf::from(val()?)),
+            "--package" => packages.push(val()?),
+            "--jobs" => jobs = val()?.parse().map_err(|e| format!("--jobs: {e}"))?,
+            "--out" => out = Some(PathBuf::from(val()?)),
+            "--lib" => lib = Some(PathBuf::from(val()?)),
+            _ if a.starts_with("--") => return Err(format!("unknown argument {a}\n{USAGE}")),
+            _ => roots.push(slean_ir::name::Name::from_dotted(a)),
+        }
+    }
+    let (Some(out), Some(lib)) = (out, lib) else {
+        return Err(USAGE.to_string());
+    };
+    if roots.is_empty() {
+        return Err(USAGE.to_string());
+    }
+    if search.is_empty()
+        && let Ok(p) = std::env::var("LEAN_PATH")
+    {
+        search.extend(std::env::split_paths(&p));
+    }
+    let dir = abi::toolchain_dir()?;
+    search.push(dir.join("lib").join("lean"));
+    // The runtime decides which externs are C symbols, and computes scalar literals.
+    abi::load_toolchain(&dir)?;
+    // SAFETY: initialization of the loaded runtime.
+    unsafe { abi::lean_initialize_runtime_module() };
+    let t0 = std::time::Instant::now();
+    let env = FileEnv::open_modules(&roots, &search)?;
+    // Lake's modules are compiled too when the packages import them: `lean` does not link
+    // Lake's library (`libLake_shared`), and loading it next to slean would bring a second
+    // copy of the runtime.
+    let lake = slean_ir::name::Name::from_dotted("Lake");
+    let mods: Vec<Arc<slean_ir::fileenv::ModuleInfo>> = env
+        .module_infos()
+        .into_iter()
+        .filter(|m| match &m.package {
+            Some(p) => packages.is_empty() || packages.contains(p),
+            None => lake.is_prefix_of(&m.name),
+        })
+        .map(Arc::new)
+        .collect();
+    eprintln!(
+        "aot: {} declarations loaded, {} modules to compile ({:.1} s)",
+        env.num_decls(),
+        mods.len(),
+        t0.elapsed().as_secs_f64()
+    );
+    let env: Arc<dyn slean_ir::jit::aot::AotEnv> = Arc::new(env);
+    let t1 = std::time::Instant::now();
+    let (objs, stats) = slean_ir::jit::aot::compile_modules(env, &mods, &out, jobs)?;
+    eprintln!(
+        "aot: {} functions and {} constants compiled ({:.1} s)",
+        stats.functions,
+        stats.constants,
+        t1.elapsed().as_secs_f64()
+    );
+    let t2 = std::time::Instant::now();
+    slean_ir::jit::aot::link_shared(&objs, &lib)?;
+    eprintln!(
+        "aot: linked {} ({:.1} s)",
+        lib.display(),
+        t2.elapsed().as_secs_f64()
+    );
+    Ok(0)
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let r = match args.first().map(String::as_str) {
         Some("dump") => dump(&args[1..]).map(|()| 0),
         Some("exts") => exts(&args[1..]).map(|()| 0),
         Some("run") => run(&args[1..]),
+        Some("aot") => aot(&args[1..]),
         _ => Err(
-            "usage: slean-ir dump FILE... | exts FILE... | run [--no-native] [--jit] FILE [ARGS...]"
+            "usage: slean-ir dump FILE... | exts FILE... | run [--no-native] [--jit] FILE [ARGS...] | aot ..."
                 .to_string(),
         ),
     };

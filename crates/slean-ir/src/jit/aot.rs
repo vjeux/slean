@@ -1,0 +1,805 @@
+//! Ahead-of-time compilation: each Lean module's IR becomes an object file that a shared
+//! library links, with the C symbols and module initialization functions of Lean's C backend
+//! (`src/Lean/Compiler/LCNF/EmitC.lean`, Lean v4.36.0), so that `lean --load-dynlib` (or slean)
+//! runs a package's code natively: `runModInit` finds `initialize_<pkg>_<Module>`, and the
+//! interpreter finds every function under its symbol.
+//!
+//! Differences from the C backend, none visible to Lean code:
+//! - Constants other than closed terms are computed at module initialization through a
+//!   once-cell (`lean_obj_once_cold`, as the C backend computes closed terms), after the module's
+//!   `[init]` declarations, rather than in declaration order: a constant used earlier (by an
+//!   `[init]` function) is computed then. The IR files are sorted by name and do not keep the
+//!   declaration order; a constant cannot depend on a later `[init]` declaration.
+//! - Simple ground declarations (static objects in C) are such constants too.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use cranelift_codegen::ir::{self, AbiParam, InstBuilder, types};
+use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
+use cranelift_module::{DataDescription, DataId, FuncId, Linkage, Module, default_libcall_names};
+use cranelift_object::{ObjectBuilder, ObjectModule};
+
+use super::{
+    Backend, Callee, Jit, JitEnv, NOTRAP, Translator, c_extern_entry, c_params, cl_ty, ops,
+};
+use crate::code::{FnId, intern};
+use crate::fileenv::ModuleInfo;
+use crate::name::{IrPhases, Name, module_init_fn_name};
+use crate::types::*;
+
+/// The object file of one Lean module being compiled.
+pub struct Unit {
+    pub(super) module: ObjectModule,
+    /// Constants of this module that compiled code reads.
+    consts: HashMap<FnId, LocalConst>,
+    /// Data objects declared, by symbol.
+    data: HashMap<String, DataId>,
+    /// Read-only C strings (literals), by contents.
+    cstrings: HashMap<String, DataId>,
+}
+
+/// A constant (nullary declaration) defined by this module.
+#[derive(Clone)]
+struct LocalConst {
+    /// The variable holding its value.
+    value: DataId,
+    /// The once-cell guarding its computation and its computing function, unless an `[init]`
+    /// initializer sets it.
+    once: Option<(DataId, FuncId)>,
+    ty: IrType,
+    closed: bool,
+}
+
+/// What the compiler needs from the environment: the declarations and their attributes
+/// ([`JitEnv`]), and the module of a declaration.
+pub trait AotEnv: JitEnv {
+    /// The `[builtin_init]` or `[init]` initializer of `f`, anonymous for an `IO Unit` init
+    /// function, `None` without the attribute.
+    fn init_fn(&self, f: &Name) -> Option<Name>;
+}
+
+impl AotEnv for crate::fileenv::FileEnv {
+    fn init_fn(&self, f: &Name) -> Option<Name> {
+        self.init_attr(f)
+    }
+}
+
+/// Whether `f` is a closed term (`_closed_<n>`, see `Lean.Compiler.ClosedTermCache`): local to
+/// its module and computed on first use.
+fn is_closed_term(f: &Name) -> bool {
+    f.last_str().is_some_and(|s| s.starts_with("_closed"))
+}
+
+/// The bytes of a value of type `t` in a variable.
+fn size_of(t: &IrType) -> usize {
+    match cl_ty(t) {
+        types::I8 => 1,
+        types::I16 => 2,
+        types::I32 | types::F32 => 4,
+        _ => 8,
+    }
+}
+
+/// The runtime's once function for values of type `t` (`lean_obj_once_cold`, ...).
+fn once_fn(t: &IrType) -> &'static str {
+    match t {
+        IrType::UInt8 => "lean_uint8_once_cold",
+        IrType::UInt16 => "lean_uint16_once_cold",
+        IrType::UInt32 => "lean_uint32_once_cold",
+        IrType::UInt64 => "lean_uint64_once_cold",
+        IrType::USize => "lean_usize_once_cold",
+        IrType::Float => "lean_float_once_cold",
+        IrType::Float32 => "lean_float32_once_cold",
+        _ => "lean_obj_once_cold",
+    }
+}
+
+impl Jit {
+    fn unit(&mut self) -> &mut Unit {
+        match &mut self.backend {
+            Backend::Aot(u) => u,
+            Backend::Jit { .. } => unreachable!("not compiling an object file"),
+        }
+    }
+
+    /// How object code calls `f`, which this module does not define: by its C symbol, which
+    /// the module defining it, the runtime or Lean's libraries provide when the code is loaded.
+    pub(super) fn aot_callee(&mut self, f: &Name, decl: Arc<Decl>) -> Result<Callee, String> {
+        if let Decl::Extern { ext, .. } = &*decl {
+            match c_extern_entry(ext) {
+                Some(ExternEntry::Standard(_, sym)) => {
+                    if ops::has_inline(sym) {
+                        return Ok(Callee::Inline {
+                            cname: sym.clone(),
+                            decl,
+                        });
+                    }
+                    // A C function: exported by the runtime, else (a static-inline function of
+                    // `lean.h` without an inline lowering in `ops`) the boxed wrapper Lean's
+                    // libraries compiled for the extern.
+                    if crate::abi::lookup_symbol(sym).is_null() {
+                        let bsym = crate::name::mangled_boxed_name(&self.env.symbol_stem(f));
+                        if crate::abi::lookup_symbol(&bsym).is_null() {
+                            return Err(format!(
+                                "extern {f}: `{sym}` is neither a runtime symbol nor lowered inline, and `{bsym}` is not a runtime symbol"
+                            ));
+                        }
+                        let n = decl.params().len();
+                        let mut sig = self.m().make_signature();
+                        if n > crate::abi::LEAN_CLOSURE_MAX_ARGS {
+                            sig.params.push(AbiParam::new(types::I64));
+                        } else {
+                            sig.params.extend((0..n).map(|_| AbiParam::new(types::I64)));
+                        }
+                        sig.returns.push(AbiParam::new(types::I64));
+                        let func = self.declare_import(&bsym, &sig)?;
+                        return Ok(Callee::Boxed { func, decl });
+                    }
+                    let sig = self.signature(&decl, true);
+                    let func = self.declare_import(sym, &sig)?;
+                    return Ok(Callee::Direct {
+                        func,
+                        decl,
+                        extern_c: true,
+                    });
+                }
+                _ => {
+                    return Err(format!(
+                        "extern {f}: no C implementation this compiler emits"
+                    ));
+                }
+            }
+        }
+        let sym = self.c_name(&decl);
+        let sig = self.signature(&decl, false);
+        let func = self.declare_import(&sym, &sig)?;
+        Ok(Callee::Direct {
+            func,
+            decl,
+            extern_c: false,
+        })
+    }
+
+    /// Declares a data object of `size` bytes.
+    fn declare_data(
+        &mut self,
+        sym: &str,
+        linkage: Linkage,
+        size: usize,
+        define: bool,
+    ) -> Result<DataId, String> {
+        if let Some(&id) = self.unit().data.get(sym) {
+            return Ok(id);
+        }
+        let u = self.unit();
+        let id = u
+            .module
+            .declare_data(sym, linkage, true, false)
+            .map_err(|e| format!("{sym}: {e}"))?;
+        if define {
+            let mut d = DataDescription::new();
+            d.define_zeroinit(size);
+            d.set_align(8);
+            u.module
+                .define_data(id, &d)
+                .map_err(|e| format!("{sym}: {e}"))?;
+        }
+        u.data.insert(sym.to_string(), id);
+        Ok(id)
+    }
+
+    /// A read-only, NUL-terminated copy of `s`.
+    fn cstring(&mut self, s: &str) -> Result<DataId, String> {
+        if let Some(&id) = self.unit().cstrings.get(s) {
+            return Ok(id);
+        }
+        let u = self.unit();
+        let n = u.cstrings.len();
+        let id = u
+            .module
+            .declare_data(&format!("_slean_str_{n}"), Linkage::Local, false, false)
+            .map_err(|e| e.to_string())?;
+        let mut bytes = s.as_bytes().to_vec();
+        bytes.push(0);
+        let mut d = DataDescription::new();
+        d.define(bytes.into_boxed_slice());
+        u.module.define_data(id, &d).map_err(|e| e.to_string())?;
+        u.cstrings.insert(s.to_string(), id);
+        Ok(id)
+    }
+}
+
+impl Translator<'_, '_> {
+    /// The address of data object `id`.
+    fn data_addr(&mut self, id: DataId) -> ir::Value {
+        let gv = self.jit.m().declare_data_in_func(id, self.b.func);
+        self.b.ins().symbol_value(types::I64, gv)
+    }
+
+    /// The value of constant `f` in object code: through its once-cell for this module's
+    /// constants (computed then, at module initialization, or on first use for closed terms),
+    /// else the variable of the module that defines it (initialized before this one).
+    pub(super) fn aot_constant(&mut self, f: &Name, t: &IrType) -> Result<ir::Value, String> {
+        let ty = cl_ty(t);
+        let id = intern(f);
+        if let Some(c) = self.jit.unit().consts.get(&id).cloned() {
+            let value = self.data_addr(c.value);
+            let Some((cell, init)) = c.once else {
+                return Ok(self.b.ins().load(ty, NOTRAP, value, 0));
+            };
+            return Ok(self.once(value, cell, init, &c.ty));
+        }
+        let decl = self
+            .jit
+            .env
+            .decl(f)
+            .ok_or_else(|| format!("unknown declaration '{f}'"))?;
+        if is_closed_term(f) {
+            return Err(format!("closed term {f} of another module"));
+        }
+        let sym = self.jit.c_name(&decl);
+        let data = self.jit.declare_data(&sym, Linkage::Import, 8, false)?;
+        let addr = self.data_addr(data);
+        Ok(self.b.ins().load(ty, NOTRAP, addr, 0))
+    }
+
+    /// `lean_*_once(&value, &cell, init)`: the value, computed by `init` the first time.
+    fn once(&mut self, value: ir::Value, cell: DataId, init: FuncId, t: &IrType) -> ir::Value {
+        let ty = cl_ty(t);
+        let cell = self.data_addr(cell);
+        let state = self.b.ins().load(types::I32, NOTRAP, cell, 0);
+        let ready = self
+            .b
+            .ins()
+            .icmp_imm_s(ir::condcodes::IntCC::Equal, state, 1);
+        let fast = self.b.create_block();
+        let slow = self.b.create_block();
+        let join = self.b.create_block();
+        let r = self.b.append_block_param(join, ty);
+        self.b.set_cold_block(slow);
+        self.b.ins().brif(ready, fast, &[], slow, &[]);
+        self.b.switch_to_block(fast);
+        let v = self.b.ins().load(ty, NOTRAP, value, 0);
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(slow);
+        let fr = self.jit.m().declare_func_in_func(init, self.b.func);
+        let fp = self.b.ins().func_addr(types::I64, fr);
+        let v = self
+            .c_call(
+                once_fn(t),
+                &[types::I64, types::I64, types::I64],
+                ty,
+                &[value, cell, fp],
+            )
+            .unwrap();
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(join);
+        r
+    }
+
+    /// A literal in object code, built as the C backend builds it (`emitLit`).
+    pub(super) fn aot_lit(&mut self, v: &LitVal, t: &IrType) -> Result<ir::Value, String> {
+        let ty = cl_ty(t);
+        match v {
+            LitVal::Str(s) => {
+                let data = self.jit.cstring(s)?;
+                let p = self.data_addr(data);
+                let sz = self.b.ins().iconst(types::I64, s.len() as i64);
+                let len = self.b.ins().iconst(types::I64, s.chars().count() as i64);
+                Ok(self
+                    .c_call(
+                        "lean_mk_string_unchecked",
+                        &[types::I64, types::I64, types::I64],
+                        types::I64,
+                        &[p, sz, len],
+                    )
+                    .unwrap())
+            }
+            LitVal::Num(n) if !t.is_scalar() => match n {
+                Nat::Small(v) if *v < 1 << 32 => {
+                    Ok(self.b.ins().iconst(types::I64, ((*v as i64) << 1) | 1))
+                }
+                _ => {
+                    let data = self.jit.cstring(&n.to_decimal())?;
+                    let p = self.data_addr(data);
+                    Ok(self
+                        .c_call("lean_cstr_to_nat", &[types::I64], types::I64, &[p])
+                        .unwrap())
+                }
+            },
+            LitVal::Num(_) => {
+                let bits = crate::code::literal_bits(v, crate::code::ty(t)?)?;
+                Ok(match ty {
+                    types::F64 => self.b.ins().f64const(f64::from_bits(bits)),
+                    types::F32 => self.b.ins().f32const(f32::from_bits(bits as u32)),
+                    _ => self.b.ins().iconst(ty, bits as i64),
+                })
+            }
+        }
+    }
+}
+
+/// Statistics of a compiled module.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct Stats {
+    pub functions: usize,
+    pub constants: usize,
+}
+
+/// Compiles the IR of module `info` (declarations from `env`) to an ELF object file at `out`.
+pub fn compile_module(
+    env: Arc<dyn AotEnv>,
+    info: Arc<ModuleInfo>,
+    out: &Path,
+) -> Result<Stats, String> {
+    let isa = super::host_isa(true)?;
+    let mut builder = ObjectBuilder::new(isa, info.name.to_string(), default_libcall_names())
+        .map_err(|e| e.to_string())?;
+    builder.unwind_info(true);
+    let module = ObjectModule::new(builder);
+    let jit_env: Arc<dyn JitEnv> = env.clone();
+    let mut jit = Jit {
+        ctx: module.make_context(),
+        backend: Backend::Aot(Box::new(Unit {
+            module,
+            consts: HashMap::new(),
+            data: HashMap::new(),
+            cstrings: HashMap::new(),
+        })),
+        fctx: FunctionBuilderContext::new(),
+        env: jit_env,
+        funcs: HashMap::new(),
+        rt: HashMap::new(),
+        defined: HashMap::new(),
+    };
+    let mut stats = Stats::default();
+    // Declarations first, so that bodies can refer to any of them.
+    let mut funcs = Vec::new();
+    let mut consts = Vec::new();
+    for n in &info.decls {
+        let d = env
+            .decl(n)
+            .ok_or_else(|| format!("{}: no IR for {n}", info.name))?;
+        if !matches!(&*d, Decl::Fdecl { .. }) {
+            continue;
+        }
+        if d.params().is_empty() {
+            let ty = d.result_type().clone();
+            let sym = jit.c_name(&d);
+            let closed = is_closed_term(n);
+            let linkage = if closed {
+                Linkage::Local
+            } else {
+                Linkage::Export
+            };
+            let value = jit.declare_data(&sym, linkage, size_of(&ty), true)?;
+            let once = if env.init_fn(n).is_some() {
+                None
+            } else {
+                let cell =
+                    jit.declare_data(&format!("_slean_once_{sym}"), Linkage::Local, 8, true)?;
+                let mut sig = jit.m().make_signature();
+                sig.returns.push(super::abi_param(&ty));
+                let init = jit
+                    .m()
+                    .declare_function(&format!("_init_{sym}"), Linkage::Local, &sig)
+                    .map_err(|e| e.to_string())?;
+                consts.push((d.clone(), init, sig));
+                Some((cell, init))
+            };
+            jit.unit().consts.insert(
+                intern(n),
+                LocalConst {
+                    value,
+                    once,
+                    ty,
+                    closed,
+                },
+            );
+            stats.constants += 1;
+        } else {
+            jit.declare_defined(&d, Linkage::Export)?;
+            funcs.push(d);
+        }
+    }
+    for d in &funcs {
+        jit.define(d)?;
+        stats.functions += 1;
+    }
+    for (d, init, sig) in &consts {
+        jit.define_as(d, *init, sig.clone())?;
+    }
+    if info.is_module {
+        init_fn(&mut jit, &env, &info, IrPhases::Runtime)?;
+        init_fn(&mut jit, &env, &info, IrPhases::Comptime)?;
+        legacy_init_fn(&mut jit, &info)?;
+    } else {
+        init_fn(&mut jit, &env, &info, IrPhases::All)?;
+    }
+    let Backend::Aot(unit) = jit.backend else {
+        unreachable!()
+    };
+    let bytes = unit
+        .module
+        .finish()
+        .emit()
+        .map_err(|e| format!("{}: {e}", info.name))?;
+    std::fs::write(out, bytes).map_err(|e| format!("{}: {e}", out.display()))?;
+    Ok(stats)
+}
+
+/// A module initialization function under construction.
+struct InitFn<'a, 'b> {
+    t: Translator<'a, 'b>,
+    builtin: ir::Value,
+}
+
+impl InitFn<'_, '_> {
+    /// `lean_io_result_mk_ok(lean_box(0))`.
+    fn ok_unit(&mut self) -> ir::Value {
+        let o = self.t.alloc_ctor(0, 1, 0);
+        let unit = self.t.b.ins().iconst(types::I64, 1);
+        self.t.b.ins().store(NOTRAP, unit, o, 8);
+        o
+    }
+
+    /// Returns `res` if it is an error (`lean_io_result_is_error`), else continues with it.
+    fn check(&mut self, res: ir::Value) {
+        let tag = self.t.b.ins().uload8(types::I32, NOTRAP, res, 7);
+        let err = self
+            .t
+            .b
+            .ins()
+            .icmp_imm_s(ir::condcodes::IntCC::Equal, tag, 1);
+        let fail = self.t.b.create_block();
+        let cont = self.t.b.create_block();
+        self.t.b.set_cold_block(fail);
+        self.t.b.ins().brif(err, fail, &[], cont, &[]);
+        self.t.b.switch_to_block(fail);
+        self.t.b.ins().return_(&[res]);
+        self.t.b.switch_to_block(cont);
+    }
+
+    /// Calls the module initializer `sym(builtin)`, returning its error if it fails.
+    fn call_init(&mut self, sym: &str) {
+        let f = self.t.c_func(sym, &[types::I8], types::I64);
+        let c = self.t.b.ins().call(f, &[self.builtin]);
+        let res = self.t.b.inst_results(c)[0];
+        self.check(res);
+        self.t.dec(res, false);
+    }
+
+    /// Calls the IO function `f` (an `[init]` initializer, no C parameters) for its result.
+    fn call_io(&mut self, f: &Name) -> Result<ir::Value, String> {
+        let decl = self
+            .t
+            .jit
+            .env
+            .decl(f)
+            .ok_or_else(|| format!("unknown initializer '{f}'"))?;
+        if !c_params(decl.params(), false).is_empty() {
+            return Err(format!("initializer {f} takes parameters"));
+        }
+        let res = self.t.full_app(f, &[], decl.result_type())?;
+        self.check(res);
+        Ok(res)
+    }
+}
+
+/// Emits `initialize_<phase><pkg>_<Module>` (`emitInitFn`).
+fn init_fn(
+    jit: &mut Jit,
+    env: &Arc<dyn AotEnv>,
+    info: &ModuleInfo,
+    phases: IrPhases,
+) -> Result<(), String> {
+    let sym = module_init_fn_name(&info.name, info.package.as_deref(), phases);
+    let flag = jit.declare_data(
+        &format!("_slean_initialized_{sym}"),
+        Linkage::Local,
+        1,
+        true,
+    )?;
+    let mut sig = jit.m().make_signature();
+    sig.params.push(AbiParam::new(types::I8).uext());
+    sig.returns.push(AbiParam::new(types::I64));
+    let func = jit
+        .m()
+        .declare_function(&sym, Linkage::Export, &sig)
+        .map_err(|e| format!("{sym}: {e}"))?;
+    // Imports of this phase, by their initializers' names.
+    let imports: Vec<String> = info
+        .imports
+        .iter()
+        .filter(|(_, meta, _)| phases == IrPhases::All || *meta == (phases == IrPhases::Comptime))
+        .map(|(m, meta, pkg)| {
+            let p = if phases == IrPhases::All {
+                IrPhases::All
+            } else if *meta {
+                IrPhases::Runtime
+            } else {
+                phases
+            };
+            module_init_fn_name(m, pkg.as_deref(), p)
+        })
+        .collect();
+    let in_phase = |d: &Name| {
+        phases == IrPhases::All || (phases == IrPhases::Comptime) == info.meta.contains(d)
+    };
+    let lean_init = if phases == IrPhases::Comptime {
+        None
+    } else if info.uses_lean && !Name::from_dotted("Lean").is_prefix_of(&info.name) {
+        Some("lean_initialize")
+    } else {
+        Some("lean_initialize_runtime_module")
+    };
+    let target = jit.m_ref().target_config();
+    let mut fctx = std::mem::take(&mut jit.fctx);
+    let fresh = jit.m_ref().make_context();
+    let mut ctx = std::mem::replace(&mut jit.ctx, fresh);
+    ctx.func.signature = sig;
+    ctx.func.name = ir::UserFuncName::user(0, func.as_u32());
+    {
+        let mut b = FunctionBuilder::new(&mut ctx.func, &mut fctx);
+        let entry = b.create_block();
+        b.append_block_params_for_function_params(entry);
+        b.switch_to_block(entry);
+        let builtin = b.block_params(entry)[0];
+        let t = Translator {
+            jit: &mut *jit,
+            b,
+            vars: HashMap::new(),
+            self_id: intern(&info.name),
+            params: Vec::new(),
+            header: None,
+            callees: HashMap::new(),
+        };
+        let mut f = InitFn { t, builtin };
+        let r = (|| -> Result<(), String> {
+            // `if (_G_initialized) return lean_io_result_mk_ok(lean_box(0));`
+            let flag_addr = f.t.data_addr(flag);
+            let done = f.t.b.ins().uload8(types::I32, NOTRAP, flag_addr, 0);
+            let again = f.t.b.create_block();
+            let first = f.t.b.create_block();
+            f.t.b.ins().brif(done, again, &[], first, &[]);
+            f.t.b.switch_to_block(again);
+            let ok = f.ok_unit();
+            f.t.b.ins().return_(&[ok]);
+            f.t.b.switch_to_block(first);
+            let one = f.t.b.ins().iconst(types::I8, 1);
+            f.t.b.ins().store(NOTRAP, one, flag_addr, 0);
+            if let Some(init) = lean_init {
+                f.t.c_call(init, &[], types::INVALID, &[]);
+            }
+            for i in &imports {
+                f.call_init(i);
+            }
+            // `[init]` declarations, in attribute order (`emitDeclInit`).
+            for (d, init) in &info.inits {
+                if !in_phase(d) {
+                    continue;
+                }
+                if init.is_anonymous() {
+                    let res = f.call_io(d)?;
+                    f.t.dec(res, false);
+                    continue;
+                }
+                let Some(c) = f.t.jit.unit().consts.get(&intern(d)).cloned() else {
+                    return Err(format!("[init] {d}: not a constant of this module"));
+                };
+                let res = f.call_io(init)?;
+                let v = f.t.b.ins().load(types::I64, NOTRAP, res, 8);
+                let addr = f.t.data_addr(c.value);
+                if c.ty.is_scalar() {
+                    let u = f.t.unbox_value(v, &c.ty);
+                    f.t.b.ins().store(NOTRAP, u, addr, 0);
+                } else {
+                    f.t.b.ins().store(NOTRAP, v, addr, 0);
+                    f.t.c_call("lean_mark_persistent", &[types::I64], types::INVALID, &[v]);
+                }
+                f.t.dec(res, false);
+            }
+            // The other constants of this phase, but closed terms (computed on first use).
+            let mut consts: Vec<(Name, LocalConst)> = info
+                .decls
+                .iter()
+                .filter(|d| in_phase(d))
+                .filter_map(|d| {
+                    let c = f.t.jit.unit().consts.get(&intern(d))?;
+                    (c.once.is_some() && !c.closed).then(|| (d.clone(), c.clone()))
+                })
+                .collect();
+            consts.sort_by_cached_key(|(d, _)| d.to_string());
+            for (_, c) in consts {
+                let (cell, init) = c.once.unwrap();
+                let value = f.t.data_addr(c.value);
+                f.t.once(value, cell, init, &c.ty);
+            }
+            let ok = f.ok_unit();
+            f.t.b.ins().return_(&[ok]);
+            Ok(())
+        })();
+        let InitFn { t, .. } = f;
+        let Translator { mut b, .. } = t;
+        r?;
+        b.seal_all_blocks();
+        b.finalize(target);
+    }
+    jit.m()
+        .define_function(func, &mut ctx)
+        .map_err(|e| format!("{sym}: {e:?}"))?;
+    jit.m().clear_context(&mut ctx);
+    jit.ctx = ctx;
+    jit.fctx = fctx;
+    let _ = env;
+    Ok(())
+}
+
+/// Emits the module-system module's `initialize_<pkg>_<Module>` for importers outside the
+/// module system (`emitLegacyInitFn`): its imports' initializers, then its runtime and meta
+/// phases.
+fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
+    let sym = module_init_fn_name(&info.name, info.package.as_deref(), IrPhases::All);
+    let flag = jit.declare_data(
+        &format!("_slean_initialized_{sym}"),
+        Linkage::Local,
+        1,
+        true,
+    )?;
+    let mut sig = jit.m().make_signature();
+    sig.params.push(AbiParam::new(types::I8).uext());
+    sig.returns.push(AbiParam::new(types::I64));
+    let func = jit
+        .m()
+        .declare_function(&sym, Linkage::Export, &sig)
+        .map_err(|e| format!("{sym}: {e}"))?;
+    let mut calls: Vec<String> = info
+        .imports
+        .iter()
+        .map(|(m, _, pkg)| module_init_fn_name(m, pkg.as_deref(), IrPhases::All))
+        .collect();
+    calls.push(module_init_fn_name(
+        &info.name,
+        info.package.as_deref(),
+        IrPhases::Runtime,
+    ));
+    calls.push(module_init_fn_name(
+        &info.name,
+        info.package.as_deref(),
+        IrPhases::Comptime,
+    ));
+    let target = jit.m_ref().target_config();
+    let mut fctx = std::mem::take(&mut jit.fctx);
+    let fresh = jit.m_ref().make_context();
+    let mut ctx = std::mem::replace(&mut jit.ctx, fresh);
+    ctx.func.signature = sig;
+    ctx.func.name = ir::UserFuncName::user(0, func.as_u32());
+    {
+        let mut b = FunctionBuilder::new(&mut ctx.func, &mut fctx);
+        let entry = b.create_block();
+        b.append_block_params_for_function_params(entry);
+        b.switch_to_block(entry);
+        let builtin = b.block_params(entry)[0];
+        let t = Translator {
+            jit: &mut *jit,
+            b,
+            vars: HashMap::new(),
+            self_id: intern(&info.name),
+            params: Vec::new(),
+            header: None,
+            callees: HashMap::new(),
+        };
+        let mut f = InitFn { t, builtin };
+        let flag_addr = f.t.data_addr(flag);
+        let done = f.t.b.ins().uload8(types::I32, NOTRAP, flag_addr, 0);
+        let again = f.t.b.create_block();
+        let first = f.t.b.create_block();
+        f.t.b.ins().brif(done, again, &[], first, &[]);
+        f.t.b.switch_to_block(again);
+        let ok = f.ok_unit();
+        f.t.b.ins().return_(&[ok]);
+        f.t.b.switch_to_block(first);
+        let one = f.t.b.ins().iconst(types::I8, 1);
+        f.t.b.ins().store(NOTRAP, one, flag_addr, 0);
+        for c in &calls {
+            f.call_init(c);
+        }
+        let ok = f.ok_unit();
+        f.t.b.ins().return_(&[ok]);
+        let InitFn { t, .. } = f;
+        let Translator { mut b, .. } = t;
+        b.seal_all_blocks();
+        b.finalize(target);
+    }
+    jit.m()
+        .define_function(func, &mut ctx)
+        .map_err(|e| format!("{sym}: {e:?}"))?;
+    jit.m().clear_context(&mut ctx);
+    jit.ctx = ctx;
+    jit.fctx = fctx;
+    Ok(())
+}
+
+/// Compiles the modules `mods` of `env` into object files under `dir` (`<Module>.o`), on
+/// `jobs` threads. Returns the object files, in the order of `mods`, and the total statistics.
+pub fn compile_modules(
+    env: Arc<dyn AotEnv>,
+    mods: &[Arc<ModuleInfo>],
+    dir: &Path,
+    jobs: usize,
+) -> Result<(Vec<PathBuf>, Stats), String> {
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let results = std::sync::Mutex::new(Vec::new());
+    std::thread::scope(|s| {
+        for _ in 0..jobs.max(1) {
+            s.spawn(|| {
+                loop {
+                    let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let Some(m) = mods.get(i) else { break };
+                    let out = dir.join(format!("{}.o", m.name));
+                    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        compile_module(env.clone(), m.clone(), &out)
+                    }))
+                    .unwrap_or_else(|p| {
+                        Err(p
+                            .downcast_ref::<String>()
+                            .cloned()
+                            .or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string()))
+                            .unwrap_or_else(|| "panic".into()))
+                    });
+                    results.lock().unwrap().push((i, out, r));
+                }
+            });
+        }
+    });
+    let mut results = results.into_inner().unwrap();
+    results.sort_by_key(|r| r.0);
+    let mut total = Stats::default();
+    let mut objs = Vec::new();
+    let mut errors = Vec::new();
+    for (i, out, r) in results {
+        match r {
+            Ok(s) => {
+                total.functions += s.functions;
+                total.constants += s.constants;
+                objs.push(out);
+            }
+            Err(e) => errors.push(format!("{}: {e}", mods[i].name)),
+        }
+    }
+    if !errors.is_empty() {
+        return Err(format!(
+            "{} of {} modules failed to compile:\n{}",
+            errors.len(),
+            mods.len(),
+            errors.join("\n")
+        ));
+    }
+    Ok((objs, total))
+}
+
+/// Links object files into the shared library `out` with the system C compiler driver (`cc`):
+/// the runtime and Lean's libraries provide the undefined symbols when it is loaded.
+pub fn link_shared(objs: &[PathBuf], out: &Path) -> Result<(), String> {
+    // A response file: Mathlib has thousands of modules.
+    let rsp = out.with_extension("rsp");
+    let mut args = String::new();
+    for o in objs {
+        args.push_str(&format!("\"{}\"\n", o.display()));
+    }
+    std::fs::write(&rsp, args).map_err(|e| format!("{}: {e}", rsp.display()))?;
+    let status = std::process::Command::new("cc")
+        .arg("-shared")
+        .arg("-o")
+        .arg(out)
+        .arg(format!("@{}", rsp.display()))
+        .status()
+        .map_err(|e| format!("cc: {e}"))?;
+    if !status.success() {
+        return Err(format!("cc -shared failed: {status}"));
+    }
+    Ok(())
+}

@@ -13,7 +13,6 @@
 //! symbols, where the interpreter's native lookup finds them.
 
 use std::collections::HashMap;
-use std::ffi::c_void;
 use std::sync::Arc;
 
 use cranelift_codegen::Context;
@@ -32,6 +31,7 @@ use crate::interp::{self, Env};
 use crate::name::{Name, mangled_boxed_name};
 use crate::types::*;
 
+pub mod aot;
 mod ops;
 
 /// What the compiler needs to know about the declarations it compiles and calls.
@@ -112,54 +112,6 @@ mod rt {
         interp::throw("incomplete case")
     }
 
-    pub unsafe extern "C-unwind" fn inc_n(o: Obj, n: u32) {
-        unsafe { abi::lean_inc_ref_n(o, n as usize) }
-    }
-
-    pub unsafe extern "C-unwind" fn alloc_ctor(tag: u32, objs: u32, scalar_sz: u32) -> Obj {
-        unsafe { abi::lean_alloc_ctor(tag, objs, scalar_sz) }
-    }
-
-    pub unsafe extern "C-unwind" fn alloc_closure(f: *mut c_void, arity: u32, fixed: u32) -> Obj {
-        unsafe { abi::lean_alloc_closure(f, arity, fixed) }
-    }
-
-    pub unsafe extern "C-unwind" fn ctor_release(o: Obj, n: u32) {
-        unsafe {
-            for i in 0..n as usize {
-                abi::lean_ctor_release(o, i);
-            }
-        }
-    }
-
-    pub unsafe extern "C-unwind" fn box_uint64(v: u64) -> Obj {
-        unsafe { abi::lean_box_uint64(v) }
-    }
-
-    pub unsafe extern "C-unwind" fn box_usize(v: u64) -> Obj {
-        unsafe { abi::lean_box_usize(v as usize) }
-    }
-
-    pub unsafe extern "C-unwind" fn box_float(v: f64) -> Obj {
-        unsafe { abi::lean_box_float(v) }
-    }
-
-    pub unsafe extern "C-unwind" fn box_float32(v: f32) -> Obj {
-        unsafe { abi::lean_box_float32(v) }
-    }
-
-    pub unsafe extern "C-unwind" fn apply_n(f: Obj, n: u32, args: *mut Obj) -> Obj {
-        unsafe { abi::lean_apply_n(f, n, args) }
-    }
-
-    pub unsafe extern "C-unwind" fn free_object(o: Obj) {
-        unsafe { abi::lean_del_object(o) }
-    }
-
-    pub unsafe extern "C-unwind" fn dec_ref_cold(o: Obj) {
-        unsafe { abi::lean_dec_ref_cold(o) }
-    }
-
     /// Symbol names and addresses of the entry points.
     pub fn symbols() -> Vec<(&'static str, *const u8)> {
         vec![
@@ -168,17 +120,6 @@ mod rt {
             ("slean_ir_rt_pap", pap as *const u8),
             ("slean_ir_rt_unreachable", unreachable as *const u8),
             ("slean_ir_rt_incomplete_case", incomplete_case as *const u8),
-            ("slean_ir_rt_inc_n", inc_n as *const u8),
-            ("slean_ir_rt_alloc_ctor", alloc_ctor as *const u8),
-            ("slean_ir_rt_alloc_closure", alloc_closure as *const u8),
-            ("slean_ir_rt_ctor_release", ctor_release as *const u8),
-            ("slean_ir_rt_box_uint64", box_uint64 as *const u8),
-            ("slean_ir_rt_box_usize", box_usize as *const u8),
-            ("slean_ir_rt_box_float", box_float as *const u8),
-            ("slean_ir_rt_box_float32", box_float32 as *const u8),
-            ("slean_ir_rt_apply_n", apply_n as *const u8),
-            ("slean_ir_rt_free_object", free_object as *const u8),
-            ("slean_ir_rt_dec_ref_cold", dec_ref_cold as *const u8),
         ]
     }
 }
@@ -255,40 +196,57 @@ enum Callee {
     Interp(Arc<Decl>),
 }
 
-/// A just-in-time compiler for one interpreter environment.
+/// Where compiled code goes.
+enum Backend {
+    /// Into the running process.
+    Jit {
+        module: Box<JITModule>,
+        handle: *const rt::Handle,
+        /// Unwind information of functions not yet registered.
+        unwind: Vec<(FuncId, cranelift_codegen::isa::unwind::systemv::UnwindInfo)>,
+    },
+    /// Into an object file, for a shared library loaded later ([`aot`]).
+    Aot(Box<aot::Unit>),
+}
+
+/// A compiler of IR declarations to native code, just in time ([`Jit::new`]) or ahead of time
+/// ([`aot::compile_module`]).
 pub struct Jit {
-    module: JITModule,
+    backend: Backend,
     ctx: Context,
     fctx: FunctionBuilderContext,
     env: Arc<dyn JitEnv>,
-    handle: *const rt::Handle,
     /// Functions declared in the module, by symbol.
     funcs: HashMap<String, FuncId>,
     rt: HashMap<&'static str, FuncId>,
     /// Functions defined by this compiler, with their symbols and declarations.
     defined: HashMap<FnId, (FuncId, String)>,
-    /// Unwind information of functions not yet registered.
-    unwind: Vec<(FuncId, cranelift_codegen::isa::unwind::systemv::UnwindInfo)>,
 }
 
 // SAFETY: the compiler is used by one thread at a time; the handle is immutable.
 unsafe impl Send for Jit {}
 
+/// The Cranelift ISA for the host: optimized, with frame pointers and unwind information;
+/// position-independent code for shared libraries.
+fn host_isa(pic: bool) -> Result<cranelift_codegen::isa::OwnedTargetIsa, String> {
+    let mut flags = settings::builder();
+    let set = |f: &mut settings::Builder, k: &str, v: &str| {
+        f.set(k, v).map_err(|e| format!("cranelift flag {k}: {e}"))
+    };
+    set(&mut flags, "use_colocated_libcalls", "false")?;
+    set(&mut flags, "is_pic", if pic { "true" } else { "false" })?;
+    set(&mut flags, "opt_level", "speed")?;
+    set(&mut flags, "unwind_info", "true")?;
+    set(&mut flags, "preserve_frame_pointers", "true")?;
+    cranelift_native::builder()
+        .map_err(|e| format!("host not supported by cranelift: {e}"))?
+        .finish(settings::Flags::new(flags))
+        .map_err(|e| e.to_string())
+}
+
 impl Jit {
     pub fn new(env: Arc<dyn JitEnv>, interp_env: Arc<dyn Env>) -> Result<Jit, String> {
-        let mut flags = settings::builder();
-        let set = |f: &mut settings::Builder, k: &str, v: &str| {
-            f.set(k, v).map_err(|e| format!("cranelift flag {k}: {e}"))
-        };
-        set(&mut flags, "use_colocated_libcalls", "false")?;
-        set(&mut flags, "is_pic", "false")?;
-        set(&mut flags, "opt_level", "speed")?;
-        set(&mut flags, "unwind_info", "true")?;
-        set(&mut flags, "preserve_frame_pointers", "true")?;
-        let isa = cranelift_native::builder()
-            .map_err(|e| format!("host not supported by cranelift: {e}"))?
-            .finish(settings::Flags::new(flags))
-            .map_err(|e| e.to_string())?;
+        let isa = host_isa(false)?;
         let mut builder = JITBuilder::with_isa(isa, default_libcall_names());
         for (name, p) in rt::symbols() {
             builder.symbol(name, p);
@@ -304,47 +262,55 @@ impl Jit {
         }));
         let mut jit = Jit {
             ctx: module.make_context(),
-            module,
+            backend: Backend::Jit {
+                module: Box::new(module),
+                handle,
+                unwind: Vec::new(),
+            },
             fctx: FunctionBuilderContext::new(),
             env,
-            handle,
             funcs: HashMap::new(),
             rt: HashMap::new(),
             defined: HashMap::new(),
-            unwind: Vec::new(),
         };
         jit.declare_runtime()?;
         Ok(jit)
     }
 
+    /// The Cranelift module code goes into.
+    fn m(&mut self) -> &mut dyn Module {
+        match &mut self.backend {
+            Backend::Jit { module, .. } => module.as_mut(),
+            Backend::Aot(u) => &mut u.module,
+        }
+    }
+
+    fn m_ref(&self) -> &dyn Module {
+        match &self.backend {
+            Backend::Jit { module, .. } => module.as_ref(),
+            Backend::Aot(u) => &u.module,
+        }
+    }
+
+    fn is_aot(&self) -> bool {
+        matches!(self.backend, Backend::Aot(_))
+    }
+
     fn declare_runtime(&mut self) -> Result<(), String> {
-        use types::{F32, F64, I8, I32, I64};
+        use types::{I32, I64};
         let sigs: &[(&'static str, &[ir::Type], &[ir::Type])] = &[
             ("slean_ir_rt_call", &[I64, I32, I64], &[I64]),
             ("slean_ir_rt_load", &[I64, I32, I64], &[I64]),
             ("slean_ir_rt_pap", &[I64, I32, I64, I32], &[I64]),
             ("slean_ir_rt_unreachable", &[], &[]),
             ("slean_ir_rt_incomplete_case", &[], &[]),
-            ("slean_ir_rt_inc_n", &[I64, I32], &[]),
-            ("slean_ir_rt_alloc_ctor", &[I32, I32, I32], &[I64]),
-            ("slean_ir_rt_alloc_closure", &[I64, I32, I32], &[I64]),
-            ("slean_ir_rt_ctor_release", &[I64, I32], &[]),
-            ("slean_ir_rt_box_uint64", &[I64], &[I64]),
-            ("slean_ir_rt_box_usize", &[I64], &[I64]),
-            ("slean_ir_rt_box_float", &[F64], &[I64]),
-            ("slean_ir_rt_box_float32", &[F32], &[I64]),
-            ("slean_ir_rt_apply_n", &[I64, I32, I64], &[I64]),
-            ("slean_ir_rt_free_object", &[I64], &[]),
-            ("slean_ir_rt_dec_ref_cold", &[I64], &[]),
-            ("lean_alloc_small_object_core", &[I32], &[I64]),
         ];
-        let _ = I8;
         for (name, ps, rs) in sigs {
-            let mut s = self.module.make_signature();
+            let mut s = self.m().make_signature();
             s.params.extend(ps.iter().map(|t| AbiParam::new(*t)));
             s.returns.extend(rs.iter().map(|t| AbiParam::new(*t)));
             let id = self
-                .module
+                .m()
                 .declare_function(name, Linkage::Import, &s)
                 .map_err(|e| e.to_string())?;
             self.rt.insert(name, id);
@@ -353,7 +319,7 @@ impl Jit {
     }
 
     fn signature(&self, d: &Decl, extern_c: bool) -> ir::Signature {
-        let mut s = self.module.make_signature();
+        let mut s = self.m_ref().make_signature();
         let ps = c_params(d.params(), extern_c);
         if takes_array(d.name(), ps.len()) {
             s.params.push(AbiParam::new(types::I64));
@@ -387,6 +353,9 @@ impl Jit {
                 extern_c: false,
             });
         }
+        if self.is_aot() {
+            return self.aot_callee(f, decl);
+        }
         if let Decl::Extern { ext, .. } = &*decl {
             // An `extern` with a C function: inline when `lean.h` defines it inline and we have
             // its lowering, else call it directly if this process has it as a symbol
@@ -412,7 +381,7 @@ impl Jit {
             let bsym = mangled_boxed_name(&self.env.symbol_stem(f));
             if !abi::lookup_symbol(&bsym).is_null() {
                 let n = decl.params().len();
-                let mut sig = self.module.make_signature();
+                let mut sig = self.m().make_signature();
                 if n > abi::LEAN_CLOSURE_MAX_ARGS {
                     sig.params.push(AbiParam::new(types::I64));
                 } else {
@@ -442,11 +411,24 @@ impl Jit {
             return Ok(id);
         }
         let id = self
-            .module
+            .m()
             .declare_function(sym, Linkage::Import, sig)
             .map_err(|e| format!("{sym}: {e}"))?;
         self.funcs.insert(sym.to_string(), id);
         Ok(id)
+    }
+
+    /// Declares the function `d` as defined by this compiler, under its C symbol.
+    fn declare_defined(&mut self, d: &Decl, linkage: Linkage) -> Result<(), String> {
+        let sym = self.c_name(d);
+        let sig = self.signature(d, false);
+        let id = self
+            .m()
+            .declare_function(&sym, linkage, &sig)
+            .map_err(|e| format!("{sym}: {e}"))?;
+        self.funcs.insert(sym.clone(), id);
+        self.defined.insert(intern(d.name()), (id, sym));
+        Ok(())
     }
 
     /// Compiles the declarations `names` (function declarations; externs and constants are
@@ -472,47 +454,45 @@ impl Jit {
             {
                 continue;
             }
-            let sym = self.c_name(&d);
-            let sig = self.signature(&d, false);
-            let id = self
-                .module
-                .declare_function(&sym, Linkage::Export, &sig)
-                .map_err(|e| format!("{sym}: {e}"))?;
-            self.funcs.insert(sym.clone(), id);
-            self.defined.insert(intern(n), (id, sym));
+            self.declare_defined(&d, Linkage::Export)?;
             todo.push(d);
         }
         for d in &todo {
             self.define(d)?;
         }
-        self.module
-            .finalize_definitions()
-            .map_err(|e| e.to_string())?;
+        let Backend::Jit { module, .. } = &mut self.backend else {
+            return Err("compile: not a just-in-time compiler".into());
+        };
+        module.finalize_definitions().map_err(|e| e.to_string())?;
         for d in &todo {
             let (id, sym) = &self.defined[&intern(d.name())];
-            let p = self.module.get_finalized_function(*id);
+            let p = module.get_finalized_function(*id);
             abi::register_symbol(sym, p as usize);
         }
         self.register_unwind_info()?;
         Ok(todo.iter().map(|d| d.name().clone()).collect())
     }
 
+    /// Defines the function `d`, declared with [`Jit::declare_defined`].
     fn define(&mut self, d: &Decl) -> Result<(), String> {
+        let (func, _) = self.defined[&intern(d.name())].clone();
+        let sig = self.signature(d, false);
+        self.define_as(d, func, sig)
+    }
+
+    /// Defines `func` (signature `sig`) with the body of `d`.
+    fn define_as(&mut self, d: &Decl, func: FuncId, sig: ir::Signature) -> Result<(), String> {
         let Decl::Fdecl {
-            name,
-            params,
-            ty,
-            body,
-            ..
+            name, params, body, ..
         } = d
         else {
             unreachable!()
         };
-        let (func, sym) = self.defined[&intern(name)].clone();
-        let target = self.module.target_config();
+        let target = self.m_ref().target_config();
         let mut fctx = std::mem::take(&mut self.fctx);
-        let mut ctx = std::mem::replace(&mut self.ctx, self.module.make_context());
-        ctx.func.signature = self.signature(d, false);
+        let fresh = self.m_ref().make_context();
+        let mut ctx = std::mem::replace(&mut self.ctx, fresh);
+        ctx.func.signature = sig;
         ctx.func.name = UserFuncName::user(0, func.as_u32());
         {
             let b = FunctionBuilder::new(&mut ctx.func, &mut fctx);
@@ -525,28 +505,30 @@ impl Jit {
                 header: None,
                 callees: HashMap::new(),
             };
-            let _ = ty;
             let r = t.function(body);
             let Translator { mut b, .. } = t;
             r?;
             b.seal_all_blocks();
             b.finalize(target);
         }
-        self.module
+        self.m()
             .define_function(func, &mut ctx)
-            .map_err(|e| format!("{sym}: {e:?}"))?;
-        // Unwind information, registered once the code has its address, so that interpreter
-        // errors (Rust panics) unwind through compiled frames.
-        let unwind = ctx
-            .compiled_code()
-            .map(|c| c.create_unwind_info(self.module.isa()))
-            .transpose()
-            .map_err(|e| format!("{sym}: {e:?}"))?
-            .flatten();
-        if let Some(cranelift_codegen::isa::unwind::UnwindInfo::SystemV(info)) = unwind {
-            self.unwind.push((func, info));
+            .map_err(|e| format!("{name}: {e:?}"))?;
+        // Just in time, unwind information is registered once the code has its address, so that
+        // interpreter errors (Rust panics) unwind through compiled frames; object files carry it
+        // in their `.eh_frame`.
+        if let Backend::Jit { module, unwind, .. } = &mut self.backend {
+            let info = ctx
+                .compiled_code()
+                .map(|c| c.create_unwind_info(module.isa()))
+                .transpose()
+                .map_err(|e| format!("{name}: {e:?}"))?
+                .flatten();
+            if let Some(cranelift_codegen::isa::unwind::UnwindInfo::SystemV(info)) = info {
+                unwind.push((func, info));
+            }
         }
-        self.module.clear_context(&mut ctx);
+        self.m().clear_context(&mut ctx);
         self.ctx = ctx;
         self.fctx = fctx;
         Ok(())
@@ -556,18 +538,20 @@ impl Jit {
     /// system unwinder (`__register_frame`, libgcc's: one call per `.eh_frame` section).
     fn register_unwind_info(&mut self) -> Result<(), String> {
         use cranelift_codegen::gimli::write::{Address, EhFrame, EndianVec, FrameTable};
-        if self.unwind.is_empty() {
+        let Backend::Jit { module, unwind, .. } = &mut self.backend else {
+            return Ok(());
+        };
+        if unwind.is_empty() {
             return Ok(());
         }
-        let cie = self
-            .module
+        let cie = module
             .isa()
             .create_systemv_cie()
             .ok_or("no System V unwind information for this target")?;
         let mut table = FrameTable::default();
         let cie_id = table.add_cie(cie);
-        for (func, info) in self.unwind.drain(..) {
-            let addr = self.module.get_finalized_function(func) as u64;
+        for (func, info) in unwind.drain(..) {
+            let addr = module.get_finalized_function(func) as u64;
             table.add_fde(cie_id, info.to_fde(Address::Constant(addr)));
         }
         let mut eh = EhFrame(EndianVec::new(
@@ -602,6 +586,9 @@ struct Translator<'a, 'b> {
 type JpScope = HashMap<JoinPointId, (ir::Block, Vec<VarId>)>;
 
 pub(crate) const NOTRAP: MemFlagsData = MemFlagsData::trusted();
+
+/// `LeanClosure`, the tag of closure objects.
+const LEAN_CLOSURE_TAG: i64 = 245;
 
 impl Translator<'_, '_> {
     fn declare_vars(&mut self, b: &FnBody) {
@@ -655,7 +642,7 @@ impl Translator<'_, '_> {
 
     fn rt(&mut self, name: &str) -> ir::FuncRef {
         let id = self.jit.rt[name];
-        self.jit.module.declare_func_in_func(id, self.b.func)
+        self.jit.m().declare_func_in_func(id, self.b.func)
     }
 
     /// A C function of the running process (resolved by symbol), with parameters `params` and
@@ -671,25 +658,49 @@ impl Translator<'_, '_> {
                         AbiParam::new(t)
                     }
                 };
-                let mut sig = self.jit.module.make_signature();
+                let mut sig = self.jit.m().make_signature();
                 sig.params.extend(params.iter().map(|t| ext(*t)));
                 if ret != types::INVALID {
                     sig.returns.push(ext(ret));
                 }
                 let id = self
                     .jit
-                    .module
+                    .m()
                     .declare_function(name, Linkage::Import, &sig)
                     .unwrap_or_else(|e| interp::throw(format!("{name}: {e}")));
                 self.jit.funcs.insert(name.to_string(), id);
                 id
             }
         };
-        self.jit.module.declare_func_in_func(id, self.b.func)
+        self.jit.m().declare_func_in_func(id, self.b.func)
     }
 
     fn call_rt(&mut self, name: &str, args: &[ir::Value]) -> Option<ir::Value> {
         let f = self.rt(name);
+        let c = self.b.ins().call(f, args);
+        self.b.inst_results(c).first().copied()
+    }
+
+    /// Code that must not run: an interpreter error just in time (`rt`, a Rust panic carrying
+    /// the message), `lean_internal_panic_unreachable` in object files (as Lean's C backend).
+    fn panic_unreachable(&mut self, rt: &str) {
+        if self.jit.is_aot() {
+            self.c_call("lean_internal_panic_unreachable", &[], types::INVALID, &[]);
+        } else {
+            self.call_rt(rt, &[]);
+        }
+    }
+
+    /// Calls the runtime's C function `name` (parameters `params`, result `ret`,
+    /// `types::INVALID` for none).
+    fn c_call(
+        &mut self,
+        name: &str,
+        params: &[ir::Type],
+        ret: ir::Type,
+        args: &[ir::Value],
+    ) -> Option<ir::Value> {
+        let f = self.c_func(name, params, ret);
         let c = self.b.ins().call(f, args);
         self.b.inst_results(c).first().copied()
     }
@@ -801,8 +812,16 @@ impl Translator<'_, '_> {
                     }
                 }
                 Instr::Del(x) => {
+                    // `lean_del_object`: the variable may hold a tagged scalar.
                     let o = self.get(*x);
-                    self.call_rt("slean_ir_rt_free_object", &[o]);
+                    let free = self.b.create_block();
+                    let done = self.b.create_block();
+                    let scalar = self.b.ins().band_imm_u(o, 1);
+                    self.b.ins().brif(scalar, done, &[], free, &[]);
+                    self.b.switch_to_block(free);
+                    self.c_call("lean_free_object", &[types::I64], types::INVALID, &[o]);
+                    self.b.ins().jump(done, &[]);
+                    self.b.switch_to_block(done);
                 }
             }
         }
@@ -860,12 +879,12 @@ impl Translator<'_, '_> {
                 sw.emit(&mut self.b, tag, otherwise);
                 if incomplete {
                     self.b.switch_to_block(otherwise);
-                    self.call_rt("slean_ir_rt_incomplete_case", &[]);
+                    self.panic_unreachable("slean_ir_rt_incomplete_case");
                     self.b.ins().trap(ir::TrapCode::unwrap_user(1));
                 }
             }
             Terminal::Unreachable => {
-                self.call_rt("slean_ir_rt_unreachable", &[]);
+                self.panic_unreachable("slean_ir_rt_unreachable");
                 self.b.ins().trap(ir::TrapCode::unwrap_user(1));
             }
         }
@@ -889,7 +908,10 @@ impl Translator<'_, '_> {
         r
     }
 
-    /// `lean_inc_n` (`check`: `o` may be a tagged scalar).
+    /// `lean_inc_n` (`check`: `o` may be a tagged scalar), as `lean.h`'s `lean_inc_ref_n` for a
+    /// constant `n` (at most `LEAN_RC_INC_MAX`): single-threaded counts are incremented (wrapping
+    /// into the sticky range on overflow), thread-shared counts above `LEAN_RC_STICKY`
+    /// atomically decremented, persistent and stuck ones left alone.
     fn inc(&mut self, o: ir::Value, n: u32, check: bool) {
         let done = self.b.create_block();
         if check {
@@ -902,15 +924,26 @@ impl Translator<'_, '_> {
         let st = self.b.ins().icmp_imm_s(IntCC::SignedGreaterThan, rc, 0);
         let fast = self.b.create_block();
         let slow = self.b.create_block();
+        let atomic = self.b.create_block();
         self.b.set_cold_block(slow);
+        self.b.set_cold_block(atomic);
         self.b.ins().brif(st, fast, &[], slow, &[]);
         self.b.switch_to_block(fast);
         let rc2 = self.b.ins().iadd_imm_s(rc, n as i64);
         self.b.ins().store(NOTRAP, rc2, o, 0);
         self.b.ins().jump(done, &[]);
         self.b.switch_to_block(slow);
+        let unstuck = self.b.ins().icmp_imm_u(
+            IntCC::UnsignedGreaterThan,
+            rc,
+            abi::LEAN_RC_STICKY as u32 as i64,
+        );
+        self.b.ins().brif(unstuck, atomic, &[], done, &[]);
+        self.b.switch_to_block(atomic);
         let nv = self.b.ins().iconst(types::I32, n as i64);
-        self.call_rt("slean_ir_rt_inc_n", &[o, nv]);
+        self.b
+            .ins()
+            .atomic_rmw(types::I32, NOTRAP, ir::AtomicRmwOp::Sub, o, nv);
         self.b.ins().jump(done, &[]);
         self.b.switch_to_block(done);
     }
@@ -939,7 +972,7 @@ impl Translator<'_, '_> {
         let persistent = self.b.ins().icmp_imm_s(IntCC::Equal, rc, 0);
         self.b.ins().brif(persistent, done, &[], cold, &[]);
         self.b.switch_to_block(cold);
-        self.call_rt("slean_ir_rt_dec_ref_cold", &[o]);
+        self.c_call("lean_dec_ref_cold", &[types::I64], types::INVALID, &[o]);
         self.b.ins().jump(done, &[]);
         self.b.switch_to_block(done);
     }
@@ -948,16 +981,26 @@ impl Translator<'_, '_> {
     fn alloc_ctor(&mut self, tag: u32, objs: u32, scalar_sz: u32) -> ir::Value {
         let sz = 8 + 8 * objs as usize + scalar_sz as usize;
         let sz1 = sz.div_ceil(8) * 8;
-        if sz1 > 128 * 8 {
-            let t = self.b.ins().iconst(types::I32, tag as i64);
-            let n = self.b.ins().iconst(types::I32, objs as i64);
-            let s = self.b.ins().iconst(types::I32, scalar_sz as i64);
-            return self.call_rt("slean_ir_rt_alloc_ctor", &[t, n, s]).unwrap();
-        }
-        let szv = self.b.ins().iconst(types::I32, sz1 as i64);
-        let o = self
-            .call_rt("lean_alloc_small_object_core", &[szv])
-            .unwrap();
+        let o = if sz1 > 128 * 8 {
+            // `lean_alloc_small_object` past mimalloc's small sizes.
+            self.c_call("lean_inc_heartbeat", &[], types::INVALID, &[]);
+            let szv = self.b.ins().iconst(types::I64, sz1 as i64);
+            let o = self
+                .c_call("lean_alloc_object", &[types::I64], types::I64, &[szv])
+                .unwrap();
+            let cs = self.b.ins().iconst(types::I16, sz1 as i64);
+            self.b.ins().store(NOTRAP, cs, o, 4);
+            o
+        } else {
+            let szv = self.b.ins().iconst(types::I32, sz1 as i64);
+            self.c_call(
+                "lean_alloc_small_object_core",
+                &[types::I32],
+                types::I64,
+                &[szv],
+            )
+            .unwrap()
+        };
         if sz1 > sz {
             let zero = self.b.ins().iconst(types::I64, 0);
             self.b.ins().store(NOTRAP, zero, o, (sz1 - 8) as i32);
@@ -1025,7 +1068,11 @@ impl Translator<'_, '_> {
     }
 
     fn handle(&mut self) -> ir::Value {
-        self.b.ins().iconst(types::I64, self.jit.handle as i64)
+        let h = match &self.jit.backend {
+            Backend::Jit { handle, .. } => *handle as i64,
+            Backend::Aot(_) => unreachable!("interpreter trampolines are not in object files"),
+        };
+        self.b.ins().iconst(types::I64, h)
     }
 
     fn full_app(&mut self, f: &Name, ys: &[Arg], t: &IrType) -> Result<ir::Value, String> {
@@ -1035,7 +1082,7 @@ impl Translator<'_, '_> {
                 decl,
                 extern_c,
             } => {
-                let fr = self.jit.module.declare_func_in_func(func, self.b.func);
+                let fr = self.jit.m().declare_func_in_func(func, self.b.func);
                 let mut args = Vec::new();
                 for (p, a) in decl.params().iter().zip(ys) {
                     if matches!(p.ty, IrType::Void) || (extern_c && matches!(p.ty, IrType::Erased))
@@ -1064,7 +1111,7 @@ impl Translator<'_, '_> {
                     .ok_or_else(|| format!("no inline code for `{cname}`"))
             }
             Callee::Boxed { func, decl } => {
-                let fr = self.jit.module.declare_func_in_func(func, self.b.func);
+                let fr = self.jit.m().declare_func_in_func(func, self.b.func);
                 let mut args = Vec::new();
                 for (p, a) in decl.params().iter().zip(ys) {
                     let v = self.arg(a);
@@ -1128,6 +1175,9 @@ impl Translator<'_, '_> {
     }
 
     fn constant(&mut self, f: &Name, t: &IrType) -> Result<ir::Value, String> {
+        if self.jit.is_aot() {
+            return self.aot_constant(f, t);
+        }
         let ty = cl_ty(t);
         let decl = self
             .jit
@@ -1165,6 +1215,9 @@ impl Translator<'_, '_> {
     }
 
     fn lit(&mut self, v: &LitVal, t: &IrType) -> Result<ir::Value, String> {
+        if self.jit.is_aot() {
+            return self.aot_lit(v, t);
+        }
         // The interpreter's literal values: scalars as slot bits, objects persistent.
         let bits = crate::code::literal_bits(v, crate::code::ty(t)?)?;
         let ty = cl_ty(t);
@@ -1187,8 +1240,14 @@ impl Translator<'_, '_> {
                 let r = self.b.append_block_param(join, types::I64);
                 self.b.ins().brif(excl, yes, &[], no, &[]);
                 self.b.switch_to_block(yes);
-                let nv = self.b.ins().iconst(types::I32, *n as i64);
-                self.call_rt("slean_ir_rt_ctor_release", &[o, nv]);
+                // `lean_ctor_release` of the first `n` fields.
+                for k in 0..*n {
+                    let off = (8 + 8 * k) as i32;
+                    let fld = self.b.ins().load(types::I64, NOTRAP, o, off);
+                    self.dec(fld, true);
+                    let boxed0 = self.b.ins().iconst(types::I64, 1);
+                    self.b.ins().store(NOTRAP, boxed0, o, off);
+                }
                 self.b.ins().jump(join, &[o.into()]);
                 self.b.switch_to_block(no);
                 self.dec(o, false);
@@ -1232,7 +1291,10 @@ impl Translator<'_, '_> {
                     .load(cl_ty(t), NOTRAP, o, (8 + 8 * n + off) as i32)
             }
             Expr::Fap(c, ys) => {
-                if ys.is_empty() {
+                // A nullary `extern` is a C function call, other nullary declarations constants.
+                let is_extern = ys.is_empty()
+                    && matches!(self.jit.env.decl(c).as_deref(), Some(Decl::Extern { .. }));
+                if ys.is_empty() && !is_extern {
                     self.constant(c, t)?
                 } else {
                     self.full_app(c, ys, t)?
@@ -1242,7 +1304,7 @@ impl Translator<'_, '_> {
                 let callee = self.callee(c)?;
                 let (fptr, arity) = match &callee {
                     Callee::Direct { func, decl, .. } | Callee::Boxed { func, decl } => {
-                        let fr = self.jit.module.declare_func_in_func(*func, self.b.func);
+                        let fr = self.jit.m().declare_func_in_func(*func, self.b.func);
                         (self.b.ins().func_addr(types::I64, fr), decl.params().len())
                     }
                     Callee::Interp(_) | Callee::Inline { .. } => {
@@ -1255,11 +1317,7 @@ impl Translator<'_, '_> {
                         return Ok(self.call_rt("slean_ir_rt_pap", &[h, fid, arr, n]).unwrap());
                     }
                 };
-                let a = self.b.ins().iconst(types::I32, arity as i64);
-                let n = self.b.ins().iconst(types::I32, ys.len() as i64);
-                let cls = self
-                    .call_rt("slean_ir_rt_alloc_closure", &[fptr, a, n])
-                    .unwrap();
+                let cls = self.alloc_closure(fptr, arity, ys.len());
                 for (k, y) in ys.iter().enumerate() {
                     let v = self.arg(y);
                     self.b.ins().store(NOTRAP, v, cls, (24 + 8 * k) as i32);
@@ -1271,7 +1329,13 @@ impl Translator<'_, '_> {
                 let vals: Vec<ir::Value> = ys.iter().map(|a| self.arg(a)).collect();
                 let arr = self.spill(&vals);
                 let n = self.b.ins().iconst(types::I32, ys.len() as i64);
-                self.call_rt("slean_ir_rt_apply_n", &[f, n, arr]).unwrap()
+                self.c_call(
+                    "lean_apply_n",
+                    &[types::I64, types::I32, types::I64],
+                    types::I64,
+                    &[f, n, arr],
+                )
+                .unwrap()
             }
             Expr::Box(bt, x) => {
                 let v = self.get(*x);
@@ -1298,12 +1362,41 @@ impl Translator<'_, '_> {
                 let s = self.b.ins().ishl_imm_u(w, 1);
                 self.b.ins().bor_imm_u(s, 1)
             }
-            IrType::UInt64 => self.call_rt("slean_ir_rt_box_uint64", &[v]).unwrap(),
-            IrType::USize => self.call_rt("slean_ir_rt_box_usize", &[v]).unwrap(),
-            IrType::Float => self.call_rt("slean_ir_rt_box_float", &[v]).unwrap(),
-            IrType::Float32 => self.call_rt("slean_ir_rt_box_float32", &[v]).unwrap(),
+            IrType::UInt64 | IrType::USize | IrType::Float => {
+                let o = self.alloc_ctor(0, 0, 8);
+                self.b.ins().store(NOTRAP, v, o, 8);
+                o
+            }
+            IrType::Float32 => {
+                let o = self.alloc_ctor(0, 0, 4);
+                self.b.ins().store(NOTRAP, v, o, 8);
+                o
+            }
             _ => v,
         }
+    }
+
+    /// `lean_alloc_closure(fptr, arity, fixed)`: the header and fields but the fixed arguments.
+    /// Like `lean.h`, through `lean_alloc_object` (closures are not small objects, and do not
+    /// count as heartbeats).
+    fn alloc_closure(&mut self, fptr: ir::Value, arity: usize, fixed: usize) -> ir::Value {
+        let sz = 24 + 8 * fixed;
+        let szv = self.b.ins().iconst(types::I64, sz as i64);
+        let o = self
+            .c_call("lean_alloc_object", &[types::I64], types::I64, &[szv])
+            .unwrap();
+        let one = self.b.ins().iconst(types::I32, 1);
+        self.b.ins().store(NOTRAP, one, o, 0);
+        let zero = self.b.ins().iconst(types::I8, 0);
+        self.b.ins().store(NOTRAP, zero, o, 6);
+        let tag = self.b.ins().iconst(types::I8, LEAN_CLOSURE_TAG);
+        self.b.ins().store(NOTRAP, tag, o, 7);
+        self.b.ins().store(NOTRAP, fptr, o, 8);
+        let a = self.b.ins().iconst(types::I16, arity as i64);
+        self.b.ins().store(NOTRAP, a, o, 16);
+        let n = self.b.ins().iconst(types::I16, fixed as i64);
+        self.b.ins().store(NOTRAP, n, o, 18);
+        o
     }
 
     /// `lean_unbox`, `lean_unbox_uint64`, ... to a value of type `t` (borrows `o`).

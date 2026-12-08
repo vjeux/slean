@@ -49,6 +49,11 @@ impl Name {
         self.0.is_empty()
     }
 
+    /// `Name.isPrefixOf`.
+    pub fn is_prefix_of(&self, other: &Name) -> bool {
+        other.0.starts_with(&self.0)
+    }
+
     /// `n ++ s`, appending a string component.
     pub fn str(&self, s: &str) -> Name {
         let mut v = self.0.to_vec();

@@ -27,6 +27,41 @@ fn olean_err(e: slean_olean::Error) -> DecodeError {
     DecodeError(e.to_string())
 }
 
+/// The entries array of environment extension `ext` (dotted) in `md`: under its name, or under
+/// the name Lean gives a `private` declaration, `_private.<module>.<n>.<name>`, as in v4.36.0's
+/// `modPkgExt` and `metaExt`.
+pub fn ext_entries(
+    img: &Image,
+    md: &ModuleData,
+    ext: &str,
+) -> std::result::Result<Option<Ptr>, slean_olean::Error> {
+    use slean_olean::image::NameComponent;
+    let want: Vec<&str> = ext.split('.').collect();
+    for &(name, arr) in &md.entries {
+        let comps = img.name_components(name)?;
+        let strs = |cs: &[NameComponent]| -> Option<Vec<String>> {
+            cs.iter()
+                .map(|c| match c {
+                    NameComponent::Str(s) => Some(s.to_string()),
+                    NameComponent::Num(_) => None,
+                })
+                .collect()
+        };
+        if comps.len() == want.len() && strs(&comps).is_some_and(|s| s == want) {
+            return Ok(Some(arr));
+        }
+        let private = matches!(comps.first(), Some(NameComponent::Str("_private")));
+        if private && comps.len() > want.len() + 1 {
+            let tail = &comps[comps.len() - want.len()..];
+            let before = &comps[comps.len() - want.len() - 1];
+            if matches!(before, NameComponent::Num(_)) && strs(tail).is_some_and(|s| s == want) {
+                return Ok(Some(arr));
+            }
+        }
+    }
+    Ok(None)
+}
+
 impl<'a> FileObj<'a> {
     fn obj(self) -> Result<slean_olean::Obj<'a>> {
         self.img.obj(self.ptr).map_err(olean_err)
@@ -118,7 +153,7 @@ pub fn decode_module(img: &Image) -> Result<ModuleIr> {
         ..ModuleIr::default()
     };
     let entries = |ext: &str| -> Result<Vec<FileObj<'_>>> {
-        match md.entries_of(img, ext).map_err(olean_err)? {
+        match ext_entries(img, &md, ext).map_err(olean_err)? {
             Some(arr) => FileObj { img, ptr: arr }.array(),
             None => Ok(Vec::new()),
         }
