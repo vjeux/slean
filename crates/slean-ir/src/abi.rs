@@ -82,6 +82,7 @@ runtime_fns! {
     lean_initialize();
     lean_io_mark_end_initialization();
     lean_init_task_manager();
+    lean_finalize_task_manager();
     lean_set_panic_messages(flag: bool);
     lean_inc_heartbeat();
     lean_alloc_small_object_core(sz: u32) -> Obj;

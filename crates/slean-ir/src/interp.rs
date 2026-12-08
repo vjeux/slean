@@ -1,0 +1,989 @@
+//! The IR interpreter: a port of `src/library/ir_interpreter.cpp` (Lean v4.36.0) over compiled
+//! [`Code`].
+//!
+//! Values live in a homogeneous stack of 64-bit slots holding either an unboxed scalar or an object
+//! pointer; the IR's types say which. Whenever possible the interpreter switches to native code,
+//! found by symbol name ([`abi::lookup_symbol`]); native functions are always called through their
+//! boxed ABI. Interpreted functions handed to native code become closures over
+//! [`stub_closure_fn`] stubs that re-enter the interpreter.
+//!
+//! Errors are Rust panics carrying an [`InterpError`] ([`throw`]), raised without the panic hook
+//! and unwinding through native frames like the C++ interpreter's exceptions; the entry points
+//! catch them.
+//!
+//! One `Interp` runs per thread at a time ([`with_interpreter`]); native code can re-enter it, so
+//! its state sits behind an `UnsafeCell` and is never borrowed across a call that can re-enter.
+
+use std::cell::{Cell, UnsafeCell};
+use std::collections::HashMap;
+use std::ffi::c_void;
+use std::sync::{Arc, OnceLock, RwLock};
+
+use crate::abi::{self, Obj};
+use crate::code::*;
+use crate::name::{Name, mangled_boxed_name};
+
+/// An interpreter error, carried by a panic payload.
+#[derive(Clone, Debug)]
+pub struct InterpError(pub String);
+
+/// Raises an interpreter error.
+pub fn throw(msg: impl Into<String>) -> ! {
+    std::panic::resume_unwind(Box::new(InterpError(msg.into())))
+}
+
+/// Runs `f`, turning interpreter errors into `Err`; other panics continue unwinding.
+pub fn catch<R>(f: impl FnOnce() -> R) -> Result<R, String> {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
+        Ok(r) => Ok(r),
+        Err(e) => match e.downcast::<InterpError>() {
+            Ok(ie) => Err(ie.0),
+            Err(e) => std::panic::resume_unwind(e),
+        },
+    }
+}
+
+/// What the interpreter needs from Lean's environment (`ir_interpreter.cpp` calls these Lean
+/// functions through `@[export]`s).
+pub trait Env: Send + Sync {
+    /// The code of `f` (`findInterpDecl`); `None` if `f` is unknown.
+    fn code(&self, f: FnId) -> Option<Arc<Code>>;
+    /// `getSymbolStem`: the C symbol of `f` without the boxed suffix.
+    fn symbol_stem(&self, f: &Name) -> String;
+    /// `getExportNameFor?`.
+    fn export_name(&self, f: &Name) -> Option<String>;
+    /// `[init]` or `[builtin_init]`.
+    fn has_init_attr(&self, f: &Name) -> bool;
+    /// `getRegularInitFnNameFor?`.
+    fn regular_init_fn_name(&self, f: &Name) -> Option<Name>;
+    /// `getSorryDep`.
+    fn sorry_dep(&self, f: &Name) -> Option<Name>;
+    /// `interpreter.prefer_native` (default `true`).
+    fn prefer_native(&self) -> bool {
+        true
+    }
+    /// Whether `main` has type `IO UInt32` (or `List String → IO UInt32`).
+    fn main_returns_uint32(&self) -> bool;
+    /// The identity of this environment: the two values its stub closures store (see
+    /// [`Env::closure_ctx`]). An active interpreter is reused for an environment with the same
+    /// identity (`is_eqp` on the environment and options objects in C++).
+    fn identity(&self) -> (usize, usize);
+    /// New references to the two objects that stub closures store to find this environment
+    /// again: either the environment and options objects of the C ABI (see
+    /// [`set_lean_env_factory`]), or `(box(i), box(0))` for an environment registered with
+    /// [`register_env`].
+    fn closure_ctx(&self) -> (Obj, Obj);
+}
+
+/// A native symbol: its address, and whether it is the boxed version where the IR uses the
+/// unboxed one.
+#[derive(Clone, Copy, Debug)]
+struct Native {
+    addr: *mut c_void,
+    boxed: bool,
+}
+
+// SAFETY: code addresses are immutable and valid in every thread.
+unsafe impl Send for Native {}
+unsafe impl Sync for Native {}
+
+/// Native symbol lookups, successes and failures (`g_native_symbol_cache`); native code is never
+/// unloaded once the interpreter runs.
+fn native_cache() -> &'static RwLock<HashMap<FnId, Option<Native>>> {
+    static C: OnceLock<RwLock<HashMap<FnId, Option<Native>>>> = OnceLock::new();
+    C.get_or_init(Default::default)
+}
+
+/// Values of `[init]` declarations without native code, set by [`run_init`] (`g_init_globals`).
+fn init_globals() -> &'static RwLock<HashMap<FnId, usize>> {
+    static C: OnceLock<RwLock<HashMap<FnId, usize>>> = OnceLock::new();
+    C.get_or_init(Default::default)
+}
+
+const MANUAL_ROOT: &str = "https://lean-lang.org/doc/reference/4.36.0/";
+
+struct Slot {
+    code: Arc<Code>,
+    native: Option<Native>,
+    /// The value of a nullary function, once computed (`m_constant_cache`).
+    constant: Option<u64>,
+}
+
+struct State {
+    stack: Vec<u64>,
+    /// The functions of the active calls, for error stack traces.
+    frames: Vec<FnId>,
+    slots: Vec<Option<Box<Slot>>>,
+}
+
+pub struct Interp {
+    env: Arc<dyn Env>,
+    prefer_native: bool,
+    st: UnsafeCell<State>,
+}
+
+thread_local! {
+    static CURRENT: Cell<*const Interp> = const { Cell::new(std::ptr::null()) };
+    static STACK_THRESHOLD: Cell<usize> = const { Cell::new(0) };
+}
+
+struct Restore(*const Interp);
+
+impl Drop for Restore {
+    fn drop(&mut self) {
+        CURRENT.with(|c| c.set(self.0));
+    }
+}
+
+/// Runs `f` with this thread's interpreter for `env`, creating one if the active interpreter (if
+/// any) belongs to another environment (`interpreter::with_interpreter`).
+pub fn with_interpreter<R>(env: Arc<dyn Env>, f: impl FnOnce(&Interp) -> R) -> R {
+    let cur = CURRENT.with(|c| c.get());
+    // SAFETY: CURRENT points to an interpreter alive further up this thread's stack.
+    if !cur.is_null() && unsafe { (*cur).env.identity() } == env.identity() {
+        return f(unsafe { &*cur });
+    }
+    let interp = Interp::new(env);
+    let _restore = Restore(CURRENT.with(|c| c.replace(&interp)));
+    f(&interp)
+}
+
+fn approx_sp() -> usize {
+    let x = 0u8;
+    std::hint::black_box(&x) as *const u8 as usize
+}
+
+#[repr(C)]
+struct PthreadAttr([u64; 8]);
+
+unsafe extern "C" {
+    fn pthread_self() -> usize;
+    fn pthread_getattr_np(thread: usize, attr: *mut PthreadAttr) -> i32;
+    fn pthread_attr_getstack(
+        attr: *const PthreadAttr,
+        addr: *mut *mut c_void,
+        size: *mut usize,
+    ) -> i32;
+    fn pthread_attr_destroy(attr: *mut PthreadAttr) -> i32;
+}
+
+/// The lowest stack address this thread may reach before reporting deep recursion: the stack's
+/// low end plus Lean's `LEAN_STACK_BUFFER_SPACE` (128 KiB).
+fn stack_threshold() -> usize {
+    STACK_THRESHOLD.with(|t| {
+        if t.get() == 0 {
+            let mut attr = PthreadAttr([0; 8]);
+            let mut addr: *mut c_void = std::ptr::null_mut();
+            let mut size = 0usize;
+            // SAFETY: standard pthread calls on the current thread.
+            let lo = unsafe {
+                if pthread_getattr_np(pthread_self(), &mut attr) == 0 {
+                    pthread_attr_getstack(&attr, &mut addr, &mut size);
+                    pthread_attr_destroy(&mut attr);
+                    addr as usize
+                } else {
+                    approx_sp() - (8 << 20)
+                }
+            };
+            t.set(lo + 128 * 1024);
+        }
+        t.get()
+    })
+}
+
+/// `box_t`: boxes a slot value of type `t`.
+unsafe fn box_t(v: u64, t: Ty) -> Obj {
+    unsafe {
+        match t {
+            Ty::Float => abi::lean_box_float(f64::from_bits(v)),
+            Ty::Float32 => abi::lean_box_float32(f32::from_bits(v as u32)),
+            Ty::U8 | Ty::U16 => abi::lean_box(v as usize),
+            Ty::U32 => abi::lean_box_uint32(v as u32),
+            Ty::U64 => abi::lean_box_uint64(v),
+            Ty::USize => abi::lean_box_usize(v as usize),
+            Ty::Obj => v as Obj,
+        }
+    }
+}
+
+/// `unbox_t`: the slot value of a boxed value of type `t`.
+unsafe fn unbox_t(o: Obj, t: Ty) -> u64 {
+    unsafe {
+        match t {
+            Ty::Float => abi::lean_unbox_float(o).to_bits(),
+            Ty::Float32 => abi::lean_unbox_float32(o).to_bits() as u64,
+            Ty::U8 | Ty::U16 => abi::lean_unbox(o) as u64,
+            Ty::U32 => abi::lean_unbox_uint32(o) as u64,
+            Ty::U64 => abi::lean_unbox_uint64(o),
+            Ty::USize => abi::lean_unbox_usize(o) as u64,
+            Ty::Obj => o as u64,
+        }
+    }
+}
+
+/// Calls a native function of the boxed ABI with `args` (`curry` in `src/runtime/apply.cpp`):
+/// up to 16 separate arguments, else one array.
+unsafe fn curry(f: *mut c_void, args: &mut [Obj]) -> Obj {
+    type O = Obj;
+    macro_rules! call {
+        ($($i:literal)*) => {{
+            let fp = unsafe { std::mem::transmute::<*mut c_void, unsafe extern "C-unwind" fn($(call!(@t $i)),*) -> O>(f) };
+            unsafe { fp($(args[$i]),*) }
+        }};
+        (@t $i:literal) => { O };
+    }
+    match args.len() {
+        1 => call!(0),
+        2 => call!(0 1),
+        3 => call!(0 1 2),
+        4 => call!(0 1 2 3),
+        5 => call!(0 1 2 3 4),
+        6 => call!(0 1 2 3 4 5),
+        7 => call!(0 1 2 3 4 5 6),
+        8 => call!(0 1 2 3 4 5 6 7),
+        9 => call!(0 1 2 3 4 5 6 7 8),
+        10 => call!(0 1 2 3 4 5 6 7 8 9),
+        11 => call!(0 1 2 3 4 5 6 7 8 9 10),
+        12 => call!(0 1 2 3 4 5 6 7 8 9 10 11),
+        13 => call!(0 1 2 3 4 5 6 7 8 9 10 11 12),
+        14 => call!(0 1 2 3 4 5 6 7 8 9 10 11 12 13),
+        15 => call!(0 1 2 3 4 5 6 7 8 9 10 11 12 13 14),
+        16 => call!(0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15),
+        _ => {
+            let fp = unsafe {
+                std::mem::transmute::<*mut c_void, unsafe extern "C-unwind" fn(*mut O) -> O>(f)
+            };
+            unsafe { fp(args.as_mut_ptr()) }
+        }
+    }
+}
+
+impl Interp {
+    pub fn new(env: Arc<dyn Env>) -> Interp {
+        let prefer_native = env.prefer_native();
+        Interp {
+            env,
+            prefer_native,
+            st: UnsafeCell::new(State {
+                stack: Vec::with_capacity(1024),
+                frames: Vec::new(),
+                slots: Vec::new(),
+            }),
+        }
+    }
+
+    pub fn env(&self) -> &Arc<dyn Env> {
+        &self.env
+    }
+
+    /// The interpreter state. Callers must not hold the reference across anything that can
+    /// re-enter the interpreter (native calls, `lean_apply_*`, interpreted calls).
+    #[allow(clippy::mut_from_ref)]
+    #[inline]
+    fn st(&self) -> &mut State {
+        // SAFETY: single-threaded (one interpreter per thread at a time) and never held across
+        // re-entrant calls, see above.
+        unsafe { &mut *self.st.get() }
+    }
+
+    #[inline]
+    fn get(&self, bp: usize, s: u32) -> u64 {
+        // SAFETY: slots are within the frame by construction of the code.
+        unsafe { *self.st().stack.get_unchecked(bp + s as usize) }
+    }
+
+    #[inline]
+    fn set(&self, bp: usize, s: u32, v: u64) {
+        // SAFETY: see `get`.
+        unsafe { *self.st().stack.get_unchecked_mut(bp + s as usize) = v }
+    }
+
+    #[inline]
+    fn obj(&self, bp: usize, s: u32) -> Obj {
+        self.get(bp, s) as Obj
+    }
+
+    #[inline]
+    fn arg(&self, bp: usize, a: A) -> u64 {
+        match a {
+            A::Slot(s) => self.get(bp, s),
+            // An erased argument can be anything.
+            A::Erased => abi::lean_box(0) as u64,
+        }
+    }
+
+    /// Stack overflow protection (`check_system("interpreter")`).
+    fn check_system(&self) {
+        if approx_sp() < stack_threshold() {
+            let mut msg = format!(
+                "deep recursion was detected at 'interpreter' (potential solution: increase elaboration stack size using the `lean --tstack` flag). This flag can be set in the `weakLeanArgs` field of the Lake configuration. Further details are available in the Lean reference manual at {MANUAL_ROOT}find/?domain=Verso.Genre.Manual.section&name=lake-config-toml\n"
+            );
+            msg.push_str("interpreter stacktrace:\n");
+            let frames = &self.st().frames;
+            for (i, f) in frames.iter().rev().enumerate() {
+                msg.push_str(&format!("#{} {}\n", i + 1, name_of(*f)));
+            }
+            throw(msg);
+        }
+    }
+
+    /// The slot of `f`, resolving its code and native symbol on first use (`lookup_symbol`).
+    fn slot(&self, f: FnId) -> (Arc<Code>, Option<Native>) {
+        if let Some(Some(s)) = self.st().slots.get(f as usize) {
+            return (s.code.clone(), s.native);
+        }
+        let Some(code) = self.env.code(f) else {
+            throw(format!(
+                "(interpreter) unknown declaration '{}'",
+                name_of(f)
+            ));
+        };
+        let native = self.resolve_native(&code);
+        let st = self.st();
+        if st.slots.len() <= f as usize {
+            st.slots.resize_with(f as usize + 1, || None);
+        }
+        st.slots[f as usize] = Some(Box::new(Slot {
+            code: code.clone(),
+            native,
+            constant: None,
+        }));
+        (code, native)
+    }
+
+    fn resolve_native(&self, code: &Code) -> Option<Native> {
+        if let Some(&n) = native_cache().read().unwrap().get(&code.id) {
+            return n;
+        }
+        let mut cache = native_cache().write().unwrap();
+        if let Some(&n) = cache.get(&code.id) {
+            return n;
+        }
+        let mut r = None;
+        if self.prefer_native || code.body.is_none() || self.env.has_init_attr(&code.name) {
+            let mut mangled = self.env.symbol_stem(&code.name);
+            let p = abi::lookup_symbol(&mangled_boxed_name(&mangled));
+            if !p.is_null() {
+                r = Some(Native {
+                    addr: p,
+                    boxed: true,
+                });
+            } else {
+                // `@[export]` affects only the unboxed symbol name.
+                if let Some(e) = self.env.export_name(&code.name) {
+                    mangled = e;
+                }
+                let p = abi::lookup_symbol(&mangled);
+                if !p.is_null() {
+                    r = Some(Native {
+                        addr: p,
+                        boxed: false,
+                    });
+                }
+            }
+        }
+        cache.insert(code.id, r);
+        r
+    }
+
+    /// Runs the body of `code` in the frame at `bp`, whose parameters are already set.
+    fn run(&self, code: &Code, bp: usize) -> u64 {
+        let Some(body) = &code.body else {
+            throw(format!(
+                "(interpreter) IR of declaration '{}' not available; this may point to a missing `meta` check in a metaprogram",
+                code.name
+            ));
+        };
+        self.check_system();
+        let mut b: &Block = &body.entry;
+        loop {
+            for op in b.ops.iter() {
+                self.exec(op, bp);
+            }
+            match &b.term {
+                Term::Ret(a) => return self.arg(bp, *a),
+                Term::Jmp(j, ys) => {
+                    let jp = &body.jps[*j as usize];
+                    for (p, a) in jp.params.iter().zip(ys.iter()) {
+                        let v = self.arg(bp, *a);
+                        self.set(bp, *p, v);
+                    }
+                    b = &jp.body;
+                }
+                Term::Case(x, scalar, alts) => {
+                    let v = self.get(bp, *x);
+                    let tag = if *scalar {
+                        v as u32
+                    } else {
+                        // SAFETY: an object or tagged scalar.
+                        unsafe { abi::lean_obj_tag(v as Obj) as u32 }
+                    };
+                    let Some((_, next)) = alts.iter().find(|(t, _)| t.is_none_or(|t| t == tag))
+                    else {
+                        throw("incomplete case");
+                    };
+                    b = next;
+                }
+                Term::TailSelf(ys) => {
+                    // Argument and parameter slots may overlap: evaluate all arguments first.
+                    let vals: Vec<u64> = ys.iter().map(|a| self.arg(bp, *a)).collect();
+                    for (i, v) in vals.into_iter().enumerate() {
+                        self.set(bp, i as u32, v);
+                    }
+                    b = &body.entry;
+                    self.check_system();
+                }
+                Term::Unreachable => throw("unreachable code"),
+            }
+        }
+    }
+
+    fn exec(&self, op: &Op, bp: usize) {
+        // SAFETY: the IR guarantees the shapes and uniqueness the operations assume.
+        unsafe {
+            match op {
+                Op::Let(x, t, e) => {
+                    let v = self.eval(e, *t, bp);
+                    self.set(bp, *x, v);
+                }
+                Op::Set(x, i, y) => {
+                    abi::lean_ctor_set(self.obj(bp, *x), *i as usize, self.arg(bp, *y) as Obj)
+                }
+                Op::SetTag(x, c) => abi::lean_ctor_set_tag(self.obj(bp, *x), *c as u8),
+                Op::USet(x, i, y) => abi::lean_ctor_set_usize(
+                    self.obj(bp, *x),
+                    *i as usize,
+                    self.get(bp, *y) as usize,
+                ),
+                Op::SSet(x, off, y, t) => {
+                    let o = self.obj(bp, *x);
+                    let v = self.get(bp, *y);
+                    let off = *off as usize;
+                    match t {
+                        Ty::Float => abi::lean_ctor_set_float(o, off, f64::from_bits(v)),
+                        Ty::Float32 => abi::lean_ctor_set_float32(o, off, f32::from_bits(v as u32)),
+                        Ty::U8 => abi::lean_ctor_set_uint8(o, off, v as u8),
+                        Ty::U16 => abi::lean_ctor_set_uint16(o, off, v as u16),
+                        Ty::U32 => abi::lean_ctor_set_uint32(o, off, v as u32),
+                        Ty::U64 => abi::lean_ctor_set_uint64(o, off, v),
+                        Ty::USize | Ty::Obj => throw("invalid instruction"),
+                    }
+                }
+                Op::Inc(x, n) => abi::lean_inc_n(self.obj(bp, *x), *n as usize),
+                Op::Dec(x, n) => {
+                    for _ in 0..*n {
+                        abi::lean_dec(self.obj(bp, *x));
+                    }
+                }
+                Op::Del(x) => abi::lean_del_object(self.obj(bp, *x)),
+            }
+        }
+    }
+
+    unsafe fn alloc_ctor(&self, tag: u32, objs: u32, scalar_sz: u32, args: &[A], bp: usize) -> Obj {
+        unsafe {
+            let o = abi::lean_alloc_ctor(tag, objs, scalar_sz);
+            for (i, a) in args.iter().enumerate() {
+                abi::lean_ctor_set(o, i, self.arg(bp, *a) as Obj);
+            }
+            o
+        }
+    }
+
+    fn eval(&self, e: &Ex, t: Ty, bp: usize) -> u64 {
+        // SAFETY: the IR guarantees the shapes and ownership the operations assume.
+        unsafe {
+            match e {
+                Ex::Tag(tag) => abi::lean_box(*tag as usize) as u64,
+                Ex::Ctor {
+                    tag,
+                    objs,
+                    scalar_sz,
+                    args,
+                } => self.alloc_ctor(*tag, *objs, *scalar_sz, args, bp) as u64,
+                Ex::Reset(n, x) => {
+                    // Release the fields of a unique reference in preparation for `reuse`.
+                    let o = self.obj(bp, *x);
+                    if abi::lean_is_exclusive(o) {
+                        for i in 0..*n {
+                            abi::lean_ctor_release(o, i as usize);
+                        }
+                        o as u64
+                    } else {
+                        abi::lean_dec_ref(o);
+                        abi::lean_box(0) as u64
+                    }
+                }
+                Ex::Reuse {
+                    x,
+                    ctor_tag,
+                    ctor_is_ref,
+                    objs,
+                    scalar_sz,
+                    update_header,
+                    args,
+                } => {
+                    let o = self.obj(bp, *x);
+                    if abi::lean_is_scalar(o) {
+                        // `reset` found a shared object: allocate.
+                        if *ctor_is_ref {
+                            self.alloc_ctor(*ctor_tag, *objs, *scalar_sz, args, bp) as u64
+                        } else {
+                            abi::lean_box(*ctor_tag as usize) as u64
+                        }
+                    } else {
+                        if *update_header {
+                            abi::lean_ctor_set_tag(o, *ctor_tag as u8);
+                        }
+                        for (i, a) in args.iter().enumerate() {
+                            abi::lean_ctor_set(o, i, self.arg(bp, *a) as Obj);
+                        }
+                        o as u64
+                    }
+                }
+                Ex::Proj(i, x) => abi::lean_ctor_get(self.obj(bp, *x), *i as usize) as u64,
+                Ex::UProj(i, x) => abi::lean_ctor_get_usize(self.obj(bp, *x), *i as usize) as u64,
+                Ex::SProj(off, x) => {
+                    let o = self.obj(bp, *x);
+                    let off = *off as usize;
+                    match t {
+                        Ty::Float => abi::lean_ctor_get_float(o, off).to_bits(),
+                        Ty::Float32 => abi::lean_ctor_get_float32(o, off).to_bits() as u64,
+                        Ty::U8 => abi::lean_ctor_get_uint8(o, off) as u64,
+                        Ty::U16 => abi::lean_ctor_get_uint16(o, off) as u64,
+                        Ty::U32 => abi::lean_ctor_get_uint32(o, off) as u64,
+                        Ty::U64 => abi::lean_ctor_get_uint64(o, off),
+                        Ty::USize | Ty::Obj => throw("invalid instruction"),
+                    }
+                }
+                Ex::Fap(f, ys) => self.call(*f, ys, bp),
+                Ex::Const(f) => self.load(*f, t),
+                Ex::Pap(f, ys) => {
+                    let (code, native) = self.slot(*f);
+                    let mut args: Vec<Obj> = ys.iter().map(|a| self.arg(bp, *a) as Obj).collect();
+                    match native {
+                        Some(n) => {
+                            // Point the closure directly at the native symbol.
+                            let cls = abi::lean_alloc_closure(
+                                n.addr,
+                                code.params.len() as u32,
+                                args.len() as u32,
+                            );
+                            for (i, a) in args.iter().enumerate() {
+                                abi::lean_closure_set(cls, i, *a);
+                            }
+                            cls as u64
+                        }
+                        None => self.stub_closure(&code, &mut args) as u64,
+                    }
+                }
+                Ex::Ap(x, ys) => {
+                    let mut args: Vec<Obj> = ys.iter().map(|a| self.arg(bp, *a) as Obj).collect();
+                    let f = self.obj(bp, *x);
+                    abi::lean_apply_n(f, args.len() as u32, args.as_mut_ptr()) as u64
+                }
+                Ex::Box(bt, x) => box_t(self.get(bp, *x), *bt) as u64,
+                Ex::Unbox(x) => unbox_t(self.obj(bp, *x), t),
+                Ex::Lit(v) => *v,
+                Ex::IsShared(x) => !abi::lean_is_exclusive(self.obj(bp, *x)) as u64,
+            }
+        }
+    }
+
+    /// A closure over the interpreter stub for `code` with the given (owned) fixed arguments
+    /// (`mk_stub_closure`). The first three fixed arguments are the environment's closure context
+    /// ([`Env::closure_ctx`]) and the boxed function id.
+    unsafe fn stub_closure(&self, code: &Code, args: &mut [Obj]) -> Obj {
+        unsafe {
+            let size = 3 + code.params.len();
+            let cls = abi::lean_alloc_closure(
+                stub_closure_fn(size),
+                size as u32,
+                (3 + args.len()) as u32,
+            );
+            let (a, b) = self.env.closure_ctx();
+            abi::lean_closure_set(cls, 0, a);
+            abi::lean_closure_set(cls, 1, b);
+            abi::lean_closure_set(cls, 2, abi::lean_box(code.id as usize));
+            for (i, x) in args.iter().enumerate() {
+                abi::lean_closure_set(cls, 3 + i, *x);
+            }
+            cls
+        }
+    }
+
+    fn push_frame(&self, f: FnId) {
+        self.st().frames.push(f);
+    }
+
+    fn pop_frame(&self) {
+        self.st().frames.pop();
+    }
+
+    /// A saturated call of `f` with arguments from the frame at `bp` (`call`).
+    fn call(&self, f: FnId, ys: &[A], bp: usize) -> u64 {
+        let (code, native) = self.slot(f);
+        if let Some(n) = native {
+            // SAFETY: boxed-ABI call with arguments of the declared types.
+            unsafe {
+                let mut args: Vec<Obj> = Vec::with_capacity(ys.len());
+                for (a, p) in ys.iter().zip(code.params.iter()) {
+                    let o = box_t(self.arg(bp, *a), p.ty);
+                    if n.boxed && p.borrow {
+                        // The boxed wrapper owns all of its parameters and decrements originally
+                        // borrowed ones after the call.
+                        abi::lean_inc(o);
+                    }
+                    args.push(o);
+                }
+                self.push_frame(f);
+                let o = curry(n.addr, &mut args);
+                self.pop_frame();
+                if code.ret.is_scalar() {
+                    // This unboxing is not in the IR: consume the box.
+                    let r = unbox_t(o, code.ret);
+                    abi::lean_dec(o);
+                    r
+                } else {
+                    o as u64
+                }
+            }
+        } else {
+            if code.body.is_none() {
+                let mangled = self.env.symbol_stem(&code.name);
+                throw(format!(
+                    "Could not find native implementation of external declaration '{}' (symbols '{}' or '{}').\nFor declarations from `Init`, `Std`, or `Lean`, you need to set `supportInterpreter := true` in the relevant `lean_exe` statement in your `lakefile.lean`.",
+                    code.name,
+                    mangled_boxed_name(&mangled),
+                    mangled
+                ));
+            }
+            // Evaluate the arguments in the caller's frame, then run in a new one.
+            let new_bp = self.st().stack.len();
+            for a in ys {
+                let v = self.arg(bp, *a);
+                self.st().stack.push(v);
+            }
+            self.invoke(&code, new_bp)
+        }
+    }
+
+    /// Runs `code` in a new frame at `new_bp` whose parameters were pushed.
+    fn invoke(&self, code: &Code, new_bp: usize) -> u64 {
+        let frame = code.body.as_ref().map_or(0, |b| b.frame as usize);
+        self.st()
+            .stack
+            .resize(new_bp + frame.max(code.params.len()), 0);
+        self.push_frame(code.id);
+        let r = self.run(code, new_bp);
+        self.pop_frame();
+        self.st().stack.truncate(new_bp);
+        r
+    }
+
+    /// The value of the nullary function `f` (`load`). Cached values are borrowed.
+    fn load(&self, f: FnId, t: Ty) -> u64 {
+        if let Some(Some(s)) = self.st().slots.get(f as usize)
+            && let Some(v) = s.constant
+        {
+            return v;
+        }
+        if let Some(&o) = init_globals().read().unwrap().get(&f) {
+            // Persistent, so no `inc` needed.
+            // SAFETY: a value stored by `run_init`.
+            return if t.is_scalar() {
+                unsafe { unbox_t(o as Obj, t) }
+            } else {
+                o as u64
+            };
+        }
+        let (code, native) = self.slot(f);
+        if let Some(n) = native {
+            // All native code has been initialized (see `evalConst`). Constants have no boxed
+            // wrappers: read the global variable.
+            // SAFETY: the symbol is the variable holding the constant, of type `t`.
+            unsafe {
+                return match t {
+                    Ty::Float => (*(n.addr as *const f64)).to_bits(),
+                    Ty::Float32 => (*(n.addr as *const f32)).to_bits() as u64,
+                    Ty::U8 => *(n.addr as *const u8) as u64,
+                    Ty::U16 => *(n.addr as *const u16) as u64,
+                    Ty::U32 => *(n.addr as *const u32) as u64,
+                    Ty::U64 => *(n.addr as *const u64),
+                    Ty::USize => *(n.addr as *const usize) as u64,
+                    Ty::Obj => *(n.addr as *const Obj) as u64,
+                };
+            }
+        }
+        // No native code, so it might be part of the current module.
+        if self.env.regular_init_fn_name(&code.name).is_some() {
+            // We don't know whether `[init]` decls can be re-executed, so let's not.
+            throw(format!(
+                "cannot evaluate `[init]` declaration '{}' in the same module",
+                code.name
+            ));
+        }
+        if code.body.is_none() {
+            throw(format!(
+                "(interpreter) IR of declaration '{}' not available; this may point to a missing `meta` check in a metaprogram",
+                code.name
+            ));
+        }
+        if code.body_is_unreachable() {
+            throw(format!(
+                "interpreter: cannot evaluate '{}', its IR body is unreachable (likely a dummy extern from incorrect `meta` phase setup)",
+                code.name
+            ));
+        }
+        let bp = self.st().stack.len();
+        let r = self.invoke(&code, bp);
+        if let Some(Some(s)) = self.st().slots.get_mut(f as usize) {
+            s.constant = Some(r);
+        }
+        r
+    }
+
+    /// Calls `f` with owned boxed arguments, supporting under- and over-application and nullary
+    /// constants (`call_boxed`).
+    pub fn call_boxed(&self, f: FnId, args: &mut [Obj]) -> Obj {
+        let (code, native) = self.slot(f);
+        // SAFETY: boxed-ABI closures and application.
+        unsafe {
+            let mut r = if code.params.is_empty() {
+                let t = code.ret;
+                let r = box_t(self.load(f, t), t);
+                if !t.is_scalar() {
+                    abi::lean_inc(r);
+                }
+                r
+            } else if let Some(n) = native {
+                // `lookup_symbol` always prefers the boxed version for compiled functions.
+                abi::lean_alloc_closure(n.addr, code.params.len() as u32, 0)
+            } else {
+                // Interpreted functions: use the boxed version if there is one.
+                let boxed = self.env.code(intern(&code.name.str("_boxed")));
+                let c = boxed.as_deref().unwrap_or(&code);
+                self.stub_closure(c, &mut [])
+            };
+            if !args.is_empty() {
+                r = abi::lean_apply_n(r, args.len() as u32, args.as_mut_ptr());
+            }
+            r
+        }
+    }
+
+    /// Runs the code `f` of a stub closure with its owned boxed arguments (`stub_m`).
+    fn run_stub(&self, f: FnId, args: &[Obj]) -> Obj {
+        let (code, _) = self.slot(f);
+        let bp = self.st().stack.len();
+        for a in args {
+            self.st().stack.push(*a as u64);
+        }
+        self.invoke(&code, bp) as Obj
+    }
+
+    /// Runs `main` with the command-line arguments (`run_main`).
+    pub fn run_main(&self, args: &[String]) -> u32 {
+        let f = intern(&Name::from_dotted("main"));
+        let (code, _) = self.slot(f);
+        // SAFETY: building Lean values and calling `main` through the boxed ABI.
+        unsafe {
+            let mut call_args = Vec::new();
+            if code.params.len() == 2 {
+                // `List String → IO _`
+                let mut l = abi::lean_box(0);
+                for a in args.iter().rev() {
+                    let c = abi::lean_alloc_ctor(1, 2, 0);
+                    abi::lean_ctor_set(c, 0, abi::mk_string(a));
+                    abi::lean_ctor_set(c, 1, l);
+                    l = c;
+                }
+                call_args.push(l);
+            }
+            call_args.push(abi::lean_io_mk_world());
+            let w = self.call_boxed(f, &mut call_args);
+            if abi::lean_io_result_is_ok(w) {
+                let ret = if self.env.main_returns_uint32() {
+                    abi::lean_unbox_uint32(abi::lean_io_result_get_value(w))
+                } else {
+                    0
+                };
+                abi::lean_dec_ref(w);
+                ret
+            } else {
+                abi::lean_io_result_show_error(w);
+                abi::lean_dec_ref(w);
+                1
+            }
+        }
+    }
+}
+
+impl Drop for Interp {
+    fn drop(&mut self) {
+        for s in self.st.get_mut().slots.iter().flatten() {
+            if let Some(v) = s.constant
+                && !s.code.ret.is_scalar()
+            {
+                // SAFETY: the cache owned one reference.
+                unsafe { abi::lean_dec(v as Obj) };
+            }
+        }
+    }
+}
+
+/// Runs the initializer `init_decl` of `decl` and stores its value for global access
+/// (`run_init`). Returns an `IO Unit` result.
+pub fn run_init(interp: &Interp, decl: FnId, init_decl: FnId) -> Obj {
+    let r = catch(|| {
+        // SAFETY: boxed-ABI call and IO results.
+        unsafe {
+            let mut args = [abi::lean_io_mk_world()];
+            let r = interp.call_boxed(init_decl, &mut args);
+            if abi::lean_io_result_is_ok(r) {
+                let o = abi::lean_io_result_get_value(r);
+                abi::lean_mark_persistent(o);
+                abi::lean_dec_ref(r);
+                let (_, native) = interp.slot(decl);
+                match native {
+                    Some(n) => *(n.addr as *mut Obj) = o,
+                    None => {
+                        init_globals().write().unwrap().insert(decl, o as usize);
+                    }
+                }
+                abi::lean_io_result_mk_ok(abi::lean_box(0))
+            } else {
+                r
+            }
+        }
+    });
+    match r {
+        Ok(r) => r,
+        // SAFETY: building an IO error.
+        Err(msg) => unsafe {
+            abi::lean_io_result_mk_error(abi::lean_mk_io_user_error(abi::mk_string(&msg)))
+        },
+    }
+}
+
+/// `run_boxed`: `call_boxed` after the `sorry` check.
+pub fn run_boxed(interp: &Interp, f: FnId, args: &mut [Obj]) -> Obj {
+    let name = name_of(f);
+    if let Some(d) = interp.env.sorry_dep(&name) {
+        throw(format!(
+            "cannot evaluate code because '{d}' uses 'sorry' and/or contains errors"
+        ));
+    }
+    interp.call_boxed(f, args)
+}
+
+// --- Finding the environment of a stub closure ---
+
+/// Environments whose stub closures refer to them by index (environments loaded from files).
+fn env_registry() -> &'static RwLock<Vec<Arc<dyn Env>>> {
+    static R: OnceLock<RwLock<Vec<Arc<dyn Env>>>> = OnceLock::new();
+    R.get_or_init(Default::default)
+}
+
+/// Registers an environment for the rest of the process; its closure context is
+/// `(box(i), box(0))` with the returned `i`.
+pub fn register_env(env: Arc<dyn Env>) -> usize {
+    let mut r = env_registry().write().unwrap();
+    r.push(env);
+    r.len() - 1
+}
+
+type LeanEnvFactory = fn(Obj, Obj) -> Arc<dyn Env>;
+
+static LEAN_ENV_FACTORY: OnceLock<LeanEnvFactory> = OnceLock::new();
+
+/// Sets how to make an environment from the (borrowed) environment and options objects stored in
+/// stub closures, for interpreters running on Lean's own environments (the C entry points).
+pub fn set_lean_env_factory(f: LeanEnvFactory) {
+    let _ = LEAN_ENV_FACTORY.set(f);
+}
+
+fn env_from_closure(a: Obj, b: Obj) -> Arc<dyn Env> {
+    if abi::lean_is_scalar(a) {
+        env_registry().read().unwrap()[abi::lean_unbox(a)].clone()
+    } else {
+        let f = LEAN_ENV_FACTORY
+            .get()
+            .expect("stub closure over a Lean environment, but no environment factory is set");
+        f(a, b)
+    }
+}
+
+/// The entry of every stub closure: `args` holds the closure context, the boxed function id,
+/// then the function's arguments; `n` is their total number when the stub knows it statically
+/// (`stub_m_aux`).
+unsafe fn stub_entry(args: *const Obj, n: Option<usize>) -> Obj {
+    // SAFETY: a stub closure's arguments.
+    unsafe {
+        let (a, b) = (*args, *args.add(1));
+        let f = abi::lean_unbox(*args.add(2)) as FnId;
+        let run = |interp: &Interp| {
+            let n = n.unwrap_or_else(|| 3 + interp.slot(f).0.params.len());
+            let all = std::slice::from_raw_parts(args, n);
+            interp.run_stub(f, &all[3..])
+        };
+        let cur = CURRENT.with(|c| c.get());
+        if !cur.is_null() && (*cur).env.identity() == (a as usize, b as usize) {
+            return run(&*cur);
+        }
+        with_interpreter(env_from_closure(a, b), run)
+    }
+}
+
+unsafe extern "C-unwind" fn stub_n(args: *mut Obj) -> Obj {
+    unsafe { stub_entry(args, None) }
+}
+
+macro_rules! stubs {
+    ($($name:ident: $($a:ident)*;)*) => {
+        $(
+            unsafe extern "C-unwind" fn $name($($a: Obj),*) -> Obj {
+                let args = [$($a),*];
+                unsafe { stub_entry(args.as_ptr(), Some(args.len())) }
+            }
+        )*
+    };
+}
+
+stubs! {
+    stub_4: a1 a2 a3 a4;
+    stub_5: a1 a2 a3 a4 a5;
+    stub_6: a1 a2 a3 a4 a5 a6;
+    stub_7: a1 a2 a3 a4 a5 a6 a7;
+    stub_8: a1 a2 a3 a4 a5 a6 a7 a8;
+    stub_9: a1 a2 a3 a4 a5 a6 a7 a8 a9;
+    stub_10: a1 a2 a3 a4 a5 a6 a7 a8 a9 a10;
+    stub_11: a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11;
+    stub_12: a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12;
+    stub_13: a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13;
+    stub_14: a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14;
+    stub_15: a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15;
+    stub_16: a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16;
+}
+
+/// The stub function for a closure of arity `n` (3 extra arguments + the function's), `get_stub`.
+fn stub_closure_fn(n: usize) -> *mut c_void {
+    let f: *mut c_void = match n {
+        4 => stub_4 as *mut c_void,
+        5 => stub_5 as *mut c_void,
+        6 => stub_6 as *mut c_void,
+        7 => stub_7 as *mut c_void,
+        8 => stub_8 as *mut c_void,
+        9 => stub_9 as *mut c_void,
+        10 => stub_10 as *mut c_void,
+        11 => stub_11 as *mut c_void,
+        12 => stub_12 as *mut c_void,
+        13 => stub_13 as *mut c_void,
+        14 => stub_14 as *mut c_void,
+        15 => stub_15 as *mut c_void,
+        16 => stub_16 as *mut c_void,
+        n if n > 16 => stub_n as *mut c_void,
+        _ => unreachable!("stub closures have at least one parameter"),
+    };
+    f
+}
