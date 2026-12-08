@@ -3,8 +3,11 @@
 //! owner: tactics).
 //! One Rust file per Lean file, one function per definition, same names and order.
 
+pub mod calls;
+pub mod expr_util;
 pub mod generic;
 pub mod meta;
+pub mod names;
 pub mod runtime;
 pub mod selftest;
 
@@ -13,5 +16,23 @@ pub fn entry_points() -> Vec<*const ()> {
     let mut v = meta::tactic::repeat::glue::entry_points();
     v.extend(selftest::entry_points());
     v.extend(selftest::tactic_probes());
+    v.extend(selftest::lets_probes());
     v
+}
+
+/// Builds every port's closed terms once (each module's `init`; a `ports.txt` `init` line runs it
+/// at module initialization once `export!` lands). The differential probes call it first.
+pub fn init_ports() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        meta::tactic::util::init();
+        meta::tactic::clear::init();
+        meta::tactic::rename::init();
+        meta::tactic::assumption::init();
+        meta::tactic::intro::init();
+        meta::tactic::revert::init();
+        meta::tactic::assert::init();
+        meta::tactic::replace::init();
+        meta::tactic::lets::init();
+    });
 }

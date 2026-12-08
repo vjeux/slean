@@ -2,13 +2,17 @@
 pub mod abstract_m_vars;
 pub mod app_builder;
 pub mod basic;
+pub mod check;
 pub mod discr_tree;
 pub mod expr_def_eq;
 pub mod infer_type;
 pub mod instances;
 pub mod int_inst_testers;
+pub mod let_to_have;
 pub mod lit_values;
+pub mod match_util;
 pub mod nat_inst_testers;
+pub mod sorry;
 pub mod sym;
 pub mod synth_instance;
 pub mod tactic;
