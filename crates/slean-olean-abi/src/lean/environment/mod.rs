@@ -3,6 +3,7 @@
 use slean_rt::lean::*;
 
 mod basic;
+mod consts;
 mod elim;
 mod ext;
 mod getstate;
@@ -76,7 +77,6 @@ slean_leanobj::forward! {
     fn l_Lean_Environment_realizeValue(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object, a4: *mut lean_object, a5: *mut lean_object, a6: *mut lean_object, a7: *mut lean_object) -> *mut lean_object;
     fn l_Lean_Environment_realizeValue___boxed(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object, a4: *mut lean_object, a5: *mut lean_object, a6: *mut lean_object, a7: *mut lean_object, a8: *mut lean_object) -> *mut lean_object;
     fn l_Lean_Environment_realizeValue___redArg(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object, a4: *mut lean_object, a5: *mut lean_object, a6: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_Environment_registerConstAdded(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
     fn l_Lean_Environment_replayConsts(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: u8) -> *mut lean_object;
     fn l_Lean_Environment_replayConsts___boxed(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object, a4: *mut lean_object) -> *mut lean_object;
     fn l_Lean_Environment_setMainModule(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
@@ -422,6 +422,7 @@ pub fn status() -> (&'static str, usize, usize) {
 pub fn entry_points() -> Vec<*const ()> {
     let mut v = forwarders();
     v.extend(basic::entry_points());
+    v.extend(consts::entry_points());
     v.extend(elim::entry_points());
     v.extend(ext::entry_points());
     v.extend(getstate::entry_points());

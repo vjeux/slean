@@ -30,10 +30,17 @@ macro_rules! entry {
             if !slean_leanobj::port::enabled(MODULE) || crate::lean::dbg_forward($decl) || !unsafe { $guard } {
                 return unsafe { slean_leanobj::original!(F, stringify!($name))($($a),*) };
             }
-            // Never cross-checked, like frontend's environment writes: diffing the written
-            // environment on every write made a check run of elab_bench/big_beq_rec take 77 s and 12 GB.
+            // Compared by what the write allocated (`write_delta`): a diff against `$base` made a
+            // check run of elab_bench/big_beq_rec take 77 s and 12 GB.
             let _ = $base;
-            unsafe { $body }
+            slean_leanobj::port::object(
+                MODULE,
+                $decl,
+                slean_leanobj::crosscheck::Shape::Custom(&crate::lean::write_delta),
+                &[$($o),*],
+                || unsafe { $body },
+                || unsafe { slean_leanobj::original!(F, stringify!($name))($($a),*) },
+            )
         }
     };
     // A result that mostly shares the owned argument `$base` (a structure update): compared by its
