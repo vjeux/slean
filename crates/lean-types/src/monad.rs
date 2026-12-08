@@ -6,9 +6,10 @@
 //! - `TermElabM := ReaderT Term.Context (StateRefT Term.State MetaM)`
 //! - `TacticM := ReaderT Tactic.Context (StateRefT Tactic.State TermElabM)`
 //! - `CommandElabM := ReaderT Command.Context (StateRefT Command.State (EIO Exception))`
+//! - grind's `SymM`, `GrindM` and `GoalM` (kernel track), with reader-only and state-only layers
 
 use crate::lean::{core_m, elab, meta};
-use lean_obj::monad::{Io, Layer};
+use lean_obj::monad::{Io, Layer, ReaderLayer, StateLayer};
 
 pub type CoreM<'a> = Layer<'a, core_m::Context, core_m::State, Io<'a>>;
 pub type MetaM<'a> = Layer<'a, meta::basic::Context, meta::basic::State, CoreM<'a>>;
@@ -39,4 +40,36 @@ impl lean_obj::closure::MonadFamily for TacticFamily {
 }
 impl lean_obj::closure::MonadFamily for CommandFamily {
     type Handle<'a> = CommandM<'a>;
+}
+
+/// `SymM := ReaderT Sym.Context (StateRefT Sym.State MetaM)` (`Lean/Meta/Sym/SymM.lean`).
+pub type SymM<'a> = Layer<'a, meta::sym::sym_m::Context, meta::sym::sym_m::SymState, MetaM<'a>>;
+/// `GrindM := ReaderT MethodsRef (ReaderT Grind.Context (StateRefT Grind.State SymM))`
+/// (`Lean/Meta/Tactic/Grind/Types.lean`). The `MethodsRef` is the `Methods` object itself
+/// (`getMethods` is an `unsafeCast`).
+pub type GrindM<'a> = ReaderLayer<
+    'a,
+    meta::tactic::grind::types::Methods,
+    Layer<
+        'a,
+        meta::tactic::grind::types::Context,
+        meta::tactic::grind::types::GrindState,
+        SymM<'a>,
+    >,
+>;
+/// `GoalM := StateRefT Goal GrindM`.
+pub type GoalM<'a> = StateLayer<'a, meta::tactic::grind::types::Goal, GrindM<'a>>;
+
+pub struct SymFamily;
+pub struct GrindFamily;
+pub struct GoalFamily;
+
+impl lean_obj::closure::MonadFamily for SymFamily {
+    type Handle<'a> = SymM<'a>;
+}
+impl lean_obj::closure::MonadFamily for GrindFamily {
+    type Handle<'a> = GrindM<'a>;
+}
+impl lean_obj::closure::MonadFamily for GoalFamily {
+    type Handle<'a> = GoalM<'a>;
 }

@@ -24,6 +24,7 @@
 - **FR6 — Interrupted runs are not compared.** A call whose Lean run ends with the interrupt exception (another thread set the cancel token, as `first_par` does to the jobs that lose) MUST NOT be compared, and every other call MUST be.
 - **FR7 — Positive controls.** *(review)* Before a port lands, a deliberate break of each ported module MUST make check mode report mismatches (or Lean's tests fail), and the landing commit MUST give the counts. An entry point no test reaches MUST be named as such.
 - **FR8 — Rust-native e-graph only with its elaborator.** grind's e-graph tables and queues MAY become Rust-native data only in the same change that moves `Lean.Elab.Tactic.Grind` to Rust, and only while `GoalState.inconsistent` stays readable by the compiled code that reads it (`Lean.Elab.Tactic.VCGen.Driver`, `Lean.Meta.Tactic.BVDecide.Normalize.CollectHyps`, per IR's layout scan).
+- **FR9 — Handles in compiled order.** grind's monad handles MUST be lean-obj layers that take a compiled function's trailing arguments in Lean's unfolding order: `SymM` (`Layer` of the sym context and state over `MetaM`, 6), `GrindM` (`ReaderLayer` of the methods over a `Layer` of the grind context and state over `SymM`, 9) and `GoalM` (`StateLayer` of the goal over `GrindM`, 10), passed as `&mut` (spec 021 FR1).
 
 ## Verification plan
 
@@ -37,6 +38,7 @@
 | FR6 | `interrupted_results_are_recognized`; `oracle lean-tests` | unit, integration |
 | FR7 | `review: each port batch's commit message gives its positive controls and their mismatch counts` | review |
 | FR8 | TODO: a layout check that fails when a module outside grind reads a `GoalState` field other than `inconsistent` | unit |
+| FR9 | `grind_monads_take_the_compiled_arguments` | unit |
 
 ## Decision log
 
