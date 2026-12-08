@@ -194,3 +194,106 @@ fn typed_round_trip_is_byte_identical() {
         }
     }
 }
+
+/// The kernel input of a closure refers only backwards: every constant a record mentions
+/// belongs to an earlier record (or to the record itself, or to its unsafe/partial block),
+/// inductive blocks carry their constructors and recursors, and `Quot` precedes `Quot.mk`.
+#[test]
+fn closure_decls_refer_backwards() {
+    use slean_term::decl::{ConstantInfo as K, ExportDecl};
+    use slean_term::{ExprId, ExprView, NameId};
+    use std::collections::HashSet;
+    let search = SearchPath::new(vec![lib_lean()]);
+    let closure = open_closure(&search, &[mod_name("Init.Core")]).unwrap();
+    let input = slean_olean::decls::closure_decls(&closure).unwrap();
+    let t = &input.store;
+    let total: usize = closure.iter().map(|m| m.data.constants.len()).sum();
+    let mut seen: HashSet<NameId> = HashSet::new();
+    let mut count = 0;
+    let consts_of = |e: ExprId, out: &mut HashSet<NameId>| {
+        let mut stack = vec![e];
+        let mut visited = HashSet::new();
+        while let Some(e) = stack.pop() {
+            if !visited.insert(e) {
+                continue;
+            }
+            match t.expr_view(e) {
+                ExprView::Const(n, _) => {
+                    out.insert(n);
+                }
+                ExprView::App(f, a) => stack.extend([f, a]),
+                ExprView::Lam(_, x, b, _) | ExprView::Pi(_, x, b, _) => stack.extend([x, b]),
+                ExprView::Let(_, x, v, b, _) => stack.extend([x, v, b]),
+                ExprView::MData(_, b) => stack.push(b),
+                ExprView::Proj(s, _, b) => {
+                    out.insert(s);
+                    stack.push(b);
+                }
+                _ => {}
+            }
+        }
+    };
+    for d in &input.decls {
+        let mut own: HashSet<NameId> = HashSet::new();
+        let mut refs: HashSet<NameId> = HashSet::new();
+        let mut infos: Vec<K> = Vec::new();
+        match d {
+            ExportDecl::Constant(c) => infos.push(c.clone()),
+            ExportDecl::Inductive { types, ctors, recs } => {
+                assert!(!types.is_empty());
+                let all: Vec<NameId> = types.iter().map(|x| x.cval.name).collect();
+                assert_eq!(types[0].all, all, "block types in `all` order");
+                let want: Vec<NameId> = types.iter().flat_map(|x| x.ctors.clone()).collect();
+                let got: Vec<NameId> = ctors.iter().map(|c| c.cval.name).collect();
+                assert_eq!(want, got, "constructors of {}", t.name_to_string(all[0]));
+                assert!(
+                    recs.len() >= types.len(),
+                    "recursors of {}",
+                    t.name_to_string(all[0])
+                );
+                infos.extend(types.iter().cloned().map(K::Induct));
+                infos.extend(ctors.iter().cloned().map(K::Ctor));
+                infos.extend(recs.iter().cloned().map(K::Rec));
+            }
+        }
+        for c in &infos {
+            own.insert(c.name());
+            if let K::Defn(v) = c {
+                own.extend(v.all.iter().copied());
+            }
+            consts_of(c.cval().ty, &mut refs);
+            if let Some(v) = c.value() {
+                consts_of(v, &mut refs);
+            }
+            if let K::Rec(r) = c {
+                for rule in &r.rules {
+                    consts_of(rule.rhs, &mut refs);
+                }
+            }
+        }
+        for r in &refs {
+            assert!(
+                seen.contains(r) || own.contains(r),
+                "{} refers to {} before its record",
+                t.name_to_string(infos[0].name()),
+                t.name_to_string(*r)
+            );
+        }
+        count += infos.len();
+        seen.extend(
+            own.iter()
+                .copied()
+                .filter(|n| infos.iter().any(|c| c.name() == *n)),
+        );
+    }
+    assert_eq!(count + input.duplicates.len(), total);
+    let pos = |s: &str| {
+        input
+            .decls
+            .iter()
+            .position(|d| matches!(d, ExportDecl::Constant(c) if t.name_to_string(c.name()) == s))
+            .unwrap()
+    };
+    assert!(pos("Quot") < pos("Quot.mk"));
+    assert!(pos("Quot") < pos("Quot.lift") && pos("Quot") < pos("Quot.ind"));
+}

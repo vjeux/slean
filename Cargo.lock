@@ -459,6 +459,8 @@ dependencies = [
  "slean-export",
  "slean-frontend",
  "slean-kernel",
+ "slean-olean",
+ "slean-term",
 ]
 
 [[package]]

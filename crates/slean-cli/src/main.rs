@@ -12,6 +12,11 @@
 //! `slean check FILE.ndjson [-j THREADS] [--stats]` checks a lean4export NDJSON export with
 //! slean's kernel, with the Lean Kernel Arena's exit codes: 0 accepted, 1 rejected,
 //! 2 declined.
+//!
+//! `slean check --olean --roots=A,B <search dir>...` re-verifies the declarations of .olean files
+//! (see `olean_check`).
+
+mod olean_check;
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -48,6 +53,9 @@ fn main() {
                 .iter()
                 .map(|a| a.to_string_lossy().into_owned())
                 .collect();
+            if rest.iter().any(|a| a == "--olean") {
+                std::process::exit(olean_check::main(&rest));
+            }
             std::process::exit(check(&rest));
         }
         Some(cmd @ "export") => unsupported(&format!(

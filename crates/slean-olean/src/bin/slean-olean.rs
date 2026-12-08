@@ -177,6 +177,7 @@ fn cmd_module(args: &[String]) -> Result<()> {
 fn cmd_decls(args: &[String]) -> Result<()> {
     let img = Image::open_module(Path::new(&args[0]))?;
     let types = args.iter().any(|a| a == "--types");
+    let only = args.iter().find_map(|a| a.strip_prefix("--name="));
     let md = ModuleData::read(&img, img.root())?;
     let store = Store::new();
     let mut b = store.builder();
@@ -189,6 +190,26 @@ fn cmd_decls(args: &[String]) -> Result<()> {
     drop(dec);
     for c in &out {
         let name = b.name_to_string(*c.name());
+        if let Some(o) = only {
+            if name == o {
+                println!("{c:?}");
+                let names = |ns: &[slean_term::NameId]| -> Vec<String> {
+                    ns.iter().map(|n| b.name_to_string(*n)).collect()
+                };
+                println!("level params {:?}", names(&c.cv().level_params));
+                if let slean_olean::decode::ConstantInfo::Defn { all, .. }
+                | slean_olean::decode::ConstantInfo::Thm { all, .. }
+                | slean_olean::decode::ConstantInfo::Opaque { all, .. } = c
+                {
+                    println!("all {:?}", names(all));
+                }
+                println!("type: {}", expr_string(&b, c.cv().ty, 400));
+                if let Some(v) = c.value() {
+                    println!("value: {}", expr_string(&b, *v, 400));
+                }
+            }
+            continue;
+        }
         if types {
             println!(
                 "{} {name} : {}",
