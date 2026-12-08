@@ -26,6 +26,7 @@ pub mod expr_eq;
 pub mod expr_lt;
 pub mod for_each;
 pub mod fx;
+pub mod inductive;
 pub mod instantiate;
 pub mod level;
 pub mod loose_bvars;
