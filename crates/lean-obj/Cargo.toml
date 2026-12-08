@@ -8,6 +8,8 @@ repository.workspace = true
 
 [dependencies]
 slean-rt = { path = "../slean-rt" }
+# graph: structural digests (slean-record's content versions).
+blake3 = { version = "1", features = ["pure"] }
 # import! (tier-2 glue, syntax by IR).
 lean-obj-macros = { path = "../lean-obj-macros" }
 

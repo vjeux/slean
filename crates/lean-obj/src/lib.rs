@@ -37,6 +37,7 @@ pub mod closure;
 pub mod containers;
 pub mod except;
 pub mod ffi;
+pub mod graph;
 pub mod monad;
 pub mod num;
 pub mod obj;

@@ -223,7 +223,7 @@ fn part(path: &Path) -> &'static str {
 /// `unsafe` blocks each may hold. Their `unsafe` is region and arena reads, allocation and
 /// mapped files. Raising a budget is a reviewed change.
 pub(crate) const TIER1_BUDGETS: &[(&str, usize)] =
-    &[("slean-kernel", 6), ("slean-term", 38), ("lean-obj", 74)];
+    &[("slean-kernel", 6), ("slean-term", 38), ("lean-obj", 81)];
 
 /// Crates with `unsafe` not yet audited to the tier-1 standard (no SAFETY comment required yet),
 /// and the porting crates migrating onto lean-types: budgets that may only go down (spec 003 FR2,
