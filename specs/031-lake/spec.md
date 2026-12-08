@@ -23,9 +23,11 @@ slean's `lake` runs the commands its Rust implementation covers on slean-build's
 - **FR6 — Imports with several providers go to Lake.** A build whose imports resolve to modules in several packages MUST be delegated: Lake builds every provider and compares their disambiguation hashes (tests/pkg/mod_clash, a regression of Dec 8).
 - **FR7 — Other default facets go to Lake.** A library target whose `defaultFacets` are not `leanArts` MUST be delegated (tests/pkg/user_plugin, which builds shared libraries, a regression of Dec 8).
 - **FR8 — Lake's job accounting.** The native build MUST count and number jobs as Lake's monitor does: each package's `extraDep`, two jobs per module, a `default` job per library target and none per module target.
-- **FR9 — Lake's command line.** Options MUST be read as Lake reads them: before and after the command, inline and separate arguments, the last of `-q` and `-v` winning, an option after the first argument being an argument.
+- **FR9 — Lake's command line.** Options MUST be read as Lake reads them: leading options before and after the command, then, for commands that process them all (`build`, `setup-file`; not `env` or `exe`), every option among the arguments wherever it is; inline and separate option arguments; the last of `-q` and `-v` winning; empty arguments skipped.
 - **FR10 — `lake env` as Lake computes it.** Variables MUST have Lake's values and order, paths joined with Lake's `joinRelative`, and a variable Lake leaves unset MUST be removed from a command's environment (and printed empty).
 - **FR11 — The gate.** A change to the Lake path MUST pass Lean's `tests/lake` and `tests/pkg` with slean's toolchain before it lands.
+- **FR12 — `lake setup-file` as Lake runs it.** The native `setup-file` MUST report its jobs on stderr, print the file's module setup as compressed JSON on stdout, exit 2 silently without a configuration, and read a header only as Lean's derived `FromJson` does; when it has read the header from stdin (`-`) and then hands the invocation to Lake, it MUST pass that line as the argument instead.
+- **FR13 — Failures and `--no-build`.** The failures a build lists MUST be the jobs that logged an error, in the order they finished, not the modules skipped after a failed import. Under `--no-build`, an out-of-date module's job MUST fail with Lake's `target is out-of-date and needs to be rebuilt` and the run MUST exit 3 (a regression of Dec 8: the native build exited 1, listing skipped modules too).
 
 ## Verification plan
 
@@ -42,6 +44,8 @@ slean's `lake` runs the commands its Rust implementation covers on slean-build's
 | FR9 | `options_before_and_after_the_command`; `what_lake_reports_itself` | unit |
 | FR10 | `join_relative_as_lake`; `env_to_bool_as_lake`; `oracle lean-tests` | unit, integration |
 | FR11 | `oracle lean-tests` | integration |
+| FR12 | `setup_file_headers_as_lake_reads_them`; `oracle lean-tests` (tests/lake/tests/setupFile and the setup-file runs of other tests) | unit, integration |
+| FR13 | `no_build_failures_are_lakes`; `oracle lean-tests` | unit, integration |
 
 ## Decision log
 
@@ -56,6 +60,10 @@ The first native `lake build` passed Lake's own 95 tests but broke tests/pkg/mod
 ### DEC-3 — Verbose builds and terminals go to Lake
 
 Lake's verbose monitor shows every job in completion order, and on a terminal it draws an ANSI progress line instead of job lines; the native report covers neither yet, so both are delegated (eb0a7ab). Dec 8, 2026.
+
+### DEC-4 — `setup-file` natively, relaying a consumed header
+
+The Lean server runs `lake setup-file <file> -` for every file it opens, so the native path covers it with the build's engine and Lake's monitor on stderr. The header line it reads from stdin cannot be put back for Lake; a delegated run passes it as the header argument, which Lake parses exactly as it parses the line. Considered and rejected: delegating every `-` invocation (the server's only form) and imitating Lake's JSON error messages. Dec 8, 2026.
 
 ## Open questions
 

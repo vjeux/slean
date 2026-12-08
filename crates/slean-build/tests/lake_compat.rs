@@ -79,6 +79,7 @@ fn slean(tc: &Toolchain, dir: &Path, dry_run: bool) -> (usize, usize, Vec<String
         quiet: false,
         dry_run,
         lake_output: false,
+        lake_stderr: false,
     });
     (
         r.up_to_date,

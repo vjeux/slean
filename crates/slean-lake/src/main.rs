@@ -71,19 +71,29 @@ fn main() {
         let _ = writeln!(f, "{}", line.join(" "));
     }
     // The commands the Rust Lake covers run natively (slean-build's `lake::native`;
-    // `SLEAN_LAKE_NATIVE=0` turns that off); the rest go to Lean's Lake below.
+    // `SLEAN_LAKE_NATIVE=0` turns that off); the rest go to Lean's Lake below, with the
+    // arguments the native path hands over when it consumed input they now carry.
     let utf8: Option<Vec<String>> = std::env::args_os()
         .skip(1)
         .map(|a| a.into_string().ok())
         .collect();
-    if let Some(utf8) = utf8
-        && let Some(code) = slean_build::lake::native::try_lake(&utf8)
-    {
-        std::process::exit(code);
+    let mut relayed = None;
+    if let Some(utf8) = utf8 {
+        match slean_build::lake::native::try_lake(&utf8) {
+            slean_build::lake::native::Lake::Ran(code) => std::process::exit(code),
+            slean_build::lake::native::Lake::Delegate(args) => relayed = args,
+        }
     }
-    let args: Vec<CString> = std::env::args_os()
-        .map(|a| CString::new(a.as_bytes()).expect("command-line argument contains a NUL byte"))
-        .collect();
+    let program = std::env::args_os().next().unwrap_or_default();
+    let args: Vec<CString> = match relayed {
+        Some(rest) => std::iter::once(CString::new(program.as_bytes()))
+            .chain(rest.into_iter().map(CString::new))
+            .map(|a| a.expect("command-line argument contains a NUL byte"))
+            .collect(),
+        None => std::env::args_os()
+            .map(|a| CString::new(a.as_bytes()).expect("command-line argument contains a NUL byte"))
+            .collect(),
+    };
     let mut argv: Vec<*mut c_char> = args.iter().map(|a| a.as_ptr().cast_mut()).collect();
     argv.push(std::ptr::null_mut());
     let argc = c_int::try_from(args.len()).expect("too many arguments");

@@ -56,53 +56,89 @@ const LONG_WITH_ARG: &[&str] = &[
     "--solution-from-export",
 ];
 
+/// Lake's test for an option: longer than one character and starting with `-` (`-` alone is an
+/// argument).
+fn is_option(arg: &str) -> bool {
+    arg.chars().count() > 1 && arg.starts_with('-')
+}
+
 impl Invocation {
     /// `processLeadingOptions lakeOption`: options at the front of `args`, as Lake reads them
     /// (`-x`, `-x=arg`, `"-x arg"`, `-xyz` as several short options, `--long`, `--long=arg`,
-    /// `"--long arg"`, `--` ending the options).
+    /// `"--long arg"`, `--` ending the options), empty arguments skipped.
     fn leading_options(&mut self, args: &mut Vec<String>) -> Result<(), Unparsed> {
-        while let Some(arg) = args.first().cloned() {
-            if arg.chars().count() <= 1 || !arg.starts_with('-') {
-                return Ok(());
+        while let Some(arg) = args.first() {
+            if arg.is_empty() {
+                args.remove(0);
+                continue;
             }
-            args.remove(0);
-            if arg == "--" {
-                // Lake's `--`: the rest are the command's arguments (`subArgs`).
-                self.opts.other.push(arg);
+            if !is_option(arg) || self.option(args)? {
                 return Ok(());
-            }
-            if let Some(long) = arg.strip_prefix("--") {
-                let (name, inline) = match long.split_once('=') {
-                    Some((n, v)) => (format!("--{n}"), Some(v.to_string())),
-                    None => match long.split_once(' ') {
-                        Some((n, v)) => (format!("--{n}"), Some(v.to_string())),
-                        None => (arg.clone(), None),
-                    },
-                };
-                if let Some(v) = inline {
-                    args.insert(0, v);
-                }
-                self.long(&name, args)?;
-            } else {
-                let chars: Vec<char> = arg.chars().collect();
-                if chars.len() == 2 {
-                    self.short(chars[1], args)?;
-                } else if chars[2] == '=' || chars[2] == ' ' {
-                    let v: String = chars[3..].iter().collect();
-                    let v = if chars[2] == ' ' {
-                        v.trim_start().to_string()
-                    } else {
-                        v
-                    };
-                    args.insert(0, v);
-                    self.short(chars[1], args)?;
-                } else {
-                    // `-long`: Lake's long-short form; the native paths do not need it.
-                    return Err(Unparsed);
-                }
             }
         }
         Ok(())
+    }
+
+    /// `processOptions lakeOption` (`collectArgs`), which most commands (`build`, `setup-file`,
+    /// not `env` or `exe`) run on their arguments: every option among them, wherever it is, with
+    /// empty arguments dropped; the rest stay the command's arguments, in order.
+    pub fn process_options(&mut self) -> Result<(), Unparsed> {
+        let mut rest = std::mem::take(&mut self.args);
+        let mut positional = Vec::new();
+        while let Some(arg) = rest.first() {
+            if arg.is_empty() {
+                rest.remove(0);
+            } else if is_option(arg) {
+                if self.option(&mut rest)? {
+                    positional.append(&mut rest);
+                }
+            } else {
+                positional.push(rest.remove(0));
+            }
+        }
+        self.args = positional;
+        Ok(())
+    }
+
+    /// Reads the option at the front of `args` and its argument; true when it was `--`, after
+    /// which Lake reads no more options (the rest are `subArgs`).
+    fn option(&mut self, args: &mut Vec<String>) -> Result<bool, Unparsed> {
+        let arg = args.remove(0);
+        if arg == "--" {
+            self.opts.other.push(arg);
+            return Ok(true);
+        }
+        if let Some(long) = arg.strip_prefix("--") {
+            let (name, inline) = match long.split_once('=') {
+                Some((n, v)) => (format!("--{n}"), Some(v.to_string())),
+                None => match long.split_once(' ') {
+                    Some((n, v)) => (format!("--{n}"), Some(v.to_string())),
+                    None => (arg.clone(), None),
+                },
+            };
+            if let Some(v) = inline {
+                args.insert(0, v);
+            }
+            self.long(&name, args)?;
+        } else {
+            let chars: Vec<char> = arg.chars().collect();
+            if chars.len() == 2 {
+                self.short(chars[1], args)?;
+            } else if chars[2] == '=' || chars[2] == ' ' {
+                let v: String = chars[3..].iter().collect();
+                let v = if chars[2] == ' ' {
+                    v.trim_start().to_string()
+                } else {
+                    v
+                };
+                args.insert(0, v);
+                self.short(chars[1], args)?;
+            } else {
+                // `-long`: Lake's long-short form; the native paths do not need it.
+                return Err(Unparsed);
+            }
+        }
+        Ok(false)
     }
 
     fn take_arg(args: &mut Vec<String>) -> Result<String, Unparsed> {
@@ -235,10 +271,20 @@ mod tests {
         assert_eq!(i.opts.config_file.as_deref(), Some("lakefile.toml"));
         assert!(i.opts.no_build);
         assert_eq!(i.args, ["T"]);
-        // An option after the first argument is an argument (Lake only reads leading options).
-        let i = parse(&["build", "T", "-v"]).unwrap();
-        assert_eq!(i.args, ["T", "-v"]);
+        // Lake reads only leading options before running the command; most commands then read
+        // every option among their arguments (`processOptions`), `env` and `exe` do not.
+        let mut i = parse(&["build", "T", "-v", "", "U", "--no-build"]).unwrap();
+        assert_eq!(i.args, ["T", "-v", "", "U", "--no-build"]);
         assert!(!i.opts.verbose);
+        i.process_options().unwrap();
+        assert_eq!(i.args, ["T", "U"]);
+        assert!(i.opts.verbose && i.opts.no_build);
+        let mut i = parse(&["setup-file", "F.lean", "-", "-q"]).unwrap();
+        i.process_options().unwrap();
+        assert_eq!(i.args, ["F.lean", "-"]);
+        assert!(i.opts.quiet);
+        let i = parse(&["", "build"]).unwrap();
+        assert_eq!(i.command.as_deref(), Some("build"));
     }
 
     /// spec 031 FR4: what Lake reports itself (usage, unknown options) is left to it.

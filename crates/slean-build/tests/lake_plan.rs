@@ -113,3 +113,44 @@ fn job_counts_are_lakes() {
     assert_eq!(plan(&root, &["Test.Consumer"]).unwrap().lake_job_count(), 6);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// spec 031 FR13: under `--no-build`, an out-of-date module's job fails (Lake's
+/// "target is out-of-date and needs to be rebuilt") and the run exits with `noBuildCode` 3; the
+/// failures Lake lists are the jobs that logged an error, not the modules skipped after a
+/// failed import (release lake lists `Foo.A` alone for a stale `Foo.A` imported by `Foo`).
+#[test]
+fn no_build_failures_are_lakes() {
+    use slean_build::lake::build::BuildOptions;
+    let root = fresh("nobuild");
+    write(
+        &root.join("lakefile.toml"),
+        "name = \"nb\"\ndefaultTargets = [\"Foo\"]\n\n[[lean_lib]]\nname = \"Foo\"\n",
+    );
+    write(&root.join("Foo.lean"), "import Foo.A\ndef b := a\n");
+    write(&root.join("Foo/A.lean"), "def a := 1\n");
+    let plan = plan(&root, &[]).unwrap();
+    let opts = BuildOptions {
+        jobs: 2,
+        rehash: false,
+        no_build: true,
+        verbose: false,
+        quiet: false,
+        dry_run: false,
+        lake_output: true,
+        lake_stderr: false,
+    };
+    let report = plan.build(&opts);
+    assert_eq!(report.failed.len(), 2);
+    let logged: Vec<String> = report
+        .logged_failures
+        .iter()
+        .map(|n| n.to_string())
+        .collect();
+    assert_eq!(logged, ["Foo.A"]);
+    assert_eq!(slean_build::cli::lake_summary(&plan, &opts, &report), 3);
+    assert_eq!(
+        slean_build::cli::lake_failures(&report),
+        "Some required targets logged failures:\n- Foo.A\n"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}

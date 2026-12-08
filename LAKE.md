@@ -39,18 +39,32 @@ order), on top of `slean build` and the incremental engine ([INCREMENTAL.md](INC
   `FilePath`, `Exit`, `Error`, `Opaque`, `NativeLib`, `Date`, `Lake.Build.Trace`, `Key`,
   `Lake.Config.Defaults`, `Kinds`, `Lang`. They are restyled when touched.
 
+## Native today (spec 031)
+
+slean's `lake` runs these natively and hands everything else to the compiled Lake
+(`SLEAN_LAKE_NATIVE_LOG` names each run `native:` or `delegated (reason):`):
+- The CLI front (`Lake.CLI.Main`): leading options before and after the command, then every
+  option among the arguments for the commands that process them all, `-x=arg`, `"-x arg"`,
+  `--long=arg`.
+- `lake env` (`Lake.Config.Env`, `Workspace.augmentedEnvVars`).
+- `lake build` of library and module targets in `lakefile.toml` workspaces, with Lake's job
+  accounting: the package's `extraDep`, two jobs per module (`Built M` and `M:irArts`), a
+  `default` job per library target; `[0/N] Ran job computation` is not counted. A no-op Mathlib
+  build counts 18,249 jobs (2 × 9,117 modules + 15) and takes 4.1 s with Lean's `lake` against
+  0.41 s for `slean build`.
+- `lake setup-file`, which the Lean server runs for every file it opens: jobs on stderr, the
+  setup as compressed JSON, the stdin header relayed to Lake when delegating.
+
+In the tests/lake and tests/pkg gate, 172 of 1,247 runs are native.
+
 ## Next
 
-1. The CLI front in slean's `lake` (`Lake.CLI.Main`, `Help`): Lake's argument grammar (leading
-   options before and after the command, `-x=arg`, `"-x arg"`, `--long=arg`), its dispatch, and the
-   hand-off to the compiled Lake.
-2. Native `lake env` (`Lake.Config.Env`, `Workspace.augmentedEnvVars`).
-3. Native `lake build` with Lake's job accounting. Observed: a 3-module library counts 8 jobs
-   (the package's `extraDep`, two per module: `Built M` and `M:irArts`, and `pkg/Lib:default`;
-   `[0/N] Ran job computation` is not counted); a no-op Mathlib build counts 18,249 jobs
-   (2 × 9,117 modules + 15) and takes 4.1 s with Lean's `lake` against 0.41 s for `slean build`.
-4. `lakefile.lean` through slean's frontend, then custom targets and facets through the views.
-5. `Lean.Server` after the frontend's language driver and info trees; `Lean.Widget` last. The
+1. Lake's verbose monitor and its ANSI progress line on terminals (both delegated now).
+2. Executables, shared libraries and other facets on the build engine.
+3. `lakefile.lean` workspaces: a hook after Lake loads the workspace hands it to the Rust build
+   (parked until SAFETY.md's generated export glue), then custom targets and facets through the
+   views.
+4. `Lean.Server` after the frontend's language driver and info trees; `Lean.Widget` last. The
    incremental engine's resident server (B4) is built here.
 
 ## Bars

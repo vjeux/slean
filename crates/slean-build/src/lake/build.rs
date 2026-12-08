@@ -418,6 +418,18 @@ pub struct BuildOptions {
     /// Report jobs as Lake does (`Lake.Build.Run`'s monitor, on stdout): its job count, line
     /// format and times, and replayed logs; the caller prints Lake's summary.
     pub lake_output: bool,
+    /// Lake's `BuildConfig.out` is stderr (`lake setup-file`) rather than stdout (`lake build`).
+    pub lake_stderr: bool,
+}
+
+/// Writes Lake's monitor output to the stream `opts` names.
+pub fn lake_write(opts: &BuildOptions, out: &str) {
+    use std::io::Write;
+    let _ = if opts.lake_stderr {
+        std::io::stderr().lock().write_all(out.as_bytes())
+    } else {
+        std::io::stdout().lock().write_all(out.as_bytes())
+    };
 }
 
 /// Lake's `formatTime` for a job's time in milliseconds.
@@ -452,7 +464,11 @@ pub struct BuildReport {
     pub modules: usize,
     pub up_to_date: usize,
     pub built: usize,
+    /// Modules that did not build: failed, or skipped after an import failed.
     pub failed: Vec<Name>,
+    /// The modules whose own job logged an error (Lake's `failures`: not those skipped after an
+    /// import failed), in the order the jobs finished.
+    pub logged_failures: Vec<Name>,
     pub dep_hashes: Vec<(Name, Hash)>,
 }
 
@@ -817,7 +833,14 @@ impl Plan {
     }
 
     /// A failed module job as Lake reports it: `✖ [k/N] Building M (time)`, then its whole log.
-    fn lake_report_failed(&self, k: usize, name: &str, ms: u64, log: &[LogEntry]) {
+    fn lake_report_failed(
+        &self,
+        k: usize,
+        name: &str,
+        ms: u64,
+        log: &[LogEntry],
+        opts: &BuildOptions,
+    ) {
         let icon = lake_icon(log.iter().map(|e| e.level.as_str())).unwrap_or('✖');
         let index = self.lake_pkg_count() + 2 * k - 1;
         let time = if ms > 0 {
@@ -832,8 +855,7 @@ impl Plan {
         for e in log {
             out.push_str(&format!("{}: {}\n", e.level, e.message));
         }
-        use std::io::Write;
-        let _ = std::io::stdout().lock().write_all(out.as_bytes());
+        lake_write(opts, &out);
     }
 
     /// `fetchImportInfo`'s module-system warnings for module `i` (Lake logs them in the module's
@@ -939,8 +961,7 @@ impl Plan {
                 out.push_str(&format!("{}: {}\n", e.level, e.message));
             }
         }
-        use std::io::Write;
-        let _ = std::io::stdout().lock().write_all(out.as_bytes());
+        lake_write(opts, &out);
     }
 
     fn check_supported(&self) -> Result<(), String> {
@@ -1366,6 +1387,7 @@ impl Plan {
         let order_prio =
             dag::critical_path(&self.deps, &costs.iter().map(|c| c.0).collect::<Vec<_>>());
         let measured: Vec<OnceLock<u64>> = (0..n).map(|_| OnceLock::new()).collect();
+        let logged = std::sync::Mutex::new(Vec::new());
         let job = |i: usize| {
             let r = self.build_one(i, opts, &done, &lean_path, &finished, &built, &measured[i]);
             match r {
@@ -1379,6 +1401,7 @@ impl Plan {
                     if !opts.lake_output {
                         eprintln!("error: {}: {e}", self.modules[i].name);
                     }
+                    logged.lock().unwrap().push(self.modules[i].name.clone());
                     let _ = done[i].set(Done {
                         status: Status::Failed,
                         export: None,
@@ -1392,6 +1415,7 @@ impl Plan {
             up_to_date: 0,
             built: 0,
             failed: Vec::new(),
+            logged_failures: logged.into_inner().unwrap(),
             dep_hashes: Vec::new(),
         };
         for (i, d) in done.iter().enumerate() {
@@ -1591,6 +1615,16 @@ impl Plan {
             ));
         }
         if opts.dry_run || opts.no_build {
+            if opts.no_build && opts.lake_output {
+                // `Lake.Build.Common`'s check under `--no-build`: the job fails with this error
+                // (and Lake exits with `noBuildCode`).
+                let k = finished.fetch_add(1, Ordering::Relaxed) + 1;
+                let log = [LogEntry {
+                    level: "error".into(),
+                    message: "target is out-of-date and needs to be rebuilt".into(),
+                }];
+                self.lake_report_failed(k, &m.name.to_string(), 0, &log, opts);
+            }
             return Err(format!(
                 "out of date (depHash {} != saved {})",
                 trace.hash,
@@ -1610,7 +1644,7 @@ impl Plan {
                     // Lake's report of a failed job: its log replayed at trace level.
                     let k = finished.fetch_add(1, Ordering::Relaxed) + 1;
                     let ms = start.elapsed().as_millis() as u64;
-                    self.lake_report_failed(k, &m.name.to_string(), ms, &fail_log);
+                    self.lake_report_failed(k, &m.name.to_string(), ms, &fail_log, opts);
                 }
                 return Err(e);
             }

@@ -35,7 +35,15 @@ fn default_jobs() -> usize {
         .unwrap_or(1)
 }
 
-/// Runs `slean build` with the arguments after `build`; returns the exit code.
+/// `Lake.reportResult`'s list of failed jobs: the modules whose job logged an error.
+pub fn lake_failures(report: &crate::lake::build::BuildReport) -> String {
+    let mut out = String::from("Some required targets logged failures:\n");
+    for f in &report.logged_failures {
+        out.push_str(&format!("- {f}\n"));
+    }
+    out
+}
+
 /// `Lake.reportResult`: Lake's summary of a build reported with `lake_output`, and its exit code.
 pub fn lake_summary(
     plan: &Plan,
@@ -43,11 +51,12 @@ pub fn lake_summary(
     report: &crate::lake::build::BuildReport,
 ) -> i32 {
     if !report.failed.is_empty() {
-        println!("Some required targets logged failures:");
-        for f in &report.failed {
-            println!("- {f}");
+        crate::lake::build::lake_write(opts, &lake_failures(report));
+        // `finalizeBuild`: `--no-build` exits with `noBuildCode` once a job wanted a rebuild;
+        // otherwise the build throws and Lake's CLI reports it.
+        if opts.no_build {
+            return 3;
         }
-        // Lake's CLI after a failed build.
         eprintln!("error: build failed");
         return 1;
     }
@@ -71,6 +80,7 @@ pub fn lake_summary(
     0
 }
 
+/// Runs `slean build` with the arguments after `build`; returns the exit code.
 pub fn main(args: &[String]) -> i32 {
     let mut dir = PathBuf::from(".");
     let mut targets = Vec::new();
@@ -84,6 +94,7 @@ pub fn main(args: &[String]) -> i32 {
         quiet: false,
         dry_run: false,
         lake_output: false,
+        lake_stderr: false,
     };
     let mut it = args.iter();
     while let Some(a) = it.next() {
@@ -365,6 +376,7 @@ pub fn setup_file_in(
         quiet: false,
         dry_run: false,
         lake_output: false,
+        lake_stderr: false,
     };
     let edited = EditedFile {
         file: path,
