@@ -1,0 +1,10 @@
+[package]
+name = "slean-record"
+description = "Read recording for slean's incremental builds (INCREMENTAL.md, sections 2, 3 and 11): frames, reads, verifying traces; a leaf crate, so that every port can record"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+blake3 = { version = "1", features = ["pure"] }
