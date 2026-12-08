@@ -67,6 +67,15 @@ fn var(x: u32) -> String {
 }
 
 impl Ctx<'_> {
+    /// The C symbol of `f`: its `@[export]` name, else its mangled name (with its package's
+    /// prefix), as EmitC's `toCName`.
+    fn c_name(&self, f: &Name) -> String {
+        use slean_ir::interp::Env;
+        self.env
+            .export_name(f)
+            .unwrap_or_else(|| self.env.symbol_stem(f))
+    }
+
     fn decl(&self, f: &Name) -> Result<Decl, String> {
         if let Some(d) = self.module_decls.get(&f.to_string()) {
             return Ok(d.clone());
@@ -86,7 +95,7 @@ impl Ctx<'_> {
 
     /// Declares the C function of `f` (its unboxed signature: void parameters dropped).
     fn declare_fn(&mut self, f: &Name, d: &Decl) -> String {
-        let sym = f.mangle("l_");
+        let sym = self.c_name(f);
         let (params, ty) = Self::params_of(d);
         let ps: Vec<String> = params
             .iter()
@@ -102,7 +111,7 @@ impl Ctx<'_> {
 
     /// Declares the global holding constant `f` (of type `ty`: an object or a scalar).
     fn declare_static(&mut self, f: &Name, ty: &IrType) -> String {
-        let sym = f.mangle("l_");
+        let sym = self.c_name(f);
         let t = cty(ty);
         self.externs
             .entry(sym.clone())
@@ -239,7 +248,7 @@ impl Ctx<'_> {
                 // A partial application of an `extern` closes over its boxed wrapper, as EmitC does.
                 let sym = if matches!(d, Decl::Extern { .. }) {
                     let b = f.clone().str("_boxed");
-                    let sym = b.mangle("l_");
+                    let sym = slean_ir::interp::Env::symbol_stem(self.env, &b);
                     let ps = (0..arity)
                         .map(|i| format!("a{i}: *mut lean_object"))
                         .collect::<Vec<_>>()

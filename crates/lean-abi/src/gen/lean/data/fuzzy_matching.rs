@@ -74,8 +74,8 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
-        fn l_Float_ofNat(a0: *mut lean_object) -> f64;
         static l_Lean_FuzzyMatching_instInhabitedScore_default: u16;
+        fn lean_float_of_nat(a0: *mut lean_object) -> f64;
         fn lean_int16_neg(a0: u16) -> u16;
         fn lean_int16_of_nat(a0: *mut lean_object) -> u16;
     }
@@ -111,7 +111,7 @@ pub mod init {
     unsafe fn closed_3() -> f64 {
         unsafe {
             let x_1: *mut lean_object = lean_box(1);
-            let x_2: f64 = l_Float_ofNat(x_1);
+            let x_2: f64 = lean_float_of_nat(x_1);
             x_2
         }
     }

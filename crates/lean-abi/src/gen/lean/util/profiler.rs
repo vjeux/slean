@@ -1134,9 +1134,9 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
-        fn l_Float_ofNat(a0: *mut lean_object) -> f64;
         fn l_Float_ofScientific(a0: *mut lean_object, a1: u8, a2: *mut lean_object) -> f64;
         static l_Lean_Firefox_instInhabitedMilliseconds_default: f64;
+        fn lean_float_of_nat(a0: *mut lean_object) -> f64;
         fn lean_uint64_to_float(a0: u64) -> f64;
     }
 
@@ -1164,7 +1164,7 @@ pub mod init {
     unsafe fn closed_2() -> f64 {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: f64 = l_Float_ofNat(x_1);
+            let x_2: f64 = lean_float_of_nat(x_1);
             x_2
         }
     }
