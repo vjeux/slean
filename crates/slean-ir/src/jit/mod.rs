@@ -1527,9 +1527,12 @@ impl Translator<'_, '_> {
                     .load(cl_ty(t), NOTRAP, o, (8 + 8 * n + off) as i32)
             }
             Expr::Fap(c, ys) => {
-                // A nullary `extern` is a C function call, other nullary declarations constants.
+                // A nullary `extern` with a C implementation is a C function call. Other nullary
+                // declarations are loaded as the interpreter loads them (`load`, `[init]` globals
+                // first), including `[init]`/`meta` declarations, which IR stores as opaque externs.
                 let is_extern = ys.is_empty()
-                    && matches!(self.jit.env.decl(c).as_deref(), Some(Decl::Extern { .. }));
+                    && matches!(self.jit.env.decl(c).as_deref(),
+                        Some(Decl::Extern { ext, .. }) if c_extern_entry(ext).is_some());
                 if ys.is_empty() && !is_extern {
                     self.constant(c, t)?
                 } else {
