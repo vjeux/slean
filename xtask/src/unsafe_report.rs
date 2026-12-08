@@ -222,7 +222,53 @@ fn part(path: &Path) -> &'static str {
 /// Tier-1 crates outside the object core (SAFETY.md, spec 003 FR2), with their budgets: the
 /// `unsafe` blocks each may hold. Their `unsafe` is region and arena reads, allocation and
 /// mapped files. Raising a budget is a reviewed change.
-const TIER1_BUDGETS: &[(&str, usize)] = &[("slean-kernel", 6), ("slean-term", 38)];
+const TIER1_BUDGETS: &[(&str, usize)] =
+    &[("slean-kernel", 6), ("slean-term", 38), ("lean-obj", 53)];
+
+/// Crates with `unsafe` not yet audited to the tier-1 standard (no SAFETY comment required yet),
+/// and the porting crates migrating onto lean-types: budgets that may only go down (spec 003 FR2,
+/// FR1). A crate leaves this list for TIER1_BUDGETS once audited, or for FORBID once at zero.
+const PENDING_BUDGETS: &[(&str, usize)] = &[
+    ("slean-rt", 1045),
+    ("slean-ir", 178),
+    ("slean-kernel-lean", 176),
+    ("slean-olean-abi", 217),
+    ("slean-leanobj", 265),
+    ("slean-hooks", 46),
+    ("slean-record", 30),
+    ("slean-olean", 16),
+    ("slean-image", 12),
+    ("slean-db", 5),
+    ("slean-frontend", 94),
+    ("slean-cli", 4),
+    ("slean-coverage", 9),
+    ("slean-export", 3),
+    ("slean-oracle", 9),
+    ("slean-build", 1),
+    ("lean-abi", 48751),
+    ("lean-abi-gen", 26),
+    // Porting crates (SAFETY.md day 2-3: each migrates until forbid(unsafe_code) compiles).
+    ("slean-core", 763),
+    ("slean-elab", 33),
+    ("slean-grind", 231),
+    ("slean-lake", 362),
+    ("slean-meta", 324),
+    ("slean-parser", 328),
+    ("slean-sym", 187),
+    ("slean-tactic", 24),
+];
+
+/// Tier-3 crates: their lib.rs MUST say `#![forbid(unsafe_code)]` (spec 003 FR1).
+const FORBID: &[&str] = &[
+    "lean-types",
+    "slean-simp",
+    "slean-pp",
+    "slean-linter",
+    "slean-server",
+];
+
+/// Tier-2 glue crates: files of lean-obj macro invocations only (spec 003 FR3).
+const GLUE: &[&str] = &["lean-glue"];
 
 /// The lines (1-based) of `unsafe` blocks and `unsafe impl`s in `text` with no `SAFETY:`
 /// comment (or `# Safety` doc) on their line or in the 8 lines before.
@@ -274,6 +320,43 @@ fn check_tier1() -> Result<(), String> {
             ));
         }
         println!("{c}: {blocks} unsafe blocks (budget {budget})");
+    }
+    for &(c, budget) in PENDING_BUDGETS {
+        let mut files = Vec::new();
+        rust_files(&Path::new("crates").join(c).join("src"), &mut files);
+        let mut blocks = 0;
+        for f in files {
+            let text = std::fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?;
+            blocks += scan_file(&text).blocks;
+        }
+        if blocks > budget {
+            errors.push(format!(
+                "{c}: {blocks} unsafe blocks, over its budget of {budget}: new unsafe code goes into lean-obj behind a safe API (SAFETY.md; budgets in xtask/src/unsafe_report.rs only go down)"
+            ));
+        }
+    }
+    for c in FORBID {
+        let lib = Path::new("crates").join(c).join("src").join("lib.rs");
+        let text = std::fs::read_to_string(&lib).map_err(|e| format!("{}: {e}", lib.display()))?;
+        if !text.lines().any(|l| l.trim() == "#![forbid(unsafe_code)]") {
+            errors.push(format!(
+                "{}: a tier-3 crate must say #![forbid(unsafe_code)]",
+                lib.display()
+            ));
+        }
+    }
+    for c in GLUE {
+        let mut files = Vec::new();
+        rust_files(&Path::new("crates").join(c).join("src"), &mut files);
+        for f in files {
+            let text = std::fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?;
+            for (l, why) in glue_violations(&text) {
+                errors.push(format!(
+                    "{}:{l}: {why} (glue files hold lean-obj macro invocations only)",
+                    f.display()
+                ));
+            }
+        }
     }
     if errors.is_empty() {
         println!("unsafe-report --check: OK");
@@ -374,4 +457,57 @@ pub fn run(args: &[String]) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// The lines of a glue file that are not lean-obj macro invocations (or comments, attributes and
+/// `pub mod` lines): (line, why).
+fn glue_violations(text: &str) -> Vec<(usize, &'static str)> {
+    let mut out = Vec::new();
+    let mut depth = 0usize;
+    for (i, line) in text.lines().enumerate() {
+        let t = line.trim();
+        let code = t.split("//").next().unwrap_or("").trim();
+        if depth == 0 {
+            let ok = code.is_empty()
+                || code.starts_with("#![")
+                || (code.starts_with("pub mod ") && code.ends_with(';'))
+                || code.starts_with("lean_obj::import!")
+                || code.starts_with("lean_obj::global!")
+                || code.starts_with("lean_obj::export!")
+                || code.starts_with("lean_obj::trampoline!");
+            if !ok {
+                out.push((i + 1, "not a macro invocation"));
+            }
+        } else if code
+            .split(|c: char| !c.is_alphanumeric() && c != '_')
+            .any(|w| w == "unsafe")
+        {
+            out.push((i + 1, "unsafe inside a glue file"));
+        }
+        for c in code.chars() {
+            match c {
+                '{' => depth += 1,
+                '}' => depth = depth.saturating_sub(1),
+                _ => {}
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::glue_violations;
+
+    /// spec 003 FR3: glue files hold lean-obj macro invocations only.
+    #[test]
+    fn glue_files_hold_macro_invocations_only() {
+        let ok = "// generated\n//! doc\n\nlean_obj::import! {\n    /// d\n    pub fn f(a: lean_obj::Obj) -> lean_obj::Obj = \"l_f\";\n}\n";
+        assert!(glue_violations(ok).is_empty());
+        let bad = "pub fn g() {}\nlean_obj::global! {\n    unsafe { x }\n}\n";
+        assert_eq!(
+            glue_violations(bad).iter().map(|v| v.0).collect::<Vec<_>>(),
+            [1, 3]
+        );
+    }
 }

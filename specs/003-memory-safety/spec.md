@@ -32,11 +32,11 @@ slean works directly on Lean's reference-counted objects. Rust keeps that memory
 
 | Req | Verification | Level |
 |---|---|---|
-| FR1 | TODO: CI check that each tier-3 crate root has `#![forbid(unsafe_code)]` | CI |
-| FR2 | TODO: `xtask unsafe-report` with per-crate budgets | CI |
-| FR3 | TODO: CI lint over generated glue files | CI |
+| FR1 | `cargo xtask unsafe-report --check` (its FORBID list: each crate root says `#![forbid(unsafe_code)]`) | CI |
+| FR2 | `cargo xtask unsafe-report --check` (TIER1_BUDGETS: budgets and SAFETY comments in audited crates; PENDING_BUDGETS: budgets that only go down for crates not audited yet and for porting crates migrating) | CI |
+| FR3 | `cargo xtask unsafe-report --check` (GLUE: lean-obj macro invocations only); `glue_files_hold_macro_invocations_only` | CI, unit |
 | FR4 | `constructors_take_exactly_their_arguments_references` | unit |
-| FR5 | TODO: tests reading objects of the wrong shape through views | unit |
+| FR5 | `a_wrong_shape_panics`; `out_of_range_fields_panic`; `out_of_range_scalars_panic`; `ctor_fields_and_scalars_are_checked` | unit |
 | FR6 | TODO: `compile_fail` doctest calling into Lean while a state guard is held | unit |
 | FR7 | TODO: `compile_fail` doctest capturing a handle in `Closure::from_fn` | unit |
 | FR8 | TODO: `compile_fail` doctest sending an `Obj` to a thread | unit |

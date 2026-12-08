@@ -37,5 +37,6 @@ jobs:
       - run: cargo test --workspace
       # specs/README.md "The check" (spec 004 FR10).
       - run: cargo xtask spec-check
+      - run: cargo xtask unsafe-report --check
       # slean-rt with its C ABI defined (the allocator, bignum and string entry points).
       - run: cargo test -p slean-rt --features abi
