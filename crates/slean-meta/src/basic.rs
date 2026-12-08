@@ -55,6 +55,8 @@ unsafe extern "C" {
     fn l_Lean_MetavarContext_incDepth(mctx: O, allow: u8) -> O;
     fn l_Lean_LocalDecl_isImplementationDetail(d: O) -> u8;
     fn l_Lean_LocalContext_mkLocalDecl(lctx: O, id: O, n: O, t: O, bi: u8, kind: u8) -> O;
+    fn l_Lean_LocalContext_mkLetDecl(lctx: O, id: O, n: O, t: O, v: O, nondep: u8, kind: u8) -> O;
+    fn l_Lean_LocalContext_addDecl(lctx: O, decl: O) -> O;
     fn l_Lean_isClass(env: O, n: O) -> u8;
     fn l_Lean_Name_num___override(p: O, i: O) -> O;
     fn l_Lean_Meta_ConfigWithKey_setTransparency(mode: u8, cfg: O) -> O;
@@ -717,6 +719,88 @@ pub trait MetaOps<'a>: Copy {
             None => k(m, fvar),
         })
     }
+
+    /// `withLetDecl n type val k nondep kind` (`withLetDeclImp`).
+    fn with_let_decl<T>(
+        &self,
+        n: Name,
+        ty: Expr,
+        val: Expr,
+        nondep: bool,
+        kind: u8,
+        k: impl FnOnce(MetaM<'_>, Expr) -> MetaResult<T>,
+    ) -> MetaResult<T> {
+        let fvar_id = self.mk_fresh_fvar_id();
+        let lctx: LocalContext = unsafe {
+            own(l_Lean_LocalContext_mkLetDecl(
+                self.lctx().clone().into_raw(),
+                fvar_id.clone().into_raw(),
+                n.into_raw(),
+                ty.clone().into_raw(),
+                val.into_raw(),
+                nondep as u8,
+                kind,
+            ))
+        };
+        let fvar = Expr::fvar(fvar_id);
+        self.with_lctx(lctx, |m| match m.is_class(ty)? {
+            Some(c) => m.with_new_local_instance(c, &fvar, |m| k(m, fvar.clone())),
+            None => k(m, fvar),
+        })
+    }
+
+    /// `withLocalInstances decls k` (`withLocalInstancesImp`): the class-typed declarations of
+    /// `decls` that are not implementation details and not local instances yet become local
+    /// instances.
+    fn with_local_instances<T>(
+        &self,
+        decls: &[LocalDecl],
+        k: impl FnOnce(MetaM<'_>) -> MetaResult<T>,
+    ) -> MetaResult<T> {
+        let mut insts = self.local_instances().clone();
+        let size = insts.len();
+        for decl in decls {
+            if decl.is_implementation_detail() {
+                continue;
+            }
+            if let Some(class_name) = self.is_class(decl.type_().clone())? {
+                let id = local_decl_fvar_id(decl);
+                let present = (0..insts.len()).any(|i| match insts.get(i).unwrap().fvar().view() {
+                    ExprView::Fvar { fvar_id } => unsafe {
+                        lean_name_eq(fvar_id.as_raw(), id.as_raw()) != 0
+                    },
+                    _ => panic!("fvarId!: free variable expected"),
+                });
+                if !present {
+                    insts = insts.push(LocalInstance::mk(class_name, Expr::fvar(id)));
+                }
+            }
+        }
+        if insts.len() == size {
+            return k(self.h());
+        }
+        let ctx = self.context().clone().with_local_instances(insts);
+        self.with_context(&ctx, k)
+    }
+
+    /// `withExistingLocalDecls decls k` (`withExistingLocalDeclsImp`): `decls` (with valid free
+    /// variable ids) added to the local context, and their local instances registered.
+    fn with_existing_local_decls<T>(
+        &self,
+        decls: &[LocalDecl],
+        k: impl FnOnce(MetaM<'_>) -> MetaResult<T>,
+    ) -> MetaResult<T> {
+        let mut lctx = self.lctx().clone();
+        for decl in decls {
+            lctx = unsafe {
+                own(l_Lean_LocalContext_addDecl(
+                    lctx.into_raw(),
+                    decl.clone().into_raw(),
+                ))
+            };
+        }
+        self.with_lctx(lctx, |m| m.with_local_instances(decls, k))
+    }
 }
 
 impl<'a> MetaOps<'a> for MetaM<'a> {
@@ -856,6 +940,15 @@ impl Telescope {
                     k(m, &fvars, ty)
                 })
             });
+        }
+    }
+}
+
+/// `decl.fvarId`.
+pub fn local_decl_fvar_id(decl: &LocalDecl) -> FVarId {
+    match decl.view() {
+        LocalDeclView::Cdecl { fvar_id, .. } | LocalDeclView::Ldecl { fvar_id, .. } => {
+            fvar_id.clone()
         }
     }
 }

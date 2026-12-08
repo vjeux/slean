@@ -1819,8 +1819,49 @@ pub fn synth_instance_opt(
     ty: Expr,
     max_result_size: Option<usize>,
 ) -> MetaResult<Option<Expr>> {
-    // `profileitM Exception "typeclass inference"`: profiling only (`profiler`).
-    synth_instance_core(m, ty, max_result_size)
+    // `profileitM Exception "typeclass inference" (← getOptions) (decl := type.getAppFn.constName?.getD .anonymous)`.
+    let opts = m.options().clone();
+    if unsafe { lean_get_profiler(opts.clone().into_raw()) } == 0 {
+        return synth_instance_core(m, ty, max_result_size);
+    }
+    let decl: Name = match ty.get_app_fn().view() {
+        ExprView::Const { decl_name, .. } => decl_name.clone(),
+        _ => unsafe { own(lean_box(0)) },
+    };
+    let [c, s, cc, cs] = m.abi_args();
+    // `fun _ => unsafeEIO act`: an `Except Exception (Option Expr)`.
+    let f = slean_core::closure::rust_closure(
+        1,
+        Box::new(move |_| {
+            let m = unsafe { meta_m(&c, &s, &cc, &cs) };
+            match synth_instance_core(m, ty.clone(), max_result_size) {
+                Ok(v) => Obj::ctor(1, [lean_abi::obj::into_obj(opt(v))], 0).into_raw(),
+                Err(e) => Obj::ctor(0, [lean_abi::obj::into_obj(e)], 0).into_raw(),
+            }
+        }),
+    );
+    let category = string("typeclass inference");
+    let r: Obj = unsafe {
+        own(lean_profileit(
+            category.as_raw(),
+            opts.as_raw(),
+            f.into_raw(),
+            decl.into_raw(),
+        ))
+    };
+    let v: Obj = unsafe { r.field::<Obj>(0) }.clone();
+    if r.tag() == 1 {
+        Ok(unsafe { own::<lean_abi::Option<Expr>>(v.into_raw()) }
+            .get()
+            .cloned())
+    } else {
+        Err(unsafe { own(v.into_raw()) })
+    }
+}
+
+unsafe extern "C" {
+    fn lean_profileit(category: O, opts: O, f: O, decl: O) -> O;
+    fn lean_get_profiler(opts: O) -> u8;
 }
 
 /// `catchInternalId isDefEqStuckExceptionId x h`.
