@@ -15,6 +15,7 @@ pub extern "C" fn lean_io_eprintln(
     slean_rt::lean::lean_box(0)
 }
 
+/// spec 026 FR2, FR5: owned-only constructors, getters, and updates that leave other holders' values alone.
 #[test]
 fn structure_constructor_getters_and_updates() {
     let p = Position::mk(Nat::small(3), Nat::small(14));
@@ -31,6 +32,7 @@ fn structure_constructor_getters_and_updates() {
     assert_eq!(v.line.to_small(), Some(3));
 }
 
+/// spec 026 FR3: views destructure by checked shape.
 #[test]
 fn inductive_constructors_and_views() {
     let a = Syntax::atom(SourceInfo::none(), LString::new("by"));
@@ -47,6 +49,7 @@ fn inductive_constructors_and_views() {
     }
 }
 
+/// spec 026 FR4: a wrong shape panics with the type's name.
 #[test]
 #[should_panic(expected = "Position: not a Position")]
 fn a_wrong_shape_panics() {
@@ -54,6 +57,7 @@ fn a_wrong_shape_panics() {
     let _ = Lean::<lean_types::lean::data::position::kinds::Position>::from_obj(s).line();
 }
 
+/// spec 026 FR1: the hand-written containers.
 #[test]
 fn containers() {
     let l: List<LString> = List::from_vec(vec![LString::new("a"), LString::new("b")]);
