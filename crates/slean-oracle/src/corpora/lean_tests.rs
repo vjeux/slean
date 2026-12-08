@@ -57,6 +57,49 @@ const DIRS: &[&str] = &["doc/examples/compiler"];
 
 pub struct LeanTests;
 
+/// A quick subset of [`LeanTests`] for porters: every 15th test in id order (about 300, from
+/// every directory), so that a check of a batch of ports takes minutes; the full suite stays the
+/// landing bar.
+pub struct LeanTestsSmoke;
+
+/// Every `SMOKE_STRIDE`-th test is in the smoke subset.
+pub const SMOKE_STRIDE: usize = 15;
+
+impl Corpus for LeanTestsSmoke {
+    fn name(&self) -> &'static str {
+        "lean-tests-smoke"
+    }
+
+    fn description(&self) -> &'static str {
+        "every 15th test of Lean's test suite (about 300, every area): minutes, for porters"
+    }
+
+    fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
+        // The stride applies to the whole suite, before the user's filters.
+        let all = Options {
+            filter: vec![],
+            exclude: vec![],
+            ..opts.clone()
+        };
+        let mut p = LeanTests.prepare(ctx, &all)?;
+        p.items.sort_by(|a, b| a.id.cmp(&b.id));
+        let total = p.items.len();
+        p.items = p
+            .items
+            .into_iter()
+            .enumerate()
+            .filter(|(i, _)| i % SMOKE_STRIDE == 0)
+            .map(|(_, it)| it)
+            .filter(|it| opts.selects(&it.id))
+            .collect();
+        p.notes.push(format!(
+            "smoke subset: every {SMOKE_STRIDE}th of the suite's {total} tests ({} here); `lean-tests` is the full suite",
+            p.items.len()
+        ));
+        Ok(p)
+    }
+}
+
 impl Corpus for LeanTests {
     fn name(&self) -> &'static str {
         "lean-tests"

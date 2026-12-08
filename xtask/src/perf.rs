@@ -125,6 +125,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             full: a.full,
             filter: scoped(&a.filter, name),
             exclude: scoped(&a.exclude, name),
+            busy_ok: true,
         };
         for i in c.prepare(&ctx, &opts)?.items {
             let mode = i.mode();
@@ -160,7 +161,30 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             &work.join("logs"),
         )?;
         let sizes = slean_oracle::porting::implementation_modules(&src.join("src"))?;
-        report.port = Some(slean_oracle::porting::progress_of(&sizes, &sl.bin)?);
+        let mut p = slean_oracle::porting::progress_of(&sizes, &sl.bin)?;
+        // The porting rate per agent over the last 24 hours.
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0);
+        let since = now - 24 * 3600;
+        let entries = slean_oracle::porting::port_entries(&sl.bin)?;
+        let modules: Vec<String> = entries
+            .iter()
+            .filter(|e| e.switchable())
+            .map(|e| e.module.clone())
+            .collect();
+        let starts = slean_oracle::porting::port_start_times(&repo_root(), &modules);
+        p.rates = slean_oracle::porting::owner_rates(
+            &sizes,
+            &entries,
+            &starts,
+            &|m| crate::porting::owner(m).to_string(),
+            since,
+            now,
+        );
+        p.rate_hours = 24.0;
+        report.port = Some(p);
     }
     ctx.save_file_hashes()?;
     let dir = repo_root().join("perf");

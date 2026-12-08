@@ -219,6 +219,12 @@ pub struct Progress {
     /// Partial ports, counted as not replaced: (module, real entry points, required ones).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub partial: Vec<(String, u64, u64)>,
+    /// The porting rate per agent over the `rate_hours` before the measurement (see
+    /// [`owner_rates`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rates: Vec<OwnerRate>,
+    #[serde(default)]
+    pub rate_hours: f64,
 }
 
 /// The progress `slean --slean-ported` reports for the implementation's modules `sizes`.
@@ -294,6 +300,13 @@ pub fn table(p: &Progress) -> String {
         s.push_str(&format!(
             "\nPartial ports, counted above as not replaced: {}\n",
             list.join(", ")
+        ));
+    }
+    if !p.rates.is_empty() {
+        s.push_str(&format!(
+            "\nPorting rate by agent over the {:.0} hours before this measurement (a port counts from the first commit naming its module; partial ports by their share of real entry points):\n\n{}",
+            p.rate_hours,
+            rate_table(&p.rates, &format!("{:.0} h ago", p.rate_hours))
         ));
     }
     s
@@ -388,6 +401,101 @@ pub fn progress(sizes: &BTreeMap<String, u64>, ported: &[String]) -> Progress {
         .cloned()
         .collect();
     p
+}
+
+/// One agent's porting rate: Lean code lines of the modules it ported (partial ports weighted
+/// by their share of real entry points) in total, and since a point in time.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct OwnerRate {
+    pub owner: String,
+    pub modules: usize,
+    pub lines: f64,
+    pub lines_since: f64,
+    pub hours: f64,
+}
+
+/// When each port began: the time (unix seconds) of the first commit under `crates/` that adds
+/// the string `"<module>"` (each port names its module so: `const MODULE: &str = "…"`).
+pub fn port_start_times(repo: &Path, modules: &[String]) -> BTreeMap<String, i64> {
+    let mut out = BTreeMap::new();
+    for m in modules {
+        let o = std::process::Command::new("git")
+            .arg("-C")
+            .arg(repo)
+            .args(["log", "--reverse", "--format=%at"])
+            .arg(format!("-S\"{m}\""))
+            .args(["--", "crates/"])
+            .output();
+        if let Ok(o) = o
+            && let Some(t) = String::from_utf8_lossy(&o.stdout)
+                .lines()
+                .next()
+                .and_then(|l| l.trim().parse::<i64>().ok())
+        {
+            out.insert(m.clone(), t);
+        }
+    }
+    out
+}
+
+/// The rate of each owner (`owner` maps a module to its porting agent) of the ports in
+/// `entries`, counting as recent the ports begun at or after `since`, over the hours up to
+/// `now`.
+pub fn owner_rates(
+    sizes: &BTreeMap<String, u64>,
+    entries: &[PortEntry],
+    starts: &BTreeMap<String, i64>,
+    owner: &dyn Fn(&str) -> String,
+    since: i64,
+    now: i64,
+) -> Vec<OwnerRate> {
+    let mut by: BTreeMap<String, OwnerRate> = BTreeMap::new();
+    for e in entries.iter().filter(|e| e.switchable()) {
+        let Some(&lines) = sizes.get(&e.module) else {
+            continue;
+        };
+        let share = if e.ported {
+            1.0
+        } else {
+            match (e.real, e.required) {
+                (Some(r), Some(q)) if q > 0 => r as f64 / q as f64,
+                _ => 0.0,
+            }
+        };
+        let o = owner(&e.module);
+        let r = by.entry(o.clone()).or_insert_with(|| OwnerRate {
+            owner: o,
+            hours: (now - since).max(1) as f64 / 3600.0,
+            ..Default::default()
+        });
+        r.modules += 1;
+        r.lines += lines as f64 * share;
+        if starts.get(&e.module).is_some_and(|&t| t >= since) {
+            r.lines_since += lines as f64 * share;
+        }
+    }
+    let mut v: Vec<OwnerRate> = by.into_values().collect();
+    v.sort_by(|a, b| b.lines_since.total_cmp(&a.lines_since));
+    v
+}
+
+/// The porting-rate table: per agent, ports, Lean code lines ported, lines ported since `since`
+/// and lines per hour since then.
+pub fn rate_table(rates: &[OwnerRate], since_label: &str) -> String {
+    let mut s = format!(
+        "| agent | ports | Lean code lines ported | since {since_label} | lines per hour since then |\n|---|--:|--:|--:|--:|\n"
+    );
+    for r in rates {
+        s.push_str(&format!(
+            "| {} | {} | {:.0} | {:.0} | {:.0} |\n",
+            r.owner,
+            r.modules,
+            r.lines,
+            r.lines_since,
+            r.lines_since / r.hours
+        ));
+    }
+    s
 }
 
 #[cfg(test)]

@@ -41,9 +41,13 @@ struct OracleArgs {
     /// Also items that need large downloads or long builds (the arena's real-world projects).
     #[arg(long)]
     full: bool,
-    /// Parallel jobs (default: the number of CPUs).
+    /// Parallel jobs (default: the number of CPUs; half of them for `heartbeats`, whose
+    /// per-command heartbeats depend on task timing).
     #[arg(long, short)]
     jobs: Option<usize>,
+    /// Run timing-sensitive corpora (`heartbeats`) even when the machine is busy at the start.
+    #[arg(long)]
+    busy_ok: bool,
     /// The slean binary to check (default: build `slean` in release mode and use it).
     #[arg(long)]
     slean: Option<PathBuf>,
@@ -56,6 +60,30 @@ struct OracleArgs {
     /// port alone, compared with it (the per-module parity check).
     #[arg(long)]
     rust: Option<String>,
+    /// Import images (lean-patches/0040): one run with images off, one saving every import's
+    /// image to a fresh directory, one loading them from it; each compared with the reference
+    /// and with the images-off run.
+    #[arg(long)]
+    images: bool,
+    /// A variant of slean's environment (`KEY=VALUE`, repeatable; e.g. `SLEAN_JIT=1`): one run
+    /// with the default environment, one with the variant, each compared with the reference,
+    /// and the variant's regressions against the default fail the run.
+    #[arg(long)]
+    variant: Vec<String>,
+    /// The baseline's environment for `--variant` (`KEY=VALUE`, repeatable; default: none),
+    /// e.g. `--variant-base SLEAN_AOT=0 --variant SLEAN_AOT=1`.
+    #[arg(long)]
+    variant_base: Vec<String>,
+    /// A log the variant writes, by the name of its variable (e.g. `SLEAN_JIT_LOG`,
+    /// `SLEAN_AOT_LOG`): the variant run gets a fresh file in it, and the run fails when the
+    /// variant logged no success (`… functions)` for the JIT, `slean: loaded …` for AOT
+    /// libraries), so a variant that silently did nothing cannot pass.
+    #[arg(long)]
+    variant_log: Option<String>,
+    /// `port-progress`: count ports begun at or after this time (unix seconds) in the
+    /// per-agent porting rate (default: 24 hours ago).
+    #[arg(long)]
+    rate_since: Option<i64>,
     /// Cross-check every Rust replacement against the original on every call
     /// (`SLEAN_CROSSCHECK=1`; a difference aborts slean, failing the item).
     #[arg(long)]
@@ -247,6 +275,32 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         };
         let p = slean_oracle::porting::progress_of(&sizes, &bin)?;
         println!("{}", slean_oracle::porting::table(&p));
+        // The porting rate per agent: ports begun since `--rate-since` (default: 24 hours ago).
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0);
+        let since = a.rate_since.unwrap_or(now - 24 * 3600);
+        let entries = slean_oracle::porting::port_entries(&bin)?;
+        let modules: Vec<String> = entries
+            .iter()
+            .filter(|e| e.switchable())
+            .map(|e| e.module.clone())
+            .collect();
+        let starts = slean_oracle::porting::port_start_times(&repo_root(), &modules);
+        let rates = slean_oracle::porting::owner_rates(
+            &sizes,
+            &entries,
+            &starts,
+            &|m| crate::porting::owner(m).to_string(),
+            since,
+            now,
+        );
+        println!(
+            "Porting rate by agent (a port counts from the first commit naming its module; partial ports by their share of real entry points; {:.1} hours):\n\n{}",
+            (now - since) as f64 / 3600.0,
+            slean_oracle::porting::rate_table(&rates, &format!("unix {since}"))
+        );
         return Ok(());
     }
     let corpus = corpora::by_name(&a.corpus).ok_or_else(|| {
@@ -313,14 +367,20 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         None
     };
     let jobs = a.jobs.unwrap_or_else(|| {
-        std::thread::available_parallelism()
+        let n = std::thread::available_parallelism()
             .map(|n| n.get())
-            .unwrap_or(1)
+            .unwrap_or(1);
+        if a.corpus == "heartbeats" {
+            (n / 2).max(1)
+        } else {
+            n
+        }
     });
     let opts = Options {
         full: a.full,
         filter: a.filter.clone(),
         exclude: a.exclude.clone(),
+        busy_ok: a.busy_ok,
     };
     // A context whose slean (if any) runs with `extra` added to its environment.
     let make_ctx = |extra: Vec<(String, String)>| -> Result<Ctx, String> {
@@ -338,6 +398,208 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         )
     };
     let rust_env = |spec: &str| vec![(slean_oracle::slean::RUST_ENV.to_string(), spec.to_string())];
+    // Several runs of the corpus with different slean environments, each compared with the
+    // reference and with the first (the baseline): its regressions fail the run.
+    let run_passes = |title: &str,
+                      file_tag: &str,
+                      passes: Vec<(String, Vec<(String, String)>)>|
+     -> Result<usize, String> {
+        let mut reports = vec![];
+        for (label, extra) in passes {
+            let r = run::run(&make_ctx(extra)?, corpus.as_ref(), &opts, &modes)?;
+            r.write(
+                &work
+                    .join("reports")
+                    .join(format!("{}-{file_tag}-{label}.json", corpus.name())),
+            )?;
+            println!("{file_tag} {label}: {}", r.summary(a.details));
+            if corpus.name() == "heartbeats" {
+                println!(
+                    "{file_tag} {label}: {}",
+                    slean_oracle::corpora::heartbeats::aggregate(&r.results)
+                );
+            }
+            reports.push((label, r));
+        }
+        let count = |r: &slean_oracle::report::Report, s: Status| {
+            r.results.iter().filter(|x| x.status == s).count()
+        };
+        println!(
+            "\n{title} ({}, {} items):\n",
+            corpus.name(),
+            reports[0].1.results.len()
+        );
+        println!(
+            "| pass | pass | fail | declined | timeout/error | regressions against {} |",
+            reports[0].0
+        );
+        println!("|---|--:|--:|--:|--:|--:|");
+        let mut total = 0;
+        for (label, r) in &reports {
+            let reg = r.regressions(&reports[0].1);
+            total += reg.len();
+            println!(
+                "| {label} | {} | {} | {} | {} | {} |",
+                count(r, Status::Pass),
+                count(r, Status::Fail),
+                count(r, Status::Declined),
+                count(r, Status::Timeout) + count(r, Status::Error),
+                reg.len()
+            );
+            for x in reg.iter().take(a.details) {
+                println!("{file_tag} {label}: regression: {x}");
+            }
+        }
+        Ok(total)
+    };
+    let var = |k: &str, v: &str| (k.to_string(), v.to_string());
+    if a.images {
+        if bin.is_none() {
+            return Err("--images needs slean (not --reference-only)".into());
+        }
+        // A fresh image directory per invocation; the pass variable (part of the key) keeps
+        // the saving and loading runs from reusing each other's cached results, and the nonce
+        // keeps a later invocation from reusing either.
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0)
+            .to_string();
+        let dir = work.join("images").join(&nonce);
+        std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        let dir_s = dir.to_string_lossy().to_string();
+        let save_log = dir.with_extension("save.log");
+        let hit_log = dir.with_extension("hit.log");
+        let passes = vec![
+            ("off".to_string(), vec![var("SLEAN_IMAGES", "0")]),
+            (
+                "save".to_string(),
+                vec![
+                    var("SLEAN_IMAGES", "always"),
+                    var("SLEAN_IMAGE_DIR", &dir_s),
+                    var("SLEAN_IMAGE_PASS", &format!("save-{nonce}")),
+                    var("SLEAN_IMAGE_LOG", &save_log.to_string_lossy()),
+                ],
+            ),
+            (
+                "hit".to_string(),
+                vec![
+                    var("SLEAN_IMAGES", "always"),
+                    var("SLEAN_IMAGE_DIR", &dir_s),
+                    var("SLEAN_IMAGE_PASS", &format!("hit-{nonce}")),
+                    var("SLEAN_IMAGE_LOG", &hit_log.to_string_lossy()),
+                ],
+            ),
+        ];
+        let total = run_passes(
+            &format!("Import images (directory {})", dir.display()),
+            "images",
+            passes,
+        )?;
+        let images = std::fs::read_dir(&dir).map(|d| d.count()).unwrap_or(0);
+        let events = |log: &std::path::Path, event: &str| {
+            std::fs::read_to_string(log)
+                .unwrap_or_default()
+                .lines()
+                .filter(|l| l.split(' ').next() == Some(event))
+                .count()
+        };
+        let (saves, hits, misses) = (
+            events(&save_log, "save"),
+            events(&hit_log, "hit"),
+            events(&hit_log, "miss") + events(&hit_log, "reject"),
+        );
+        println!(
+            "\n{images} file(s) in the image directory; saving pass: {saves} image(s) saved; loading pass: {hits} hit(s), {misses} miss(es) or rejection(s) (SLEAN_IMAGE_LOG)"
+        );
+        return if total > 0 {
+            Err(format!("{total} regression(s) with import images"))
+        } else if images == 0 || saves == 0 {
+            Err("the saving pass wrote no image: the image passes checked nothing".into())
+        } else if hits == 0 {
+            Err("the loading pass hit no image: it checked nothing".into())
+        } else {
+            Ok(())
+        };
+    }
+    if !a.variant.is_empty() {
+        if bin.is_none() {
+            return Err("--variant needs slean (not --reference-only)".into());
+        }
+        let parse = |list: &[String]| -> Result<Vec<(String, String)>, String> {
+            list.iter()
+                .map(|kv| {
+                    kv.split_once('=')
+                        .map(|(k, v)| var(k, v))
+                        .ok_or_else(|| format!("{kv:?}: expected KEY=VALUE"))
+                })
+                .collect()
+        };
+        // Both runs are fresh: what a variant changes (a native library next to the oleans,
+        // say) is not part of the results' key.
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0)
+            .to_string();
+        let mut base = parse(&a.variant_base)?;
+        base.push(var("SLEAN_ORACLE_RUN", &nonce));
+        let mut extra = parse(&a.variant)?;
+        extra.push(var("SLEAN_ORACLE_RUN", &nonce));
+        let log = a.variant_log.as_ref().map(|v| {
+            (
+                v.clone(),
+                work.join("logs").join(format!("variant-{nonce}-{v}.log")),
+            )
+        });
+        if let Some((v, path)) = &log {
+            std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
+            let _ = std::fs::remove_file(path);
+            extra.push(var(v, &path.to_string_lossy()));
+        }
+        let label = a.variant.join(" ");
+        let base_label = if a.variant_base.is_empty() {
+            "default".to_string()
+        } else {
+            a.variant_base.join(" ")
+        };
+        let total = run_passes(
+            &format!("Variant {label} against {base_label}"),
+            "variant",
+            vec![
+                (base_label.replace([' ', '/'], "_"), base),
+                (label.replace([' ', '/'], "_"), extra),
+            ],
+        )?;
+        let mut silent = false;
+        if let Some((v, path)) = &log {
+            let text = std::fs::read_to_string(path).unwrap_or_default();
+            let lines: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
+            let ok = |l: &str| l.ends_with("functions)") || l.starts_with("slean: loaded");
+            let good = lines.iter().filter(|l| ok(l)).count();
+            let other: Vec<&&str> = lines.iter().filter(|l| !ok(l)).collect();
+            println!(
+                "\n{v} ({}): {} line(s), {good} success(es), {} other",
+                path.display(),
+                lines.len(),
+                other.len()
+            );
+            for l in other.iter().take(a.details) {
+                println!("  {l}");
+            }
+            silent = good == 0;
+        }
+        return if total > 0 {
+            Err(format!("{total} regression(s) with {label}"))
+        } else if silent {
+            Err(format!(
+                "the variant logged no success in {}: it may have done nothing",
+                a.variant_log.as_deref().unwrap_or_default()
+            ))
+        } else {
+            Ok(())
+        };
+    }
     if a.rust.as_deref() == Some("each") {
         let Some(b) = &bin else {
             return Err("--rust each needs slean (not --reference-only)".into());
@@ -428,6 +690,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         report.write(p)?;
     }
     println!("{}", report.summary(a.details));
+    if corpus.name() == "heartbeats" {
+        println!(
+            "{}",
+            slean_oracle::corpora::heartbeats::aggregate(&report.results)
+        );
+    }
     println!("report: {}", latest.display());
     if let Some(log) = &check_log {
         let (_, slean_runs) = ctx.cache.stats("slean");

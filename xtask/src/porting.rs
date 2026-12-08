@@ -649,7 +649,7 @@ const OWNERS: &[(&str, &str)] = &[
 
 /// The owner of a module: the first prefix of `OWNERS` that is the module or one of its
 /// ancestors.
-fn owner(module: &str) -> &'static str {
+pub(crate) fn owner(module: &str) -> &'static str {
     OWNERS
         .iter()
         .find(|(p, _)| module == *p || module.starts_with(&format!("{p}.")))

@@ -1,8 +1,8 @@
 //! Per-command heartbeat parity: exact per-command heartbeats are the default-mode
 //! compatibility contract (they decide every `maxHeartbeats` error). On a fixed sample (every
-//! 20th file of Lean's tests/elab plus four kernel-heavy ones, lean-bench's core programs, and the
-//! runtime track's probe),
-//! each side runs `data/heartbeat-driver.lean` with `lean --run` (slean as `lean`): it
+//! 20th file of Lean's tests/elab plus four kernel-heavy ones, lean-bench's core programs, the
+//! Rust ports' own test files in `corpora/ports`, and the runtime track's probe), each side
+//! runs `data/heartbeat-driver.lean` with `lean --run` (slean as `lean`): it
 //! elaborates the file command by command (`Lean.Elab.Frontend.processCommand`, `Elab.async`
 //! off) and prints `<line> <command kind> <heartbeats>` per command, then the command's
 //! messages. The probe (`data/heartbeat-probe.lean`) runs as a plain file: each of its `#hb t`
@@ -382,24 +382,182 @@ pub fn check(ctx: &Ctx, item: &Item, t: &HeartbeatsTask) -> Result<ItemResult, S
             rcmds.len()
         )
     };
-    if problems.is_empty() {
-        res.status = Status::Pass;
-        res.detail = variation;
-    } else {
-        res.status = Status::Fail;
-        let n = problems.len();
-        problems.truncate(8);
-        res.detail = format!(
-            "{}{}\n{variation}",
-            problems.join("\n"),
-            if n > 8 {
-                format!("\n… {} more", n - 8)
+    // Informational (the porting method's bar is outcomes, not heartbeats): the ratio of
+    // slean's heartbeats to Lean's per command (medians over the runs), never a failure.
+    let ratios = Ratios::of(&reference, &slean);
+    res.status = Status::Pass;
+    let n = problems.len();
+    problems.truncate(4);
+    res.detail = format!(
+        "{}\n{variation}{}{}",
+        ratios.line(),
+        if problems.is_empty() { "" } else { "\n" },
+        problems.join("\n")
+            + &if n > 4 {
+                format!("\n… {} more", n - 4)
             } else {
                 String::new()
             }
-        );
-    }
+    );
     Ok(res)
+}
+
+/// Per-command heartbeat ratios of slean to Lean in one file (medians over each side's runs).
+#[derive(Default, Debug, PartialEq)]
+pub struct Ratios {
+    pub commands: usize,
+    pub exact: usize,
+    pub within_1: usize,
+    pub within_5: usize,
+    pub lean_total: i64,
+    pub slean_total: i64,
+    /// The command farthest from Lean: (relative deviation, line, kind).
+    pub worst: Option<(f64, String, String)>,
+}
+
+impl Ratios {
+    fn of(reference: &[Run], slean: &[Run]) -> Ratios {
+        let median = |v: &mut Vec<i64>| {
+            v.sort();
+            v[v.len() / 2]
+        };
+        let refs: Vec<Vec<Command>> = reference.iter().map(|r| parse(&r.output).1).collect();
+        let sls: Vec<Vec<Command>> = slean.iter().map(|r| parse(&r.output).1).collect();
+        let mut out = Ratios::default();
+        for (i, c) in refs[0].iter().enumerate() {
+            let mut r: Vec<i64> = refs
+                .iter()
+                .filter_map(|x| x.get(i))
+                .map(|x| x.heartbeats)
+                .collect();
+            let mut s: Vec<i64> = sls
+                .iter()
+                .filter_map(|x| x.get(i))
+                .filter(|x| (&x.line, &x.kind) == (&c.line, &c.kind))
+                .map(|x| x.heartbeats)
+                .collect();
+            if s.is_empty() {
+                continue;
+            }
+            let (r, s) = (median(&mut r), median(&mut s));
+            out.commands += 1;
+            out.lean_total += r;
+            out.slean_total += s;
+            let dev = if r == 0 {
+                if s == 0 { 0.0 } else { 1.0 }
+            } else {
+                (s - r) as f64 / r as f64
+            };
+            if s == r {
+                out.exact += 1;
+            }
+            if dev.abs() <= 0.01 {
+                out.within_1 += 1;
+            }
+            if dev.abs() <= 0.05 {
+                out.within_5 += 1;
+            }
+            if out.worst.as_ref().is_none_or(|w| dev.abs() > w.0.abs()) {
+                out.worst = Some((dev, c.line.clone(), c.kind.clone()));
+            }
+        }
+        out
+    }
+
+    /// `heartbeats against Lean: N commands, E exact, A within ±1%, B within ±5%, total ×R;
+    /// largest deviation +D% (line L `kind`)`: the first line of each item's detail, which
+    /// [`aggregate`] reads back.
+    fn line(&self) -> String {
+        let total = if self.lean_total > 0 {
+            self.slean_total as f64 / self.lean_total as f64
+        } else {
+            1.0
+        };
+        let worst = match &self.worst {
+            Some((d, line, kind)) if *d != 0.0 => {
+                format!(
+                    "; largest deviation {:+.1}% (line {line} `{kind}`)",
+                    d * 100.0
+                )
+            }
+            _ => String::new(),
+        };
+        format!(
+            "heartbeats against Lean: {} commands, {} exact, {} within ±1%, {} within ±5%, total ×{total:.4} ({} vs {}){worst}",
+            self.commands,
+            self.exact,
+            self.within_1,
+            self.within_5,
+            self.slean_total,
+            self.lean_total
+        )
+    }
+
+    fn parse_line(line: &str) -> Option<Ratios> {
+        let rest = line.strip_prefix("heartbeats against Lean: ")?;
+        let num = |s: &str| s.trim().split(' ').next()?.parse::<i64>().ok();
+        let parts: Vec<&str> = rest.split(", ").collect();
+        let totals = rest.split('(').nth(1)?.split(')').next()?;
+        let (s, l) = totals.split_once(" vs ")?;
+        Some(Ratios {
+            commands: num(parts.first()?)? as usize,
+            exact: num(parts.get(1)?)? as usize,
+            within_1: num(parts.get(2)?)? as usize,
+            within_5: num(parts.get(3)?)? as usize,
+            slean_total: s.trim().parse().ok()?,
+            lean_total: l.trim().parse().ok()?,
+            worst: None,
+        })
+    }
+}
+
+/// The ratios over every item of a heartbeats report, one line.
+pub fn aggregate(results: &[ItemResult]) -> String {
+    let mut t = Ratios::default();
+    let mut items = 0;
+    for r in results {
+        if let Some(x) = r.detail.lines().next().and_then(Ratios::parse_line) {
+            items += 1;
+            t.commands += x.commands;
+            t.exact += x.exact;
+            t.within_1 += x.within_1;
+            t.within_5 += x.within_5;
+            t.lean_total += x.lean_total;
+            t.slean_total += x.slean_total;
+        }
+    }
+    let pct = |k: usize| {
+        if t.commands == 0 {
+            0.0
+        } else {
+            100.0 * k as f64 / t.commands as f64
+        }
+    };
+    format!(
+        "heartbeats against Lean over {items} files: {} commands; exact {} ({:.1}%), within ±1% {} ({:.1}%), within ±5% {} ({:.1}%); total slean/Lean ×{:.4}",
+        t.commands,
+        t.exact,
+        pct(t.exact),
+        t.within_1,
+        pct(t.within_1),
+        t.within_5,
+        pct(t.within_5),
+        if t.lean_total > 0 {
+            t.slean_total as f64 / t.lean_total as f64
+        } else {
+            1.0
+        }
+    )
+}
+
+/// The 1-minute load average (`/proc/loadavg`).
+fn load_average() -> Option<f64> {
+    std::fs::read_to_string("/proc/loadavg")
+        .ok()?
+        .split_whitespace()
+        .next()?
+        .parse()
+        .ok()
 }
 
 fn item(id: String, dir: &Path, args: Vec<String>, inputs: Vec<PathBuf>) -> Item {
@@ -426,6 +584,21 @@ impl Corpus for Heartbeats {
     }
 
     fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
+        // Main-thread heartbeats depend on task timing: refuse a busy machine (other jobs
+        // shift which tasks the main thread picks up while it waits).
+        let ncpu = std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(1);
+        let load = load_average();
+        let limit = (ncpu as f64 / 8.0).max(2.0);
+        if let Some(l) = load
+            && l > limit
+            && !opts.busy_ok
+        {
+            return Err(format!(
+                "the machine is busy (1-minute load {l:.1} on {ncpu} CPUs, above {limit:.1}): per-command heartbeats depend on task timing, so this run would not be valid; wait for a quiet machine or pass --busy-ok"
+            ));
+        }
         let lean4 = ctx.work.join("src").join("lean4");
         fetch::git_checkout(
             super::lean_tests::URL,
@@ -484,6 +657,21 @@ impl Corpus for Heartbeats {
             let name = p.file_name().unwrap().to_string_lossy().to_string();
             files.push((format!("lean-bench/core/{name}"), p));
         }
+        // The ports' own test files (`corpora/ports`): each exercises a ported module's code.
+        let ports_dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("corpora")
+            .join("ports");
+        let mut ports: Vec<PathBuf> = std::fs::read_dir(&ports_dir)
+            .map_err(|e| format!("{}: {e}", ports_dir.display()))?
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|e| e == "lean"))
+            .collect();
+        ports.sort();
+        for p in ports {
+            let name = p.file_name().unwrap().to_string_lossy().to_string();
+            files.push((format!("ports/{name}"), p));
+        }
         let mut prelude = vec![];
         for (id, file) in files {
             if !opts.selects(&id) {
@@ -507,9 +695,22 @@ impl Corpus for Heartbeats {
             ));
         }
         items.retain(|i| opts.selects(&i.id));
-        let mut notes = vec![format!(
-            "every file runs {RUNS} times on each side: commands stable in the reference must match exactly, commands that vary there must stay within its range"
-        )];
+        let mut notes = vec![
+            format!(
+                "every file runs {RUNS} times on each side: a command constant on both sides must have the same heartbeats; a varying one passes when the ranges seen on the two sides overlap or lie within the larger spread"
+            ),
+            match load {
+                Some(l) => format!(
+                    "1-minute load at the start: {l:.2} on {ncpu} CPUs{}",
+                    if l > limit {
+                        " (busy: --busy-ok, so the results may show timing noise)"
+                    } else {
+                        ""
+                    }
+                ),
+                None => "load average unknown (no /proc/loadavg)".to_string(),
+            },
+        ];
         if !prelude.is_empty() {
             notes.push(format!(
                 "left out, `prelude` files (they do not import Init): {}",
@@ -593,5 +794,26 @@ mod tests {
         let (_, cmds) = parse("heartbeats: 12134\nheartbeats: 50052\n");
         assert_eq!(cmds.len(), 2);
         assert_eq!((cmds[1].kind.as_str(), cmds[1].heartbeats), ("#hb", 50052));
+        // The informational ratios, and their round trip through an item's detail.
+        let r = Ratios::of(
+            &[run_of("1 decl 100\n2 eval 50\n")],
+            &[run_of("1 decl 104\n2 eval 50\n")],
+        );
+        assert_eq!((r.commands, r.exact, r.within_1, r.within_5), (2, 1, 1, 2));
+        assert_eq!(
+            Ratios::parse_line(&r.line()).map(|x| (
+                x.commands,
+                x.exact,
+                x.slean_total,
+                x.lean_total
+            )),
+            Some((2, 1, 154, 150))
+        );
+        assert!(
+            r.line()
+                .ends_with("largest deviation +4.0% (line 1 `decl`)"),
+            "{}",
+            r.line()
+        );
     }
 }

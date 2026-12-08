@@ -33,6 +33,7 @@ of differing `.olean` files). `cargo xtask perf` measures speed on the same item
 
 | Corpus | Items | Modes |
 |---|---|---|
+| `lean-tests-smoke` | every 15th test of `lean-tests` (305), for quick checks | elab |
 | `lean-tests` | Lean v4.36.0's own test suite (`tests/`, `doc/examples`), run by its own scripts: elab, elab_fail, elab_bench, compile, compile_bench, docparse, server, server_interactive, misc, misc_dir, pkg, and Lake's tests. The reference passes all 4563 (two Lake tests disabled upstream, which exit before running anything, are left out). | elab |
 | `arena` | the Lean Kernel Arena's tests, exports built like the arena's `lka.py` does; `--full` adds the real-world projects (Mathlib, cslib, …). The reference's verdicts equal those of the arena's own `official` checker on all 272 default tests. | kernel |
 | `lean-core` | the toolchain's own library (Init, Std, Lean, Lake, …) exported with `leanexport` | kernel, decls |
@@ -82,23 +83,43 @@ same `--setup` file, outputs redirected to fresh files. The `--json` messages, t
 and every output (`.olean` with its `.server` and `.private` parts, `.ilean`, the C file) must
 be equal on both sides, and the reference's must equal what its Lake build wrote.
 
-## Heartbeats
+## Heartbeats (information)
 
-Exact per-command heartbeats are the default-mode compatibility contract: they decide every
-`maxHeartbeats` error. `cargo xtask oracle heartbeats` elaborates each sample file command by
-command on both sides (`Lean.Elab.Frontend.processCommand`, `Elab.async` off,
-`IO.getNumHeartbeats` read around that one call) and compares per command. Some commands'
-heartbeats vary from run to run in the release itself (task work charged to the main thread
-depending on timing), so each file runs 5 times on each side: a command that never varies on
-either side must have the same heartbeats on both; a varying one passes when the ranges seen on
-the two sides overlap or lie within the larger spread of each other; messages are compared
-where the reference's runs agree; each item reports how many commands vary. The release run
-against itself passes all 187 items under this rule. Measured on the sample, release against
-release (10 runs per file): 57 of 187 files have commands whose heartbeats vary (676 of 5,663
-commands; largest spread 3,050 heartbeats, on a command of tests/elab/grind_lint_misc.lean), so
-Lean's own heartbeat-budgeted outcomes are not deterministic on those commands. Both sides run with `LEAN_BACKTRACE=0` and the same number
-of environment variables (code that reads the whole environment charges heartbeats per
-variable; the reference side gets padding variables in every corpus).
+Heartbeats decide every `maxHeartbeats` error; PORT-DESIGN.md asks that slean never charge
+more than Lean and be exact where Lean's tests assert a timeout. `cargo xtask oracle heartbeats`
+elaborates each sample file command by command on both sides (`Lean.Elab.Frontend.processCommand`
+with `leakEnv := true` as `lean file.lean` imports, `Elab.async` off, `IO.getNumHeartbeats` read
+around that one call), five runs per side, and reports, never failing: per file "N commands, E
+exact, A within ±1%, B within ±5%, total ×R, largest deviation", and one line over the sample.
+Medians are compared, because some commands' heartbeats vary from run to run in the release
+itself (task work charged to the main thread depending on timing): release against release, 10
+runs per file, 57 of 187 files have commands that vary (676 of 5,663 commands; largest spread
+3,050 heartbeats, tests/elab/grind_lint_misc.lean), so Lean's own heartbeat-budgeted outcomes
+are not deterministic on those commands. Both sides run with `LEAN_BACKTRACE=0` and the same
+number of environment variables (code that reads the whole environment charges heartbeats per
+variable; the reference side gets padding variables in every corpus). Since task timing moves
+heartbeats, the run refuses a busy machine (1-minute load above max(2, CPUs/8) at the start,
+recorded in the report; `--busy-ok` overrides) and uses half the CPUs unless `-j` says
+otherwise. The sample: every 20th file of tests/elab, four kernel-heavy ones, lean-bench's
+core programs, the runtime track's `#hb` probe, and test files for ported code in
+`corpora/ports/`.
+
+## Quick checks and variants
+
+- `lean-tests-smoke`: every 15th test of Lean's suite (305 of 4563, from every directory), about
+  four minutes on 40 cores; the full `lean-tests` stays the landing bar.
+- `--variant KEY=VALUE` (repeatable) with `--variant-base KEY=VALUE`: runs the corpus with the
+  base environment and with the variant (both fresh), compares each with the reference, and
+  fails on the variant's regressions against the base; `--variant-log SLEAN_JIT_LOG` /
+  `SLEAN_AOT_LOG` gives the variant a fresh log and fails when it logged no success, so a native
+  path that silently stayed off cannot pass.
+- `--images`: import images off, saved to a fresh directory, then loaded from it
+  (`SLEAN_IMAGE_LOG` must show saves, then hits), each compared with the reference and with
+  images off.
+- `port-progress --rate-since <unix>`: the share of Lean's implementation ported, and per agent
+  the ports, Lean code lines ported and lines per hour since that time (a port counts from the
+  first commit naming its module; partial ports by their share of real entry points). The perf
+  README's port section shows the last 24 hours.
 
 ## Rust ports of Lean's implementation
 

@@ -23,6 +23,8 @@ pub struct Options {
     pub filter: Vec<String>,
     /// Skip items whose id contains one of these.
     pub exclude: Vec<String>,
+    /// Run timing-sensitive corpora even when the machine is busy at the start.
+    pub busy_ok: bool,
 }
 
 impl Options {
@@ -66,6 +68,7 @@ pub fn all() -> Vec<Box<dyn Corpus>> {
         Box::new(lean_bench::LeanBench),
         Box::new(lean_core::LeanCore),
         Box::new(lean_tests::LeanTests),
+        Box::new(lean_tests::LeanTestsSmoke),
         Box::new(mathlib::Mathlib),
         Box::new(mathlib_slice::MathlibSlice { whole: false }),
         Box::new(mathlib_slice::MathlibSlice { whole: true }),

@@ -25,7 +25,8 @@ unsafe def main (args : List String) : IO UInt32 := do
   let inputCtx := Parser.mkInputContext input file
   let (header, parserState, messages) ← Parser.parseHeader inputCtx
   let opts := Elab.async.set {} false
-  let (env, messages) ← processHeader header opts messages inputCtx
+  -- `leakEnv := true` as `lean file.lean` imports (the path that uses import images).
+  let (env, messages) ← processHeader header opts messages inputCtx (leakEnv := true)
   for m in messages.reportedPlusUnreported.toList do
     IO.print (← m.toString (includeEndPos := true))
   let ctx : Frontend.Context := { inputCtx }
