@@ -369,11 +369,18 @@ fn read_fast(src: &dyn Source, size: u64, threads: usize) -> Option<Export> {
     let id_bound = (size / 4).min(u64::from(LOCAL_BIT) - 1) + 1;
     let next = AtomicUsize::new(0);
     let bail = AtomicBool::new(false);
-    let parsed: std::sync::Mutex<Vec<(usize, Chunk)>> =
-        std::sync::Mutex::new(Vec::with_capacity(n_chunks));
+    // Names, levels and declarations are interned in file order on this thread while
+    // the workers parse later chunks. The expression count is only known once every
+    // chunk is parsed, so references to expressions are checked against it at the end.
+    let mut load = Load::new(&store);
+    load.dense_exprs = Some((id_bound.min(u64::from(u32::MAX))) as u32);
+    let mut chunks: Vec<Chunk> = Vec::with_capacity(n_chunks);
+    let mut t_parsed = t0;
+    let (tx, rx) = mpsc::channel::<(usize, Chunk)>();
     std::thread::scope(|s| {
         for _ in 0..threads {
-            let (next, bail, parsed, store) = (&next, &bail, &parsed, &store);
+            let (next, bail, store) = (&next, &bail, &store);
+            let tx = tx.clone();
             s.spawn(move || {
                 loop {
                     let k = next.fetch_add(1, Ordering::Relaxed);
@@ -391,38 +398,44 @@ fn read_fast(src: &dyn Source, size: u64, threads: usize) -> Option<Export> {
                     if c.fallback || c.err.is_some() {
                         bail.store(true, Ordering::Relaxed);
                     }
-                    parsed
-                        .lock()
-                        .unwrap_or_else(|p| p.into_inner())
-                        .push((k, c));
+                    if tx.send((k, c)).is_err() {
+                        break;
+                    }
                 }
             });
         }
-    });
-    if bail.load(Ordering::Relaxed) {
-        return None;
-    }
-    let mut parsed = parsed.into_inner().unwrap_or_else(|p| p.into_inner());
-    parsed.sort_by_key(|(k, _)| *k);
-    let mut chunks: Vec<Chunk> = parsed.into_iter().map(|(_, c)| c).collect();
-    let n: u64 = chunks.iter().map(|c| c.n_exprs).sum();
-    let end = chunks.iter().map(|c| c.expr_end).max().unwrap_or(0);
-    if end != n || n >= u64::from(LOCAL_BIT) {
-        return None;
-    }
-    // Names, levels and declarations, in file order.
-    let t1 = std::time::Instant::now();
-    let mut load = Load::new(&store);
-    load.dense_exprs = Some(n as u32);
-    for c in chunks.iter_mut() {
-        let recs = std::mem::take(&mut c.recs);
-        for r in recs {
-            if load.record(r, &c.ar).is_err() {
-                return None;
+        drop(tx);
+        let mut pending: BTreeMap<usize, Chunk> = BTreeMap::new();
+        for (k, c) in rx.iter() {
+            pending.insert(k, c);
+            while let Some(mut c) = pending.remove(&chunks.len()) {
+                if bail.load(Ordering::Relaxed) || c.fallback || c.err.is_some() {
+                    bail.store(true, Ordering::Relaxed);
+                    break;
+                }
+                let recs = std::mem::take(&mut c.recs);
+                for r in recs {
+                    if load.record(r, &c.ar).is_err() {
+                        bail.store(true, Ordering::Relaxed);
+                        break;
+                    }
+                }
+                load.line += c.lines;
+                chunks.push(c);
             }
         }
-        load.line += c.lines;
+        t_parsed = std::time::Instant::now();
+    });
+    if bail.load(Ordering::Relaxed) || chunks.len() != n_chunks {
+        return None;
     }
+    let n: u64 = chunks.iter().map(|c| c.n_exprs).sum();
+    let end = chunks.iter().map(|c| c.expr_end).max().unwrap_or(0);
+    if end != n || n >= u64::from(LOCAL_BIT) || load.max_expr_ref.load(Ordering::Relaxed) >= n {
+        return None;
+    }
+    load.dense_exprs = Some(n as u32);
+    let t1 = t_parsed;
     // Translate the expressions' names, levels and literals.
     let t2 = std::time::Instant::now();
     let ok = AtomicBool::new(true);
@@ -448,9 +461,8 @@ fn read_fast(src: &dyn Source, size: u64, threads: usize) -> Option<Export> {
     }
     if times {
         eprintln!(
-            "read phases: parse {:.2?}, records {:.2?}, fix-up {:.2?}, store finish {:.2?}",
+            "read phases: parse and records {:.2?}, fix-up {:.2?}, store finish {:.2?}",
             t1 - t0,
-            t2 - t1,
             t3 - t2,
             t3.elapsed()
         );
@@ -651,6 +663,9 @@ struct Load<'s> {
     lvl_scratch: Vec<LevelId>,
     /// Fast path: expressions are numbered densely, export id = store id, below this.
     dense_exprs: Option<u32>,
+    /// Fast path: the largest expression id referenced, checked against the expression
+    /// count once it is known.
+    max_expr_ref: std::sync::atomic::AtomicU64,
 }
 
 impl<'s> Load<'s> {
@@ -669,6 +684,7 @@ impl<'s> Load<'s> {
             line: 0,
             lvl_scratch: Vec::new(),
             dense_exprs: None,
+            max_expr_ref: std::sync::atomic::AtomicU64::new(0),
         }
     }
 
@@ -714,6 +730,9 @@ impl<'s> Load<'s> {
     fn expr(&self, id: u64) -> Result<ExprId, String> {
         if let Some(n) = self.dense_exprs {
             return if id < u64::from(n) {
+                if id > self.max_expr_ref.load(Ordering::Relaxed) {
+                    self.max_expr_ref.store(id, Ordering::Relaxed);
+                }
                 Ok(ExprId(id as u32))
             } else {
                 Err(format!("reference to undefined expression {id}"))
