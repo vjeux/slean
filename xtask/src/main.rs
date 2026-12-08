@@ -11,6 +11,7 @@ mod externs;
 mod interfaces;
 mod ir;
 mod kbench;
+mod layout_fields;
 mod lean_build;
 mod lean_patches;
 mod lean_scan;
@@ -54,6 +55,7 @@ fn usage() -> String {
         kbench::BUILD_USAGE,
         callgrind::USAGE,
         core_selftest::USAGE,
+        layout_fields::USAGE,
         downstream_summary::USAGE,
         port_skeleton::USAGE,
         ir::USAGE,
@@ -95,6 +97,7 @@ fn main() {
         Some("interfaces") => interfaces::run(args),
         Some("abi-gen") => abi_gen::run(args),
         Some("core-selftest") => core_selftest::run(args),
+        Some("layout-fields") => layout_fields::run(args),
         Some("downstream-summary") => downstream_summary::run(args),
         Some("port-skeleton") => port_skeleton::run(args),
         Some("elab-prof") => elab_prof::run(args),
