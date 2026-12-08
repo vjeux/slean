@@ -42,6 +42,7 @@ pub mod monad;
 pub mod num;
 pub mod obj;
 pub mod ptrmap;
+pub mod sarray;
 pub mod statics;
 pub mod threads;
 
@@ -49,6 +50,7 @@ pub use containers::{ArrayMut, LArray, LString, Nat};
 pub use num::Int;
 pub use obj::{Ctor, CtorInit, CtorMut, HashEq, Kind, Lean, Obj, Value};
 pub use ptrmap::PtrMap;
+pub use sarray::{LByteArray, LFloat32Array, LFloatArray, LScalarArray};
 pub use statics::{LeanLazy, LeanStatic};
 pub use threads::{Persistent, Shared};
 

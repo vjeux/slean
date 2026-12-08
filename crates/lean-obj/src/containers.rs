@@ -2,9 +2,10 @@
 
 use crate::obj::{Obj, Value, sealed};
 use slean_rt::lean::{
-    lean_alloc_array, lean_array_capacity, lean_array_cptr, lean_array_pop, lean_array_push,
-    lean_array_size, lean_box, lean_dec, lean_inc, lean_mk_empty_array, lean_mk_string_from_bytes,
-    lean_string_cstr, lean_string_size,
+    lean_alloc_array, lean_alloc_string, lean_array_capacity, lean_array_cptr, lean_array_pop,
+    lean_array_push, lean_array_size, lean_box, lean_dec, lean_inc, lean_mk_empty_array,
+    lean_string_capacity, lean_string_cstr, lean_string_len, lean_string_size, lean_string_wcstr,
+    lean_to_string,
 };
 use std::marker::PhantomData;
 
@@ -247,25 +248,109 @@ impl Value for LString {
 
 impl LString {
     pub fn new(s: &str) -> LString {
-        // SAFETY: Lean copies the bytes into a fresh string object (valid UTF-8 from `&str`).
-        LString {
-            obj: unsafe {
-                Obj::from_raw(lean_mk_string_from_bytes(s.as_ptr() as *const _, s.len()))
-            },
+        let n = s.len();
+        // SAFETY: a fresh string object (lean_alloc_string, the layout primitive) with room for
+        // the bytes and the NUL; the bytes are valid UTF-8 (from `&str`), and size (bytes + NUL),
+        // capacity and length (characters) are set to match.
+        unsafe {
+            let o = lean_alloc_string(n + 1, n + 1, s.chars().count());
+            let d = lean_string_wcstr(o);
+            std::ptr::copy_nonoverlapping(s.as_ptr(), d, n);
+            *d.add(n) = 0;
+            LString {
+                obj: Obj::from_raw(o),
+            }
         }
     }
 
-    pub fn as_str(&self) -> &str {
+    /// An empty string with room for `bytes` bytes.
+    pub fn with_capacity(bytes: usize) -> LString {
+        // SAFETY: a fresh string object of size 1 (the NUL) and the given capacity plus the NUL.
+        unsafe {
+            let o = lean_alloc_string(1, bytes + 1, 0);
+            *lean_string_wcstr(o) = 0;
+            LString {
+                obj: Obj::from_raw(o),
+            }
+        }
+    }
+
+    fn check(&self) {
         assert!(self.obj.is_string(), "not a string");
-        // SAFETY: a string object holds `size - 1` bytes of valid UTF-8 (Lean's invariant) then a
-        // NUL; they live as long as the object, which `&self` keeps alive.
+    }
+
+    pub fn as_str(&self) -> &str {
+        // SAFETY: a string object holds valid UTF-8 (Lean's invariant).
+        unsafe { std::str::from_utf8_unchecked(self.as_bytes()) }
+    }
+
+    /// The UTF-8 bytes (without the NUL).
+    pub fn as_bytes(&self) -> &[u8] {
+        self.check();
+        // SAFETY: a string object holds `size - 1` bytes then a NUL; they live as long as the
+        // object, which `&self` keeps alive.
         unsafe {
             let p = self.obj.as_raw();
-            let n = lean_string_size(p) - 1;
-            std::str::from_utf8_unchecked(std::slice::from_raw_parts(
-                lean_string_cstr(p) as *const u8,
-                n,
-            ))
+            std::slice::from_raw_parts(lean_string_cstr(p), lean_string_size(p) - 1)
+        }
+    }
+
+    /// The length in characters (`String.length`).
+    pub fn utf8_len(&self) -> usize {
+        self.check();
+        // SAFETY: a string object's header field.
+        unsafe { lean_string_len(self.obj.as_raw()) }
+    }
+
+    /// `s.push c`: in place when exclusive and the capacity allows, else a copy.
+    pub fn push(self, c: char) -> LString {
+        let mut buf = [0u8; 4];
+        self.append(c.encode_utf8(&mut buf))
+    }
+
+    /// `s ++ t`: in place when exclusive and the capacity allows, else a copy whose capacity at
+    /// least doubles.
+    pub fn append(self, t: &str) -> LString {
+        self.check();
+        if t.is_empty() {
+            return self;
+        }
+        let p = self.obj.as_raw();
+        // SAFETY: a string object's header fields.
+        let (size, cap, len) = unsafe {
+            (
+                lean_string_size(p),
+                lean_string_capacity(p),
+                lean_string_len(p),
+            )
+        };
+        let new_size = size + t.len();
+        let new_len = len + t.chars().count();
+        if self.obj.is_exclusive() && new_size <= cap {
+            // SAFETY: the only reference, with room for the new bytes and the NUL after the old
+            // bytes (`size - 1` of them); size and length are updated to match, keeping UTF-8.
+            unsafe {
+                let d = lean_string_wcstr(p);
+                std::ptr::copy_nonoverlapping(t.as_ptr(), d.add(size - 1), t.len());
+                *d.add(new_size - 1) = 0;
+                let s = lean_to_string(p);
+                (*s).m_size = new_size;
+                (*s).m_length = new_len;
+            }
+            return self;
+        }
+        let new_cap = new_size.max(2 * cap);
+        // SAFETY: a fresh string object with room for the old bytes, the new ones and the NUL;
+        // both parts are valid UTF-8; `self` is released when it drops.
+        unsafe {
+            let o = lean_alloc_string(new_size, new_cap, new_len);
+            let d = lean_string_wcstr(o);
+            std::ptr::copy_nonoverlapping(lean_string_cstr(p), d, size - 1);
+            std::ptr::copy_nonoverlapping(t.as_ptr(), d.add(size - 1), t.len());
+            *d.add(new_size - 1) = 0;
+            LString {
+                obj: Obj::from_raw(o),
+            }
         }
     }
 }

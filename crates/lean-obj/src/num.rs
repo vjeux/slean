@@ -240,3 +240,69 @@ impl std::fmt::Display for Int {
         write!(f, "{}", self.nat_abs())
     }
 }
+
+/// A big number's object (`mpz_object`, Lean v4.36.0's layout): the header, the limb count
+/// allocated, the signed limb count, and the limbs (inline after the object on the heap, in the
+/// region for compacted ones).
+#[repr(C)]
+struct MpzObject {
+    header: lean_object,
+    alloc: i32,
+    size: i32,
+    digits: *mut u64,
+}
+
+impl Nat {
+    /// The little-endian 64-bit limbs of a big number (no leading zeros); `None` for a small
+    /// (boxed) one.
+    pub fn limbs(&self) -> Option<&[u64]> {
+        let o = self.as_obj();
+        if o.is_scalar() {
+            return None;
+        }
+        // SAFETY: the header's tag is read from a heap object; an MPZ object then has the
+        // mpz_object layout, whose `digits` point at `|size|` limbs living as long as the object,
+        // which `&self` keeps alive.
+        unsafe {
+            let p = o.as_raw();
+            assert!(lean_is_mpz(p), "Nat: not a number: {o:?}");
+            let m = p as *const MpzObject;
+            Some(std::slice::from_raw_parts(
+                (*m).digits,
+                (*m).size.unsigned_abs() as usize,
+            ))
+        }
+    }
+
+    /// The number with these little-endian limbs: boxed when it is small, as Lean requires.
+    pub fn from_limbs(limbs: &[u64]) -> Nat {
+        let n = limbs.iter().rposition(|l| *l != 0).map_or(0, |i| i + 1);
+        let limbs = &limbs[..n];
+        match limbs {
+            [] => return Nat::small(0),
+            [l] if (*l as usize) <= LEAN_MAX_SMALL_NAT => return Nat::small(*l as usize),
+            _ => {}
+        }
+        let header = std::mem::size_of::<MpzObject>();
+        let sz = header + 8 * n;
+        // SAFETY: a fresh object of the mpz_object layout with the limbs inline after it (as the
+        // runtime's own big numbers are), its header written as a heap MPZ object's (byte size
+        // the struct's, as Lean's GMP-backed objects report), and positive size `n`.
+        unsafe {
+            let o = if sz <= LEAN_MAX_SMALL_OBJECT_SIZE {
+                lean_alloc_small_object(sz as u32)
+            } else {
+                lean_alloc_object(sz)
+            };
+            lean_set_st_header(o, LeanMPZ as u32, 0);
+            (*o).m_cs_sz = header as u16;
+            let m = o as *mut MpzObject;
+            let digits = (o as *mut u8).add(header) as *mut u64;
+            std::ptr::copy_nonoverlapping(limbs.as_ptr(), digits, n);
+            (*m).alloc = n as i32;
+            (*m).size = n as i32;
+            (*m).digits = digits;
+            Nat::from_obj(Obj::from_raw(o))
+        }
+    }
+}

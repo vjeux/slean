@@ -192,3 +192,67 @@ fn array_updates_are_bounds_checked() {
     assert_eq!(a.get(2).and_then(|o| o.unbox()), Some(5));
     a.make_mut().set(3, Obj::boxed(1));
 }
+
+/// spec 003 FR5: string bytes and lengths; pushes and appends update an exclusive string in
+/// place and copy a shared one, leaving the other holder's value alone.
+#[test]
+fn strings_grow_in_place_or_by_copy() {
+    let s = LString::new("héllo");
+    assert_eq!(s.as_bytes(), "héllo".as_bytes());
+    assert_eq!(s.utf8_len(), 5);
+    let shared = s.clone();
+    let t = s.push('!').append(" wörld");
+    assert_eq!(t.as_str(), "héllo! wörld");
+    assert_eq!(t.utf8_len(), 12);
+    assert_eq!(shared.as_str(), "héllo");
+    let mut u = LString::with_capacity(64);
+    let p = u.as_obj().addr();
+    for c in "abc".chars() {
+        u = u.push(c);
+    }
+    assert_eq!(u.as_str(), "abc");
+    assert_eq!(
+        u.as_obj().addr(),
+        p,
+        "pushes within capacity reuse the exclusive string"
+    );
+    assert_eq!(LString::new("").append("").as_str(), "");
+}
+
+/// spec 003 FR5: scalar arrays: contents, pushes past capacity, copy-on-shared updates.
+#[test]
+fn scalar_arrays() {
+    use lean_obj::{LByteArray, LFloatArray};
+    let a = LByteArray::from_slice(&[1, 2, 3]);
+    let b = a.clone().push(4).push(5);
+    assert_eq!(a.as_slice(), &[1, 2, 3]);
+    assert_eq!(b.as_slice(), &[1, 2, 3, 4, 5]);
+    let mut c = b.clone();
+    c.make_mut()[0] = 9;
+    assert_eq!(c.as_slice(), &[9, 2, 3, 4, 5]);
+    assert_eq!(b.as_slice(), &[1, 2, 3, 4, 5]);
+    let f = LFloatArray::new().push(1.5).push(-2.0);
+    assert_eq!(f.as_slice(), &[1.5, -2.0]);
+    assert_eq!(f.len(), 2);
+}
+
+/// spec 003 FR5: big numbers by their limbs, small ones boxed, agreeing with the runtime's
+/// arithmetic.
+#[test]
+fn nat_limbs_round_trip() {
+    use lean_obj::Nat;
+    assert_eq!(Nat::from_limbs(&[5, 0, 0]).as_obj().unbox(), Some(5));
+    assert!(Nat::from_limbs(&[]).is_zero());
+    assert_eq!(Nat::small(7).limbs(), None);
+    let two64 = Nat::from_limbs(&[0, 1]);
+    assert_eq!(two64, Nat::from_u64(u64::MAX).add(&Nat::small(1)));
+    assert_eq!(two64.limbs(), Some(&[0u64, 1][..]));
+    let big = Nat::from_u64(u64::MAX).mul(&Nat::from_u64(u64::MAX));
+    let again = Nat::from_limbs(big.limbs().unwrap());
+    assert_eq!(again, big);
+    assert_eq!(again.to_string(), "340282366920938463426481119284349108225");
+    assert_eq!(
+        Nat::from_limbs(&[u64::MAX]).to_string(),
+        "18446744073709551615"
+    );
+}
