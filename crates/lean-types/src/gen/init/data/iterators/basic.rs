@@ -257,10 +257,11 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value> lean_obj::Ki
 {
     type View<'a> = FinitenessRelationView<'a, T0, T1, T2>;
     fn view(o: &lean_obj::Obj) -> FinitenessRelationView<'_, T0, T1, T2> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(0, 0))
-            .unwrap_or_else(|| panic!("FinitenessRelation: not a FinitenessRelation: {o:?}"));
+        let c = ();
+        assert!(
+            o.unbox() == Some(0),
+            "FinitenessRelation: not a FinitenessRelation: {o:?}"
+        );
         FinitenessRelationView {
             _p: {
                 let _ = c;
@@ -269,7 +270,7 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value> lean_obj::Ki
         }
     }
     fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(0, 0))
+        o.unbox() == Some(0)
     }
 }
 
@@ -301,12 +302,11 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value> lean_obj::Ki
 {
     type View<'a> = ProductivenessRelationView<'a, T0, T1, T2>;
     fn view(o: &lean_obj::Obj) -> ProductivenessRelationView<'_, T0, T1, T2> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(0, 0))
-            .unwrap_or_else(|| {
-                panic!("ProductivenessRelation: not a ProductivenessRelation: {o:?}")
-            });
+        let c = ();
+        assert!(
+            o.unbox() == Some(0),
+            "ProductivenessRelation: not a ProductivenessRelation: {o:?}"
+        );
         ProductivenessRelationView {
             _p: {
                 let _ = c;
@@ -315,7 +315,7 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value> lean_obj::Ki
         }
     }
     fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(0, 0))
+        o.unbox() == Some(0)
     }
 }
 

@@ -470,17 +470,31 @@ impl TypeDb {
         } else {
             fs.push("_p: core::marker::PhantomData".into());
         }
-        let check = format!(
-            "let c = o.ctor().filter(|c| c.tag() == {} && c.has_shape({}, {})).unwrap_or_else(|| panic!(\"{rust_name}: not a {rust_name}: {{o:?}}\"));",
-            c.cidx, c.num_objs, c.scalar_sz
-        );
+        // A constructor without fields is the boxed scalar of its index at runtime.
+        let boxed = c.num_objs == 0 && c.scalar_sz == 0;
+        let check = if boxed {
+            format!(
+                "let c = (); assert!(o.unbox() == Some({}), \"{rust_name}: not a {rust_name}: {{o:?}}\");",
+                c.cidx
+            )
+        } else {
+            format!(
+                "let c = o.ctor().filter(|c| c.tag() == {} && c.has_shape({}, {})).unwrap_or_else(|| panic!(\"{rust_name}: not a {rust_name}: {{o:?}}\"));",
+                c.cidx, c.num_objs, c.scalar_sz
+            )
+        };
+        let matches = if boxed {
+            format!("o.unbox() == Some({})", c.cidx)
+        } else {
+            format!(
+                "o.ctor().is_some_and(|c| c.tag() == {} && c.has_shape({}, {}))",
+                c.cidx, c.num_objs, c.scalar_sz
+            )
+        };
         let _ = writeln!(
             s,
-            "impl{gb} lean_obj::Kind for kinds::{rust_name}{gd} {{\n    type View<'a> = {rust_name}View{lt};\n    fn view(o: &lean_obj::Obj) -> {rust_name}View{vgen} {{\n        {check}\n        {rust_name}View {{ {} }}\n    }}\n    fn matches(o: &lean_obj::Obj) -> bool {{\n        o.ctor().is_some_and(|c| c.tag() == {} && c.has_shape({}, {}))\n    }}\n}}\n",
+            "impl{gb} lean_obj::Kind for kinds::{rust_name}{gd} {{\n    type View<'a> = {rust_name}View{lt};\n    fn view(o: &lean_obj::Obj) -> {rust_name}View{vgen} {{\n        {check}\n        {rust_name}View {{ {} }}\n    }}\n    fn matches(o: &lean_obj::Obj) -> bool {{\n        {matches}\n    }}\n}}\n",
             fs.join(", "),
-            c.cidx,
-            c.num_objs,
-            c.scalar_sz
         );
         let _ = writeln!(
             s,

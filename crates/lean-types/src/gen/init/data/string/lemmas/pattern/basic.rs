@@ -10,10 +10,11 @@ pub struct PatternModelView<'a, T0> {
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::PatternModel<T0> {
     type View<'a> = PatternModelView<'a, T0>;
     fn view(o: &lean_obj::Obj) -> PatternModelView<'_, T0> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(0, 0))
-            .unwrap_or_else(|| panic!("PatternModel: not a PatternModel: {o:?}"));
+        let c = ();
+        assert!(
+            o.unbox() == Some(0),
+            "PatternModel: not a PatternModel: {o:?}"
+        );
         PatternModelView {
             _p: {
                 let _ = c;
@@ -22,7 +23,7 @@ impl<T0: lean_obj::Value> lean_obj::Kind for kinds::PatternModel<T0> {
         }
     }
     fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(0, 0))
+        o.unbox() == Some(0)
     }
 }
 

@@ -68,10 +68,11 @@ pub struct PartialOrderView<'a, T0> {
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::PartialOrder<T0> {
     type View<'a> = PartialOrderView<'a, T0>;
     fn view(o: &lean_obj::Obj) -> PartialOrderView<'_, T0> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(0, 0))
-            .unwrap_or_else(|| panic!("PartialOrder: not a PartialOrder: {o:?}"));
+        let c = ();
+        assert!(
+            o.unbox() == Some(0),
+            "PartialOrder: not a PartialOrder: {o:?}"
+        );
         PartialOrderView {
             _p: {
                 let _ = c;
@@ -80,7 +81,7 @@ impl<T0: lean_obj::Value> lean_obj::Kind for kinds::PartialOrder<T0> {
         }
     }
     fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(0, 0))
+        o.unbox() == Some(0)
     }
 }
 

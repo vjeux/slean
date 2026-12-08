@@ -490,10 +490,8 @@ pub struct DvdView<'a, T0> {
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Dvd<T0> {
     type View<'a> = DvdView<'a, T0>;
     fn view(o: &lean_obj::Obj) -> DvdView<'_, T0> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(0, 0))
-            .unwrap_or_else(|| panic!("Dvd: not a Dvd: {o:?}"));
+        let c = ();
+        assert!(o.unbox() == Some(0), "Dvd: not a Dvd: {o:?}");
         DvdView {
             _p: {
                 let _ = c;
@@ -502,7 +500,7 @@ impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Dvd<T0> {
         }
     }
     fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(0, 0))
+        o.unbox() == Some(0)
     }
 }
 
@@ -1454,10 +1452,8 @@ pub struct LEView<'a, T0> {
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::LE<T0> {
     type View<'a> = LEView<'a, T0>;
     fn view(o: &lean_obj::Obj) -> LEView<'_, T0> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(0, 0))
-            .unwrap_or_else(|| panic!("LE: not a LE: {o:?}"));
+        let c = ();
+        assert!(o.unbox() == Some(0), "LE: not a LE: {o:?}");
         LEView {
             _p: {
                 let _ = c;
@@ -1466,7 +1462,7 @@ impl<T0: lean_obj::Value> lean_obj::Kind for kinds::LE<T0> {
         }
     }
     fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(0, 0))
+        o.unbox() == Some(0)
     }
 }
 
@@ -1494,10 +1490,8 @@ pub struct LTView<'a, T0> {
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::LT<T0> {
     type View<'a> = LTView<'a, T0>;
     fn view(o: &lean_obj::Obj) -> LTView<'_, T0> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(0, 0))
-            .unwrap_or_else(|| panic!("LT: not a LT: {o:?}"));
+        let c = ();
+        assert!(o.unbox() == Some(0), "LT: not a LT: {o:?}");
         LTView {
             _p: {
                 let _ = c;
@@ -1506,7 +1500,7 @@ impl<T0: lean_obj::Value> lean_obj::Kind for kinds::LT<T0> {
         }
     }
     fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(0, 0))
+        o.unbox() == Some(0)
     }
 }
 
@@ -3610,10 +3604,8 @@ pub struct MembershipView<'a, T1> {
 impl<T1: lean_obj::Value> lean_obj::Kind for kinds::Membership<T1> {
     type View<'a> = MembershipView<'a, T1>;
     fn view(o: &lean_obj::Obj) -> MembershipView<'_, T1> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(0, 0))
-            .unwrap_or_else(|| panic!("Membership: not a Membership: {o:?}"));
+        let c = ();
+        assert!(o.unbox() == Some(0), "Membership: not a Membership: {o:?}");
         MembershipView {
             _p: {
                 let _ = c;
@@ -3622,7 +3614,7 @@ impl<T1: lean_obj::Value> lean_obj::Kind for kinds::Membership<T1> {
         }
     }
     fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(0, 0))
+        o.unbox() == Some(0)
     }
 }
 

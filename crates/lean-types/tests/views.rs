@@ -74,3 +74,15 @@ fn containers() {
     assert_eq!(Boxed::<u32>::new(7).get(), 7);
     let _ = Obj::boxed(0);
 }
+
+/// spec 026 FR3: a structure whose fields are all erased (a `Prop`-valued class such as `LE`) is
+/// the boxed scalar of its constructor at runtime, which its view and `matches` accept.
+#[test]
+fn fieldless_structures_are_boxed_scalars() {
+    use lean_obj::Kind;
+    use lean_types::init::prelude::{LE, kinds};
+    let le: LE<lean_obj::Obj> = LE::mk();
+    assert_eq!(le.obj().unbox(), Some(0));
+    let _ = le.view();
+    assert!(kinds::LE::<lean_obj::Obj>::matches(le.obj()));
+}

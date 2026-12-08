@@ -31,7 +31,7 @@ with the type's name.
 - **FR6 — No unsafe code.** lean-types MUST compile under `#![forbid(unsafe_code)]`; calls into compiled Lean it needs (computed-field constructors, globals) go through lean-glue, whose files are invocations of lean-obj's `import!`/`global!` only.
 - **FR7 — Computed fields.** Constructors of computed-field types MUST build through Lean's `<ctor>._override`, so that the cached data is Lean's. A nullary constructor's `_override` is a data global of the compiled code and MUST be read as one (`global!`), never called; such a constructor is a boxed scalar, whose computed fields MUST be read through Lean's accessor `<T>.<field>._override`.
 - **FR8 — Lean's hashes and equality.** `Hash` and `Eq` for handles MUST come from Lean's own `Hashable` and `BEq` instances, never chosen by hand: generated for every non-generic type with derived instances (`<ns>.instHashable<T>.hash` / `instBEq<T>.beq`, imported through lean-glue), written by hand for Name, Level and Expr from their definitions (cached hashes; `Name.beq`, `lean_level_eq`, `lean_expr_eqv`). Generic types and types with hand-written instances are not covered yet.
-- **FR9 — Reproducible.** *(review)* Regenerating with `cargo xtask abi-gen --safe` on a clean tree MUST change nothing.
+- **FR9 — Reproducible.** *(review)* Regenerating with `cargo xtask abi-gen --safe` against the official Lean v4.36.0 release toolchain (the one CI's `LEAN_SYSROOT` names) on a clean tree MUST change nothing. A stage1 build of Lean records layouts for more `Prop`-only types and is not the reference.
 
 ## Verification plan
 
@@ -39,7 +39,7 @@ with the type's name.
 |---|---|---|
 | FR1 | `containers`; `review: abi-gen --safe reports 2,734 types, 0 with spilled fields` | unit, review |
 | FR2 | `structure_constructor_getters_and_updates`; `make_mut_copies_shared_objects` | unit |
-| FR3 | `inductive_constructors_and_views`; `ctor_fields_and_scalars_are_checked` | unit |
+| FR3 | `inductive_constructors_and_views`; `fieldless_structures_are_boxed_scalars`; `ctor_fields_and_scalars_are_checked` | unit |
 | FR4 | `a_wrong_shape_panics`; `out_of_range_fields_panic`; `out_of_range_scalars_panic` | unit |
 | FR5 | `structure_constructor_getters_and_updates`; `make_mut_copies_shared_objects` | unit |
 | FR6 | `review: lean-types builds with #![forbid(unsafe_code)]; the glue lint over lean-glue` | review |

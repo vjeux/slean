@@ -529,10 +529,8 @@ pub struct HasEquivView<'a, T0> {
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::HasEquiv<T0> {
     type View<'a> = HasEquivView<'a, T0>;
     fn view(o: &lean_obj::Obj) -> HasEquivView<'_, T0> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(0, 0))
-            .unwrap_or_else(|| panic!("HasEquiv: not a HasEquiv: {o:?}"));
+        let c = ();
+        assert!(o.unbox() == Some(0), "HasEquiv: not a HasEquiv: {o:?}");
         HasEquivView {
             _p: {
                 let _ = c;
@@ -541,7 +539,7 @@ impl<T0: lean_obj::Value> lean_obj::Kind for kinds::HasEquiv<T0> {
         }
     }
     fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(0, 0))
+        o.unbox() == Some(0)
     }
 }
 
@@ -569,10 +567,8 @@ pub struct HasSSubsetView<'a, T0> {
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::HasSSubset<T0> {
     type View<'a> = HasSSubsetView<'a, T0>;
     fn view(o: &lean_obj::Obj) -> HasSSubsetView<'_, T0> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(0, 0))
-            .unwrap_or_else(|| panic!("HasSSubset: not a HasSSubset: {o:?}"));
+        let c = ();
+        assert!(o.unbox() == Some(0), "HasSSubset: not a HasSSubset: {o:?}");
         HasSSubsetView {
             _p: {
                 let _ = c;
@@ -581,7 +577,7 @@ impl<T0: lean_obj::Value> lean_obj::Kind for kinds::HasSSubset<T0> {
         }
     }
     fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(0, 0))
+        o.unbox() == Some(0)
     }
 }
 
@@ -609,10 +605,8 @@ pub struct HasSubsetView<'a, T0> {
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::HasSubset<T0> {
     type View<'a> = HasSubsetView<'a, T0>;
     fn view(o: &lean_obj::Obj) -> HasSubsetView<'_, T0> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(0, 0))
-            .unwrap_or_else(|| panic!("HasSubset: not a HasSubset: {o:?}"));
+        let c = ();
+        assert!(o.unbox() == Some(0), "HasSubset: not a HasSubset: {o:?}");
         HasSubsetView {
             _p: {
                 let _ = c;
@@ -621,7 +615,7 @@ impl<T0: lean_obj::Value> lean_obj::Kind for kinds::HasSubset<T0> {
         }
     }
     fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(0, 0))
+        o.unbox() == Some(0)
     }
 }
 
@@ -987,10 +981,8 @@ pub struct SetoidView<'a, T0> {
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Setoid<T0> {
     type View<'a> = SetoidView<'a, T0>;
     fn view(o: &lean_obj::Obj) -> SetoidView<'_, T0> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(0, 0))
-            .unwrap_or_else(|| panic!("Setoid: not a Setoid: {o:?}"));
+        let c = ();
+        assert!(o.unbox() == Some(0), "Setoid: not a Setoid: {o:?}");
         SetoidView {
             _p: {
                 let _ = c;
@@ -999,7 +991,7 @@ impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Setoid<T0> {
         }
     }
     fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(0, 0))
+        o.unbox() == Some(0)
     }
 }
 
