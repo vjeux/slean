@@ -118,6 +118,7 @@ unsafe fn components(mut n: *mut lean_object) -> Vec<String> {
     v
 }
 
+/// spec 017 FR2: the constant maps of an import have Lean's layout.
 #[test]
 fn constant_maps_have_leans_layout() {
     init();
@@ -195,6 +196,7 @@ fn constant_maps_have_leans_layout() {
 /// An importing `module` also builds the public map from the exported parts, where theorems
 /// are axioms: duplicates there go through `subsumesInfo`'s axiom case and `isPropCheap`,
 /// whose `Prop` is `Sort zero` with `Level.zero` a boxed scalar (this crashed before).
+/// spec 017 FR2: an importing module's public map is Lean's.
 #[test]
 fn public_map_of_an_importing_module() {
     init();

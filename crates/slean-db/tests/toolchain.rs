@@ -26,6 +26,7 @@ fn lib_lean() -> PathBuf {
     lib
 }
 
+/// spec 018 FR1: the module order of an environment is Lean's (Init.Prelude first, the root last).
 #[test]
 fn build_open_and_look_up() {
     let search = SearchPath::new(vec![lib_lean()]);

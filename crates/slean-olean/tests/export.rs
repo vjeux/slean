@@ -85,6 +85,7 @@ fn assert_same(got: &[u8], expected: &[u8]) {
     }
 }
 
+/// spec 017 FR2: every constant read is the one Lean's exporter writes.
 #[test]
 fn whole_environment_is_leanexports() {
     let expected = leanexport(&["Init.Prelude"]);
@@ -92,6 +93,7 @@ fn whole_environment_is_leanexports() {
     assert_same(&slean_export(&["Init.Prelude"], None), &expected);
 }
 
+/// spec 017 FR2: named constants read as Lean's exporter writes them.
 #[test]
 fn named_constants_are_leanexports() {
     let cs = [

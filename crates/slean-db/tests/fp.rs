@@ -47,6 +47,7 @@ fn types(root: &str) -> (Frozen, Vec<(String, slean_term::ExprId)>) {
     (t, v)
 }
 
+/// spec 018 FR6: fingerprints do not depend on the term store.
 #[test]
 fn fingerprints_are_store_independent() {
     let (small, small_types) = types("Init.Prelude");
@@ -72,6 +73,7 @@ fn fingerprints_are_store_independent() {
     assert_eq!(big_fps.names[n.0 as usize], name_dotted("Nat.add"));
 }
 
+/// spec 018 FR7: the stored tables are the fingerprinter's.
 #[test]
 fn table_builder_matches_fingerprinter() {
     let (t, ts) = types("Init.Prelude");
@@ -100,6 +102,7 @@ fn table_builder_matches_fingerprinter() {
 
 /// The database's constant fingerprints are the ones computed from the `.olean` files directly,
 /// in an unrelated store (proofs included).
+/// spec 018 FR3: constant fingerprints are content hashes.
 #[test]
 fn database_constant_fingerprints_are_content_hashes() {
     use slean_db::fp::constant_fps;
@@ -154,6 +157,7 @@ fn database_constant_fingerprints_are_content_hashes() {
 
 /// Extension entry fingerprints depend only on the entries: a module's arrays get the same
 /// fingerprints in two databases of different closures, and distinct entries differ.
+/// spec 018 FR4: extension entry fingerprints depend on the entries alone.
 #[test]
 fn extension_entry_fingerprints_are_content_hashes() {
     use slean_db::{Db, build};
@@ -189,6 +193,7 @@ fn extension_entry_fingerprints_are_content_hashes() {
 /// Index Merkle fingerprints depend on the environment's content only: the same environment in
 /// two databases of different closures has the same instance and simp roots, node for node, and
 /// a larger environment changes the roots.
+/// spec 018 FR5: index fingerprints depend on the environment's content alone.
 #[test]
 fn index_merkle_fingerprints_are_content_hashes() {
     use slean_db::{Db, build};

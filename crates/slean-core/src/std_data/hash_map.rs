@@ -8,15 +8,23 @@ pub use slean_leanobj::containers::hash_map::{
 };
 pub use slean_leanobj::containers::{KeyOps, NAME, NAT};
 
+/// `{}` : `Std.HashMap α β` is `emptyWithCapacity 8` (Std/Data/DHashMap/Basic.lean).
+pub const DEFAULT_CAPACITY: usize = 8;
+
+/// The number of buckets of `emptyWithCapacity capacity`: `(capacity * 4 / 3).nextPowerOfTwo`.
+pub fn bucket_count(capacity: usize) -> usize {
+    (capacity * 4 / 3).next_power_of_two()
+}
+
 /// `{}` : `Std.HashMap α β`: `emptyWithCapacity 8`, 16 empty buckets.
 pub unsafe fn empty() -> *mut slean_rt::lean::lean_object {
-    unsafe { empty_with_capacity(8) }
+    unsafe { empty_with_capacity(DEFAULT_CAPACITY) }
 }
 
 /// `Std.HashMap.emptyWithCapacity capacity`: `(capacity * 4 / 3).nextPowerOfTwo` empty buckets.
 pub unsafe fn empty_with_capacity(capacity: usize) -> *mut slean_rt::lean::lean_object {
     use slean_rt::lean::*;
-    let n = (capacity * 4 / 3).next_power_of_two();
+    let n = bucket_count(capacity);
     unsafe {
         let buckets = lean_alloc_array(n, n);
         for i in 0..n {
@@ -70,5 +78,17 @@ pub unsafe fn get_borrowed(
             l = lean_ctor_get(l, 2);
         }
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// spec 017 FR6: `{}` has 16 buckets, as Lean's `emptyWithCapacity 8` rounds `8 * 4 / 3` up
+    /// to a power of two; the twin once allocated 8, which changed every later bucket index.
+    #[test]
+    fn empty_hash_map_has_16_buckets() {
+        assert_eq!(super::bucket_count(super::DEFAULT_CAPACITY), 16);
+        assert_eq!(super::bucket_count(1), 1);
+        assert_eq!(super::bucket_count(64), 128);
     }
 }

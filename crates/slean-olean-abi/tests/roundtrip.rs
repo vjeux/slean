@@ -200,6 +200,7 @@ fn module_name(lib: &Path, olean: &Path) -> String {
         .replace('/', ".")
 }
 
+/// spec 017 FR1: a region read and saved back gives the same bytes.
 #[test]
 fn read_and_save_back_byte_for_byte() {
     init();
@@ -227,6 +228,7 @@ fn read_and_save_back_byte_for_byte() {
 /// With the base address taken, the chain is read into heap buffers and every pointer is fixed
 /// (the dependent parts through their dependency regions); the objects still save back to the
 /// same bytes.
+/// spec 017 FR1: a chain of relocated regions saves back byte for byte.
 #[test]
 fn relocated_chain_saves_back_byte_for_byte() {
     init();
@@ -443,6 +445,7 @@ fn errors_are_leans() {
 /// `archive::hits`), the same objects as from the files (they save back to the files' bytes), and
 /// a part whose file was rewritten is read from its file while its module's other parts still
 /// come from the archive.
+/// spec 017 FR2: archived regions read like the files.
 #[test]
 fn archived_regions_read_like_files() {
     init();

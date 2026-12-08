@@ -107,6 +107,7 @@ mod tests {
         assert_eq!(Header::parse(&b, Path::new("x")).unwrap(), h);
     }
 
+    /// spec 017 FR2: files that are not module data are rejected.
     #[test]
     fn rejects_garbage() {
         assert!(matches!(

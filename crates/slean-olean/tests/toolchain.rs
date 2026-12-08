@@ -29,6 +29,7 @@ fn lib_lean() -> PathBuf {
     lib
 }
 
+/// spec 017 FR2: the toolchain's module files have Lean v4.36.0's header.
 #[test]
 fn headers_are_lean_4_36_0() {
     let img = Image::open_module(&lib_lean().join("Init/Prelude.olean")).unwrap();
@@ -159,6 +160,7 @@ fn closure_order() {
 }
 
 /// Re-compacting a module chain with slean's writer reproduces the files byte for byte.
+/// spec 017 FR1: a module file compacted again gives back its bytes.
 #[test]
 fn recompact_is_byte_identical() {
     let lib = lib_lean();
@@ -177,6 +179,7 @@ fn recompact_is_byte_identical() {
 
 /// Decoding every constant into slean-term and encoding it back (computed fields included)
 /// reproduces the files, up to the identity of equal bignums, which hash-consing erases.
+/// spec 017 FR1: decoding and re-encoding gives back the bytes.
 #[test]
 fn typed_round_trip_is_byte_identical() {
     let lib = lib_lean();

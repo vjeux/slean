@@ -74,6 +74,7 @@ fn assert_same(what: &str, got: &str, expected: &str) {
     }
 }
 
+/// spec 018 FR2: the instance index is the tree Lean builds, node for node.
 #[test]
 fn instance_tree_is_leans() {
     let expected = lean_dump("DumpInstances.lean");
@@ -87,6 +88,7 @@ fn instance_tree_is_leans() {
 
 /// Every simp set (registered simp attributes, norm_cast's and grind's): the sets with entries
 /// match Lean's trees, and the others are empty in Lean.
+/// spec 018 FR2: every simp set's index is the tree Lean builds.
 #[test]
 fn simp_trees_are_leans() {
     let expected = lean_dump("DumpSimp.lean");
