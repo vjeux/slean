@@ -1203,9 +1203,14 @@ dependencies = [
  "clap",
  "cpp_demangle",
  "object",
+ "rayon",
+ "rustc-hash",
  "serde_json",
+ "slean-db",
  "slean-ir",
+ "slean-olean",
  "slean-oracle",
+ "slean-term",
 ]
 
 [[package]]

@@ -1,6 +1,7 @@
 //! Development tasks: `cargo xtask <task>`. All slean tooling lives here, in Rust.
 
 mod c_scan;
+mod downstream;
 mod elab_prof;
 mod externs;
 mod ir;
@@ -34,6 +35,7 @@ fn usage() -> String {
         oracle::USAGE,
         perf::USAGE,
         porting::USAGE,
+        downstream::USAGE,
         ir::USAGE,
         elab_prof::USAGE,
         rt::USAGE,
@@ -64,6 +66,7 @@ fn main() {
         Some("oracle") => oracle::run(args),
         Some("perf") => perf::run(args),
         Some("porting") => porting::run(args),
+        Some("downstream-api") => downstream::run(args),
         Some("elab-prof") => elab_prof::run(args),
         Some("ir-tests") => ir::run(args),
         Some("rt-tests") => rt::run(args),
