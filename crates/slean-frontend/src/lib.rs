@@ -38,6 +38,7 @@ pub fn lean_main_with(args: &[OsString]) -> Option<i32> {
 fn run(argc: c_int, argv: *mut *mut c_char) -> Option<i32> {
     std::hint::black_box(interpreter_entry_points());
     std::hint::black_box(compacted_region_entry_points());
+    std::hint::black_box(import_image_entry_points());
     // SAFETY: `argv` holds `argc` valid NUL-terminated strings followed by a null pointer and
     // outlives the call, as `main`'s arguments would.
     Some(unsafe { lean_main(argc, argv) })
@@ -59,4 +60,11 @@ pub fn interpreter_entry_points() -> [*const (); 4] {
 /// link.
 pub fn compacted_region_entry_points() -> [*const (); 3] {
     slean_olean_abi::externs::entry_points()
+}
+
+/// `slean_import_image_load` and `_save`: slean-image's heap image cache (runtime track, R3), in
+/// place of the C defaults of lean-patches/0003. A reference from code the binary runs keeps them
+/// in the link.
+pub fn import_image_entry_points() -> [*const (); 2] {
+    slean_image::entry_points()
 }

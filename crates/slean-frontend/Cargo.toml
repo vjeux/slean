@@ -9,6 +9,7 @@ repository.workspace = true
 [dependencies]
 slean-ir = { path = "../slean-ir", features = ["capi"] }
 slean-leanobj = { path = "../slean-leanobj" }
+slean-image = { path = "../slean-image" }
 slean-olean-abi = { path = "../slean-olean-abi" }
 slean-rt = { path = "../slean-rt" }
 

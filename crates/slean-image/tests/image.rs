@@ -276,12 +276,60 @@ fn import_cache_hits_only_identical_keys() {
         ));
         assert!(lean_is_scalar(other));
 
+        // `always` saves on the first miss
+        std::env::set_var("SLEAN_IMAGES", "always");
+        let saved = io_value(slean_import_image_save(
+            imports, opts, 5, 3, names, regions, env,
+        ));
+        assert_eq!(saved, lean_box(1));
+        let hit = io_value(slean_import_image_load(imports, opts, 5, 3, names, regions));
+        assert_eq!(lean_obj_tag(hit), 1);
+
         std::env::set_var("SLEAN_IMAGES", "0");
         let off = io_value(slean_import_image_load(imports, opts, 0, 3, names, regions));
         assert!(lean_is_scalar(off));
         std::env::remove_var("SLEAN_IMAGES");
         std::env::remove_var("SLEAN_IMAGE_DIR");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
+#[test]
+fn census_counts_without_forcing() {
+    init();
+    unsafe {
+        let region = read_prelude();
+        let regions = mk_array(vec![region]);
+        let g = sample_graph(lean_array_get_core(regions, 0));
+        let c = slean_image::census(g, &dep_regions(regions));
+        assert_eq!(
+            (
+                c.dep_refs,
+                c.refs,
+                c.closures,
+                c.thunks,
+                c.unevaluated_thunks
+            ),
+            (1, 1, 1, 1, 0)
+        );
+        // an unevaluated thunk stays unevaluated
+        let clo = lean_alloc_closure(add_fn as *mut c_void, 2, 1);
+        lean_closure_set(clo, 0, lean_box(1));
+        let pap = lean_alloc_closure(add_fn as *mut c_void, 2, 2);
+        lean_closure_set(pap, 0, lean_box(1));
+        lean_closure_set(pap, 1, lean_box(2));
+        lean_dec(clo);
+        let th = lean_mk_thunk(pap);
+        let c = slean_image::census(th, &[]);
+        assert_eq!((c.thunks, c.unevaluated_thunks, c.closures), (1, 1, 1));
+        assert!(
+            (*lean_to_thunk(th))
+                .m_value
+                .load(std::sync::atomic::Ordering::Acquire)
+                .is_null()
+        );
+        lean_dec(th);
+        lean_dec(g);
     }
 }
 

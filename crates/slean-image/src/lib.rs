@@ -12,9 +12,10 @@
 //! caller's flags (import level, `leakEnv`, `loadExts`, ...), the module closure in order, every
 //! region file's identity (path, size, mtime, device, inode) and base address, and the identity
 //! of the running binary and its loaded libraries. Images live in `$SLEAN_IMAGE_DIR`, else
-//! `$XDG_CACHE_HOME/slean/images`, else `~/.cache/slean/images`; `SLEAN_IMAGES=0` disables them.
+//! `$XDG_CACHE_HOME/slean/images`, else `~/.cache/slean/images`; `SLEAN_IMAGES=0` disables them,
+//! and `SLEAN_IMAGE_STATS` prints what each saved image holds and costs.
 //! An image is written the second time its key misses (the first miss leaves a marker), so
-//! one-off imports cost nothing; the directory is kept under `$SLEAN_IMAGE_MAX_BYTES` (default
+//! one-off imports cost nothing (`SLEAN_IMAGES=always` writes it on the first miss); the directory is kept under `$SLEAN_IMAGE_MAX_BYTES` (default
 //! 20 GiB) by evicting the least recently used images.
 //! A miss, a stale or torn file, or an object graph that cannot be compacted (external objects)
 //! falls back to Lean's own import.
@@ -214,6 +215,106 @@ pub unsafe fn import_fingerprint(
     }
 }
 
+/// What a snapshot of `root` holds: objects by kind, and the thunks and tasks that saving would
+/// force or wait for (each changes when, and on which thread, their allocations happen).
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Census {
+    pub objects: u64,
+    pub bytes: u64,
+    pub ctors: u64,
+    pub closures: u64,
+    pub refs: u64,
+    pub thunks: u64,
+    pub unevaluated_thunks: u64,
+    pub tasks: u64,
+    pub unfinished_tasks: u64,
+    pub externals: u64,
+    /// References to objects of the dependency regions (not copied).
+    pub dep_refs: u64,
+}
+
+/// Counts the objects a snapshot of `root` would copy, without forcing or waiting for anything.
+pub unsafe fn census(root: b_lean_obj_arg, deps: &[RegionView]) -> Census {
+    unsafe {
+        let mut c = Census::default();
+        let in_dep = |o: usize| deps.iter().any(|d| o >= d.begin && o < d.begin + d.size);
+        let mut seen: std::collections::HashSet<usize> = std::collections::HashSet::new();
+        let mut todo: Vec<*mut lean_object> = vec![root];
+        while let Some(o) = todo.pop() {
+            if o.is_null() || lean_is_scalar(o) {
+                continue;
+            }
+            if !lean_has_rc(o) && in_dep(o as usize) {
+                c.dep_refs += 1;
+                continue;
+            }
+            if !seen.insert(o as usize) {
+                continue;
+            }
+            c.objects += 1;
+            let tag = lean_ptr_tag(o);
+            match tag {
+                0..=LeanMaxCtorTag => {
+                    c.ctors += 1;
+                    c.bytes += lean_object_byte_size(o) as u64;
+                    for i in 0..lean_ctor_num_objs(o) {
+                        todo.push(lean_ctor_get(o, i));
+                    }
+                }
+                LeanArray => {
+                    c.bytes += 16 + 8 * lean_array_capacity(o) as u64;
+                    for i in 0..lean_array_size(o) {
+                        todo.push(lean_array_get_core(o, i));
+                    }
+                }
+                LeanClosure => {
+                    c.closures += 1;
+                    c.bytes += 24 + 8 * lean_closure_num_fixed(o) as u64;
+                    for i in 0..lean_closure_num_fixed(o) {
+                        todo.push(lean_closure_get(o, i));
+                    }
+                }
+                LeanRef => {
+                    c.refs += 1;
+                    c.bytes += 16;
+                    todo.push((*lean_to_ref(o)).m_value);
+                }
+                LeanThunk => {
+                    c.thunks += 1;
+                    c.bytes += 24;
+                    let t = &*lean_to_thunk(o);
+                    let v = t.m_value.load(std::sync::atomic::Ordering::Acquire);
+                    if v.is_null() {
+                        c.unevaluated_thunks += 1;
+                        todo.push(t.m_closure.load(std::sync::atomic::Ordering::Acquire));
+                    } else {
+                        todo.push(v);
+                    }
+                }
+                LeanTask => {
+                    c.tasks += 1;
+                    c.bytes += 48;
+                    let v = (*lean_to_task(o))
+                        .m_value
+                        .load(std::sync::atomic::Ordering::Acquire);
+                    if v.is_null() {
+                        c.unfinished_tasks += 1;
+                    } else {
+                        todo.push(v);
+                    }
+                }
+                LeanPromise => {
+                    c.bytes += 16;
+                    todo.push((*lean_to_promise(o)).m_result as *mut lean_object);
+                }
+                LeanExternal => c.externals += 1,
+                _ => c.bytes += lean_object_byte_size(o) as u64,
+            }
+        }
+        c
+    }
+}
+
 /// Snapshot `root` into the image file `path` (written to a temporary name and renamed into
 /// place), with `fingerprint` checked again on load. Objects of `deps` are referenced, not
 /// copied. Fails on objects that cannot be compacted (external objects).
@@ -394,18 +495,38 @@ pub unsafe extern "C" fn slean_import_image_save(
             if path.exists() {
                 return Some(());
             }
-            // the first miss of a key only leaves a marker
+            // the first miss of a key only leaves a marker (unless `SLEAN_IMAGES=always`)
             let seen = path.with_extension("seen");
-            if !seen.exists() {
+            let always = std::env::var_os("SLEAN_IMAGES").is_some_and(|v| v == "always");
+            if !always && !seen.exists() {
                 std::fs::create_dir_all(seen.parent()?).ok()?;
                 std::fs::write(&seen, b"").ok()?;
                 return None;
             }
+            if std::env::var_os("SLEAN_IMAGE_STATS").is_some() {
+                let t = std::time::Instant::now();
+                let c = census(env, &dep_regions(regions));
+                eprintln!("slean-image census ({:?}): {c:?}", t.elapsed());
+            }
+            let t = std::time::Instant::now();
             save_image(&path, &fp, env, dep_regions(regions)).ok()?;
+            if std::env::var_os("SLEAN_IMAGE_STATS").is_some() {
+                let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+                eprintln!("slean-image: saved {size} bytes in {:?}", t.elapsed());
+            }
             let _ = std::fs::remove_file(&seen);
             evict(path.parent()?, max_bytes(), &path);
             Some(())
         })();
         lean_io_result_mk_ok(lean_box(usize::from(saved.is_some())))
     }
+}
+
+/// `slean_import_image_load` and `_save`, for a binary that must keep them in its link (in place
+/// of the C defaults of lean-patches/0003).
+pub fn entry_points() -> [*const (); 2] {
+    [
+        slean_import_image_load as *const (),
+        slean_import_image_save as *const (),
+    ]
 }
