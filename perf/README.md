@@ -495,9 +495,10 @@ The pilots of PORT-DESIGN.md section 6 and spec 002 DEC-7, ported on the safe AP
 | type classes (riskiest semantics) | Lean.Meta.SynthInstance | elaborator core | yes | `crates/slean-meta/src/synth_instance.rs`, `crates/slean-meta/src/synth_instance_entry.rs` | 141 | 645 | 2.3 | 277 |
 | monad-generic | Lean.Elab.InfoTree.Main | frontend | no | — | — | — | — | — |
 | monad-generic (tactics) | Lean.Meta.Tactic.Repeat | tactics | yes | `crates/slean-tactic/src/meta/tactic/repeat.rs` | 0 | 35 | 1.6 | 23 |
+| monad-generic (tactics) | Lean.Meta.Tactic.Lets | tactics | no | — | — | — | — | — |
 | extension table | Lean.ScopedEnvExtension | olean/db | yes | `crates/slean-core/src/scoped_env_extension.rs`, `crates/slean-olean/src/ext.rs` | 178 | 362 | 1.2 | 294 |
-| parser grammar (data-heavy) | Lean.Parser.Term | runtime | no | — | — | — | — | — |
-| grind solver | Lean.Meta.Tactic.Grind.Arith.Main | kernel | yes | `crates/slean-grind/src/arith/main.rs` | 7 | 127 | 2.2 | 57 |
+| parser grammar (generated) | Lean.Parser.Level | runtime | no | — | — | — | — | — |
+| grind solver | Lean.Meta.Tactic.Grind.Arith.Cutsat.DvdCnstr | kernel | no | — | — | — | — | — |
 
 ## Specs
 
@@ -522,15 +523,15 @@ The pilots of PORT-DESIGN.md section 6 and spec 002 DEC-7, ported on the safe AP
 | 018-database | Active | olean/db | 7 | 7 | 0 | 0 | 8 |
 | 020-type-classes | Draft | elaborator core | 8 | 6 | 0 | 2 | 0 |
 | 021-monad-runtime | Draft | elaborator core | 10 | 9 | 0 | 1 | 28 |
-| 022-tactic-framework | Draft | tactics | 12 | 9 | 0 | 3 | 7 |
+| 022-tactic-framework | Draft | tactics | 11 | 9 | 0 | 2 | 7 |
 | 023-elaborator | Draft | frontend | 5 | 3 | 2 | 0 | 0 |
 | 024-parser | Draft | runtime | 7 | 1 | 1 | 5 | 0 |
 | 025-grind-sym | Draft | kernel | 9 | 7 | 1 | 1 | 3 |
 | 026-views | Draft | frontend | 9 | 5 | 1 | 3 | 56 |
-| 030-incremental-build | Draft | build | 9 | 7 | 0 | 2 | 14 |
+| 030-incremental-build | Draft | build | 9 | 7 | 0 | 2 | 16 |
 | 031-lake | Active | build | 15 | 15 | 0 | 0 | 25 |
 | 040-oracle-harness | Active | oracle | 16 | 16 | 0 | 0 | 1 |
-| **all** | | | **223** | **171** | **25** | **27** | **285** |
+| **all** | | | **222** | **171** | **25** | **26** | **287** |
 
 ## Unsafe code
 
@@ -542,7 +543,7 @@ The pilots of PORT-DESIGN.md section 6 and spec 002 DEC-7, ported on the safe AP
 | lean-abi-gen | pending | 26 | 2 | 26 | 0 |
 | lean-calls | 2 (glue) | 0 | 0 | — | — |
 | lean-glue | 2 (glue) | 0 | 0 | — | — |
-| lean-obj | 1 | 74 | 18 | 74 | 0 |
+| lean-obj | 1 | 81 | 18 | 81 | 0 |
 | lean-obj-macros | — | 2 | 0 | — | — |
 | lean-types | 3 (forbid) | 0 | 0 | 0 | 0 |
 | slean-build | pending | 1 | 0 | 1 | 0 |
@@ -575,4 +576,4 @@ The pilots of PORT-DESIGN.md section 6 and spec 002 DEC-7, ported on the safe AP
 | slean-sym | pending | 187 | 30 | 187 | 0 |
 | slean-tactic | pending | 11 | 4 | 11 | 0 |
 | slean-term | 1 | 38 | 6 | 38 | 0 |
-| **all** | | **53178** | **32841** | | |
+| **all** | | **53185** | **32841** | | |

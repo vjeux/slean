@@ -274,6 +274,11 @@ pub fn parse_spec(dir_name: &str, text: &str, errors: &mut Vec<String>) -> Optio
             continue;
         }
         let title = title.trim_end_matches('.').to_string();
+        if title.starts_with("Retired") {
+            errors.push(ctx(format!(
+                "FR{digits} is titled {title:?}: a requirement that no longer applies is deleted (specs describe the current state)"
+            )));
+        }
         reqs.push(Req {
             n: digits.parse().unwrap(),
             review: body.trim_start().starts_with("*(review)*"),
@@ -908,6 +913,17 @@ y
                 "{e:?}"
             );
         }
+        // A retired requirement is deleted, not kept.
+        let mut e = vec![];
+        parse_spec(
+            "004-gates",
+            &GOOD.replace("- **FR3 — Reviewed.**", "- **FR3 — Retired (2026-12-08).**"),
+            &mut e,
+        );
+        assert!(
+            e.iter().any(|x| x.contains("FR3 is titled \"Retired")),
+            "{e:?}"
+        );
         let mut e = vec![];
         parse_spec("4-gates", GOOD, &mut e);
         assert!(e[0].contains("NNN-slug"), "{e:?}");
