@@ -21,7 +21,7 @@ tasks:
       Regenerate crates/slean-frontend/EXTERNS.md: every C/C++ function Lean's Lean code
       relies on, with its owner track. --lean-lib defaults to the checkout's
       build/release/stage1/lib/lean.
-{}{}{}{}",
+{}{}{}{}{}",
         lean_build::USAGE,
         stdlib::USAGE,
         oracle::USAGE,
