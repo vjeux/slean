@@ -66,11 +66,12 @@ fn parts(base: &Path) -> Vec<PathBuf> {
     v
 }
 
-/// The root of a module's last part (its private data), read as `readModuleDataPartsOfMod`.
-unsafe fn read_module(files: &[PathBuf]) -> *mut lean_object {
+/// The roots of a module's parts, read as `readModuleDataPartsOfMod` (the first is its exported
+/// data, the last its private data).
+unsafe fn read_parts(files: &[PathBuf]) -> Vec<*mut lean_object> {
     unsafe {
         let mut regions: Vec<*mut lean_object> = Vec::new();
-        let mut root = lean_box(0);
+        let mut roots = Vec::new();
         for f in files {
             let deps = lean_alloc_array(regions.len(), regions.len());
             for (i, &r) in regions.iter().enumerate() {
@@ -81,15 +82,20 @@ unsafe fn read_module(files: &[PathBuf]) -> *mut lean_object {
             let r = lean_compacted_region_read(name, deps, lean_box(0));
             assert!(lean_io_result_is_ok(r), "reading {}", f.display());
             let pair = lean_io_result_get_value(r);
-            root = lean_ctor_get(pair, 0);
+            roots.push(lean_ctor_get(pair, 0));
             let region = lean_ctor_get(pair, 1);
             lean_inc(region);
             regions.push(region);
             lean_dec(name);
             lean_dec(deps);
         }
-        root
+        roots
     }
+}
+
+/// The root of a module's last part (its private data).
+unsafe fn read_module(files: &[PathBuf]) -> *mut lean_object {
+    unsafe { *read_parts(files).last().unwrap() }
 }
 
 /// The components of a `Name` object.
@@ -180,6 +186,38 @@ fn constant_maps_have_leans_layout() {
         fold.reverse();
         assert_eq!(fold, expected);
         assert!(lean_array_size(buckets).is_power_of_two());
+        lean_dec(m.private);
+        lean_dec(m.const2mod);
+        lean_dec(m.public);
+    }
+}
+
+/// An importing `module` also builds the public map from the exported parts, where theorems
+/// are axioms: duplicates there go through `subsumesInfo`'s axiom case and `isPropCheap`,
+/// whose `Prop` is `Sort zero` with `Level.zero` a boxed scalar (this crashed before).
+#[test]
+fn public_map_of_an_importing_module() {
+    init();
+    let search = SearchPath::new(vec![lib_lean()]);
+    let closure = open_closure(&search, &[mod_name("Init")]).unwrap();
+    // SAFETY: the objects come from the regions just read, which stay mapped.
+    unsafe {
+        let parts: Vec<Vec<*mut lean_object>> = closure
+            .iter()
+            .map(|m| read_parts(&parts(&m.path)))
+            .collect();
+        let private: Vec<*mut lean_object> = parts.iter().map(|p| *p.last().unwrap()).collect();
+        let public: Vec<*mut lean_object> = parts.iter().map(|p| p[0]).collect();
+        let maps = build_maps(&private, &[], Some(&public)).unwrap();
+        let m = maps.to_lean();
+        let (npriv, npub) = (
+            lean_unbox(lean_ctor_get(m.private, 0)),
+            lean_unbox(lean_ctor_get(m.public, 0)),
+        );
+        assert!(
+            npub > 10_000 && npub <= npriv,
+            "public {npub}, private {npriv}"
+        );
         lean_dec(m.private);
         lean_dec(m.const2mod);
         lean_dec(m.public);

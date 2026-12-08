@@ -352,8 +352,17 @@ unsafe fn is_prop_cheap(map: &Map, ty: Obj) -> bool {
             }
             p = lean_ctor_get(p, 2);
         }
-        // `Sort 0`: a `sort` whose level is `zero` (constructor 0 of `Level`).
-        lean_ptr_tag(p) == 3 && lean_ptr_tag(lean_ctor_get(p, 0)) == 0
+        // `Sort 0`: a `sort` whose level is `zero`, which is a boxed scalar (`Level.zero` has no
+        // fields) or, when built with its data, constructor 0.
+        if lean_ptr_tag(p) != 3 {
+            return false;
+        }
+        let l = lean_ctor_get(p, 0);
+        if lean_is_scalar(l) {
+            lean_unbox(l) == 0
+        } else {
+            lean_ptr_tag(l) == 0
+        }
     }
 }
 
