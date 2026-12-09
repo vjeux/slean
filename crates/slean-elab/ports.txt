@@ -287,3 +287,6 @@ Lean.Elab.Term.mkTermInfo = term::term_elab_m::mk_term_info
 # pending (batch off until the landing gate): Lean.Elab.Term.exceptionToSorry = term::term_elab_m::exception_to_sorry
 # pending (batch off until the landing gate): _private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizePendingInstMVar = synthetic_m_vars::synthesize_pending_inst_mvar
 # pending (batch off until the landing gate): Lean.Elab.Term.explainStuckTypeclassProblem = synthetic_m_vars::explain_stuck_typeclass_problem
+# pending (batch off until the landing gate): _private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.processPostponedUniverseConstraints = synthetic_m_vars::process_postponed_universe_constraints
+# pending (batch off until the landing gate): _private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeSyntheticMVars.loop = synthetic_m_vars::synthesize_synthetic_mvars_loop_entry
+# pending (batch off until the landing gate): Lean.Elab.Term.synthesizeSyntheticMVars = synthetic_m_vars::synthesize_synthetic_mvars

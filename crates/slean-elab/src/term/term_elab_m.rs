@@ -880,3 +880,22 @@ pub fn exception_to_sorry(
     lean_calls::lean::elab::synthetic_m_vars::term_log_exception(m, ex)?;
     mk_synthetic_sorry_for(m, expected_type_q)
 }
+
+/// `withIncRecDepth x` in `TermElabM`: Lean's maximum recursion error at the limit, else `x` one
+/// level deeper.
+pub(crate) fn with_inc_rec_depth<T>(
+    m: &mut TermM<'_>,
+    x: impl FnOnce(&mut TermM<'_>) -> TermResult<T>,
+) -> TermResult<T> {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as CoreContextApi};
+    let core = m.inner().inner().ctx().clone();
+    let curr = core.curr_rec_depth().clone();
+    if &curr == core.to_cold().max_rec_depth() {
+        let r = core.r#ref().clone();
+        return lean_calls::lean::elab::synthetic_m_vars::term_throw_max_rec_depth_at(m, r)
+            .map(|_| unreachable!("throwMaxRecDepthAt returns no value"));
+    }
+    let next = curr.add(&lean_obj::Nat::from_u64(1));
+    let core = CoreContextApi::with_curr_rec_depth(core, next);
+    with_core_ctx(m, &core, x)
+}
