@@ -2,6 +2,7 @@
 pub mod abstract_m_vars;
 pub mod app_builder;
 pub mod basic;
+pub mod binder_name_hint;
 pub mod check;
 pub mod collect_m_vars;
 pub mod ctor_recognizer;

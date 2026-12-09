@@ -2,6 +2,7 @@
 pub mod apply;
 pub mod contradiction;
 pub mod grind;
+pub mod injection;
 pub mod refl;
 pub mod repeat;
 pub mod subst;

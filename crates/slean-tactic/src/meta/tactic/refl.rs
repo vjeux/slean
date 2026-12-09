@@ -138,3 +138,28 @@ pub fn hrefl(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<()> {
         }
     })
 }
+
+/// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+pub mod exports {
+    use super::*;
+
+    pub fn refl(m: &mut MetaM<'_>, mvar_id: MVarId, check: bool) -> MetaResult<()> {
+        crate::init_ports();
+        super::refl(m, &mvar_id, check)
+    }
+
+    pub fn heq_of_eq(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
+        crate::init_ports();
+        super::heq_of_eq(m, &mvar_id)
+    }
+
+    pub fn eq_of_heq(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
+        crate::init_ports();
+        super::eq_of_heq(m, &mvar_id)
+    }
+
+    pub fn hrefl(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<()> {
+        crate::init_ports();
+        super::hrefl(m, &mvar_id)
+    }
+}

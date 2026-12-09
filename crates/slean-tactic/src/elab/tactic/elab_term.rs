@@ -46,6 +46,7 @@ static NAME_REFINE_PRIME: LeanStatic<Name> = LeanStatic::new();
 static NAME_SPECIALIZE: LeanStatic<Name> = LeanStatic::new();
 static OPT_TRACE_ELAB_REUSE: LeanStatic<Name> = LeanStatic::new();
 static MSG_SPECIALIZE: LeanStatic<MessageData> = LeanStatic::new();
+static NAME_H: LeanStatic<Name> = LeanStatic::new();
 
 fn dotted(parts: &[&str]) -> Name {
     parts.iter().fold(names::anonymous(), |n, s| {
@@ -64,6 +65,7 @@ pub fn init() {
     NAME_REFINE.set(names::simple("refine"));
     NAME_REFINE_PRIME.set(names::simple("refine'"));
     NAME_SPECIALIZE.set(names::simple("specialize"));
+    NAME_H.set(names::simple("h"));
     OPT_TRACE_ELAB_REUSE.set(dotted(&["trace", "Elab", "reuse"]));
     MSG_SPECIALIZE.set(calls::string_to_message_data(
         "`specialize` requires a term of the form `h x_1 .. x_n` where `h` appears in the local context",
@@ -587,4 +589,203 @@ pub fn eval_with_unfolding_all(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResul
 pub fn eval_with_unfolding_none(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let tac = syntax::arg(stx, 1);
     t.with_transparency_tactic(TransparencyMode::None, |t| eval_tactic(t, tac))
+}
+
+/// `elabAsFVar stx userName?`: the free variable `stx` elaborates to, else a new hypothesis
+/// with its value (named `userName?`, or a hygienic `h`).
+pub fn elab_as_fvar(
+    t: &mut TacticM<'_>,
+    stx: &Syntax,
+    user_name: Option<Name>,
+) -> TacticResult<FVarId> {
+    with_main_context(t, |t| {
+        let e = elab_term(t, stx, None, false)?;
+        if let ExprView::Fvar { fvar_id } = e.view() {
+            return Ok(fvar_id.clone());
+        }
+        let ty = meta(t).infer_type(e.clone())?;
+        let (user_name, preserve) = match user_name {
+            None => (NAME_H.get().clone(), false),
+            Some(n) => (n, true),
+        };
+        let g = get_main_goal(t)?;
+        let g = crate::meta::tactic::assert::assert(meta(t), &g, user_name, ty, e)?;
+        let (fvar_id, g) = crate::meta::tactic::intro::intro1_core(meta(t), &g, preserve)?;
+        replace_main_goal(t, &List::cons(g, List::nil()))?;
+        Ok(fvar_id)
+    })
+}
+/// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+pub mod exports {
+    use super::*;
+    use lean_obj::closure::Closure;
+    use lean_obj::{Obj, Value};
+    use lean_types::{Option as LOption, Prod};
+
+    fn opt<T: Clone + lean_obj::Value>(o: &LOption<T>) -> Option<T> {
+        o.get().cloned()
+    }
+
+    pub fn run_term_elab(t: &mut TacticM<'_>, k: Obj, may_postpone: bool) -> TacticResult<Obj> {
+        crate::init_ports();
+        let k = Closure::from_obj(k);
+        super::run_term_elab(
+            t,
+            |term| k.call(term, vec![]).map_err(Exception::from_obj),
+            may_postpone,
+        )
+    }
+
+    pub fn elab_term(
+        t: &mut TacticM<'_>,
+        stx: Syntax,
+        expected: LOption<Expr>,
+        may_postpone: bool,
+    ) -> TacticResult<Expr> {
+        crate::init_ports();
+        super::elab_term(t, &stx, opt(&expected), may_postpone)
+    }
+
+    pub fn elab_term_ensuring_type(
+        t: &mut TacticM<'_>,
+        stx: Syntax,
+        expected: LOption<Expr>,
+        may_postpone: bool,
+    ) -> TacticResult<Expr> {
+        crate::init_ports();
+        super::elab_term_ensuring_type(t, &stx, opt(&expected), may_postpone)
+    }
+
+    pub fn log_unassigned_and_abort(
+        t: &mut TacticM<'_>,
+        mvar_ids: &LArray<MVarId>,
+    ) -> TacticResult<()> {
+        crate::init_ports();
+        let ids: Vec<MVarId> = mvar_ids.iter().cloned().collect();
+        super::log_unassigned_and_abort(t, &ids)
+    }
+
+    pub fn close_main_goal_using(
+        t: &mut TacticM<'_>,
+        tac_name: Name,
+        x: Obj,
+        check_new_unassigned: bool,
+    ) -> TacticResult<()> {
+        crate::init_ports();
+        let x = Closure::from_obj(x);
+        super::close_main_goal_using(
+            t,
+            &tac_name,
+            |t, ty, tag| {
+                x.call(t, vec![ty.into_obj(), tag.into_obj()])
+                    .map(Expr::from_obj)
+                    .map_err(Exception::from_obj)
+            },
+            check_new_unassigned,
+        )
+    }
+
+    pub fn eval_exact(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_exact(t, &stx)
+    }
+
+    pub fn elab_term_with_holes(
+        t: &mut TacticM<'_>,
+        stx: Syntax,
+        expected: LOption<Expr>,
+        tag_suffix: Name,
+        allow_natural_holes: bool,
+        parent_tag: LOption<Name>,
+    ) -> TacticResult<Prod<Expr, List<MVarId>>> {
+        crate::init_ports();
+        let (e, gs) = super::elab_term_with_holes(
+            t,
+            &stx,
+            opt(&expected),
+            &tag_suffix,
+            allow_natural_holes,
+            opt(&parent_tag),
+        )?;
+        Ok(Prod::new(e, gs))
+    }
+
+    pub fn refine_core(
+        t: &mut TacticM<'_>,
+        stx: Syntax,
+        tag_suffix: Name,
+        allow_natural_holes: bool,
+    ) -> TacticResult<()> {
+        crate::init_ports();
+        super::refine_core(t, &stx, &tag_suffix, allow_natural_holes)
+    }
+
+    pub fn eval_refine(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_refine(t, &stx)
+    }
+
+    pub fn eval_refine_prime(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_refine_prime(t, &stx)
+    }
+
+    pub fn eval_specialize(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_specialize(t, &stx)
+    }
+
+    pub fn elab_term_for_apply(
+        t: &mut TacticM<'_>,
+        stx: Syntax,
+        may_postpone: bool,
+    ) -> TacticResult<Expr> {
+        crate::init_ports();
+        super::elab_term_for_apply(t, &stx, may_postpone)
+    }
+
+    pub fn get_fvar_id(t: &mut TacticM<'_>, id: Syntax) -> TacticResult<FVarId> {
+        crate::init_ports();
+        super::get_fvar_id(t, &id)
+    }
+
+    pub fn get_fvar_ids(t: &mut TacticM<'_>, ids: LArray<Syntax>) -> TacticResult<LArray<FVarId>> {
+        crate::init_ports();
+        let ids: Vec<Syntax> = ids.iter().cloned().collect();
+        Ok(LArray::from_vec(super::get_fvar_ids(t, &ids)?))
+    }
+
+    pub fn eval_apply(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_apply(t, &stx)
+    }
+
+    pub fn eval_with_reducible(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_with_reducible(t, &stx)
+    }
+
+    pub fn eval_with_reducible_and_instances(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_with_reducible_and_instances(t, &stx)
+    }
+
+    pub fn eval_with_unfolding_all(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_with_unfolding_all(t, &stx)
+    }
+
+    pub fn elab_as_fvar(
+        t: &mut TacticM<'_>,
+        stx: Syntax,
+        user_name: LOption<Name>,
+    ) -> TacticResult<FVarId> {
+        crate::init_ports();
+        super::elab_as_fvar(t, &stx, opt(&user_name))
+    }
+
+    pub fn eval_with_unfolding_none(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_with_unfolding_none(t, &stx)
+    }
 }

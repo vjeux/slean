@@ -415,3 +415,50 @@ pub fn eval_right(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
         )
     })
 }
+
+/// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+pub mod exports {
+    use super::*;
+
+    macro_rules! tactic_exports {
+        ($($name:ident),* $(,)?) => {
+            $(
+                pub fn $name(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+                    crate::init_ports();
+                    super::$name(t, &stx)
+                }
+            )*
+        };
+    }
+
+    tactic_exports!(
+        eval_done,
+        eval_rotate_left,
+        eval_rotate_right,
+        eval_any_goals,
+        eval_choice,
+        eval_skip,
+        eval_fail_if_success,
+        eval_assumption,
+        eval_contradiction,
+        eval_refl,
+        eval_intros,
+        eval_revert,
+        eval_clear,
+        eval_subst,
+        eval_subst_vars,
+        eval_first,
+        eval_fail,
+        eval_left,
+        eval_right,
+    );
+
+    pub fn eval_choice_aux(
+        t: &mut TacticM<'_>,
+        choice_stx: Syntax,
+        i: lean_obj::Nat,
+    ) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_choice_aux(t, &choice_stx, i.to_small().unwrap_or(usize::MAX))
+    }
+}

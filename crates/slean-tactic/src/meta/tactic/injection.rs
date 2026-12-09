@@ -270,3 +270,44 @@ pub fn injection(
         _ => unreachable!(),
     }
 }
+
+/// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+pub mod exports {
+    use super::*;
+
+    pub fn get_ctor_num_prop_fields(m: &mut MetaM<'_>, ctor: ConstructorVal) -> MetaResult<Nat> {
+        crate::init_ports();
+        Ok(Nat::small(super::get_ctor_num_prop_fields(m, &ctor)?))
+    }
+
+    pub fn injection_core(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        fvar_id: FVarId,
+    ) -> MetaResult<InjectionResultCore> {
+        crate::init_ports();
+        super::injection_core(m, &mvar_id, &fvar_id)
+    }
+
+    pub fn injection_intro(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        num_eqs: Nat,
+        new_names: List<Name>,
+        try_to_clear: bool,
+    ) -> MetaResult<InjectionResult> {
+        crate::init_ports();
+        let n = num_eqs.to_small().unwrap_or(usize::MAX);
+        super::injection_intro(m, &mvar_id, n, new_names, try_to_clear)
+    }
+
+    pub fn injection(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        fvar_id: FVarId,
+        new_names: List<Name>,
+    ) -> MetaResult<InjectionResult> {
+        crate::init_ports();
+        super::injection(m, &mvar_id, &fvar_id, new_names)
+    }
+}

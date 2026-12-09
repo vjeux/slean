@@ -185,3 +185,38 @@ fn decl_type(d: &lean_types::lean::local_context::LocalDecl) -> Expr {
         _ => unreachable!(),
     }
 }
+
+/// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+pub mod exports {
+    use super::*;
+    use lean_obj::LArray;
+    use lean_types::Prod;
+
+    pub fn generalize(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        args: LArray<GeneralizeArg>,
+        transparency: TransparencyMode,
+    ) -> MetaResult<Prod<LArray<FVarId>, MVarId>> {
+        crate::init_ports();
+        let args: Vec<GeneralizeArg> = args.iter().cloned().collect();
+        let (vars, g) = super::generalize(m, &mvar_id, &args, transparency)?;
+        Ok(Prod::new(LArray::from_vec(vars), g))
+    }
+
+    pub fn generalize_hyp(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        args: LArray<GeneralizeArg>,
+        hyps: &LArray<FVarId>,
+        fvar_subst: FVarSubst,
+        transparency: TransparencyMode,
+    ) -> MetaResult<Prod<FVarSubst, Prod<LArray<FVarId>, MVarId>>> {
+        crate::init_ports();
+        let args: Vec<GeneralizeArg> = args.iter().cloned().collect();
+        let hyps: Vec<FVarId> = hyps.iter().cloned().collect();
+        let (s, vars, g) =
+            super::generalize_hyp(m, &mvar_id, &args, &hyps, fvar_subst, transparency)?;
+        Ok(Prod::new(s, Prod::new(LArray::from_vec(vars), g)))
+    }
+}

@@ -43,10 +43,14 @@ pub fn init_ports() {
         meta::tactic::injection::init();
         meta::tactic::generalize::init();
         meta::tactic::refl::init();
+        meta::tactic::rewrite::init();
+        meta::tactic::cleanup::init();
         syntax::init();
         elab::tactic::basic::init();
         elab::tactic::elab_term::init();
         elab::tactic::builtin_tactic::init();
+        elab::tactic::location::init();
+        elab::tactic::injection::init();
     });
 }
 

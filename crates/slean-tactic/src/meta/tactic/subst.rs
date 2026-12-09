@@ -607,3 +607,130 @@ fn decl_fvar_id(d: &lean_types::lean::local_context::LocalDecl) -> FVarId {
         _ => unreachable!(),
     }
 }
+
+/// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+pub mod exports {
+    use super::*;
+    use lean_types::{Option as LOption, Prod};
+
+    fn lopt<T: lean_obj::Value>(o: Option<T>) -> LOption<T> {
+        match o {
+            Some(v) => LOption::some(v),
+            None => LOption::none(),
+        }
+    }
+
+    fn pair(r: (FVarSubst, MVarId)) -> Prod<FVarSubst, MVarId> {
+        Prod::new(r.0, r.1)
+    }
+
+    pub fn subst_core(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        h_fvar_id: FVarId,
+        symm: bool,
+        fvar_subst: FVarSubst,
+        clear_h: bool,
+        try_to_skip: bool,
+    ) -> MetaResult<Prod<FVarSubst, MVarId>> {
+        crate::init_ports();
+        super::subst_core(
+            m,
+            &mvar_id,
+            &h_fvar_id,
+            symm,
+            fvar_subst,
+            clear_h,
+            try_to_skip,
+        )
+        .map(pair)
+    }
+
+    pub fn heq_to_eq(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        fvar_id: FVarId,
+        try_to_clear: bool,
+    ) -> MetaResult<Prod<FVarId, MVarId>> {
+        crate::init_ports();
+        let (f, g) = super::heq_to_eq(m, &mvar_id, &fvar_id, try_to_clear)?;
+        Ok(Prod::new(f, g))
+    }
+
+    pub fn subst_var(m: &mut MetaM<'_>, mvar_id: MVarId, x: FVarId) -> MetaResult<MVarId> {
+        crate::init_ports();
+        super::subst_var(m, &mvar_id, &x)
+    }
+
+    pub fn subst_eq(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        h_fvar_id: FVarId,
+        fvar_subst: FVarSubst,
+    ) -> MetaResult<Prod<FVarSubst, MVarId>> {
+        crate::init_ports();
+        super::subst_eq(m, &mvar_id, &h_fvar_id, fvar_subst).map(pair)
+    }
+
+    pub fn subst(m: &mut MetaM<'_>, mvar_id: MVarId, h: FVarId) -> MetaResult<MVarId> {
+        crate::init_ports();
+        super::subst(m, &mvar_id, &h)
+    }
+
+    pub fn intro_subst_eq(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        subst_lhs: bool,
+    ) -> MetaResult<Prod<FVarSubst, MVarId>> {
+        crate::init_ports();
+        super::intro_subst_eq(m, &mvar_id, subst_lhs).map(pair)
+    }
+
+    pub fn subst_var_q(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        h: FVarId,
+    ) -> MetaResult<LOption<MVarId>> {
+        crate::init_ports();
+        Ok(lopt(super::subst_var_q(m, &mvar_id, &h)?))
+    }
+
+    pub fn subst_q(m: &mut MetaM<'_>, mvar_id: MVarId, h: FVarId) -> MetaResult<LOption<MVarId>> {
+        crate::init_ports();
+        Ok(lopt(super::subst_q(m, &mvar_id, &h)?))
+    }
+
+    pub fn subst_core_q(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        h: FVarId,
+        symm: bool,
+        fvar_subst: FVarSubst,
+        clear_h: bool,
+        try_to_skip: bool,
+    ) -> MetaResult<LOption<Prod<FVarSubst, MVarId>>> {
+        crate::init_ports();
+        let r = super::subst_core_q(m, &mvar_id, &h, symm, fvar_subst, clear_h, try_to_skip)?;
+        Ok(lopt(r.map(pair)))
+    }
+
+    pub fn try_subst_var(m: &mut MetaM<'_>, mvar_id: MVarId, h: FVarId) -> MetaResult<MVarId> {
+        crate::init_ports();
+        super::try_subst_var(m, &mvar_id, &h)
+    }
+
+    pub fn try_subst(m: &mut MetaM<'_>, mvar_id: MVarId, h: FVarId) -> MetaResult<MVarId> {
+        crate::init_ports();
+        super::try_subst(m, &mvar_id, &h)
+    }
+
+    pub fn subst_some_var_q(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<LOption<MVarId>> {
+        crate::init_ports();
+        Ok(lopt(super::subst_some_var_q(m, &mvar_id)?))
+    }
+
+    pub fn subst_vars(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
+        crate::init_ports();
+        super::subst_vars(m, &mvar_id)
+    }
+}

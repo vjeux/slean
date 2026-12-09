@@ -135,3 +135,7 @@ Lean.Meta.Offset
 Lean.Meta.KAbstract
 Lean.Meta.Sym.Arith.Types
 Lean.ProjFns
+Lean.Meta.BinderNameHint
+Lean.Meta.Tactic.Injection
+Lean.Elab.Tactic.Generalize
+Lean.Elab.Tactic.Injection

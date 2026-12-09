@@ -1020,3 +1020,45 @@ pub fn mk_forall_fvars(m: &mut MetaM<'_>, xs: &[Expr], e: Expr) -> MetaResult<Ex
 pub fn mk_fresh_level_mvar(m: &mut MetaM<'_>) -> MetaResult<lean_types::lean::level::Level> {
     meta_basic::mk_fresh_level_m_var(m)
 }
+
+/// `a ++ b` on messages (`MessageData.compose`).
+pub fn message_append(a: MessageData, b: MessageData) -> MessageData {
+    use lean_types::lean::message::MessageDataApi;
+    MessageData::compose(a, b)
+}
+
+/// `getOptions` in `MetaM`.
+pub fn options(m: &MetaM<'_>) -> lean_types::lean::data::options::Options {
+    use lean_types::lean::core_m::{ColdApi, ContextApi};
+    m.inner().ctx().to_cold().options().clone()
+}
+
+/// `MessageData.ofConstName c` (`fullNames := false`).
+pub fn of_const_name(c: &Name) -> MessageData {
+    lean_calls::lean::message::of_const_name(c.clone(), false)
+}
+
+/// `MessageData` of a list of names (`toMessageData (names : List Name)`: `.ofList` of
+/// `.ofName`s).
+pub fn message_of_name_list(names: &[Name]) -> MessageData {
+    message_of_name_array(names)
+}
+
+/// `dependsOnPred e (pf := (set.contains ·))`: whether `e` (through assigned and delayed
+/// metavariables) mentions a free variable of `set`.
+pub fn depends_on_fvar_set(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+    set: &std::collections::HashSet<FVarId>,
+) -> MetaResult<bool> {
+    let set = std::rc::Rc::new(set.clone());
+    let pf = Closure::from_fn(1, move |mut args| {
+        let f = FVarId::from_obj(args.pop().expect("one argument"));
+        Obj::boxed(set.contains(&f) as usize)
+    });
+    let pm = Closure::from_fn(1, |_| Obj::boxed(0));
+    let (monad, mctx) = meta_instances();
+    let act: Obj =
+        mctx_calls::depends_on_pred(monad, mctx, e.clone(), pf.into_obj(), pm.into_obj());
+    Ok(run_meta::<Obj>(m, act)?.unbox() == Some(1))
+}

@@ -144,3 +144,8 @@ pub fn replace_ref(r: &Syntax, old: &Syntax) -> Syntax {
 pub fn atom(s: &str) -> Syntax {
     Syntax::atom(SourceInfo::none(), LString::new(s))
 }
+
+/// `stx.getSepArgs`: the arguments at even positions (separators dropped).
+pub fn sep_args(stx: &Syntax) -> Vec<Syntax> {
+    args(stx).iter().step_by(2).cloned().collect()
+}
