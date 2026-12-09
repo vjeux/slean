@@ -304,9 +304,7 @@ pub fn delab_proj(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
         ExprView::Proj { idx, r#struct, .. } => (idx.clone(), r#struct.clone()),
         _ => return delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabProj", 1216, 36),
     };
-    let e = descend(m, s, 0, |m| {
-        lean_calls::lean::pretty_printer::delaborator::basic::delaborator_delab(m)
-    })?;
+    let e = descend(m, s, 0, |m| crate::delab_basic::delab(m))?;
     let field = lean_calls::init::meta::defs::mk_lit(
         name(&["fieldIdx"]),
         LString::new(&idx.add(&Nat::small(1)).to_string()),

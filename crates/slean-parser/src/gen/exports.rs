@@ -2220,8 +2220,6 @@ lean_obj::export! {
         l_Lean_Parser_resolveParserName___boxed(O, O, O, O) -> O; // Lean.Parser.resolveParserName (boxed)
         l_Lean_Parser_runParserAttributeHooks(O, O, u8, O, O) -> O; // Lean.Parser.runParserAttributeHooks def (TObject, TObject, UInt8, @& Object, @& TObject, Void) : Object
         l_Lean_Parser_runParserAttributeHooks___boxed(O, O, O, O, O, O) -> O; // Lean.Parser.runParserAttributeHooks (boxed)
-        l_Lean_Parser_throwUnknownParserCategory(O, O) -> O; // Lean.Parser.throwUnknownParserCategory def (Erased, TObject) : Object
-        l_Lean_Parser_throwUnknownParserCategory___redArg(O) -> O; // Lean.Parser.throwUnknownParserCategory._redArg def (TObject) : Object
         l_Lean_Parser_withOpen(O) -> O; // Lean.Parser.withOpen def (Object) : Object
         l_Lean_Parser_withOpenDecl(O) -> O; // Lean.Parser.withOpenDecl def (Object) : Object
         l_Lean_Parser_withSetOption(O) -> O; // Lean.Parser.withSetOption def (Object) : Object
@@ -2331,6 +2329,23 @@ lean_obj::export! {
     port "Lean.Parser.addParserCategory" = crate::safe::extension::ext_entries3::add_parser_category {
         fn l_Lean_Parser_addParserCategory(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name, x3: u8 as lean_types::lean::parser::basic::LeadingIdentBehavior) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::environment::LeanEnvironment>;
         boxed l_Lean_Parser_addParserCategory___boxed;
+    }
+    port "_private.Lean.Parser.Extension.0.Lean.Parser.throwParserCategoryAlreadyDefined" = crate::safe::extension::ext_entries4::throw_parser_category_already_defined {
+        fn l___private_Lean_Parser_Extension_0__Lean_Parser_throwParserCategoryAlreadyDefined(x0: _ O, x1: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        red_arg l___private_Lean_Parser_Extension_0__Lean_Parser_throwParserCategoryAlreadyDefined___redArg(x1);
+    }
+    port "_private.Lean.Parser.Extension.0.Lean.Parser.addParserCategoryCore" = crate::safe::extension::ext_entries4::add_parser_category_core {
+        fn l___private_Lean_Parser_Extension_0__Lean_Parser_addParserCategoryCore(x0: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_types::init::prelude::Name, lean_types::lean::parser::basic::ParserCategory>, x1: lean_types::init::prelude::Name, x2: lean_types::lean::parser::basic::ParserCategory) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_types::init::prelude::Name, lean_types::lean::parser::basic::ParserCategory>>;
+    }
+    port "_private.Lean.Parser.Extension.0.Lean.Parser.addTokenConfig" = crate::safe::extension::ext_entries4::add_token_config {
+        fn l___private_Lean_Parser_Extension_0__Lean_Parser_addTokenConfig(x0: lean_types::lean::data::trie::Trie<lean_obj::LString>, x1: lean_obj::LString) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::trie::Trie<lean_obj::LString>>;
+    }
+    port "_private.Lean.Parser.Extension.0.Lean.Parser.addTrailingParserAux" = crate::safe::extension::ext_entries4::add_trailing_parser_aux {
+        fn l___private_Lean_Parser_Extension_0__Lean_Parser_addTrailingParserAux(x0: lean_types::lean::parser::basic::PrattParsingTables, x1: lean_types::lean::parser::types::Parser, x2: lean_obj::Nat) -> lean_types::lean::parser::basic::PrattParsingTables;
+    }
+    port "Lean.Parser.throwUnknownParserCategory" = crate::safe::extension::ext_entries4::throw_unknown_parser_category {
+        fn l_Lean_Parser_throwUnknownParserCategory(x0: _ O, x1: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        red_arg l_Lean_Parser_throwUnknownParserCategory___redArg(x1);
     }
 }
 

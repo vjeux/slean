@@ -1,6 +1,0 @@
-# Ported declarations waiting for their batch's landing gate (spec 004 FR3).
-_private.Lean.Parser.Extension.0.Lean.Parser.throwParserCategoryAlreadyDefined = safe::extension::ext_entries4::throw_parser_category_already_defined
-_private.Lean.Parser.Extension.0.Lean.Parser.addParserCategoryCore = safe::extension::ext_entries4::add_parser_category_core
-_private.Lean.Parser.Extension.0.Lean.Parser.addTokenConfig = safe::extension::ext_entries4::add_token_config
-_private.Lean.Parser.Extension.0.Lean.Parser.addTrailingParserAux = safe::extension::ext_entries4::add_trailing_parser_aux
-Lean.Parser.throwUnknownParserCategory = safe::extension::ext_entries4::throw_unknown_parser_category

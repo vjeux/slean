@@ -554,3 +554,9 @@ Lean.VersoModuleDocs.terminalNesting = safe::doc_extension::entries::terminal_ne
 Lean.VersoModuleDocs.isEmpty = safe::doc_extension::entries::is_empty
 Lean.VersoModuleDocs.canAdd = safe::doc_extension::entries::can_add
 Lean.VersoModuleDocs.add = safe::doc_extension::entries::add
+# Parser.Extension's category and token-table helpers (batch switched on after its landing gate):
+_private.Lean.Parser.Extension.0.Lean.Parser.throwParserCategoryAlreadyDefined = safe::extension::ext_entries4::throw_parser_category_already_defined
+_private.Lean.Parser.Extension.0.Lean.Parser.addParserCategoryCore = safe::extension::ext_entries4::add_parser_category_core
+_private.Lean.Parser.Extension.0.Lean.Parser.addTokenConfig = safe::extension::ext_entries4::add_token_config
+_private.Lean.Parser.Extension.0.Lean.Parser.addTrailingParserAux = safe::extension::ext_entries4::add_trailing_parser_aux
+Lean.Parser.throwUnknownParserCategory = safe::extension::ext_entries4::throw_unknown_parser_category

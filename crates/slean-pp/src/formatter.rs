@@ -396,7 +396,7 @@ pub fn token_with_antiquot_formatter(m: &mut FormatterM<'_>, p: Obj) -> FResult<
 
 /// `categoryParser.formatter cat`.
 pub fn category_parser_formatter(m: &mut FormatterM<'_>, cat: Name) -> FResult<Obj> {
-    concat_with(m, |m| orig::category_formatter_core(m, cat))?;
+    concat_with(m, |m| category_formatter_core(m, &cat))?;
     let ungrouped = m.with_state(|st| st.is_ungrouped());
     if !ungrouped {
         let indent = ctx_indent(m);
@@ -412,7 +412,7 @@ pub fn category_parser_formatter(m: &mut FormatterM<'_>, cat: Name) -> FResult<O
 /// `categoryFormatter cat`: `fill <| indent <| categoryFormatterCore cat`.
 pub fn category_formatter(m: &mut FormatterM<'_>, cat: Name) -> FResult<Obj> {
     concat_with(m, |m| {
-        indent_with(m, |m| orig::category_formatter_core(m, cat), None)
+        indent_with(m, |m| category_formatter_core(m, &cat), None)
     })?;
     m.state().update(|st| {
         modify_top(st, |f| Format::group(f, FlattenBehavior::Fill)).with_is_ungrouped(false)
@@ -1003,29 +1003,37 @@ pub fn category_formatter_core(m: &mut FormatterM<'_>, cat: &Name) -> FResult<Ob
         )
     })?;
     if kind(&stx) == name(&["choice"]) {
-        return visit_args_with(m, |m| {
+        // only the last choice is formatted
+        visit_args_with(m, |m| {
             let k = kind(&get_cur(m));
             orig::formatter_for_kind_unsafe(m, k)
-        });
-    }
-    let s = lean_calls::init::data::to_string::name::to_string(cat.clone(), true);
-    let anti = mk_antiquot_formatter_pap(
-        s.into_obj(),
-        cat.clone().into_obj(),
-        Obj::boxed(1),
-        Obj::boxed(1),
-    );
-    let p = if *cat == name(&["rawStx"]) {
-        let f = lean_calls::init::data::format::syntax::format_stx(
-            stx.clone(),
-            lean_types::Option::none(),
-            false,
-        );
-        push_go_left_pap(f.into_obj())
+        })?;
     } else {
-        formatter_for_kind_pap(kind(&stx).into_obj())
-    };
-    orelse_formatter(m, anti.into_obj(), p.into_obj())
+        let s = lean_calls::init::data::to_string::name::to_string(cat.clone(), true);
+        let anti = mk_antiquot_formatter_pap(
+            s.into_obj(),
+            cat.clone().into_obj(),
+            Obj::boxed(1),
+            Obj::boxed(1),
+        );
+        let p = if *cat == name(&["rawStx"]) {
+            let f = lean_calls::init::data::format::syntax::format_stx(
+                stx.clone(),
+                lean_types::Option::none(),
+                false,
+            );
+            push_go_left_pap(f.into_obj())
+        } else {
+            formatter_for_kind_pap(kind(&stx).into_obj())
+        };
+        orelse_formatter(m, anti.into_obj(), p.into_obj())?;
+    }
+    // `modify fun st => { st with mustBeGrouped := true, isUngrouped := !st.mustBeGrouped }`
+    m.state().update(|st| {
+        let grouped = st.must_be_grouped();
+        st.with_must_be_grouped(true).with_is_ungrouped(!grouped)
+    });
+    unit()
 }
 
 /// Port entries of `categoryFormatterCore`.

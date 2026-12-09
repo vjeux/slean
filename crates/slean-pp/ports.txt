@@ -251,3 +251,15 @@ Lean.PrettyPrinter.Parenthesizer.checkKind = parenthesizer::entries3::check_kind
 Lean.PrettyPrinter.Parenthesizer.symbolNoAntiquot.parenthesizer = parenthesizer::entries3::symbol_no_antiquot_parenthesizer
 Lean.PrettyPrinter.Parenthesizer.nonReservedSymbolNoAntiquot.parenthesizer = parenthesizer::entries3::non_reserved_symbol_no_antiquot_parenthesizer
 Lean.PrettyPrinter.Parenthesizer.unicodeSymbolNoAntiquot.parenthesizer = parenthesizer::entries3::unicode_symbol_no_antiquot_parenthesizer
+# categoryFormatterCore, the delaborator's term information and main loop (batch switched on after its landing gate):
+Lean.PrettyPrinter.Formatter.categoryFormatterCore = formatter::entries4::category_formatter_core
+Lean.PrettyPrinter.Delaborator.addTermInfo = delab_basic::entries3::add_term_info
+Lean.PrettyPrinter.Delaborator.addFieldInfo = delab_basic::entries3::add_field_info
+Lean.PrettyPrinter.Delaborator.addDelabTermInfo = delab_basic::entries3::add_delab_term_info
+Lean.PrettyPrinter.Delaborator.annotateTermInfo = delab_basic::entries3::annotate_term_info
+Lean.PrettyPrinter.Delaborator.annotateTermInfoUnlessAnnotated = delab_basic::entries3::annotate_term_info_unless_annotated
+Lean.PrettyPrinter.Delaborator.withAnnotateTermInfo = delab_basic::entries3::with_annotate_term_info
+Lean.PrettyPrinter.Delaborator.withAnnotateTermInfoUnlessAnnotated = delab_basic::entries3::with_annotate_term_info_unless_annotated
+Lean.PrettyPrinter.Delaborator.delab = delab_basic::entries4::delab
+Lean.PrettyPrinter.Delaborator.delabFor = delab_basic::entries4::delab_for
+Lean.PrettyPrinter.Delaborator.shouldOmitProof = delab_basic::entries4::should_omit_proof
