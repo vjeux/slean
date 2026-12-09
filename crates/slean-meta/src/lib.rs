@@ -17,15 +17,22 @@
 //!   points); [`exports`]: the generated C entries of the ported declarations (`ports.txt`).
 #![forbid(unsafe_code)]
 
+pub mod ac_lt;
+pub mod app_builder;
 pub mod basic;
+pub mod congr_theorems;
+pub mod dec_level;
 pub mod discr_tree;
 pub mod expr_def_eq;
+pub mod fun_info;
 pub mod get_unfoldable_const;
 pub mod imports;
 pub mod infer_type;
 pub mod level_def_eq;
 pub mod level_params;
+pub mod lit_values;
 pub mod meta_basic;
+pub mod offset;
 pub mod synth_instance;
 pub mod whnf;
 

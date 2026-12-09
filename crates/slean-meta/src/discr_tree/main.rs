@@ -282,7 +282,7 @@ fn push_args(
     let e = reduce_dt(m, e, root)?;
     let f = e.get_app_fn().clone();
     let push = |m: &mut MetaM<'_>, k: Key, nargs: usize, todo: &mut Vec<Expr>| -> MetaResult<Key> {
-        let info = lc::meta::fun_info::get_fun_info_n_args(m, f.clone(), Nat::small(nargs))?;
+        let info = crate::fun_info::exports::get_fun_info_n_args(m, f.clone(), Nat::small(nargs))?;
         if no_index_at_args {
             for _ in 0..nargs {
                 todo.push(tmp_star());

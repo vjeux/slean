@@ -11,6 +11,7 @@ autobins = false
 [dependencies]
 slean-rt = { path = "../slean-rt" }
 slean-leanobj = { path = "../slean-leanobj" }
+slean-env = { path = "../slean-env" }
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
 lean-calls = { path = "../lean-calls" }

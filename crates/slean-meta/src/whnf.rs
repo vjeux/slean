@@ -358,7 +358,7 @@ fn to_ctor_when_structure(m: &mut MetaM<'_>, induct_name: &Name, major: Expr) ->
     if !lc::structure::is_non_rec_structure(m.env(), induct_name.clone()) {
         return Ok(major);
     }
-    if lc::meta::ctor_recognizer::is_constructor_app_q(m, major.clone())?
+    if crate::dec_level::exports::is_constructor_app_q(m, major.clone())?
         .get()
         .is_some()
     {
@@ -596,7 +596,7 @@ pub fn get_stuck_mvar_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<MVarId
                                         return Ok(Some(id));
                                     }
                                 }
-                                let info = lc::meta::fun_info::get_fun_info(
+                                let info = crate::fun_info::exports::get_fun_info(
                                     m,
                                     f.clone(),
                                     lean_types::Option::none(),
@@ -1329,7 +1329,7 @@ pub fn unfold_definition_q(m: &mut MetaM<'_>, e: &Expr, ignore: bool) -> MetaRes
                     }
                     let rec_arg = e.get_app_args()[rec_arg_pos].clone();
                     let rec_arg = whnf_matcher(m, rec_arg)?;
-                    if !lc::meta::ctor_recognizer::is_constructor_app(m, rec_arg)? {
+                    if !crate::dec_level::exports::is_constructor_app(m, rec_arg)? {
                         return Ok(None);
                     }
                     record_unfold(m, f_name)?;

@@ -983,3 +983,12 @@ pub fn is_matcher_core(env: &Environment, n: &Name) -> bool {
     may_be_matcher_name(n)
         && lc::meta::r#match::matcher_info::is_matcher_core(env.clone(), n.clone())
 }
+
+/// `modifyEnv f` in `MetaM`: the Core and Meta caches are reset, as `MonadEnv MetaM` does.
+pub fn meta_modify_env(m: &mut MetaM<'_>, f: impl FnOnce(Environment) -> Environment) {
+    use lean_types::lean::meta::basic::StateApi as _;
+    use slean_core::rt::core_m::CoreOps as _;
+    m.inner_mut().modify_env(f);
+    let cache = lc::meta::basic::INST_INHABITED_CACHE_DEFAULT.get().clone();
+    m.state().update(|s| s.with_cache(cache));
+}

@@ -6,9 +6,11 @@
 // src/main.rs is the port of Simp/Main.lean (one Rust file per Lean file).
 #![allow(special_module_name)]
 
+pub mod builtin_simprocs;
 pub mod main;
 pub mod rewrite;
 pub mod runtime;
+pub mod simp_congr_theorems;
 pub mod simp_theorems;
 pub mod simproc;
 pub mod types;

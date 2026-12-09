@@ -63,7 +63,7 @@ pub fn mk_eq_trans_opt_proof_result(
                 Ok(r.with_proof_q(opt(Some(p1))).with_cache(c))
             }
             Some(p2) => {
-                let p = lc::meta::app_builder::mk_eq_trans(m, p1, p2)?;
+                let p = slean_meta::app_builder::exports::mk_eq_trans(m, p1, p2)?;
                 let c = cache && r.cache();
                 Ok(r.with_proof_q(opt(Some(p))).with_cache(c))
             }
@@ -81,7 +81,7 @@ pub fn result_mk_eq_symm(m: &mut MetaM<'_>, e: Expr, r: SimpResult) -> R<SimpRes
     match proof_of(&r) {
         None => Ok(r.with_expr(e)),
         Some(p) => {
-            let p = lc::meta::app_builder::mk_eq_symm(m, p)?;
+            let p = slean_meta::app_builder::exports::mk_eq_symm(m, p)?;
             Ok(r.with_expr(e).with_proof_q(opt(Some(p))))
         }
     }
@@ -177,7 +177,7 @@ pub fn record_theorem_with_bad_keys(
 pub fn result_get_proof(m: &mut MetaM<'_>, r: &SimpResult) -> R<Expr> {
     match proof_of(r) {
         Some(p) => Ok(p),
-        None => lc::meta::app_builder::mk_eq_refl(m, r.expr().clone()),
+        None => slean_meta::app_builder::exports::mk_eq_refl(m, r.expr().clone()),
     }
 }
 
@@ -187,11 +187,12 @@ pub fn result_get_proof_prime(m: &mut MetaM<'_>, source: &Expr, r: &SimpResult) 
         Some(p) => Ok(p),
         None => {
             if m.is_def_eq(source.clone(), r.expr().clone())? {
-                lc::meta::app_builder::mk_eq_refl(m, r.expr().clone())
+                slean_meta::app_builder::exports::mk_eq_refl(m, r.expr().clone())
             } else {
-                let refl = lc::meta::app_builder::mk_eq_refl(m, r.expr().clone())?;
-                let eq = lc::meta::app_builder::mk_eq(m, source.clone(), r.expr().clone())?;
-                lc::meta::app_builder::mk_expected_type_hint(m, refl, eq)
+                let refl = slean_meta::app_builder::exports::mk_eq_refl(m, r.expr().clone())?;
+                let eq =
+                    slean_meta::app_builder::exports::mk_eq(m, source.clone(), r.expr().clone())?;
+                slean_meta::app_builder::exports::mk_expected_type_hint(m, refl, eq)
             }
         }
     }
@@ -200,7 +201,11 @@ pub fn result_get_proof_prime(m: &mut MetaM<'_>, source: &Expr, r: &SimpResult) 
 /// `Result.mkCast r e`.
 pub fn result_mk_cast(m: &mut MetaM<'_>, r: &SimpResult, e: Expr) -> R<Expr> {
     let p = result_get_proof(m, r)?;
-    lc::meta::app_builder::mk_app_m(m, N_CAST.get().clone(), LArray::from_vec(vec![p, e]))
+    slean_meta::app_builder::exports::mk_app_m(
+        m,
+        N_CAST.get().clone(),
+        LArray::from_vec(vec![p, e]),
+    )
 }
 
 /// `Result.mkEqMPR r e`.
@@ -209,7 +214,7 @@ pub fn result_mk_eq_mpr(m: &mut MetaM<'_>, r: &SimpResult, e: Expr) -> R<Expr> {
         Ok(e)
     } else {
         let p = result_get_proof(m, r)?;
-        lc::meta::app_builder::mk_eq_mpr(m, p, e)
+        slean_meta::app_builder::exports::mk_eq_mpr(m, p, e)
     }
 }
 
@@ -219,7 +224,7 @@ pub fn result_mk_eq_mp(m: &mut MetaM<'_>, r: &SimpResult, e: Expr) -> R<Expr> {
         Ok(e)
     } else {
         let p = result_get_proof(m, r)?;
-        lc::meta::app_builder::mk_eq_mp(m, p, e)
+        slean_meta::app_builder::exports::mk_eq_mp(m, p, e)
     }
 }
 
@@ -230,7 +235,7 @@ pub fn mk_congr_fun(m: &mut MetaM<'_>, r: &SimpResult, a: Expr) -> R<SimpResult>
         None => Ok(mk_result(e, None, true)),
         Some(h) => Ok(mk_result(
             e,
-            Some(lc::meta::app_builder::mk_congr_fun(m, h, a)?),
+            Some(slean_meta::app_builder::exports::mk_congr_fun(m, h, a)?),
             true,
         )),
     }
@@ -243,7 +248,7 @@ pub fn mk_congr_arg(m: &mut MetaM<'_>, f: Expr, r: &SimpResult) -> R<SimpResult>
         None => Ok(mk_result(e, None, true)),
         Some(h) => Ok(mk_result(
             e,
-            Some(lc::meta::app_builder::mk_congr_arg(m, f, h)?),
+            Some(slean_meta::app_builder::exports::mk_congr_arg(m, f, h)?),
             true,
         )),
     }
@@ -256,7 +261,7 @@ pub fn mk_congr(m: &mut MetaM<'_>, r1: &SimpResult, r2: &SimpResult) -> R<SimpRe
         (None, None) => Ok(mk_result(e, None, true)),
         (Some(h), None) => Ok(mk_result(
             e,
-            Some(lc::meta::app_builder::mk_congr_fun(
+            Some(slean_meta::app_builder::exports::mk_congr_fun(
                 m,
                 h,
                 r2.expr().clone(),
@@ -265,7 +270,7 @@ pub fn mk_congr(m: &mut MetaM<'_>, r1: &SimpResult, r2: &SimpResult) -> R<SimpRe
         )),
         (None, Some(h)) => Ok(mk_result(
             e,
-            Some(lc::meta::app_builder::mk_congr_arg(
+            Some(slean_meta::app_builder::exports::mk_congr_arg(
                 m,
                 r1.expr().clone(),
                 h,
@@ -274,7 +279,7 @@ pub fn mk_congr(m: &mut MetaM<'_>, r1: &SimpResult, r2: &SimpResult) -> R<SimpRe
         )),
         (Some(h1), Some(h2)) => Ok(mk_result(
             e,
-            Some(lc::meta::app_builder::mk_congr(m, h1, h2)?),
+            Some(slean_meta::app_builder::exports::mk_congr(m, h1, h2)?),
             true,
         )),
     }
@@ -295,7 +300,7 @@ pub fn mk_imp_congr(
             let p2 = result_get_proof(m, r2)?;
             Ok(mk_result(
                 e,
-                Some(lc::meta::app_builder::mk_imp_congr(m, p1, p2)?),
+                Some(slean_meta::app_builder::exports::mk_imp_congr(m, p1, p2)?),
                 true,
             ))
         }
@@ -373,7 +378,7 @@ pub fn congr_args(m: &mut SimpM<'_>, r: SimpResult, args: &[Expr]) -> R<SimpResu
         return Ok(r);
     }
     let cfg = m.simp_ctx().config().clone();
-    let infos = lc::meta::fun_info::get_fun_info_n_args(
+    let infos = slean_meta::fun_info::exports::get_fun_info_n_args(
         m.meta_m(),
         r.expr().clone(),
         Nat::small(args.len()),
@@ -549,10 +554,13 @@ pub fn simp_app_using_congr(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
     let f = e.get_app_fn().clone();
     let num_args = e.get_app_num_args();
     let cfg = m.simp_ctx().config().clone();
-    let infos =
-        lc::meta::fun_info::get_fun_info_n_args(m.meta_m(), f.clone(), Nat::small(num_args))?
-            .param_info()
-            .clone();
+    let infos = slean_meta::fun_info::exports::get_fun_info_n_args(
+        m.meta_m(),
+        f.clone(),
+        Nat::small(num_args),
+    )?
+    .param_info()
+    .clone();
     simp_app_visit(m, &f, &cfg, &infos, e, num_args)
 }
 
@@ -619,10 +627,13 @@ pub fn try_auto_congr_theorem_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<SimpRes
         return Ok(None);
     }
     let args = e.get_app_args();
-    let infos =
-        lc::meta::fun_info::get_fun_info_n_args(m.meta_m(), f.clone(), Nat::small(args.len()))?
-            .param_info()
-            .clone();
+    let infos = slean_meta::fun_info::exports::get_fun_info_n_args(
+        m.meta_m(),
+        f.clone(),
+        Nat::small(args.len()),
+    )?
+    .param_info()
+    .clone();
     let ground = m.simp_ctx().config().ground();
     let mut simplified = false;
     let mut has_proof = false;
@@ -757,7 +768,7 @@ pub fn result_add_extra_args(
         Some(proof) => {
             let mut proof = proof;
             for a in extra_args {
-                proof = lc::meta::app_builder::mk_congr_fun(m, proof, a.clone())?;
+                proof = slean_meta::app_builder::exports::mk_congr_fun(m, proof, a.clone())?;
             }
             Ok(mk_result(e, Some(proof), true))
         }
@@ -816,7 +827,7 @@ pub fn result_add_lambdas(m: &mut MetaM<'_>, r: &SimpResult, xs: &[Expr]) -> R<S
             let mut p = h;
             for x in xs.iter().rev() {
                 let l = mk_lambda_fvars(m, std::slice::from_ref(x), p)?;
-                p = lc::meta::app_builder::mk_fun_ext(m, l)?;
+                p = slean_meta::app_builder::exports::mk_fun_ext(m, l)?;
             }
             Ok(mk_result(e_new, Some(p), true))
         }
@@ -835,7 +846,7 @@ pub fn result_add_foralls(m: &mut MetaM<'_>, r: &SimpResult, xs: &[Expr]) -> R<S
             let mut p = h;
             for x in xs.iter().rev() {
                 let l = mk_lambda_fvars(m, std::slice::from_ref(x), p)?;
-                p = lc::meta::app_builder::mk_forall_congr(m, l)?;
+                p = slean_meta::app_builder::exports::mk_forall_congr(m, l)?;
             }
             Ok(mk_result(e_new, Some(p), true))
         }

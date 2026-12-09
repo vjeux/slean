@@ -181,7 +181,7 @@ fn reduce_proj_fn_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
                 return Ok(None);
             }
             let major = get_arg(e, num_params);
-            if !lc::meta::ctor_recognizer::is_constructor_app(m.meta_m(), major)? {
+            if !slean_meta::dec_level::exports::is_constructor_app(m.meta_m(), major)? {
                 return Ok(None);
             }
             let opts = m.meta_m().options().clone();
@@ -219,9 +219,7 @@ fn reduce_fvar(m: &mut SimpM<'_>, e: Expr) -> R<Expr> {
     let decl = m.meta_m().get_fvar_local_decl(&e)?;
     let fid = e.fvar_id().clone();
     let let_to_unfold =
-        lc::meta::tactic::simp::simp_theorems::simp_theorems_array_is_let_decl_to_unfold(
-            &thms, &fid,
-        );
+        crate::simp_theorems::simp_theorems_array_is_let_decl_to_unfold(&thms, &fid);
     if cfg.zeta_delta() || let_to_unfold || lc::local_context::is_implementation_detail(&decl) {
         if !cfg.zeta_delta() && let_to_unfold {
             use lean_types::lean::meta::tactic::simp::simp_theorems::OriginApi as _;
@@ -279,7 +277,7 @@ fn unfold_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
     }
     let ctx = m.simp_ctx().clone();
     if ctx.config().auto_unfold() {
-        if lc::meta::tactic::simp::simp_theorems::is_erased(
+        if crate::simp_theorems::simp_theorems_array_is_erased(
             ctx.simp_theorems(),
             &origin_decl(f_name.clone()),
         ) {
@@ -495,7 +493,7 @@ pub(crate) fn forall_telescope_reducing<T>(
 ) -> R<T> {
     let (ctx, xs, body) =
         m.meta_m()
-            .forall_telescope_reducing(ty, true, false, |mm, xs, body| {
+            .forall_telescope_reducing(ty, false, false, |mm, xs, body| {
                 Ok((mm.ctx().clone(), xs.to_vec(), body))
             })?;
     with_meta_ctx(m, &ctx, |m| k(m, &xs, body))
@@ -541,7 +539,7 @@ pub fn with_new_lemmas<T>(
                     let origin = lean_types::lean::meta::tactic::simp::simp_theorems::Origin::fvar(
                         x.fvar_id().clone(),
                     );
-                    s = lc::meta::tactic::simp::simp_theorems::add_theorem(
+                    s = crate::simp_theorems::simp_theorems_array_add_theorem(
                         m.meta_m(),
                         s,
                         origin,
@@ -623,7 +621,7 @@ pub fn simp_proj(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
                 if slean_meta::expr_def_eq::expr_depends_on(mm, &tp, sv.fvar_id())? {
                     return Ok(None);
                 }
-                let eq = lc::meta::app_builder::mk_eq(mm, e.clone(), p)?;
+                let eq = slean_meta::app_builder::exports::mk_eq(mm, e.clone(), p)?;
                 let motive = lc::meta::basic::mk_lambda_f_vars(
                     mm,
                     &LArray::from_vec(vec![sv]),
@@ -646,8 +644,9 @@ pub fn simp_proj(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
         match proof_of(&r) {
             None => Ok(result_of(e_new)),
             Some(h) => {
-                let refl = lc::meta::app_builder::mk_eq_refl(m.meta_m(), e.clone())?;
-                let h_new = lc::meta::app_builder::mk_eq_nd_rec(m.meta_m(), motive, refl, h)?;
+                let refl = slean_meta::app_builder::exports::mk_eq_refl(m.meta_m(), e.clone())?;
+                let h_new =
+                    slean_meta::app_builder::exports::mk_eq_nd_rec(m.meta_m(), motive, refl, h)?;
                 Ok(mk_result(e_new, Some(h_new), true))
             }
         }
@@ -733,14 +732,22 @@ pub fn simp_arrow(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
                             )?;
                             let pr = m.meta_m().with_transparency(
                                 slean_meta::basic::TransparencyMode::Default,
-                                |mm| lc::meta::app_builder::mk_imp_dep_congr_ctx(mm, rp_proof, hq),
+                                |mm| {
+                                    slean_meta::app_builder::exports::mk_imp_dep_congr_ctx(
+                                        mm, rp_proof, hq,
+                                    )
+                                },
                             )?;
                             Ok(mk_result(e_new, Some(pr), true))
                         } else {
                             let e_new = e.update_forall(rp.expr().clone(), rq.expr().clone());
                             let pr = m.meta_m().with_transparency(
                                 slean_meta::basic::TransparencyMode::Default,
-                                |mm| lc::meta::app_builder::mk_imp_congr_ctx(mm, rp_proof, hq),
+                                |mm| {
+                                    slean_meta::app_builder::exports::mk_imp_congr_ctx(
+                                        mm, rp_proof, hq,
+                                    )
+                                },
                             )?;
                             Ok(mk_result(e_new, Some(pr), true))
                         }
@@ -878,7 +885,7 @@ pub fn simp_forall(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
                             true,
                             BinderInfo::Implicit as u8,
                         )?;
-                        let pr = lc::meta::app_builder::mk_forall_congr(m.meta_m(), l)?;
+                        let pr = slean_meta::app_builder::exports::mk_forall_congr(m.meta_m(), l)?;
                         Ok(mk_result(e_new, Some(pr), true))
                     }
                 }
@@ -972,7 +979,7 @@ pub fn process_congr_hypothesis(m: &mut SimpM<'_>, h: &Expr, h_type: Expr) -> R<
                 let p = proof.clone();
                 proof = lean_obj::except::try_catch(
                     m,
-                    |m| lc::meta::app_builder::mk_iff_of_eq(m.meta_m(), p),
+                    |m| slean_meta::app_builder::exports::mk_iff_of_eq(m.meta_m(), p),
                     |_, _| throw_congr_hypothesis_failed(),
                 )?;
             }
@@ -1118,7 +1125,7 @@ pub fn try_simp_congr_theorem_q(
                 match lean_obj::except::try_catch(
                     m,
                     |m| {
-                        lc::meta::app_builder::mk_app_m(
+                        slean_meta::app_builder::exports::mk_app_m(
                             m.meta_m(),
                             N_PROPEXT.get().clone(),
                             LArray::from_vec(vec![p]),
@@ -1187,7 +1194,7 @@ pub fn visit_fn(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
     }
     let mut proof = st::result_get_proof(m.meta_m(), &f_new)?;
     for a in &args {
-        proof = lc::meta::app_builder::mk_congr_fun(m.meta_m(), proof, a.clone())?;
+        proof = slean_meta::app_builder::exports::mk_congr_fun(m.meta_m(), proof, a.clone())?;
     }
     Ok(mk_result(e_new, Some(proof), true))
 }
@@ -1209,7 +1216,7 @@ pub fn congr(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
     let f = e.get_app_fn();
     if let Some(name) = f.const_name() {
         let congr_thms = m.simp_ctx().congr_theorems().clone();
-        let cs = lc::meta::tactic::simp::simp_congr_theorems::get(&congr_thms, name);
+        let cs = crate::simp_congr_theorems::get(&congr_thms, name);
         for c in cs.iter() {
             if let Some(r) =
                 lc::meta::tactic::simp::main::try_simp_congr_theorem_q(m, c.clone(), e.clone())?

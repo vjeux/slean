@@ -44,6 +44,9 @@ Columns:
 | `KeyedDeclsAttribute.addBuiltin` in constant time | claimed: 70M instructions at the start of every process ([mizchi/lean4#1] §4) | none | frontend |
 | Fresh pointer sets and `forEachWhere` caches instead of copying a shared empty one | claimed: ~0.5% of `Init.Data.List.Lemmas` ([mizchi/lean4#1] §4) | none | olean/db |
 | `getFunInfo` `collectDeps` and the unused-section-variables linter walk shared terms once per path | measured: 2080 s → 61 s and 56 s → under 1 s on real projects with byte-identical .olean files; fixed on Lean master (lean4#17021), not in v4.36.0 | none (outputs identical) | elaborator core, frontend: port the fixed algorithm |
+| Reader-context copies per derivation (`withIncRecDepth`, `withTransparency`, `withConfig`, `withInferTypeConfig` copy `Core.Context`/`Meta.Context`/`Config`): fewer copies, or hot fields outside the Lean objects | measured on core/Simp: ~20M copies, `Obj::copy_ctor` 4.3 G instructions self (~200 each: field retains are atomic on contexts shared between threads); a thread-local derived-context cache was 1.8% worse | compiled callees read the Lean contexts | elaborator core, Meta optimization pass |
+| `environment_find_q` reads `map₁` through generated accessors and `HashMapExt`: call slean-env's native `find?` | measured on core/Simp: 2.3 G self vs 0.56 G for slean-env's `find_q` with the same lookups | none | elaborator core, Meta optimization pass |
+| `whnfCore`, `isDefEqQuick` and `inferType` match on full generated views (`Expr::view` 2.7 G on core/Simp): tag tests and single-field accessors on the hot paths | measured: `whnf_core_go` closure 2.5 G, `Expr::view` 2.7 G self on core/Simp | none | elaborator core, Meta optimization pass |
 
 ## Compiler (LCNF, IR)
 

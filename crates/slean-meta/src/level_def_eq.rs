@@ -245,7 +245,7 @@ fn solve(m: &mut MetaM<'_>, u: &Level, v: &Level) -> MetaResult<LBool> {
             if level_mvar_id(u2).is_some() && occurs(u2, v) {
                 return Ok(LBool::Undef);
             }
-            match lc::meta::dec_level::dec_level_q(m, v.clone())?
+            match crate::dec_level::exports::dec_level_q(m, v.clone())?
                 .get()
                 .cloned()
             {

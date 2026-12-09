@@ -231,7 +231,7 @@ pub fn simproc_array_core(m: &mut SimpM<'_>, post: bool, ss: &SimprocsArray, e: 
             StepView::Continue { e_q } => {
                 if let Some(r) = e_q.get() {
                     e = r.expr().clone();
-                    proof = lc::meta::app_builder::mk_eq_trans_q(
+                    proof = slean_meta::app_builder::exports::mk_eq_trans_q(
                         m.meta_m(),
                         lean_types::Option::from_option(proof),
                         r.proof_q().clone(),

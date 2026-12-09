@@ -544,7 +544,8 @@ fn is_def_eq_args(m: &mut MetaM<'_>, f: &Expr, args1: &[Expr], args2: &[Expr]) -
     if args1.len() != args2.len() {
         return Ok(false);
     }
-    let finfo = lc::meta::fun_info::get_fun_info_n_args(m, f.clone(), Nat::small(args1.len()))?;
+    let finfo =
+        crate::fun_info::exports::get_fun_info_n_args(m, f.clone(), Nat::small(args1.len()))?;
     let pinfo = finfo.param_info().clone();
     let FirstPass::Ok(postponed_implicit, postponed_ho) =
         is_def_eq_args_first_pass(m, &pinfo, args1, args2)?
@@ -2905,15 +2906,19 @@ fn is_def_eq_delta_step(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<Del
                 Some(s) => delta_step_k(m, t.clone(), s),
             },
             _ => {
-                if info_name(&ti) == info_name(&si)
-                    && matches!(t.view(), ExprView::App { .. })
-                    && matches!(s.view(), ExprView::App { .. })
-                    && try_heuristic(m, t, s)?
-                {
-                    Ok(DeltaStep::Eq)
-                } else {
-                    delta_step_unfold_both(m, t, s)
+                if info_name(&ti) == info_name(&si) {
+                    // `if t.isApp && s.isApp && (← tryHeuristic t s)`: do-notation runs the nested
+                    // action before the condition, so `tryHeuristic` runs (and keeps the
+                    // assignments it makes) even when `t` or `s` is not an application.
+                    let heuristic = try_heuristic(m, t, s)?;
+                    if matches!(t.view(), ExprView::App { .. })
+                        && matches!(s.view(), ExprView::App { .. })
+                        && heuristic
+                    {
+                        return Ok(DeltaStep::Eq);
+                    }
                 }
+                delta_step_unfold_both(m, t, s)
             }
         },
     }
@@ -3193,7 +3198,7 @@ fn is_expr_def_eq_expensive(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult
             }
             let r = is_def_eq_nat(m, t, s)?;
             when_undef_do(m, r, |m| {
-                let r = lbool_of_u8(lc::meta::offset::is_def_eq_offset(m, t.clone(), s.clone())?);
+                let r = lbool_of_u8(crate::offset::is_def_eq_offset(m, t, s)?);
                 when_undef_do(m, r, |m| {
                     let r = is_def_eq_delta(m, t, s)?;
                     when_undef_do(m, r, |m| {

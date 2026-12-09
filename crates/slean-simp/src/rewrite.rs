@@ -380,7 +380,12 @@ fn try_theorem_core_go(
         }
         if thm.perm() {
             // `.reduceSimpleOnly`: how the discrimination tree was indexed (issue #1815).
-            if !lc::meta::ac_lt::ac_lt(m.meta_m(), rhs.clone(), e.clone(), 1)? {
+            if !slean_meta::ac_lt::ac_lt(
+                m.meta_m(),
+                &rhs,
+                e,
+                slean_meta::ac_lt::ReduceMode::ReduceSimpleOnly,
+            )? {
                 trace(m, C_REWRITE.get(), |_| {
                     m!(
                         pp_simp_theorem(thm),
@@ -431,7 +436,7 @@ fn theorem_telescope(
     m: &mut SimpM<'_>,
     thm: &SimpTheorem,
 ) -> R<(Expr, Vec<Expr>, Vec<BinderInfo>, Expr)> {
-    let val = lc::meta::tactic::simp::simp_theorems::get_value(m.meta_m(), thm.clone())?;
+    let val = crate::simp_theorems::get_value(m.meta_m(), thm)?;
     let ty = m.meta_m().infer_type(val.clone())?;
     let t = lc::meta::basic::forall_meta_telescope_reducing(
         m.meta_m(),
@@ -594,7 +599,7 @@ fn check_def_eq_attr(m: &mut SimpM<'_>, thm: &SimpTheorem) -> R<()> {
                 slean_core::rt::imports::options_set_bool(o, name.clone(), false)
             }
         },
-        &|m| lc::meta::tactic::simp::simp_theorems::is_rfl_proof(m, proof.clone()),
+        &|m| crate::simp_theorems::is_rfl_proof(m, &proof),
     )?;
     if is_rfl_old {
         lc::meta::tactic::simp::rewrite::log_warning_at_rewrite_using_index(
@@ -773,7 +778,7 @@ pub fn simp_using_decide(m: &mut SimpM<'_>, e: &Expr) -> R<Step> {
     lean_obj::except::try_catch(
         m,
         |m| {
-            let d = lc::meta::app_builder::mk_decide(m.meta_m(), e.clone())?;
+            let d = slean_meta::app_builder::exports::mk_decide(m.meta_m(), e.clone())?;
             let r = m
                 .meta_m()
                 .with_transparency(slean_meta::basic::TransparencyMode::Default, |mm| {
@@ -781,7 +786,7 @@ pub fn simp_using_decide(m: &mut SimpM<'_>, e: &Expr) -> R<Step> {
                 })?;
             let mk = |m: &mut SimpM<'_>, value: &Name, prop: &Name, thm: &Name| -> R<Step> {
                 let c = Expr::r#const(value.clone(), List::nil());
-                let refl = lc::meta::app_builder::mk_eq_refl(m.meta_m(), c)?;
+                let refl = slean_meta::app_builder::exports::mk_eq_refl(m.meta_m(), c)?;
                 let pr = [e.clone(), lc::expr::app_arg_bang(&d), refl]
                     .into_iter()
                     .fold(Expr::r#const(thm.clone(), List::nil()), Expr::app);
@@ -875,9 +880,10 @@ pub fn simp_match_discrs_q(
     let prefix_size = info.num_params().to_small().unwrap_or(usize::MAX) + 1;
     let n = num_args - prefix_size;
     let f = lc::expr::strip_args_n(e, Nat::small(n));
-    let infos = lc::meta::fun_info::get_fun_info_n_args(m.meta_m(), f.clone(), Nat::small(n))?
-        .param_info()
-        .clone();
+    let infos =
+        slean_meta::fun_info::exports::get_fun_info_n_args(m.meta_m(), f.clone(), Nat::small(n))?
+            .param_info()
+            .clone();
     let args = lc::expr::get_app_args_n(e.clone(), Nat::small(n));
     let mut r = st::result_of(f);
     let mut modified = false;
@@ -926,12 +932,8 @@ fn eqn_simp_theorem(m: &mut SimpM<'_>, n: &Name) -> R<SimpTheorem> {
     use lean_types::lean::meta::tactic::simp::simp_theorems::{
         OriginApi as _, SimpTheoremApi as _,
     };
-    let rfl =
-        lc::meta::tactic::simp::simp_theorems::is_rfl_theorem(m.meta_m().inner_mut(), n.clone())?;
-    let backward_rfl = lc::meta::tactic::simp::simp_theorems::is_backward_rfl_theorem(
-        m.meta_m().inner_mut(),
-        n.clone(),
-    )?;
+    let rfl = crate::simp_theorems::is_rfl_theorem(m.meta_m().inner_mut(), n)?;
+    let backward_rfl = crate::simp_theorems::is_backward_rfl_theorem(m.meta_m().inner_mut(), n)?;
     Ok(SimpTheorem::mk(
         LArray::new(),
         LArray::new(),
@@ -1059,7 +1061,10 @@ pub fn discharge_ground(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
             m,
             |m| {
                 let p = st::result_get_proof(m.meta_m(), &r)?;
-                Ok(Some(lc::meta::app_builder::mk_of_eq_true(m.meta_m(), p)?))
+                Ok(Some(slean_meta::app_builder::exports::mk_of_eq_true(
+                    m.meta_m(),
+                    p,
+                )?))
             },
             |_, _| Ok(None),
         )
@@ -1132,7 +1137,7 @@ pub fn seval_ground(m: &mut SimpM<'_>, e: &Expr) -> R<Step> {
     };
     let (decl_name, lvls) = (decl_name.clone(), lvls.clone());
     let thms = m.simp_ctx().simp_theorems().clone();
-    if lc::meta::tactic::simp::simp_theorems::is_erased(&thms, &origin_decl(&decl_name)) {
+    if crate::simp_theorems::simp_theorems_array_is_erased(&thms, &origin_decl(&decl_name)) {
         return Ok(step_continue());
     }
     if is_matcher(m, &decl_name) {
@@ -1221,7 +1226,7 @@ pub fn simp_ground(m: &mut SimpM<'_>, e: &Expr) -> R<Step> {
         return Ok(step_continue());
     };
     let thms = m.simp_ctx().simp_theorems().clone();
-    if lc::meta::tactic::simp::simp_theorems::is_erased(&thms, &origin_decl(&decl_name)) {
+    if crate::simp_theorems::simp_theorems_array_is_erased(&thms, &origin_decl(&decl_name)) {
         return Ok(step_continue());
     }
     if is_matcher(m, &decl_name) {
@@ -1420,7 +1425,10 @@ pub fn discharge_default_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
         ))
     } else if lc::expr::is_true(r.expr().clone()) {
         let pr = st::result_get_proof(m.meta_m(), &r)?;
-        Ok(Some(lc::meta::app_builder::mk_of_eq_true(m.meta_m(), pr)?))
+        Ok(Some(slean_meta::app_builder::exports::mk_of_eq_true(
+            m.meta_m(),
+            pr,
+        )?))
     } else {
         Ok(None)
     }
