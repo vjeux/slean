@@ -38,6 +38,7 @@ Every compatibility claim about slean goes through the oracle (`cargo xtask orac
 - **FR19 — No stale toolchain.** `cargo xtask slean` MUST delete its toolchain's build stamp before building and write it last, naming the sources it built (the committed and uncommitted `crates/` other than the oracle's, `Cargo.toml`, `Cargo.lock`, `lean-patches/`), and the oracle MUST refuse a toolchain under the tree's `target/` with no stamp (its last build failed) or a stamp of other sources than the tree's, so that no run reuses a previous build's binary or results as the tree's.
 - **FR20 — Strict verdicts.** With `--strict`, the oracle MUST fail a run in which any item fails, declines, times out or errors, naming how many did not pass and the first of them; batch-check and the nightly MUST run Mathlib (`oracle mathlib`, `oracle mathlib-modules`) with it and MUST print a Mathlib step as passing only when the run succeeded and its report shows every item passing, so that a failing module turns the step red.
 - **FR21 — Port bisection.** `--rust-bisect` MUST name the Rust ports that break the selected items: it reruns the items that fail with every port on with every port off (an item still failing is reported as not a port's), then with groups of the switchable ports alone (`SLEAN_RUST=<group>`), splitting each group under which an item fails down to single modules, every configuration of a level running concurrently; it MUST then run every port but the culprits and report what still fails (ports that break items only together).
+- **FR22 — Kept outputs.** `--keep-outputs DIR` MUST copy each compiled module's output files to `DIR/<module>/<side>/` (one file per output kind) so that outputs reported as differing can be diffed declaration by declaration (`slean-olean decls <olean> --name=<decl> --full`).
 
 ## Verification plan
 
@@ -64,6 +65,7 @@ Every compatibility claim about slean goes through the oracle (`cargo xtask orac
 | FR19 | `a_stale_or_failed_toolchain_is_refused`; `xtask oracle` | unit |
 | FR20 | `strict_mode_fails_on_any_item_that_does_not_pass`; `a_failing_mathlib_item_makes_the_step_red` | unit |
 | FR21 | `the_rust_bisect_names_the_ports_that_break_items`; `xtask oracle --rust-bisect` | unit |
+| FR22 | `kept_outputs_land_under_the_module_and_side` | unit |
 
 ## Decision log
 

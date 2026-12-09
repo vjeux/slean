@@ -180,6 +180,12 @@ fn cmd_decls(args: &[String]) -> Result<()> {
     let img = Image::open_module(Path::new(&args[0]))?;
     let types = args.iter().any(|a| a == "--types");
     let only = args.iter().find_map(|a| a.strip_prefix("--name="));
+    // `--full`: types and values printed whole (to diff two builds of a module), not cut at 400.
+    let limit = if args.iter().any(|a| a == "--full") {
+        usize::MAX
+    } else {
+        400
+    };
     let md = ModuleData::read(&img, img.root())?;
     let store = Store::new();
     let mut b = store.builder();
@@ -205,9 +211,9 @@ fn cmd_decls(args: &[String]) -> Result<()> {
                 {
                     println!("all {:?}", names(all));
                 }
-                println!("type: {}", expr_string(&b, c.cv().ty, 400));
+                println!("type: {}", expr_string(&b, c.cv().ty, limit));
                 if let Some(v) = c.value() {
-                    println!("value: {}", expr_string(&b, *v, 400));
+                    println!("value: {}", expr_string(&b, *v, limit));
                 }
             }
             continue;

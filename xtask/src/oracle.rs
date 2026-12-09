@@ -108,6 +108,11 @@ struct OracleArgs {
     /// `--rust-bisect`: how many configurations run at once (default 8), each with -j jobs.
     #[arg(long, default_value_t = 8)]
     bisect_parallel: usize,
+    /// Keep each compiled module's output files under DIR/<module>/<side>/ (`mathlib-modules`,
+    /// `lean-modules`), for a diff of the outputs that differ (spec 040 FR22). Use with a fresh
+    /// `--slean-env SLEAN_ORACLE_RUN=<n>`: cached results compile nothing.
+    #[arg(long)]
+    keep_outputs: Option<PathBuf>,
     /// Every item must pass: one that fails, declines, times out or errors fails the run (spec
     /// 040 FR20; batch-check and the nightly run Mathlib with it). Without it, only cross-check
     /// mismatches and `--baseline` regressions do.
@@ -310,6 +315,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let work = work_dir(a.work_dir.clone());
     std::fs::create_dir_all(&work).map_err(|e| format!("{}: {e}", work.display()))?;
     let work = work.canonicalize().map_err(|e| e.to_string())?;
+    if let Some(k) = &a.keep_outputs {
+        std::fs::create_dir_all(k).map_err(|e| e.to_string())?;
+    }
     let reference = Reference::locate(
         a.reference.as_deref(),
         a.allow_other_reference,
@@ -561,6 +569,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             a.rerun,
             !a.no_reference_kernel,
         )
+        .map(|mut c| {
+            c.keep_outputs = a.keep_outputs.clone();
+            c
+        })
     };
     let rust_env = |spec: &str| vec![(slean_oracle::slean::RUST_ENV.to_string(), spec.to_string())];
     // Several runs of the corpus with different slean environments, each compared with the

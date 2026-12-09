@@ -234,6 +234,9 @@ fn compile(ctx: &Ctx, t: &ModuleTask, slean_side: bool) -> Result<Compiled, Stri
             outputs.push((name.clone(), crate::hash::file(p)?.hex()));
         }
     }
+    if let Some(keep) = &ctx.keep_outputs {
+        keep_outputs(keep, &t.module, slean_side, &outs)?;
+    }
     let c = Compiled {
         exit: o.exit,
         messages: if stderr.trim().is_empty() {
@@ -250,6 +253,26 @@ fn compile(ctx: &Ctx, t: &ModuleTask, slean_side: bool) -> Result<Compiled, Stri
         ctx.cache.put(ns, &key, &c)?;
     }
     Ok(c)
+}
+
+/// `--keep-outputs DIR`: a compilation's output files copied to `DIR/<module>/<side>/`, for a diff
+/// of what differs (spec 040 FR22).
+fn keep_outputs(
+    keep: &Path,
+    module: &str,
+    slean_side: bool,
+    outs: &[(String, PathBuf)],
+) -> Result<(), String> {
+    let to = keep
+        .join(module)
+        .join(if slean_side { "slean" } else { "reference" });
+    std::fs::create_dir_all(&to).map_err(|e| e.to_string())?;
+    for (name, p) in outs {
+        if p.is_file() {
+            std::fs::copy(p, to.join(name)).map_err(|e| format!("{}: {e}", p.display()))?;
+        }
+    }
+    Ok(())
 }
 
 /// The hashes of the outputs Lake's build wrote for the module (the paths in the arguments).
@@ -352,6 +375,33 @@ pub fn check(ctx: &Ctx, item: &Item, t: &ModuleTask) -> Result<ItemResult, Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 040 FR22: `--keep-outputs` keeps each side's output files under
+    /// `<dir>/<module>/<side>/`, named by output kind, skipping the ones not written.
+    #[test]
+    fn kept_outputs_land_under_the_module_and_side() {
+        let d = std::env::temp_dir().join(format!("keep-outputs-{}", std::process::id()));
+        let src = d.join("src");
+        std::fs::create_dir_all(&src).unwrap();
+        std::fs::write(src.join("A.olean"), b"olean").unwrap();
+        let outs = vec![
+            ("olean".to_string(), src.join("A.olean")),
+            ("ilean".to_string(), src.join("A.ilean")),
+        ];
+        keep_outputs(&d.join("keep"), "M.A", true, &outs).unwrap();
+        let kept = d.join("keep").join("M.A").join("slean");
+        assert_eq!(std::fs::read(kept.join("olean")).unwrap(), b"olean");
+        assert!(!kept.join("ilean").exists());
+        keep_outputs(&d.join("keep"), "M.A", false, &outs).unwrap();
+        assert!(
+            d.join("keep")
+                .join("M.A")
+                .join("reference")
+                .join("olean")
+                .is_file()
+        );
+        std::fs::remove_dir_all(&d).unwrap();
+    }
 
     fn outs(v: &[(&str, &str)]) -> Vec<(String, String)> {
         v.iter()

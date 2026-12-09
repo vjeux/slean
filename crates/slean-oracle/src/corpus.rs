@@ -347,6 +347,9 @@ pub struct Ctx {
     /// A log variable given a file of its own per item on the slean side (`--images` checks
     /// each item's image log): the variable and the directory of the files.
     pub item_logs: Option<(String, PathBuf)>,
+    /// `--keep-outputs`: each compiled module's output files are copied under
+    /// `<dir>/<module>/<side>/` (spec 040 FR22).
+    pub keep_outputs: Option<PathBuf>,
 }
 
 impl Ctx {
@@ -383,6 +386,7 @@ impl Ctx {
             slean_tc: std::sync::OnceLock::new(),
             coverage: None,
             item_logs: None,
+            keep_outputs: None,
         };
         ctx.load_file_hashes();
         Ok(ctx)
