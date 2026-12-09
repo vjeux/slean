@@ -298,3 +298,10 @@ lean_obj::global! {
     /// `Lean.Elab.Term.failedToInferBinderTypeErrorName`
     pub static FAILED_TO_INFER_BINDER_TYPE_ERROR_NAME: lean_types::init::prelude::Name = "l_Lean_Elab_Term_failedToInferBinderTypeErrorName";
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.Elab.Term.mkFreshIdent._at_._private.Lean.Elab.Binders.0.Lean.Elab.Term.expandBinderIdent.spec_0` (calls-aux.txt)
+    pub fn mk_fresh_ident_at_expand_binder_ident(m: &mut lean_types::monad::TermM<'_>, r: &lean_types::init::prelude::Syntax, canonical: bool) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_mkFreshIdent___at___00__private_Lean_Elab_Binders_0__Lean_Elab_Term_expandBinderIdent_spec__0"(r, canonical, m..6);
+    /// `Lean.Meta.withLocalDecl._at_._private.Lean.Elab.Binders.0.Lean.Elab.Term.checkLocalInstanceParameters.spec_0._redArg` (calls-aux.txt)
+    pub fn with_local_decl_at_check_local_instance_parameters(m: &mut lean_types::monad::TermM<'_>, name: lean_types::init::prelude::Name, bi: u8, ty: lean_types::lean::expr::Expr, k: lean_obj::Obj, kind: u8) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_withLocalDecl___at___00__private_Lean_Elab_Binders_0__Lean_Elab_Term_checkLocalInstanceParameters_spec__0___redArg"(name, bi, ty, k, kind, m..6);
+}
