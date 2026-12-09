@@ -34,3 +34,7 @@ Lean.getPPAnalysisLetVarType = delab_options::get_pp_analysis_let_var_type
 Lean.getPPAnalysisNeedsType = delab_options::get_pp_analysis_needs_type
 Lean.getPPAnalysisBlockImplicit = delab_options::get_pp_analysis_block_implicit
 Lean.getPPAnalysisNoDot = delab_options::get_pp_analysis_no_dot
+_private.Lean.PrettyPrinter.Delaborator.FieldNotation.0.Lean.PrettyPrinter.Delaborator.projInfo = delab_field_notation::entries::proj_info
+_private.Lean.PrettyPrinter.Delaborator.FieldNotation.0.Lean.PrettyPrinter.Delaborator.testAppOf = delab_field_notation::entries::test_app_of
+Lean.PrettyPrinter.Delaborator.parentProj? = delab_field_notation::entries::parent_proj_q
+Lean.PrettyPrinter.Delaborator.isParentProj = delab_field_notation::entries::is_parent_proj
