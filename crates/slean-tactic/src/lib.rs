@@ -70,6 +70,7 @@ pub fn init_ports() {
         meta::tactic::library_search::init();
         meta::tactic::rewrites::init();
         meta::tactic::acyclic::init();
+        elab::tactic::library_search::init();
         elab::tactic::location::init();
         elab::tactic::injection::init();
         elab::tactic::induction::init();

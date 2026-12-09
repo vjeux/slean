@@ -146,6 +146,7 @@ Lean.Util.FindExpr
 Lean.Util.Heartbeats
 Lean.Meta.Tactic.Simp.Attr
 Lean.Meta.Tactic.Acyclic
+Lean.Log
 Lean.Meta.LetToHave
 Init.Meta.Defs
 Lean.Data.KVMap

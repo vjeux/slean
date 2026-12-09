@@ -16,6 +16,7 @@ pub mod guard;
 pub mod induction;
 pub mod injection;
 pub mod lets;
+pub mod library_search;
 pub mod location;
 pub mod monotonicity;
 pub mod norm_cast;
