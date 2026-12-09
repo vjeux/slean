@@ -6,14 +6,16 @@ use lean_calls::init::prelude::{mk_atom, mk_node, mk_null_node};
 use lean_calls::lean::expr::{annotation_q, get_app_fn, mk_annotation};
 use lean_calls::lean::metavar_context::get_decl;
 use lean_obj::closure::Closure;
-use lean_obj::{LArray, LString, LeanLazy, Obj, Value};
+use lean_obj::{HashEq, LArray, LString, LeanLazy, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax, TSyntax, TSyntaxApi};
 use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
 use lean_types::lean::elab::term::term_elab_m::{
     Context as TermContext, ContextApi, LetRecToLift, LevelMVarErrorInfo, LevelMVarErrorInfoApi,
     MVarErrorInfo, MVarErrorInfoApi, MVarErrorKind, MVarErrorKindApi, TermStateApi,
 };
-use lean_types::lean::elab::term::term_elab_m::{SavedContext, SavedContextApi};
+use lean_types::lean::elab::term::term_elab_m::{
+    SavedContext, SavedContextApi, SyntheticMVarDecl, SyntheticMVarDeclApi, SyntheticMVarKindView,
+};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, MVarId};
 use lean_types::lean::message::MessageData;
@@ -310,4 +312,123 @@ pub fn mk_partial_term_info(
     };
     let info = PartialTermInfo::mk(ElabInfo::mk(elaborator, stx), lctx, expected_type_q);
     Ok(Info::of_partial_term_info(info))
+}
+
+/// `Std.TreeMap.get?` on the tree (`Std.DTreeMap.Internal.Impl`: `inner size k v l r` or
+/// `leaf`) ordered by `cmp`.
+fn tree_get<'a>(
+    t: &'a Obj,
+    k: &Obj,
+    cmp: impl Fn(&Obj, &Obj) -> std::cmp::Ordering,
+) -> Option<&'a Obj> {
+    let mut t = t;
+    loop {
+        let c = t.ctor().filter(|c| c.tag() == 0)?;
+        match cmp(k, c.field(1)) {
+            std::cmp::Ordering::Less => t = c.field(3),
+            std::cmp::Ordering::Greater => t = c.field(4),
+            std::cmp::Ordering::Equal => return Some(c.field(2)),
+        }
+    }
+}
+
+/// The order of `MVarIdMap` (`Name.quickCmp` on the metavariables' names).
+fn mvar_id_cmp(a: &Obj, b: &Obj) -> std::cmp::Ordering {
+    lean_containers::name::quick_cmp(Name::cast_ref(a), Name::cast_ref(b))
+}
+
+/// `getSyntheticMVarDecl? mvarId`.
+pub fn get_synthetic_mvar_decl_q(
+    m: &mut TermM<'_>,
+    mvar_id: &MVarId,
+) -> TermResult<LOption<SyntheticMVarDecl>> {
+    Ok(m.with_state(|s| {
+        let d = tree_get(s.synthetic_m_vars(), mvar_id.as_obj(), mvar_id_cmp);
+        LOption::from_option(d.map(|d| SyntheticMVarDecl::cast_ref(d).clone()))
+    }))
+}
+
+/// `isTacticOrPostponedHole? e`: the metavariable `e`, when a tactic block or a postponed
+/// elaboration will fill it.
+pub fn is_tactic_or_postponed_hole_q(m: &mut TermM<'_>, e: &Expr) -> TermResult<LOption<MVarId>> {
+    let ExprView::Mvar { mvar_id } = e.view() else {
+        return Ok(LOption::none());
+    };
+    let decl = get_synthetic_mvar_decl_q(m, mvar_id)?;
+    let hole = decl.get().is_some_and(|d| {
+        matches!(
+            d.kind().view(),
+            SyntheticMVarKindView::Tactic { .. } | SyntheticMVarKindView::Postponed { .. }
+        )
+    });
+    Ok(if hole {
+        LOption::some(mvar_id.clone())
+    } else {
+        LOption::none()
+    })
+}
+
+/// `hasInfoHoleFor mvarId`: whether the info trees already hold the hole for `mvarId`.
+fn has_info_hole_for(m: &mut TermM<'_>, mvar_id: &MVarId) -> bool {
+    use lean_containers::persistent_array::PersistentArrayExt;
+    use lean_types::lean::elab::info_tree::types::{InfoStateApi, InfoTree, InfoTreeView};
+    fn go(t: &InfoTree, mvar_id: &MVarId) -> bool {
+        match t.view() {
+            InfoTreeView::Hole { mvar_id: m2 } => {
+                <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(
+                    m2.as_obj(),
+                    mvar_id.as_obj(),
+                )
+            }
+            InfoTreeView::Context { t, .. } => go(t, mvar_id),
+            InfoTreeView::Node { children, .. } => {
+                children.foldl(false, |b, c| b || go(c, mvar_id))
+            }
+            _ => false,
+        }
+    }
+    m.inner().inner().with_state(|s| {
+        s.info_state()
+            .trees()
+            .foldl(false, |b, t| b || go(t, mvar_id))
+    })
+}
+
+/// `mkTermInfo elaborator stx e expectedType? lctx? isBinder isDisplayableTerm`: the term's info,
+/// or the hole a later elaboration fills (unless a nested elaboration already emitted it).
+#[allow(clippy::too_many_arguments)]
+pub fn mk_term_info(
+    m: &mut TermM<'_>,
+    elaborator: Name,
+    stx: Syntax,
+    e: Expr,
+    expected_type_q: LOption<Expr>,
+    lctx_q: LOption<lean_types::lean::local_context::LocalContext>,
+    is_binder: bool,
+    is_displayable_term: bool,
+) -> TermResult<lean_types::init::core::Sum<lean_types::lean::elab::info_tree::types::Info, MVarId>>
+{
+    use lean_types::init::core::SumApi;
+    use lean_types::lean::elab::info_tree::types::{
+        ElabInfo, ElabInfoApi, Info, InfoApi, TermInfo, TermInfoApi,
+    };
+    if let Some(mvar_id) = is_tactic_or_postponed_hole_q(m, &e)?.get() {
+        if !has_info_hole_for(m, mvar_id) {
+            return Ok(lean_types::init::core::Sum::inr(mvar_id.clone()));
+        }
+    }
+    let e = remove_save_info_annotation(e);
+    let lctx = match lctx_q.get() {
+        Some(l) => l.clone(),
+        None => m.inner().ctx().lctx().clone(),
+    };
+    let info = TermInfo::mk(
+        ElabInfo::mk(elaborator, stx),
+        lctx,
+        expected_type_q,
+        e,
+        is_binder,
+        is_displayable_term,
+    );
+    Ok(lean_types::init::core::Sum::inl(Info::of_term_info(info)))
 }
