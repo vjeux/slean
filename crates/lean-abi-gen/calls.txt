@@ -200,6 +200,4 @@ Lean.Elab.InfoTree.InlayHints
 Lean.Elab.InfoTree.Util
 Lean.Util.Sorry
 Lean.ErrorExplanation
-Init.System.IOError
 Lean.PrettyPrinter
-Lean.Data.NameMap.Basic

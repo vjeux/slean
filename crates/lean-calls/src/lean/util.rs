@@ -7,4 +7,5 @@ pub mod rec_depth;
 pub mod recognizers;
 pub mod replace_expr;
 pub mod safe_exponentiation;
+pub mod sorry;
 pub mod trace;
