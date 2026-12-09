@@ -8,7 +8,7 @@ use crate::environment::{contains, contains_on_branch};
 use lean_calls::init::meta::defs::replace_prefix;
 use lean_calls::init::prelude::{extract_macro_scopes, name_append, review};
 use lean_calls::lean::modifiers::{PROTECTED_EXT, mk_private_name};
-use lean_calls::lean::namespace::is_namespace as is_namespace_c;
+
 use lean_calls::lean::private_name::mk_private_name_core;
 use lean_calls::lean::resolve_name::{ALIAS_EXTENSION, RESERVED_NAME_PREDICATES_EXT};
 use lean_containers::SMapExt;
@@ -290,7 +290,7 @@ pub fn resolve_global_name(
 // ----- Namespace resolution -----
 
 fn is_namespace(env: &LeanEnvironment, n: &Name) -> bool {
-    is_namespace_c(env.clone(), n)
+    crate::namespace::is_namespace_ref(env, n)
 }
 fn using_scope(env: &LeanEnvironment, n: &Name, ns: &Name) -> Option<Name> {
     let mut ns = ns.clone();

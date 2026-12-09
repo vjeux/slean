@@ -453,3 +453,5 @@ Lean.Elab.PreDefinition.Structural.IndGroupInfo
 Lean.Elab.PreDefinition.Structural.FindRecArg
 Lean.Elab.PreDefinition.TerminationMeasure
 Lean.Elab.PreDefinition.Structural.Preprocess
+# olean/db: Lean.Data.JsonRpc (instFromJsonMessage for parseMessageMetaData)
+Lean.Data.JsonRpc

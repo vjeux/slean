@@ -2,6 +2,7 @@
 pub mod format;
 pub mod html;
 pub mod json;
+pub mod json_rpc;
 pub mod kv_map;
 pub mod name;
 pub mod name_map;

@@ -1359,6 +1359,28 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_namespace = "Lean.Namespace";
+    initializers runtime_initialize_Lean_Namespace, meta_initialize_Lean_Namespace, initialize_Lean_Namespace;
+    imports [
+        Lean_EnvExtension: runtime_initialize_Lean_EnvExtension, initialize_Lean_EnvExtension;
+    ];
+    phases runtime [runtime_initialize_Lean_EnvExtension] meta [];
+    forward [
+        l_Lean_Environment_getNamespaces(O) -> O; // Lean.Environment.getNamespaces def (Object) : Object
+    ];
+    aliases [];
+    globals [l___private_Lean_Namespace_0__Lean_namespacesExt];
+    scalar_globals [];
+    port "Lean.Environment.isNamespace" = crate::namespace::is_namespace {
+        fn l_Lean_Environment_isNamespace(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Environment_isNamespace___boxed;
+    }
+    port "Lean.Environment.registerNamespace" = crate::namespace::register_namespace {
+        fn l_Lean_Environment_registerNamespace(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::lean::environment::LeanEnvironment;
+    }
+}
+
+lean_obj::export! {
     module lean_reducibilityattrs = "Lean.ReducibilityAttrs";
     initializers runtime_initialize_Lean_ReducibilityAttrs, meta_initialize_Lean_ReducibilityAttrs, initialize_Lean_ReducibilityAttrs;
     imports [
@@ -1816,5 +1838,34 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_attributes, lean_class, lean_corem, lean_envextension, lean_environment, lean_hygiene, lean_internalexceptionid, lean_keyeddeclsattribute, lean_monadenv, lean_reducibilityattrs, lean_resolvename, lean_scopedenvextension, lean_structure];
+    module lean_util_collectaxioms = "Lean.Util.CollectAxioms";
+    initializers runtime_initialize_Lean_Util_CollectAxioms, meta_initialize_Lean_Util_CollectAxioms, initialize_Lean_Util_CollectAxioms;
+    imports [
+        Lean_MonadEnv: runtime_initialize_Lean_MonadEnv, initialize_Lean_MonadEnv;
+    ];
+    phases runtime [runtime_initialize_Lean_MonadEnv] meta [];
+    forward [
+        l_Lean_collectAxioms(O, O, O, O) -> O; // Lean.collectAxioms def (Erased, Object, Object, TObject) : TObject
+        l_Lean_collectAxioms___redArg(O, O, O) -> O; // Lean.collectAxioms._redArg def (Object, Object, TObject) : TObject
+        l___private_Lean_Util_CollectAxioms_0__Lean_CollectAxioms_runM(O, O, O) -> O; // _private.Lean.Util.CollectAxioms.0.Lean.CollectAxioms.runM def (Erased, Object, Object) : TObject
+    ];
+    aliases [l___private_Lean_Util_CollectAxioms_0__Lean_instInhabitedExportedAxiomsState];
+    globals [l___private_Lean_Util_CollectAxioms_0__Lean_exportedAxiomsExt];
+    scalar_globals [];
+    port "_private.Lean.Util.CollectAxioms.0.Lean.CollectAxioms.collect" = crate::collect_axioms::collect {
+        fn l___private_Lean_Util_CollectAxioms_0__Lean_CollectAxioms_collect(x0: lean_obj::Obj, x1: lean_types::init::prelude::Name, x2: &lean_types::lean::environment::LeanEnvironment, x3: lean_types::lean::util::collect_axioms::State) -> lean_obj::Obj;
+        boxed l___private_Lean_Util_CollectAxioms_0__Lean_CollectAxioms_collect___boxed;
+    }
+    port "_private.Lean.Util.CollectAxioms.0.Lean.CollectAxioms.collectAndGet" = crate::collect_axioms::collect_and_get {
+        fn l___private_Lean_Util_CollectAxioms_0__Lean_CollectAxioms_collectAndGet(x0: lean_obj::Obj, x1: lean_types::init::prelude::Name, x2: &lean_types::lean::environment::LeanEnvironment, x3: lean_types::lean::util::collect_axioms::State) -> lean_obj::Obj;
+        boxed l___private_Lean_Util_CollectAxioms_0__Lean_CollectAxioms_collectAndGet___boxed;
+    }
+    port "_private.Lean.Util.CollectAxioms.0.Lean.ExportedAxiomsState.find?" = crate::collect_axioms::exported_find_q {
+        fn l___private_Lean_Util_CollectAxioms_0__Lean_ExportedAxiomsState_find_x3f(x0: &lean_types::lean::util::collect_axioms::ExportedAxiomsState, x1: &lean_types::lean::environment::LeanEnvironment, x2: lean_types::init::prelude::Name) -> lean_types::Option<lean_obj::LArray<lean_types::init::prelude::Name>>;
+        boxed l___private_Lean_Util_CollectAxioms_0__Lean_ExportedAxiomsState_find_x3f___boxed;
+    }
+}
+
+lean_obj::export! {
+    entry_points [lean_attributes, lean_class, lean_corem, lean_envextension, lean_environment, lean_hygiene, lean_internalexceptionid, lean_keyeddeclsattribute, lean_monadenv, lean_namespace, lean_reducibilityattrs, lean_resolvename, lean_scopedenvextension, lean_structure, lean_util_collectaxioms];
 }
