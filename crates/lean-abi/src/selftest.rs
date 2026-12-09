@@ -434,6 +434,18 @@ lean_obj::export! {
     native fn slean_abi_hook_original(e: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = crate::selftest::hook_original;
     hook fn l_SleanAbi_hookHeadBeta(e: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = crate::selftest::hook_head_beta original slean_abi_hook_original module "SleanAbi.Hook";
     hook fn l_SleanAbi_hookHeadBetaB(e: &lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = crate::selftest::hook_head_beta_b original slean_abi_hook_original owned module "SleanAbi.Hook" boxed l_SleanAbi_hookHeadBetaB___boxed;
+    native fn l_SleanAbi_papNameAppend(n: lean_types::init::prelude::Name) -> lean_obj::closure::Closure = crate::selftest::pap_name_append;
+}
+
+lean_obj::import! {
+    /// `Name.append n`: the closure of a partial application (spec 016 FR21).
+    pub pap fn name_append_pap(n: lean_types::init::prelude::Name) -> lean_obj::closure::Closure = "l_Lean_Name_append" / 2;
+}
+
+/// `SleanAbi.papNameAppend n`: Lean's `Name.append n`, a closure built in Rust over the compiled
+/// function, which Lean applies.
+pub fn pap_name_append(n: lean_types::init::prelude::Name) -> lean_obj::closure::Closure {
+    name_append_pap(n)
 }
 
 /// `SleanAbi.hookHeadBetaB`'s Rust side: a hook whose entry borrows its argument while its
@@ -508,6 +520,7 @@ pub fn entry_points() -> Vec<*const ()> {
         l_SleanAbi_hookHeadBeta as *const (),
         l_SleanAbi_hookHeadBetaB as *const (),
         l_SleanAbi_hookHeadBetaB___boxed as *const (),
+        l_SleanAbi_papNameAppend as *const (),
         l_SleanAbi_callsNatMkInstAdd as *const (),
         l_SleanAbi_callsInferType as *const (),
         l_SleanAbi_callsInferType___boxed as *const (),

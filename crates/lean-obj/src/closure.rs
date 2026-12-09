@@ -160,6 +160,34 @@ impl Closure {
         Closure::from_boxed(arity, Box::new(f))
     }
 
+    /// `pap f args`: the closure compiled Lean builds for a partial application of the compiled
+    /// function at `fun` (its `___boxed` form when it has one) of `arity` parameters, over the
+    /// leading arguments `fixed`. It is the very shape compiled code builds, so check mode
+    /// compares the two as equal (spec 016 FR21; `import!`'s `pap` items are its callers).
+    ///
+    /// # Safety
+    /// `fun` takes all `arity` parameters with the boxed convention (each an owned object, even
+    /// where the plain symbol has unboxed ones: `lean_apply_*` calls it so once saturated) and
+    /// returns an owned object.
+    pub unsafe fn pap(fun: *const c_void, arity: u32, fixed: Vec<Obj>) -> Closure {
+        // `LEAN_CLOSURE_MAX_ARGS` in lean.h, lean_alloc_closure's own limit.
+        assert!(
+            fixed.len() < arity as usize && arity as usize <= 16,
+            "pap: {} fixed arguments of {arity}",
+            fixed.len()
+        );
+        // SAFETY: a closure of `arity` parameters over `fun`, which takes them all boxed (the
+        // caller's contract), its first `fixed.len()` arguments set, each taking over one owned
+        // reference.
+        unsafe {
+            let c = lean_alloc_closure(fun as *mut c_void, arity, fixed.len() as u32);
+            for (i, a) in fixed.into_iter().enumerate() {
+                lean_closure_set(c, i as u32, a.into_raw());
+            }
+            Closure(Obj::from_raw(c))
+        }
+    }
+
     /// A monadic function of `arity` own arguments in the monad `M`: Lean applies it to them,
     /// then `M`'s context arguments and the world. `f` gets a handle built from those and the own
     /// arguments; its result becomes the action's (`Err` is the monad's exception).

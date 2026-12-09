@@ -60,23 +60,35 @@ impl Parse for CArg {
 }
 
 /// `pub fn name(params) -> R = "symbol"(c args);`, the C argument list optional (then the
-/// parameters in order).
+/// parameters in order); or `pub pap fn name(params) -> Closure = "symbol" / arity;`, the closure
+/// of a partial application of `symbol` (of `arity` object parameters) over the parameters.
 struct Import {
     attrs: Vec<Attribute>,
     vis: Visibility,
     sig: Signature,
     symbol: LitStr,
     call: Option<Vec<CArg>>,
+    pap: Option<syn::LitInt>,
 }
 
 impl Parse for Import {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let attrs = input.call(Attribute::parse_outer)?;
         let vis = input.parse()?;
+        let is_pap = input.peek(syn::Ident) && input.fork().parse::<syn::Ident>()? == "pap";
+        if is_pap {
+            input.parse::<syn::Ident>()?;
+        }
         let sig: Signature = input.parse()?;
         input.parse::<Token![=]>()?;
         let symbol = input.parse()?;
-        let call = if input.peek(syn::token::Paren) {
+        let pap = if is_pap {
+            input.parse::<Token![/]>()?;
+            Some(input.parse()?)
+        } else {
+            None
+        };
+        let call = if !is_pap && input.peek(syn::token::Paren) {
             let inner;
             parenthesized!(inner in input);
             Some(
@@ -94,6 +106,7 @@ impl Parse for Import {
             sig,
             symbol,
             call,
+            pap,
         })
     }
 }
@@ -131,13 +144,67 @@ fn bare_generic(ty: &Type, generics: &[Ident]) -> bool {
     }
 }
 
+/// A `pap` item: the function returning the closure of `symbol` (`arity` owned object
+/// parameters, a `___boxed` form's convention) over its parameters, each passed owned and boxed
+/// as a boxed call boxes it (`IntoBoxed`).
+fn expand_pap(item: &Import, arity: &syn::LitInt) -> syn::Result<Tokens> {
+    let Import {
+        attrs,
+        vis,
+        sig,
+        symbol,
+        ..
+    } = item;
+    let mut fixed = Vec::new();
+    for input in &sig.inputs {
+        let FnArg::Typed(pt) = input else {
+            return Err(syn::Error::new_spanned(
+                input,
+                "import! functions take no self",
+            ));
+        };
+        let Pat::Ident(pi) = &*pt.pat else {
+            return Err(syn::Error::new_spanned(
+                &pt.pat,
+                "a parameter is a plain name",
+            ));
+        };
+        if matches!(&*pt.ty, Type::Reference(_)) {
+            return Err(syn::Error::new_spanned(
+                &pt.ty,
+                "a closure keeps its arguments: pass them owned",
+            ));
+        }
+        let (n, ty) = (&pi.ident, &pt.ty);
+        fixed.push(quote!(<#ty as ::lean_obj::ffi::IntoBoxed>::into_boxed(#n)));
+    }
+    let sym = syn::Ident::new(&symbol.value(), symbol.span());
+    Ok(quote! {
+        #(#attrs)*
+        #vis #sig {
+            #[allow(clashing_extern_declarations)]
+            unsafe extern "C" {
+                fn #sym();
+            }
+            let fixed: ::std::vec::Vec<::lean_obj::Obj> = ::std::vec![#(#fixed),*];
+            // SAFETY: `symbol` is a compiled function of `arity` owned object parameters (a
+            // `___boxed` form, or a function whose parameters are all objects).
+            unsafe { ::lean_obj::closure::Closure::pap(#sym as *const ::core::ffi::c_void, #arity, fixed) }
+        }
+    })
+}
+
 fn expand(item: &Import) -> syn::Result<Tokens> {
+    if let Some(arity) = &item.pap {
+        return expand_pap(item, arity);
+    }
     let Import {
         attrs,
         vis,
         sig,
         symbol,
         call,
+        ..
     } = item;
     let generics: Vec<Ident> = sig
         .generics

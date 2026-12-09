@@ -35,6 +35,11 @@ opaque instantiateTypeLevelParams : ConstantVal → List Level → CoreM Expr
 @[extern "l_SleanAbi_nativeHalf"] opaque nativeHalf : Float → Float
 @[extern "l_SleanAbi_hookHeadBeta"] opaque hookHeadBeta : Expr → Expr
 @[extern "l_SleanAbi_hookHeadBetaB"] opaque hookHeadBetaB : @& Expr → Expr
+/-- A function value: one field, so represented as the closure itself. -/
+structure NameFn where
+  f : Name → Name
+instance : Inhabited NameFn := ⟨⟨id⟩⟩
+@[extern "l_SleanAbi_papNameAppend"] opaque papNameAppend : Name → NameFn
 end SleanAbi
 
 /-- `rust` and `lean` return the same value, or throw exceptions with the same message. -/
@@ -112,6 +117,8 @@ def tests : MetaM Bool := do
   ok := (← check "export! global instInhabitedLitValue.default"
     (Lean.Compiler.LCNF.instInhabitedLitValue.default == .nat 0)) && ok
   ok := (← check "export! native Float argument and result" (SleanAbi.nativeHalf 3.0 == 1.5)) && ok
+  ok := (← check "import! pap: a closure over a compiled function, applied by Lean"
+    ((SleanAbi.papNameAppend `a).f `b.c == `a.b.c)) && ok
   return ok
 
 def main : IO UInt32 := do
