@@ -157,3 +157,6 @@ _private.Lean.Elab.InfoTree.Util.0.Lean.Elab.Info.fmtHover?.fmtModule? = info_tr
 _private.Lean.Elab.InfoTree.Util.0.Lean.Elab.Info.fmtHover?.isAtomicFormat = info_tree::util::is_atomic_format
 _private.Lean.Elab.InfoTree.Util.0.Lean.Elab.Info.fmtHover?.fmtTermAndModule? = info_tree::util::fmt_term_and_module_q
 Lean.Elab.Info.fmtHover? = info_tree::util::fmt_hover_q
+Lean.Elab.Structural.recArgHasLooseBVarsAt = pre_definition::structural::basic::rec_arg_has_loose_bvars_at
+Lean.Elab.Structural.Positions.numIndices = pre_definition::structural::basic::positions_num_indices
+_private.Lean.Elab.Command.WithWeakNamespace.0.Lean.Elab.Command.resolveNamespaceRelative = command::with_weak_namespace::resolve_namespace_relative

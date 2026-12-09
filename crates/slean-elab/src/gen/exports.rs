@@ -33,6 +33,24 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_elab_command_withweaknamespace = "Lean.Elab.Command.WithWeakNamespace";
+    initializers runtime_initialize_Lean_Elab_Command_WithWeakNamespace, meta_initialize_Lean_Elab_Command_WithWeakNamespace, initialize_Lean_Elab_Command_WithWeakNamespace;
+    imports [
+        Lean_Elab_Command: runtime_initialize_Lean_Elab_Command, initialize_Lean_Elab_Command;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_Command] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "_private.Lean.Elab.Command.WithWeakNamespace.0.Lean.Elab.Command.resolveNamespaceRelative" = crate::command::with_weak_namespace::resolve_namespace_relative {
+        fn l___private_Lean_Elab_Command_WithWeakNamespace_0__Lean_Elab_Command_resolveNamespaceRelative(x0: &lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
+        boxed l___private_Lean_Elab_Command_WithWeakNamespace_0__Lean_Elab_Command_resolveNamespaceRelative___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_elab_config = "Lean.Elab.Config";
     initializers runtime_initialize_Lean_Elab_Config, meta_initialize_Lean_Elab_Config, initialize_Lean_Elab_Config;
     imports [
@@ -802,6 +820,32 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_elab_predefinition_structural_basic = "Lean.Elab.PreDefinition.Structural.Basic";
+    initializers runtime_initialize_Lean_Elab_PreDefinition_Structural_Basic, meta_initialize_Lean_Elab_PreDefinition_Structural_Basic, initialize_Lean_Elab_PreDefinition_Structural_Basic;
+    imports [
+        Lean_Meta_ForEachExpr: runtime_initialize_Lean_Meta_ForEachExpr, initialize_Lean_Meta_ForEachExpr;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_ForEachExpr] meta [];
+    forward [
+        l_Lean_Elab_Structural_Positions_groupAndSort(O, O, O, O, O, O, O) -> O; // Lean.Elab.Structural.Positions.groupAndSort def (Erased, Erased, TObject, Object, TObject, Object, Object) : Object
+        l_Lean_Elab_Structural_Positions_groupAndSort___redArg(O, O, O, O, O) -> O; // Lean.Elab.Structural.Positions.groupAndSort._redArg def (TObject, Object, TObject, Object, Object) : Object
+        l_Lean_Elab_Structural_Positions_mapMwith(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Structural.Positions.mapMwith def (Erased, Erased, Erased, Erased, Object, TObject, TObject, Object, Object, Object) : TObject
+        l_Lean_Elab_Structural_Positions_mapMwith___redArg(O, O, O, O, O, O) -> O; // Lean.Elab.Structural.Positions.mapMwith._redArg def (Object, TObject, TObject, Object, Object, Object) : TObject
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Elab.Structural.recArgHasLooseBVarsAt" = crate::pre_definition::structural::basic::rec_arg_has_loose_bvars_at {
+        fn l_Lean_Elab_Structural_recArgHasLooseBVarsAt(x0: lean_types::init::prelude::Name, x1: lean_obj::Nat, x2: &lean_types::lean::expr::Expr) -> bool;
+        boxed l_Lean_Elab_Structural_recArgHasLooseBVarsAt___boxed;
+    }
+    port "Lean.Elab.Structural.Positions.numIndices" = crate::pre_definition::structural::basic::positions_num_indices {
+        fn l_Lean_Elab_Structural_Positions_numIndices(x0: &lean_obj::LArray<lean_obj::LArray<lean_obj::Nat>>) -> lean_obj::Nat;
+        boxed l_Lean_Elab_Structural_Positions_numIndices___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_elab_recappsyntax = "Lean.Elab.RecAppSyntax";
     initializers runtime_initialize_Lean_Elab_RecAppSyntax, meta_initialize_Lean_Elab_RecAppSyntax, initialize_Lean_Elab_RecAppSyntax;
     imports [
@@ -1022,5 +1066,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_elab_autobound, lean_elab_config, lean_elab_declutil, lean_elab_declarationrange, lean_elab_errorutils, lean_elab_exception, lean_elab_import, lean_elab_infotree_basic, lean_elab_infotree_inlayhints, lean_elab_infotree_main, lean_elab_infotree_util, lean_elab_parseimportsfast, lean_elab_recappsyntax, lean_elab_wherefinally, lean_language_basic];
+    entry_points [lean_elab_autobound, lean_elab_command_withweaknamespace, lean_elab_config, lean_elab_declutil, lean_elab_declarationrange, lean_elab_errorutils, lean_elab_exception, lean_elab_import, lean_elab_infotree_basic, lean_elab_infotree_inlayhints, lean_elab_infotree_main, lean_elab_infotree_util, lean_elab_parseimportsfast, lean_elab_predefinition_structural_basic, lean_elab_recappsyntax, lean_elab_wherefinally, lean_language_basic];
 }

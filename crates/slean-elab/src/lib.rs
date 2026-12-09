@@ -8,6 +8,9 @@
 #![forbid(unsafe_code)]
 
 pub mod auto_bound;
+pub mod command {
+    pub mod with_weak_namespace;
+}
 pub mod config;
 pub mod decl_util;
 pub mod declaration_range;
@@ -25,6 +28,11 @@ pub mod language {
     pub mod basic;
 }
 pub mod parse_imports_fast;
+pub mod pre_definition {
+    pub mod structural {
+        pub mod basic;
+    }
+}
 pub mod rec_app_syntax;
 pub mod where_finally;
 
