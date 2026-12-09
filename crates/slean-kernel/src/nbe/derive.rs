@@ -486,6 +486,26 @@ impl Vk<'_> {
         len: u32,
         bind: &mut smallvec::SmallVec<[V; 24]>,
     ) -> R<Option<u32>> {
+        // A small literal matches `Nat.zero` or `Nat.succ` without building `succ (n-1)`.
+        if let Some(n) = self.nat_small(x) {
+            let (c, pred) = if n == 0 {
+                (self.names.nat_zero, None)
+            } else {
+                (self.names.nat_succ, Some(n - 1))
+            };
+            let range = start as usize..(start + len) as usize;
+            let Some(&b) = self.derived.branches[range].iter().find(|b| b.ctor == c) else {
+                return Ok(None);
+            };
+            if b.levels != LevelsId::EMPTY || b.nargs != u32::from(pred.is_some()) {
+                return Ok(None);
+            }
+            if let Some(p) = pred {
+                let p = self.mk_nat_small(p);
+                bind.push(p);
+            }
+            return Ok(Some(b.node));
+        }
         let x = match self.tag(x) {
             Tag::Nat | Tag::NatBig => self.nat_to_ctor(x)?,
             _ => x,
