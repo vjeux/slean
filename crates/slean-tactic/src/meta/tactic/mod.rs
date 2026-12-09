@@ -7,6 +7,7 @@ pub mod cases;
 pub mod cleanup;
 pub mod clear;
 pub mod constructor;
+pub mod elim_info;
 pub mod fvar_subst;
 pub mod generalize;
 pub mod induction;

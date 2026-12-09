@@ -65,3 +65,46 @@ pub mod exports {
         super::expand_opt_location(stx)
     }
 }
+
+/// `withLocation loc atLocal atTarget failed` (the compiled original, given Rust actions as Lean
+/// closures): each hypothesis, then the target; with `*`, the target then the hypotheses in
+/// reverse, `failed` when nothing worked.
+pub fn with_location(
+    t: &mut lean_types::monad::TacticM<'_>,
+    loc: &Location,
+    at_local: impl Fn(
+        &mut lean_types::monad::TacticM<'_>,
+        lean_types::lean::expr::FVarId,
+    ) -> crate::runtime::TacticResult<()>
+    + 'static,
+    at_target: impl Fn(&mut lean_types::monad::TacticM<'_>) -> crate::runtime::TacticResult<()>
+    + 'static,
+    failed: impl Fn(
+        &mut lean_types::monad::TacticM<'_>,
+        lean_types::lean::expr::MVarId,
+    ) -> crate::runtime::TacticResult<()>
+    + 'static,
+) -> crate::runtime::TacticResult<()> {
+    use lean_obj::closure::Closure;
+    use lean_obj::{Obj, Value};
+    use lean_types::monad::TacticFamily;
+    let unit =
+        |r: crate::runtime::TacticResult<()>| r.map(|()| Obj::boxed(0)).map_err(|e| e.into_obj());
+    let at_local = Closure::from_monadic_fn::<TacticFamily>(1, move |t, mut args| {
+        let f = lean_types::lean::expr::FVarId::from_obj(args.pop().expect("one argument"));
+        unit(at_local(t, f))
+    });
+    let at_target = Closure::from_monadic_fn::<TacticFamily>(0, move |t, _| unit(at_target(t)));
+    let failed = Closure::from_monadic_fn::<TacticFamily>(1, move |t, mut args| {
+        let g = lean_types::lean::expr::MVarId::from_obj(args.pop().expect("one argument"));
+        unit(failed(t, g))
+    });
+    lean_calls::lean::elab::tactic::location::with_location(
+        t,
+        loc,
+        at_local.into_obj(),
+        at_target.into_obj(),
+        failed.into_obj(),
+    )
+    .map(drop)
+}

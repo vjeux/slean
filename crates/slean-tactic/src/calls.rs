@@ -1125,3 +1125,123 @@ pub fn find_local_decl_depends_on(
     );
     Ok(run_meta::<Obj>(m, act)?.unbox() == Some(1))
 }
+
+/// `n.hasMacroScopes`.
+pub fn has_macro_scopes(n: &Name) -> bool {
+    lean_calls::init::prelude::has_macro_scopes(n)
+}
+
+/// `(← getConstInfo c).type` for a constant known to exist.
+pub fn const_type(m: &MetaM<'_>, c: &Name) -> MetaResult<Expr> {
+    use lean_types::lean::declaration::ConstantInfoView;
+    let info = lean_calls::lean::environment::environment_find_q_(m.env(), c.clone(), false);
+    let info = info.get().cloned().expect("a declared constant");
+    let cv = match info.view() {
+        ConstantInfoView::AxiomInfo { val } => val.view().to_constant_val.clone(),
+        ConstantInfoView::DefnInfo { val } => val.view().to_constant_val.clone(),
+        ConstantInfoView::ThmInfo { val } => val.view().to_constant_val.clone(),
+        ConstantInfoView::OpaqueInfo { val } => val.view().to_constant_val.clone(),
+        ConstantInfoView::QuotInfo { val } => val.view().to_constant_val.clone(),
+        ConstantInfoView::InductInfo { val } => val.view().to_constant_val.clone(),
+        ConstantInfoView::CtorInfo { val } => val.view().to_constant_val.clone(),
+        ConstantInfoView::RecInfo { val } => val.view().to_constant_val.clone(),
+        _ => unreachable!(),
+    };
+    Ok(cv.view().r#type.clone())
+}
+
+/// `stx.isMissing`.
+pub fn syntax_is_missing(stx: &lean_types::init::prelude::Syntax) -> bool {
+    matches!(stx.view(), lean_types::init::prelude::SyntaxView::Missing)
+}
+
+/// `withAssignableSyntheticOpaque x` at `TermElabM`.
+pub fn with_assignable_synthetic_opaque_term<R>(
+    t: &mut lean_types::monad::TermM<'_>,
+    x: impl FnOnce(&mut lean_types::monad::TermM<'_>) -> R,
+) -> R {
+    let ctx = assignable_synthetic_opaque_ctx(t.inner().ctx());
+    t.with_inner(|meta| meta.rebind(&ctx), x)
+}
+
+/// `mvarId.setKind kind`.
+pub fn set_mvar_kind(m: &mut MetaM<'_>, g: &MVarId, kind: MetavarKind) {
+    // `setKind` only modifies the metavariable context; it does not throw.
+    let _ = meta_basic::set_kind(m, g.clone(), kind as u8);
+}
+
+/// `isDefEqGuarded a b`: `isDefEq`, `false` on an exception.
+pub fn is_def_eq_guarded(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<bool> {
+    lean_obj::except::try_catch(m, |m| m.is_def_eq(a, b), |_, _| Ok(false))
+}
+
+/// `withoutModifyingState x`: the state restored after `x`, whatever its outcome.
+pub fn without_modifying_state<R>(
+    m: &mut MetaM<'_>,
+    x: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
+) -> MetaResult<R> {
+    let s = m.save_state()?;
+    let r = x(m);
+    m.restore(&s)?;
+    r
+}
+
+/// `stx.raw` (a `TSyntax` is its syntax at runtime).
+pub fn tsyntax_raw(stx: lean_types::init::prelude::TSyntax) -> lean_types::init::prelude::Syntax {
+    use lean_types::init::prelude::TSyntaxApi;
+    stx.raw().clone()
+}
+
+/// `panic! msg` (Lean's runtime panic: the message, then the default value).
+pub fn lean_panic(msg: &str) {
+    let inst = lean_types::init::prelude::Inhabited::<Obj>::from_obj(Obj::boxed(0));
+    let _: Obj = lean_calls::init::prelude::panic_core(&inst, lean_obj::LString::new(msg));
+}
+
+/// `throwErrorAt ref msg`.
+pub fn throw_error_at<T>(
+    m: &mut MetaM<'_>,
+    r: &lean_types::init::prelude::Syntax,
+    msg: MessageData,
+) -> MetaResult<T> {
+    use lean_types::lean::core_m::ContextApi as CoreContextApi;
+    let core = m.inner().ctx();
+    let r = crate::syntax::replace_ref(r, core.r#ref());
+    let ctx = core.clone().with_ref(r);
+    m.with_inner(
+        |c| c.rebind(&ctx),
+        |m| crate::meta::tactic::util::throw_error(m, msg),
+    )
+}
+
+/// `e.isProp`: `Sort 0`.
+pub fn expr_is_prop(e: &Expr) -> bool {
+    use lean_types::lean::level::LevelView;
+    matches!(e.view(), lean_types::lean::expr::ExprView::Sort { u } if matches!(u.view(), LevelView::Zero))
+}
+
+/// `e.isType`: `Sort (u+1)`.
+pub fn expr_is_type(e: &Expr) -> bool {
+    use lean_types::lean::level::LevelView;
+    matches!(e.view(), lean_types::lean::expr::ExprView::Sort { u } if matches!(u.view(), LevelView::Succ { .. }))
+}
+
+/// `getConfig` in `MetaM`.
+pub fn meta_config(m: &MetaM<'_>) -> lean_types::lean::meta::basic::Config {
+    use lean_types::lean::meta::basic::{ConfigWithKeyApi, ContextApi};
+    m.ctx().keyed_config().config().clone()
+}
+
+/// `withConfig (fun _ => config) x`.
+pub fn with_meta_config<R>(
+    m: &mut MetaM<'_>,
+    config: &lean_types::lean::meta::basic::Config,
+    x: impl FnOnce(&mut MetaM<'_>) -> R,
+) -> R {
+    use lean_types::lean::meta::basic::ContextApi;
+    let ctx = m
+        .ctx()
+        .clone()
+        .with_keyed_config(meta_basic::to_config_with_key(config.clone()));
+    m.with_ctx(&ctx, x)
+}

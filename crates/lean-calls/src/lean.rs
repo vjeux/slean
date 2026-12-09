@@ -4,6 +4,7 @@ pub mod class;
 pub mod compiler;
 pub mod core_m;
 pub mod data;
+pub mod declaration;
 pub mod deprecated_module;
 pub mod doc_string;
 pub mod elab;

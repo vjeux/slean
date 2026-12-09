@@ -48,12 +48,23 @@ pub fn init_ports() {
         meta::tactic::unify_eq::init();
         meta::tactic::induction::init();
         meta::tactic::cases::init();
+        meta::tactic::elim_info::init();
         syntax::init();
         elab::tactic::basic::init();
         elab::tactic::elab_term::init();
         elab::tactic::builtin_tactic::init();
         elab::tactic::location::init();
         elab::tactic::injection::init();
+        elab::tactic::induction::init();
+        elab::tactic::rfl::init();
+        elab::tactic::symm::init();
+        elab::tactic::delta::init();
+        elab::tactic::unfold::init();
+        elab::tactic::change::init();
+        elab::tactic::show::init();
+        elab::tactic::false_or_by_contra::init();
+        elab::tactic::lets::init();
+        elab::tactic::repeat::init();
     });
 }
 

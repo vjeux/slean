@@ -2,7 +2,17 @@
 
 pub mod basic;
 pub mod builtin_tactic;
+pub mod change;
+pub mod delta;
 pub mod elab_term;
+pub mod false_or_by_contra;
 pub mod generalize;
+pub mod induction;
 pub mod injection;
+pub mod lets;
 pub mod location;
+pub mod repeat;
+pub mod rfl;
+pub mod show;
+pub mod symm;
+pub mod unfold;

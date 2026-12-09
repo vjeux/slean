@@ -203,3 +203,13 @@ Lean.PrettyPrinter
 Lean.Meta.Injective
 Lean.PrivateName
 Lean.Meta.Tactic.Grind.MarkNestedSubsingletons
+Init.Syntax
+Lean.Declaration
+Lean.Meta.Tactic.ElimInfo
+Lean.Elab.Tactic.Induction
+Lean.Meta.Tactic.Rfl
+Lean.Meta.Tactic.Symm
+Lean.Meta.Tactic.Delta
+Lean.Meta.Tactic.Unfold
+Lean.Elab.Tactic.Lets
+Lean.Elab.Tactic.Repeat

@@ -1,0 +1,1002 @@
+//! `Lean.Elab.Tactic.Induction` (`Lean/Elab/Tactic/Induction.lean`): the parts of `induction` and
+//! `cases` below the alternatives' evaluation: the alternative syntax accessors, the
+//! eliminator application (`ElimApp.mkElimApp`, `ElimApp.setMotiveArg`), the `with` clause
+//! expansion, the eliminator choice (`getElimNameInfo`, `elabTermForElim`) and the targets
+//! (`elabElimTargets`, `generalizeTargets`, `checkInductionTargets`).
+//!
+//! Not ported yet (the compiled originals run): `evalAlt`, `ElimApp.evalAlts` and the tactic
+//! entry points, which carry incremental snapshots and info trees; `checkAltNames` and
+//! `generalizeVars`, which log errors under recovery; `saveAltVarsInfo`;
+//! `mkInitialTacticInfoForInduction`.
+
+use crate::calls;
+use crate::elab::tactic::basic::{lift_meta_m_at_main, lift_meta_tactic_aux, with_main_context};
+use crate::expr_util::app_fn_args;
+use crate::meta::tactic::elim_info::{get_elim_expr_info, get_elim_info};
+use crate::meta::tactic::util::{throw_error, throw_tactic_ex};
+use crate::names;
+use crate::runtime::{TacticCtxOps, TacticResult};
+use crate::syntax;
+use lean_obj::{LArray, LeanStatic, Nat};
+use lean_types::List;
+use lean_types::init::prelude::{Name, Syntax};
+use lean_types::lean::declaration::{ConstantInfoView, InductiveVal};
+use lean_types::lean::elab::tactic::induction::{Alt, AltApi, Result as ElimAppResult, ResultApi};
+use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, FVarId, MVarId};
+use lean_types::lean::local_context::LocalDeclView;
+use lean_types::lean::meta::tactic::elim_info::{ElimAltInfoApi, ElimInfo, ElimInfoApi};
+use lean_types::lean::meta::tactic::generalize::{GeneralizeArg, GeneralizeArgApi};
+use lean_types::lean::metavar_context::MetavarKind;
+use lean_types::monad::{MetaM, TacticM, TermM};
+use lean_types::prelude::*;
+use slean_core::m;
+use slean_core::rt::message::indent_expr;
+use slean_core::rt::trace::trace;
+use slean_meta::basic::MetaOps;
+use slean_meta::imports::MetaResult;
+
+static KIND_HOLE: LeanStatic<Name> = LeanStatic::new();
+static KIND_SYNTHETIC_HOLE: LeanStatic<Name> = LeanStatic::new();
+static KIND_INDUCTION: LeanStatic<Name> = LeanStatic::new();
+static KIND_CASES: LeanStatic<Name> = LeanStatic::new();
+static KIND_FUN_INDUCTION: LeanStatic<Name> = LeanStatic::new();
+static KIND_FUN_CASES: LeanStatic<Name> = LeanStatic::new();
+static NAME_UNDERSCORE: LeanStatic<Name> = LeanStatic::new();
+static NAME_INDUCTION: LeanStatic<Name> = LeanStatic::new();
+static NAME_CASES: LeanStatic<Name> = LeanStatic::new();
+static NAME_X: LeanStatic<Name> = LeanStatic::new();
+static TRACE_INDUCTION: LeanStatic<Name> = LeanStatic::new();
+static OPT_CUSTOM_ELIMINATORS: LeanStatic<Name> = LeanStatic::new();
+
+fn dotted(parts: &[&str]) -> Name {
+    parts.iter().fold(names::anonymous(), |n, s| {
+        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
+    })
+}
+
+/// The module's closed terms, built once at initialization.
+pub fn init() {
+    KIND_HOLE.set(dotted(&["Lean", "Parser", "Term", "hole"]));
+    KIND_SYNTHETIC_HOLE.set(dotted(&["Lean", "Parser", "Term", "syntheticHole"]));
+    KIND_INDUCTION.set(dotted(&["Lean", "Parser", "Tactic", "induction"]));
+    KIND_CASES.set(dotted(&["Lean", "Parser", "Tactic", "cases"]));
+    KIND_FUN_INDUCTION.set(dotted(&["Lean", "Parser", "Tactic", "funInduction"]));
+    KIND_FUN_CASES.set(dotted(&["Lean", "Parser", "Tactic", "funCases"]));
+    NAME_UNDERSCORE.set(names::simple("_"));
+    NAME_INDUCTION.set(names::simple("induction"));
+    NAME_CASES.set(names::simple("cases"));
+    NAME_X.set(names::simple("x"));
+    TRACE_INDUCTION.set(dotted(&["Elab", "induction"]));
+    OPT_CUSTOM_ELIMINATORS.set(dotted(&["tactic", "customEliminators"]));
+}
+
+fn small(n: &Nat) -> usize {
+    n.to_small().unwrap_or(usize::MAX)
+}
+
+fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
+    t.inner_mut().inner_mut()
+}
+
+// The alternative syntax (`inductionAlt`), expanded to one left-hand side.
+
+/// `getAltLhses alt`.
+pub fn get_alt_lhses(alt: &Syntax) -> Syntax {
+    syntax::arg(alt, 0)
+}
+
+/// `getFirstAltLhs alt`.
+pub fn get_first_alt_lhs(alt: &Syntax) -> Syntax {
+    syntax::arg(&get_alt_lhses(alt), 0)
+}
+
+/// `getAltName? alt`: `_` for a hole (none when it is missing), else the identifier's name.
+pub fn get_alt_name_q(alt: &Syntax) -> Option<Name> {
+    let head = syntax::arg(&get_first_alt_lhs(alt), 1);
+    if syntax::is_of_kind(&head, KIND_HOLE.get()) {
+        if calls::syntax_is_missing(&syntax::arg(&head, 0)) {
+            None
+        } else {
+            Some(NAME_UNDERSCORE.get().clone())
+        }
+    } else {
+        let ident = syntax::arg(&head, 1);
+        if syntax::is_ident(&ident) {
+            Some(calls::erase_macro_scopes(&syntax::get_id(&ident)))
+        } else {
+            None
+        }
+    }
+}
+
+/// `isAltWildcard altStx`.
+pub fn is_alt_wildcard(alt: &Syntax) -> bool {
+    get_alt_name_q(alt).is_some_and(|n| calls::name_beq(&n, NAME_UNDERSCORE.get()))
+}
+
+/// `getAltNameStx alt`.
+pub fn get_alt_name_stx(alt: &Syntax) -> Syntax {
+    let lhs = get_first_alt_lhs(alt);
+    let a1 = syntax::arg(&lhs, 1);
+    if syntax::is_of_kind(&a1, KIND_HOLE.get()) {
+        a1
+    } else {
+        syntax::arg(&a1, 1)
+    }
+}
+
+/// `altHasExplicitModifier alt`: the first left-hand side has `@`.
+pub fn alt_has_explicit_modifier(alt: &Syntax) -> bool {
+    let lhs = get_first_alt_lhs(alt);
+    let a1 = syntax::arg(&lhs, 1);
+    !syntax::is_of_kind(&a1, KIND_HOLE.get()) && !syntax::is_none(&syntax::arg(&a1, 0))
+}
+
+/// `getAltVars alt`.
+pub fn get_alt_vars(alt: &Syntax) -> Vec<Syntax> {
+    syntax::args(&syntax::arg(&get_first_alt_lhs(alt), 2))
+        .iter()
+        .cloned()
+        .collect()
+}
+
+/// `hasAltRHS alt`.
+pub fn has_alt_rhs(alt: &Syntax) -> bool {
+    syntax::num_args(&syntax::arg(alt, 1)) > 0
+}
+
+/// `getAltRHS alt`.
+pub fn get_alt_rhs(alt: &Syntax) -> Syntax {
+    syntax::arg(&syntax::arg(alt, 1), 1)
+}
+
+/// `getAltDArrow alt`.
+pub fn get_alt_d_arrow(alt: &Syntax) -> Syntax {
+    syntax::arg(&syntax::arg(alt, 1), 0)
+}
+
+/// `isHoleRHS rhs`.
+pub fn is_hole_rhs(rhs: &Syntax) -> bool {
+    syntax::is_of_kind(rhs, KIND_SYNTHETIC_HOLE.get()) || syntax::is_of_kind(rhs, KIND_HOLE.get())
+}
+
+fn mvar_id_of(e: &Expr) -> MVarId {
+    match e.view() {
+        ExprView::Mvar { mvar_id } => mvar_id.clone(),
+        _ => unreachable!("a metavariable"),
+    }
+}
+
+/// `ElimApp.mkElimApp elimInfo targets tag`: the eliminator applied to a motive metavariable, the
+/// targets (each coerced to its expected type), fresh metavariables for the implicit arguments,
+/// synthetic instances and one alternative goal per explicit minor premise.
+pub fn mk_elim_app(
+    t: &mut TermM<'_>,
+    elim_info: &ElimInfo,
+    targets: &[Expr],
+    tag: &Name,
+) -> MetaResult<ElimAppResult> {
+    let motive_pos = small(elim_info.motive_pos());
+    let targets_pos: Vec<usize> = elim_info.targets_pos().iter().map(small).collect();
+    let alts_info: Vec<_> = elim_info.alts_info().iter().cloned().collect();
+    // `ElimApp.State`.
+    let mut arg_pos = 0;
+    let mut target_pos = 0;
+    let mut motive: Option<MVarId> = None;
+    let mut f = elim_info.elim_expr().clone();
+    let mut f_type = elim_info.elim_type().clone();
+    let mut alts: Vec<Alt> = Vec::new();
+    let mut insts: Vec<MVarId> = Vec::new();
+    loop {
+        f_type = lean_calls::lean::meta::basic::whnf_forall(t.inner_mut(), f_type)?;
+        let ExprView::ForallE {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        } = f_type.view()
+        else {
+            if target_pos != targets.len() {
+                let msg = m!(
+                    "Unexpected number of targets for `",
+                    elim_info.elim_expr().clone(),
+                    "`"
+                );
+                return throw_error(t.inner_mut(), msg);
+            }
+            break;
+        };
+        let (binder_name, expected, body) =
+            (binder_name.clone(), binder_type.clone(), body.clone());
+        let arg = if motive_pos == arg_pos {
+            let mv = calls::mk_fresh_expr_mvar(
+                t.inner_mut(),
+                expected,
+                MetavarKind::SyntheticOpaque,
+                names::anonymous(),
+            )?;
+            motive = Some(mvar_id_of(&mv));
+            mv
+        } else if targets_pos.contains(&arg_pos) {
+            if target_pos >= targets.len() {
+                let msg = m!(
+                    "Insufficient number of targets for `",
+                    elim_info.elim_expr().clone(),
+                    "`"
+                );
+                return throw_error(t.inner_mut(), msg);
+            }
+            let target = targets[target_pos].clone();
+            let target = calls::with_assignable_synthetic_opaque_term(t, |t| {
+                lean_calls::lean::elab::term::term_elab_m::ensure_has_type(
+                    t,
+                    lean_types::Option::some(expected),
+                    target,
+                    lean_types::Option::none(),
+                    lean_types::Option::none(),
+                )
+            })?;
+            target_pos += 1;
+            target
+        } else {
+            match binder_info {
+                BinderInfo::Implicit | BinderInfo::StrictImplicit => calls::mk_fresh_expr_mvar(
+                    t.inner_mut(),
+                    expected,
+                    MetavarKind::Natural,
+                    names::anonymous(),
+                )?,
+                BinderInfo::InstImplicit => {
+                    let mv = calls::mk_fresh_expr_mvar(
+                        t.inner_mut(),
+                        expected,
+                        MetavarKind::Synthetic,
+                        lean_calls::lean::meta::tactic::util::append_tag(tag.clone(), &binder_name),
+                    )?;
+                    insts.push(mvar_id_of(&mv));
+                    mv
+                }
+                _ => {
+                    let mv = crate::meta::tactic::util::mk_fresh_expr_synthetic_opaque_mvar(
+                        t.inner_mut(),
+                        expected,
+                        lean_calls::lean::meta::tactic::util::append_tag(tag.clone(), &binder_name),
+                    )?;
+                    let info = alts_info.get(alts.len()).cloned().unwrap_or_else(|| {
+                        use lean_types::lean::meta::tactic::elim_info::ElimAltInfo;
+                        ElimAltInfo::mk(
+                            names::anonymous(),
+                            lean_types::Option::none(),
+                            Nat::small(0),
+                            false,
+                        )
+                    });
+                    alts.push(Alt::mk(binder_name.clone(), info, mvar_id_of(&mv)));
+                    mv
+                }
+            }
+        };
+        // `addNewArg arg`.
+        arg_pos += 1;
+        f = Expr::app(f, arg.clone());
+        f_type = calls::instantiate1(&body, &arg);
+    }
+    let mut others = Vec::new();
+    for g in insts {
+        let saved = t.inner_mut().save_state()?;
+        let ok = lean_obj::except::try_catch(
+            t,
+            |t| {
+                lean_calls::lean::elab::term::term_elab_m::synthesize_inst_m_var_core(
+                    t,
+                    g.clone(),
+                    lean_types::Option::none(),
+                    &lean_types::Option::none(),
+                )
+            },
+            |t, _| {
+                // `try … catch` in TermElabM backtracks.
+                t.inner_mut().restore(&saved)?;
+                Ok(false)
+            },
+        )?;
+        if !ok {
+            calls::set_mvar_kind(t.inner_mut(), &g, MetavarKind::SyntheticOpaque);
+            others.push(g);
+        }
+    }
+    let mut kept = Vec::new();
+    for a in alts {
+        if t.inner_mut()
+            .get_expr_mvar_assignment(a.mvar_id())
+            .is_none()
+        {
+            kept.push(a);
+        }
+    }
+    let Some(motive) = motive else {
+        return throw_error(
+            t.inner_mut(),
+            calls::string_to_message_data("Internal error in mkElimApp: Motive not found"),
+        );
+    };
+    let (head, motive_args) = app_fn_args(&f_type);
+    if !calls::expr_eqv(&head, &Expr::mvar(motive.clone())) {
+        let msg = m!(
+            "Internal error in mkElimApp: Expected application of ",
+            Expr::mvar(motive.clone()),
+            ":",
+            indent_expr(&f_type)
+        );
+        return throw_error(t.inner_mut(), msg);
+    }
+    let n = targets.len().min(motive_args.len());
+    for a in &motive_args[..n] {
+        if !targets.iter().any(|x| calls::expr_eqv(x, a)) {
+            let msg = m!(
+                "Internal error in mkElimApp: Expected first ",
+                targets.len(),
+                " arguments of motive in conclusion to be one of the targets:",
+                indent_expr(&f_type)
+            );
+            return throw_error(t.inner_mut(), msg);
+        }
+    }
+    let complex_args: Vec<Expr> = motive_args[n..].to_vec();
+    let elim_app = t.inner_mut().instantiate_mvars(f);
+    let num_prefix = app_fn_args(elim_info.elim_expr()).1.len();
+    let all_args = app_fn_args(&elim_app).1;
+    let elim_args: Vec<Expr> = all_args
+        .get(num_prefix..)
+        .map(|s| s.to_vec())
+        .unwrap_or_default();
+    Ok(ElimAppResult::mk(
+        elim_app,
+        LArray::from_vec(elim_args),
+        motive,
+        LArray::from_vec(kept),
+        LArray::from_vec(others),
+        LArray::from_vec(complex_args),
+    ))
+}
+
+/// `ElimApp.setMotiveArg mvarId motiveArg targets complexArgs`: the motive `fun targets rs =>
+/// C[targets, rs]`, abstracting the complex arguments whose types match the motive's.
+pub fn set_motive_arg(
+    m: &mut MetaM<'_>,
+    mvar_id: &MVarId,
+    motive_arg: &MVarId,
+    targets: &[FVarId],
+    complex_args: &[Expr],
+) -> MetaResult<()> {
+    let ty = m.infer_type(Expr::mvar(mvar_id.clone()))?;
+    let motive_type = m.infer_type(Expr::mvar(motive_arg.clone()))?;
+    let target_exprs: Vec<Expr> = targets.iter().map(|f| Expr::fvar(f.clone())).collect();
+    let inst = lean_calls::lean::meta::basic::instantiate_forall(
+        m,
+        motive_type.clone(),
+        &LArray::from_vec(target_exprs.clone()),
+    )?;
+    let expt: Vec<Expr> = lean_calls::lean::meta::infer_type::arrow_domains_n(
+        m,
+        Nat::small(complex_args.len()),
+        inst,
+    )?
+    .iter()
+    .cloned()
+    .collect();
+    let mut abs_type = ty;
+    for (complex_arg, expt_type) in complex_args.iter().rev().zip(expt.iter().rev()) {
+        trace(m, TRACE_INDUCTION.get(), || {
+            m!(
+                "setMotiveArg: trying to abstract over ",
+                complex_arg.clone(),
+                ", expected type ",
+                expt_type.clone()
+            )
+        })?;
+        let complex_type = m.infer_type(complex_arg.clone())?;
+        if m.is_def_eq(complex_type.clone(), expt_type.clone())? {
+            let abs = lean_calls::lean::meta::k_abstract::kabstract(
+                m,
+                abs_type.clone(),
+                complex_arg.clone(),
+                lean_types::init::meta_types::OccurrencesApi::all(),
+            )?;
+            let x = calls::mk_fresh_user_name(m, NAME_X.get().clone())?;
+            let abs2 = Expr::lam(x, complex_type.clone(), abs, BinderInfo::Default);
+            if calls::is_type_correct(m, abs2.clone())? {
+                abs_type = abs2;
+            } else {
+                trace(m, TRACE_INDUCTION.get(), || {
+                    m!(
+                        "Not abstracting goal over ",
+                        complex_arg.clone(),
+                        ", resulting term is not type correct:",
+                        indent_expr(&abs2),
+                        " }"
+                    )
+                })?;
+                let x = calls::mk_fresh_user_name(m, NAME_X.get().clone())?;
+                abs_type = Expr::lam(x, complex_type, abs_type, BinderInfo::Default);
+            }
+        } else {
+            trace(m, TRACE_INDUCTION.get(), || {
+                m!(
+                    "Not abstracting goal over ",
+                    complex_arg.clone(),
+                    ", its type ",
+                    complex_type.clone(),
+                    " does not match the expected ",
+                    expt_type.clone()
+                )
+            })?;
+            let x = calls::mk_fresh_user_name(m, NAME_X.get().clone())?;
+            abs_type = Expr::lam(x, expt_type.clone(), abs_type, BinderInfo::Default);
+        }
+    }
+    let motive = calls::mk_lambda_fvars(m, &target_exprs, abs_type)?;
+    let inferred = m.infer_type(motive.clone())?;
+    if !calls::is_def_eq_guarded(m, inferred.clone(), motive_type.clone())? {
+        let expected = lean_calls::lean::meta::check::mk_has_type_but_is_expected_msg(
+            m,
+            inferred,
+            motive_type,
+            lean_types::Option::none(),
+            &LArray::new(),
+        )?;
+        let msg = m!(
+            "Type mismatch when assigning motive",
+            indent_expr(&motive),
+            "\n",
+            expected
+        );
+        return throw_error(m, msg);
+    }
+    calls::assign(m, motive_arg, motive);
+    Ok(())
+}
+
+/// `ElimApp.getAltNumFields elimInfo altName`.
+pub fn get_alt_num_fields(
+    m: &mut MetaM<'_>,
+    elim_info: &ElimInfo,
+    alt_name: &Name,
+) -> MetaResult<usize> {
+    for a in elim_info.alts_info().iter() {
+        if calls::name_beq(a.name(), alt_name) {
+            return Ok(small(a.num_fields()));
+        }
+    }
+    let msg = m!("Unknown alternative name `", alt_name.clone(), "`");
+    throw_error(m, msg)
+}
+
+/// `ElimApp.getNumExplicitFields altMVarId numFields`: how many of the fields `introN` names
+/// without `@` (the explicit and `let`-bound ones).
+pub fn get_num_explicit_fields(
+    m: &mut MetaM<'_>,
+    alt_mvar_id: &MVarId,
+    num_fields: usize,
+) -> MetaResult<usize> {
+    calls::without_modifying_state(m, |m| {
+        let (fvar_ids, g) =
+            crate::meta::tactic::intro::intro_n(m, alt_mvar_id, num_fields, List::nil(), false)?;
+        m.with_mvar_context(&g, |m| {
+            let mut n = 0;
+            for f in &fvar_ids {
+                let d = m.get_fvar_decl(f)?;
+                let explicit = match d.view() {
+                    LocalDeclView::Cdecl { bi, .. } => bi == BinderInfo::Default,
+                    LocalDeclView::Ldecl { .. } => true,
+                    _ => unreachable!(),
+                };
+                if explicit {
+                    n += 1;
+                }
+            }
+            Ok(n)
+        })
+    })
+}
+
+/// `getAltsOfInductionAlts inductionAlts`.
+pub fn get_alts_of_induction_alts(induction_alts: &Syntax) -> Vec<Syntax> {
+    syntax::args(&syntax::arg(induction_alts, 2))
+        .iter()
+        .cloned()
+        .collect()
+}
+
+/// `getOptPreTacOfOptInductionAlts optInductionAlts`.
+pub fn get_opt_pre_tac_of_opt_induction_alts(opt: &Syntax) -> Syntax {
+    if syntax::is_none(opt) {
+        lean_calls::init::prelude::mk_null_node(LArray::new())
+    } else {
+        syntax::arg(&syntax::arg(opt, 0), 1)
+    }
+}
+
+/// `shouldExpandAlt alt`: several left-hand sides, or no right-hand side.
+pub fn should_expand_alt(alt: &Syntax) -> bool {
+    syntax::num_args(&syntax::arg(alt, 0)) > 1
+        || (1 < syntax::num_args(alt) && syntax::num_args(&syntax::arg(alt, 1)) == 0)
+}
+
+fn set_arg(stx: Syntax, i: usize, arg: Syntax) -> Syntax {
+    lean_calls::init::syntax::set_arg(stx, &Nat::small(i), arg)
+}
+
+/// `expandAlt? alt`: one alternative per left-hand side, a missing right-hand side filled with
+/// `=> _`.
+pub fn expand_alt_q(alt: &Syntax) -> Option<Vec<Syntax>> {
+    if !should_expand_alt(alt) {
+        return None;
+    }
+    let lhses: Vec<Syntax> = syntax::args(&syntax::arg(alt, 0)).iter().cloned().collect();
+    Some(
+        lhses
+            .into_iter()
+            .map(|lhs| {
+                let a = set_arg(
+                    alt.clone(),
+                    0,
+                    lean_calls::init::prelude::mk_null_node(LArray::from_vec(vec![lhs.clone()])),
+                );
+                if 1 < syntax::num_args(&a) && syntax::num_args(&syntax::arg(&a, 1)) == 0 {
+                    let arrow = lean_calls::init::prelude::mk_atom_from(
+                        &lhs,
+                        lean_obj::LString::new("=>"),
+                        false,
+                    );
+                    let hole = lean_calls::init::meta::defs::mk_hole(&lhs, false);
+                    set_arg(
+                        a,
+                        1,
+                        lean_calls::init::prelude::mk_null_node(LArray::from_vec(vec![
+                            arrow,
+                            calls::tsyntax_raw(hole),
+                        ])),
+                    )
+                } else {
+                    a
+                }
+            })
+            .collect(),
+    )
+}
+
+/// `expandInductionAlts? inductionAlts`.
+pub fn expand_induction_alts_q(induction_alts: &Syntax) -> Option<Syntax> {
+    let alts = get_alts_of_induction_alts(induction_alts);
+    if !alts.iter().any(should_expand_alt) {
+        return None;
+    }
+    let mut new = Vec::new();
+    for alt in &alts {
+        match expand_alt_q(alt) {
+            Some(a) => new.extend(a),
+            None => new.push(alt.clone()),
+        }
+    }
+    Some(set_arg(
+        induction_alts.clone(),
+        2,
+        lean_calls::init::prelude::mk_null_node(LArray::from_vec(new)),
+    ))
+}
+
+/// `inductionAltsPos stx`: where the `with` clause sits in `induction`, `cases`, `fun_induction`
+/// and `fun_cases`.
+pub fn induction_alts_pos(stx: &Syntax) -> usize {
+    let k = syntax::kind(stx);
+    if calls::name_beq(&k, KIND_INDUCTION.get()) {
+        4
+    } else if calls::name_beq(&k, KIND_CASES.get()) || calls::name_beq(&k, KIND_FUN_INDUCTION.get())
+    {
+        3
+    } else if calls::name_beq(&k, KIND_FUN_CASES.get()) {
+        2
+    } else {
+        // Lean: `panic!`, whose default is 0.
+        calls::lean_panic(&format!(
+            "inductionAltsSyntaxPos: Unexpected syntax kind {}",
+            calls::name_to_string(&k)
+        ));
+        0
+    }
+}
+
+/// `expandInduction? induction`.
+pub fn expand_induction_q(induction: &Syntax) -> Option<Syntax> {
+    let pos = induction_alts_pos(induction);
+    let opt = syntax::arg(induction, pos);
+    if syntax::is_none(&opt) {
+        return None;
+    }
+    let alts2 = expand_induction_alts_q(&syntax::arg(&opt, 0))?;
+    Some(set_arg(
+        induction.clone(),
+        pos,
+        lean_calls::init::prelude::mk_null_node(LArray::from_vec(vec![alts2])),
+    ))
+}
+
+/// `checkAltsOfOptInductionAlts optInductionAlts`: at most one wildcard alternative, without
+/// variable names.
+pub fn check_alts_of_opt_induction_alts(t: &mut TacticM<'_>, opt: &Syntax) -> TacticResult<()> {
+    if syntax::is_none(opt) {
+        return Ok(());
+    }
+    let mut found = false;
+    for alt in get_alts_of_induction_alts(&syntax::arg(opt, 0)) {
+        if is_alt_wildcard(&alt) {
+            if !get_alt_vars(&alt).is_empty() {
+                return calls::throw_error_at(
+                    meta(t),
+                    &alt,
+                    calls::string_to_message_data(
+                        "The wildcard alternative `| _ => ...` must not specify variable names",
+                    ),
+                );
+            }
+            if found {
+                return calls::throw_error_at(
+                    meta(t),
+                    &alt,
+                    calls::string_to_message_data(
+                        "More than one wildcard alternative `| _ => ...` used",
+                    ),
+                );
+            }
+            found = true;
+        }
+    }
+    Ok(())
+}
+
+/// `getInductiveValFromMajor induction major`.
+pub fn get_inductive_val_from_major(
+    t: &mut TacticM<'_>,
+    induction: bool,
+    major: &Expr,
+) -> TacticResult<InductiveVal> {
+    let major = major.clone();
+    lift_meta_m_at_main(t, |m, g| {
+        let ty = m.infer_type(major.clone())?;
+        let ty = m.whnf(ty)?;
+        let (f, _) = app_fn_args(&ty);
+        if let ExprView::Const { decl_name, .. } = f.view() {
+            let info = lean_calls::lean::environment::environment_find_q_(
+                m.env(),
+                decl_name.clone(),
+                false,
+            );
+            if let Some(ConstantInfoView::InductInfo { val }) = info.get().map(|i| i.view()) {
+                return Ok(val.clone());
+            }
+        }
+        let tactic_name = if induction {
+            NAME_INDUCTION.get()
+        } else {
+            NAME_CASES.get()
+        };
+        let tn = calls::name_to_string(tactic_name);
+        let mut hint = m!(
+            "\n\nExplanation: the `",
+            tactic_name.clone(),
+            "` tactic is for constructor-based reasoning as well as for applying custom ",
+            tactic_name.clone(),
+            " principles with a 'using' clause or a registered '@[",
+            tactic_name.clone(),
+            "_eliminator]' theorem. The above type neither is an inductive type nor has a registered theorem."
+        );
+        let _ = tn;
+        if calls::expr_is_prop(&ty) {
+            hint = m!(
+                hint,
+                "\n\nConsider using the 'by_cases' tactic, which does true/false reasoning for propositions."
+            );
+        } else if calls::expr_is_type(&ty) {
+            hint = m!(
+                hint,
+                "\n\nType universes are not inductive types, and type-constructor-based reasoning is not possible. This is a strong limitation. According to Lean's underlying theory, the only provable distinguishing feature of types is their cardinalities."
+            );
+        }
+        let msg = m!(
+            "major premise type is not an inductive type",
+            indent_expr(&ty),
+            hint
+        );
+        throw_tactic_ex(m, tactic_name, &g, Some(&msg))
+    })
+}
+
+/// `elabTermForElim stx`: the `using` term, its remaining metavariables abstracted (an
+/// identifier resolves directly).
+pub fn elab_term_for_elim(t: &mut TermM<'_>, stx: &Syntax) -> MetaResult<Expr> {
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as TermContextApi;
+    use slean_meta::term::TermOps;
+    if syntax::is_ident(stx) {
+        let r = lean_calls::lean::elab::term::term_elab_m::resolve_id_q(
+            t,
+            stx.clone(),
+            lean_obj::LString::new("term"),
+            true,
+        )?;
+        if let Some(e) = r.get() {
+            return Ok(e.clone());
+        }
+    }
+    let ctx = t
+        .context()
+        .clone()
+        .with_err_to_sorry(false)
+        .with_heed_elab_as_elim(false);
+    let stx = stx.clone();
+    t.with_term_ctx(&ctx, |t| {
+        let e = lean_calls::lean::elab::term::term_elab_m::elab_term(
+            t,
+            stx,
+            lean_types::Option::none(),
+            true,
+            false,
+        )?;
+        lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars(t, 1, true)?;
+        let e = t.inner_mut().instantiate_mvars(e);
+        let e = lean_calls::lean::expr::eta(e);
+        use slean_core::rt::views::ExprExt;
+        if e.has_mvar() {
+            let r =
+                lean_calls::lean::meta::abstract_m_vars::abstract_m_vars(t.inner_mut(), e, false)?;
+            use lean_types::lean::meta::basic::AbstractMVarsResultApi;
+            Ok(r.expr().clone())
+        } else {
+            Ok(e)
+        }
+    })
+}
+
+/// `getElimNameInfo optElimId targets induction`: the eliminator of `using`, else a custom
+/// eliminator, else the recursor (`induction`) or `casesOn` (`cases`).
+pub fn get_elim_name_info(
+    t: &mut TacticM<'_>,
+    opt_elim_id: &Syntax,
+    targets: &[Expr],
+    induction: bool,
+) -> TacticResult<ElimInfo> {
+    let get_base_name = |m: &mut MetaM<'_>, elim_name: &Name| -> Option<Name> {
+        let p = lean_calls::lean::data::name::get_prefix(elim_name);
+        let info = lean_calls::lean::environment::environment_find_q_(m.env(), p.clone(), false);
+        matches!(
+            info.get().map(|i| i.view()),
+            Some(ConstantInfoView::InductInfo { .. })
+        )
+        .then_some(p)
+    };
+    if syntax::is_none(opt_elim_id) {
+        let opts = calls::options(meta(t));
+        if calls::options_get_bool(&opts, OPT_CUSTOM_ELIMINATORS.get(), true) {
+            let r = lean_calls::lean::meta::tactic::elim_info::get_custom_eliminator_q(
+                meta(t),
+                &LArray::from_vec(targets.to_vec()),
+                induction,
+            )?;
+            if let Some(elim_name) = r.get().cloned() {
+                let base = get_base_name(meta(t), &elim_name);
+                return get_elim_info(meta(t), &elim_name, base.as_ref());
+            }
+        }
+        if targets.len() != 1 {
+            let tac_name = if induction { "induction" } else { "cases" };
+            let hint = lean_calls::lean::message::hint_prime(m!(
+                "Write `using <eliminator-name>` to specify an eliminator, or register a default eliminator with the attribute `[",
+                tac_name,
+                "_eliminator]`"
+            ));
+            let msg = calls::message_append(
+                m!(
+                    "Missing eliminator: An eliminator must be provided when multiple induction targets are specified and no default eliminator has been registered"
+                ),
+                hint,
+            );
+            return throw_error(meta(t), msg);
+        }
+        let ind_val = get_inductive_val_from_major(t, induction, &targets[0])?;
+        let v = ind_val.view();
+        let ind_name = v.to_constant_val.view().name.clone();
+        let unsupported = |t: &mut TacticM<'_>, kind: &str| -> TacticResult<ElimInfo> {
+            let hint = lean_calls::lean::message::hint_prime(calls::string_to_message_data(
+                "Consider using the `cases` tactic instead",
+            ));
+            let msg = calls::message_append(
+                m!(
+                    "The `induction` tactic does not support the type `",
+                    ind_name.clone(),
+                    "` because it is ",
+                    kind
+                ),
+                hint,
+            );
+            throw_error(meta(t), msg)
+        };
+        if induction && v.all.iter().count() != 1 {
+            return unsupported(t, "mutually inductive");
+        }
+        if induction && small(v.num_nested) > 0 {
+            return unsupported(t, "a nested inductive type");
+        }
+        let elim_name = if induction {
+            lean_calls::lean::declaration::mk_rec_name(ind_name.clone())
+        } else {
+            lean_calls::lean::aux_recursor::mk_cases_on_name(ind_name.clone())
+        };
+        get_elim_info(meta(t), &elim_name, Some(&ind_name))
+    } else {
+        let elim_term = syntax::arg(opt_elim_id, 1);
+        let elim_expr = t.with_ref_tactic(&elim_term, |t| {
+            elab_term_for_elim(t.inner_mut(), &elim_term)
+        })?;
+        let base = match app_fn_args(&elim_expr).0.view() {
+            ExprView::Const { decl_name, .. } => get_base_name(meta(t), &decl_name.clone()),
+            _ => None,
+        };
+        t.with_ref_tactic(&elim_term, |t| {
+            get_elim_expr_info(meta(t), elim_expr, base.as_ref())
+        })
+    }
+}
+
+/// `shouldGeneralizeTarget e`: everything but a free variable without a value.
+pub fn should_generalize_target(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
+    if let ExprView::Fvar { fvar_id } = e.view() {
+        let d = m.get_fvar_decl(fvar_id)?;
+        Ok(matches!(d.view(), LocalDeclView::Ldecl { .. }))
+    } else {
+        Ok(true)
+    }
+}
+
+/// `generalizeTargets exprs`: the targets that must be generalized replaced by new variables.
+pub fn generalize_targets(t: &mut TacticM<'_>, exprs: &[Expr]) -> TacticResult<Vec<Expr>> {
+    with_main_context(t, |t| {
+        let mut to_gen = Vec::new();
+        for e in exprs {
+            if should_generalize_target(meta(t), e)? {
+                to_gen.push(e.clone());
+            }
+        }
+        if to_gen.is_empty() {
+            return Ok(exprs.to_vec());
+        }
+        let exprs = exprs.to_vec();
+        lift_meta_tactic_aux(t, |m, g| {
+            let args: Vec<GeneralizeArg> = to_gen
+                .iter()
+                .map(|e| {
+                    GeneralizeArg::mk(
+                        e.clone(),
+                        lean_types::Option::none(),
+                        lean_types::Option::none(),
+                    )
+                })
+                .collect();
+            let (new_fvars, g) = crate::meta::tactic::generalize::generalize(
+                m,
+                &g,
+                &args,
+                slean_meta::basic::TransparencyMode::Instances,
+            )?;
+            let mut result = Vec::new();
+            let mut j = 0;
+            for e in &exprs {
+                if should_generalize_target(m, e)? {
+                    result.push(Expr::fvar(new_fvars[j].clone()));
+                    j += 1;
+                } else {
+                    result.push(e.clone());
+                }
+            }
+            Ok((result, List::cons(g, List::nil())))
+        })
+    })
+}
+
+/// `checkInductionTargets targets`: distinct free variables.
+pub fn check_induction_targets(m: &mut MetaM<'_>, targets: &[Expr]) -> MetaResult<()> {
+    let mut found = std::collections::HashSet::new();
+    for target in targets {
+        let ExprView::Fvar { fvar_id } = target.view() else {
+            let msg = m!(
+                "Invalid target: Index in target's type is not a variable (consider using the `cases` tactic instead)",
+                indent_expr(target)
+            );
+            return throw_error(m, msg);
+        };
+        if !found.insert(fvar_id.clone()) {
+            let msg = m!(
+                "Invalid target: Target (or one of its indices) occurs more than once",
+                indent_expr(target)
+            );
+            return throw_error(m, msg);
+        }
+    }
+    Ok(())
+}
+
+/// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+pub mod exports {
+    use super::*;
+
+    pub fn mk_elim_app(
+        t: &mut TermM<'_>,
+        elim_info: ElimInfo,
+        targets: LArray<Expr>,
+        tag: Name,
+    ) -> MetaResult<ElimAppResult> {
+        crate::init_ports();
+        let targets: Vec<Expr> = targets.iter().cloned().collect();
+        super::mk_elim_app(t, &elim_info, &targets, &tag)
+    }
+
+    pub fn set_motive_arg(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        motive_arg: MVarId,
+        targets: LArray<FVarId>,
+        complex_args: LArray<Expr>,
+    ) -> MetaResult<()> {
+        crate::init_ports();
+        let targets: Vec<FVarId> = targets.iter().cloned().collect();
+        let complex: Vec<Expr> = complex_args.iter().cloned().collect();
+        super::set_motive_arg(m, &mvar_id, &motive_arg, &targets, &complex)
+    }
+
+    pub fn expand_induction_q(stx: Syntax) -> lean_types::Option<Syntax> {
+        crate::init_ports();
+        match super::expand_induction_q(&stx) {
+            Some(s) => lean_types::Option::some(s),
+            None => lean_types::Option::none(),
+        }
+    }
+
+    pub fn check_induction_targets(m: &mut MetaM<'_>, targets: LArray<Expr>) -> MetaResult<()> {
+        crate::init_ports();
+        let targets: Vec<Expr> = targets.iter().cloned().collect();
+        super::check_induction_targets(m, &targets)
+    }
+
+    pub fn generalize_targets(
+        t: &mut TacticM<'_>,
+        exprs: LArray<Expr>,
+    ) -> TacticResult<LArray<Expr>> {
+        crate::init_ports();
+        let exprs: Vec<Expr> = exprs.iter().cloned().collect();
+        Ok(LArray::from_vec(super::generalize_targets(t, &exprs)?))
+    }
+
+    pub fn get_elim_name_info(
+        t: &mut TacticM<'_>,
+        opt_elim_id: Syntax,
+        targets: LArray<Expr>,
+        induction: bool,
+    ) -> TacticResult<ElimInfo> {
+        crate::init_ports();
+        let targets: Vec<Expr> = targets.iter().cloned().collect();
+        super::get_elim_name_info(t, &opt_elim_id, &targets, induction)
+    }
+
+    pub fn elab_term_for_elim(t: &mut TermM<'_>, stx: Syntax) -> MetaResult<Expr> {
+        crate::init_ports();
+        super::elab_term_for_elim(t, &stx)
+    }
+
+    pub fn get_inductive_val_from_major(
+        t: &mut TacticM<'_>,
+        induction: bool,
+        major: Expr,
+    ) -> TacticResult<InductiveVal> {
+        crate::init_ports();
+        super::get_inductive_val_from_major(t, induction, &major)
+    }
+}

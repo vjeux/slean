@@ -3,5 +3,8 @@ pub mod basic;
 pub mod builtin_tactic;
 pub mod elab_term;
 pub mod generalize;
+pub mod induction;
 pub mod injection;
+pub mod lets;
 pub mod location;
+pub mod repeat;
