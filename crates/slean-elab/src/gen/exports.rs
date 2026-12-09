@@ -1039,6 +1039,85 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_elab_predefinition_fixedparams = "Lean.Elab.PreDefinition.FixedParams";
+    initializers runtime_initialize_Lean_Elab_PreDefinition_FixedParams, meta_initialize_Lean_Elab_PreDefinition_FixedParams, initialize_Lean_Elab_PreDefinition_FixedParams;
+    imports [
+        Lean_Elab_PreDefinition_Basic: runtime_initialize_Lean_Elab_PreDefinition_Basic, initialize_Lean_Elab_PreDefinition_Basic;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_PreDefinition_Basic, runtime_initialize_Init_Omega] meta [];
+    forward [
+        l_Lean_Elab_FixedParamPerm_buildArgs(O, O, O, O) -> O; // Lean.Elab.FixedParamPerm.buildArgs def (Erased, Object, @& Object, Object) : Object
+        l_Lean_Elab_FixedParamPerm_buildArgs___boxed(O, O, O, O) -> O; // Lean.Elab.FixedParamPerm.buildArgs (boxed)
+        l_Lean_Elab_FixedParamPerm_buildArgs___redArg(O, O, O) -> O; // Lean.Elab.FixedParamPerm.buildArgs._redArg def (Object, @& Object, Object) : Object
+        l_Lean_Elab_FixedParamPerm_buildArgs___redArg___boxed(O, O, O) -> O; // Lean.Elab.FixedParamPerm.buildArgs._redArg (boxed)
+        l_Lean_Elab_FixedParamPerm_forallTelescope(O, O, O, O, O, O, O) -> O; // Lean.Elab.FixedParamPerm.forallTelescope def (Erased, Erased, Object, Object, Object, Object, TObject) : TObject
+        l_Lean_Elab_FixedParamPerm_forallTelescope___redArg(O, O, O, O, O) -> O; // Lean.Elab.FixedParamPerm.forallTelescope._redArg def (Object, Object, Object, Object, TObject) : TObject
+        l_Lean_Elab_FixedParamPerm_instantiateForall(O, O, O, O, O, O, O) -> O; // Lean.Elab.FixedParamPerm.instantiateForall def (Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_FixedParamPerm_instantiateForall___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.FixedParamPerm.instantiateForall (boxed)
+        l_Lean_Elab_FixedParamPerm_instantiateLambda(O, O, O, O, O, O, O) -> O; // Lean.Elab.FixedParamPerm.instantiateLambda def (Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_FixedParamPerm_instantiateLambda___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.FixedParamPerm.instantiateLambda (boxed)
+        l_Lean_Elab_FixedParamPerm_pickFixed(O, O, O) -> O; // Lean.Elab.FixedParamPerm.pickFixed def (Erased, @& Object, @& Object) : Object
+        l_Lean_Elab_FixedParamPerm_pickFixed___boxed(O, O, O) -> O; // Lean.Elab.FixedParamPerm.pickFixed (boxed)
+        l_Lean_Elab_FixedParamPerm_pickFixed___redArg(O, O) -> O; // Lean.Elab.FixedParamPerm.pickFixed._redArg def (@& Object, @& Object) : Object
+        l_Lean_Elab_FixedParamPerm_pickFixed___redArg___boxed(O, O) -> O; // Lean.Elab.FixedParamPerm.pickFixed._redArg (boxed)
+        l_Lean_Elab_FixedParamPerms_erase(O, O, O) -> O; // Lean.Elab.FixedParamPerms.erase def (Object, Object, Object) : Object
+        l_Lean_Elab_FixedParamPerms_fixedArePrefix(O) -> u8; // Lean.Elab.FixedParamPerms.fixedArePrefix def (Object) : UInt8
+        l_Lean_Elab_FixedParamPerms_fixedArePrefix___boxed(O) -> O; // Lean.Elab.FixedParamPerms.fixedArePrefix (boxed)
+        l_Lean_Elab_FixedParams_Info_format(O) -> O; // Lean.Elab.FixedParams.Info.format def (Object) : TObject
+        l_Lean_Elab_getFixedParamPerms(O, O, O, O, O) -> O; // Lean.Elab.getFixedParamPerms def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_getFixedParamPerms___boxed(O, O, O, O, O, O) -> O; // Lean.Elab.getFixedParamPerms (boxed)
+        l_Lean_Elab_getFixedParamsInfo(O, O, O, O, O) -> O; // Lean.Elab.getFixedParamsInfo def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_getFixedParamsInfo___boxed(O, O, O, O, O, O) -> O; // Lean.Elab.getFixedParamsInfo (boxed)
+        l_Lean_Elab_getParamRevDeps(O, O, O, O, O) -> O; // Lean.Elab.getParamRevDeps def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_getParamRevDeps___boxed(O, O, O, O, O, O) -> O; // Lean.Elab.getParamRevDeps (boxed)
+        l_Lean_Elab_instReprFixedParamPerms_repr(O, O) -> O; // Lean.Elab.instReprFixedParamPerms.repr def (Object, @& TObject) : TObject
+        l_Lean_Elab_instReprFixedParamPerms_repr___boxed(O, O) -> O; // Lean.Elab.instReprFixedParamPerms.repr (boxed)
+        l_Lean_Elab_instReprFixedParamPerms_repr___redArg(O) -> O; // Lean.Elab.instReprFixedParamPerms.repr._redArg def (Object) : TObject
+        l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_forallTelescopeImpl(O, O, O, O, O, O, O, O) -> O; // _private.Lean.Elab.PreDefinition.FixedParams.0.Lean.Elab.FixedParamPerm.forallTelescopeImpl def (Erased, Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_forallTelescopeImpl___boxed(O, O, O, O, O, O, O, O, O) -> O; // _private.Lean.Elab.PreDefinition.FixedParams.0.Lean.Elab.FixedParamPerm.forallTelescopeImpl (boxed)
+    ];
+    aliases [l_Lean_Elab_FixedParams_instToFormatInfo, l_Lean_Elab_instInhabitedFixedParamPerms, l_Lean_Elab_instInhabitedFixedParamPerms_default, l_Lean_Elab_instReprFixedParamPerms];
+    globals [];
+    scalar_globals [];
+    port "Lean.Elab.FixedParams.Info.init" = crate::pre_definition::fixed_params::info_init {
+        fn l_Lean_Elab_FixedParams_Info_init(x0: lean_obj::LArray<lean_obj::LArray<lean_obj::LArray<lean_obj::Nat>>>) -> lean_types::lean::elab::pre_definition::fixed_params::Info;
+    }
+    port "Lean.Elab.FixedParams.Info.addSelfCalls" = crate::pre_definition::fixed_params::info_add_self_calls {
+        fn l_Lean_Elab_FixedParams_Info_addSelfCalls(x0: lean_types::lean::elab::pre_definition::fixed_params::Info) -> lean_types::lean::elab::pre_definition::fixed_params::Info;
+    }
+    port "Lean.Elab.FixedParams.Info.mayBeFixed" = crate::pre_definition::fixed_params::info_may_be_fixed {
+        fn l_Lean_Elab_FixedParams_Info_mayBeFixed(x0: &lean_obj::Nat, x1: &lean_obj::Nat, x2: &lean_types::lean::elab::pre_definition::fixed_params::Info) -> bool;
+        boxed l_Lean_Elab_FixedParams_Info_mayBeFixed___boxed;
+    }
+    port "Lean.Elab.FixedParams.Info.setVarying" = crate::pre_definition::fixed_params::info_set_varying {
+        fn l_Lean_Elab_FixedParams_Info_setVarying(x0: &lean_obj::Nat, x1: lean_obj::Nat, x2: lean_types::lean::elab::pre_definition::fixed_params::Info) -> lean_types::lean::elab::pre_definition::fixed_params::Info;
+        boxed l_Lean_Elab_FixedParams_Info_setVarying___boxed;
+    }
+    port "Lean.Elab.FixedParams.Info.getCallerParam?" = crate::pre_definition::fixed_params::info_get_caller_param_q {
+        fn l_Lean_Elab_FixedParams_Info_getCallerParam_x3f(x0: &lean_obj::Nat, x1: &lean_obj::Nat, x2: &lean_obj::Nat, x3: &lean_types::lean::elab::pre_definition::fixed_params::Info) -> lean_types::Option<lean_obj::Nat>;
+        boxed l_Lean_Elab_FixedParams_Info_getCallerParam_x3f___boxed;
+    }
+    port "Lean.Elab.FixedParams.Info.setCallerParam" = crate::pre_definition::fixed_params::info_set_caller_param {
+        fn l_Lean_Elab_FixedParams_Info_setCallerParam(x0: &lean_obj::Nat, x1: lean_obj::Nat, x2: &lean_obj::Nat, x3: lean_obj::Nat, x4: lean_types::lean::elab::pre_definition::fixed_params::Info) -> lean_types::lean::elab::pre_definition::fixed_params::Info;
+        boxed l_Lean_Elab_FixedParams_Info_setCallerParam___boxed;
+    }
+    port "Lean.Elab.FixedParamPerm.numFixed" = crate::pre_definition::fixed_params::perm_num_fixed {
+        fn l_Lean_Elab_FixedParamPerm_numFixed(x0: &lean_obj::LArray<lean_types::Option<lean_obj::Nat>>) -> lean_obj::Nat;
+        boxed l_Lean_Elab_FixedParamPerm_numFixed___boxed;
+    }
+    port "Lean.Elab.FixedParamPerm.isFixed" = crate::pre_definition::fixed_params::perm_is_fixed {
+        fn l_Lean_Elab_FixedParamPerm_isFixed(x0: &lean_obj::LArray<lean_types::Option<lean_obj::Nat>>, x1: &lean_obj::Nat) -> bool;
+        boxed l_Lean_Elab_FixedParamPerm_isFixed___boxed;
+    }
+    port "Lean.Elab.FixedParamPerm.pickVarying" = crate::pre_definition::fixed_params::perm_pick_varying {
+        fn l_Lean_Elab_FixedParamPerm_pickVarying(x0: _ O, x1: &lean_obj::LArray<lean_types::Option<lean_obj::Nat>>, x2: &lean_obj::LArray<lean_obj::Obj>) -> lean_obj::LArray<lean_obj::Obj>;
+        boxed l_Lean_Elab_FixedParamPerm_pickVarying___boxed;
+        red_arg l_Lean_Elab_FixedParamPerm_pickVarying___redArg(x1 borrowed, x2 borrowed) boxed l_Lean_Elab_FixedParamPerm_pickVarying___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_elab_predefinition_structural_basic = "Lean.Elab.PreDefinition.Structural.Basic";
     initializers runtime_initialize_Lean_Elab_PreDefinition_Structural_Basic, meta_initialize_Lean_Elab_PreDefinition_Structural_Basic, initialize_Lean_Elab_PreDefinition_Structural_Basic;
     imports [
@@ -1107,6 +1186,67 @@ lean_obj::export! {
     port "Lean.Elab.Structural.IndGroupInst.brecOn" = crate::pre_definition::structural::ind_group_info::ind_group_inst_brec_on {
         fn l_Lean_Elab_Structural_IndGroupInst_brecOn(x0: &lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst, x1: lean_types::lean::level::Level, x2: &lean_obj::Nat) -> lean_types::lean::expr::Expr;
         boxed l_Lean_Elab_Structural_IndGroupInst_brecOn___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_elab_predefinition_terminationhint = "Lean.Elab.PreDefinition.TerminationHint";
+    initializers runtime_initialize_Lean_Elab_PreDefinition_TerminationHint, meta_initialize_Lean_Elab_PreDefinition_TerminationHint, initialize_Lean_Elab_PreDefinition_TerminationHint;
+    imports [
+        Lean_Parser_Term: runtime_initialize_Lean_Parser_Term, initialize_Lean_Parser_Term;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Lean_Parser_Term, runtime_initialize_Init_Omega] meta [runtime_initialize_Lean_Parser_Term];
+    forward [
+        l_Lean_Elab_PartialFixpointType_coinductiveFixpoint_elim(O, u8, O, O) -> O; // Lean.Elab.PartialFixpointType.coinductiveFixpoint.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Elab_PartialFixpointType_coinductiveFixpoint_elim___boxed(O, O, O, O) -> O; // Lean.Elab.PartialFixpointType.coinductiveFixpoint.elim (boxed)
+        l_Lean_Elab_PartialFixpointType_coinductiveFixpoint_elim___redArg(O) -> O; // Lean.Elab.PartialFixpointType.coinductiveFixpoint.elim._redArg def (@& TObject) : TObject
+        l_Lean_Elab_PartialFixpointType_coinductiveFixpoint_elim___redArg___boxed(O) -> O; // Lean.Elab.PartialFixpointType.coinductiveFixpoint.elim._redArg (boxed)
+        l_Lean_Elab_PartialFixpointType_ctorElim(O, O, u8, O, O) -> O; // Lean.Elab.PartialFixpointType.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Elab_PartialFixpointType_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Elab.PartialFixpointType.ctorElim (boxed)
+        l_Lean_Elab_PartialFixpointType_ctorElim___redArg(O) -> O; // Lean.Elab.PartialFixpointType.ctorElim._redArg def (@& TObject) : TObject
+        l_Lean_Elab_PartialFixpointType_ctorElim___redArg___boxed(O) -> O; // Lean.Elab.PartialFixpointType.ctorElim._redArg (boxed)
+        l_Lean_Elab_PartialFixpointType_inductiveFixpoint_elim(O, u8, O, O) -> O; // Lean.Elab.PartialFixpointType.inductiveFixpoint.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Elab_PartialFixpointType_inductiveFixpoint_elim___boxed(O, O, O, O) -> O; // Lean.Elab.PartialFixpointType.inductiveFixpoint.elim (boxed)
+        l_Lean_Elab_PartialFixpointType_inductiveFixpoint_elim___redArg(O) -> O; // Lean.Elab.PartialFixpointType.inductiveFixpoint.elim._redArg def (@& TObject) : TObject
+        l_Lean_Elab_PartialFixpointType_inductiveFixpoint_elim___redArg___boxed(O) -> O; // Lean.Elab.PartialFixpointType.inductiveFixpoint.elim._redArg (boxed)
+        l_Lean_Elab_PartialFixpointType_partialFixpoint_elim(O, u8, O, O) -> O; // Lean.Elab.PartialFixpointType.partialFixpoint.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Elab_PartialFixpointType_partialFixpoint_elim___boxed(O, O, O, O) -> O; // Lean.Elab.PartialFixpointType.partialFixpoint.elim (boxed)
+        l_Lean_Elab_PartialFixpointType_partialFixpoint_elim___redArg(O) -> O; // Lean.Elab.PartialFixpointType.partialFixpoint.elim._redArg def (@& TObject) : TObject
+        l_Lean_Elab_PartialFixpointType_partialFixpoint_elim___redArg___boxed(O) -> O; // Lean.Elab.PartialFixpointType.partialFixpoint.elim._redArg (boxed)
+        l_Lean_Elab_TerminationBy_checkVars(O, O, O, O, O, O, O) -> O; // Lean.Elab.TerminationBy.checkVars def (TObject, TObject, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_TerminationBy_checkVars___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.TerminationBy.checkVars (boxed)
+        l_Lean_Elab_TerminationHints_ensureNone(O, O, O, O) -> O; // Lean.Elab.TerminationHints.ensureNone def (Object, Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_TerminationHints_ensureNone___boxed(O, O, O, O, O) -> O; // Lean.Elab.TerminationHints.ensureNone (boxed)
+        l_Lean_Elab_elabTerminationHints(O, O, O, O) -> O; // Lean.Elab.elabTerminationHints def (Erased, Object, Object, TObject) : TObject
+        l_Lean_Elab_elabTerminationHints___redArg(O, O, O) -> O; // Lean.Elab.elabTerminationHints._redArg def (Object, Object, TObject) : TObject
+    ];
+    aliases [l_Lean_Elab_TerminationHints_none, l_Lean_Elab_instInhabitedDecreasingBy, l_Lean_Elab_instInhabitedDecreasingBy_default, l_Lean_Elab_instInhabitedPartialFixpoint, l_Lean_Elab_instInhabitedPartialFixpoint_default, l_Lean_Elab_instInhabitedTerminationBy, l_Lean_Elab_instInhabitedTerminationBy_default, l_Lean_Elab_instInhabitedTerminationHints, l_Lean_Elab_instInhabitedTerminationHints_default];
+    globals [];
+    scalar_globals [l_Lean_Elab_instInhabitedPartialFixpointType: u8, l_Lean_Elab_instInhabitedPartialFixpointType_default: u8];
+    port "Lean.Elab.isInductiveFixpoint" = crate::pre_definition::termination_hint::is_inductive_fixpoint {
+        fn l_Lean_Elab_isInductiveFixpoint(x0: u8 as lean_types::lean::elab::pre_definition::termination_hint::PartialFixpointType) -> bool;
+        boxed l_Lean_Elab_isInductiveFixpoint___boxed;
+    }
+    port "Lean.Elab.isCoinductiveFixpoint" = crate::pre_definition::termination_hint::is_coinductive_fixpoint {
+        fn l_Lean_Elab_isCoinductiveFixpoint(x0: u8 as lean_types::lean::elab::pre_definition::termination_hint::PartialFixpointType) -> bool;
+        boxed l_Lean_Elab_isCoinductiveFixpoint___boxed;
+    }
+    port "Lean.Elab.isPartialFixpoint" = crate::pre_definition::termination_hint::is_partial_fixpoint {
+        fn l_Lean_Elab_isPartialFixpoint(x0: u8 as lean_types::lean::elab::pre_definition::termination_hint::PartialFixpointType) -> bool;
+        boxed l_Lean_Elab_isPartialFixpoint___boxed;
+    }
+    port "Lean.Elab.isLatticeTheoretic" = crate::pre_definition::termination_hint::is_lattice_theoretic {
+        fn l_Lean_Elab_isLatticeTheoretic(x0: u8 as lean_types::lean::elab::pre_definition::termination_hint::PartialFixpointType) -> bool;
+        boxed l_Lean_Elab_isLatticeTheoretic___boxed;
+    }
+    port "Lean.Elab.TerminationHints.isNotNone" = crate::pre_definition::termination_hint::termination_hints_is_not_none {
+        fn l_Lean_Elab_TerminationHints_isNotNone(x0: &lean_types::lean::elab::pre_definition::termination_hint::TerminationHints) -> bool;
+        boxed l_Lean_Elab_TerminationHints_isNotNone___boxed;
+    }
+    port "Lean.Elab.TerminationHints.rememberExtraParams" = crate::pre_definition::termination_hint::termination_hints_remember_extra_params {
+        fn l_Lean_Elab_TerminationHints_rememberExtraParams(x0: &lean_obj::Nat, x1: lean_types::lean::elab::pre_definition::termination_hint::TerminationHints, x2: &lean_types::lean::expr::Expr) -> lean_types::lean::elab::pre_definition::termination_hint::TerminationHints;
+        boxed l_Lean_Elab_TerminationHints_rememberExtraParams___boxed;
     }
 }
 
@@ -1336,10 +1476,6 @@ lean_obj::export! {
         l_Lean_Elab_Term_getInfoTreeWithContext_x3f___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.getInfoTreeWithContext? (boxed)
         l_Lean_Elab_Term_getInfoTreeWithContext_x3f___redArg(O, O) -> O; // Lean.Elab.Term.getInfoTreeWithContext?._redArg def (@& Object, @& TObject, Void) : Object
         l_Lean_Elab_Term_getInfoTreeWithContext_x3f___redArg___boxed(O, O, O) -> O; // Lean.Elab.Term.getInfoTreeWithContext?._redArg (boxed)
-        l_Lean_Elab_Term_getSyntheticMVarDecl_x3f(O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.getSyntheticMVarDecl? def (@& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_getSyntheticMVarDecl_x3f___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.getSyntheticMVarDecl? (boxed)
-        l_Lean_Elab_Term_getSyntheticMVarDecl_x3f___redArg(O, O) -> O; // Lean.Elab.Term.getSyntheticMVarDecl?._redArg def (@& TObject, @& TObject, Void) : Object
-        l_Lean_Elab_Term_getSyntheticMVarDecl_x3f___redArg___boxed(O, O, O) -> O; // Lean.Elab.Term.getSyntheticMVarDecl?._redArg (boxed)
         l_Lean_Elab_Term_hasDerivingHandler(O) -> O; // Lean.Elab.Term.hasDerivingHandler def (@& TObject, Void) : Object
         l_Lean_Elab_Term_hasDerivingHandler___boxed(O, O) -> O; // Lean.Elab.Term.hasDerivingHandler (boxed)
         l_Lean_Elab_Term_instInhabitedTermElabM(O) -> O; // Lean.Elab.Term.instInhabitedTermElabM def (Erased) : Object
@@ -1352,14 +1488,6 @@ lean_obj::export! {
         l_Lean_Elab_Term_isLetRecAuxMVar___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.isLetRecAuxMVar (boxed)
         l_Lean_Elab_Term_isLocalIdent_x3f(O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.isLocalIdent? def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Term_isLocalIdent_x3f___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.isLocalIdent? (boxed)
-        l_Lean_Elab_Term_isMVarApp(O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.isMVarApp def (Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_isMVarApp___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.isMVarApp (boxed)
-        l_Lean_Elab_Term_isMVarApp___redArg(O, O, O, O, O) -> O; // Lean.Elab.Term.isMVarApp._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_isMVarApp___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Elab.Term.isMVarApp._redArg (boxed)
-        l_Lean_Elab_Term_isTacticOrPostponedHole_x3f(O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.isTacticOrPostponedHole? def (@& Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_isTacticOrPostponedHole_x3f___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.isTacticOrPostponedHole? (boxed)
-        l_Lean_Elab_Term_isTacticOrPostponedHole_x3f___redArg(O, O) -> O; // Lean.Elab.Term.isTacticOrPostponedHole?._redArg def (@& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_isTacticOrPostponedHole_x3f___redArg___boxed(O, O, O) -> O; // Lean.Elab.Term.isTacticOrPostponedHole?._redArg (boxed)
         l_Lean_Elab_Term_levelMVarToParam(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.levelMVarToParam def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Term_levelMVarToParam___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.levelMVarToParam (boxed)
         l_Lean_Elab_Term_levelMVarToParam___redArg(O, O, O, O) -> O; // Lean.Elab.Term.levelMVarToParam._redArg def (Object, Object, @& TObject, @& TObject, Void) : Object
@@ -1389,18 +1517,10 @@ lean_obj::export! {
         l_Lean_Elab_Term_mkFreshIdent___redArg___boxed(O, O, O, O) -> O; // Lean.Elab.Term.mkFreshIdent._redArg (boxed)
         l_Lean_Elab_Term_mkInstMVar(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.mkInstMVar def (Object, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Term_mkInstMVar___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.mkInstMVar (boxed)
-        l_Lean_Elab_Term_mkPartialTermInfo(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.mkPartialTermInfo def (TObject, TObject, TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_mkPartialTermInfo___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.mkPartialTermInfo (boxed)
-        l_Lean_Elab_Term_mkPartialTermInfo___redArg(O, O, O, O, O) -> O; // Lean.Elab.Term.mkPartialTermInfo._redArg def (TObject, TObject, TObject, TObject, @& Object, Void) : Object
-        l_Lean_Elab_Term_mkPartialTermInfo___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Elab.Term.mkPartialTermInfo._redArg (boxed)
         l_Lean_Elab_Term_mkTacticMVar(O, O, O, u8, O, O, O, O, O, O) -> O; // Lean.Elab.Term.mkTacticMVar def (Object, TObject, TObject, UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Term_mkTacticMVar___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.mkTacticMVar (boxed)
         l_Lean_Elab_Term_mkTermElabAttributeUnsafe(O) -> O; // Lean.Elab.Term.mkTermElabAttributeUnsafe def (TObject, Void) : Object
         l_Lean_Elab_Term_mkTermElabAttributeUnsafe___boxed(O, O) -> O; // Lean.Elab.Term.mkTermElabAttributeUnsafe (boxed)
-        l_Lean_Elab_Term_mkTermInfo(O, O, O, O, O, u8, u8, O, O, O, O, O, O) -> O; // Lean.Elab.Term.mkTermInfo def (TObject, TObject, Object, TObject, TObject, UInt8, UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_mkTermInfo___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.mkTermInfo (boxed)
-        l_Lean_Elab_Term_mkTermInfo___redArg(O, O, O, O, O, u8, u8, O, O, O) -> O; // Lean.Elab.Term.mkTermInfo._redArg def (TObject, TObject, Object, TObject, TObject, UInt8, UInt8, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_mkTermInfo___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.mkTermInfo._redArg (boxed)
         l_Lean_Elab_Term_mkTypeMismatchError(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.mkTypeMismatchError def (@& TObject, Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Term_mkTypeMismatchError___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.mkTypeMismatchError (boxed)
         l_Lean_Elab_Term_mkTypeMismatchError___redArg(O, O, O, O, O) -> O; // Lean.Elab.Term.mkTypeMismatchError._redArg def (@& TObject, Object, Object, Object, @& Object, Void) : Object
@@ -1461,10 +1581,6 @@ lean_obj::export! {
         l_Lean_Elab_Term_tryPostponeIfHasMVars___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.tryPostponeIfHasMVars (boxed)
         l_Lean_Elab_Term_tryPostponeIfHasMVars_x3f(O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.tryPostponeIfHasMVars? def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Term_tryPostponeIfHasMVars_x3f___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.tryPostponeIfHasMVars? (boxed)
-        l_Lean_Elab_Term_tryPostponeIfMVar(O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.tryPostponeIfMVar def (Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_tryPostponeIfMVar___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.tryPostponeIfMVar (boxed)
-        l_Lean_Elab_Term_tryPostponeIfNoneOrMVar(O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.tryPostponeIfNoneOrMVar def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_tryPostponeIfNoneOrMVar___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.tryPostponeIfNoneOrMVar (boxed)
         l_Lean_Elab_Term_universeConstraintsCheckpoint(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.universeConstraintsCheckpoint def (Erased, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Term_universeConstraintsCheckpoint___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.universeConstraintsCheckpoint (boxed)
         l_Lean_Elab_Term_universeConstraintsCheckpoint___redArg(O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.universeConstraintsCheckpoint._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -1670,6 +1786,109 @@ lean_obj::export! {
         fn l_Lean_Elab_Term_tryPostpone(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::TermM<'_>;
         boxed l_Lean_Elab_Term_tryPostpone___boxed;
     }
+    port "Lean.Elab.Term.isMVarApp" = crate::term::term_elab_m::is_mvar_app {
+        fn l_Lean_Elab_Term_isMVarApp(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio bool via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_isMVarApp___boxed;
+        red_arg l_Lean_Elab_Term_isMVarApp___redArg(x0, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Elab_Term_isMVarApp___redArg___boxed;
+    }
+    port "Lean.Elab.Term.tryPostponeIfMVar" = crate::term::term_elab_m::try_postpone_if_mvar {
+        fn l_Lean_Elab_Term_tryPostponeIfMVar(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_tryPostponeIfMVar___boxed;
+    }
+    port "Lean.Elab.Term.tryPostponeIfNoneOrMVar" = crate::term::term_elab_m::try_postpone_if_none_or_mvar {
+        fn l_Lean_Elab_Term_tryPostponeIfNoneOrMVar(x0: lean_types::Option<lean_types::lean::expr::Expr>, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_tryPostponeIfNoneOrMVar___boxed;
+    }
+    port "Lean.Elab.Term.mkPartialTermInfo" = crate::term::term_elab_m::mk_partial_term_info {
+        fn l_Lean_Elab_Term_mkPartialTermInfo(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Syntax, x2: lean_types::Option<lean_types::lean::expr::Expr>, x3: lean_types::Option<lean_types::lean::local_context::LocalContext>, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::elab::info_tree::types::Info via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_mkPartialTermInfo___boxed;
+        red_arg l_Lean_Elab_Term_mkPartialTermInfo___redArg(x0, x1, x2, x3, x6 borrowed, void) boxed l_Lean_Elab_Term_mkPartialTermInfo___redArg___boxed;
+    }
+    port "Lean.Elab.Term.getSyntheticMVarDecl?" = crate::term::term_elab_m::get_synthetic_mvar_decl_q {
+        fn l_Lean_Elab_Term_getSyntheticMVarDecl_x3f(x0: &lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_types::lean::elab::term::term_elab_m::SyntheticMVarDecl> via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_getSyntheticMVarDecl_x3f___boxed;
+        red_arg l_Lean_Elab_Term_getSyntheticMVarDecl_x3f___redArg(x0 borrowed, x2 borrowed, void) boxed l_Lean_Elab_Term_getSyntheticMVarDecl_x3f___redArg___boxed;
+    }
+    port "Lean.Elab.Term.isTacticOrPostponedHole?" = crate::term::term_elab_m::is_tactic_or_postponed_hole_q {
+        fn l_Lean_Elab_Term_isTacticOrPostponedHole_x3f(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_types::lean::expr::MVarId> via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_isTacticOrPostponedHole_x3f___boxed;
+        red_arg l_Lean_Elab_Term_isTacticOrPostponedHole_x3f___redArg(x0 borrowed, x2 borrowed, void) boxed l_Lean_Elab_Term_isTacticOrPostponedHole_x3f___redArg___boxed;
+    }
+    port "Lean.Elab.Term.mkTermInfo" = crate::term::term_elab_m::mk_term_info {
+        fn l_Lean_Elab_Term_mkTermInfo(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Syntax, x2: lean_types::lean::expr::Expr, x3: lean_types::Option<lean_types::lean::expr::Expr>, x4: lean_types::Option<lean_types::lean::local_context::LocalContext>, x5: bool, x6: bool, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::init::core::Sum<lean_types::lean::elab::info_tree::types::Info, lean_types::lean::expr::MVarId> via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_mkTermInfo___boxed;
+        red_arg l_Lean_Elab_Term_mkTermInfo___redArg(x0, x1, x2, x3, x4, x5, x6, x8 borrowed, x9 borrowed, x12 borrowed, void) boxed l_Lean_Elab_Term_mkTermInfo___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_elab_util = "Lean.Elab.Util";
+    initializers runtime_initialize_Lean_Elab_Util, meta_initialize_Lean_Elab_Util, initialize_Lean_Elab_Util;
+    imports [
+        Lean_Parser_Extension: runtime_initialize_Lean_Parser_Extension, initialize_Lean_Parser_Extension;
+        Lean_Parser_Command: runtime_initialize_Lean_Parser_Command, initialize_Lean_Parser_Command;
+        Lean_KeyedDeclsAttribute: runtime_initialize_Lean_KeyedDeclsAttribute, initialize_Lean_KeyedDeclsAttribute;
+        Lean_BuiltinDocAttr: runtime_initialize_Lean_BuiltinDocAttr, initialize_Lean_BuiltinDocAttr;
+        Lean_ExtraModUses: runtime_initialize_Lean_ExtraModUses, initialize_Lean_ExtraModUses;
+        Init_Prelude: runtime_initialize_Init_Prelude, initialize_Init_Prelude;
+    ];
+    phases runtime [runtime_initialize_Lean_Parser_Extension, runtime_initialize_Lean_KeyedDeclsAttribute, runtime_initialize_Lean_BuiltinDocAttr, runtime_initialize_Lean_ExtraModUses, runtime_initialize_Init_Prelude] meta [runtime_initialize_Lean_Parser_Command];
+    forward [
+        l_Lean_Elab_adaptMacro(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.adaptMacro def (Erased, Object, Object, Object, Object, Object, Object, Object, Object, TObject, @& TObject, Object, TObject) : TObject
+        l_Lean_Elab_adaptMacro___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.adaptMacro (boxed)
+        l_Lean_Elab_adaptMacro___redArg(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.adaptMacro._redArg def (Object, Object, Object, Object, Object, Object, Object, Object, TObject, Object, TObject) : TObject
+        l_Lean_Elab_addMacroStack(O, O, O, O, O) -> O; // Lean.Elab.addMacroStack def (Erased, Object, Object, Object, TObject) : TObject
+        l_Lean_Elab_addMacroStack___redArg(O, O, O, O) -> O; // Lean.Elab.addMacroStack._redArg def (Object, Object, Object, TObject) : TObject
+        l_Lean_Elab_checkSyntaxNodeKind(O, O, O, O, O) -> O; // Lean.Elab.checkSyntaxNodeKind def (Erased, Object, Object, Object, TObject) : TObject
+        l_Lean_Elab_checkSyntaxNodeKindAtCurrentNamespaces(O, O, O) -> O; // Lean.Elab.checkSyntaxNodeKindAtCurrentNamespaces def (TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_checkSyntaxNodeKindAtCurrentNamespaces___boxed(O, O, O, O) -> O; // Lean.Elab.checkSyntaxNodeKindAtCurrentNamespaces (boxed)
+        l_Lean_Elab_checkSyntaxNodeKindAtNamespaces(O, O, O, O, O, O) -> O; // Lean.Elab.checkSyntaxNodeKindAtNamespaces def (Erased, Object, Object, Object, TObject, TObject) : TObject
+        l_Lean_Elab_checkSyntaxNodeKindAtNamespaces___redArg(O, O, O, O, O) -> O; // Lean.Elab.checkSyntaxNodeKindAtNamespaces._redArg def (Object, Object, Object, TObject, TObject) : TObject
+        l_Lean_Elab_checkSyntaxNodeKind___redArg(O, O, O, O) -> O; // Lean.Elab.checkSyntaxNodeKind._redArg def (Object, Object, Object, TObject) : TObject
+        l_Lean_Elab_expandMacroImpl_x3f(O, O, O, O) -> O; // Lean.Elab.expandMacroImpl? def (Object, TObject, @& Object, Object) : Object
+        l_Lean_Elab_expandMacroImpl_x3f___boxed(O, O, O, O) -> O; // Lean.Elab.expandMacroImpl? (boxed)
+        l_Lean_Elab_expandOptNamedPrio(O, O, O) -> O; // Lean.Elab.expandOptNamedPrio def (@& TObject, @& Object, Object) : Object
+        l_Lean_Elab_expandOptNamedPrio___boxed(O, O, O) -> O; // Lean.Elab.expandOptNamedPrio (boxed)
+        l_Lean_Elab_instMonadMacroAdapterOfMonadLiftOfMonadQuotation(O, O, O, O, O) -> O; // Lean.Elab.instMonadMacroAdapterOfMonadLiftOfMonadQuotation def (Erased, Erased, TObject, Object, Object) : Object
+        l_Lean_Elab_instMonadMacroAdapterOfMonadLiftOfMonadQuotation___redArg(O, O, O) -> O; // Lean.Elab.instMonadMacroAdapterOfMonadLiftOfMonadQuotation._redArg def (TObject, Object, Object) : Object
+        l_Lean_Elab_liftMacroM(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.liftMacroM def (Erased, Erased, Object, Object, Object, Object, Object, Object, Object, Object, TObject, @& TObject, Object) : TObject
+        l_Lean_Elab_liftMacroM___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.liftMacroM (boxed)
+        l_Lean_Elab_liftMacroM___redArg(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.liftMacroM._redArg def (Object, Object, Object, Object, Object, Object, Object, Object, TObject, Object) : TObject
+        l_Lean_Elab_logException(O, O, O, O, O, O, O) -> O; // Lean.Elab.logException def (Erased, Object, Object, TObject, Object, TObject, Object) : TObject
+        l_Lean_Elab_logException___redArg(O, O, O, O, O, O) -> O; // Lean.Elab.logException._redArg def (Object, Object, TObject, Object, TObject, Object) : TObject
+        l_Lean_Elab_mkElabAttribute(O, O, O, O, O, O, O) -> O; // Lean.Elab.mkElabAttribute def (Erased, TObject, TObject, TObject, TObject, Object, TObject, Void) : Object
+        l_Lean_Elab_mkElabAttribute___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.mkElabAttribute (boxed)
+        l_Lean_Elab_mkElabAttribute___redArg(O, O, O, O, O, O) -> O; // Lean.Elab.mkElabAttribute._redArg def (TObject, TObject, TObject, TObject, Object, TObject, Void) : Object
+        l_Lean_Elab_mkElabAttribute___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.mkElabAttribute._redArg (boxed)
+        l_Lean_Elab_mkMacroAttributeUnsafe(O) -> O; // Lean.Elab.mkMacroAttributeUnsafe def (TObject, Void) : Object
+        l_Lean_Elab_mkMacroAttributeUnsafe___boxed(O, O) -> O; // Lean.Elab.mkMacroAttributeUnsafe (boxed)
+        l_Lean_Elab_mkUnusedBaseName(O, O, O) -> O; // Lean.Elab.mkUnusedBaseName def (TObject, @& Object, Object) : Object
+        l_Lean_Elab_mkUnusedBaseName___boxed(O, O, O) -> O; // Lean.Elab.mkUnusedBaseName (boxed)
+        l_Lean_Elab_nestedExceptionToMessageData(O, O, O, O) -> O; // Lean.Elab.nestedExceptionToMessageData def (Erased, Object, Object, Object) : TObject
+        l_Lean_Elab_nestedExceptionToMessageData___redArg(O, O, O) -> O; // Lean.Elab.nestedExceptionToMessageData._redArg def (Object, Object, Object) : TObject
+        l_Lean_Elab_syntaxNodeKindOfAttrParam(O, O, O, O) -> O; // Lean.Elab.syntaxNodeKindOfAttrParam def (TObject, TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_syntaxNodeKindOfAttrParam___boxed(O, O, O, O, O) -> O; // Lean.Elab.syntaxNodeKindOfAttrParam (boxed)
+        l_Lean_Elab_throwErrorWithNestedErrors(O, O, O, O, O, O, O) -> O; // Lean.Elab.throwErrorWithNestedErrors def (Erased, Erased, Object, Object, Object, Object, Object) : TObject
+        l_Lean_Elab_throwErrorWithNestedErrors___redArg(O, O, O, O, O) -> O; // Lean.Elab.throwErrorWithNestedErrors._redArg def (Object, Object, Object, Object, Object) : TObject
+        l_Lean_Elab_withLogging(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.withLogging def (Erased, Object, Object, Object, TObject, Object, TObject, TObject) : TObject
+        l_Lean_Elab_withLogging___redArg(O, O, O, O, O, O, O) -> O; // Lean.Elab.withLogging._redArg def (Object, Object, Object, TObject, Object, TObject, TObject) : TObject
+        l_Lean_MacroScopesView_format(O, O) -> O; // Lean.MacroScopesView.format def (Object, @& TObject) : TObject
+        l_Lean_MacroScopesView_format___boxed(O, O) -> O; // Lean.MacroScopesView.format (boxed)
+        l_Lean_Syntax_prettyPrint(O) -> O; // Lean.Syntax.prettyPrint def (TObject) : TObject
+        l___private_Lean_Elab_Util_0__Lean_Elab_evalSyntaxConstantUnsafe(O, O, O) -> O; // _private.Lean.Elab.Util.0.Lean.Elab.evalSyntaxConstantUnsafe def (Object, @& Object, TObject) : Object
+        l___private_Lean_Elab_Util_0__Lean_Elab_evalSyntaxConstantUnsafe___boxed(O, O, O) -> O; // _private.Lean.Elab.Util.0.Lean.Elab.evalSyntaxConstantUnsafe (boxed)
+    ];
+    aliases [];
+    globals [l_Lean_Elab_macroAttribute, l_Lean_Elab_pp_macroStack, l_Lean_Elab_mkElabAttribute___auto__1];
+    scalar_globals [];
+    port "Lean.MacroScopesView.equalScope" = crate::util::macro_scopes_view_equal_scope {
+        fn l_Lean_MacroScopesView_equalScope(x0: &lean_types::init::prelude::MacroScopesView, x1: &lean_types::init::prelude::MacroScopesView) -> bool;
+        boxed l_Lean_MacroScopesView_equalScope___boxed;
+    }
+    port "Lean.Elab.getBetterRef" = crate::util::get_better_ref {
+        fn l_Lean_Elab_getBetterRef(x0: &lean_types::init::prelude::Syntax, x1: &lean_types::List<lean_types::lean::elab::util::MacroStackElem>) -> lean_types::init::prelude::Syntax;
+        boxed l_Lean_Elab_getBetterRef___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -1863,5 +2082,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_elab_arg, lean_elab_autobound, lean_elab_bindersutil, lean_elab_command_withweaknamespace, lean_elab_config, lean_elab_declmodifiers, lean_elab_declutil, lean_elab_declarationrange, lean_elab_errorutils, lean_elab_exception, lean_elab_import, lean_elab_infotree_basic, lean_elab_infotree_inlayhints, lean_elab_infotree_main, lean_elab_infotree_util, lean_elab_parseimportsfast, lean_elab_predefinition_structural_basic, lean_elab_predefinition_structural_indgroupinfo, lean_elab_recappsyntax, lean_elab_term_termelabm, lean_elab_wherefinally, lean_language_basic];
+    entry_points [lean_elab_arg, lean_elab_autobound, lean_elab_bindersutil, lean_elab_command_withweaknamespace, lean_elab_config, lean_elab_declmodifiers, lean_elab_declutil, lean_elab_declarationrange, lean_elab_errorutils, lean_elab_exception, lean_elab_import, lean_elab_infotree_basic, lean_elab_infotree_inlayhints, lean_elab_infotree_main, lean_elab_infotree_util, lean_elab_parseimportsfast, lean_elab_predefinition_fixedparams, lean_elab_predefinition_structural_basic, lean_elab_predefinition_structural_indgroupinfo, lean_elab_predefinition_terminationhint, lean_elab_recappsyntax, lean_elab_term_termelabm, lean_elab_util, lean_elab_wherefinally, lean_language_basic];
 }
