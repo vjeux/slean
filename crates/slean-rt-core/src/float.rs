@@ -63,62 +63,6 @@ pub fn scalbn(mut x: f64, mut n: i32) -> f64 {
     x * f64::from_bits(((0x3ff + n) as u64) << 52)
 }
 
-/// `std::to_string(double)`: `%f`.
-fn to_string_f(x: f64) -> String {
-    if x.is_infinite() {
-        return if x > 0.0 { "inf".into() } else { "-inf".into() };
-    }
-    format!("{x:.6}")
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_float_to_string(a: f64) -> lean_obj_res {
-    unsafe {
-        crate::string::mk_string(if a.is_nan() {
-            "NaN"
-        } else {
-            return crate::string::mk_string(&to_string_f(a));
-        })
-    }
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_float32_to_string(a: f32) -> lean_obj_res {
-    unsafe {
-        if a.is_nan() {
-            return crate::string::mk_string("NaN");
-        }
-        crate::string::mk_string(&to_string_f(a as f64))
-    }
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_float_scaleb(a: f64, b: b_lean_obj_arg) -> f64 {
-    unsafe {
-        if lean_is_scalar(b) {
-            scalbn(a, lean_scalar_to_int(b))
-        } else if a == 0.0 || crate::nat::mpz_is_neg(b) {
-            0.0
-        } else {
-            a * f64::INFINITY
-        }
-    }
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_float32_scaleb(a: f32, b: b_lean_obj_arg) -> f32 {
-    unsafe {
-        if lean_is_scalar(b) {
-            // C++ calls the double `scalbn` on the promoted float, then narrows.
-            scalbn(a as f64, lean_scalar_to_int(b)) as f32
-        } else if a == 0.0 || crate::nat::mpz_is_neg(b) {
-            0.0
-        } else {
-            (a as f64 * f64::INFINITY) as f32
-        }
-    }
-}
-
 #[abi]
 pub extern "C-unwind" fn lean_float_isnan(a: f64) -> u8 {
     a.is_nan() as u8
@@ -142,45 +86,6 @@ pub extern "C-unwind" fn lean_float32_isfinite(a: f32) -> u8 {
 #[abi]
 pub extern "C-unwind" fn lean_float32_isinf(a: f32) -> u8 {
     a.is_infinite() as u8
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_float_frexp(a: f64) -> lean_obj_res {
-    unsafe {
-        let (m, e) = frexp(a);
-        let r = lean_alloc_ctor(0, 2, 0);
-        lean_ctor_set(r, 0, lean_box_float(m));
-        lean_ctor_set(
-            r,
-            1,
-            if a.is_finite() {
-                lean_int_to_int(e)
-            } else {
-                lean_box(0)
-            },
-        );
-        r
-    }
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_float32_frexp(a: f32) -> lean_obj_res {
-    unsafe {
-        // C++ calls the double `frexp` on the promoted float.
-        let (m, e) = frexp(a as f64);
-        let r = lean_alloc_ctor(0, 2, 0);
-        lean_ctor_set(r, 0, lean_box_float32(m as f32));
-        lean_ctor_set(
-            r,
-            1,
-            if a.is_finite() {
-                lean_int_to_int(e)
-            } else {
-                lean_box(0)
-            },
-        );
-        r
-    }
 }
 
 #[abi]
@@ -251,4 +156,17 @@ mod tests {
         assert_eq!(format_g(0.000123456, 3), "0.000123");
         assert_eq!(format_g(1234.0, 3), "1.23e+03");
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Entries implemented in slean-rt-std on lean-obj's safe API (`export!`'s `native` form, with
+// slean-rt's `abi` feature), declared here for Rust code that calls them by these names.
+
+unsafe extern "C-unwind" {
+    pub fn lean_float_to_string(a: f64) -> lean_obj_res;
+    pub fn lean_float32_to_string(a: f32) -> lean_obj_res;
+    pub fn lean_float_scaleb(a: f64, b: b_lean_obj_arg) -> f64;
+    pub fn lean_float32_scaleb(a: f32, b: b_lean_obj_arg) -> f32;
+    pub fn lean_float_frexp(a: f64) -> lean_obj_res;
+    pub fn lean_float32_frexp(a: f32) -> lean_obj_res;
 }

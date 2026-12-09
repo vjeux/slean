@@ -587,48 +587,6 @@ pub unsafe extern "C-unwind" fn lean_thunk_get_core(t: b_lean_obj_arg) -> b_lean
 // Arrays
 
 #[abi]
-pub unsafe extern "C-unwind" fn lean_array_mk(lst: lean_obj_arg) -> lean_obj_res {
-    unsafe {
-        let mut n = 0;
-        let mut it = lst;
-        while !lean_is_scalar(it) {
-            n += 1;
-            it = lean_ctor_get(it, 1);
-        }
-        let r = lean_alloc_array(n, n);
-        let mut it = lst;
-        let mut i = 0;
-        while !lean_is_scalar(it) {
-            let h = lean_ctor_get(it, 0);
-            lean_inc(h);
-            *lean_array_cptr(r).add(i) = h;
-            i += 1;
-            it = lean_ctor_get(it, 1);
-        }
-        lean_dec(lst);
-        r
-    }
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_array_to_list(a: lean_obj_arg) -> lean_obj_res {
-    unsafe {
-        let mut r = lean_box(0);
-        let n = lean_array_size(a);
-        for i in (0..n).rev() {
-            let h = lean_array_get_core(a, i);
-            lean_inc(h);
-            let c = lean_alloc_ctor(1, 2, 0);
-            lean_ctor_set(c, 0, h);
-            lean_ctor_set(c, 1, r);
-            r = c;
-        }
-        lean_dec(a);
-        r
-    }
-}
-
-#[abi]
 pub unsafe extern "C-unwind" fn lean_array_get_panic(def_val: lean_obj_arg) -> lean_obj_res {
     unsafe {
         lean_panic_fn(
@@ -651,30 +609,6 @@ pub unsafe extern "C-unwind" fn lean_array_set_panic(
 
 fn should_abort_on_nonlinearity() -> bool {
     std::env::var_os("LEAN_ABORT_ON_NONLINEAR").is_some()
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_mk_array(n: lean_obj_arg, v: lean_obj_arg) -> lean_obj_res {
-    unsafe {
-        let sz = if lean_is_scalar(n) {
-            lean_unbox(n)
-        } else {
-            let s = crate::nat::nat_to_usize_or_oom(n);
-            lean_dec(n);
-            s
-        };
-        let r = lean_alloc_array(sz, sz);
-        let it = lean_array_cptr(r);
-        for i in 0..sz {
-            *it.add(i) = v;
-        }
-        if sz == 0 {
-            lean_dec(v);
-        } else if sz > 1 {
-            lean_inc_n(v, sz - 1);
-        }
-        r
-    }
 }
 
 #[abi]
@@ -809,52 +743,6 @@ pub unsafe extern "C-unwind" fn lean_sarray_eq_cold(
     }
 }
 
-unsafe fn sarray_bytes<'a>(a: b_lean_obj_arg) -> &'a [u8] {
-    unsafe { core::slice::from_raw_parts(lean_sarray_cptr(a), lean_sarray_size(a)) }
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_byte_array_lt(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> bool {
-    unsafe { sarray_bytes(a1) < sarray_bytes(a2) }
-}
-
-/// Constructor indices of `Ordering`: lt = 0, eq = 1, gt = 2.
-#[abi]
-pub unsafe extern "C-unwind" fn lean_byte_array_compare(
-    a1: b_lean_obj_arg,
-    a2: b_lean_obj_arg,
-) -> u8 {
-    unsafe { sarray_bytes(a1).cmp(sarray_bytes(a2)) as i8 as u8 }.wrapping_add(1)
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_byte_array_mk(a: lean_obj_arg) -> lean_obj_res {
-    unsafe {
-        let sz = lean_array_size(a);
-        let r = lean_alloc_sarray(1, sz, sz);
-        let d = lean_sarray_cptr(r);
-        for i in 0..sz {
-            *d.add(i) = lean_unbox(lean_array_get_core(a, i)) as u8;
-        }
-        lean_dec(a);
-        r
-    }
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_byte_array_data(a: lean_obj_arg) -> lean_obj_res {
-    unsafe {
-        let sz = lean_sarray_size(a);
-        let r = lean_alloc_array(sz, sz);
-        let s = lean_sarray_cptr(a);
-        for i in 0..sz {
-            *lean_array_cptr(r).add(i) = lean_box(*s.add(i) as usize);
-        }
-        lean_dec(a);
-        r
-    }
-}
-
 #[abi]
 pub unsafe extern "C-unwind" fn lean_byte_array_push(a: lean_obj_arg, b: u8) -> lean_obj_res {
     unsafe {
@@ -896,39 +784,6 @@ pub unsafe extern "C-unwind" fn lean_byte_array_copy_slice(
             lean_sarray_cptr(r).add(dest_off),
             len,
         );
-        r
-    }
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_byte_array_hash(a: b_lean_obj_arg) -> u64 {
-    unsafe { crate::hash::hash_str(sarray_bytes(a), 11) }
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_float_array_mk(a: lean_obj_arg) -> lean_obj_res {
-    unsafe {
-        let sz = lean_array_size(a);
-        let r = lean_alloc_sarray(8, sz, sz);
-        let d = lean_float_array_cptr(r);
-        for i in 0..sz {
-            *d.add(i) = lean_unbox_float(lean_array_get_core(a, i));
-        }
-        lean_dec(a);
-        r
-    }
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_float_array_data(a: lean_obj_arg) -> lean_obj_res {
-    unsafe {
-        let sz = lean_sarray_size(a);
-        let r = lean_alloc_array(sz, sz);
-        let s = lean_float_array_cptr(a);
-        for i in 0..sz {
-            *lean_array_cptr(r).add(i) = lean_box_float(*s.add(i));
-        }
-        lean_dec(a);
         r
     }
 }
@@ -1240,4 +1095,23 @@ pub unsafe extern "C-unwind" fn lean_runtime_mark_persistent(a: lean_obj_arg) ->
 #[abi]
 pub extern "C-unwind" fn lean_runtime_forget(_o: lean_obj_arg) -> lean_obj_res {
     lean_box(0)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Entries implemented in slean-rt-std on lean-obj's safe API (`export!`'s `native` form, with
+// slean-rt's `abi` feature), declared here for the runtime's own callers and for Rust code that
+// calls them by these names.
+
+unsafe extern "C-unwind" {
+    pub fn lean_array_mk(lst: lean_obj_arg) -> lean_obj_res;
+    pub fn lean_array_to_list(a: lean_obj_arg) -> lean_obj_res;
+    pub fn lean_mk_array(n: lean_obj_arg, v: lean_obj_arg) -> lean_obj_res;
+    pub fn lean_byte_array_lt(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> bool;
+    /// Constructor indices of `Ordering`: lt = 0, eq = 1, gt = 2.
+    pub fn lean_byte_array_compare(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> u8;
+    pub fn lean_byte_array_mk(a: lean_obj_arg) -> lean_obj_res;
+    pub fn lean_byte_array_data(a: lean_obj_arg) -> lean_obj_res;
+    pub fn lean_byte_array_hash(a: b_lean_obj_arg) -> u64;
+    pub fn lean_float_array_mk(a: lean_obj_arg) -> lean_obj_res;
+    pub fn lean_float_array_data(a: lean_obj_arg) -> lean_obj_res;
 }

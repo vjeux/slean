@@ -9,14 +9,24 @@ use lean_obj::{LArray, LByteArray, LFloatArray, Nat, Obj};
 use lean_types::prelude::*;
 use lean_types::{Boxed, List};
 
-/// `List.toArray l` (`lean_array_mk`).
+/// `List.toArray l` (`lean_array_mk`): one array of the list's length, filled in order, as Lean's
+/// runtime builds it.
 pub fn array_mk(l: List<Obj>) -> LArray<Obj> {
-    LArray::from_vec(l.iter().cloned().collect())
+    let mut a = LArray::replicate(l.len(), Obj::boxed(0));
+    {
+        let mut m = a.make_mut();
+        for (i, x) in l.iter().enumerate() {
+            m.set(i, x.clone());
+        }
+    }
+    a
 }
 
-/// `Array.toList a` (`lean_array_to_list`).
+/// `Array.toList a` (`lean_array_to_list`): consed from the last element, as Lean's runtime does.
 pub fn array_to_list(a: LArray<Obj>) -> List<Obj> {
-    List::from_vec(a.iter().cloned().collect())
+    (0..a.len()).rev().fold(List::nil(), |l, i| {
+        List::cons(a.get(i).expect("in bounds").clone(), l)
+    })
 }
 
 /// `Array.replicate n v` (`lean_mk_array`): a size that does not fit a machine word is out of
@@ -31,6 +41,11 @@ pub fn mk_array(n: &Nat, v: Obj) -> LArray<Obj> {
     LArray::replicate(size, v)
 }
 
+/// [`mk_array`] with the size owned, as `lean_mk_array` takes it.
+pub fn mk_array_owned(n: Nat, v: Obj) -> LArray<Obj> {
+    mk_array(&n, v)
+}
+
 /// `ByteArray.mk a` (`lean_byte_array_mk`): the elements are boxed `UInt8`s.
 pub fn byte_array_mk(a: LArray<Obj>) -> LByteArray {
     let bytes: Vec<u8> = a
@@ -42,12 +57,9 @@ pub fn byte_array_mk(a: LArray<Obj>) -> LByteArray {
 
 /// `ByteArray.data a` (`lean_byte_array_data`).
 pub fn byte_array_data(a: LByteArray) -> LArray<Obj> {
-    LArray::from_vec(
-        a.as_slice()
-            .iter()
-            .map(|&b| Obj::boxed(b as usize))
-            .collect(),
-    )
+    filled(a.len(), Obj::boxed(0), |i| {
+        Obj::boxed(a.as_slice()[i] as usize)
+    })
 }
 
 /// `FloatArray.mk a` (`lean_float_array_mk`): the elements are boxed `Float`s.
@@ -58,7 +70,20 @@ pub fn float_array_mk(a: LArray<Boxed<f64>>) -> LFloatArray {
 
 /// `FloatArray.data a` (`lean_float_array_data`).
 pub fn float_array_data(a: LFloatArray) -> LArray<Boxed<f64>> {
-    LArray::from_vec(a.as_slice().iter().map(|&x| Boxed::new(x)).collect())
+    filled(a.len(), Boxed::new(0.0), |i| Boxed::new(a.as_slice()[i]))
+}
+
+/// An array of `n` elements `f(0), …, f(n - 1)`, allocated once at its size (`fill` holds the
+/// slots meanwhile), as Lean's runtime builds arrays.
+fn filled<T: lean_obj::Value + Clone>(n: usize, fill: T, f: impl Fn(usize) -> T) -> LArray<T> {
+    let mut a = LArray::replicate(n, fill);
+    {
+        let mut m = a.make_mut();
+        for i in 0..n {
+            m.set(i, f(i));
+        }
+    }
+    a
 }
 
 /// `ByteArray.hash a` (`lean_byte_array_hash`).
