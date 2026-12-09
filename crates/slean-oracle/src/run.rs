@@ -169,7 +169,7 @@ pub fn run(
             .and_then(|s| crate::slean::image_cache_state(&s.env)),
     ) {
         notes.push(format!(
-            "import images on, cache {}: before {}; after {} ({} saved during the run)",
+            "import images on, cache {}: before {}; after {} (net {:+} images: saves minus least-recently-used evictions at the size cap)",
             before.0.display(),
             crate::slean::image_cache_line(&before),
             crate::slean::image_cache_line(&after),
