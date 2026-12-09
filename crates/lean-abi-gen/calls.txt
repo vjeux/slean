@@ -245,3 +245,4 @@ Lean.Meta.Tactic.Grind.EMatchTheorem
 Lean.Meta.Tactic.Grind.Internalize
 Lean.Meta.Tactic.Simp.Main
 Lean.Meta.Tactic.Simp.Types
+Lean.DocString.Links

@@ -4,6 +4,41 @@
 //! and its initializers, so the module swaps whole (spec 016).
 
 lean_obj::export! {
+    module lean_docstring_links = "Lean.DocString.Links";
+    initializers runtime_initialize_Lean_DocString_Links, meta_initialize_Lean_DocString_Links, initialize_Lean_DocString_Links;
+    imports [
+        Lean_Syntax: runtime_initialize_Lean_Syntax, initialize_Lean_Syntax;
+        Init_Data_String_TakeDrop: runtime_initialize_Init_Data_String_TakeDrop, initialize_Init_Data_String_TakeDrop;
+        Init_Data_String_Search: runtime_initialize_Init_Data_String_Search, initialize_Init_Data_String_Search;
+        Init_Data_ToString_Macro: runtime_initialize_Init_Data_ToString_Macro, initialize_Init_Data_ToString_Macro;
+        Init_While: runtime_initialize_Init_While, initialize_Init_While;
+        Init_Data_String_Length: runtime_initialize_Init_Data_String_Length, initialize_Init_Data_String_Length;
+    ];
+    phases runtime [runtime_initialize_Lean_Syntax, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_Data_ToString_Macro, runtime_initialize_Init_While, runtime_initialize_Init_Data_String_Length] meta [];
+    forward [
+        l_Lean_validateBuiltinDocString(O) -> O; // Lean.validateBuiltinDocString def (Object, Void) : Object
+        l_Lean_validateBuiltinDocString___boxed(O, O) -> O; // Lean.validateBuiltinDocString (boxed)
+    ];
+    aliases [l_Lean_errorExplanationManualDomain];
+    globals [l_Lean_manualDomains, l_Lean_manualRoot, l___private_Lean_DocString_Links_0__Lean_domainMap];
+    scalar_globals [];
+    port "Lean.rewriteManualLinksCore" = crate::safe::links::entries::rewrite_manual_links_core {
+        fn l_Lean_rewriteManualLinksCore(x0: lean_obj::LString) -> lean_obj::Obj;
+    }
+    port "Lean.manualLink" = crate::safe::links::entries::manual_link {
+        fn l_Lean_manualLink(x0: &lean_obj::LString, x1: &lean_obj::LString) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::LString>;
+        boxed l_Lean_manualLink___boxed;
+    }
+    port "Lean.rewriteManualLinks" = crate::safe::links::entries::rewrite_manual_links {
+        fn l_Lean_rewriteManualLinks(x0: lean_obj::LString, x1: void) -> lean_obj::LString;
+        boxed l_Lean_rewriteManualLinks___boxed;
+    }
+    port "_private.Lean.DocString.Links.0.Lean.rw" = crate::safe::links::entries::rw {
+        fn l___private_Lean_DocString_Links_0__Lean_rw(x0: lean_obj::LString) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::LString>;
+    }
+}
+
+lean_obj::export! {
     module lean_docstring_parser = "Lean.DocString.Parser";
     initializers runtime_initialize_Lean_DocString_Parser, meta_initialize_Lean_DocString_Parser, initialize_Lean_DocString_Parser;
     imports [
@@ -1864,5 +1899,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_docstring_parser, lean_parser_basic, lean_parser_extension, lean_parser_module, lean_parser_strinterpolation, lean_parser_types];
+    entry_points [lean_docstring_links, lean_docstring_parser, lean_parser_basic, lean_parser_extension, lean_parser_module, lean_parser_strinterpolation, lean_parser_types];
 }

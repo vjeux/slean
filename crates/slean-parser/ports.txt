@@ -424,3 +424,8 @@ Lean.Doc.Parser.ifVersoModuleDocsFn = safe::doc_entries::if_verso_module_docs_fn
 Lean.Doc.Parser.ifVersoModuleDocs = safe::doc_entries::if_verso_module_docs
 Lean.Doc.Parser.withoutVersoSyntax = safe::doc_entries::without_verso_syntax
 _private.Lean.DocString.Parser.0.Lean.Doc.Parser.isGrowableVersoDelimiter = safe::doc_entries::is_growable_verso_delimiter
+# Lean.DocString.Links:
+Lean.rewriteManualLinksCore = safe::links::entries::rewrite_manual_links_core
+Lean.manualLink = safe::links::entries::manual_link
+Lean.rewriteManualLinks = safe::links::entries::rewrite_manual_links
+_private.Lean.DocString.Links.0.Lean.rw = safe::links::entries::rw
