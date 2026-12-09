@@ -6,6 +6,7 @@ mod bench_summary;
 mod c_scan;
 mod callgrind;
 mod ci_watch;
+mod compiler_diff;
 mod core_selftest;
 mod downstream;
 mod downstream_summary;
@@ -53,6 +54,7 @@ fn usage() -> String {
     let tasks = [
         lean_build::USAGE,
         lean_patches::USAGE,
+        compiler_diff::USAGE,
         lint_exceptions::USAGE,
         lean_patches::PORT_SIGS_USAGE,
         lean_patches::DECL_SIGS_USAGE,
@@ -113,6 +115,7 @@ fn main() {
         Some("lean-deps") => lean_build::deps(args),
         Some("lean-build") => lean_build::build(args),
         Some("lean-patches-check") => lean_patches::run(args),
+        Some("compiler-diff") => compiler_diff::run(args),
         Some("port-sigs") => lean_patches::port_sigs(args),
         Some("decl-sigs") => lean_patches::decl_sigs(args),
         Some("stdlib") => stdlib::run(args),

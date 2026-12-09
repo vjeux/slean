@@ -16,19 +16,19 @@ slean-compiler ports Lean's code generator (`Lean/Compiler/LCNF`, `Lean/Compiler
 
 ## Requirements
 
-- **FR1 — Exact output.** For every module of Lean's own build, the `.ir` and `.c` files and the compiler data in `.olean` files (PhaseExt's LCNF declarations, the IR extension) MUST be byte-identical to Lean's, with ports on (spec 001 FR3).
-- **FR2 — LCNF objects as views, sharing preserved.** Ported functions MUST read and build LCNF objects through lean-types views, and MUST keep Lean's sharing: where Lean returns an argument unchanged (`update…!`'s pointer-equality checks, `if ptrEq …`), the port returns the same object, so the object graphs that reach `.olean` files are the same.
+- **FR1 — Exact output.** For every module of Lean's own build, the `.ir` and `.c` files and the compiler data in `.olean` files (PhaseExt's LCNF declarations, the IR extension) MUST be byte-identical to Lean's, with ports on (spec 001 FR3). A batch's landing gate compiles a sample of Lean's own modules and the regression inputs in `crates/slean-compiler/tests/diff` with both compilers and compares every file they write (`cargo xtask compiler-diff`).
+- **FR2 — LCNF objects as views, sharing preserved.** Ported functions MUST read and build LCNF objects through lean-types views, and MUST keep Lean's sharing: where Lean returns an argument unchanged (`update…!`'s pointer-equality checks, `if ptrEq …`, `Array.mapM` on an empty array), the port returns the same object, so the object graphs that reach `.olean` files are the same. A literal constructor object that Lean's compiled code holds as a static closed term and that can reach saved data (a binder name's prefix such as `_x`) MUST be one object per site in the port too, shared by every call (`closed!`): `.olean` files share constructor objects by address, only strings and scalar arrays by contents.
 - **FR3 — Pass-internal state in Rust.** A pass's internal state MAY be plain Rust; it MUST NOT be stored where Lean code reads it, and what the pass computes from it MUST equal Lean's (iteration orders included: hash maps keyed as Lean's are iterated in Lean's order where the order is observable).
-- **FR4 — Swapped like any port.** Each ported declaration MUST be an `export!` entry (spec 016), so that `SLEAN_RUST` switches it off and `SLEAN_RUST_CHECK` compares it call by call with Lean's original; a batch's entries stay in `ports.pending.txt` until its gate passes.
+- **FR4 — Swapped like any port.** Each ported declaration MUST be an `export!` entry (spec 016), so that `SLEAN_RUST` switches it off and `SLEAN_RUST_CHECK` compares it call by call with Lean's original; a batch's entries land in `ports.txt` only once its gate passes.
 
 ## Verification plan
 
 | Req | Test | Kind |
 |---|---|---|
-| FR1 | TODO: the byte-identical diff of `.ir`, `.c` and `.olean` outputs of Lean's own build with ports on, run at each batch's gate | integration |
-| FR2 | TODO: check mode on the coverage-selected tests of each batch's modules (structural comparison), with the FR1 diff for sharing | integration |
-| FR3 | TODO: the FR1 diff and check mode | integration |
-| FR4 | `oracle lean-tests` with each batch's modules in `--gate-check` | integration |
+| FR1 | `xtask compiler-diff` (control: `ReduceArityHygiene.lean` differs on a build whose `_redArg` name skips `Name.append`'s macro scopes) | integration |
+| FR2 | `xtask compiler-diff` (sharing shows in `.olean` bytes); `oracle lean-tests` with the batch's modules in `--rust-check` while porting | integration |
+| FR3 | `xtask compiler-diff` | integration |
+| FR4 | `oracle lean-tests` with each batch's modules in `--rust-check` | integration |
 
 ## Decision log
 

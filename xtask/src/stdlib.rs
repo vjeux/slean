@@ -303,7 +303,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
 }
 
 /// Elan's install of the official Lean v4.36.0 release, if present.
-fn official_toolchain() -> Option<PathBuf> {
+pub(crate) fn official_toolchain() -> Option<PathBuf> {
     let elan = std::env::var_os("ELAN_HOME")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".elan")))?;
