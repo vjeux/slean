@@ -122,6 +122,9 @@ Lean.Meta.Tactic.AC.Main
 Init.Data.AC
 Init.MetaTypes
 Lean.Meta.MatchUtil
+Lean.ProjFns
+Lean.Meta.Tactic.SolveByElim
+Lean.Meta.Tactic.CasesOnStuckLHS
 Lean.Meta.LetToHave
 Init.Meta.Defs
 Lean.Data.KVMap
@@ -199,7 +202,6 @@ Lean.Meta.CtorRecognizer
 Lean.Meta.Offset
 Lean.Meta.KAbstract
 Lean.Meta.Sym.Arith.Types
-Lean.ProjFns
 Lean.Meta.BinderNameHint
 Lean.Meta.Tactic.Injection
 Lean.Elab.Tactic.Generalize
