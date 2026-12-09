@@ -305,8 +305,8 @@ pub mod entries {
         Ok(super::returns_pi(&motive))
     }
     /// `isNonConstFun`.
-    pub fn is_non_const_fun(_m: &mut MetaM<'_>, motive: Expr) -> R<bool> {
-        Ok(super::is_non_const_fun(&motive))
+    pub fn is_non_const_fun(_m: &mut MetaM<'_>, motive: &Expr) -> R<bool> {
+        Ok(super::is_non_const_fun(motive))
     }
     /// `isSimpleHOFun`.
     pub fn is_simple_ho_fun(_m: &mut MetaM<'_>, motive: Expr) -> R<bool> {
@@ -317,8 +317,8 @@ pub mod entries {
         super::is_type2_type(m, &motive)
     }
     /// `isFOLike`.
-    pub fn is_fo_like(_m: &mut MetaM<'_>, motive: Expr) -> R<bool> {
-        Ok(super::is_fo_like(&motive))
+    pub fn is_fo_like(_m: &mut MetaM<'_>, motive: &Expr) -> R<bool> {
+        Ok(super::is_fo_like(motive))
     }
     /// `isIdLike`.
     pub fn is_id_like(arg: &Expr) -> bool {
@@ -357,8 +357,8 @@ pub mod entries {
         super::name_not_roundtrippable(n)
     }
     /// `TopDownAnalyze.mvarName`.
-    pub fn mvar_name(m: &mut MetaM<'_>, mvar: Expr) -> R<Name> {
-        super::mvar_name(m, &mvar)
+    pub fn mvar_name(m: &mut MetaM<'_>, mvar: &Expr) -> R<Name> {
+        super::mvar_name(m, mvar)
     }
     /// `TopDownAnalyze.containsBadMax`.
     pub fn contains_bad_max(l: &Level) -> bool {
