@@ -247,3 +247,6 @@ Lean.Elab.Term.mkTermInfo = term::term_elab_m::mk_term_info
 # pending (batch off until the landing gate): Lean.Elab.Term.levelMVarToParam = term::term_elab_m::level_mvar_to_param
 # pending (batch off until the landing gate): Lean.Elab.Term.liftLevelM = term::term_elab_m::lift_level_m_entry
 # pending (batch off until the landing gate): Lean.Elab.Term.elabLevel = term::term_elab_m::elab_level
+# pending (batch off until the landing gate): Lean.Elab.Term.registerSyntheticMVar = term::term_elab_m::register_synthetic_mvar
+# pending (batch off until the landing gate): Lean.Elab.Term.registerSyntheticMVarWithCurrRef = term::term_elab_m::register_synthetic_mvar_with_curr_ref
+# pending (batch off until the landing gate): Lean.Elab.Term.registerMVarArgName = term::term_elab_m::register_mvar_arg_name

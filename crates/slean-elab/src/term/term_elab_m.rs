@@ -715,3 +715,51 @@ pub fn elab_level(m: &mut TermM<'_>, stx: Syntax) -> TermResult<lean_types::lean
         lean_calls::lean::elab::level::elab_level(stx, c, s)
     })
 }
+
+/// `registerSyntheticMVar stx mvarId kind`: a pending synthetic metavariable.
+pub fn register_synthetic_mvar(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    mvar_id: MVarId,
+    kind: lean_types::lean::elab::term::term_elab_m::SyntheticMVarKind,
+) -> TermResult<()> {
+    let decl = SyntheticMVarDecl::mk(stx, kind);
+    m.state().update(|s| {
+        let map = lean_calls::lean::expr::mvar_id_map_insert(
+            mvar_id.clone(),
+            decl.into_obj(),
+            s.synthetic_m_vars().clone(),
+        );
+        let pending = List::cons(mvar_id, s.pending_m_vars().clone());
+        s.with_synthetic_m_vars(map).with_pending_m_vars(pending)
+    });
+    Ok(())
+}
+
+/// `registerSyntheticMVarWithCurrRef mvarId kind`: at the current reference.
+pub fn register_synthetic_mvar_with_curr_ref(
+    m: &mut TermM<'_>,
+    mvar_id: MVarId,
+    kind: lean_types::lean::elab::term::term_elab_m::SyntheticMVarKind,
+) -> TermResult<()> {
+    use lean_types::lean::core_m::ContextApi as _;
+    let r = m.inner().inner().ctx().r#ref().clone();
+    register_synthetic_mvar(m, r, mvar_id, kind)
+}
+
+/// `registerMVarArgName mvarId argName`.
+pub fn register_mvar_arg_name(
+    m: &mut TermM<'_>,
+    mvar_id: MVarId,
+    arg_name: Name,
+) -> TermResult<()> {
+    m.state().update(|s| {
+        let map = lean_calls::lean::expr::mvar_id_map_insert(
+            mvar_id,
+            arg_name.into_obj(),
+            s.mvar_arg_names().clone(),
+        );
+        s.with_mvar_arg_names(map)
+    });
+    Ok(())
+}

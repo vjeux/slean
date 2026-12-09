@@ -942,3 +942,8 @@ lean_obj::global! {
     /// `Lean.eagerReflBoolTrue`
     pub static EAGER_REFL_BOOL_TRUE: lean_types::lean::expr::Expr = "l_Lean_eagerReflBoolTrue";
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Std.DTreeMap.Internal.Impl.insert._at_.Lean.MVarIdSet.insert.spec_1._redArg` (calls-aux.txt)
+    pub fn mvar_id_map_insert(k: lean_types::lean::expr::MVarId, v: lean_obj::Obj, t: lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_insert___at___00Lean_MVarIdSet_insert_spec__1___redArg"(k, v, t);
+}
