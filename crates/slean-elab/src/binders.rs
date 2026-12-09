@@ -298,7 +298,11 @@ pub fn expand_opt_ident(m: &mut TermM<'_>, stx: &Syntax) -> TermResult<Syntax> {
     let fresh = core.with_state(|s| s.next_macro_scope().clone());
     let next = fresh.add(&Nat::from_u64(1));
     core.state().update(|s| s.with_next_macro_scope(next));
-    let main_module = core.with_state(|s| lean_calls::lean::environment::main_module(s.env()));
+    // `getMainModule` is the core context's `quotContext` (not the environment's main module).
+    let main_module = {
+        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+        core.ctx().to_cold().quot_context().clone()
+    };
     let id =
         lean_calls::init::prelude::lean_add_macro_scope(main_module, INST.get().clone(), fresh);
     Ok(lean_calls::init::meta::defs::mk_ident_from(stx, id, false)
