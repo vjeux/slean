@@ -479,6 +479,9 @@ Lean.Elab.DeclModifiers
 Lean.AddDecl
 Lean.Meta.Tactic.Cleanup
 Lean.Meta.ArgsPacker
+Lean.Elab.PreDefinition.Structural.Eqns
+Lean.Elab.PreDefinition.EqnsUtils
+Lean.Meta.Tactic.Replace
 # olean/db: Lean.Data.JsonRpc (instFromJsonMessage for parseMessageMetaData)
 Lean.Data.JsonRpc
 Lean.Elab.PreDefinition.Basic

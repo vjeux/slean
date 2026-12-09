@@ -27,6 +27,7 @@ pub mod library_search;
 pub mod norm_cast;
 pub mod refl;
 pub mod repeat;
+pub mod replace;
 pub mod rewrite;
 pub mod rewrites;
 pub mod rfl;

@@ -1,2 +1,7 @@
 # Ports written on the safe API and switched off until their batch's landing gate (spec 004 FR3):
 # they move to ports.txt in the commit that switches the batch on.
+# Batch N (kernel-perf, switched off until its gate): Structural.Eqns' findBRecOnLHS, deltaRHS?, mkProof, goUnfold (mkProof.go stays compiled: its simp call needs Simp.mkContext's default configuration).
+_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.findBRecOnLHS = elab::pre_definition::structural::eqns::entry_find_brec_on_lhs
+_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.deltaRHS? = elab::pre_definition::structural::eqns::entry_delta_rhs_q
+_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.mkProof = elab::pre_definition::structural::eqns::entry_mk_proof
+_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.mkProof.goUnfold = elab::pre_definition::structural::eqns::entry_go_unfold

@@ -432,7 +432,7 @@ pub fn try_candidates<R>(
                 );
             use slean_core::rt::core_m::CoreOps;
             let env = m.inner().env();
-            if !lean_calls::lean::environment::contains(env, brec, false) {
+            if !lean_calls::lean::environment::contains(env, brec, true) {
                 return throw(
                     m,
                     c(
