@@ -12,7 +12,9 @@ pub const USAGE: &str = "  push [--tries N] [--tests]
       The only way to push to main (spec 004 FR13): rebase on origin/main, `cargo xtask pre-push`
       (--tests: with tests), push HEAD to main, fetch, and confirm the commit is on origin/main
       (`git merge-base --is-ancestor HEAD origin/main`); a rejection (main moved) rebases and
-      retries, up to N times (default 6). Exits non-zero unless the commit landed.
+      retries, up to N times (default 6), rerunning only what the incoming commits can affect
+      (`pre-push --retry-incoming`: fmt, the incremental build, spec-check, unsafe-report and the
+      generators both sides touch). Exits non-zero unless the commit landed.
 ";
 
 /// What one push attempt came to.
@@ -106,8 +108,11 @@ pub fn push_until_landed(
     remote: &str,
     tries: usize,
     auth: &[String],
-    check: &dyn Fn() -> Result<(), String>,
+    check: &dyn Fn(Option<&str>) -> Result<(), String>,
 ) -> Result<String, String> {
+    // The origin/main the last full or partial check passed on: on a retry, only the checks
+    // the commits since then can affect rerun.
+    let mut checked_on: Option<String> = None;
     for attempt in 1..=tries {
         let (ok, out) = git(dir, &["pull", "--rebase", remote, "main"])?;
         if !ok {
@@ -116,7 +121,13 @@ pub fn push_until_landed(
                 "push: rebasing on {remote}/main failed (a conflict to resolve by hand):\n{out}"
             ));
         }
-        check()?;
+        let base = git(dir, &["rev-parse", &format!("{remote}/main")])?
+            .1
+            .trim()
+            .to_string();
+        let incoming = checked_on.as_ref().map(|c| format!("{c}..{base}"));
+        check(incoming.as_deref())?;
+        checked_on = Some(base);
         let mut args: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
         args.extend(["push", remote, "HEAD:main"]);
         let (_, out) = git(dir, &args)?;
@@ -156,12 +167,18 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .unwrap_or(6);
     let tests = args.iter().any(|a| a == "--tests");
     let root = repo_root();
-    let check = || -> Result<(), String> {
+    let check = |incoming: Option<&str>| -> Result<(), String> {
         // A subprocess built from the rebased tree: the checks' own code (budgets, spec
-        // rules) must be the tree's, not this binary's.
+        // rules) must be the tree's, not this binary's. The first attempt runs the whole
+        // pre-push; a retry after a clean rebase only what the incoming commits can affect.
         let mut a = vec!["xtask", "pre-push", "--no-fetch"];
-        if tests {
-            a.push("--tests");
+        match incoming {
+            None if tests => a.push("--tests"),
+            None => {}
+            Some(range) => {
+                a.push("--retry-incoming");
+                a.push(range);
+            }
         }
         let status = Command::new("cargo")
             .args(&a)
@@ -250,21 +267,37 @@ mod tests {
         std::fs::write(b.join("h"), "3").unwrap();
         run(&b, &["add", "h"]);
         run(&b, &["commit", "-q", "-m", "three"]);
-        let checks = std::cell::Cell::new(0);
-        let head = push_until_landed(&b, "origin", 3, &[], &|| {
-            checks.set(checks.get() + 1);
+        // The first check (the full pre-push) runs while a moves main again, so the first push
+        // is rejected; the retry checks only what came in since (Some(range)) and lands.
+        let calls: std::cell::RefCell<Vec<Option<String>>> = Default::default();
+        let head = push_until_landed(&b, "origin", 3, &[], &|incoming| {
+            if calls.borrow().is_empty() {
+                std::fs::write(a.join("j"), "5").unwrap();
+                run(&a, &["add", "j"]);
+                run(&a, &["commit", "-q", "-m", "five"]);
+                run(&a, &["push", "-q", "origin", "HEAD:main"]);
+            }
+            calls.borrow_mut().push(incoming.map(String::from));
             Ok(())
         })
         .unwrap();
         assert!(!head.is_empty());
         let (on, _) = git(&b, &["merge-base", "--is-ancestor", "HEAD", "origin/main"]).unwrap();
         assert!(on);
-        assert!(checks.get() >= 1);
+        let calls = calls.into_inner();
+        assert_eq!(calls.len(), 2, "{calls:?}");
+        assert!(
+            calls[0].is_none(),
+            "the first attempt runs the full pre-push"
+        );
+        let range = calls[1].clone().expect("the retry names what came in");
+        let (_, log) = git(&b, &["log", "--format=%s", &range]).unwrap();
+        assert_eq!(log.trim(), "five");
         // A failing check pushes nothing.
         std::fs::write(b.join("i"), "4").unwrap();
         run(&b, &["add", "i"]);
         run(&b, &["commit", "-q", "-m", "four"]);
-        assert!(push_until_landed(&b, "origin", 3, &[], &|| Err("no".into())).is_err());
+        assert!(push_until_landed(&b, "origin", 3, &[], &|_| Err("no".into())).is_err());
         let (on, _) = git(&b, &["merge-base", "--is-ancestor", "HEAD", "origin/main"]).unwrap();
         assert!(!on);
         let _ = std::fs::remove_dir_all(&base);

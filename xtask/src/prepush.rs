@@ -6,14 +6,16 @@
 use crate::util::{Args, repo_root};
 use std::process::Command;
 
-pub const USAGE: &str = "  pre-push [--tests] [--no-fetch]
+pub const USAGE: &str = "  pre-push [--tests] [--no-fetch] [--retry-incoming OLD..NEW]
       The checks before every push to main, on the committed tree: fetches origin, requires
       HEAD to contain origin/main (rebased), no uncommitted changes to tracked files and no
       untracked Rust files, then `cargo fmt --all --check`, `cargo xtask gen-check` (the generated
       sources the pushed commits touch, regenerated and compared), `cargo build --workspace
       --all-targets`, `cargo xtask spec-check` and `cargo xtask unsafe-report --check` (what CI
       runs).
-      --tests also runs the tests of every crate the unpushed commits touch.
+      --tests also runs the tests of every crate the unpushed commits touch. --retry-incoming
+      (`cargo xtask push`'s retry after a clean rebase): gen-check only reruns the generators both
+      the pushed and the incoming commits touch, and no tests.
 ";
 
 fn git(args: &[&str]) -> Result<String, String> {
@@ -78,7 +80,10 @@ fn touched_packages(files: &[&str]) -> Vec<String> {
 }
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let args = Args::parse(args, &[])?;
+    let args = Args::parse(args, &["retry-incoming"])?;
+    // `cargo xtask push`'s retry after a clean rebase: the full checks passed on the previous
+    // base; rerun only what the incoming commits (RANGE) can affect.
+    let incoming = args.value("retry-incoming").map(String::from);
     if !args.has("no-fetch") {
         git(&["fetch", "-q", "origin", "main"])?;
     }
@@ -105,7 +110,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     cargo(&["fmt", "--all", "--check"])?;
     // spec 004 FR1: the generated sources the pushed commits touch (inputs or outputs) match
     // their generators.
-    crate::gen_check::check("origin/main", false)?;
+    match &incoming {
+        None => crate::gen_check::check("origin/main", false)?,
+        Some(range) => crate::gen_check::check_retry("origin/main", range)?,
+    }
     cargo(&["build", "--workspace", "--all-targets"])?;
     // specs/README.md "The check" (a citation that doesn't resolve, an Active spec with an
     // open requirement): CI runs it too.
@@ -114,7 +122,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // spec 003 FR1–FR3 (tier-3 forbid, unsafe budgets, the glue lint): CI runs it too.
     eprintln!("pre-push: unsafe-report --check");
     crate::unsafe_report::run(&["--check".to_string()])?;
-    if args.has("tests") {
+    if args.has("tests") && incoming.is_none() {
         let changed = git(&["diff", "--name-only", "origin/main..HEAD"])?;
         let files: Vec<&str> = changed.lines().collect();
         let pkgs = touched_packages(&files);

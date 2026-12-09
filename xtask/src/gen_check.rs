@@ -168,6 +168,45 @@ pub fn check(base: &str, all: bool) -> Result<(), String> {
         eprintln!("gen-check: the pushed commits touch no generator's inputs or outputs");
         return Ok(());
     }
+    regenerate(&root, &run)
+}
+
+/// `cargo xtask push`'s retry after a clean rebase: the full check passed on the previous base,
+/// so only the generators that both the pushed commits (since `base`) and the incoming ones
+/// (`incoming`, a range) touch can have gone stale.
+pub fn check_retry(base: &str, incoming: &str) -> Result<(), String> {
+    let root = repo_root();
+    let gens = generators(&root);
+    let ours = git(&root, &["diff", "--name-only", &format!("{base}...HEAD")])?;
+    let theirs = git(&root, &["diff", "--name-only", incoming])?;
+    let run = selected_both(
+        &gens,
+        &ours.lines().collect::<Vec<_>>(),
+        &theirs.lines().collect::<Vec<_>>(),
+    );
+    if run.is_empty() {
+        eprintln!("gen-check: the incoming commits touch no generator the pushed commits touch");
+        return Ok(());
+    }
+    regenerate(&root, &run)
+}
+
+/// The generators both path lists select.
+pub fn selected_both<'a>(
+    all: &'a [Generator],
+    ours: &[&str],
+    theirs: &[&str],
+) -> Vec<&'a Generator> {
+    let t = selected(all, theirs);
+    selected(all, ours)
+        .into_iter()
+        .filter(|g| t.iter().any(|x| x.name == g.name))
+        .collect()
+}
+
+/// Reruns `run`, formats, and fails when the tree then differs from what it was.
+fn regenerate(root: &Path, run: &[&Generator]) -> Result<(), String> {
+    let root = root.to_path_buf();
     let before = git(&root, &["status", "--porcelain", "--untracked-files=all"])?;
     let sysroot = std::env::var_os("LEAN_SYSROOT")
         .map(std::path::PathBuf::from)
@@ -178,7 +217,7 @@ pub fn check(base: &str, all: bool) -> Result<(), String> {
         .filter(|p| p.is_dir())
         .ok_or("gen-check: set LEAN_SYSROOT to Lean v4.36.0's toolchain")?;
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
-    for g in &run {
+    for g in run {
         if g.args.iter().any(|a| a == "--exports") && !root.join("target/slean/obj").is_dir() {
             eprintln!(
                 "gen-check: skipping the {}: they need slean's objects (`cargo xtask slean` first)",
@@ -307,6 +346,34 @@ mod tests {
                 .filter(|g| g.name.starts_with("grammar "))
                 .count()
                 >= 10
+        );
+        // A push's retry reruns only the generators both its commits and the incoming ones touch.
+        let both = |ours: &[&str], theirs: &[&str]| -> Vec<String> {
+            selected_both(&all, ours, theirs)
+                .iter()
+                .map(|g| g.name.clone())
+                .collect()
+        };
+        assert_eq!(
+            both(
+                &["crates/slean-elab/ports.txt"],
+                &["crates/slean-meta/ports.txt"]
+            ),
+            vec!["port exports"]
+        );
+        assert!(
+            both(
+                &["crates/slean-elab/ports.txt"],
+                &["crates/slean-meta/src/x.rs"]
+            )
+            .is_empty()
+        );
+        assert!(
+            both(
+                &["crates/slean-meta/src/x.rs"],
+                &["crates/lean-abi-gen/calls.txt"]
+            )
+            .is_empty()
         );
     }
 
