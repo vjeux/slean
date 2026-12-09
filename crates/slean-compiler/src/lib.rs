@@ -22,6 +22,7 @@ pub mod lcnf {
     pub mod internalize;
     pub mod join_points;
     pub mod lambda_lifting;
+    pub mod mono_types;
     pub mod phase_ext;
     pub mod pull_fun_decls;
     pub mod push_proj;
@@ -29,7 +30,9 @@ pub mod lcnf {
     pub mod reduce_jp_arity;
     pub mod renaming;
     pub mod simp;
+    pub mod spec_info;
     pub mod struct_proj_cases;
+    pub mod to_mono;
 }
 
 #[path = "gen/exports.rs"]

@@ -1,0 +1,862 @@
+//! Port of `Lean.Compiler.LCNF.ToMono` (`src/Lean/Compiler/LCNF/ToMono.lean`): base phase code to
+//! mono phase code. `ToMonoM`'s state (the type parameters, only inserted and queried) is a Rust
+//! set. Every literal that reaches the saved declarations is one static per value, as ToMono.c's
+//! closed terms are (names are not shared by the `.olean` writer, only strings).
+
+use crate::lcnf::basic::{
+    FKey, alt_update_alt, alt_update_code, code_update_cases, code_update_fun, code_update_jmp,
+    code_update_let,
+};
+use crate::lcnf::compiler_m::{lctx_add_fun_decl, lctx_add_let_decl, modify_lctx};
+use crate::lcnf::mono_types::{name_is1, to_mono_type};
+use lean_calls::lean::compiler::lcnf::types::ANY_EXPR;
+use lean_calls::lean::compiler::lcnf::{compiler_m, infer_type, phase_ext};
+use lean_obj::{LArray, LString, Nat};
+use lean_types::List;
+use lean_types::init::prelude::{Name, NameView};
+use lean_types::lean::compiler::lcnf::basic::{
+    Alt, AltView, Arg, ArgView, Cases, Code, CodeView, Decl, DeclValue, DeclValueView, FunDecl,
+    LetDecl, LetValue, LetValueView, LitValue, Param, Purity,
+};
+use lean_types::lean::declaration::{ConstantInfoView, ConstructorVal};
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::monad::CompilerM;
+use lean_types::prelude::*;
+use rustc_hash::FxHashSet;
+use slean_core::rt::core_m::CoreOps;
+
+type Res<T> = Result<T, Exception>;
+
+const PURE: u8 = Purity::Pure as u8;
+
+// --- The module's closed terms (one object per value).
+
+fn n1(s: &str) -> Name {
+    Name::str(Name::anonymous(), LString::new(s))
+}
+
+fn n2(a: &str, b: &str) -> Name {
+    Name::str(n1(a), LString::new(b))
+}
+
+macro_rules! name1 {
+    ($f:ident, $s:literal) => {
+        fn $f() -> Name {
+            crate::closed!(Name, n1($s))
+        }
+    };
+}
+
+macro_rules! name2 {
+    ($f:ident, $a:literal, $b:literal) => {
+        fn $f() -> Name {
+            crate::closed!(Name, n2($a, $b))
+        }
+    };
+}
+
+name1!(zero_name, "zero");
+name1!(is_zero_name, "isZero");
+name1!(one_name, "one");
+name1!(nat_zero_name, "natZero");
+name1!(int_zero_name, "intZero");
+name1!(is_neg_name, "isNeg");
+name1!(abs_name, "abs");
+name1!(bool_name, "Bool");
+name1!(x_name, "_x");
+name1!(uint8_name, "UInt8");
+name1!(uint16_name, "UInt16");
+name1!(uint32_name, "UInt32");
+name1!(uint64_name, "UInt64");
+name1!(impl_name, "_impl");
+name2!(nat_dec_eq_name, "Nat", "decEq");
+name2!(nat_sub_name, "Nat", "sub");
+name2!(nat_add_name, "Nat", "add");
+name2!(bool_false_name, "Bool", "false");
+name2!(bool_true_name, "Bool", "true");
+name2!(int_of_nat_name, "Int", "ofNat");
+name2!(int_dec_lt_name, "Int", "decLt");
+name2!(int_nat_abs_name, "Int", "natAbs");
+name2!(array_to_list_name, "Array", "toList");
+name2!(byte_array_data_name, "ByteArray", "data");
+name2!(float_array_data_name, "FloatArray", "data");
+name2!(string_to_byte_array_name, "String", "toByteArray");
+name2!(float_to_model_name, "Float", "toModel");
+name2!(float32_to_model_name, "Float32", "toModel");
+name2!(thunk_get_name, "Thunk", "get");
+name2!(task_get_name, "Task", "get");
+
+/// `mkConst ``Nat`.
+fn nat_type() -> Expr {
+    crate::closed!(Expr, Expr::r#const(n1("Nat"), List::nil()))
+}
+
+/// `mkConst ``Bool`.
+fn bool_type() -> Expr {
+    crate::closed!(Expr, Expr::r#const(n1("Bool"), List::nil()))
+}
+
+/// `mkConst ``Int`.
+fn int_type() -> Expr {
+    crate::closed!(Expr, Expr::r#const(n1("Int"), List::nil()))
+}
+
+/// `.const `PUnit []`.
+fn punit_type() -> Expr {
+    crate::closed!(Expr, Expr::r#const(n1("PUnit"), List::nil()))
+}
+
+/// `.lit (.nat 0)`.
+fn lit_nat0() -> LetValue {
+    crate::closed!(LetValue, LetValue::lit(LitValue::nat(Nat::small(0))))
+}
+
+/// `.lit (.nat 1)`.
+fn lit_nat1() -> LetValue {
+    crate::closed!(LetValue, LetValue::lit(LitValue::nat(Nat::small(1))))
+}
+
+/// `#[] : Array (Param .pure)` (the `Bool` alternatives' fields).
+fn no_params() -> LArray<Param> {
+    crate::closed!(LArray<Param>, LArray::new())
+}
+
+/// `#[] : Array (Arg .pure)` (`.fvar fvarId #[]`).
+fn no_args() -> LArray<Arg> {
+    crate::closed!(LArray<Arg>, LArray::new())
+}
+
+/// Whether `n` is `a.b`.
+fn name_is2(n: &Name, a: &str, b: &str) -> bool {
+    match n.view() {
+        NameView::Str { pre, str } => str.as_str() == b && name_is1(pre, a),
+        _ => false,
+    }
+}
+
+fn nat_usize(n: &Nat) -> usize {
+    n.to_u64().map_or(usize::MAX, |x| x as usize)
+}
+
+/// `ToMonoM`'s state.
+struct ToMono {
+    type_params: FxHashSet<FKey>,
+}
+
+impl ToMono {
+    /// `Param.toMono`.
+    fn param(&mut self, m: &mut CompilerM<'_>, p: &Param) -> Res<Param> {
+        if lean_calls::lean::compiler::lcnf::types::is_type_former_type(p.r#type().clone()) {
+            self.type_params.insert(FKey(p.fvar_id().clone()));
+        }
+        let ty = to_mono_type(m.inner_mut(), p.r#type())?;
+        compiler_m::update_param_imp(m, PURE, p.clone(), ty)
+    }
+
+    /// `decl.params.mapM (·.toMono)`: the same array when empty, a new one otherwise.
+    fn params(&mut self, m: &mut CompilerM<'_>, ps: &LArray<Param>) -> Res<LArray<Param>> {
+        if ps.is_empty() {
+            return Ok(ps.clone());
+        }
+        let v: Vec<Param> = ps.iter().map(|p| self.param(m, p)).collect::<Res<_>>()?;
+        Ok(LArray::from_vec(v))
+    }
+
+    /// `argToMono`.
+    fn arg(&self, a: &Arg) -> Arg {
+        match a.view() {
+            ArgView::Erased | ArgView::Type { .. } => Arg::erased(),
+            ArgView::Fvar { fvar_id } => {
+                if self.type_params.contains(&FKey(fvar_id.clone())) {
+                    Arg::erased()
+                } else {
+                    a.clone()
+                }
+            }
+        }
+    }
+
+    /// `args.mapM argToMono`: the same array when empty, a new one otherwise.
+    fn args(&self, args: &LArray<Arg>) -> LArray<Arg> {
+        if args.is_empty() {
+            return args.clone();
+        }
+        args.iter().map(|a| self.arg(a)).collect()
+    }
+
+    /// `argsToMonoWithFnType`.
+    fn args_with_fn_type(&self, args: &LArray<Arg>, ty: &Expr) -> LArray<Arg> {
+        let mut remaining: Option<Expr> = Some(ty.clone());
+        let mut result = Vec::with_capacity(args.len());
+        for a in args.iter() {
+            let mono = match remaining.as_ref().map(|t| t.view()) {
+                Some(ExprView::ForallE {
+                    binder_type: d,
+                    body: b,
+                    ..
+                }) => {
+                    let is_erased = matches!(d.view(), ExprView::Const { decl_name, .. } if name_is1(decl_name, "lcErased"));
+                    let b = b.clone();
+                    remaining = Some(b);
+                    if is_erased {
+                        Arg::erased()
+                    } else {
+                        self.arg(a)
+                    }
+                }
+                _ => {
+                    remaining = None;
+                    self.arg(a)
+                }
+            };
+            result.push(mono);
+        }
+        LArray::from_vec(result)
+    }
+
+    /// `ctorAppToMono`.
+    fn ctor_app(&self, ctor: &ConstructorVal, args: &LArray<Arg>) -> LetValue {
+        let num_params = nat_usize(ctor.num_params());
+        let mut args_new: Vec<Arg> = std::iter::repeat_n(Arg::erased(), num_params).collect();
+        args_new.extend(args.iter().skip(num_params).map(|a| self.arg(a)));
+        LetValue::r#const(
+            ctor.to_constant_val().name().clone(),
+            List::nil(),
+            LArray::from_vec(args_new),
+        )
+    }
+
+    /// `LetValue.toMono`.
+    fn let_value(&mut self, m: &mut CompilerM<'_>, e: &LetValue) -> Res<LetValue> {
+        match e.view() {
+            LetValueView::Erased | LetValueView::Lit { .. } => Ok(e.clone()),
+            LetValueView::Const {
+                decl_name, args, ..
+            } => {
+                let arg_at = |i: usize| args.get(i).cloned().unwrap_or_else(Arg::erased);
+                if name_is2(decl_name, "Quot", "mk") {
+                    return Ok(arg_to_let_value(&arg_at(2)));
+                }
+                if name_is2(decl_name, "Quot", "lcInv") {
+                    return Ok(match arg_at(2).view() {
+                        ArgView::Fvar { fvar_id } => {
+                            let extra: Vec<Arg> =
+                                args.iter().skip(3).map(|a| self.arg(a)).collect();
+                            LetValue::fvar(fvar_id.clone(), LArray::from_vec(extra))
+                        }
+                        _ => LetValue::erased(),
+                    });
+                }
+                if name_is2(decl_name, "Nat", "zero") {
+                    return Ok(lit_nat0());
+                }
+                if name_is2(decl_name, "Nat", "succ") {
+                    unreachable!("LetValue.toMono: Nat.succ is handled by Code.toMono");
+                }
+                let info = lean_calls::lean::environment::environment_find_q_(
+                    m.inner().env(),
+                    decl_name.clone(),
+                    false,
+                );
+                if let Some(ConstantInfoView::CtorInfo { val }) = info.get().map(|i| i.view()) {
+                    let val = val.clone();
+                    if let Some(tinfo) =
+                        lean_calls::lean::compiler::lcnf::mono_types::has_trivial_structure_q(
+                            m.inner_mut(),
+                            val.induct().clone(),
+                        )?
+                        .get()
+                        .cloned()
+                    {
+                        let idx = nat_usize(val.num_params()) + nat_usize(tinfo.field_idx());
+                        let v = arg_to_let_value(&arg_at(idx));
+                        return self.let_value(m, &v);
+                    }
+                    return Ok(self.ctor_app(&val, args));
+                }
+                let args2 = match phase_ext::get_mono_decl_q(m.inner_mut(), decl_name.clone())?
+                    .get()
+                    .cloned()
+                {
+                    Some(mono) => self.args_with_fn_type(args, mono.to_signature().r#type()),
+                    None => self.args(args),
+                };
+                Ok(LetValue::r#const(decl_name.clone(), List::nil(), args2))
+            }
+            LetValueView::Fvar { fvar_id, args } => {
+                if self.type_params.contains(&FKey(fvar_id.clone())) {
+                    return Ok(LetValue::erased());
+                }
+                Ok(LetValue::fvar(fvar_id.clone(), self.args(args)))
+            }
+            LetValueView::Proj {
+                type_name,
+                idx,
+                r#struct,
+            } => {
+                if self.type_params.contains(&FKey(r#struct.clone())) {
+                    return Ok(LetValue::erased());
+                }
+                if let Some(tinfo) =
+                    lean_calls::lean::compiler::lcnf::mono_types::has_trivial_structure_q(
+                        m.inner_mut(),
+                        type_name.clone(),
+                    )?
+                    .get()
+                    .cloned()
+                {
+                    return Ok(if tinfo.field_idx() == idx {
+                        LetValue::fvar(r#struct.clone(), no_args())
+                    } else {
+                        LetValue::erased()
+                    });
+                }
+                Ok(e.clone())
+            }
+            _ => unreachable!("ToMono: an impure value"),
+        }
+    }
+
+    /// `LetDecl.toMono`.
+    fn let_decl(&mut self, m: &mut CompilerM<'_>, d: &LetDecl) -> Res<LetDecl> {
+        let ty = to_mono_type(m.inner_mut(), d.r#type())?;
+        let value = self.let_value(m, d.value())?;
+        compiler_m::update_let_decl_imp(m, PURE, d.clone(), ty, value)
+    }
+
+    /// `mkFieldParamsForComputedFields`.
+    fn field_params_for_computed_fields(
+        &mut self,
+        m: &mut CompilerM<'_>,
+        ctor_type: &Expr,
+        num_params: usize,
+        num_new_fields: usize,
+        old_fields: &LArray<Param>,
+    ) -> Res<LArray<Param>> {
+        let mut ty = ctor_type.clone();
+        for _ in 0..num_params {
+            let ExprView::ForallE { body, .. } = ty.view() else {
+                unreachable!("mkFieldParamsForComputedFields: a parameter beyond the arrows");
+            };
+            let body = body.clone();
+            ty = body;
+        }
+        let mut new_fields: Vec<Param> = Vec::with_capacity(old_fields.len() + num_new_fields);
+        for _ in 0..num_new_fields {
+            let ExprView::ForallE {
+                binder_name,
+                binder_type,
+                body,
+                ..
+            } = ty.view()
+            else {
+                unreachable!("mkFieldParamsForComputedFields: a field beyond the arrows");
+            };
+            let (name, field_ty, body) = (binder_name.clone(), binder_type.clone(), body.clone());
+            let mono = to_mono_type(m.inner_mut(), &field_ty)?;
+            new_fields.push(compiler_m::mk_param(m, PURE, name, mono, false)?);
+            ty = body;
+        }
+        new_fields.extend(old_fields.iter().cloned());
+        Ok(LArray::from_vec(new_fields))
+    }
+
+    /// `FunDecl.toMono`.
+    fn fun_decl(&mut self, m: &mut CompilerM<'_>, d: &FunDecl) -> Res<FunDecl> {
+        let ty = to_mono_type(m.inner_mut(), d.r#type())?;
+        let params = self.params(m, d.params())?;
+        let value = self.code(m, d.value())?;
+        compiler_m::update_fun_decl_imp(m, PURE, d.clone(), ty, params, value)
+    }
+
+    /// `mkLetDecl binderName type value`.
+    fn mk_let_decl(m: &mut CompilerM<'_>, name: Name, ty: Expr, value: LetValue) -> Res<LetDecl> {
+        compiler_m::mk_let_decl(m, PURE, name, ty, value)
+    }
+
+    /// `{ fvarId := p.fvarId, binderName := p.binderName, type, value }`, added to the local
+    /// context (the parameter's variable is reused, so no substitution is needed).
+    fn let_from_param(m: &mut CompilerM<'_>, p: &Param, ty: Expr, value: LetValue) -> LetDecl {
+        let d = LetDecl::mk(p.fvar_id().clone(), p.binder_name().clone(), ty, value);
+        let d2 = d.clone();
+        modify_lctx(m, |lctx| lctx_add_let_decl(lctx, Purity::Pure, d2));
+        d
+    }
+
+    /// `alt.updateCode (← k.toMono)` for a default alternative.
+    fn default_alt(&mut self, m: &mut CompilerM<'_>, alt: &Alt, k: &Code) -> Res<Alt> {
+        Ok(alt_update_code(alt, self.code(m, k)?))
+    }
+
+    /// `casesNatToMono`.
+    fn cases_nat(&mut self, m: &mut CompilerM<'_>, c: &Cases) -> Res<Code> {
+        let result_type = to_mono_type(m.inner_mut(), c.result_type())?;
+        let zero_decl = Self::mk_let_decl(m, zero_name(), nat_type(), lit_nat0())?;
+        let dec_args = LArray::from_vec(vec![
+            Arg::fvar(c.discr().clone()),
+            Arg::fvar(zero_decl.fvar_id().clone()),
+        ]);
+        let is_zero_decl = Self::mk_let_decl(
+            m,
+            is_zero_name(),
+            bool_type(),
+            LetValue::r#const(nat_dec_eq_name(), List::nil(), dec_args),
+        )?;
+        let mut alts = Vec::new();
+        for alt in c.alts().iter() {
+            alts.push(match alt.view() {
+                AltView::Default { code: k } => self.default_alt(m, alt, k)?,
+                AltView::Alt {
+                    ctor_name,
+                    params: ps,
+                    code: k,
+                } => {
+                    compiler_m::erase_params(m, PURE, ps)?;
+                    if name_is2(ctor_name, "Nat", "succ") {
+                        let p = ps.get(0).expect("Nat.succ's field").clone();
+                        let one_decl = Self::mk_let_decl(m, one_name(), nat_type(), lit_nat1())?;
+                        let sub_args = LArray::from_vec(vec![
+                            Arg::fvar(c.discr().clone()),
+                            Arg::fvar(one_decl.fvar_id().clone()),
+                        ]);
+                        let sub_one = Self::let_from_param(
+                            m,
+                            &p,
+                            nat_type(),
+                            LetValue::r#const(nat_sub_name(), List::nil(), sub_args),
+                        );
+                        let k = self.code(m, k)?;
+                        Alt::alt(
+                            bool_false_name(),
+                            no_params(),
+                            Code::r#let(one_decl, Code::r#let(sub_one, k)),
+                        )
+                    } else {
+                        Alt::alt(bool_true_name(), no_params(), self.code(m, k)?)
+                    }
+                }
+                _ => unreachable!("ToMono: an impure alternative"),
+            });
+        }
+        let cases = Cases::mk(
+            bool_name(),
+            result_type,
+            is_zero_decl.fvar_id().clone(),
+            LArray::from_vec(alts),
+        );
+        Ok(Code::r#let(
+            zero_decl,
+            Code::r#let(is_zero_decl, Code::cases(cases)),
+        ))
+    }
+
+    /// `casesIntToMono`.
+    fn cases_int(&mut self, m: &mut CompilerM<'_>, c: &Cases) -> Res<Code> {
+        let result_type = to_mono_type(m.inner_mut(), c.result_type())?;
+        let zero_nat = Self::mk_let_decl(m, nat_zero_name(), nat_type(), lit_nat0())?;
+        let zero_int = Self::mk_let_decl(
+            m,
+            int_zero_name(),
+            int_type(),
+            LetValue::r#const(
+                int_of_nat_name(),
+                List::nil(),
+                LArray::from_vec(vec![Arg::fvar(zero_nat.fvar_id().clone())]),
+            ),
+        )?;
+        let lt_args = LArray::from_vec(vec![
+            Arg::fvar(c.discr().clone()),
+            Arg::fvar(zero_int.fvar_id().clone()),
+        ]);
+        let is_neg = Self::mk_let_decl(
+            m,
+            is_neg_name(),
+            bool_type(),
+            LetValue::r#const(int_dec_lt_name(), List::nil(), lt_args),
+        )?;
+        let mut alts = Vec::new();
+        for alt in c.alts().iter() {
+            alts.push(match alt.view() {
+                AltView::Default { code: k } => self.default_alt(m, alt, k)?,
+                AltView::Alt {
+                    ctor_name,
+                    params: ps,
+                    code: k,
+                } => {
+                    compiler_m::erase_params(m, PURE, ps)?;
+                    let p = ps.get(0).expect("the Int constructor's field").clone();
+                    let abs_args = || LArray::from_vec(vec![Arg::fvar(c.discr().clone())]);
+                    if name_is2(ctor_name, "Int", "negSucc") {
+                        let abs_decl = Self::mk_let_decl(
+                            m,
+                            abs_name(),
+                            nat_type(),
+                            LetValue::r#const(int_nat_abs_name(), List::nil(), abs_args()),
+                        )?;
+                        let one_decl = Self::mk_let_decl(m, one_name(), nat_type(), lit_nat1())?;
+                        let sub_args = LArray::from_vec(vec![
+                            Arg::fvar(abs_decl.fvar_id().clone()),
+                            Arg::fvar(one_decl.fvar_id().clone()),
+                        ]);
+                        let sub_one = Self::let_from_param(
+                            m,
+                            &p,
+                            nat_type(),
+                            LetValue::r#const(nat_sub_name(), List::nil(), sub_args),
+                        );
+                        let k = self.code(m, k)?;
+                        Alt::alt(
+                            bool_true_name(),
+                            no_params(),
+                            Code::r#let(abs_decl, Code::r#let(one_decl, Code::r#let(sub_one, k))),
+                        )
+                    } else {
+                        let abs_decl = Self::let_from_param(
+                            m,
+                            &p,
+                            nat_type(),
+                            LetValue::r#const(int_nat_abs_name(), List::nil(), abs_args()),
+                        );
+                        let k = self.code(m, k)?;
+                        Alt::alt(bool_false_name(), no_params(), Code::r#let(abs_decl, k))
+                    }
+                }
+                _ => unreachable!("ToMono: an impure alternative"),
+            });
+        }
+        let cases = Cases::mk(
+            bool_name(),
+            result_type,
+            is_neg.fvar_id().clone(),
+            LArray::from_vec(alts),
+        );
+        Ok(Code::r#let(
+            zero_nat,
+            Code::r#let(zero_int, Code::r#let(is_neg, Code::cases(cases))),
+        ))
+    }
+
+    /// The single alternative of a builtin type's `cases` (`assert! c.alts.size == 1`).
+    fn single_alt(c: &Cases) -> (LArray<Param>, Code) {
+        let alt = c
+            .alts()
+            .get(0)
+            .expect("a builtin type's single alternative");
+        match alt.view() {
+            AltView::Alt { params, code, .. } => (params.clone(), code.clone()),
+            _ => unreachable!("ToMono: a builtin type's alternative is a constructor alternative"),
+        }
+    }
+
+    /// `casesUIntToMono`, `casesArrayToMono` and the other builtin types: the field is bound to
+    /// `f discr`, of type `anyExpr`.
+    fn cases_builtin(
+        &mut self,
+        m: &mut CompilerM<'_>,
+        c: &Cases,
+        f: Name,
+        erased_first: bool,
+    ) -> Res<Code> {
+        let (ps, k) = Self::single_alt(c);
+        compiler_m::erase_params(m, PURE, &ps)?;
+        let p = ps.get(0).expect("the builtin type's field").clone();
+        let args = if erased_first {
+            vec![Arg::erased(), Arg::fvar(c.discr().clone())]
+        } else {
+            vec![Arg::fvar(c.discr().clone())]
+        };
+        let value = LetValue::r#const(f, List::nil(), LArray::from_vec(args));
+        let decl = Self::let_from_param(m, &p, ANY_EXPR.get().clone(), value);
+        let k = self.code(m, &k)?;
+        Ok(Code::r#let(decl, k))
+    }
+
+    /// `casesThunkToMono`.
+    fn cases_thunk(&mut self, m: &mut CompilerM<'_>, c: &Cases) -> Res<Code> {
+        let (ps, k) = Self::single_alt(c);
+        compiler_m::erase_params(m, PURE, &ps)?;
+        let p = ps.get(0).expect("Thunk's field").clone();
+        let let_value = LetValue::r#const(
+            thunk_get_name(),
+            List::nil(),
+            LArray::from_vec(vec![Arg::erased(), Arg::fvar(c.discr().clone())]),
+        );
+        let binder = compiler_m::mk_fresh_binder_name(m, x_name())?;
+        let let_decl = Self::mk_let_decl(m, binder, ANY_EXPR.get().clone(), let_value)?;
+        let param_type = punit_type();
+        let aux_param = compiler_m::mk_aux_param(m, PURE, param_type.clone(), false)?;
+        let arrow =
+            lean_calls::lean::core_m::mk_arrow(m.inner_mut(), param_type, ANY_EXPR.get().clone())?;
+        let ret = Code::r#return(let_decl.fvar_id().clone());
+        let decl = FunDecl::mk(
+            p.fvar_id().clone(),
+            p.binder_name().clone(),
+            LArray::from_vec(vec![aux_param]),
+            arrow,
+            Code::r#let(let_decl, ret),
+        );
+        let d2 = decl.clone();
+        modify_lctx(m, |lctx| lctx_add_fun_decl(lctx, Purity::Pure, d2));
+        let k = self.code(m, &k)?;
+        Ok(Code::fun(decl, k))
+    }
+
+    /// `trivialStructToMono`.
+    fn trivial_struct(&mut self, m: &mut CompilerM<'_>, field_idx: usize, c: &Cases) -> Res<Code> {
+        let (ps, k) = Self::single_alt(c);
+        let p = ps
+            .get(field_idx)
+            .expect("the trivial structure's field")
+            .clone();
+        compiler_m::erase_params(m, PURE, &ps)?;
+        let ty = to_mono_type(m.inner_mut(), p.r#type())?;
+        let decl = Self::let_from_param(m, &p, ty, LetValue::fvar(c.discr().clone(), no_args()));
+        let k = self.code(m, &k)?;
+        Ok(Code::r#let(decl, k))
+    }
+
+    /// `Code.toMono`'s `cases`.
+    fn cases(&mut self, m: &mut CompilerM<'_>, code: &Code, c: &Cases) -> Res<Code> {
+        let t = c.type_name();
+        if name_is1(t, "Nat") {
+            return self.cases_nat(m, c);
+        }
+        if name_is1(t, "Int") {
+            return self.cases_int(m, c);
+        }
+        for (s, n) in [
+            ("UInt8", uint8_name as fn() -> Name),
+            ("UInt16", uint16_name),
+            ("UInt32", uint32_name),
+            ("UInt64", uint64_name),
+        ] {
+            if name_is1(t, s) {
+                let f = Name::str(n(), LString::new("toBitVec"));
+                return self.cases_builtin(m, c, f, false);
+            }
+        }
+        if name_is1(t, "Array") {
+            return self.cases_builtin(m, c, array_to_list_name(), true);
+        }
+        if name_is1(t, "ByteArray") {
+            return self.cases_builtin(m, c, byte_array_data_name(), false);
+        }
+        if name_is1(t, "FloatArray") {
+            return self.cases_builtin(m, c, float_array_data_name(), false);
+        }
+        if name_is1(t, "String") {
+            return self.cases_builtin(m, c, string_to_byte_array_name(), false);
+        }
+        if name_is1(t, "Float") {
+            return self.cases_builtin(m, c, float_to_model_name(), false);
+        }
+        if name_is1(t, "Float32") {
+            return self.cases_builtin(m, c, float32_to_model_name(), false);
+        }
+        if name_is1(t, "Thunk") {
+            return self.cases_thunk(m, c);
+        }
+        if name_is1(t, "Task") {
+            return self.cases_builtin(m, c, task_get_name(), true);
+        }
+        if let Some(info) = lean_calls::lean::compiler::lcnf::mono_types::has_trivial_structure_q(
+            m.inner_mut(),
+            t.clone(),
+        )?
+        .get()
+        .cloned()
+        {
+            return self.trivial_struct(m, nat_usize(info.field_idx()), c);
+        }
+        let result_type = to_mono_type(m.inner_mut(), c.result_type())?;
+        let env = m.inner().env().clone();
+        let induct_info =
+            lean_calls::lean::environment::environment_find_q_(env.clone(), t.clone(), false);
+        let Some(ConstantInfoView::InductInfo { val: induct }) =
+            induct_info.get().map(|i| i.view())
+        else {
+            panic!("expected inductive type");
+        };
+        let cases_on = lean_calls::lean::aux_recursor::mk_cases_on_name(
+            induct.to_constant_val().name().clone(),
+        );
+        if lean_calls::lean::compiler::implemented_by_attr::get_implemented_by_q(
+            env.clone(),
+            cases_on,
+        )
+        .get()
+        .is_some()
+        {
+            let type_name = lean_calls::init::prelude::name_append(t.clone(), impl_name());
+            let mut alts = Vec::new();
+            for alt in c.alts().iter() {
+                alts.push(match alt.view() {
+                    AltView::Default { code: k } => self.default_alt(m, alt, k)?,
+                    AltView::Alt {
+                        ctor_name,
+                        params: ps,
+                        code: k,
+                    } => {
+                        let impl_ctor =
+                            lean_calls::init::prelude::name_append(ctor_name.clone(), impl_name());
+                        let impl_info = lean_calls::lean::environment::environment_find_q_(
+                            env.clone(),
+                            impl_ctor.clone(),
+                            false,
+                        );
+                        let Some(ConstantInfoView::CtorInfo { val: ctor }) =
+                            impl_info.get().map(|i| i.view())
+                        else {
+                            panic!("expected constructor");
+                        };
+                        let ctor = ctor.clone();
+                        let num_new = nat_usize(ctor.num_fields()).saturating_sub(ps.len());
+                        let ps = self.field_params_for_computed_fields(
+                            m,
+                            ctor.to_constant_val().r#type(),
+                            nat_usize(ctor.num_params()),
+                            num_new,
+                            ps,
+                        )?;
+                        let k = self.code(m, k)?;
+                        Alt::alt(impl_ctor, ps, k)
+                    }
+                    _ => unreachable!("ToMono: an impure alternative"),
+                });
+            }
+            return Ok(Code::cases(Cases::mk(
+                type_name,
+                result_type,
+                c.discr().clone(),
+                LArray::from_vec(alts),
+            )));
+        }
+        let mut alts = Vec::new();
+        for alt in c.alts().iter() {
+            alts.push(match alt.view() {
+                AltView::Default { code: k } => self.default_alt(m, alt, k)?,
+                AltView::Alt {
+                    params: ps,
+                    code: k,
+                    ..
+                } => {
+                    let ps = self.params(m, ps)?;
+                    let k = self.code(m, k)?;
+                    alt_update_alt(alt, ps, k)
+                }
+                _ => unreachable!("ToMono: an impure alternative"),
+            });
+        }
+        // `c.alts.mapM`: a new array (the alternatives are never empty here).
+        Ok(code_update_cases(
+            code,
+            result_type,
+            c.discr().clone(),
+            LArray::from_vec(alts),
+        ))
+    }
+
+    /// `Code.toMono`: a declaration is converted before its continuation.
+    fn code(&mut self, m: &mut CompilerM<'_>, code: &Code) -> Res<Code> {
+        enum Pending {
+            Let(Code, LetDecl),
+            Succ(LetDecl, LetDecl),
+            Fun(Code, FunDecl),
+        }
+        let mut pending = Vec::new();
+        let mut c = code.clone();
+        let mut k = loop {
+            match c.view() {
+                CodeView::Let { decl, k } => {
+                    if let LetValueView::Const {
+                        decl_name, args, ..
+                    } = decl.value().view()
+                    {
+                        if name_is2(decl_name, "Nat", "succ") {
+                            let arg = match args.len() {
+                                1 => args.get(0).expect("Nat.succ's argument").clone(),
+                                _ => unreachable!(
+                                    "Code.toMono: Nat.succ with other than one argument"
+                                ),
+                            };
+                            let one_decl =
+                                infer_type::mk_aux_let_decl(m, PURE, lit_nat1(), x_name())?;
+                            let add_args =
+                                LArray::from_vec(vec![arg, Arg::fvar(one_decl.fvar_id().clone())]);
+                            let ty = decl.r#type().clone();
+                            let decl2 = compiler_m::update_let_decl_imp(
+                                m,
+                                PURE,
+                                decl.clone(),
+                                ty,
+                                LetValue::r#const(nat_add_name(), List::nil(), add_args),
+                            )?;
+                            pending.push(Pending::Succ(one_decl, decl2));
+                            let k = k.clone();
+                            c = k;
+                            continue;
+                        }
+                    }
+                    let decl2 = self.let_decl(m, decl)?;
+                    pending.push(Pending::Let(c.clone(), decl2));
+                    let k = k.clone();
+                    c = k;
+                }
+                CodeView::Fun { decl, k } | CodeView::Jp { decl, k } => {
+                    let decl2 = self.fun_decl(m, decl)?;
+                    pending.push(Pending::Fun(c.clone(), decl2));
+                    let k = k.clone();
+                    c = k;
+                }
+                CodeView::Unreach { r#type } => {
+                    break Code::unreach(to_mono_type(m.inner_mut(), r#type)?);
+                }
+                CodeView::Jmp { fvar_id, args } => {
+                    break code_update_jmp(&c, fvar_id.clone(), self.args(args));
+                }
+                CodeView::Return { .. } => break c.clone(),
+                CodeView::Cases { cases } => {
+                    let cases = cases.clone();
+                    break self.cases(m, &c, &cases)?;
+                }
+                _ => unreachable!("ToMono: impure code"),
+            }
+        };
+        while let Some(p) = pending.pop() {
+            k = match p {
+                Pending::Let(node, decl) => code_update_let(&node, decl, k),
+                Pending::Succ(one, decl) => Code::r#let(one, Code::r#let(decl, k)),
+                Pending::Fun(node, decl) => code_update_fun(&node, decl, k),
+            };
+        }
+        Ok(k)
+    }
+}
+
+/// `Arg.toLetValue` (Lean's own: ToMono.c calls it, so its `#[]` is Basic's).
+fn arg_to_let_value(a: &Arg) -> LetValue {
+    lean_calls::lean::compiler::lcnf::basic::to_let_value(PURE, a)
+}
+
+/// `Lean.Compiler.LCNF.Decl.toMono`.
+pub fn decl_to_mono(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
+    let mut s = ToMono {
+        type_params: FxHashSet::default(),
+    };
+    let sig = decl.to_signature();
+    let ty = to_mono_type(m.inner_mut(), sig.r#type())?;
+    let params = s.params(m, sig.params())?;
+    let value = match decl.value().view() {
+        DeclValueView::Code { code } => DeclValue::code(s.code(m, code)?),
+        DeclValueView::Extern { .. } => decl.value().clone(),
+    };
+    let sig = sig
+        .clone()
+        .with_type(ty)
+        .with_params(params)
+        .with_level_params(List::nil());
+    let decl = decl.clone().with_to_signature(sig).with_value(value);
+    crate::lcnf::phase_ext::decl_save_mono(m.inner_mut(), decl.clone())?;
+    Ok(decl)
+}

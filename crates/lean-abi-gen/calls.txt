@@ -169,6 +169,9 @@ Lean.Compiler.LCNF.Simp.DiscrM
 Lean.Compiler.NeverExtractAttr
 Lean.Compiler.LCNF.ToExpr
 Lean.Compiler.LCNF.AuxDeclCache
+Lean.Compiler.LCNF.BaseTypes
+Lean.Compiler.Specialize
+Lean.Compiler.LCNF.FixedParams
 Lean.Compiler.ClosedTermCache
 Lean.Meta.Tactic.Grind.Arith.Linear.StructId
 Lean.ToExpr
