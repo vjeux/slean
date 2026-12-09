@@ -1665,3 +1665,115 @@ pub fn postpone_elab_term(
         lean_calls::lean::elab::term::term_elab_m::postpone_elab_term_core(m, stx2, ty2)
     })
 }
+
+/// `checkDeprecatedCore constName allowSuggestion`: the deprecation linter, unless switched off.
+pub fn check_deprecated_core(
+    m: &mut TermM<'_>,
+    const_name: Name,
+    allow_suggestion: bool,
+) -> TermResult<()> {
+    if m.ctx().check_deprecated() {
+        lean_calls::lean::linter::deprecated::check_deprecated(
+            m.inner_mut(),
+            const_name,
+            allow_suggestion,
+        )?;
+    }
+    Ok(())
+}
+
+/// `mkConst constName explicitLevels`: the constant with the explicit universe levels, then fresh
+/// universe metavariables for the rest.
+pub fn mk_const(
+    m: &mut TermM<'_>,
+    const_name: Name,
+    explicit_levels: List<lean_types::lean::level::Level>,
+) -> TermResult<Expr> {
+    use lean_types::lean::declaration::ConstantValApi;
+    check_deprecated_core(m, const_name.clone(), false)?;
+    let cinfo = lean_calls::lean::elab::term::term_elab_m::get_const_val_at_mk_const(
+        m,
+        const_name.clone(),
+    )?;
+    let n_explicit = explicit_levels.iter().count();
+    let n_params = cinfo.level_params().iter().count();
+    if n_explicit > n_params {
+        let msg = MessageData::compose(
+            MessageData::compose(
+                lean_calls::lean::message::string_to_message_data(LString::new(
+                    "too many explicit universe levels for `",
+                )),
+                lean_calls::lean::message::of_name(const_name),
+            ),
+            lean_calls::lean::message::string_to_message_data(LString::new("`")),
+        );
+        return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+            .map(|_| unreachable!("throwError returns no value"));
+    }
+    let missing = lean_obj::Nat::from_u64((n_params - n_explicit) as u64);
+    let us = lean_calls::lean::meta::basic::mk_fresh_level_m_vars(m.inner_mut(), missing)?;
+    let mut levels: Vec<lean_types::lean::level::Level> = explicit_levels.iter().cloned().collect();
+    levels.extend(us.iter().cloned());
+    Ok(lean_calls::lean::expr::mk_const(
+        const_name,
+        List::from_vec(levels),
+    ))
+}
+
+/// `checkDeprecated ref e`: the deprecation linter on `e`'s head constant, at `ref`.
+pub fn check_deprecated(m: &mut TermM<'_>, r: &Syntax, e: &Expr) -> TermResult<()> {
+    let f = lean_calls::lean::expr::get_app_fn(e);
+    if let ExprView::Const { decl_name, .. } = f.view() {
+        let decl_name = decl_name.clone();
+        return with_ref(m, r, |m| check_deprecated_core(m, decl_name, true));
+    }
+    Ok(())
+}
+
+/// `throwInvalidExplicitUniversesForLocal e`.
+pub fn throw_invalid_explicit_universes_for_local(m: &mut TermM<'_>, e: Expr) -> TermResult<Obj> {
+    let msg = MessageData::compose(
+        MessageData::compose(
+            lean_calls::lean::message::string_to_message_data(LString::new(
+                "invalid use of explicit universe parameters, `",
+            )),
+            lean_calls::lean::message::of_expr(e),
+        ),
+        lean_calls::lean::message::string_to_message_data(LString::new("` is a local variable")),
+    );
+    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+}
+
+/// `mkConsts candidates explicitLevels` (deprecation checks off): each candidate constant with
+/// its projections; the levels go to the constant unless there are projections. Built by
+/// consing, so the order is reversed.
+#[allow(clippy::type_complexity)]
+pub fn mk_consts(
+    m: &mut TermM<'_>,
+    candidates: List<lean_types::Prod<Name, List<LString>>>,
+    explicit_levels: List<lean_types::lean::level::Level>,
+) -> TermResult<
+    List<
+        lean_types::Prod<
+            Expr,
+            lean_types::Prod<List<LString>, List<lean_types::lean::level::Level>>,
+        >,
+    >,
+> {
+    let mut result = List::nil();
+    for cand in candidates.iter() {
+        let (decl_name, projs) = (cand.fst().clone(), cand.snd().clone());
+        let (const_levels, proj_levels) = if projs.is_nil() {
+            (explicit_levels.clone(), List::nil())
+        } else {
+            (List::nil(), explicit_levels.clone())
+        };
+        let ctx = m.ctx().clone().with_check_deprecated(false);
+        let c = m.with_ctx(&ctx, |m| mk_const(m, decl_name, const_levels))?;
+        result = List::cons(
+            lean_types::Prod::new(c, lean_types::Prod::new(projs, proj_levels)),
+            result,
+        );
+    }
+    Ok(result)
+}
