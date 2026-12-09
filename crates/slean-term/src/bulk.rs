@@ -205,17 +205,20 @@ impl Store {
         let shards = &self.index[K_EXPR];
         let nshards = shards.len();
         let exprs = &self.data.exprs;
-        // Partition ids by shard, one bucket list per thread.
+        // Partition ids by shard, one bucket list per thread, each id with its hash: the
+        // inserts then read the buckets in order rather than the nodes (one shard's ids
+        // are about a shard count apart, so each node read would miss the caches).
         let per = n.div_ceil(threads as u32).max(1);
-        let buckets: Vec<Vec<Vec<u32>>> = std::thread::scope(|s| {
+        let buckets: Vec<Vec<Vec<[u32; 3]>>> = std::thread::scope(|s| {
             let hs: Vec<_> = (0..threads as u32)
                 .map(|t| {
                     s.spawn(move || {
-                        let mut b: Vec<Vec<u32>> = vec![Vec::new(); nshards];
+                        let mut b: Vec<Vec<[u32; 3]>> = vec![Vec::new(); nshards];
                         let start = t * per;
                         let end = (start + per).min(n);
                         for id in start..end {
-                            b[shard_of(exprs.get(id).hash)].push(id);
+                            let h = exprs.get(id).hash;
+                            b[shard_of(h)].push([id, h as u32, (h >> 32) as u32]);
                         }
                         b
                     })
@@ -236,8 +239,8 @@ impl Store {
                             let total: usize = buckets.iter().map(|b| b[sh].len()).sum();
                             table.reserve(total, |&id| exprs.get(id).hash);
                             for b in buckets {
-                                for &id in &b[sh] {
-                                    let node = exprs.get(id);
+                                for &[id, lo, hi] in &b[sh] {
+                                    let hash = u64::from(lo) | (u64::from(hi) << 32);
                                     // Exports are deduplicated by the exporter, and a
                                     // missed duplicate costs only sharing, since equality
                                     // is structural: debug builds check every insert,
@@ -245,14 +248,15 @@ impl Store {
                                     // read's time on large exports). Paths other than
                                     // bulk loading always check.
                                     if (cfg!(debug_assertions) || id % 64 == 0)
+                                        && let node = exprs.get(id)
                                         && let Some(&other) =
-                                            table.find(node.hash, |&o| exprs.get(o).same(node))
+                                            table.find(hash, |&o| exprs.get(o).same(node))
                                     {
                                         return Some(format!(
                                             "expressions {other} and {id} are identical"
                                         ));
                                     }
-                                    table.insert_unique(node.hash, id, |&o| exprs.get(o).hash);
+                                    table.insert_unique(hash, id, |&o| exprs.get(o).hash);
                                 }
                             }
                             sh += threads;
