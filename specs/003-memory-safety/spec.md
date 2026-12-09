@@ -54,7 +54,9 @@ On Dec 8 the ported crates held 1,699 `unsafe` blocks and the generated code 48,
 
 ### DEC-2 — No generated translations of compiled code
 
-Generated code never transliterates Lean's compiled code: module initializers run through slean's interpreter, and grammars are generated as safe calls to ported combinators from their definitions in the .olean files. The earlier generated initializers (32,370 `unsafe` blocks) and parser data (71k lines) are why. Dec 8, 2026.
+Generated code never transliterates Lean's compiled code. Grammars are generated as safe calls to ported combinators from their definitions in the .olean files. The generated initializer translations are deleted as their modules move to export!. The earlier generated initializers (32,370 `unsafe` blocks) and parser data (71k lines) are why. Approved by vjeux with SAFETY.md, Dec 8, 2026.
+
+Module initialization: a module's own compiled initializer runs and, under spec 002 DEC-8, registers the Rust exports and fills the Rust statics. Interpreter-driven initialization (init!) is deferred, and it MUST exist before any module's compiled object leaves the binary. A startup test checks that every module's Rust exports are the registered ones, and it fails for a module whose compiled initializer is removed. The deferral is an execution decision taken under vjeux's delegation of execution details, not his decision. Dec 8, 2026.
 
 ### DEC-3 — Transition rules
 
