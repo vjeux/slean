@@ -33,6 +33,7 @@ opaque instantiateTypeLevelParams : ConstantVal → List Level → CoreM Expr
 @[extern "l_SleanAbi_nativeHash"] opaque nativeHash : @& Expr → UInt64
 @[extern "l_SleanAbi_nativeHashM"] opaque nativeHashM : Expr → MetaM UInt64
 @[extern "l_SleanAbi_nativeHalf"] opaque nativeHalf : Float → Float
+@[extern "l_SleanAbi_hookHeadBeta"] opaque hookHeadBeta : Expr → Expr
 end SleanAbi
 
 /-- `rust` and `lean` return the same value, or throw exceptions with the same message. -/
@@ -75,6 +76,7 @@ def tests : MetaM Bool := do
     ok := (← same s!"export! native inferType {e}" (SleanAbi.nativeInferType e) (inferType e)) && ok
     ok := (← check s!"export! native UInt64 result {e}" (SleanAbi.nativeHash e == e.hash)) && ok
     ok := (← check s!"export! native EIO UInt64 result {e}" ((← SleanAbi.nativeHashM e) == e.hash)) && ok
+    ok := (← check s!"export! hook {e}" (SleanAbi.hookHeadBeta e == e.headBeta)) && ok
     ok := (← same s!"isProp {e}" (SleanAbi.isProp e) (isProp e)) && ok
     ok := (← same s!"isType {e}" (SleanAbi.isType e) (isType e)) && ok
     ok := (← same s!"typeFormerTypeLevel {e}" (SleanAbi.typeFormerTypeLevel e)

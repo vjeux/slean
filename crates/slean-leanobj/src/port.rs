@@ -703,18 +703,25 @@ macro_rules! module_init {
 
         #[allow(unused_variables)]
         unsafe fn __copy_globals() {
-            // SAFETY: called once, from the module's initializer before any reader runs; the
-            // statics are this module's own, and the original's globals are initialized (its
-            // initializer ran first).
+            // SAFETY: called from the module's initializer before any reader runs; the statics are
+            // this module's own, and the original's globals are initialized (its initializer ran
+            // first). A static the original's initializer already set (its data symbol weak, the
+            // strong one ours: spec 002 DEC-8) keeps its value: only null (zero) ones are copied.
             unsafe {
                 $(
-                    $g = $crate::port::original_global(stringify!($g));
+                    if $g.is_null() {
+                        $g = $crate::port::original_global(stringify!($g));
+                    }
                 )*
                 $($(
-                    $sg = *($crate::port::original_addr(stringify!($sg)) as *const $st);
+                    if $sg == <$st as ::core::default::Default>::default() {
+                        $sg = *($crate::port::original_addr(stringify!($sg)) as *const $st);
+                    }
                 )*)?
                 $($(
-                    $pg = $crate::port::original_global(stringify!($pg));
+                    if $pg.is_null() {
+                        $pg = $crate::port::original_global(stringify!($pg));
+                    }
                 )*)?
             }
         }

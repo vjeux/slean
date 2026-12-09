@@ -528,6 +528,29 @@ pub(crate) fn skeleton_parts(
         );
         fns.push((s.clone(), params, result, comment));
     }
+    // Every zero-initialized global of the original object, referenced elsewhere or not (a private
+    // constant only the original's own code reads, which the interpreter can also read by name):
+    // the port's initializer sets each from the original's, the set `cargo xtask slean`'s
+    // unset-globals check requires (spec 016 FR17).
+    let listed: BTreeSet<String> = globals
+        .iter()
+        .chain(&aliases)
+        .cloned()
+        .chain(scalars.iter().map(|(s, _)| s.clone()))
+        .collect();
+    for (s, &zeroed) in &data {
+        if !zeroed || !s.starts_with("l_") || skip.contains(s) || listed.contains(s) {
+            continue;
+        }
+        let scalar = decls
+            .get(s)
+            .and_then(|d| rust_type(d.result_type()))
+            .filter(|t| *t != "O");
+        match scalar {
+            Some(t) => scalars.push((s.clone(), t)),
+            None => globals.push(s.clone()),
+        }
+    }
     let referenced_init: BTreeSet<&str> = undefined
         .iter()
         .filter_map(|u| u.strip_prefix("initialize_"))

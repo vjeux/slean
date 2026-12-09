@@ -431,6 +431,19 @@ lean_obj::export! {
     native fn l_SleanAbi_nativeHash(e: &lean_types::lean::expr::Expr) -> u64 = crate::selftest::native_hash boxed l_SleanAbi_nativeHash___boxed;
     native fn l_SleanAbi_nativeHashM(e: lean_types::lean::expr::Expr, s0: slot, s1: slot, s2: slot, s3: slot, w: void) -> eio u64 via lean_types::monad::MetaM<'_> = crate::selftest::native_hash_m boxed l_SleanAbi_nativeHashM___boxed;
     native fn l_SleanAbi_nativeHalf(x: f64) -> f64 = crate::selftest::native_half boxed l_SleanAbi_nativeHalf___boxed;
+    native fn slean_abi_hook_original(e: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = crate::selftest::hook_original;
+    hook fn l_SleanAbi_hookHeadBeta(e: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = crate::selftest::hook_head_beta original slean_abi_hook_original module "SleanAbi.Hook";
+}
+
+/// The original of the selftest's hook (a lean-patch would export Lean's body under this name):
+/// `Expr.headBeta`.
+pub fn hook_original(e: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr {
+    lean_calls::lean::expr::head_beta(e)
+}
+
+/// `SleanAbi.hookHeadBeta`'s Rust side: `Expr.headBeta`, run when module `SleanAbi.Hook` is on.
+pub fn hook_head_beta(e: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr {
+    lean_calls::lean::expr::head_beta(e)
 }
 
 /// `SleanAbi.nativeHash`: `Expr.hash`, a UInt64 result (boxed by the boxed form).
@@ -484,6 +497,8 @@ pub fn entry_points() -> Vec<*const ()> {
         l_SleanAbi_nativeHashM___boxed as *const (),
         l_SleanAbi_nativeHalf as *const (),
         l_SleanAbi_nativeHalf___boxed as *const (),
+        slean_abi_hook_original as *const (),
+        l_SleanAbi_hookHeadBeta as *const (),
         l_SleanAbi_callsNatMkInstAdd as *const (),
         l_SleanAbi_callsInferType as *const (),
         l_SleanAbi_callsInferType___boxed as *const (),

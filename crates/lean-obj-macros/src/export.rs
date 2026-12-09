@@ -352,7 +352,7 @@ struct RedArg {
 }
 
 /// `port "Lean.Name" = crate::path { fn …; boxed …; red_arg …; }`
-struct Port {
+pub(crate) struct Port {
     lean: LitStr,
     rust: Path,
     unchecked: bool,
@@ -364,6 +364,9 @@ struct Port {
     handle: Option<Type>,
     boxed: Option<Ident>,
     red_arg: Option<RedArg>,
+    /// A hook (`hook fn ...`): the module whose switches it honors and its original's C symbol,
+    /// called directly (a module's port finds `MODULE` and its renamed original instead).
+    hook: Option<(LitStr, Ident)>,
 }
 
 fn kw(input: ParseStream, word: &str) -> syn::Result<()> {
@@ -446,8 +449,58 @@ impl Parse for Port {
             handle,
             boxed,
             red_arg,
+            hook: None,
         })
     }
+}
+
+/// `hook fn sym(params) -> T [via H] = path original osym module "M" [boxed sym___boxed];`: a C
+/// entry that a lean-patch calls in place of a Lean definition (whose body the patch exports as
+/// `osym`). It runs the Rust function, honoring module `M`'s switches as a port does: the
+/// original with the module off, both compared under `SLEAN_RUST_CHECK`.
+fn parse_hook(input: ParseStream) -> syn::Result<Port> {
+    kw(input, "hook")?;
+    input.parse::<Token![fn]>()?;
+    let symbol: Ident = input.parse()?;
+    let ps;
+    parenthesized!(ps in input);
+    let params: Vec<Param> = Punctuated::<Param, Token![,]>::parse_terminated(&ps)?
+        .into_iter()
+        .collect();
+    input.parse::<Token![->]>()?;
+    let (ret, ret_ty) = parse_ret(input)?;
+    let handle = if peek_kw(input, "via") {
+        input.parse::<Ident>()?;
+        Some(input.parse::<Type>()?)
+    } else {
+        None
+    };
+    input.parse::<Token![=]>()?;
+    let rust: Path = input.parse()?;
+    kw(input, "original")?;
+    let original: Ident = input.parse()?;
+    kw(input, "module")?;
+    let module: LitStr = input.parse()?;
+    let boxed = if peek_kw(input, "boxed") {
+        input.parse::<Ident>()?;
+        Some(input.parse()?)
+    } else {
+        None
+    };
+    input.parse::<Token![;]>()?;
+    Ok(Port {
+        lean: LitStr::new(&symbol.to_string(), symbol.span()),
+        rust,
+        unchecked: false,
+        symbol,
+        params,
+        ret,
+        ret_ty,
+        handle,
+        boxed,
+        red_arg: None,
+        hook: Some((module, original)),
+    })
 }
 
 struct Forward {
@@ -667,12 +720,12 @@ impl Parse for Native {
     }
 }
 
-/// `export!`'s input: a module, the crate's `entry_points [m, ..];`, or native entries (optionally
-/// named, `natives m;`, for `entry_points` to list).
+/// `export!`'s input: a module, the crate's `entry_points [m, ..];`, or native entries and hooks
+/// (optionally named, `natives m;`, for `entry_points` to list).
 pub(crate) enum Export {
     Module(Box<Module>),
     EntryPoints(Vec<Ident>),
-    Natives(Option<Ident>, Vec<Native>),
+    Natives(Option<Ident>, Vec<Native>, Vec<Port>),
 }
 
 impl Parse for Export {
@@ -691,12 +744,16 @@ impl Parse for Export {
         } else {
             None
         };
-        if name.is_some() || peek_kw(input, "native") {
-            let mut natives = Vec::new();
+        if name.is_some() || peek_kw(input, "native") || peek_kw(input, "hook") {
+            let (mut natives, mut hooks) = (Vec::new(), Vec::new());
             while !input.is_empty() {
-                natives.push(input.parse()?);
+                if peek_kw(input, "hook") {
+                    hooks.push(parse_hook(input)?);
+                } else {
+                    natives.push(input.parse()?);
+                }
             }
-            return Ok(Export::Natives(name, natives));
+            return Ok(Export::Natives(name, natives, hooks));
         }
         Ok(Export::Module(Box::new(input.parse()?)))
     }
@@ -811,6 +868,27 @@ fn entry(
     let types: Vec<Tokens> = cps.iter().map(|(_, t)| t.tokens()).collect();
     let names: Vec<&Ident> = cps.iter().map(|(n, _)| n).collect();
     let sym = symbol.to_string();
+    // The module whose switches the entry honors, and its original.
+    let module = match &port.hook {
+        Some((m, _)) => quote!(#m),
+        None => quote!(MODULE),
+    };
+    let original = match &port.hook {
+        Some((_, o)) => quote! {
+            unsafe extern "C" {
+                fn #o(#(#decl),*) -> #c_ret_t;
+            }
+            // SAFETY: the hook's original (the lean-patch's export of Lean's body) has this C
+            // signature.
+            let lean = move || unsafe { #o(#(#names),*) };
+        },
+        None => quote! {
+            static ORIGINAL: ::core::sync::atomic::AtomicUsize = ::core::sync::atomic::AtomicUsize::new(0);
+            type F = unsafe extern "C" fn(#(#types),*) -> #c_ret_t;
+            // SAFETY: the original, linked renamed, has this C signature (the same IR declaration).
+            let lean = move || unsafe { ::slean_leanobj::port::original_cached::<F>(&ORIGINAL, #sym)(#(#names),*) };
+        },
+    };
     let check = if port.unchecked {
         quote!(rust())
     } else if !cells.is_empty() || !restored.is_empty() {
@@ -821,23 +899,20 @@ fn entry(
             ));
         }
         if restored.is_empty() {
-            quote!(unsafe { ::slean_leanobj::crosscheck_m::monadic(MODULE, #lean, &[#(#cells),*], &[#(#owned),*], rust, lean) })
+            quote!(unsafe { ::slean_leanobj::crosscheck_m::monadic(#module, #lean, &[#(#cells),*], &[#(#owned),*], rust, lean) })
         } else {
-            quote!(unsafe { ::slean_leanobj::crosscheck_m::monadic_cells(MODULE, #lean, &[#(#cells),*], &[#(#restored),*], &[#(#owned),*], rust, lean) })
+            quote!(unsafe { ::slean_leanobj::crosscheck_m::monadic_cells(#module, #lean, &[#(#cells),*], &[#(#restored),*], &[#(#owned),*], rust, lean) })
         }
     } else if c_ret == CTy::O {
-        quote!(::slean_leanobj::port::object(MODULE, #lean, ::slean_leanobj::crosscheck::Shape::Full, &[#(#owned),*], rust, lean))
+        quote!(::slean_leanobj::port::object(#module, #lean, ::slean_leanobj::crosscheck::Shape::Full, &[#(#owned),*], rust, lean))
     } else {
-        quote!(::slean_leanobj::port::scalar(MODULE, #lean, &[#(#owned),*], rust, lean))
+        quote!(::slean_leanobj::port::scalar(#module, #lean, &[#(#owned),*], rust, lean))
     };
     Ok(quote! {
         #[unsafe(no_mangle)]
         pub unsafe extern "C" fn #symbol(#(#decl),*) -> #c_ret_t {
-            static ORIGINAL: ::core::sync::atomic::AtomicUsize = ::core::sync::atomic::AtomicUsize::new(0);
-            type F = unsafe extern "C" fn(#(#types),*) -> #c_ret_t;
-            // SAFETY: the original, linked renamed, has this C signature (the same IR declaration).
-            let lean = move || unsafe { ::slean_leanobj::port::original_cached::<F>(&ORIGINAL, #sym)(#(#names),*) };
-            if !::slean_leanobj::port::enabled(MODULE) {
+            #original
+            if !::slean_leanobj::port::enabled(#module) {
                 return lean();
             }
             // SAFETY: each argument is what the IR declares (owned or borrowed per its flags); the
@@ -1191,20 +1266,25 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
             }
         }
     };
-    // After the original's initializer: its zero-initialized globals copied into the Rust ones, and
-    // the constants defined in Rust stored (once, persistent, as Lean's initializer stores its
-    // constants).
+    // After the original's initializer: its zero-initialized globals copied into the Rust ones that
+    // are still null (with the original's data symbols weak, its initializer already set ours:
+    // spec 002 DEC-8), and the constants defined in Rust stored over whatever the original stored
+    // (once, persistent, as Lean's initializer stores its constants).
     let gp_syms: Vec<&Ident> = m.global_ports.iter().map(|(s, _)| s).collect();
     let gp_paths: Vec<&Path> = m.global_ports.iter().map(|(_, p)| p).collect();
     let copy = quote! {
-        #( #globals = ::slean_leanobj::port::original_global(#global_names); )*
         #(
-            if #gp_syms.is_null() {
+            if #globals.is_null() {
+                #globals = ::slean_leanobj::port::original_global(#global_names);
+            }
+        )*
+        if !__GLOBAL_PORTS_SET.swap(true, ::core::sync::atomic::Ordering::Relaxed) {
+            #({
                 let v = ::lean_obj::ffi::into_raw(#gp_paths());
                 lean_mark_persistent(v);
                 #gp_syms = v;
-            }
-        )*
+            })*
+        }
     };
     Ok(quote! {
         #[doc = concat!("`", #name, "`.")]
@@ -1213,6 +1293,9 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
             use ::slean_rt::lean::*;
             const MODULE: &str = #name;
             type O = *mut lean_object;
+            /// Whether the constants defined in Rust are stored (by the first initializer to run).
+            static __GLOBAL_PORTS_SET: ::core::sync::atomic::AtomicBool =
+                ::core::sync::atomic::AtomicBool::new(false);
 
             ::slean_leanobj::forward! {
                 #(#forwards)*
@@ -1359,21 +1442,24 @@ fn expand_native(n: &Native) -> syn::Result<Tokens> {
 pub(crate) fn expand(e: &Export) -> syn::Result<Tokens> {
     match e {
         Export::Module(m) => expand_module(m),
-        Export::Natives(name, ns) => {
+        Export::Natives(name, ns, hooks) => {
             let mut out = Tokens::new();
-            for n in ns {
-                out.extend(expand_native(n)?);
-            }
-            let Some(name) = name else {
-                return Ok(out);
-            };
             let mut syms = Vec::new();
             for n in ns {
+                out.extend(expand_native(n)?);
                 syms.push(n.symbol.clone());
                 if let Some(b) = &n.boxed {
                     syms.push(b.clone());
                 }
             }
+            for h in hooks {
+                let (t, s) = expand_port(h)?;
+                out.extend(t);
+                syms.extend(s);
+            }
+            let Some(name) = name else {
+                return Ok(out);
+            };
             Ok(quote! {
                 pub mod #name {
                     #out
