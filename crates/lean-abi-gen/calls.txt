@@ -250,3 +250,4 @@ Lean.Elab.Tactic.Decide
 Lean.Meta.Native
 Lean.Meta.Tactic.AuxLemma
 Lean.Util.CollectLevelParams
+Lean.Meta.Coe

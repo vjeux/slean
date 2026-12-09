@@ -547,3 +547,10 @@ lean_obj::global! {
     /// `Lean.Elab.Term.debug.byAsSorry`
     pub static BY_AS_SORRY: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_Term_debug_byAsSorry";
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.throwError._at_.Lean.throwErrorAt._at_.Lean.Elab.liftMacroM._at_._private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabTermAux.spec_0.spec_3.spec_9` (calls-aux.txt)
+    pub fn term_throw_error(m: &mut lean_types::monad::TermM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwError___at___00Lean_throwErrorAt___at___00Lean_Elab_liftMacroM___at___00__private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_elabTermAux_spec__0_spec__3_spec__9"(_, msg, m..6);
+    /// `Lean.instantiateMVars._at_.Lean.Elab.Term.MVarErrorInfo.logError.spec_0` (calls-aux.txt)
+    pub fn term_instantiate_mvars(m: &mut lean_types::monad::TermM<'_>, e: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_instantiateMVars___at___00Lean_Elab_Term_MVarErrorInfo_logError_spec__0"(e, m..6);
+}

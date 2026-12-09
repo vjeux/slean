@@ -237,3 +237,5 @@ Lean.Elab.Term.tryPostpone = term::term_elab_m::try_postpone
 # pending (batch off until the landing gate): Lean.Elab.Term.getSyntheticMVarDecl? = term::term_elab_m::get_synthetic_mvar_decl_q
 # pending (batch off until the landing gate): Lean.Elab.Term.isTacticOrPostponedHole? = term::term_elab_m::is_tactic_or_postponed_hole_q
 # pending (batch off until the landing gate): Lean.Elab.Term.mkTermInfo = term::term_elab_m::mk_term_info
+# pending (batch off until the landing gate): Lean.Elab.Term.ensureType = term::term_elab_m::ensure_type
+# pending (batch off until the landing gate): Lean.Elab.Term.elabType = term::term_elab_m::elab_type

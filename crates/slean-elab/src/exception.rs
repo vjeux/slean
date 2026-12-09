@@ -36,6 +36,11 @@ fn internal(id: &InternalExceptionId) -> Exception {
     Exception::internal(id.clone(), EMPTY.get().clone())
 }
 
+/// `Exception.internal abortTermExceptionId`: what `throwAbortTerm` throws.
+pub fn abort_term_exception() -> Exception {
+    internal(ABORT_TERM_EXCEPTION_ID.get())
+}
+
 /// `Exception.internal postponeExceptionId`: what `throwPostpone` throws.
 pub fn postpone_exception() -> Exception {
     internal(POSTPONE_EXCEPTION_ID.get())

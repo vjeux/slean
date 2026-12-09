@@ -432,3 +432,72 @@ pub fn mk_term_info(
     );
     Ok(lean_types::init::core::Sum::inl(Info::of_term_info(info)))
 }
+
+/// `ensureType e`: `e` when it is a type, or unifies with a sort, or coerces to one; otherwise
+/// Lean's "type expected" error (abort when `e` already holds a synthetic sorry).
+pub fn ensure_type(m: &mut TermM<'_>, e: Expr) -> TermResult<Expr> {
+    use lean_calls::lean::elab::term::term_elab_m::{term_instantiate_mvars, term_throw_error};
+    use lean_calls::lean::message::{of_expr, string_to_message_data};
+    use lean_calls::lean::meta::basic::{infer_type, is_expr_def_eq, mk_fresh_level_m_var};
+    if lean_calls::lean::meta::infer_type::is_type(m.inner_mut(), e.clone())? {
+        return Ok(e);
+    }
+    let e_type = infer_type(m.inner_mut(), e.clone())?;
+    let u = mk_fresh_level_m_var(m.inner_mut())?;
+    let sort = lean_calls::lean::expr::mk_sort(u);
+    if is_expr_def_eq(m.inner_mut(), e_type.clone(), sort)? {
+        return Ok(e);
+    }
+    if let Some(coerced) = lean_calls::lean::meta::coe::coerce_to_sort_q(m.inner_mut(), e.clone())?
+        .get()
+        .cloned()
+    {
+        return Ok(coerced);
+    }
+    let e2 = term_instantiate_mvars(m, e.clone())?;
+    if lean_calls::lean::util::sorry::expr_has_synthetic_sorry(&e2) {
+        return Err(crate::exception::abort_term_exception());
+    }
+    let e3 = term_instantiate_mvars(m, e)?;
+    let t3 = term_instantiate_mvars(m, e_type)?;
+    let msg = MessageData::compose(
+        MessageData::compose(
+            MessageData::compose(
+                MessageData::compose(
+                    string_to_message_data(LString::new("type expected, got\n  (")),
+                    of_expr(e3),
+                ),
+                string_to_message_data(LString::new(" : ")),
+            ),
+            of_expr(t3),
+        ),
+        string_to_message_data(LString::new(")")),
+    );
+    term_throw_error(m, msg).map(|_| unreachable!("throwError returns no value"))
+}
+
+/// `elabType stx`: `stx` elaborated as a type.
+pub fn elab_type(m: &mut TermM<'_>, stx: Syntax) -> TermResult<Expr> {
+    let u = lean_calls::lean::meta::basic::mk_fresh_level_m_var(m.inner_mut())?;
+    let sort = lean_calls::lean::expr::mk_sort(u);
+    let ty = lean_calls::lean::elab::term::term_elab_m::elab_term(
+        m,
+        stx.clone(),
+        LOption::some(sort),
+        true,
+        true,
+    )?;
+    with_ref(m, &stx, |m| ensure_type(m, ty))
+}
+
+/// `withRef ref x` in `TermElabM`: `x` with the core context's reference at `ref` (when it has
+/// a position).
+fn with_ref<R>(m: &mut TermM<'_>, r: &Syntax, f: impl FnOnce(&mut TermM<'_>) -> R) -> R {
+    let core_ctx = m.inner().inner().ctx().clone();
+    let new_ref = lean_calls::init::prelude::replace_ref(r, core_ctx.r#ref());
+    let core_ctx = core_ctx.with_ref(new_ref);
+    m.with_inner(
+        |meta| meta.map_inner(|core| core.rebind(&core_ctx)),
+        |m| f(m),
+    )
+}
