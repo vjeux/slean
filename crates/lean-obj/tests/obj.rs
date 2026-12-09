@@ -381,3 +381,14 @@ fn scalar_array_shared_pushes_grow_from_the_size() {
     assert_eq!(a.as_slice()[201], 199);
     assert_eq!(kept[100].len(), 102);
 }
+
+/// spec 002 FR14: a closure built from a Rust function is recognized as one (check mode compares
+/// such closures by arity); other objects are not.
+#[test]
+fn rust_closures_are_recognized() {
+    use lean_obj::closure::{Closure, is_rust_closure};
+    let f = Closure::from_fn(1, |args: Vec<Obj>| args[0].clone());
+    assert!(is_rust_closure(&f.into_obj()));
+    assert!(!is_rust_closure(&Obj::boxed(3)));
+    assert!(!is_rust_closure(&LString::new("closure").into_obj()));
+}

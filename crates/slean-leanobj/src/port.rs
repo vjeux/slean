@@ -603,8 +603,14 @@ pub fn object(
     // SAFETY: owned results.
     crate::crosscheck::begin_pair();
     // Tasks each run made finish by timing: every task digests as running (spec 002 FR11).
+    // A Rust closure in the port's result: every closure of the pair by arity (spec 002 FR14).
+    use crate::crosscheck::PairClosures;
+    crate::crosscheck::pair_closure_mode(PairClosures::Start);
     let shape_r = crate::crosscheck::with_opaque_tasks(|| unsafe {
-        let s = shape.of(r);
+        let mut s = shape.of(r);
+        if crate::crosscheck::pair_closure_mode(PairClosures::Check) {
+            s = shape.of(r);
+        }
         lean_dec(r);
         s
     });
@@ -616,6 +622,7 @@ pub fn object(
     crate::crosscheck::second_of_pair();
     let shape_l = crate::crosscheck::with_opaque_tasks(|| unsafe { shape.of(l) });
     crate::crosscheck::end_pair();
+    crate::crosscheck::pair_closure_mode(PairClosures::End);
     if !crate::crosscheck::same_result(&shape_l, &shape_r) {
         log_mismatch(module, function, call, &digest(&shape_l), &digest(&shape_r));
     }

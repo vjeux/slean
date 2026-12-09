@@ -361,10 +361,55 @@ thread_local! {
 /// At most this many retained heap digests per thread; then all are released.
 const HEAP_DIGESTS_MAX: usize = 1 << 14;
 
-/// The cache key of `o`: its address, and whether tasks digest as running (bit 0; objects are
-/// aligned), since a subgraph holding a task digests differently in the two modes.
+/// The cache key of `o`: its address, whether tasks digest as running (bit 0; objects are
+/// aligned) and whether closures digest by arity (bit 1), since a subgraph holding a task or a
+/// closure digests differently in those modes.
 fn cache_key(o: *mut lean_object) -> usize {
-    o as usize | opaque_tasks() as usize
+    o as usize | opaque_tasks() as usize | (closures_by_arity() as usize) << 1
+}
+
+thread_local! {
+    /// Whether every closure digests by its remaining arity only (see [`pair_closure_mode`]).
+    static CLOSURES_BY_ARITY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Whether a digest since the last [`pair_closure_mode`] reset reached a Rust closure.
+    static SAW_RUST_CLOSURE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+fn closures_by_arity() -> bool {
+    CLOSURES_BY_ARITY.with(|c| c.get())
+}
+
+/// Closures in a compared pair (spec 002 FR14): a Rust closure (`Closure::from_fn`, a port's
+/// `MessageData.ofLazyM`) where the original has a compiled Lean lambda digests by arity only,
+/// and then so does every closure of the pair. `PairClosures::Start` before the port's digests
+/// resets; `Check` after them says whether they reached a Rust closure (then the caller redoes
+/// them, and does Lean's, in that mode); `End` after Lean's resets.
+pub fn pair_closure_mode(step: PairClosures) -> bool {
+    match step {
+        PairClosures::Start => {
+            SAW_RUST_CLOSURE.with(|s| s.set(false));
+            CLOSURES_BY_ARITY.with(|c| c.set(false));
+            false
+        }
+        PairClosures::Check => {
+            let saw = SAW_RUST_CLOSURE.with(|s| s.get());
+            if saw {
+                CLOSURES_BY_ARITY.with(|c| c.set(true));
+            }
+            saw
+        }
+        PairClosures::End => {
+            CLOSURES_BY_ARITY.with(|c| c.set(false));
+            false
+        }
+    }
+}
+
+/// The steps of [`pair_closure_mode`].
+pub enum PairClosures {
+    Start,
+    Check,
+    End,
 }
 
 /// Whether tasks digest as running here (see [`with_opaque_tasks`]).
@@ -377,7 +422,7 @@ fn cache_heap_digest(o: *mut lean_object, h: u64) {
     HEAP_DIGESTS.with(|c| {
         let mut c = c.borrow_mut();
         let release: Vec<usize> = if c.len() >= HEAP_DIGESTS_MAX {
-            c.drain().map(|(k, _)| k & !1).collect()
+            c.drain().map(|(k, _)| k & !3).collect()
         } else {
             Vec::new()
         };
@@ -600,10 +645,20 @@ unsafe fn digest(
         } else if tag == LeanClosure {
             let c = new as *mut lean_closure_object;
             let fixed = (*c).m_num_fixed as usize;
-            h = mix(mix(h, (*c).m_arity as u64), fixed as u64);
-            let args = (*c).m_objs.as_ptr();
-            for i in 0..fixed {
-                h = mix(h, contents_digest(*args.add(i), memo, budget)?);
+            let rust =
+                lean_obj::closure::is_rust_closure(lean_obj::ffi::borrow::<lean_obj::Obj>(&new));
+            if rust {
+                SAW_RUST_CLOSURE.with(|s| s.set(true));
+            }
+            if rust || closures_by_arity() {
+                // By its remaining arity only (spec 002 FR14).
+                h = mix(mix(h, CLOSURE_BY_ARITY), (*c).m_arity as u64 - fixed as u64);
+            } else {
+                h = mix(mix(h, (*c).m_arity as u64), fixed as u64);
+                let args = (*c).m_objs.as_ptr();
+                for i in 0..fixed {
+                    h = mix(h, contents_digest(*args.add(i), memo, budget)?);
+                }
             }
         } else {
             h = mix(h, new as u64);
@@ -844,6 +899,9 @@ const LARGE_CONTENTS: u64 = 0x7a5c_0000_0000_0003;
 
 /// What [`serialize_diff`] writes for a task that has not finished.
 const PENDING_TASK: u64 = 0x7a5c_0000_0000_0001;
+
+/// What a closure digested by arity writes before its remaining arity (spec 002 FR14).
+const CLOSURE_BY_ARITY: u64 = 0x7a5c_0000_0000_0004;
 
 /// The value of a finished task.
 unsafe fn finished_task_value(t: *mut lean_object) -> Option<*mut lean_object> {
@@ -1221,6 +1279,35 @@ mod structural_tests {
             lean_dec(p1);
             lean_dec(p2);
             lean_dec(pending);
+            // spec 002 FR14: a Rust closure where the original has a compiled lambda: the pair's
+            // closures digest by remaining arity; two compiled closures still by contents.
+            unsafe extern "C" fn never(
+                _: *mut lean_object,
+                _: *mut lean_object,
+            ) -> *mut lean_object {
+                unreachable!()
+            }
+            let lam = |x: usize| {
+                let c = lean_alloc_closure(never as *mut core::ffi::c_void, 2, 1);
+                lean_closure_set(c, 0, lean_box(x));
+                ctor(0, &[c])
+            };
+            let f = lean_obj::closure::Closure::from_fn(1, |a| a[0].clone());
+            let rust = ctor(0, &[lean_obj::ffi::into_raw(f)]);
+            let (lam5, lam6) = (lam(5), lam(6));
+            assert_ne!(d(lam5), d(lam6), "compiled closures by contents");
+            pair_closure_mode(PairClosures::Start);
+            let _ = d(rust);
+            assert!(
+                pair_closure_mode(PairClosures::Check),
+                "the port's value has a Rust closure"
+            );
+            assert_eq!(d(rust), d(lam5), "both by arity in that pair");
+            pair_closure_mode(PairClosures::End);
+            assert_ne!(d(lam5), d(lam6), "contents again after the pair");
+            for o in [rust, lam5, lam6] {
+                lean_dec(o);
+            }
             // spec 002 FR11: promises (an `IO.CancelToken`'s: each run makes its own) digest as
             // running, not by address.
             let pr1 = slean_rt::task::lean_io_promise_new();

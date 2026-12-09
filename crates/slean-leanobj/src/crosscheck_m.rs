@@ -157,8 +157,16 @@ pub unsafe fn compare(
         // A ref or thunk both runs' values and states reach is digested once, at the port's
         // turn: other threads change their contents in between (spec 002 FR11).
         crate::crosscheck::begin_pair();
-        let words_port = serialize_value(r_port);
-        let states_port = serialize_states(refs, &snapshot);
+        // A Rust closure in the port's value or states: every closure of the pair by arity
+        // (spec 002 FR14).
+        use crate::crosscheck::PairClosures;
+        crate::crosscheck::pair_closure_mode(PairClosures::Start);
+        let mut words_port = serialize_value(r_port);
+        let mut states_port = serialize_states(refs, &snapshot);
+        if crate::crosscheck::pair_closure_mode(PairClosures::Check) {
+            words_port = serialize_value(r_port);
+            states_port = serialize_states(refs, &snapshot);
+        }
         // Under SLEAN_RUST_CHECK_VERBOSE, the port's final states are kept to locate a difference.
         let verbose = std::env::var_os("SLEAN_RUST_CHECK_VERBOSE").is_some();
         let finals_port: Vec<*mut lean_object> = if verbose {
@@ -183,6 +191,7 @@ pub unsafe fn compare(
         let words_lean = serialize_value(r_lean);
         let states_lean = serialize_states(refs, &snapshot);
         crate::crosscheck::end_pair();
+        crate::crosscheck::pair_closure_mode(PairClosures::End);
         // A heartbeat difference is confirmed by one more run of the port from the same state
         // (see `port::warm_heartbeats`: the first use of a shared closed term allocates in
         // whichever implementation runs first); Lean's resulting state is put back after it.

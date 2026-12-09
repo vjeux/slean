@@ -110,6 +110,30 @@ trampolines! {
     tramp15(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15);
 }
 
+/// Whether `o` is a closure built by [`Closure::from_fn`] or [`Closure::from_monadic_fn`] (a Rust
+/// function behind a trampoline), not a compiled Lean function: check mode compares such
+/// closures by arity (spec 002 FR14).
+pub fn is_rust_closure(o: &Obj) -> bool {
+    let p = o.as_raw();
+    // SAFETY: `p` is a live object; a closure's fixed arguments are read within its fixed count,
+    // and an external object's class is its own field.
+    unsafe {
+        if slean_rt::lean::lean_is_scalar(p)
+            || slean_rt::lean::lean_ptr_tag(p) != slean_rt::lean::LeanClosure
+        {
+            return false;
+        }
+        let c = p as *mut slean_rt::lean::lean_closure_object;
+        if (*c).m_num_fixed < 1 {
+            return false;
+        }
+        let first = *(*c).m_objs.as_ptr();
+        !slean_rt::lean::lean_is_scalar(first)
+            && slean_rt::lean::lean_ptr_tag(first) == slean_rt::lean::LeanExternal
+            && (*(first as *mut slean_rt::lean::lean_external_object)).m_class == class()
+    }
+}
+
 impl Closure {
     fn from_boxed(arity: usize, f: BoxedFn) -> Closure {
         let fun: *const c_void = match arity {
