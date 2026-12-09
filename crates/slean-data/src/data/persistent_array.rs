@@ -473,7 +473,7 @@ fn for_each(t: &PArr, start: &Nat, f: &mut impl FnMut(&Obj)) {
 }
 
 /// The elements, in order.
-fn elems(t: &PArr) -> Vec<Obj> {
+pub(crate) fn elems(t: &PArr) -> Vec<Obj> {
     let mut v = Vec::new();
     for_each(t, &nat(0), &mut |x| v.push(x.clone()));
     v

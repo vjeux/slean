@@ -9,6 +9,7 @@
 pub mod data;
 pub mod monad;
 pub mod util;
+pub mod vocab;
 
 #[path = "gen/exports.rs"]
 pub mod exports;

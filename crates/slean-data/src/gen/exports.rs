@@ -2775,6 +2775,684 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_declaration = "Lean.Declaration";
+    initializers runtime_initialize_Lean_Declaration, meta_initialize_Lean_Declaration, initialize_Lean_Declaration;
+    imports [
+        Lean_Expr: runtime_initialize_Lean_Expr, initialize_Lean_Expr;
+        Init_Data_Ord_UInt: runtime_initialize_Init_Data_Ord_UInt, initialize_Init_Data_Ord_UInt;
+        Init_Data_ToString_Macro: runtime_initialize_Init_Data_ToString_Macro, initialize_Init_Data_ToString_Macro;
+    ];
+    phases runtime [runtime_initialize_Lean_Expr, runtime_initialize_Init_Data_Ord_UInt, runtime_initialize_Init_Data_ToString_Macro] meta [];
+    forward [
+        l_Lean_AxiomVal_isUnsafeEx___boxed(O) -> O; // Lean.AxiomVal.isUnsafeEx (boxed)
+        l_Lean_ConstantInfo_axiomInfo_elim(O, O, O, O) -> O; // Lean.ConstantInfo.axiomInfo.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_ConstantInfo_axiomInfo_elim___redArg(O, O) -> O; // Lean.ConstantInfo.axiomInfo.elim._redArg def (Object, TObject) : TObject
+        l_Lean_ConstantInfo_ctorElim(O, O, O, O, O) -> O; // Lean.ConstantInfo.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Lean_ConstantInfo_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.ConstantInfo.ctorElim (boxed)
+        l_Lean_ConstantInfo_ctorElim___redArg(O, O) -> O; // Lean.ConstantInfo.ctorElim._redArg def (Object, TObject) : TObject
+        l_Lean_ConstantInfo_ctorInfo_elim(O, O, O, O) -> O; // Lean.ConstantInfo.ctorInfo.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_ConstantInfo_ctorInfo_elim___redArg(O, O) -> O; // Lean.ConstantInfo.ctorInfo.elim._redArg def (Object, TObject) : TObject
+        l_Lean_ConstantInfo_defnInfo_elim(O, O, O, O) -> O; // Lean.ConstantInfo.defnInfo.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_ConstantInfo_defnInfo_elim___redArg(O, O) -> O; // Lean.ConstantInfo.defnInfo.elim._redArg def (Object, TObject) : TObject
+        l_Lean_ConstantInfo_inductInfo_elim(O, O, O, O) -> O; // Lean.ConstantInfo.inductInfo.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_ConstantInfo_inductInfo_elim___redArg(O, O) -> O; // Lean.ConstantInfo.inductInfo.elim._redArg def (Object, TObject) : TObject
+        l_Lean_ConstantInfo_opaqueInfo_elim(O, O, O, O) -> O; // Lean.ConstantInfo.opaqueInfo.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_ConstantInfo_opaqueInfo_elim___redArg(O, O) -> O; // Lean.ConstantInfo.opaqueInfo.elim._redArg def (Object, TObject) : TObject
+        l_Lean_ConstantInfo_quotInfo_elim(O, O, O, O) -> O; // Lean.ConstantInfo.quotInfo.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_ConstantInfo_quotInfo_elim___redArg(O, O) -> O; // Lean.ConstantInfo.quotInfo.elim._redArg def (Object, TObject) : TObject
+        l_Lean_ConstantInfo_recInfo_elim(O, O, O, O) -> O; // Lean.ConstantInfo.recInfo.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_ConstantInfo_recInfo_elim___redArg(O, O) -> O; // Lean.ConstantInfo.recInfo.elim._redArg def (Object, TObject) : TObject
+        l_Lean_ConstantInfo_thmInfo_elim(O, O, O, O) -> O; // Lean.ConstantInfo.thmInfo.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_ConstantInfo_thmInfo_elim___redArg(O, O) -> O; // Lean.ConstantInfo.thmInfo.elim._redArg def (Object, TObject) : TObject
+        l_Lean_ConstructorVal_isUnsafeEx___boxed(O) -> O; // Lean.ConstructorVal.isUnsafeEx (boxed)
+        l_Lean_Declaration_axiomDecl_elim(O, O, O, O) -> O; // Lean.Declaration.axiomDecl.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Declaration_axiomDecl_elim___redArg(O, O) -> O; // Lean.Declaration.axiomDecl.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Declaration_ctorElim(O, O, O, O, O) -> O; // Lean.Declaration.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Lean_Declaration_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Declaration.ctorElim (boxed)
+        l_Lean_Declaration_ctorElim___redArg(O, O) -> O; // Lean.Declaration.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Lean_Declaration_defnDecl_elim(O, O, O, O) -> O; // Lean.Declaration.defnDecl.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Declaration_defnDecl_elim___redArg(O, O) -> O; // Lean.Declaration.defnDecl.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Declaration_foldExprM(O, O, O, O, O, O) -> O; // Lean.Declaration.foldExprM def (Erased, Erased, Object, TObject, TObject, TObject) : TObject
+        l_Lean_Declaration_foldExprM___redArg(O, O, O, O) -> O; // Lean.Declaration.foldExprM._redArg def (Object, TObject, TObject, TObject) : TObject
+        l_Lean_Declaration_forExprM(O, O, O, O) -> O; // Lean.Declaration.forExprM def (Erased, Object, TObject, TObject) : TObject
+        l_Lean_Declaration_forExprM___redArg(O, O, O) -> O; // Lean.Declaration.forExprM._redArg def (Object, TObject, TObject) : TObject
+        l_Lean_Declaration_inductDecl_elim(O, O, O, O) -> O; // Lean.Declaration.inductDecl.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Declaration_inductDecl_elim___redArg(O, O) -> O; // Lean.Declaration.inductDecl.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Declaration_isUnsafeInductiveDeclEx___boxed(O) -> O; // Lean.Declaration.isUnsafeInductiveDeclEx (boxed)
+        l_Lean_Declaration_mutualDefnDecl_elim(O, O, O, O) -> O; // Lean.Declaration.mutualDefnDecl.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Declaration_mutualDefnDecl_elim___redArg(O, O) -> O; // Lean.Declaration.mutualDefnDecl.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Declaration_opaqueDecl_elim(O, O, O, O) -> O; // Lean.Declaration.opaqueDecl.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Declaration_opaqueDecl_elim___redArg(O, O) -> O; // Lean.Declaration.opaqueDecl.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Declaration_quotDecl_elim(O, O, O, O) -> O; // Lean.Declaration.quotDecl.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Declaration_quotDecl_elim___redArg(O, O) -> O; // Lean.Declaration.quotDecl.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Declaration_thmDecl_elim(O, O, O, O) -> O; // Lean.Declaration.thmDecl.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Declaration_thmDecl_elim___redArg(O, O) -> O; // Lean.Declaration.thmDecl.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_DefinitionSafety_ctorElim(O, O, u8, O, O) -> O; // Lean.DefinitionSafety.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Lean_DefinitionSafety_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.DefinitionSafety.ctorElim (boxed)
+        l_Lean_DefinitionSafety_ctorElim___redArg(O) -> O; // Lean.DefinitionSafety.ctorElim._redArg def (@& TObject) : TObject
+        l_Lean_DefinitionSafety_ctorElim___redArg___boxed(O) -> O; // Lean.DefinitionSafety.ctorElim._redArg (boxed)
+        l_Lean_DefinitionSafety_partial_elim(O, u8, O, O) -> O; // Lean.DefinitionSafety.partial.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_DefinitionSafety_partial_elim___boxed(O, O, O, O) -> O; // Lean.DefinitionSafety.partial.elim (boxed)
+        l_Lean_DefinitionSafety_partial_elim___redArg(O) -> O; // Lean.DefinitionSafety.partial.elim._redArg def (@& TObject) : TObject
+        l_Lean_DefinitionSafety_partial_elim___redArg___boxed(O) -> O; // Lean.DefinitionSafety.partial.elim._redArg (boxed)
+        l_Lean_DefinitionSafety_safe_elim(O, u8, O, O) -> O; // Lean.DefinitionSafety.safe.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_DefinitionSafety_safe_elim___boxed(O, O, O, O) -> O; // Lean.DefinitionSafety.safe.elim (boxed)
+        l_Lean_DefinitionSafety_safe_elim___redArg(O) -> O; // Lean.DefinitionSafety.safe.elim._redArg def (@& TObject) : TObject
+        l_Lean_DefinitionSafety_safe_elim___redArg___boxed(O) -> O; // Lean.DefinitionSafety.safe.elim._redArg (boxed)
+        l_Lean_DefinitionSafety_unsafe_elim(O, u8, O, O) -> O; // Lean.DefinitionSafety.unsafe.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_DefinitionSafety_unsafe_elim___boxed(O, O, O, O) -> O; // Lean.DefinitionSafety.unsafe.elim (boxed)
+        l_Lean_DefinitionSafety_unsafe_elim___redArg(O) -> O; // Lean.DefinitionSafety.unsafe.elim._redArg def (@& TObject) : TObject
+        l_Lean_DefinitionSafety_unsafe_elim___redArg___boxed(O) -> O; // Lean.DefinitionSafety.unsafe.elim._redArg (boxed)
+        l_Lean_DefinitionVal_getSafetyEx___boxed(O) -> O; // Lean.DefinitionVal.getSafetyEx (boxed)
+        l_Lean_InductiveVal_isRecEx___boxed(O) -> O; // Lean.InductiveVal.isRecEx (boxed)
+        l_Lean_InductiveVal_isReflexiveEx___boxed(O) -> O; // Lean.InductiveVal.isReflexiveEx (boxed)
+        l_Lean_InductiveVal_isUnsafeEx___boxed(O) -> O; // Lean.InductiveVal.isUnsafeEx (boxed)
+        l_Lean_OpaqueVal_isUnsafeEx___boxed(O) -> O; // Lean.OpaqueVal.isUnsafeEx (boxed)
+        l_Lean_QuotKind_ctorElim(O, O, u8, O, O) -> O; // Lean.QuotKind.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Lean_QuotKind_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.QuotKind.ctorElim (boxed)
+        l_Lean_QuotKind_ctorElim___redArg(O) -> O; // Lean.QuotKind.ctorElim._redArg def (@& TObject) : TObject
+        l_Lean_QuotKind_ctorElim___redArg___boxed(O) -> O; // Lean.QuotKind.ctorElim._redArg (boxed)
+        l_Lean_QuotKind_ctor_elim(O, u8, O, O) -> O; // Lean.QuotKind.ctor.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_QuotKind_ctor_elim___boxed(O, O, O, O) -> O; // Lean.QuotKind.ctor.elim (boxed)
+        l_Lean_QuotKind_ctor_elim___redArg(O) -> O; // Lean.QuotKind.ctor.elim._redArg def (@& TObject) : TObject
+        l_Lean_QuotKind_ctor_elim___redArg___boxed(O) -> O; // Lean.QuotKind.ctor.elim._redArg (boxed)
+        l_Lean_QuotKind_ind_elim(O, u8, O, O) -> O; // Lean.QuotKind.ind.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_QuotKind_ind_elim___boxed(O, O, O, O) -> O; // Lean.QuotKind.ind.elim (boxed)
+        l_Lean_QuotKind_ind_elim___redArg(O) -> O; // Lean.QuotKind.ind.elim._redArg def (@& TObject) : TObject
+        l_Lean_QuotKind_ind_elim___redArg___boxed(O) -> O; // Lean.QuotKind.ind.elim._redArg (boxed)
+        l_Lean_QuotKind_lift_elim(O, u8, O, O) -> O; // Lean.QuotKind.lift.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_QuotKind_lift_elim___boxed(O, O, O, O) -> O; // Lean.QuotKind.lift.elim (boxed)
+        l_Lean_QuotKind_lift_elim___redArg(O) -> O; // Lean.QuotKind.lift.elim._redArg def (@& TObject) : TObject
+        l_Lean_QuotKind_lift_elim___redArg___boxed(O) -> O; // Lean.QuotKind.lift.elim._redArg (boxed)
+        l_Lean_QuotKind_type_elim(O, u8, O, O) -> O; // Lean.QuotKind.type.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_QuotKind_type_elim___boxed(O, O, O, O) -> O; // Lean.QuotKind.type.elim (boxed)
+        l_Lean_QuotKind_type_elim___redArg(O) -> O; // Lean.QuotKind.type.elim._redArg def (@& TObject) : TObject
+        l_Lean_QuotKind_type_elim___redArg___boxed(O) -> O; // Lean.QuotKind.type.elim._redArg (boxed)
+        l_Lean_RecursorVal_getMajorInduct(O) -> O; // Lean.RecursorVal.getMajorInduct def (Object) : TObject
+        l_Lean_RecursorVal_isUnsafeEx___boxed(O) -> O; // Lean.RecursorVal.isUnsafeEx (boxed)
+        l_Lean_RecursorVal_kEx___boxed(O) -> O; // Lean.RecursorVal.kEx (boxed)
+        l_Lean_ReducibilityHints_abbrev_elim(O, O, O, O) -> O; // Lean.ReducibilityHints.abbrev.elim def (Erased, @& TObject, Erased, TObject) : TObject
+        l_Lean_ReducibilityHints_abbrev_elim___boxed(O, O, O, O) -> O; // Lean.ReducibilityHints.abbrev.elim (boxed)
+        l_Lean_ReducibilityHints_abbrev_elim___redArg(O, O) -> O; // Lean.ReducibilityHints.abbrev.elim._redArg def (@& TObject, TObject) : TObject
+        l_Lean_ReducibilityHints_abbrev_elim___redArg___boxed(O, O) -> O; // Lean.ReducibilityHints.abbrev.elim._redArg (boxed)
+        l_Lean_ReducibilityHints_ctorElim(O, O, O, O, O) -> O; // Lean.ReducibilityHints.ctorElim def (Erased, @& TObject, @& TObject, Erased, TObject) : TObject
+        l_Lean_ReducibilityHints_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.ReducibilityHints.ctorElim (boxed)
+        l_Lean_ReducibilityHints_ctorElim___redArg(O, O) -> O; // Lean.ReducibilityHints.ctorElim._redArg def (@& TObject, TObject) : TObject
+        l_Lean_ReducibilityHints_ctorElim___redArg___boxed(O, O) -> O; // Lean.ReducibilityHints.ctorElim._redArg (boxed)
+        l_Lean_ReducibilityHints_getHeightEx___boxed(O) -> O; // Lean.ReducibilityHints.getHeightEx (boxed)
+        l_Lean_ReducibilityHints_opaque_elim(O, O, O, O) -> O; // Lean.ReducibilityHints.opaque.elim def (Erased, @& TObject, Erased, TObject) : TObject
+        l_Lean_ReducibilityHints_opaque_elim___boxed(O, O, O, O) -> O; // Lean.ReducibilityHints.opaque.elim (boxed)
+        l_Lean_ReducibilityHints_opaque_elim___redArg(O, O) -> O; // Lean.ReducibilityHints.opaque.elim._redArg def (@& TObject, TObject) : TObject
+        l_Lean_ReducibilityHints_opaque_elim___redArg___boxed(O, O) -> O; // Lean.ReducibilityHints.opaque.elim._redArg (boxed)
+        l_Lean_ReducibilityHints_regular_elim(O, O, O, O) -> O; // Lean.ReducibilityHints.regular.elim def (Erased, @& TObject, Erased, TObject) : TObject
+        l_Lean_ReducibilityHints_regular_elim___boxed(O, O, O, O) -> O; // Lean.ReducibilityHints.regular.elim (boxed)
+        l_Lean_ReducibilityHints_regular_elim___redArg(O, O) -> O; // Lean.ReducibilityHints.regular.elim._redArg def (@& TObject, TObject) : TObject
+        l_Lean_ReducibilityHints_regular_elim___redArg___boxed(O, O) -> O; // Lean.ReducibilityHints.regular.elim._redArg (boxed)
+        l_Lean_instBEqAxiomVal_beq(O, O) -> u8; // Lean.instBEqAxiomVal.beq def (@& Object, @& Object) : UInt8
+        l_Lean_instBEqAxiomVal_beq___boxed(O, O) -> O; // Lean.instBEqAxiomVal.beq (boxed)
+        l_Lean_instBEqConstantInfo_beq(O, O) -> u8; // Lean.instBEqConstantInfo.beq def (@& Object, @& Object) : UInt8
+        l_Lean_instBEqConstantInfo_beq___boxed(O, O) -> O; // Lean.instBEqConstantInfo.beq (boxed)
+        l_Lean_instBEqConstantVal_beq(O, O) -> u8; // Lean.instBEqConstantVal.beq def (@& Object, @& Object) : UInt8
+        l_Lean_instBEqConstantVal_beq___boxed(O, O) -> O; // Lean.instBEqConstantVal.beq (boxed)
+        l_Lean_instBEqConstructorVal_beq(O, O) -> u8; // Lean.instBEqConstructorVal.beq def (@& Object, @& Object) : UInt8
+        l_Lean_instBEqConstructorVal_beq___boxed(O, O) -> O; // Lean.instBEqConstructorVal.beq (boxed)
+        l_Lean_instBEqConstructor_beq(O, O) -> u8; // Lean.instBEqConstructor.beq def (@& Object, @& Object) : UInt8
+        l_Lean_instBEqConstructor_beq___boxed(O, O) -> O; // Lean.instBEqConstructor.beq (boxed)
+        l_Lean_instBEqDeclaration_beq(O, O) -> u8; // Lean.instBEqDeclaration.beq def (@& TObject, @& TObject) : UInt8
+        l_Lean_instBEqDeclaration_beq___boxed(O, O) -> O; // Lean.instBEqDeclaration.beq (boxed)
+        l_Lean_instBEqDefinitionSafety_beq(u8, u8) -> u8; // Lean.instBEqDefinitionSafety.beq def (UInt8, UInt8) : UInt8
+        l_Lean_instBEqDefinitionSafety_beq___boxed(O, O) -> O; // Lean.instBEqDefinitionSafety.beq (boxed)
+        l_Lean_instBEqDefinitionVal_beq(O, O) -> u8; // Lean.instBEqDefinitionVal.beq def (@& Object, @& Object) : UInt8
+        l_Lean_instBEqDefinitionVal_beq___boxed(O, O) -> O; // Lean.instBEqDefinitionVal.beq (boxed)
+        l_Lean_instBEqInductiveType_beq(O, O) -> u8; // Lean.instBEqInductiveType.beq def (@& Object, @& Object) : UInt8
+        l_Lean_instBEqInductiveType_beq___boxed(O, O) -> O; // Lean.instBEqInductiveType.beq (boxed)
+        l_Lean_instBEqInductiveVal_beq(O, O) -> u8; // Lean.instBEqInductiveVal.beq def (@& Object, @& Object) : UInt8
+        l_Lean_instBEqInductiveVal_beq___boxed(O, O) -> O; // Lean.instBEqInductiveVal.beq (boxed)
+        l_Lean_instBEqOpaqueVal_beq(O, O) -> u8; // Lean.instBEqOpaqueVal.beq def (@& Object, @& Object) : UInt8
+        l_Lean_instBEqOpaqueVal_beq___boxed(O, O) -> O; // Lean.instBEqOpaqueVal.beq (boxed)
+        l_Lean_instBEqQuotKind_beq(u8, u8) -> u8; // Lean.instBEqQuotKind.beq def (UInt8, UInt8) : UInt8
+        l_Lean_instBEqQuotKind_beq___boxed(O, O) -> O; // Lean.instBEqQuotKind.beq (boxed)
+        l_Lean_instBEqQuotVal_beq(O, O) -> u8; // Lean.instBEqQuotVal.beq def (@& Object, @& Object) : UInt8
+        l_Lean_instBEqQuotVal_beq___boxed(O, O) -> O; // Lean.instBEqQuotVal.beq (boxed)
+        l_Lean_instBEqRecursorRule_beq(O, O) -> u8; // Lean.instBEqRecursorRule.beq def (@& Object, @& Object) : UInt8
+        l_Lean_instBEqRecursorRule_beq___boxed(O, O) -> O; // Lean.instBEqRecursorRule.beq (boxed)
+        l_Lean_instBEqRecursorVal_beq(O, O) -> u8; // Lean.instBEqRecursorVal.beq def (@& Object, @& Object) : UInt8
+        l_Lean_instBEqRecursorVal_beq___boxed(O, O) -> O; // Lean.instBEqRecursorVal.beq (boxed)
+        l_Lean_instBEqReducibilityHints_beq(O, O) -> u8; // Lean.instBEqReducibilityHints.beq def (@& TObject, @& TObject) : UInt8
+        l_Lean_instBEqReducibilityHints_beq___boxed(O, O) -> O; // Lean.instBEqReducibilityHints.beq (boxed)
+        l_Lean_instBEqTheoremVal_beq(O, O) -> u8; // Lean.instBEqTheoremVal.beq def (@& Object, @& Object) : UInt8
+        l_Lean_instBEqTheoremVal_beq___boxed(O, O) -> O; // Lean.instBEqTheoremVal.beq (boxed)
+        l_Lean_instReprDefinitionSafety_repr(u8, O) -> O; // Lean.instReprDefinitionSafety.repr def (UInt8, @& TObject) : TObject
+        l_Lean_instReprDefinitionSafety_repr___boxed(O, O) -> O; // Lean.instReprDefinitionSafety.repr (boxed)
+        l_Lean_mkConstructorValEx___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.mkConstructorValEx (boxed)
+        l_Lean_mkDefinitionValEx___boxed(O, O, O, O, O, O, O) -> O; // Lean.mkDefinitionValEx (boxed)
+        l_Lean_mkInductiveDeclEs___boxed(O, O, O, O) -> O; // Lean.mkInductiveDeclEs (boxed)
+        l_Lean_mkInductiveValEx___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.mkInductiveValEx (boxed)
+        l_Lean_mkQuotValEx___boxed(O, O, O, O) -> O; // Lean.mkQuotValEx (boxed)
+        l_Lean_mkRecursorValEx___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.mkRecursorValEx (boxed)
+    ];
+    aliases [l_Lean_ReducibilityHints_instOrd, l_Lean_instBEqAxiomVal, l_Lean_instBEqConstantInfo, l_Lean_instBEqConstantVal, l_Lean_instBEqConstructor, l_Lean_instBEqConstructorVal, l_Lean_instBEqDeclaration, l_Lean_instBEqDefinitionSafety, l_Lean_instBEqDefinitionVal, l_Lean_instBEqInductiveType, l_Lean_instBEqInductiveVal, l_Lean_instBEqOpaqueVal, l_Lean_instBEqQuotKind, l_Lean_instBEqQuotVal, l_Lean_instBEqRecursorRule, l_Lean_instBEqRecursorVal, l_Lean_instBEqReducibilityHints, l_Lean_instBEqTheoremVal, l_Lean_instReprDefinitionSafety];
+    globals [l_Lean_instInhabitedAxiomVal, l_Lean_instInhabitedAxiomVal_default, l_Lean_instInhabitedConstantInfo, l_Lean_instInhabitedConstantInfo_default, l_Lean_instInhabitedConstantVal, l_Lean_instInhabitedConstantVal_default, l_Lean_instInhabitedConstructor, l_Lean_instInhabitedConstructorVal, l_Lean_instInhabitedConstructorVal_default, l_Lean_instInhabitedConstructor_default, l_Lean_instInhabitedDeclaration, l_Lean_instInhabitedDeclaration_default, l_Lean_instInhabitedDefinitionVal, l_Lean_instInhabitedDefinitionVal_default, l_Lean_instInhabitedInductiveType, l_Lean_instInhabitedInductiveType_default, l_Lean_instInhabitedInductiveVal, l_Lean_instInhabitedInductiveVal_default, l_Lean_instInhabitedOpaqueVal, l_Lean_instInhabitedOpaqueVal_default, l_Lean_instInhabitedQuotVal, l_Lean_instInhabitedQuotVal_default, l_Lean_instInhabitedRecursorRule, l_Lean_instInhabitedRecursorRule_default, l_Lean_instInhabitedRecursorVal, l_Lean_instInhabitedRecursorVal_default, l_Lean_instInhabitedReducibilityHints, l_Lean_instInhabitedReducibilityHints_default, l_Lean_instInhabitedTheoremVal, l_Lean_instInhabitedTheoremVal_default];
+    scalar_globals [l_Lean_instInhabitedDefinitionSafety: u8, l_Lean_instInhabitedDefinitionSafety_default: u8, l_Lean_instInhabitedQuotKind: u8, l_Lean_instInhabitedQuotKind_default: u8];
+    port "Lean.ReducibilityHints.getHeightEx" = crate::vocab::declaration::get_height_ex {
+        fn lean_reducibility_hints_get_height(x0: lean_types::lean::declaration::ReducibilityHints) -> u32;
+        boxed lean_reducibility_hints_get_height___boxed;
+    }
+    port "Lean.ReducibilityHints.lt" = crate::vocab::declaration::hints_lt {
+        fn l_Lean_ReducibilityHints_lt(x0: &lean_types::lean::declaration::ReducibilityHints, x1: &lean_types::lean::declaration::ReducibilityHints) -> bool;
+        boxed l_Lean_ReducibilityHints_lt___boxed;
+    }
+    port "Lean.ReducibilityHints.compare" = crate::vocab::declaration::hints_compare {
+        fn l_Lean_ReducibilityHints_compare(x0: &lean_types::lean::declaration::ReducibilityHints, x1: &lean_types::lean::declaration::ReducibilityHints) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Lean_ReducibilityHints_compare___boxed;
+    }
+    port "Lean.ReducibilityHints.isAbbrev" = crate::vocab::declaration::is_abbrev {
+        fn l_Lean_ReducibilityHints_isAbbrev(x0: &lean_types::lean::declaration::ReducibilityHints) -> bool;
+        boxed l_Lean_ReducibilityHints_isAbbrev___boxed;
+    }
+    port "Lean.ReducibilityHints.isRegular" = crate::vocab::declaration::is_regular {
+        fn l_Lean_ReducibilityHints_isRegular(x0: &lean_types::lean::declaration::ReducibilityHints) -> bool;
+        boxed l_Lean_ReducibilityHints_isRegular___boxed;
+    }
+    port "Lean.AxiomVal.isUnsafeEx" = crate::vocab::declaration::axiom_is_unsafe_ex {
+        fn lean_axiom_val_is_unsafe(x0: lean_types::lean::declaration::AxiomVal) -> bool;
+        boxed lean_axiom_val_is_unsafe___boxed;
+    }
+    port "Lean.DefinitionVal.getSafetyEx" = crate::vocab::declaration::definition_get_safety_ex {
+        fn lean_definition_val_get_safety(x0: lean_types::lean::declaration::DefinitionVal) -> u8 as lean_types::lean::declaration::DefinitionSafety;
+        boxed lean_definition_val_get_safety___boxed;
+    }
+    port "Lean.OpaqueVal.isUnsafeEx" = crate::vocab::declaration::opaque_is_unsafe_ex {
+        fn lean_opaque_val_is_unsafe(x0: lean_types::lean::declaration::OpaqueVal) -> bool;
+        boxed lean_opaque_val_is_unsafe___boxed;
+    }
+    port "Lean.mkDefinitionValEx" = crate::vocab::declaration::mk_definition_val_ex {
+        fn lean_mk_definition_val(x0: lean_types::init::prelude::Name, x1: lean_types::List<lean_types::init::prelude::Name>, x2: lean_types::lean::expr::Expr, x3: lean_types::lean::expr::Expr, x4: lean_types::lean::declaration::ReducibilityHints, x5: u8 as lean_types::lean::declaration::DefinitionSafety, x6: lean_types::List<lean_types::init::prelude::Name>) -> lean_types::lean::declaration::DefinitionVal;
+        boxed lean_mk_definition_val___boxed;
+    }
+    port "Lean.mkInductiveDeclEs" = crate::vocab::declaration::mk_inductive_decl_es {
+        fn lean_mk_inductive_decl(x0: lean_types::List<lean_types::init::prelude::Name>, x1: lean_obj::Nat, x2: lean_types::List<lean_types::lean::declaration::InductiveType>, x3: bool) -> lean_types::lean::declaration::Declaration;
+        boxed lean_mk_inductive_decl___boxed;
+    }
+    port "Lean.Declaration.isUnsafeInductiveDeclEx" = crate::vocab::declaration::is_unsafe_inductive_decl_ex {
+        fn lean_is_unsafe_inductive_decl(x0: lean_types::lean::declaration::Declaration) -> bool;
+        boxed lean_is_unsafe_inductive_decl___boxed;
+    }
+    port "Lean.Declaration.definitionVal!" = crate::vocab::declaration::definition_val_bang {
+        fn l_Lean_Declaration_definitionVal_x21(x0: &lean_types::lean::declaration::Declaration) -> lean_types::lean::declaration::DefinitionVal;
+        boxed l_Lean_Declaration_definitionVal_x21___boxed;
+    }
+    port "Lean.Declaration.getTopLevelNames" = crate::vocab::declaration::get_top_level_names {
+        fn l_Lean_Declaration_getTopLevelNames(x0: lean_types::lean::declaration::Declaration) -> lean_types::List<lean_types::init::prelude::Name>;
+    }
+    port "Lean.Declaration.getNames" = crate::vocab::declaration::get_names {
+        fn l_Lean_Declaration_getNames(x0: lean_types::lean::declaration::Declaration) -> lean_types::List<lean_types::init::prelude::Name>;
+    }
+    port "Lean.mkInductiveValEx" = crate::vocab::declaration::mk_inductive_val_ex {
+        fn lean_mk_inductive_val(x0: lean_types::init::prelude::Name, x1: lean_types::List<lean_types::init::prelude::Name>, x2: lean_types::lean::expr::Expr, x3: lean_obj::Nat, x4: lean_obj::Nat, x5: lean_types::List<lean_types::init::prelude::Name>, x6: lean_types::List<lean_types::init::prelude::Name>, x7: lean_obj::Nat, x8: bool, x9: bool, x10: bool) -> lean_types::lean::declaration::InductiveVal;
+        boxed lean_mk_inductive_val___boxed;
+    }
+    port "Lean.InductiveVal.isRecEx" = crate::vocab::declaration::inductive_is_rec_ex {
+        fn lean_inductive_val_is_rec(x0: lean_types::lean::declaration::InductiveVal) -> bool;
+        boxed lean_inductive_val_is_rec___boxed;
+    }
+    port "Lean.InductiveVal.isUnsafeEx" = crate::vocab::declaration::inductive_is_unsafe_ex {
+        fn lean_inductive_val_is_unsafe(x0: lean_types::lean::declaration::InductiveVal) -> bool;
+        boxed lean_inductive_val_is_unsafe___boxed;
+    }
+    port "Lean.InductiveVal.isReflexiveEx" = crate::vocab::declaration::inductive_is_reflexive_ex {
+        fn lean_inductive_val_is_reflexive(x0: lean_types::lean::declaration::InductiveVal) -> bool;
+        boxed lean_inductive_val_is_reflexive___boxed;
+    }
+    port "Lean.InductiveVal.numCtors" = crate::vocab::declaration::num_ctors {
+        fn l_Lean_InductiveVal_numCtors(x0: &lean_types::lean::declaration::InductiveVal) -> lean_obj::Nat;
+        boxed l_Lean_InductiveVal_numCtors___boxed;
+    }
+    port "Lean.InductiveVal.isNested" = crate::vocab::declaration::is_nested {
+        fn l_Lean_InductiveVal_isNested(x0: &lean_types::lean::declaration::InductiveVal) -> bool;
+        boxed l_Lean_InductiveVal_isNested___boxed;
+    }
+    port "Lean.InductiveVal.numTypeFormers" = crate::vocab::declaration::num_type_formers {
+        fn l_Lean_InductiveVal_numTypeFormers(x0: &lean_types::lean::declaration::InductiveVal) -> lean_obj::Nat;
+        boxed l_Lean_InductiveVal_numTypeFormers___boxed;
+    }
+    port "Lean.mkConstructorValEx" = crate::vocab::declaration::mk_constructor_val_ex {
+        fn lean_mk_constructor_val(x0: lean_types::init::prelude::Name, x1: lean_types::List<lean_types::init::prelude::Name>, x2: lean_types::lean::expr::Expr, x3: lean_types::init::prelude::Name, x4: lean_obj::Nat, x5: lean_obj::Nat, x6: lean_obj::Nat, x7: bool) -> lean_types::lean::declaration::ConstructorVal;
+        boxed lean_mk_constructor_val___boxed;
+    }
+    port "Lean.ConstructorVal.isUnsafeEx" = crate::vocab::declaration::constructor_is_unsafe_ex {
+        fn lean_constructor_val_is_unsafe(x0: lean_types::lean::declaration::ConstructorVal) -> bool;
+        boxed lean_constructor_val_is_unsafe___boxed;
+    }
+    port "Lean.mkRecursorValEx" = crate::vocab::declaration::mk_recursor_val_ex {
+        fn lean_mk_recursor_val(x0: lean_types::init::prelude::Name, x1: lean_types::List<lean_types::init::prelude::Name>, x2: lean_types::lean::expr::Expr, x3: lean_types::List<lean_types::init::prelude::Name>, x4: lean_obj::Nat, x5: lean_obj::Nat, x6: lean_obj::Nat, x7: lean_obj::Nat, x8: lean_types::List<lean_types::lean::declaration::RecursorRule>, x9: bool, x10: bool) -> lean_types::lean::declaration::RecursorVal;
+        boxed lean_mk_recursor_val___boxed;
+    }
+    port "Lean.RecursorVal.kEx" = crate::vocab::declaration::recursor_k_ex {
+        fn lean_recursor_k(x0: lean_types::lean::declaration::RecursorVal) -> bool;
+        boxed lean_recursor_k___boxed;
+    }
+    port "Lean.RecursorVal.isUnsafeEx" = crate::vocab::declaration::recursor_is_unsafe_ex {
+        fn lean_recursor_is_unsafe(x0: lean_types::lean::declaration::RecursorVal) -> bool;
+        boxed lean_recursor_is_unsafe___boxed;
+    }
+    port "Lean.RecursorVal.getMajorIdx" = crate::vocab::declaration::get_major_idx {
+        fn l_Lean_RecursorVal_getMajorIdx(x0: &lean_types::lean::declaration::RecursorVal) -> lean_obj::Nat;
+        boxed l_Lean_RecursorVal_getMajorIdx___boxed;
+    }
+    port "Lean.RecursorVal.getFirstIndexIdx" = crate::vocab::declaration::get_first_index_idx {
+        fn l_Lean_RecursorVal_getFirstIndexIdx(x0: &lean_types::lean::declaration::RecursorVal) -> lean_obj::Nat;
+        boxed l_Lean_RecursorVal_getFirstIndexIdx___boxed;
+    }
+    port "Lean.RecursorVal.getFirstMinorIdx" = crate::vocab::declaration::get_first_minor_idx {
+        fn l_Lean_RecursorVal_getFirstMinorIdx(x0: &lean_types::lean::declaration::RecursorVal) -> lean_obj::Nat;
+        boxed l_Lean_RecursorVal_getFirstMinorIdx___boxed;
+    }
+    port "Lean.mkQuotValEx" = crate::vocab::declaration::mk_quot_val_ex {
+        fn lean_mk_quot_val(x0: lean_types::init::prelude::Name, x1: lean_types::List<lean_types::init::prelude::Name>, x2: lean_types::lean::expr::Expr, x3: u8 as lean_types::lean::declaration::QuotKind) -> lean_types::lean::declaration::QuotVal;
+        boxed lean_mk_quot_val___boxed;
+    }
+    port "Lean.ConstantInfo.toConstantVal" = crate::vocab::declaration::to_constant_val {
+        fn l_Lean_ConstantInfo_toConstantVal(x0: &lean_types::lean::declaration::ConstantInfo) -> lean_types::lean::declaration::ConstantVal;
+        boxed l_Lean_ConstantInfo_toConstantVal___boxed;
+    }
+    port "Lean.ConstantInfo.isUnsafe" = crate::vocab::declaration::is_unsafe {
+        fn l_Lean_ConstantInfo_isUnsafe(x0: &lean_types::lean::declaration::ConstantInfo) -> bool;
+        boxed l_Lean_ConstantInfo_isUnsafe___boxed;
+    }
+    port "Lean.ConstantInfo.isPartial" = crate::vocab::declaration::is_partial {
+        fn l_Lean_ConstantInfo_isPartial(x0: &lean_types::lean::declaration::ConstantInfo) -> bool;
+        boxed l_Lean_ConstantInfo_isPartial___boxed;
+    }
+    port "Lean.ConstantInfo.name" = crate::vocab::declaration::ci_name {
+        fn l_Lean_ConstantInfo_name(x0: &lean_types::lean::declaration::ConstantInfo) -> lean_types::init::prelude::Name;
+        boxed l_Lean_ConstantInfo_name___boxed;
+    }
+    port "Lean.ConstantInfo.levelParams" = crate::vocab::declaration::level_params {
+        fn l_Lean_ConstantInfo_levelParams(x0: &lean_types::lean::declaration::ConstantInfo) -> lean_types::List<lean_types::init::prelude::Name>;
+        boxed l_Lean_ConstantInfo_levelParams___boxed;
+    }
+    port "Lean.ConstantInfo.numLevelParams" = crate::vocab::declaration::num_level_params {
+        fn l_Lean_ConstantInfo_numLevelParams(x0: &lean_types::lean::declaration::ConstantInfo) -> lean_obj::Nat;
+        boxed l_Lean_ConstantInfo_numLevelParams___boxed;
+    }
+    port "Lean.ConstantInfo.type" = crate::vocab::declaration::ci_type {
+        fn l_Lean_ConstantInfo_type(x0: &lean_types::lean::declaration::ConstantInfo) -> lean_types::lean::expr::Expr;
+        boxed l_Lean_ConstantInfo_type___boxed;
+    }
+    port "Lean.ConstantInfo.value?" = crate::vocab::declaration::value_q {
+        fn l_Lean_ConstantInfo_value_x3f(x0: lean_types::lean::declaration::ConstantInfo, x1: bool) -> lean_types::Option<lean_types::lean::expr::Expr>;
+        boxed l_Lean_ConstantInfo_value_x3f___boxed;
+    }
+    port "Lean.ConstantInfo.hasValue" = crate::vocab::declaration::has_value {
+        fn l_Lean_ConstantInfo_hasValue(x0: &lean_types::lean::declaration::ConstantInfo, x1: bool) -> bool;
+        boxed l_Lean_ConstantInfo_hasValue___boxed;
+    }
+    port "Lean.ConstantInfo.value!" = crate::vocab::declaration::value_bang {
+        fn l_Lean_ConstantInfo_value_x21(x0: &lean_types::lean::declaration::ConstantInfo, x1: bool) -> lean_types::lean::expr::Expr;
+        boxed l_Lean_ConstantInfo_value_x21___boxed;
+    }
+    port "Lean.ConstantInfo.hints" = crate::vocab::declaration::hints {
+        fn l_Lean_ConstantInfo_hints(x0: &lean_types::lean::declaration::ConstantInfo) -> lean_types::lean::declaration::ReducibilityHints;
+        boxed l_Lean_ConstantInfo_hints___boxed;
+    }
+    port "Lean.ConstantInfo.isCtor" = crate::vocab::declaration::is_ctor {
+        fn l_Lean_ConstantInfo_isCtor(x0: &lean_types::lean::declaration::ConstantInfo) -> bool;
+        boxed l_Lean_ConstantInfo_isCtor___boxed;
+    }
+    port "Lean.ConstantInfo.isAxiom" = crate::vocab::declaration::is_axiom {
+        fn l_Lean_ConstantInfo_isAxiom(x0: &lean_types::lean::declaration::ConstantInfo) -> bool;
+        boxed l_Lean_ConstantInfo_isAxiom___boxed;
+    }
+    port "Lean.ConstantInfo.isInductive" = crate::vocab::declaration::is_inductive {
+        fn l_Lean_ConstantInfo_isInductive(x0: &lean_types::lean::declaration::ConstantInfo) -> bool;
+        boxed l_Lean_ConstantInfo_isInductive___boxed;
+    }
+    port "Lean.ConstantInfo.isDefinition" = crate::vocab::declaration::is_definition {
+        fn l_Lean_ConstantInfo_isDefinition(x0: &lean_types::lean::declaration::ConstantInfo) -> bool;
+        boxed l_Lean_ConstantInfo_isDefinition___boxed;
+    }
+    port "Lean.ConstantInfo.isTheorem" = crate::vocab::declaration::is_theorem {
+        fn l_Lean_ConstantInfo_isTheorem(x0: &lean_types::lean::declaration::ConstantInfo) -> bool;
+        boxed l_Lean_ConstantInfo_isTheorem___boxed;
+    }
+    port "Lean.ConstantInfo.inductiveVal!" = crate::vocab::declaration::inductive_val_bang {
+        fn l_Lean_ConstantInfo_inductiveVal_x21(x0: &lean_types::lean::declaration::ConstantInfo) -> lean_types::lean::declaration::InductiveVal;
+        boxed l_Lean_ConstantInfo_inductiveVal_x21___boxed;
+    }
+    port "Lean.ConstantInfo.all" = crate::vocab::declaration::all {
+        fn l_Lean_ConstantInfo_all(x0: &lean_types::lean::declaration::ConstantInfo) -> lean_types::List<lean_types::init::prelude::Name>;
+        boxed l_Lean_ConstantInfo_all___boxed;
+    }
+    port "Lean.mkRecName" = crate::vocab::declaration::mk_rec_name {
+        fn l_Lean_mkRecName(x0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
+    }
+}
+
+lean_obj::export! {
+    module lean_level = "Lean.Level";
+    initializers runtime_initialize_Lean_Level, meta_initialize_Lean_Level, initialize_Lean_Level;
+    imports [
+        Init_Data_Array_QSort: runtime_initialize_Init_Data_Array_QSort, initialize_Init_Data_Array_QSort;
+        Lean_Data_PersistentHashSet: runtime_initialize_Lean_Data_PersistentHashSet, initialize_Lean_Data_PersistentHashSet;
+        Lean_Hygiene: runtime_initialize_Lean_Hygiene, initialize_Lean_Hygiene;
+        Init_Data_Option_Coe: runtime_initialize_Init_Data_Option_Coe, initialize_Init_Data_Option_Coe;
+        Init_Data_Nat_Internal_Linear: runtime_initialize_Init_Data_Nat_Internal_Linear, initialize_Init_Data_Nat_Internal_Linear;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Array_QSort, runtime_initialize_Lean_Data_PersistentHashSet, runtime_initialize_Lean_Hygiene, runtime_initialize_Init_Data_Option_Coe, runtime_initialize_Init_Data_Nat_Internal_Linear] meta [];
+    forward [
+        l_Lean_Level_PP_Result_ctorElim(O, O, O, O, O) -> O; // Lean.Level.PP.Result.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Lean_Level_PP_Result_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Level.PP.Result.ctorElim (boxed)
+        l_Lean_Level_PP_Result_ctorElim___redArg(O, O) -> O; // Lean.Level.PP.Result.ctorElim._redArg def (Object, TObject) : TObject
+        l_Lean_Level_PP_Result_format(O, u8) -> O; // Lean.Level.PP.Result.format def (Object, UInt8) : TObject
+        l_Lean_Level_PP_Result_format___boxed(O, O) -> O; // Lean.Level.PP.Result.format (boxed)
+        l_Lean_Level_PP_Result_imax(O, O) -> O; // Lean.Level.PP.Result.imax def (Object, Object) : Object
+        l_Lean_Level_PP_Result_imaxNode_elim(O, O, O, O) -> O; // Lean.Level.PP.Result.imaxNode.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Level_PP_Result_imaxNode_elim___redArg(O, O) -> O; // Lean.Level.PP.Result.imaxNode.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Level_PP_Result_leaf_elim(O, O, O, O) -> O; // Lean.Level.PP.Result.leaf.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Level_PP_Result_leaf_elim___redArg(O, O) -> O; // Lean.Level.PP.Result.leaf.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Level_PP_Result_max(O, O) -> O; // Lean.Level.PP.Result.max def (Object, Object) : Object
+        l_Lean_Level_PP_Result_maxNode_elim(O, O, O, O) -> O; // Lean.Level.PP.Result.maxNode.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Level_PP_Result_maxNode_elim___redArg(O, O) -> O; // Lean.Level.PP.Result.maxNode.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Level_PP_Result_num_elim(O, O, O, O) -> O; // Lean.Level.PP.Result.num.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Level_PP_Result_num_elim___redArg(O, O) -> O; // Lean.Level.PP.Result.num.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Level_PP_Result_offset_elim(O, O, O, O) -> O; // Lean.Level.PP.Result.offset.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Level_PP_Result_offset_elim___redArg(O, O) -> O; // Lean.Level.PP.Result.offset.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Level_PP_Result_quote(O, O) -> O; // Lean.Level.PP.Result.quote def (Object, @& TObject) : TObject
+        l_Lean_Level_PP_Result_quote___boxed(O, O) -> O; // Lean.Level.PP.Result.quote (boxed)
+        l_Lean_Level_PP_Result_succ(O) -> O; // Lean.Level.PP.Result.succ def (Object) : Object
+        l_Lean_Level_PP_toResult(O, O) -> O; // Lean.Level.PP.toResult def (TObject, @& Object) : Object
+        l_Lean_Level_PP_toResult___boxed(O, O) -> O; // Lean.Level.PP.toResult (boxed)
+        l_Lean_Level_beq___boxed(O, O) -> O; // Lean.Level.beq (boxed)
+        l_Lean_Level_ctorElim(O, O, O, O, O) -> O; // Lean.Level.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Lean_Level_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Level.ctorElim (boxed)
+        l_Lean_Level_ctorElim___redArg(O, O) -> O; // Lean.Level.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Lean_Level_depthEx___boxed(O) -> O; // Lean.Level.depthEx (boxed)
+        l_Lean_Level_format(O, u8, O) -> O; // Lean.Level.format def (TObject, UInt8, Object) : TObject
+        l_Lean_Level_format___boxed(O, O, O) -> O; // Lean.Level.format (boxed)
+        l_Lean_Level_hasMVarEx___boxed(O) -> O; // Lean.Level.hasMVarEx (boxed)
+        l_Lean_Level_hasParamEx___boxed(O) -> O; // Lean.Level.hasParamEx (boxed)
+        l_Lean_Level_hashEx___boxed(O) -> O; // Lean.Level.hashEx (boxed)
+        l_Lean_Level_imax___override(O, O) -> O; // Lean.Level.imax._override def (TObject, TObject) : TObject
+        l_Lean_Level_imax_elim(O, O, O, O) -> O; // Lean.Level.imax.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Level_imax_elim___redArg(O, O) -> O; // Lean.Level.imax.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Level_instOfNat(O) -> O; // Lean.Level.instOfNat def (@& TObject) : TObject
+        l_Lean_Level_instOfNat___boxed(O) -> O; // Lean.Level.instOfNat (boxed)
+        l_Lean_Level_max___override(O, O) -> O; // Lean.Level.max._override def (TObject, TObject) : TObject
+        l_Lean_Level_max_elim(O, O, O, O) -> O; // Lean.Level.max.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Level_max_elim___redArg(O, O) -> O; // Lean.Level.max.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Level_mkData___boxed(O, O, O, O) -> O; // Lean.Level.mkData (boxed)
+        l_Lean_Level_mvar___override(O) -> O; // Lean.Level.mvar._override def (TObject) : TObject
+        l_Lean_Level_mvar_elim(O, O, O, O) -> O; // Lean.Level.mvar.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Level_mvar_elim___redArg(O, O) -> O; // Lean.Level.mvar.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Level_param___override(O) -> O; // Lean.Level.param._override def (TObject) : TObject
+        l_Lean_Level_param_elim(O, O, O, O) -> O; // Lean.Level.param.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Level_param_elim___redArg(O, O) -> O; // Lean.Level.param.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Level_quote(O, O, u8, O) -> O; // Lean.Level.quote def (TObject, @& TObject, UInt8, Object) : TObject
+        l_Lean_Level_quote___boxed(O, O, O, O) -> O; // Lean.Level.quote (boxed)
+        l_Lean_Level_succ___override(O) -> O; // Lean.Level.succ._override def (TObject) : TObject
+        l_Lean_Level_succ_elim(O, O, O, O) -> O; // Lean.Level.succ.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Level_succ_elim___redArg(O, O) -> O; // Lean.Level.succ.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Level_zero_elim(O, O, O, O) -> O; // Lean.Level.zero.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Level_zero_elim___redArg(O, O) -> O; // Lean.Level.zero.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_instBEqLevelMVarId_beq(O, O) -> u8; // Lean.instBEqLevelMVarId.beq def (@& TObject, @& TObject) : UInt8
+        l_Lean_instBEqLevelMVarId_beq___boxed(O, O) -> O; // Lean.instBEqLevelMVarId.beq (boxed)
+        l_Lean_instEmptyCollectionLMVarIdMap(O) -> O; // Lean.instEmptyCollectionLMVarIdMap def (Erased) : TObject
+        l_Lean_instEmptyCollectionLMVarIdMap___redArg() -> O; // Lean.instEmptyCollectionLMVarIdMap._redArg def (Void) : TObject
+        l_Lean_instEmptyCollectionLMVarIdMap___redArg___boxed(O) -> O; // Lean.instEmptyCollectionLMVarIdMap._redArg (boxed)
+        l_Lean_instForInLMVarIdMapProdLMVarIdOfMonad(O, O, O) -> O; // Lean.instForInLMVarIdMapProdLMVarIdOfMonad def (Erased, Erased, Object) : TObject
+        l_Lean_instForInLMVarIdMapProdLMVarIdOfMonad___redArg(O) -> O; // Lean.instForInLMVarIdMapProdLMVarIdOfMonad._redArg def (Object) : TObject
+        l_Lean_instForInLMVarIdSetLMVarIdOfMonad(O, O) -> O; // Lean.instForInLMVarIdSetLMVarIdOfMonad def (Erased, Object) : TObject
+        l_Lean_instForInLMVarIdSetLMVarIdOfMonad___redArg(O) -> O; // Lean.instForInLMVarIdSetLMVarIdOfMonad._redArg def (Object) : TObject
+        l_Lean_instHashableLevelMVarId_hash(O) -> u64; // Lean.instHashableLevelMVarId.hash def (@& TObject) : UInt64
+        l_Lean_instHashableLevelMVarId_hash___boxed(O) -> O; // Lean.instHashableLevelMVarId.hash (boxed)
+        l_Lean_instInhabitedLMVarIdMap(O) -> O; // Lean.instInhabitedLMVarIdMap def (Erased) : TObject
+        l_Lean_instInhabitedLMVarIdMap___redArg() -> O; // Lean.instInhabitedLMVarIdMap._redArg def (Void) : TObject
+        l_Lean_instInhabitedLMVarIdMap___redArg___boxed(O) -> O; // Lean.instInhabitedLMVarIdMap._redArg (boxed)
+        l_Lean_instReprLevelMVarId_repr(O, O) -> O; // Lean.instReprLevelMVarId.repr def (TObject, @& TObject) : TObject
+        l_Lean_instReprLevelMVarId_repr___boxed(O, O) -> O; // Lean.instReprLevelMVarId.repr (boxed)
+        l_Lean_instReprLevelMVarId_repr___redArg(O) -> O; // Lean.instReprLevelMVarId.repr._redArg def (TObject) : TObject
+        l_Lean_instReprLevel_repr(O, O) -> O; // Lean.instReprLevel.repr def (TObject, @& TObject) : TObject
+        l_Lean_instReprLevel_repr___boxed(O, O) -> O; // Lean.instReprLevel.repr (boxed)
+        l_Lean_mkLevelZeroEx___redArg() -> O; // Lean.mkLevelZeroEx._redArg def (Void) : TObject
+        l_Lean_mkLevelZeroEx___redArg___boxed(O) -> O; // Lean.mkLevelZeroEx._redArg (boxed)
+        l___private_Lean_Level_0__Lean_Level_substParams_go(O, O) -> O; // _private.Lean.Level.0.Lean.Level.substParams.go def (Object, TObject) : TObject
+    ];
+    aliases [l_Lean_Level_instBEq, l_Lean_Level_instHashable, l_Lean_Level_instQuoteMkStr1, l_Lean_Level_instToFormat, l_Lean_Level_instToString, l_Lean_instBEqData, l_Lean_instBEqLevelMVarId, l_Lean_instHashableLevelMVarId, l_Lean_instReprData, l_Lean_instReprLMVarId, l_Lean_instReprLevel, l_Lean_instReprLevelMVarId];
+    globals [l_Lean_Level_one, l_Lean_instEmptyCollectionLMVarIdSet, l_Lean_instInhabitedLMVarIdSet, l_Lean_instInhabitedLevel, l_Lean_instInhabitedLevelMVarId, l_Lean_instInhabitedLevelMVarId_default, l_Lean_instInhabitedLevel_default, l_Lean_levelOne, l_Lean_levelZero, l_Lean_Level_zero___override, l_Lean_instEmptyCollectionLMVarIdSet___aux__1, l_Lean_instInhabitedLMVarIdSet___aux__1];
+    scalar_globals [l_Lean_instInhabitedData: u64, l_Lean_instInhabitedData___aux__1: u64];
+    port "Lean.Nat.imax" = crate::vocab::level::nat_imax {
+        fn l_Lean_Nat_imax(x0: &lean_obj::Nat, x1: &lean_obj::Nat) -> lean_obj::Nat;
+        boxed l_Lean_Nat_imax___boxed;
+    }
+    port "Lean.Level.Data.hash" = crate::vocab::level::data_hash {
+        fn l_Lean_Level_Data_hash(x0: u64) -> u64;
+        boxed l_Lean_Level_Data_hash___boxed;
+    }
+    port "Lean.Level.Data.depth" = crate::vocab::level::data_depth {
+        fn l_Lean_Level_Data_depth(x0: u64) -> u32;
+        boxed l_Lean_Level_Data_depth___boxed;
+    }
+    port "Lean.Level.Data.hasMVar" = crate::vocab::level::data_has_mvar {
+        fn l_Lean_Level_Data_hasMVar(x0: u64) -> bool;
+        boxed l_Lean_Level_Data_hasMVar___boxed;
+    }
+    port "Lean.Level.Data.hasParam" = crate::vocab::level::data_has_param {
+        fn l_Lean_Level_Data_hasParam(x0: u64) -> bool;
+        boxed l_Lean_Level_Data_hasParam___boxed;
+    }
+    port "Lean.Level.hash" = crate::vocab::level::hash {
+        fn l_Lean_Level_hash(x0: &lean_types::lean::level::Level) -> u64;
+        boxed l_Lean_Level_hash___boxed;
+    }
+    port "Lean.Level.depth" = crate::vocab::level::depth {
+        fn l_Lean_Level_depth(x0: &lean_types::lean::level::Level) -> lean_obj::Nat;
+        boxed l_Lean_Level_depth___boxed;
+    }
+    port "Lean.Level.hasMVar" = crate::vocab::level::has_mvar {
+        fn l_Lean_Level_hasMVar(x0: &lean_types::lean::level::Level) -> bool;
+        boxed l_Lean_Level_hasMVar___boxed;
+    }
+    port "Lean.Level.hasParam" = crate::vocab::level::has_param {
+        fn l_Lean_Level_hasParam(x0: &lean_types::lean::level::Level) -> bool;
+        boxed l_Lean_Level_hasParam___boxed;
+    }
+    port "Lean.Level.hashEx" = crate::vocab::level::hash_ex {
+        fn lean_level_hash(x0: lean_types::lean::level::Level) -> u32;
+        boxed lean_level_hash___boxed;
+    }
+    port "Lean.Level.hasMVarEx" = crate::vocab::level::has_mvar_ex {
+        fn lean_level_has_mvar(x0: lean_types::lean::level::Level) -> bool;
+        boxed lean_level_has_mvar___boxed;
+    }
+    port "Lean.Level.hasParamEx" = crate::vocab::level::has_param_ex {
+        fn lean_level_has_param(x0: lean_types::lean::level::Level) -> bool;
+        boxed lean_level_has_param___boxed;
+    }
+    port "Lean.Level.depthEx" = crate::vocab::level::depth_ex {
+        fn lean_level_depth(x0: lean_types::lean::level::Level) -> u32;
+        boxed lean_level_depth___boxed;
+    }
+    port "Lean.mkLevelMVar" = crate::vocab::level::mk_level_mvar {
+        fn l_Lean_mkLevelMVar(x0: lean_types::lean::level::LevelMVarId) -> lean_types::lean::level::Level;
+    }
+    port "Lean.mkLevelParam" = crate::vocab::level::mk_level_param {
+        fn l_Lean_mkLevelParam(x0: lean_types::init::prelude::Name) -> lean_types::lean::level::Level;
+    }
+    port "Lean.mkLevelSucc" = crate::vocab::level::mk_level_succ {
+        fn l_Lean_mkLevelSucc(x0: lean_types::lean::level::Level) -> lean_types::lean::level::Level;
+    }
+    port "Lean.mkLevelMax" = crate::vocab::level::mk_level_max {
+        fn l_Lean_mkLevelMax(x0: lean_types::lean::level::Level, x1: lean_types::lean::level::Level) -> lean_types::lean::level::Level;
+    }
+    port "Lean.mkLevelIMax" = crate::vocab::level::mk_level_imax {
+        fn l_Lean_mkLevelIMax(x0: lean_types::lean::level::Level, x1: lean_types::lean::level::Level) -> lean_types::lean::level::Level;
+    }
+    port "Lean.mkLevelZeroEx" = crate::vocab::level::mk_level_zero_ex {
+        fn lean_level_mk_zero(x0: lean_obj::Obj) -> lean_types::lean::level::Level;
+    }
+    port "Lean.mkLevelSuccEx" = crate::vocab::level::mk_level_succ_ex {
+        fn lean_level_mk_succ(x0: lean_types::lean::level::Level) -> lean_types::lean::level::Level;
+    }
+    port "Lean.mkLevelParamEx" = crate::vocab::level::mk_level_param_ex {
+        fn lean_level_mk_param(x0: lean_types::init::prelude::Name) -> lean_types::lean::level::Level;
+    }
+    port "Lean.mkLevelMaxEx" = crate::vocab::level::mk_level_max_ex {
+        fn lean_level_mk_max(x0: lean_types::lean::level::Level, x1: lean_types::lean::level::Level) -> lean_types::lean::level::Level;
+    }
+    port "Lean.mkLevelIMaxEx" = crate::vocab::level::mk_level_imax_ex {
+        fn lean_level_mk_imax(x0: lean_types::lean::level::Level, x1: lean_types::lean::level::Level) -> lean_types::lean::level::Level;
+    }
+    port "Lean.Level.isZero" = crate::vocab::level::is_zero {
+        fn l_Lean_Level_isZero(x0: &lean_types::lean::level::Level) -> bool;
+        boxed l_Lean_Level_isZero___boxed;
+    }
+    port "Lean.Level.isSucc" = crate::vocab::level::is_succ {
+        fn l_Lean_Level_isSucc(x0: &lean_types::lean::level::Level) -> bool;
+        boxed l_Lean_Level_isSucc___boxed;
+    }
+    port "Lean.Level.isMax" = crate::vocab::level::is_max {
+        fn l_Lean_Level_isMax(x0: &lean_types::lean::level::Level) -> bool;
+        boxed l_Lean_Level_isMax___boxed;
+    }
+    port "Lean.Level.isIMax" = crate::vocab::level::is_imax {
+        fn l_Lean_Level_isIMax(x0: &lean_types::lean::level::Level) -> bool;
+        boxed l_Lean_Level_isIMax___boxed;
+    }
+    port "Lean.Level.isMaxIMax" = crate::vocab::level::is_max_imax {
+        fn l_Lean_Level_isMaxIMax(x0: &lean_types::lean::level::Level) -> bool;
+        boxed l_Lean_Level_isMaxIMax___boxed;
+    }
+    port "Lean.Level.isParam" = crate::vocab::level::is_param {
+        fn l_Lean_Level_isParam(x0: &lean_types::lean::level::Level) -> bool;
+        boxed l_Lean_Level_isParam___boxed;
+    }
+    port "Lean.Level.isMVar" = crate::vocab::level::is_mvar {
+        fn l_Lean_Level_isMVar(x0: &lean_types::lean::level::Level) -> bool;
+        boxed l_Lean_Level_isMVar___boxed;
+    }
+    port "Lean.Level.mvarId!" = crate::vocab::level::mvar_id_bang {
+        fn l_Lean_Level_mvarId_x21(x0: &lean_types::lean::level::Level) -> lean_types::lean::level::LevelMVarId;
+        boxed l_Lean_Level_mvarId_x21___boxed;
+    }
+    port "Lean.Level.isNeverZero" = crate::vocab::level::is_never_zero {
+        fn l_Lean_Level_isNeverZero(x0: &lean_types::lean::level::Level) -> bool;
+        boxed l_Lean_Level_isNeverZero___boxed;
+    }
+    port "Lean.Level.isAlwaysZero" = crate::vocab::level::is_always_zero {
+        fn l_Lean_Level_isAlwaysZero(x0: &lean_types::lean::level::Level) -> bool;
+        boxed l_Lean_Level_isAlwaysZero___boxed;
+    }
+    port "Lean.Level.ofNat" = crate::vocab::level::of_nat {
+        fn l_Lean_Level_ofNat(x0: &lean_obj::Nat) -> lean_types::lean::level::Level;
+        boxed l_Lean_Level_ofNat___boxed;
+    }
+    port "Lean.Nat.toLevel" = crate::vocab::level::nat_to_level {
+        fn l_Lean_Nat_toLevel(x0: &lean_obj::Nat) -> lean_types::lean::level::Level;
+        boxed l_Lean_Nat_toLevel___boxed;
+    }
+    port "Lean.Level.addOffsetAux" = crate::vocab::level::add_offset_aux {
+        fn l_Lean_Level_addOffsetAux(x0: lean_obj::Nat, x1: lean_types::lean::level::Level) -> lean_types::lean::level::Level;
+    }
+    port "Lean.Level.addOffset" = crate::vocab::level::add_offset {
+        fn l_Lean_Level_addOffset(x0: lean_types::lean::level::Level, x1: lean_obj::Nat) -> lean_types::lean::level::Level;
+    }
+    port "Lean.Level.isExplicit" = crate::vocab::level::is_explicit {
+        fn l_Lean_Level_isExplicit(x0: &lean_types::lean::level::Level) -> bool;
+        boxed l_Lean_Level_isExplicit___boxed;
+    }
+    port "Lean.Level.getOffsetAux" = crate::vocab::level::get_offset_aux {
+        fn l_Lean_Level_getOffsetAux(x0: &lean_types::lean::level::Level, x1: lean_obj::Nat) -> lean_obj::Nat;
+        boxed l_Lean_Level_getOffsetAux___boxed;
+    }
+    port "Lean.Level.getOffset" = crate::vocab::level::get_offset {
+        fn l_Lean_Level_getOffset(x0: &lean_types::lean::level::Level) -> lean_obj::Nat;
+        boxed l_Lean_Level_getOffset___boxed;
+    }
+    port "Lean.Level.getLevelOffset" = crate::vocab::level::get_level_offset {
+        fn l_Lean_Level_getLevelOffset(x0: &lean_types::lean::level::Level) -> lean_types::lean::level::Level;
+        boxed l_Lean_Level_getLevelOffset___boxed;
+    }
+    port "Lean.Level.toNat" = crate::vocab::level::to_nat {
+        fn l_Lean_Level_toNat(x0: &lean_types::lean::level::Level) -> lean_types::Option<lean_obj::Nat>;
+        boxed l_Lean_Level_toNat___boxed;
+    }
+    port "Lean.Level.occurs" = crate::vocab::level::occurs {
+        fn l_Lean_Level_occurs(x0: &lean_types::lean::level::Level, x1: &lean_types::lean::level::Level) -> bool;
+        boxed l_Lean_Level_occurs___boxed;
+    }
+    port "Lean.Level.ctorToNat" = crate::vocab::level::ctor_to_nat {
+        fn l_Lean_Level_ctorToNat(x0: &lean_types::lean::level::Level) -> lean_obj::Nat;
+        boxed l_Lean_Level_ctorToNat___boxed;
+    }
+    port "Lean.Level.normLtAux" = crate::vocab::level::norm_lt_aux {
+        fn l_Lean_Level_normLtAux(x0: &lean_types::lean::level::Level, x1: lean_obj::Nat, x2: &lean_types::lean::level::Level, x3: lean_obj::Nat) -> bool;
+        boxed l_Lean_Level_normLtAux___boxed;
+    }
+    port "Lean.Level.normLt" = crate::vocab::level::norm_lt {
+        fn l_Lean_Level_normLt(x0: &lean_types::lean::level::Level, x1: &lean_types::lean::level::Level) -> bool;
+        boxed l_Lean_Level_normLt___boxed;
+    }
+    port "Lean.Level.isAlreadyNormalizedCheap" = crate::vocab::level::is_already_normalized_cheap {
+        fn l_Lean_Level_isAlreadyNormalizedCheap(x0: &lean_types::lean::level::Level) -> bool;
+        boxed l_Lean_Level_isAlreadyNormalizedCheap___boxed;
+    }
+    port "Lean.Level.normalize" = crate::vocab::level::normalize {
+        fn l_Lean_Level_normalize(x0: &lean_types::lean::level::Level) -> lean_types::lean::level::Level;
+        boxed l_Lean_Level_normalize___boxed;
+    }
+    port "Lean.Level.isEquiv" = crate::vocab::level::is_equiv {
+        fn l_Lean_Level_isEquiv(x0: &lean_types::lean::level::Level, x1: &lean_types::lean::level::Level) -> bool;
+        boxed l_Lean_Level_isEquiv___boxed;
+    }
+    port "Lean.Level.dec" = crate::vocab::level::dec {
+        fn l_Lean_Level_dec(x0: &lean_types::lean::level::Level) -> lean_types::Option<lean_types::lean::level::Level>;
+        boxed l_Lean_Level_dec___boxed;
+    }
+    port "Lean.mkLevelMax'" = crate::vocab::level::mk_level_max_prime {
+        fn l_Lean_mkLevelMax_x27(x0: lean_types::lean::level::Level, x1: lean_types::lean::level::Level) -> lean_types::lean::level::Level;
+    }
+    port "Lean.simpLevelMax'" = crate::vocab::level::simp_level_max_prime {
+        fn l_Lean_simpLevelMax_x27(x0: &lean_types::lean::level::Level, x1: &lean_types::lean::level::Level, x2: &lean_types::lean::level::Level) -> lean_types::lean::level::Level;
+        boxed l_Lean_simpLevelMax_x27___boxed;
+    }
+    port "Lean.mkLevelIMax'" = crate::vocab::level::mk_level_imax_prime {
+        fn l_Lean_mkLevelIMax_x27(x0: lean_types::lean::level::Level, x1: lean_types::lean::level::Level) -> lean_types::lean::level::Level;
+    }
+    port "Lean.simpLevelIMax'" = crate::vocab::level::simp_level_imax_prime {
+        fn l_Lean_simpLevelIMax_x27(x0: lean_types::lean::level::Level, x1: lean_types::lean::level::Level, x2: &lean_types::lean::level::Level) -> lean_types::lean::level::Level;
+        boxed l_Lean_simpLevelIMax_x27___boxed;
+    }
+    port "Lean.Level.mkNaryMax" = crate::vocab::level::mk_nary_max {
+        fn l_Lean_Level_mkNaryMax(x0: lean_types::List<lean_types::lean::level::Level>) -> lean_types::lean::level::Level;
+    }
+    port "Lean.Level.substParams" = crate::vocab::level::subst_params {
+        fn l_Lean_Level_substParams(x0: lean_types::lean::level::Level, x1: lean_obj::Obj) -> lean_types::lean::level::Level;
+    }
+    port "Lean.Level.getParamSubst" = crate::vocab::level::get_param_subst {
+        fn l_Lean_Level_getParamSubst(x0: &lean_types::List<lean_types::init::prelude::Name>, x1: &lean_types::List<lean_types::lean::level::Level>, x2: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::level::Level>;
+        boxed l_Lean_Level_getParamSubst___boxed;
+    }
+    port "Lean.Level.instantiateParams" = crate::vocab::level::instantiate_params {
+        fn l_Lean_Level_instantiateParams(x0: lean_types::lean::level::Level, x1: lean_types::List<lean_types::init::prelude::Name>, x2: lean_types::List<lean_types::lean::level::Level>) -> lean_types::lean::level::Level;
+    }
+    port "Lean.Level.geq" = crate::vocab::level::geq {
+        fn l_Lean_Level_geq(x0: &lean_types::lean::level::Level, x1: &lean_types::lean::level::Level) -> bool;
+        boxed l_Lean_Level_geq___boxed;
+    }
+    port "Lean.Level.collectMVars" = crate::vocab::level::collect_mvars {
+        fn l_Lean_Level_collectMVars(x0: lean_types::lean::level::Level, x1: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::level::LevelMVarId>) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::level::LevelMVarId>;
+    }
+    port "Lean.Level.find?" = crate::vocab::level::find_q {
+        fn l_Lean_Level_find_x3f(x0: lean_types::lean::level::Level, x1: lean_obj::Obj) -> lean_types::Option<lean_types::lean::level::Level>;
+    }
+    port "Lean.Level.any" = crate::vocab::level::any {
+        fn l_Lean_Level_any(x0: lean_types::lean::level::Level, x1: lean_obj::Obj) -> bool;
+        boxed l_Lean_Level_any___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_server_completion_completionutils = "Lean.Server.Completion.CompletionUtils";
     initializers runtime_initialize_Lean_Server_Completion_CompletionUtils, meta_initialize_Lean_Server_Completion_CompletionUtils, initialize_Lean_Server_Completion_CompletionUtils;
     imports [
@@ -3286,5 +3964,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_data_array, lean_data_assoclist, lean_data_editdistance, lean_data_format, lean_data_fuzzymatching, lean_data_json_basic, lean_data_json_printer, lean_data_kvmap, lean_data_lbool, lean_data_loption, lean_data_lsp_utf16, lean_data_name, lean_data_namemap_basic, lean_data_nametrie, lean_data_opendecl, lean_data_options, lean_data_persistentarray, lean_data_persistenthashmap, lean_data_persistenthashset, lean_data_position, lean_data_prefixtree, lean_data_rbmap, lean_data_rbtree, lean_data_smap, lean_data_sset, lean_data_trie, lean_server_completion_completionutils, lean_util_collectfvars, lean_util_collectlevelmvars, lean_util_collectlevelparams, lean_util_collectmvars, lean_util_fvarsubset, lean_util_findlevelmvar, lean_util_findmvar, lean_util_foldconsts, lean_util_hasconstcache, lean_util_numapps, lean_util_numobjs, lean_util_recognizers, lean_util_replacelevel, lean_util_scc, lean_util_sorry];
+    entry_points [lean_data_array, lean_data_assoclist, lean_data_editdistance, lean_data_format, lean_data_fuzzymatching, lean_data_json_basic, lean_data_json_printer, lean_data_kvmap, lean_data_lbool, lean_data_loption, lean_data_lsp_utf16, lean_data_name, lean_data_namemap_basic, lean_data_nametrie, lean_data_opendecl, lean_data_options, lean_data_persistentarray, lean_data_persistenthashmap, lean_data_persistenthashset, lean_data_position, lean_data_prefixtree, lean_data_rbmap, lean_data_rbtree, lean_data_smap, lean_data_sset, lean_data_trie, lean_declaration, lean_level, lean_server_completion_completionutils, lean_util_collectfvars, lean_util_collectlevelmvars, lean_util_collectlevelparams, lean_util_collectmvars, lean_util_fvarsubset, lean_util_findlevelmvar, lean_util_findmvar, lean_util_foldconsts, lean_util_hasconstcache, lean_util_numapps, lean_util_numobjs, lean_util_recognizers, lean_util_replacelevel, lean_util_scc, lean_util_sorry];
 }
