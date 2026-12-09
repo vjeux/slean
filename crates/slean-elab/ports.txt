@@ -343,3 +343,6 @@ Lean.Elab.Term.mkTermInfo = term::term_elab_m::mk_term_info
 # pending (batch off until the landing gate): Lean.Elab.Term.hasCDot = builtin_notation::has_cdot_entry
 # pending (batch off until the landing gate): Lean.Elab.Term.elabStateRefT = builtin_notation::elab_state_ref_t
 # pending (batch off until the landing gate): Lean.Elab.Term.elabNoindex = builtin_notation::elab_noindex
+# pending (batch off until the landing gate): Lean.Elab.Command.tryCatch = command::try_catch
+# pending (batch off until the landing gate): Lean.Elab.Command.withMacroExpansion = command::with_macro_expansion
+# pending (batch off until the landing gate): _private.Lean.Elab.Command.0.Lean.Elab.Command.elabCommandUsing = command::elab_command_using

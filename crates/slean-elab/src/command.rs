@@ -115,3 +115,120 @@ pub fn log_snapshot_task(
     });
     Ok(())
 }
+
+/// `Command.tryCatch x h`: `h` on `x`'s exception, except interrupts.
+pub fn try_catch(m: &mut CommandM<'_>, x: Obj, h: Obj) -> CommandResult<Obj> {
+    match run(m, &x) {
+        Ok(v) => Ok(v),
+        Err(ex) => {
+            if lean_calls::lean::exception::is_interrupt(&ex) {
+                return Err(ex);
+            }
+            Closure::cast_ref(&h)
+                .call(m, vec![ex.into_obj()])
+                .map_err(Exception::from_obj)
+        }
+    }
+}
+
+/// `withMacroExpansion beforeStx afterStx x`: `x` with that expansion on the macro stack, under
+/// a macro expansion info node.
+pub fn with_macro_expansion(
+    m: &mut CommandM<'_>,
+    before_stx: Syntax,
+    after_stx: Syntax,
+    x: Obj,
+) -> CommandResult<Obj> {
+    use lean_types::lean::elab::info_tree::types::{
+        Info, InfoApi, MacroExpansionInfo, MacroExpansionInfoApi,
+    };
+    use lean_types::lean::elab::util::{MacroStackElem, MacroStackElemApi};
+    let (b2, a2) = (before_stx.clone(), after_stx.clone());
+    crate::info_tree::main::with_info_context(
+        m,
+        move |m| {
+            let elem = MacroStackElem::mk(b2, a2);
+            let stack = List::cons(elem, m.ctx().macro_stack().clone());
+            let ctx = m.ctx().clone().with_macro_stack(stack);
+            m.with_ctx(&ctx, |m| run(m, &x))
+        },
+        move |_| {
+            Ok(Info::of_macro_expansion_info(MacroExpansionInfo::mk(
+                lean_calls::lean::local_context::EMPTY.get().clone(),
+                before_stx,
+                after_stx,
+            )))
+        },
+    )
+}
+
+static NO_ELAB: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| crate::options::name_of(&["no_elab"]));
+
+/// `elabCommandUsing s stx elabFns`: the first command elaborator that supports `stx` (each under
+/// its info tree, without incrementality unless it supports it); an unsupported-syntax signal
+/// restores `s` and tries the next one.
+pub fn elab_command_using(
+    m: &mut CommandM<'_>,
+    s: lean_types::lean::elab::command::State,
+    stx: Syntax,
+    elab_fns: List<lean_types::lean::keyed_decls_attribute::AttributeEntry<Obj>>,
+) -> CommandResult<()> {
+    use lean_calls::lean::elab::command::{
+        command_throw_error, is_incremental_elab_at_elab_command_using, mk_info_tree,
+        without_command_incrementality,
+    };
+    use lean_types::lean::keyed_decls_attribute::{AttributeEntryApi, OLeanEntryApi};
+    use lean_types::monad::CommandFamily;
+    for elab_fn in elab_fns.iter() {
+        let decl_name = elab_fn.to_o_lean_entry().decl_name().clone();
+        let value = elab_fn.value().clone();
+        let r = (|| -> CommandResult<()> {
+            let incremental = is_incremental_elab_at_elab_command_using(m, decl_name.clone())?;
+            let (dn, st, v) = (decl_name.clone(), stx.clone(), value.clone());
+            let act = Closure::from_monadic_fn::<CommandFamily>(0, move |m, _| {
+                let (dn, st2) = (dn.clone(), st.clone());
+                crate::info_tree::main::with_info_tree_context(
+                    m,
+                    |m| {
+                        Closure::cast_ref(&v)
+                            .call(m, vec![st.clone().into_obj()])
+                            .map_err(Exception::from_obj)
+                    },
+                    move |m, trees| mk_info_tree(m, dn, st2, trees),
+                )
+                .map_err(|e| e.into_obj())
+            });
+            without_command_incrementality::<Obj>(m, !incremental, act.into_obj())?;
+            Ok(())
+        })();
+        match r {
+            Ok(()) => return Ok(()),
+            Err(ex) => {
+                if !lean_calls::lean::exception::is_interrupt(&ex)
+                    && crate::exception::is_unsupported_syntax_exception(&ex)
+                {
+                    let s2 = s.clone();
+                    m.state().update(|_| s2);
+                    continue;
+                }
+                return Err(ex);
+            }
+        }
+    }
+    let st = stx.clone();
+    crate::info_tree::main::with_info_tree_context(
+        m,
+        |m| {
+            use lean_types::lean::message::MessageDataApi as _;
+            let msg = lean_types::lean::message::MessageData::compose(
+                lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+                    "unexpected syntax",
+                )),
+                lean_calls::lean::message::indent_d(lean_calls::lean::message::of_syntax(st)),
+            );
+            command_throw_error(m, msg).map(|_| ())
+        },
+        move |m, trees| mk_info_tree(m, NO_ELAB.get().clone(), stx, trees),
+    )
+}

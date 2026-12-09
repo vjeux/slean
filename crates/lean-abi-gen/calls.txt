@@ -417,3 +417,4 @@ Lean.Namespace
 Lean.Data.Html.Basic
 Lean.Hygiene
 Lean.Linter.Deprecated
+Lean.Elab.Command
