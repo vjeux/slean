@@ -18,6 +18,7 @@ slean runs Lean's Meta core in Rust (crates/slean-meta): type inference (`Lean.M
 - **FR2 — Same caches.** The `inferType`, `whnf` and definitional equality caches MUST be read and written as Lean does: the same keys (the configuration key, assigned metavariables instantiated in transient keys), the transient and permanent tiers chosen by Lean's rule, and nothing cached when Lean caches nothing (a result computed while constraints were postponed).
 - **FR3 — Traces node for node.** With `trace.Meta.isDefEq` (and its sub-classes), `trace.Meta.isLevelDefEq`, `trace.Meta.debug` or the other Meta core trace classes, slean MUST print Lean's trace tree: the same nodes, nesting, messages (arrays printed as lists, `[a, b]`), and success markers (a `Bool` node is a success when it returns `true`, a failure when it returns `false`).
 - **FR4 — MetaM's message context.** An error a Meta core function throws MUST carry the message context MetaM's `addMessageContext` attaches (the environment, the metavariable context, the local context and the options), as Lean's MetaM code does, never a CoreM one with empty metavariable and local contexts. For example, `mkConstWithFreshMVarLevels` on a constant the environment does not have throws MetaM's unknown-constant error.
+- **FR5 — `match_expr` as Lean compiles it.** Ported code whose Lean source matches with `match_expr` or `let_expr` MUST match as Lean's compiled form does (`Lean/Elab/MatchExpr.lean`): `Expr.cleanupAnnotations` on the discriminant and on every function prefix of its application spine (`Expr.appFnCleanup`), the arguments taken as they are, and the head constant after exactly the pattern's arguments. A plain `match e with | .app f a` and `Expr.isConstOf` stay plain. The shared matcher is crates/slean-sym/src/expr_match.rs (`safe::spine`, `safe::app_of`), which calls Lean's compiled `Expr.cleanupAnnotations` and `Expr.appFnCleanup`.
 
 ## Verification plan
 
@@ -27,6 +28,7 @@ slean runs Lean's Meta core in Rust (crates/slean-meta): type inference (`Lean.M
 | FR2 | `oracle lean-tests --rust-check Lean.Meta.InferType,Lean.Meta.WHNF,Lean.Meta.Basic,Lean.Meta.ExprDefEq` (state digests, which include the caches' effects on later results) | integration |
 | FR3 | `oracle lean-tests` (etaReducedMvarAssignments, isDefEqCheckAssignmentBug and the other `trace.Meta.isDefEq` tests) | integration |
 | FR4 | `oracle slean-tests --rust-check Lean.Meta.Basic` (tests/lean/meta/unknown_constant_context.lean); `oracle lean-tests --rust-check Lean.Meta.Basic` (ppMVars) | integration |
+| FR5 | `oracle slean-tests` (tests/lean/meta/match_expr_annotations.lean: `mdata`, `optParam` and `outParam` discriminants, an annotated function prefix and an annotated argument, through ported `let_expr`/`match_expr` recognizers) | integration |
 
 ## Decision log
 
