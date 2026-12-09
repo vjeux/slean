@@ -12,6 +12,7 @@ pub mod ctor_idx_h_inj;
 pub mod ctor_recognizer;
 pub mod dec_level;
 pub mod discr_tree;
+pub mod eqns;
 pub mod expr_def_eq;
 pub mod fun_info;
 pub mod generalize_vars;

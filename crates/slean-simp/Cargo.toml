@@ -1,9 +1,17 @@
 [package]
 name = "slean-simp"
-description = "Lean's simp (Lean.Meta.Tactic.Simp) and bv_decide's frontend in Rust over lean-abi (PORT-DESIGN.md; elaborator core track)"
+description = "Lean's simp (Lean.Meta.Tactic.Simp) in Rust over lean-types and lean-obj (PORT-DESIGN.md, SAFETY.md; elaborator core track)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
 [dependencies]
+slean-rt = { path = "../slean-rt" }
+slean-leanobj = { path = "../slean-leanobj" }
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+lean-calls = { path = "../lean-calls" }
+lean-containers = { path = "../lean-containers" }
+slean-meta = { path = "../slean-meta" }
+slean-core = { path = "../slean-core" }

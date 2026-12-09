@@ -269,3 +269,4 @@ Lean.Elab.Level
 Lean.Meta.Tactic.Grind.Arith.ModelUtil
 Lean.Meta.Tactic.Grind.Arith.Cutsat.Model
 Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC
+Lean.Meta.Eqns
