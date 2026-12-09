@@ -11,3 +11,4 @@ pub mod exports;
 pub mod formatter;
 pub mod paren_entries;
 pub mod parenthesizer;
+pub mod pretty_printer;
