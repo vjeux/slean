@@ -84,3 +84,38 @@ pub fn instantiate_mvars(
     m.state().update(|st| st.with_mctx(mctx));
     e
 }
+
+/// Runs `x` with the core context replaced by `ctx` (`withTheReader Core.Context`), the goal's
+/// other layers unchanged.
+pub fn with_core_ctx<R>(
+    g: &mut GoalM<'_>,
+    ctx: &lean_types::lean::core_m::Context,
+    x: impl FnOnce(&mut GoalM<'_>) -> R,
+) -> R {
+    let mut g2 = g.map_inner(|grind| {
+        grind.map_inner(|gctx| {
+            gctx.map_inner(|sym| sym.map_inner(|meta| meta.map_inner(|core| core.rebind(ctx))))
+        })
+    });
+    x(&mut g2)
+}
+
+/// `withIncRecDepth x`: the maximal recursion depth error at the current reference when the
+/// depth is at a nonzero maximum, otherwise `x` one level deeper.
+pub fn with_inc_rec_depth<R>(
+    g: &mut GoalM<'_>,
+    x: impl FnOnce(&mut GoalM<'_>) -> Res<R>,
+) -> Res<R> {
+    let ctx = core(g).ctx();
+    let curr = ctx.curr_rec_depth().clone();
+    let max = ctx.to_cold().max_rec_depth();
+    if !max.is_zero() && curr == *max {
+        return Err(slean_core::rt::core_m::max_rec_depth_error(
+            ctx.r#ref().clone(),
+        ));
+    }
+    let deeper = ctx
+        .clone()
+        .with_curr_rec_depth(curr.add(&lean_obj::Nat::small(1)));
+    with_core_ctx(g, &deeper, x)
+}

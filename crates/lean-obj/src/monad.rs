@@ -435,6 +435,16 @@ impl<'a, C: Value, I: MonadHandle> ReaderLayer<'a, C, I> {
         };
         f(&mut m)
     }
+    /// This handle with its inner layer replaced by `f`'s (as [`Layer::map_inner`]).
+    pub fn map_inner<'b, J: MonadHandle>(
+        &'b mut self,
+        f: impl FnOnce(&'b mut I) -> J,
+    ) -> ReaderLayer<'b, C, J> {
+        ReaderLayer {
+            ctx: self.ctx,
+            inner: f(&mut self.inner),
+        }
+    }
 }
 
 impl<'a, S: Value, I: MonadHandle> MonadHandle for StateLayer<'a, S, I> {
@@ -487,5 +497,15 @@ impl<'a, S: Value, I: MonadHandle> StateLayer<'a, S, I> {
     /// The state with a new reference (as [`Layer::get_state`]).
     pub fn get_state(&self) -> S {
         self.st.get()
+    }
+    /// This handle with its inner layer replaced by `f`'s (as [`Layer::map_inner`]).
+    pub fn map_inner<'b, J: MonadHandle>(
+        &'b mut self,
+        f: impl FnOnce(&'b mut I) -> J,
+    ) -> StateLayer<'b, S, J> {
+        StateLayer {
+            st: self.st,
+            inner: f(&mut self.inner),
+        }
     }
 }
