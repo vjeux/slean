@@ -105,6 +105,30 @@ fn mtime(p: &Path) -> Option<SystemTime> {
     std::fs::metadata(p).and_then(|m| m.modified()).ok()
 }
 
+/// The C compiler a bare name (`clang`) means: the first on `PATH` outside a Lean toolchain's
+/// `bin` (one with `leanc` beside it), whose bundled clang has no system headers. A path, or a
+/// name found nowhere else, is kept. The main compile and the weak-originals step both use it, and
+/// the object cache's stamp records it, so a different compiler recompiles everything
+/// (spec 002 FR15).
+fn resolve_cc(name: &str) -> String {
+    resolve_cc_in(name, std::env::var_os("PATH").as_deref())
+}
+
+fn resolve_cc_in(name: &str, path: Option<&std::ffi::OsStr>) -> String {
+    if name.contains('/') {
+        return name.to_string();
+    }
+    let Some(path) = path else {
+        return name.to_string();
+    };
+    std::env::split_paths(path)
+        .filter(|dir| !dir.join("leanc").is_file())
+        .map(|dir| dir.join(name))
+        .find(|p| p.is_file())
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_else(|| name.to_string())
+}
+
 /// Newest modification time of the files in `dir` (headers).
 fn newest(dir: &Path) -> Option<SystemTime> {
     let mut files = Vec::new();
@@ -163,8 +187,23 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // slean's Rust expects the Lean build's lean-patches (spec 031 FR16).
     let lean_build = lean_build_dir(&args)?;
     crate::lean_build::check_patch_record(&lean_build)?;
-    let link_file = compile(&args, &rust_symbols)?;
     let root = util::repo_root();
+    let toolchain_dir = root.join(if coverage {
+        "target/slean-coverage-toolchain"
+    } else if memcheck {
+        "target/slean-memcheck-toolchain"
+    } else if asan {
+        "target/slean-asan-toolchain"
+    } else {
+        "target/slean-toolchain"
+    });
+    // The previous toolchain goes first: a build that fails below leaves none behind, so the
+    // oracle cannot run an old binary as if it were this tree's.
+    if toolchain_dir.exists() {
+        std::fs::remove_dir_all(&toolchain_dir)
+            .map_err(|e| format!("{}: {e}", toolchain_dir.display()))?;
+    }
+    let link_file = compile(&args, &rust_symbols)?;
     // A coverage or memcheck build has its own Cargo target directory and toolchain, beside the
     // normal ones.
     let target = root.join(if coverage {
@@ -240,15 +279,6 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         Some(d) => PathBuf::from(d),
         None => official_toolchain().unwrap_or(lean_build_dir(&args)?),
     };
-    let toolchain_dir = root.join(if coverage {
-        "target/slean-coverage-toolchain"
-    } else if memcheck {
-        "target/slean-memcheck-toolchain"
-    } else if asan {
-        "target/slean-asan-toolchain"
-    } else {
-        "target/slean-toolchain"
-    });
     let toolchain = assemble_toolchain(&slean, &lake, &base, &toolchain_dir)?;
     // The toolchain records the lean-patches set it links, for the oracle's check.
     let record = crate::lean_build::PATCH_RECORD;
@@ -472,11 +502,13 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         ));
     }
     let out = out_dir(args);
-    let cc = args
-        .value("cc")
-        .map(String::from)
-        .or_else(|| std::env::var("CC").ok())
-        .unwrap_or_else(|| "clang".into());
+    let cc = resolve_cc(
+        &args
+            .value("cc")
+            .map(String::from)
+            .or_else(|| std::env::var("CC").ok())
+            .unwrap_or_else(|| "clang".into()),
+    );
     let ar = args
         .value("ar")
         .map(String::from)
@@ -1263,4 +1295,31 @@ pub fn cpp_usage(args: impl Iterator<Item = String>) -> Result<(), String> {
         total.0, total.1
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::resolve_cc_in;
+
+    /// spec 002 FR15: a bare compiler name resolves past a Lean toolchain's `bin` (`leanc` beside
+    /// it: its clang has no system headers); without one, the first on `PATH` wins; a path stays.
+    #[test]
+    fn bare_cc_skips_lean_toolchains() {
+        let tmp = std::env::temp_dir().join(format!("slean-cc-{}", std::process::id()));
+        let lean_bin = tmp.join("lean/bin");
+        let sys_bin = tmp.join("sys/bin");
+        for d in [&lean_bin, &sys_bin] {
+            std::fs::create_dir_all(d).unwrap();
+            std::fs::write(d.join("clang"), "").unwrap();
+        }
+        std::fs::write(lean_bin.join("leanc"), "").unwrap();
+        let path = std::env::join_paths([&lean_bin, &sys_bin]).unwrap();
+        let sys_clang = sys_bin.join("clang").to_string_lossy().into_owned();
+        assert_eq!(resolve_cc_in("clang", Some(&path)), sys_clang);
+        assert_eq!(resolve_cc_in("/opt/cc", Some(&path)), "/opt/cc");
+        std::fs::remove_file(lean_bin.join("leanc")).unwrap();
+        let lean_clang = lean_bin.join("clang").to_string_lossy().into_owned();
+        assert_eq!(resolve_cc_in("clang", Some(&path)), lean_clang);
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
 }

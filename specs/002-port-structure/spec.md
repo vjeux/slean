@@ -30,7 +30,7 @@ Lean's implementation (about 210k lines of Lean: elaborator, Meta, tactics, comp
 - **FR12 — Check mode samples calls.** Check mode MUST compare a sample of each checked function's calls: by default the first 100, then every 100th (`SLEAN_RUST_CHECK_SAMPLE=first,every`, or `all` for every call). A call not sampled MUST run the original alone, nested ported calls included, since check mode returns the original's results anyway.
 - **FR13 — Check mode skips the imports.** Check mode MUST compare only calls made once a command has begun elaborating, not while the header's imports and the module initializers run (each test replays thousands of extension entries there), unless `SLEAN_RUST_CHECK_IMPORTS` is set (for a designated test).
 - **FR14 — What check mode leaves out.** State digests MUST leave out Lean's caches, which are transparent by design and whose entries depend on what else ran: exactly `Core.State.cache` and `Meta.State.cache`, recognized by the shapes of the state and of the cache structure in that field. A closure built from a Rust function (`Closure::from_fn`, `from_monadic_fn`) where the original has a compiled lambda (a port's `MessageData.ofLazyM`) MUST digest by its remaining arity only, and then so does every closure of that compared pair; two compiled closures are still compared by contents. Nothing else is left out.
-- **FR15 — Compiled callers pass every argument.** A module whose functions Rust replaces MUST be compiled with those functions declared weak (`#pragma weak`), so that its own compiled callers assume nothing from the original's body: compiled against it, clang leaves an argument the original ignores undefined at the call site, and the Rust definition, which every caller binds to (FR9), would read garbage there. The build MUST fail if a replaced function comes out strong.
+- **FR15 — Compiled callers pass every argument.** A module whose functions Rust replaces MUST be compiled with those functions declared weak (`#pragma weak`), so that its own compiled callers assume nothing from the original's body: compiled against it, clang leaves an argument the original ignores undefined at the call site, and the Rust definition, which every caller binds to (FR9), would read garbage there. The build MUST fail if a replaced function comes out strong. The weak step MUST use the main compile's compiler and flags (a bare compiler name resolves on `PATH` past Lean toolchains, whose clang has no system headers), and a failed build MUST leave no toolchain behind for the oracle to run.
 
 ## Verification plan
 
@@ -50,7 +50,7 @@ Lean's implementation (about 210k lines of Lean: elaborator, Meta, tactics, comp
 | FR12 | `check_mode_samples_calls_per_function` | unit |
 | FR13 | `check_mode_skips_the_imports` | unit |
 | FR14 | `caches_are_not_compared`; `sharing_does_not_change_the_digest` (closures); `rust_closures_are_recognized` | unit |
-| FR15 | `xtask slean` (fails when a replaced function is strong in its module's recompiled object); `oracle lean-tests` in check mode on tactics' modules (casesRec: compiled mkInitialTacticInfo passed getUnsolvedGoals 4 undefined registers before the fix) | integration |
+| FR15 | `bare_cc_skips_lean_toolchains`; `xtask slean` (fails when a replaced function is strong in its module's recompiled object, and removes the previous toolchain first); `oracle lean-tests` in check mode on tactics' modules (casesRec: compiled mkInitialTacticInfo passed getUnsolvedGoals 4 undefined registers before the fix) | integration |
 
 ## Decision log
 
