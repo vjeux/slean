@@ -4,6 +4,31 @@
 //! and its initializers, so the module swaps whole (spec 016).
 
 lean_obj::export! {
+    module lean_modifiers = "Lean.Modifiers";
+    initializers runtime_initialize_Lean_Modifiers, meta_initialize_Lean_Modifiers, initialize_Lean_Modifiers;
+    imports [
+        Lean_EnvExtension: runtime_initialize_Lean_EnvExtension, initialize_Lean_EnvExtension;
+    ];
+    phases runtime [runtime_initialize_Lean_EnvExtension] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [l_Lean_protectedExt];
+    scalar_globals [];
+    port "Lean.addProtected" = crate::modifiers::add_protected {
+        fn l_Lean_addProtected(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::lean::environment::LeanEnvironment;
+    }
+    port "Lean.isProtected" = crate::modifiers::is_protected {
+        fn l_Lean_isProtected(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_isProtected___boxed;
+    }
+    port "Lean.mkPrivateName" = crate::modifiers::mk_private_name {
+        fn l_Lean_mkPrivateName(x0: &lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
+        boxed l_Lean_mkPrivateName___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_privatename = "Lean.PrivateName";
     initializers runtime_initialize_Lean_PrivateName, meta_initialize_Lean_PrivateName, initialize_Lean_PrivateName;
     imports [
@@ -106,5 +131,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_privatename, lean_runtime, lean_tolevel];
+    entry_points [lean_modifiers, lean_privatename, lean_runtime, lean_tolevel];
 }

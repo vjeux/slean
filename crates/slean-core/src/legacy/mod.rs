@@ -12,7 +12,6 @@ pub mod hygiene;
 pub mod internal_exception_id;
 pub mod load_dynlib;
 mod map_decl_ext;
-pub mod modifiers;
 mod options;
 pub mod original_const_kind;
 pub mod proj_fns;
@@ -21,7 +20,6 @@ pub mod proj_fns;
 pub fn entry_points() -> Vec<*const ()> {
     let mut v = internal_exception_id::entry_points().to_vec();
     v.extend(load_dynlib::entry_points());
-    v.extend(modifiers::entry_points());
     v.extend(hygiene::entry_points());
     v.extend(head_index::entry_points());
     v.extend(original_const_kind::entry_points());

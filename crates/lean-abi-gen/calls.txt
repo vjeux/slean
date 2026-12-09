@@ -155,3 +155,5 @@ Lean.Util.Recognizers
 Init.Data.Nat.Gcd
 Init.Data.Nat.Bitwise.Basic
 Init.Data.Repr
+Lean.EnvExtension
+Lean.Modifiers
