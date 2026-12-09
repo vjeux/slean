@@ -557,4 +557,6 @@ lean_obj::import! {
     pub fn term_mvar_id_is_assigned(m: &mut lean_types::monad::TermM<'_>, mvar_id: &lean_types::lean::expr::MVarId) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_MVarId_isAssigned___at___00Lean_Elab_Term_synthesizeInstMVarCore_spec__1"(mvar_id, m..6);
     /// `Lean.getConstVal._at_.Lean.Elab.Term.mkConst.spec_0` (calls-aux.txt)
     pub fn get_const_val_at_mk_const(m: &mut lean_types::monad::TermM<'_>, const_name: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::declaration::ConstantVal, lean_types::lean::exception::Exception> = "l_Lean_getConstVal___at___00Lean_Elab_Term_mkConst_spec__0"(const_name, m..6);
+    /// `Lean.resolveLocalName._at_.Lean.Elab.Term.isLocalIdent?.spec_0` (calls-aux.txt)
+    pub fn term_resolve_local_name(m: &mut lean_types::monad::TermM<'_>, n: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::List<lean_obj::LString>>>, lean_types::lean::exception::Exception> = "l_Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0"(n, m..6);
 }

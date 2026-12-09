@@ -1777,3 +1777,97 @@ pub fn mk_consts(
     }
     Ok(result)
 }
+
+type Resolution =
+    lean_types::Prod<Expr, lean_types::Prod<List<LString>, List<lean_types::lean::level::Level>>>;
+
+/// `resolveName stx n preresolved explicitLevels expectedType?`: every resolution of `n` (a
+/// local, a section variable a quotation captured, or global constants), with its projections and
+/// the levels for the last one; records `stx`'s identifier completion info.
+pub fn resolve_name(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    n: Name,
+    preresolved: List<lean_types::init::prelude::Preresolved>,
+    explicit_levels: List<lean_types::lean::level::Level>,
+    expected_type_q: LOption<Expr>,
+) -> TermResult<List<Resolution>> {
+    use lean_types::Prod;
+    use lean_types::init::prelude::PreresolvedView;
+    use lean_types::lean::elab::info_tree::types::{CompletionInfo, CompletionInfoApi};
+    let lctx = m.inner().ctx().lctx().clone();
+    let id = lean_calls::init::prelude::get_id(&stx);
+    crate::info_tree::main::add_completion_info(
+        m,
+        CompletionInfo::id(stx, id, false, lctx, expected_type_q),
+    );
+    let process_local =
+        |m: &mut TermM<'_>, e: Expr, projs: List<LString>| -> TermResult<List<Resolution>> {
+            if projs.is_nil() {
+                if explicit_levels.is_nil() {
+                    Ok(List::cons(
+                        Prod::new(e, Prod::new(List::nil(), List::nil())),
+                        List::nil(),
+                    ))
+                } else {
+                    throw_invalid_explicit_universes_for_local(m, e)
+                        .map(|_| unreachable!("throwError returns no value"))
+                }
+            } else {
+                Ok(List::cons(
+                    Prod::new(e, Prod::new(projs, explicit_levels.clone())),
+                    List::nil(),
+                ))
+            }
+        };
+    if let Some(p) =
+        lean_calls::lean::elab::term::term_elab_m::term_resolve_local_name(m, n.clone())?
+            .get()
+            .cloned()
+    {
+        return process_local(m, p.fst().clone(), p.snd().clone());
+    }
+    let pre: Vec<Prod<Name, List<LString>>> = preresolved
+        .iter()
+        .filter_map(|p| match p.view() {
+            PreresolvedView::Decl { n, fields } => Some(Prod::new(n.clone(), fields.clone())),
+            _ => None,
+        })
+        .collect();
+    // A section variable a quotation captured shadows the global declarations.
+    let section_fvars = m.ctx().section_f_vars().clone();
+    for p in &pre {
+        if let Some(e) = tree_get(&section_fvars, p.fst().as_obj(), mvar_id_cmp) {
+            return process_local(m, Expr::cast_ref(e).clone(), p.snd().clone());
+        }
+    }
+    let candidates = if pre.is_empty() {
+        lean_calls::lean::reserved_name_action::realize_global_name(m.inner_mut().inner_mut(), n)?
+    } else {
+        List::from_vec(pre)
+    };
+    mk_consts(m, candidates, explicit_levels)
+}
+
+/// `addDotCompletionInfo stx e expectedType?`: `e` recorded as a dot-completion target.
+pub fn add_dot_completion_info(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    e: Expr,
+    expected_type_q: LOption<Expr>,
+) -> TermResult<()> {
+    use lean_types::lean::elab::info_tree::types::{
+        CompletionInfo, CompletionInfoApi, ElabInfo, ElabInfoApi, TermInfo, TermInfoApi,
+    };
+    let lctx = m.inner().ctx().lctx().clone();
+    let ti = TermInfo::mk(
+        ElabInfo::mk(Name::anonymous(), stx),
+        lctx,
+        expected_type_q.clone(),
+        e,
+        false,
+        false,
+    );
+    crate::info_tree::main::add_completion_info(m, CompletionInfo::dot(ti, expected_type_q));
+    Ok(())
+}

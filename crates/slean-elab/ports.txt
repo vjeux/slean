@@ -321,3 +321,5 @@ Lean.Elab.Term.mkTermInfo = term::term_elab_m::mk_term_info
 # pending (batch off until the landing gate): Lean.Elab.Term.checkDeprecated = term::term_elab_m::check_deprecated
 # pending (batch off until the landing gate): Lean.Elab.Term.throwInvalidExplicitUniversesForLocal = term::term_elab_m::throw_invalid_explicit_universes_for_local
 # pending (batch off until the landing gate): _private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.mkConsts = term::term_elab_m::mk_consts
+# pending (batch off until the landing gate): Lean.Elab.Term.resolveName = term::term_elab_m::resolve_name
+# pending (batch off until the landing gate): Lean.Elab.Term.addDotCompletionInfo = term::term_elab_m::add_dot_completion_info
