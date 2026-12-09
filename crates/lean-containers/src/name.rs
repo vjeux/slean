@@ -6,7 +6,7 @@ use std::cmp::Ordering;
 
 /// `Name.quickCmpAux`: component by component from the last one; anonymous first, numbers
 /// before strings.
-fn quick_cmp_aux(a: &Name, b: &Name) -> Ordering {
+pub fn quick_cmp_aux(a: &Name, b: &Name) -> Ordering {
     match (a.view(), b.view()) {
         (NameView::Anonymous, NameView::Anonymous) => Ordering::Equal,
         (NameView::Anonymous, _) => Ordering::Less,

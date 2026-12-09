@@ -6,7 +6,7 @@
 //! is consed at the head of its bucket, and the buckets double when the size exceeds three
 //! quarters of their count.
 
-use crate::key::{self, Key};
+use crate::key::{Key, KeyOps, Static};
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 
@@ -58,9 +58,9 @@ pub(crate) fn raw(m: &Obj) -> (usize, &LArray<Obj>) {
 }
 
 /// `AssocList.getKey? a l` with its value: the stored key on the left of `==`.
-fn find_in<'a, K: Key>(mut l: &'a Obj, k: &K) -> Option<(&'a Obj, &'a Obj)> {
+fn find_in<'a>(ops: &impl KeyOps, mut l: &'a Obj, k: &Obj) -> Option<(&'a Obj, &'a Obj)> {
     while let Some((k2, v, tail)) = cell(l) {
-        if K::cast_ref(k2).key_eq(k) {
+        if ops.eq(k2, k) {
             return Some((k2, v));
         }
         l = tail;
@@ -69,17 +69,25 @@ fn find_in<'a, K: Key>(mut l: &'a Obj, k: &K) -> Option<(&'a Obj, &'a Obj)> {
 }
 
 pub(crate) fn find_entry_obj<'a, K: Key>(m: &'a Obj, k: &K) -> Option<(&'a Obj, &'a Obj)> {
+    find_entry_with(&Static::<K>::OPS, m, k.as_obj())
+}
+
+pub(crate) fn find_entry_with<'a>(
+    ops: &impl KeyOps,
+    m: &'a Obj,
+    k: &Obj,
+) -> Option<(&'a Obj, &'a Obj)> {
     let (_, buckets) = raw(m);
-    let i = mk_idx(k.key_hash(), buckets.len());
-    find_in(buckets.get(i).expect("in bounds"), k)
+    let i = mk_idx(ops.hash(k), buckets.len());
+    find_in(ops, buckets.get(i).expect("in bounds"), k)
 }
 
 /// `AssocList.replace a b l`: the cell of `a` gets the new key and value (in place).
-fn replace<K: Key>(mut l: Obj, k: Obj, v: Obj) -> Obj {
+fn replace(ops: &impl KeyOps, mut l: Obj, k: Obj, v: Obj) -> Obj {
     if l.unbox() == Some(0) {
         return l;
     }
-    let same = cell(&l).is_some_and(|(k2, _, _)| key::eq::<K>(k2, &k));
+    let same = cell(&l).is_some_and(|(k2, _, _)| ops.eq(k2, &k));
     {
         let mut c = l.make_mut().expect("a cons cell");
         if same {
@@ -87,32 +95,32 @@ fn replace<K: Key>(mut l: Obj, k: Obj, v: Obj) -> Obj {
             c.set(1, v);
         } else {
             let tail = c.take(2);
-            c.set(2, replace::<K>(tail, k, v));
+            c.set(2, replace(ops, tail, k, v));
         }
     }
     l
 }
 
 /// `AssocList.erase a l`: without the cell of `a` (the others in place).
-fn erase_in<K: Key>(mut l: Obj, k: &K) -> Obj {
+fn erase_in(ops: &impl KeyOps, mut l: Obj, k: &Obj) -> Obj {
     let Some((k2, _, _)) = cell(&l) else {
         return l;
     };
-    if K::cast_ref(k2).key_eq(k) {
+    if ops.eq(k2, k) {
         let mut c = l.make_mut().expect("a cons cell");
         return c.take(2);
     }
     {
         let mut c = l.make_mut().expect("a cons cell");
         let tail = c.take(2);
-        c.set(2, erase_in::<K>(tail, k));
+        c.set(2, erase_in(ops, tail, k));
     }
     l
 }
 
 /// `expand`: twice the buckets, every cell moved to the head of its new bucket in bucket order,
 /// each bucket from its head (`reinsertAux`; the cells are reused).
-fn expand<K: Key>(mut source: LArray<Obj>) -> LArray<Obj> {
+fn expand(ops: &impl KeyOps, mut source: LArray<Obj>) -> LArray<Obj> {
     let n = source.len();
     let mut target = LArray::replicate(n * 2, nil());
     for i in 0..n {
@@ -121,7 +129,7 @@ fn expand<K: Key>(mut source: LArray<Obj>) -> LArray<Obj> {
             let next = {
                 let idx = {
                     let (k, _, _) = cell(&l).expect("a cons cell");
-                    mk_idx(key::hash::<K>(k), n * 2)
+                    mk_idx(ops.hash(k), n * 2)
                 };
                 let mut t = target.make_mut();
                 let head = t.take(idx);
@@ -141,10 +149,20 @@ fn expand<K: Key>(mut source: LArray<Obj>) -> LArray<Obj> {
 }
 
 /// `insert`/`insertIfNew` on the owned map `m`.
-pub(crate) fn insert_obj<K: Key>(mut m: Obj, k: K, v: Obj, replace_existing: bool) -> Obj {
+pub(crate) fn insert_obj<K: Key>(m: Obj, k: K, v: Obj, replace_existing: bool) -> Obj {
+    insert_with(&Static::<K>::OPS, m, k.into_obj(), v, replace_existing)
+}
+
+pub(crate) fn insert_with(
+    ops: &impl KeyOps,
+    mut m: Obj,
+    k: Obj,
+    v: Obj,
+    replace_existing: bool,
+) -> Obj {
     let (size, buckets) = raw(&m);
-    let i = mk_idx(k.key_hash(), buckets.len());
-    let present = find_in(buckets.get(i).expect("in bounds"), &k).is_some();
+    let i = mk_idx(ops.hash(&k), buckets.len());
+    let present = find_in(ops, buckets.get(i).expect("in bounds"), &k).is_some();
     if present && !replace_existing {
         return m;
     }
@@ -153,16 +171,14 @@ pub(crate) fn insert_obj<K: Key>(mut m: Obj, k: K, v: Obj, replace_existing: boo
         let mut buckets = LArray::<Obj>::from_obj(c.take(1));
         let bkt = buckets.make_mut().take(i);
         if present {
-            buckets
-                .make_mut()
-                .set(i, replace::<K>(bkt, k.into_obj(), v));
+            buckets.make_mut().set(i, replace(ops, bkt, k, v));
         } else {
-            buckets.make_mut().set(i, cons(k.into_obj(), v, bkt));
+            buckets.make_mut().set(i, cons(k, v, bkt));
             let size = size + 1;
             c.set(0, Nat::small(size).into_obj());
             // `expandIfNecessary`: `numBucketsForCapacity size ≤ buckets.size`.
             if size * 4 / 3 > buckets.len() {
-                buckets = expand::<K>(buckets);
+                buckets = expand(ops, buckets);
             }
         }
         c.set(1, buckets.into_obj());
@@ -170,17 +186,21 @@ pub(crate) fn insert_obj<K: Key>(mut m: Obj, k: K, v: Obj, replace_existing: boo
     m
 }
 
-pub(crate) fn erase_obj<K: Key>(mut m: Obj, k: &K) -> Obj {
+pub(crate) fn erase_obj<K: Key>(m: Obj, k: &K) -> Obj {
+    erase_with(&Static::<K>::OPS, m, k.as_obj())
+}
+
+pub(crate) fn erase_with(ops: &impl KeyOps, mut m: Obj, k: &Obj) -> Obj {
     let (size, buckets) = raw(&m);
-    let i = mk_idx(k.key_hash(), buckets.len());
-    if find_in(buckets.get(i).expect("in bounds"), k).is_none() {
+    let i = mk_idx(ops.hash(k), buckets.len());
+    if find_in(ops, buckets.get(i).expect("in bounds"), k).is_none() {
         return m;
     }
     {
         let mut c = m.make_mut().expect("a map");
         let mut buckets = LArray::<Obj>::from_obj(c.take(1));
         let bkt = buckets.make_mut().take(i);
-        buckets.make_mut().set(i, erase_in::<K>(bkt, k));
+        buckets.make_mut().set(i, erase_in(ops, bkt, k));
         c.set(0, Nat::small(size - 1).into_obj());
         c.set(1, buckets.into_obj());
     }
@@ -272,4 +292,39 @@ impl<K: Key, V: Value> HashMapExt<K, V> for HashMap<K, V> {
 pub(crate) mod raw_ops {
     //! The operations on the map object, for `Std.HashSet`.
     pub(crate) use super::{empty_obj, erase_obj, find_entry_obj, fold_obj, insert_obj, raw};
+}
+
+/// The algorithms on raw maps, for ports of generic declarations over `Std.HashMap`, whose keys
+/// hash and compare through the instances they receive ([`crate::key::Instances`]).
+pub mod raw {
+    use super::*;
+
+    /// The stored key equal to `k` and its value.
+    pub fn find_entry<'a>(ops: &impl KeyOps, m: &'a Obj, k: &Obj) -> Option<(&'a Obj, &'a Obj)> {
+        find_entry_with(ops, m, k)
+    }
+    /// `insert` (`replace_existing`) or `insertIfNew`.
+    pub fn insert(ops: &impl KeyOps, m: Obj, k: Obj, v: Obj, replace_existing: bool) -> Obj {
+        insert_with(ops, m, k, v, replace_existing)
+    }
+    /// `erase`.
+    pub fn erase(ops: &impl KeyOps, m: Obj, k: &Obj) -> Obj {
+        erase_with(ops, m, k)
+    }
+    /// `fold`: bucket by bucket, each from its head.
+    pub fn fold<A>(m: &Obj, init: A, f: impl FnMut(A, &Obj, &Obj) -> A) -> A {
+        fold_obj::<Obj, Obj, A>(m, init, f)
+    }
+    /// `emptyWithCapacity capacity`.
+    pub fn empty(capacity: usize) -> Obj {
+        empty_obj(capacity)
+    }
+    /// The number of entries.
+    pub fn size(m: &Obj) -> usize {
+        super::raw(m).0
+    }
+    /// The number of buckets (`Std.HashMap.Internal.numBuckets`).
+    pub fn num_buckets(m: &Obj) -> usize {
+        super::raw(m).1.len()
+    }
 }

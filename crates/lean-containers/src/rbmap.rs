@@ -317,3 +317,73 @@ impl<K: Value, V: Value> RBMapExt<K, V> for RBNode<K, V> {
         fold_node(self.obj(), init, &mut f)
     }
 }
+
+/// The algorithms on raw nodes, for ports of `Lean.RBNode`'s generic declarations, whose order
+/// is the comparison closure they receive.
+pub mod raw {
+    use super::*;
+
+    pub const RED: u8 = super::RED;
+    pub const BLACK: u8 = super::BLACK;
+
+    /// `leaf`.
+    pub fn leaf() -> Obj {
+        super::leaf()
+    }
+    /// Whether `t` is `leaf`.
+    pub fn is_leaf(t: &Obj) -> bool {
+        super::is_leaf(t)
+    }
+    /// A node's color and fields `l k v r`, borrowed.
+    pub fn node_ref(t: &Obj) -> (u8, &Obj, &Obj, &Obj, &Obj) {
+        super::node_ref(t)
+    }
+    /// `node c l k v r`.
+    pub fn node(c: u8, l: Obj, k: Obj, v: Obj, r: Obj) -> Obj {
+        super::node(c, l, k, v, r)
+    }
+    /// `isRed t`.
+    pub fn is_red(t: &Obj) -> bool {
+        super::is_red(t)
+    }
+    /// `isBlack t`.
+    pub fn is_black(t: &Obj) -> bool {
+        super::is_black(t)
+    }
+    /// `balance1 l k v r`.
+    pub fn balance1(l: Obj, k: Obj, v: Obj, r: Obj) -> Obj {
+        super::balance1(l, k, v, r)
+    }
+    /// `balance2 l k v r`.
+    pub fn balance2(l: Obj, k: Obj, v: Obj, r: Obj) -> Obj {
+        super::balance2(l, k, v, r)
+    }
+    /// `ins t k v`.
+    pub fn ins(cmp: &impl Fn(&Obj, &Obj) -> Ordering, t: Obj, k: Obj, v: Obj) -> Obj {
+        super::ins(cmp, t, k, v)
+    }
+    /// `setBlack t`.
+    pub fn set_black(t: Obj) -> Obj {
+        set_color(t, BLACK)
+    }
+    /// `setRed t`.
+    pub fn set_red(t: Obj) -> Obj {
+        set_color(t, RED)
+    }
+    /// `balLeft l k v r`.
+    pub fn bal_left(l: Obj, k: Obj, v: Obj, r: Obj) -> Obj {
+        super::bal_left(l, k, v, r)
+    }
+    /// `balRight l k v r`.
+    pub fn bal_right(l: Obj, k: Obj, v: Obj, r: Obj) -> Obj {
+        super::bal_right(l, k, v, r)
+    }
+    /// `appendTrees l r`.
+    pub fn append_trees(l: Obj, r: Obj) -> Obj {
+        super::append_trees(l, r)
+    }
+    /// `del x t`.
+    pub fn del(cmp: &impl Fn(&Obj, &Obj) -> Ordering, x: &Obj, t: Obj) -> Obj {
+        super::del(cmp, x, t)
+    }
+}

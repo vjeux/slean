@@ -1,0 +1,526 @@
+//! Lean/Data/RBMap.lean: Okasaki red-black trees (lean-containers' `rbmap::raw`), ordered by the
+//! comparison closure each generic declaration receives. An `RBMap` is its `RBNode` (the
+//! well-formedness proof is erased).
+
+use crate::monad::Dict;
+use lean_calls::init::prelude::panic_core;
+use lean_containers::rbmap::raw;
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::init::prelude::{Inhabited, Monad};
+use lean_types::lean::data::rb_map::RBNode;
+use lean_types::prelude::*;
+use lean_types::{List, Prod};
+use std::cmp::Ordering;
+use std::rc::Rc;
+
+type LOption<T> = lean_types::Option<T>;
+type Node = RBNode<Obj, Obj>;
+type Sigma = lean_types::init::core::Sigma<Obj, Obj>;
+
+/// `cmp a b` as an `Ordering` (`lt`, `eq`, `gt` are 0, 1, 2).
+pub(crate) fn ordering(cmp: &Closure) -> impl Fn(&Obj, &Obj) -> Ordering + '_ {
+    move |a, b| match cmp.apply2(a.clone(), b.clone()).unbox() {
+        Some(0) => Ordering::Less,
+        Some(1) => Ordering::Equal,
+        _ => Ordering::Greater,
+    }
+}
+
+pub(crate) fn truthy(o: Obj) -> bool {
+    o.unbox() == Some(1)
+}
+
+fn sigma(k: &Obj, v: &Obj) -> Sigma {
+    Sigma::from_obj(Obj::new_ctor(0, [k.clone(), v.clone()], 0).finish())
+}
+
+fn pair(k: &Obj, v: &Obj) -> Prod<Obj, Obj> {
+    Prod::new(k.clone(), v.clone())
+}
+
+fn some<T: Value>(v: T) -> LOption<T> {
+    LOption::from_option(Some(v))
+}
+
+fn none<T: Value>() -> LOption<T> {
+    LOption::from_option(None)
+}
+
+/// The pairs in key order.
+pub(crate) fn in_order(t: &Obj, f: &mut impl FnMut(&Obj, &Obj)) {
+    if raw::is_leaf(t) {
+        return;
+    }
+    let (_, l, k, v, r) = raw::node_ref(t);
+    in_order(l, f);
+    f(k, v);
+    in_order(r, f);
+}
+
+pub(crate) fn pairs(t: &Obj) -> Vec<(Obj, Obj)> {
+    let mut v = Vec::new();
+    in_order(t, &mut |k, x| v.push((k.clone(), x.clone())));
+    v
+}
+
+// ----- RBNode -----
+
+pub(crate) fn depth_obj(f: &Closure, t: &Obj) -> Nat {
+    if raw::is_leaf(t) {
+        return Nat::from_u64(0);
+    }
+    let (_, l, _, _, r) = raw::node_ref(t);
+    let d = Nat::from_obj(f.apply2(depth_obj(f, l).into_obj(), depth_obj(f, r).into_obj()));
+    d.add(&Nat::from_u64(1))
+}
+/// `RBNode.depth f t`.
+pub fn depth(f: Closure, t: &Node) -> Nat {
+    depth_obj(&f, t.as_obj())
+}
+/// `RBNode.min t`.
+pub fn min(t: &Node) -> LOption<Sigma> {
+    let mut t = t.as_obj();
+    if raw::is_leaf(t) {
+        return none();
+    }
+    loop {
+        let (_, l, k, v, _) = raw::node_ref(t);
+        if raw::is_leaf(l) {
+            return some(sigma(k, v));
+        }
+        t = l;
+    }
+}
+/// `RBNode.max t`.
+pub fn max(t: &Node) -> LOption<Sigma> {
+    let mut t = t.as_obj();
+    if raw::is_leaf(t) {
+        return none();
+    }
+    loop {
+        let (_, _, k, v, r) = raw::node_ref(t);
+        if raw::is_leaf(r) {
+            return some(sigma(k, v));
+        }
+        t = r;
+    }
+}
+/// `RBNode.fold f init t`.
+pub fn fold(f: Closure, init: Obj, t: Node) -> Obj {
+    let mut acc = Some(init);
+    in_order(t.as_obj(), &mut |k, v| {
+        acc = Some(f.apply3(acc.take().unwrap(), k.clone(), v.clone()))
+    });
+    acc.unwrap()
+}
+/// `RBNode.revFold f init t`.
+pub fn rev_fold(f: Closure, init: Obj, t: Node) -> Obj {
+    pairs(t.as_obj())
+        .into_iter()
+        .rev()
+        .fold(init, |acc, (k, v)| f.apply3(acc, k, v))
+}
+pub(crate) fn all_obj(p: &Closure, t: &Obj) -> bool {
+    if raw::is_leaf(t) {
+        return true;
+    }
+    let (_, l, k, v, r) = raw::node_ref(t);
+    truthy(p.apply2(k.clone(), v.clone())) && all_obj(p, l) && all_obj(p, r)
+}
+/// `RBNode.all p t`: the node, then the left, then the right subtree.
+pub fn all(p: Closure, t: Node) -> bool {
+    all_obj(&p, t.as_obj())
+}
+pub(crate) fn any_obj(p: &Closure, t: &Obj) -> bool {
+    if raw::is_leaf(t) {
+        return false;
+    }
+    let (_, l, k, v, r) = raw::node_ref(t);
+    truthy(p.apply2(k.clone(), v.clone())) || any_obj(p, l) || any_obj(p, r)
+}
+/// `RBNode.any p t`.
+pub fn any(p: Closure, t: Node) -> bool {
+    any_obj(&p, t.as_obj())
+}
+/// `RBNode.singleton k v`.
+pub fn singleton(k: Obj, v: Obj) -> Node {
+    Node::from_obj(raw::node(raw::RED, raw::leaf(), k, v, raw::leaf()))
+}
+/// `RBNode.isSingleton t`.
+pub fn is_singleton(t: &Node) -> bool {
+    let t = t.as_obj();
+    !raw::is_leaf(t) && {
+        let (_, l, _, _, r) = raw::node_ref(t);
+        raw::is_leaf(l) && raw::is_leaf(r)
+    }
+}
+/// `RBNode.size t`.
+pub fn size(t: &Node) -> Nat {
+    let mut n = 0u64;
+    in_order(t.as_obj(), &mut |_, _| n += 1);
+    Nat::from_u64(n)
+}
+/// `RBNode.balance1 l k v r`.
+pub fn balance1(l: Node, k: Obj, v: Obj, r: Node) -> Node {
+    Node::from_obj(raw::balance1(l.into_obj(), k, v, r.into_obj()))
+}
+/// `RBNode.balance2 l k v r`.
+pub fn balance2(l: Node, k: Obj, v: Obj, r: Node) -> Node {
+    Node::from_obj(raw::balance2(l.into_obj(), k, v, r.into_obj()))
+}
+/// `RBNode.isRed t`.
+pub fn is_red(t: &Node) -> bool {
+    raw::is_red(t.as_obj())
+}
+/// `RBNode.isBlack t`.
+pub fn is_black(t: &Node) -> bool {
+    raw::is_black(t.as_obj())
+}
+/// `RBNode.ins t k v`.
+pub fn ins(cmp: Closure, t: Node, k: Obj, v: Obj) -> Node {
+    Node::from_obj(raw::ins(&ordering(&cmp), t.into_obj(), k, v))
+}
+/// `RBNode.setBlack t`.
+pub fn set_black(t: Node) -> Node {
+    Node::from_obj(raw::set_black(t.into_obj()))
+}
+/// `RBNode.setRed t`.
+pub fn set_red(t: Node) -> Node {
+    Node::from_obj(raw::set_red(t.into_obj()))
+}
+pub(crate) fn insert_obj(cmp: &Closure, t: Obj, k: Obj, v: Obj) -> Obj {
+    let red = raw::is_red(&t);
+    let t = raw::ins(&ordering(cmp), t, k, v);
+    if red { raw::set_black(t) } else { t }
+}
+/// `RBNode.insert t k v`.
+pub fn insert_node(cmp: Closure, t: Node, k: Obj, v: Obj) -> Node {
+    Node::from_obj(insert_obj(&cmp, t.into_obj(), k, v))
+}
+/// `RBNode.balLeft l k v r`.
+pub fn bal_left(l: Node, k: Obj, v: Obj, r: Node) -> Node {
+    Node::from_obj(raw::bal_left(l.into_obj(), k, v, r.into_obj()))
+}
+/// `RBNode.balRight l k v r`.
+pub fn bal_right(l: Node, k: Obj, v: Obj, r: Node) -> Node {
+    Node::from_obj(raw::bal_right(l.into_obj(), k, v, r.into_obj()))
+}
+/// `RBNode.appendTrees l r`.
+pub fn append_trees(l: Node, r: Node) -> Node {
+    Node::from_obj(raw::append_trees(l.into_obj(), r.into_obj()))
+}
+/// `RBNode.del x t`.
+pub fn del(cmp: Closure, x: Obj, t: Node) -> Node {
+    Node::from_obj(raw::del(&ordering(&cmp), &x, t.into_obj()))
+}
+pub(crate) fn erase_obj(cmp: &Closure, x: &Obj, t: Obj) -> Obj {
+    raw::set_black(raw::del(&ordering(cmp), x, t))
+}
+/// `RBNode.erase x t`.
+pub fn erase_node(cmp: Closure, x: Obj, t: Node) -> Node {
+    Node::from_obj(erase_obj(&cmp, &x, t.into_obj()))
+}
+/// The node of `x`, by `cmp`.
+pub(crate) fn find_obj<'a>(cmp: &Closure, mut t: &'a Obj, x: &Obj) -> Option<(&'a Obj, &'a Obj)> {
+    let ord = ordering(cmp);
+    while !raw::is_leaf(t) {
+        let (_, l, k, v, r) = raw::node_ref(t);
+        t = match ord(x, k) {
+            Ordering::Less => l,
+            Ordering::Greater => r,
+            Ordering::Equal => return Some((k, v)),
+        };
+    }
+    None
+}
+/// `RBNode.findCore t k`.
+pub fn find_core(cmp: Closure, t: Node, k: Obj) -> LOption<Sigma> {
+    match find_obj(&cmp, t.as_obj(), &k) {
+        Some((k, v)) => some(sigma(k, v)),
+        None => none(),
+    }
+}
+/// `RBNode.find t x`.
+pub fn find(cmp: Closure, t: Node, x: Obj) -> LOption<Obj> {
+    match find_obj(&cmp, t.as_obj(), &x) {
+        Some((_, v)) => some(v.clone()),
+        None => none(),
+    }
+}
+fn lower_bound_obj(cmp: &Closure, mut t: &Obj, x: &Obj, mut lb: LOption<Sigma>) -> LOption<Sigma> {
+    let ord = ordering(cmp);
+    while !raw::is_leaf(t) {
+        let (_, l, k, v, r) = raw::node_ref(t);
+        match ord(x, k) {
+            Ordering::Less => t = l,
+            Ordering::Greater => {
+                lb = some(sigma(k, v));
+                t = r;
+            }
+            Ordering::Equal => return some(sigma(k, v)),
+        }
+    }
+    lb
+}
+/// `RBNode.lowerBound t x lb`.
+pub fn lower_bound(cmp: Closure, t: Node, x: Obj, lb: LOption<Sigma>) -> LOption<Sigma> {
+    lower_bound_obj(&cmp, t.as_obj(), &x, lb)
+}
+fn map_obj(f: &Closure, t: &Obj) -> Obj {
+    if raw::is_leaf(t) {
+        return raw::leaf();
+    }
+    let (c, l, k, v, r) = raw::node_ref(t);
+    let l = map_obj(f, l);
+    let v = f.apply2(k.clone(), v.clone());
+    let r = map_obj(f, r);
+    raw::node(c, l, k.clone(), v, r)
+}
+/// `RBNode.map f t`.
+pub fn map(f: Closure, t: Node) -> Node {
+    Node::from_obj(map_obj(&f, t.as_obj()))
+}
+/// `RBNode.toArray n`.
+pub fn node_to_array(n: &Node) -> LArray<Sigma> {
+    let mut a = LArray::new();
+    in_order(n.as_obj(), &mut |k, v| {
+        a = std::mem::take(&mut a).push(sigma(k, v))
+    });
+    a
+}
+fn fold_m_obj(inst: &Monad<Obj>, f: Closure, init: Obj, t: &Obj) -> Obj {
+    let step: Rc<dyn Fn(&Rc<Dict>, Obj, &(Obj, Obj)) -> Obj> =
+        Rc::new(move |_, acc, (k, v)| f.apply3(acc, k.clone(), v.clone()));
+    Rc::new(Dict::new(inst)).fold(Rc::new(pairs(t)), 0, init, step)
+}
+/// `RBNode.foldM f init t`.
+pub fn fold_m(inst: Monad<Obj>, f: Closure, init: Obj, t: Node) -> Obj {
+    fold_m_obj(&inst, f, init, t.as_obj())
+}
+/// `RBNode.forM f t`.
+pub fn for_m(inst: Monad<Obj>, f: Closure, t: Node) -> Obj {
+    let step: Rc<dyn Fn(&Rc<Dict>, Obj, &(Obj, Obj)) -> Obj> =
+        Rc::new(move |_, _, (k, v)| f.apply2(k.clone(), v.clone()));
+    Rc::new(Dict::new(&inst)).fold(Rc::new(pairs(t.as_obj())), 0, Obj::boxed(0), step)
+}
+
+// ----- RBMap -----
+
+/// `mkRBMap α β cmp`.
+pub fn mk_rb_map(_cmp: &Closure) -> Obj {
+    raw::leaf()
+}
+/// `RBMap.empty`.
+pub fn empty(_cmp: &Closure) -> Obj {
+    raw::leaf()
+}
+/// `RBMap.depth f t`.
+pub fn map_depth(_cmp: &Closure, f: Closure, t: &Obj) -> Nat {
+    depth_obj(&f, t)
+}
+/// `RBMap.isSingleton t`.
+pub fn map_is_singleton(_cmp: &Closure, t: &Obj) -> bool {
+    is_singleton(Node::cast_ref(t))
+}
+/// `RBMap.fold f init t`.
+pub fn map_fold(_cmp: &Closure, f: Closure, init: Obj, t: Obj) -> Obj {
+    fold(f, init, Node::from_obj(t))
+}
+/// `RBMap.revFold f init t`.
+pub fn map_rev_fold(_cmp: &Closure, f: Closure, init: Obj, t: Obj) -> Obj {
+    rev_fold(f, init, Node::from_obj(t))
+}
+/// `RBMap.foldM f init t`.
+pub fn map_fold_m(_cmp: &Closure, inst: Monad<Obj>, f: Closure, init: Obj, t: Obj) -> Obj {
+    fold_m_obj(&inst, f, init, &t)
+}
+/// `RBMap.forM f t`: `t.foldM (fun _ k v => f k v) ⟨⟩`.
+pub fn map_for_m(_cmp: &Closure, inst: Monad<Obj>, f: Closure, t: Obj) -> Obj {
+    for_m(inst, f, Node::from_obj(t))
+}
+/// `RBMap.isEmpty t`.
+pub fn map_is_empty(_cmp: &Closure, t: &Obj) -> bool {
+    raw::is_leaf(t)
+}
+/// `RBMap.toList t`: the pairs in key order.
+pub fn map_to_list(_cmp: &Closure, t: Obj) -> List<Prod<Obj, Obj>> {
+    List::from_vec(pairs(&t).iter().map(|(k, v)| pair(k, v)).collect())
+}
+/// `RBMap.toArray t`.
+pub fn map_to_array(_cmp: &Closure, t: Obj) -> LArray<Prod<Obj, Obj>> {
+    LArray::from_vec(pairs(&t).iter().map(|(k, v)| pair(k, v)).collect())
+}
+/// `RBMap.min t`.
+pub fn map_min(_cmp: &Closure, t: &Obj) -> LOption<Prod<Obj, Obj>> {
+    match min(Node::cast_ref(t)).get() {
+        Some(s) => {
+            let c = s.as_obj().ctor().unwrap();
+            some(pair(c.field(0), c.field(1)))
+        }
+        None => none(),
+    }
+}
+/// `RBMap.max t`.
+pub fn map_max(_cmp: &Closure, t: &Obj) -> LOption<Prod<Obj, Obj>> {
+    match max(Node::cast_ref(t)).get() {
+        Some(s) => {
+            let c = s.as_obj().ctor().unwrap();
+            some(pair(c.field(0), c.field(1)))
+        }
+        None => none(),
+    }
+}
+/// `RBMap.insert t k v`.
+pub fn map_insert(cmp: Closure, t: Obj, k: Obj, v: Obj) -> Obj {
+    insert_obj(&cmp, t, k, v)
+}
+/// `RBMap.erase t k`.
+pub fn map_erase(cmp: Closure, t: Obj, k: Obj) -> Obj {
+    erase_obj(&cmp, &k, t)
+}
+/// `RBMap.ofList l`: the last pair inserted first.
+pub fn of_list(cmp: Closure, l: List<Prod<Obj, Obj>>) -> Obj {
+    let items: Vec<&Prod<Obj, Obj>> = l.iter().collect();
+    items.into_iter().rev().fold(raw::leaf(), |t, p| {
+        insert_obj(&cmp, t, p.fst().clone(), p.snd().clone())
+    })
+}
+/// `RBMap.findCore? t x`.
+pub fn map_find_core_q(cmp: Closure, t: Obj, x: Obj) -> LOption<Sigma> {
+    find_core(cmp, Node::from_obj(t), x)
+}
+/// `RBMap.find? t x`.
+pub fn map_find_q(cmp: Closure, t: Obj, x: Obj) -> LOption<Obj> {
+    find(cmp, Node::from_obj(t), x)
+}
+/// `RBMap.findD t k v₀`.
+pub fn map_find_d(cmp: Closure, t: Obj, k: Obj, v0: &Obj) -> Obj {
+    match find_obj(&cmp, &t, &k) {
+        Some((_, v)) => v.clone(),
+        None => v0.clone(),
+    }
+}
+/// `RBMap.lowerBound t x`.
+pub fn map_lower_bound(cmp: Closure, t: Obj, x: Obj) -> LOption<Sigma> {
+    lower_bound_obj(&cmp, &t, &x, none())
+}
+/// `RBMap.contains t a`.
+pub fn map_contains(cmp: Closure, t: Obj, a: Obj) -> bool {
+    find_obj(&cmp, &t, &a).is_some()
+}
+/// `RBMap.fromList l cmp`.
+pub fn from_list(l: List<Prod<Obj, Obj>>, cmp: Closure) -> Obj {
+    l.iter().fold(raw::leaf(), |t, p| {
+        insert_obj(&cmp, t, p.fst().clone(), p.snd().clone())
+    })
+}
+/// `RBMap.fromArray l cmp`.
+pub fn from_array(l: LArray<Prod<Obj, Obj>>, cmp: Closure) -> Obj {
+    l.iter().fold(raw::leaf(), |t, p| {
+        insert_obj(&cmp, t, p.fst().clone(), p.snd().clone())
+    })
+}
+/// `rbmapOf l cmp`.
+pub fn rbmap_of(l: List<Prod<Obj, Obj>>, cmp: Closure) -> Obj {
+    from_list(l, cmp)
+}
+/// `RBMap.all t p`.
+pub fn map_all(_cmp: &Closure, t: Obj, p: Closure) -> bool {
+    all_obj(&p, &t)
+}
+/// `RBMap.any t p`.
+pub fn map_any(_cmp: &Closure, t: Obj, p: Closure) -> bool {
+    any_obj(&p, &t)
+}
+/// `RBMap.size m`.
+pub fn map_size(_cmp: &Closure, m: &Obj) -> Nat {
+    size(Node::cast_ref(m))
+}
+/// `RBMap.maxDepth t`: `t.val.depth Nat.max`.
+pub fn max_depth(_cmp: &Closure, t: &Obj) -> Nat {
+    fn go(t: &Obj) -> Nat {
+        if raw::is_leaf(t) {
+            return Nat::from_u64(0);
+        }
+        let (_, l, _, _, r) = raw::node_ref(t);
+        let (a, b) = (go(l), go(r));
+        (if a >= b { a } else { b }).add(&Nat::from_u64(1))
+    }
+    go(t)
+}
+/// `default` of `α × β` from the components' instances.
+fn default_pair(ia: &Inhabited<Obj>, ib: &Inhabited<Obj>) -> Inhabited<Prod<Obj, Obj>> {
+    Inhabited::mk(Prod::new(ia.default().clone(), ib.default().clone()))
+}
+/// `RBMap.min! t`.
+pub fn min_bang(_cmp: &Closure, ia: Inhabited<Obj>, ib: Inhabited<Obj>, t: &Obj) -> Prod<Obj, Obj> {
+    match map_min(_cmp, t).get() {
+        Some(p) => p.clone(),
+        None => panic_core(
+            &default_pair(&ia, &ib),
+            LString::new("PANIC at Lean.RBMap.min! Lean.Data.RBMap:386:14: map is empty"),
+        ),
+    }
+}
+/// `RBMap.max! t`.
+pub fn max_bang(_cmp: &Closure, ia: Inhabited<Obj>, ib: Inhabited<Obj>, t: &Obj) -> Prod<Obj, Obj> {
+    match map_max(_cmp, t).get() {
+        Some(p) => p.clone(),
+        None => panic_core(
+            &default_pair(&ia, &ib),
+            LString::new("PANIC at Lean.RBMap.max! Lean.Data.RBMap:391:14: map is empty"),
+        ),
+    }
+}
+/// `RBMap.find! t k`.
+pub fn find_bang(cmp: Closure, inst: &Inhabited<Obj>, t: Obj, k: Obj) -> Obj {
+    match find_obj(&cmp, &t, &k) {
+        Some((_, v)) => v.clone(),
+        None => panic_core(
+            inst,
+            LString::new("PANIC at Lean.RBMap.find! Lean.Data.RBMap:397:14: key is not in the map"),
+        ),
+    }
+}
+/// `RBMap.mergeBy mergeFn t₁ t₂`.
+pub fn merge_by(cmp: Closure, merge_fn: Closure, t1: Obj, t2: Obj) -> Obj {
+    pairs(&t2).into_iter().fold(t1, |t1, (a, b2)| {
+        let v = match find_obj(&cmp, &t1, &a) {
+            Some((_, b1)) => merge_fn.apply3(a.clone(), b1.clone(), b2),
+            None => b2,
+        };
+        insert_obj(&cmp, t1, a, v)
+    })
+}
+/// `RBMap.intersectBy mergeFn t₁ t₂`.
+pub fn intersect_by(cmp: Closure, merge_fn: Closure, t1: Obj, t2: Obj) -> Obj {
+    pairs(&t1)
+        .into_iter()
+        .fold(raw::leaf(), |acc, (a, b1)| match find_obj(&cmp, &t2, &a) {
+            Some((_, b2)) => {
+                let v = merge_fn.apply3(a.clone(), b1, b2.clone());
+                insert_obj(&cmp, acc, a, v)
+            }
+            None => acc,
+        })
+}
+/// `RBMap.filter f m`.
+pub fn filter(cmp: Closure, f: Closure, m: Obj) -> Obj {
+    pairs(&m).into_iter().fold(raw::leaf(), |r, (k, v)| {
+        if truthy(f.apply2(k.clone(), v.clone())) {
+            insert_obj(&cmp, r, k, v)
+        } else {
+            r
+        }
+    })
+}
+/// `RBMap.filterMap f m`.
+pub fn filter_map(cmp: Closure, f: Closure, m: Obj) -> Obj {
+    pairs(&m).into_iter().fold(raw::leaf(), |r, (k, v)| {
+        match LOption::<Obj>::from_obj(f.apply2(k.clone(), v)).get() {
+            Some(b) => insert_obj(&cmp, r, k, b.clone()),
+            None => r,
+        }
+    })
+}
