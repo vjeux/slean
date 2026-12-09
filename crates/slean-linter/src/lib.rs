@@ -3,4 +3,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod entries;
+#[path = "gen/exports.rs"]
+pub mod exports;
 pub mod init;

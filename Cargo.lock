@@ -1090,6 +1090,7 @@ dependencies = [
  "slean-kernel-lean",
  "slean-lean-core",
  "slean-leanobj",
+ "slean-linter",
  "slean-meta",
  "slean-olean-abi",
  "slean-parser",
@@ -1242,6 +1243,8 @@ dependencies = [
  "lean-calls",
  "lean-obj",
  "lean-types",
+ "slean-leanobj",
+ "slean-rt",
 ]
 
 [[package]]

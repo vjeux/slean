@@ -21,6 +21,7 @@ slean-olean-abi = { path = "../slean-olean-abi" }
 slean-parser = { path = "../slean-parser" }
 slean-grammar = { path = "../slean-grammar" }
 slean-pp = { path = "../slean-pp" }
+slean-linter = { path = "../slean-linter" }
 slean-tactic = { path = "../slean-tactic" }
 slean-compiler = { path = "../slean-compiler" }
 slean-rt = { path = "../slean-rt" }

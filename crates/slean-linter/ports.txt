@@ -1,0 +1,5 @@
+# Ported declarations of Lean's linters (spec 004 FR3: listed here, the crate is not linked into
+# the toolchain until its batch's landing gate).
+Lean.Linter.getLinterAll = entries::get_linter_all
+Lean.Linter.getLinterValue = entries::get_linter_value
+Lean.Linter.isLinterEnabledByOptions = entries::is_linter_enabled_by_options
