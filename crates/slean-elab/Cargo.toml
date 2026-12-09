@@ -13,6 +13,8 @@ lean-calls = { path = "../lean-calls" }
 lean-containers = { path = "../lean-containers" }
 slean-leanobj = { path = "../slean-leanobj" }
 slean-rt = { path = "../slean-rt" }
+# Traces (`trace[cls] msg`, `withTraceNode`) on the monad handles.
+slean-core = { path = "../slean-core" }
 # Strings and UTF-8 positions as Lean's runtime has them (the header parsers).
 slean-rt-std = { path = "../slean-rt-std" }
 

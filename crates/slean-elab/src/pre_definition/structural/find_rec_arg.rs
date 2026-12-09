@@ -252,3 +252,253 @@ fn go(xss: &[LArray<Obj>], i: usize, acc: Vec<Obj>, out: &mut Vec<LArray<Obj>>) 
         out.push(LArray::from_vec(acc));
     }
 }
+
+static ELAB_DEFINITION_STRUCTURAL: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| crate::options::name_of(&["Elab", "definition", "structural"]));
+
+/// `withRef ref x` in `MetaM`.
+fn meta_with_ref<R>(
+    m: &mut MetaM<'_>,
+    r: &lean_types::init::prelude::Syntax,
+    f: impl FnOnce(&mut MetaM<'_>) -> R,
+) -> R {
+    use lean_types::lean::core_m::ContextApi;
+    let core_ctx = m.inner().ctx().clone();
+    let new_ref = lean_calls::init::prelude::replace_ref(r, core_ctx.r#ref());
+    let core_ctx = core_ctx.with_ref(new_ref);
+    m.with_inner(|core| core.rebind(&core_ctx), |m| f(m))
+}
+
+fn uncatchable(e: &Exception) -> bool {
+    lean_calls::lean::exception::is_interrupt(e) || lean_calls::lean::core_m::is_runtime(e.clone())
+}
+
+/// `getRecArgInfos fnName fixedParamPerm xs value termMeasure?`: the candidate recursive arguments
+/// of one function, and why the others were not considered (only the measure's argument, when
+/// one is given).
+pub fn get_rec_arg_infos(
+    m: &mut MetaM<'_>,
+    fn_name: Name,
+    fixed_param_perm: LArray<LOption<Nat>>,
+    xs: LArray<Expr>,
+    value: Expr,
+    term_measure_q: LOption<
+        lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure,
+    >,
+) -> MetaResult<Prod<LArray<RecArgInfo>, MessageData>> {
+    let k = Closure::from_monadic_fn::<MetaFamily>(2, move |m, args| {
+        let ys = LArray::<Expr>::cast_ref(&args[0]).clone();
+        get_rec_arg_infos_body(m, &fn_name, &fixed_param_perm, &xs, ys, &term_measure_q)
+            .map(|p| p.into_obj())
+            .map_err(|e| e.into_obj())
+    });
+    aux::lambda_telescope_at_pretty_rec_arg(m, value, k.into_obj(), false).map(Prod::from_obj)
+}
+
+fn get_rec_arg_infos_body(
+    m: &mut MetaM<'_>,
+    fn_name: &Name,
+    fixed_param_perm: &LArray<LOption<Nat>>,
+    xs: &LArray<Expr>,
+    ys: LArray<Expr>,
+    term_measure_q: &LOption<
+        lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure,
+    >,
+) -> MetaResult<Prod<LArray<RecArgInfo>, MessageData>> {
+    use lean_calls::lean::elab::pre_definition::fixed_params::build_args;
+    use lean_calls::lean::elab::pre_definition::structural::find_rec_arg::get_rec_arg_info;
+    use lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasureApi;
+    if let Some(term_measure) = term_measure_q.get().cloned() {
+        let r = term_measure.r#ref().clone();
+        let (fpp, xs, fn_name) = (fixed_param_perm.clone(), xs.clone(), fn_name.clone());
+        let rec_arg_info = meta_with_ref(m, &r, move |m| {
+            let x = Closure::from_monadic_fn::<MetaFamily>(0, move |m, _| {
+                (|| -> MetaResult<Obj> {
+                    let args = build_args::<Expr>(fpp.clone(), &xs, ys.clone());
+                    let i = lean_calls::lean::elab::pre_definition::termination_measure::structural_arg(
+                        m,
+                        term_measure.clone(),
+                    )?;
+                    Ok(get_rec_arg_info(m, fn_name.clone(), fpp.clone(), &args, i)?.into_obj())
+                })()
+                .map_err(|e| e.into_obj())
+            });
+            // `prependError msg x`: `m!"{msg}{indentD e}"`.
+            let f = Closure::from_fn(1, |args| {
+                let e = MessageData::from_obj(args[0].clone());
+                MessageData::compose(
+                    text("cannot use specified measure for structural recursion:"),
+                    lean_calls::lean::message::indent_d(e),
+                )
+                .into_obj()
+            });
+            lean_calls::lean::meta::basic::map_error_imp::<RecArgInfo>(
+                m,
+                x.into_obj(),
+                f.into_obj(),
+            )
+        })?;
+        return Ok(Prod::new(LArray::from_vec(vec![rec_arg_info]), text("")));
+    }
+    let args = build_args::<Expr>(fixed_param_perm.clone(), xs, ys);
+    let mut rec_arg_infos = Vec::new();
+    let mut report = text("");
+    for idx in 0..args.len() {
+        let i = Nat::from_u64(idx as u64);
+        match get_rec_arg_info(
+            m,
+            fn_name.clone(),
+            fixed_param_perm.clone(),
+            &args,
+            i.clone(),
+        ) {
+            Ok(r) => rec_arg_infos.push(r),
+            Err(e) if uncatchable(&e) => return Err(e),
+            Err(e) => {
+                let p = pretty_param(m, &args, &i)?;
+                let line = MessageData::compose(
+                    MessageData::compose(
+                        MessageData::compose(
+                            MessageData::compose(text("Not considering parameter "), p),
+                            text(" of "),
+                        ),
+                        of_name(fn_name.clone()),
+                    ),
+                    text(":"),
+                );
+                let line = MessageData::compose(
+                    line,
+                    lean_calls::lean::message::indent_d(
+                        lean_calls::lean::exception::to_message_data(e),
+                    ),
+                );
+                report = MessageData::compose(MessageData::compose(report, line), text("\n"));
+            }
+        }
+    }
+    let r2 = report.clone();
+    slean_core::rt::trace::trace(m, ELAB_DEFINITION_STRUCTURAL.get(), move || {
+        MessageData::compose(text("getRecArgInfos report: "), r2)
+    })?;
+    Ok(Prod::new(LArray::from_vec(rec_arg_infos), report))
+}
+
+/// `argsInGroup group xs value recArgInfos`: the arguments whose type is in the inductive group
+/// `group`, including arguments of a nested type of the group (with their `RecArgInfo` updated).
+pub fn args_in_group(
+    m: &mut MetaM<'_>,
+    group: IndGroupInst,
+    xs: LArray<Expr>,
+    value: Expr,
+    rec_arg_infos: &LArray<RecArgInfo>,
+) -> MetaResult<LArray<RecArgInfo>> {
+    use lean_calls::lean::elab::pre_definition::structural::ind_group_info as igi;
+    let nested_type_formers = igi::nested_type_formers(m, group.clone())?;
+    let mut out = Vec::new();
+    for rec_arg_info in rec_arg_infos.iter() {
+        if igi::is_def_eq(m, group.clone(), rec_arg_info.ind_group_inst().clone())? {
+            out.push(rec_arg_info.clone());
+            continue;
+        }
+        if nested_type_formers.is_empty() {
+            continue;
+        }
+        let (g, xs2, ntf, rai) = (
+            group.clone(),
+            xs.clone(),
+            nested_type_formers.clone(),
+            rec_arg_info.clone(),
+        );
+        let k = Closure::from_monadic_fn::<MetaFamily>(2, move |m, args| {
+            let ys = LArray::<Expr>::cast_ref(&args[0]).clone();
+            args_in_group_body(m, &g, &xs2, ys, &ntf, &rai)
+                .map(|v| v.into_obj())
+                .map_err(|e| e.into_obj())
+        });
+        let r = LOption::<RecArgInfo>::from_obj(aux::lambda_telescope_at_pretty_rec_arg(
+            m,
+            value.clone(),
+            k.into_obj(),
+            false,
+        )?);
+        if let Some(r) = r.get() {
+            out.push(r.clone());
+        }
+    }
+    Ok(LArray::from_vec(out))
+}
+
+fn args_in_group_body(
+    m: &mut MetaM<'_>,
+    group: &IndGroupInst,
+    xs: &LArray<Expr>,
+    ys: LArray<Expr>,
+    nested_type_formers: &LArray<Expr>,
+    rec_arg_info: &RecArgInfo,
+) -> MetaResult<LOption<RecArgInfo>> {
+    use lean_calls::lean::elab::pre_definition::fixed_params::build_args;
+    use lean_calls::lean::meta::basic::{
+        forall_meta_telescope, infer_type, is_def_eq_guarded, whnf_d,
+    };
+    use lean_types::lean::elab::pre_definition::structural::ind_group_info::{
+        IndGroupInfoApi, IndGroupInstApi,
+    };
+    let args = build_args::<Expr>(rec_arg_info.fixed_param_perm().clone(), xs, ys.clone());
+    let x = args
+        .get(idx(rec_arg_info.rec_arg_pos()))
+        .cloned()
+        .expect("argsInGroup: index out of bounds");
+    let info = group.to_ind_group_info();
+    let start = info.all().len();
+    let end = idx(&crate::pre_definition::structural::ind_group_info::num_motives(info));
+    for (nested_type_former, ind_idx) in nested_type_formers.iter().zip(start..end.max(start)) {
+        let x_type = infer_type(m, x.clone())?;
+        let x_type = whnf_d(m, x_type)?;
+        let t = forall_meta_telescope(m, nested_type_former.clone(), 0)?;
+        let ind_indices = t.fst().clone();
+        let r#type = t.snd().snd().clone();
+        if !is_def_eq_guarded(m, r#type, x_type)? {
+            continue;
+        }
+        let mut indices = Vec::new();
+        for i in ind_indices.iter() {
+            indices.push(aux::instantiate_mvars_at_args_in_group(m, i.clone())?);
+        }
+        if !indices
+            .iter()
+            .all(|i| matches!(i.view(), ExprView::Fvar { .. }))
+        {
+            continue;
+        }
+        let all_diff = indices
+            .iter()
+            .enumerate()
+            .all(|(j, a)| indices[..j].iter().all(|b| !expr_eq(a, b)));
+        if !all_diff {
+            continue;
+        }
+        let ind_indices = LArray::from_vec(indices);
+        if has_bad_index_dep_q(m, &ys, &ind_indices)?.get().is_some() {
+            continue;
+        }
+        let indices_pos: Vec<Nat> = ind_indices
+            .iter()
+            .map(|index| {
+                let pos = args
+                    .iter()
+                    .position(|a| expr_eq(a, index))
+                    .expect("argsInGroup: unreachable");
+                Nat::from_u64(pos as u64)
+            })
+            .collect();
+        return Ok(LOption::some(RecArgInfo::mk(
+            rec_arg_info.fn_name().clone(),
+            rec_arg_info.fixed_param_perm().clone(),
+            rec_arg_info.rec_arg_pos().clone(),
+            LArray::from_vec(indices_pos),
+            group.clone(),
+            Nat::from_u64(ind_idx as u64),
+        )));
+    }
+    Ok(LOption::none())
+}
