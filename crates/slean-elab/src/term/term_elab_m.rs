@@ -541,3 +541,42 @@ pub fn with_expected_type(
         .map_err(Exception::from_obj)?;
     Ok(Expr::from_obj(r))
 }
+
+/// `withTheReader Core.Context f x` in `TermElabM`: `x` with the core context `core_ctx`.
+fn with_core_ctx<R>(
+    m: &mut TermM<'_>,
+    core_ctx: &lean_types::lean::core_m::Context,
+    f: impl FnOnce(&mut TermM<'_>) -> R,
+) -> R {
+    m.with_inner(
+        |meta| meta.map_inner(|core| core.rebind(core_ctx)),
+        |m| f(m),
+    )
+}
+
+/// `withSavedContext savedCtx x`: `x` in the context `saveContext` saved (its declaration name,
+/// macro stack, error recovery, fixed elaborators, options, open declarations and level names).
+pub fn with_saved_context(m: &mut TermM<'_>, saved_ctx: SavedContext, x: Obj) -> TermResult<Obj> {
+    use lean_types::lean::core_m::{ColdApi, ContextApi};
+    let term_ctx = m
+        .ctx()
+        .clone()
+        .with_decl_name_q(saved_ctx.decl_name_q().clone())
+        .with_macro_stack(saved_ctx.macro_stack().clone())
+        .with_err_to_sorry(saved_ctx.err_to_sorry())
+        .with_fixed_term_elabs(saved_ctx.fixed_term_elabs().clone());
+    // `ctx.setOptions savedCtx.options` with `openDecls := savedCtx.openDecls`.
+    let core = m.inner().inner().ctx().clone();
+    let options = saved_ctx.options().clone();
+    let flags = lean_calls::lean::core_m::of_options(&options);
+    let cold = core
+        .to_cold()
+        .clone()
+        .with_options(options)
+        .with_open_decls(saved_ctx.open_decls().clone());
+    let core = core.with_to_cold(cold).with_option_flags(flags);
+    let level_names = saved_ctx.level_names().clone();
+    m.with_ctx(&term_ctx, |m| {
+        with_core_ctx(m, &core, |m| with_level_names(m, level_names, x))
+    })
+}
