@@ -2250,3 +2250,105 @@ fn elab_app_args_body(
     });
     r
 }
+
+// ---------------------------------------------------------------------------------------------
+// The `app`, `ident`, ... elaborators.
+
+use lean_types::init::prelude::Syntax;
+
+/// `annotateIfRec stx e`: a recursive application (of an auxiliary declaration) annotated with its
+/// syntax, for `WF`/`Structural`'s error positions, when `saveRecAppSyntax` is on.
+pub fn annotate_if_rec(m: &mut TermM<'_>, stx: Syntax, e: Expr) -> Result<Expr> {
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+    use lean_types::lean::expr::ExprView;
+    if m.ctx().save_rec_app_syntax() {
+        if let ExprView::Fvar { fvar_id } = lean_calls::lean::expr::get_app_fn(&e).view() {
+            let decl =
+                lean_calls::lean::meta::basic::f_var_id_get_decl(m.inner_mut(), fvar_id.clone())?;
+            if lean_calls::lean::local_context::is_aux_decl(&decl) {
+                return Ok(crate::rec_app_syntax::mk_rec_app_with_syntax(e, stx));
+            }
+        }
+    }
+    Ok(e)
+}
+
+/// `elabApp`: `f args` (with named arguments and `..`).
+pub fn elab_app(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
+    use lean_types::{BoxedApi, ProdApi};
+    let r = crate::arg::expand_app(m.inner_mut(), &stx)?;
+    let (f, named_args, args, ellipsis) = (
+        r.fst().clone(),
+        r.snd().fst().clone(),
+        r.snd().snd().fst().clone(),
+        r.snd().snd().snd().get(),
+    );
+    let e = lean_calls::lean::elab::app::elab_app_aux(
+        m,
+        f,
+        named_args,
+        args,
+        ellipsis,
+        expected_type_q,
+    )?;
+    let a = annotate_if_rec(m, stx, e)?;
+    // `universeConstraintsCheckpoint`.
+    lean_calls::lean::meta::basic::process_postponed(m.inner_mut(), true, true)?;
+    Ok(a)
+}
+
+/// `elabAtom`: an identifier, field access, dotted identifier, ... as an application without
+/// arguments.
+pub fn elab_atom(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
+    let e = lean_calls::lean::elab::app::elab_app_aux(
+        m,
+        stx.clone(),
+        LArray::new(),
+        LArray::new(),
+        false,
+        expected_type_q,
+    )?;
+    annotate_if_rec(m, stx, e)
+}
+
+/// `elabIdent` (`elabAtom`).
+pub fn elab_ident(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
+    elab_atom(m, stx, expected_type_q)
+}
+
+/// `elabNamedPattern` (`elabAtom`).
+pub fn elab_named_pattern(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> Result<Expr> {
+    elab_atom(m, stx, expected_type_q)
+}
+
+/// `elabDotIdent` (`elabAtom`).
+pub fn elab_dot_ident(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> Result<Expr> {
+    elab_atom(m, stx, expected_type_q)
+}
+
+/// `elabExplicitUniv` (`elabAtom`).
+pub fn elab_explicit_univ(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> Result<Expr> {
+    elab_atom(m, stx, expected_type_q)
+}
+
+/// `elabChoice` (`elabAtom`).
+pub fn elab_choice(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
+    elab_atom(m, stx, expected_type_q)
+}
+
+/// `elabProj` (`elabAtom`).
+pub fn elab_proj(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
+    elab_atom(m, stx, expected_type_q)
+}
