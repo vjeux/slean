@@ -152,6 +152,17 @@ Lean.Meta.Tactic.CasesOnStuckLHS
 Lean.Elab.Tactic.SolveByElim
 Lean.Meta.Tactic.LibrarySearch
 Lean.Meta.Tactic.Rewrites
+Std.Data.HashMap.Basic
+Std.Data.HashSet.Basic
+Lean.Meta.Canonicalizer
+Init.Omega.LinearCombo
+Init.Omega.Constraint
+Init.Omega.IntList
+Init.Omega.Coeffs
+Lean.Elab.Tactic.Omega.OmegaM
+Lean.Elab.Tactic.Omega.Core
+Lean.Elab.Tactic.Omega.Frontend
+Lean.Elab.Tactic.Omega.MinNatAbs
 Lean.Elab.Tactic.LibrarySearch
 Lean.Meta.Tactic.FunIndInfo
 Lean.Meta.Tactic.FunIndCollect

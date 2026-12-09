@@ -13,6 +13,7 @@ pub mod library_search;
 pub mod location;
 pub mod monotonicity;
 pub mod norm_cast;
+pub mod omega;
 pub mod r_cases;
 pub mod rename_inaccessibles;
 pub mod repeat;

@@ -324,3 +324,32 @@ impl lean_obj::closure::MonadFamily for ElabAppArgsFamily {
 impl lean_obj::closure::MonadFamily for ElabElimFamily {
     type Handle<'a> = ElabElimM<'a>;
 }
+
+/// `Meta.Canonicalizer.CanonM := ReaderT TransparencyMode (StateRefT Canonicalizer.State MetaM)`
+/// (`Lean/Meta/Canonicalizer.lean`, tactics track's request for omega): the transparency mode is
+/// passed unboxed (`u8`); the state's cache is keyed by pointer (`ExprVisited`), so it is
+/// restored, not compared.
+pub type MetaCanonM<'a> =
+    lean_obj::monad::ScalarReaderLayer<u8, StateLayer<'a, meta::canonicalizer::State, MetaM<'a>>>;
+/// `Omega.OmegaM' := StateRefT State (ReaderT Context CanonM)`
+/// (`Lean/Elab/Tactic/Omega/OmegaM.lean`, tactics track).
+pub type OmegaPrimeM<'a> = StateLayer<
+    'a,
+    elab::tactic::omega::omega_m::State,
+    ReaderLayer<'a, elab::tactic::omega::omega_m::Context, MetaCanonM<'a>>,
+>;
+/// `Omega.OmegaM := StateRefT Cache OmegaM'` (same file): the cache maps expressions to
+/// `OmegaM' Expr` closures, so it is restored, not compared.
+pub type OmegaM<'a> = StateLayer<'a, lean_obj::Obj, OmegaPrimeM<'a>>;
+pub struct MetaCanonFamily;
+pub struct OmegaPrimeFamily;
+pub struct OmegaFamily;
+impl lean_obj::closure::MonadFamily for MetaCanonFamily {
+    type Handle<'a> = MetaCanonM<'a>;
+}
+impl lean_obj::closure::MonadFamily for OmegaPrimeFamily {
+    type Handle<'a> = OmegaPrimeM<'a>;
+}
+impl lean_obj::closure::MonadFamily for OmegaFamily {
+    type Handle<'a> = OmegaM<'a>;
+}

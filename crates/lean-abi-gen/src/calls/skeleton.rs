@@ -649,6 +649,17 @@ pub(crate) const IMPORT_HANDLES: &[(&str, &str, usize, &str)] = &[
     ),
     ("Lean.Meta.Grind.AC.ACM", "ACM", 11, "-r--r-r-c-c"),
     ("Lean.Meta.Grind.Order.OrderM", "OrderM", 11, "-r--r-r-c-c"),
+    // Omega (tactics track): `CanonM := ReaderT TransparencyMode (StateRefT State MetaM)`, its
+    // pointer-keyed cache restored; `OmegaM' := StateRefT State (ReaderT Context CanonM)`;
+    // `OmegaM := StateRefT Cache OmegaM'`, its cache of closures restored.
+    ("Lean.Meta.Canonicalizer.CanonM", "MetaCanonM", 6, "sr-c-c"),
+    (
+        "Lean.Elab.Tactic.Omega.OmegaM'",
+        "OmegaPrimeM",
+        8,
+        "c-sr-c-c",
+    ),
+    ("Lean.Elab.Tactic.Omega.OmegaM", "OmegaM", 9, "rc-sr-c-c"),
     // `StateRefT Search.State LinearM`.
     (
         "Lean.Meta.Grind.Arith.Linear.SearchM",
