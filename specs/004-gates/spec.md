@@ -28,7 +28,7 @@ Ten agents push to one branch. These gates keep `main` building and compatible, 
 | Req | Verification | Level |
 |---|---|---|
 | FR1 | `xtask pre-push`; `ci cargo build --workspace --all-targets`; `ci cargo fmt --all --check`; `ci cargo test --workspace` | CI |
-| FR2 | `landing_gate_runs_plain_and_check_mode`; `oracle lean-tests` (with --landing-gate) | unit, integration |
+| FR2 | `landing_gate_runs_plain_and_check_mode`; `oracle lean-tests` (with --landing-gate --gate-check); `mathlib_runs_every_few_batches_and_hours`; `xtask batch-check` | unit, integration |
 | FR3 | `oracle lean-tests-smoke`; `oracle coverage` | integration |
 | FR4 | `key_parts_are_length_prefixed`; `cache_keys_cover_the_environment_and_the_harness_version` | unit |
 | FR5 | `byte_comparison_is_path_independent` | unit |

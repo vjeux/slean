@@ -48,13 +48,14 @@ struct OracleArgs {
     /// Run timing-sensitive corpora (`heartbeats`) even when the machine is busy at the start.
     #[arg(long)]
     busy_ok: bool,
-    /// The landing gate (spec 004 FR2): run the corpus with the ports switched on (plain mode)
-    /// and in check mode (SLEAN_RUST_CHECK=all), report both, and fail unless both pass and
-    /// check mode finds no mismatch.
+    /// The landing gate (spec 004 FR2): the corpus with the ports switched on (plain mode), then
+    /// check mode (SLEAN_RUST_CHECK on the changed modules) only on the tests coverage selects
+    /// for them; fails unless both pass. The changed modules: --gate-check, else --affected /
+    /// --affected-by.
     #[arg(long)]
     landing_gate: bool,
-    /// What the landing gate's check mode checks: `all` (the default) or a comma-separated list
-    /// of ported modules (`SLEAN_RUST_CHECK`), e.g. the modules a batch touches.
+    /// The ported modules the landing gate checks (comma-separated): its check mode runs them with
+    /// SLEAN_RUST_CHECK on the tests coverage selects for them.
     #[arg(long)]
     gate_check: Option<String>,
     /// Only the tests that reach these Lean modules (comma-separated; a trailing `*` matches a
@@ -441,60 +442,68 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             n
         }
     });
-    // `--affected` / `--affected-by`: only the tests the coverage index says reach the modules.
-    let affected = if a.affected.is_none() && a.affected_by.is_none() {
-        None
-    } else {
-        let index = slean_oracle::coverage::Index::load(&work)?;
-        let mut patterns: Vec<String> = a
-            .affected
-            .iter()
-            .flat_map(|l| l.split(','))
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty())
-            .collect();
-        if let Some(rev) = &a.affected_by {
-            let named = slean_oracle::coverage::modules_changed_since(&repo_root(), rev)?;
-            if named.is_empty() && patterns.is_empty() {
+    // Coverage selection: the tests the coverage index says reach the modules matching
+    // `patterns`, with a line describing the selection.
+    let select =
+        |patterns: &[String]| -> Result<(std::collections::BTreeSet<String>, String), String> {
+            let index = slean_oracle::coverage::Index::load(&work)?;
+            let sel = index.select(patterns, a.affected_max);
+            if sel.modules.is_empty() {
                 return Err(format!(
-                    "--affected-by {rev}: the Rust files changed since {rev} name no Lean source file (a port's comment names it, e.g. Lean/Meta/InferType.lean)"
+                    "no module of the coverage index matches {}",
+                    patterns.join(", ")
                 ));
             }
-            patterns.extend(named);
-        }
-        let sel = index.select(&patterns, a.affected_max);
-        if sel.modules.is_empty() {
+            let matched = &sel.modules;
+            let shown: Vec<&str> = matched.iter().take(12).map(|s| s.as_str()).collect();
+            let capped = if sel.reaching > sel.tests.len() {
+                format!(
+                    " (the {} of their {} tests that reach the most of their functions: --affected-max)",
+                    sel.tests.len(),
+                    sel.reaching
+                )
+            } else {
+                String::new()
+            };
+            Ok((
+                sel.tests.clone(),
+                format!(
+                    "coverage selection (index of unix {}, {} tests, binary {}): the tests reaching {}{}{capped}",
+                    index.created,
+                    index.test_ids.len(),
+                    &index.binary[..index.binary.len().min(12)],
+                    shown.join(", "),
+                    if matched.len() > shown.len() {
+                        format!(" and {} more modules", matched.len() - shown.len())
+                    } else {
+                        String::new()
+                    }
+                ),
+            ))
+        };
+    // `--affected` / `--affected-by`: only the tests the coverage index says reach the modules.
+    let mut patterns: Vec<String> = a
+        .affected
+        .iter()
+        .flat_map(|l| l.split(','))
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
+    if let Some(rev) = &a.affected_by {
+        let named = slean_oracle::coverage::modules_changed_since(&repo_root(), rev)?;
+        if named.is_empty() && patterns.is_empty() {
             return Err(format!(
-                "no module of the coverage index matches {}",
-                patterns.join(", ")
+                "--affected-by {rev}: the Rust files changed since {rev} name no Lean source file (a port's comment names it, e.g. Lean/Meta/InferType.lean)"
             ));
         }
-        let matched = &sel.modules;
-        let shown: Vec<&str> = matched.iter().take(12).map(|s| s.as_str()).collect();
-        let capped = if sel.reaching > sel.tests.len() {
-            format!(
-                " (the {} of their {} tests that reach the most of their functions: --affected-max)",
-                sel.tests.len(),
-                sel.reaching
-            )
-        } else {
-            String::new()
-        };
-        Some((
-            sel.tests.clone(),
-            format!(
-                "coverage selection (index of unix {}, {} tests, binary {}): the tests reaching {}{}{capped}",
-                index.created,
-                index.test_ids.len(),
-                &index.binary[..index.binary.len().min(12)],
-                shown.join(", "),
-                if matched.len() > shown.len() {
-                    format!(" and {} more modules", matched.len() - shown.len())
-                } else {
-                    String::new()
-                }
-            ),
-        ))
+        patterns.extend(named);
+    }
+    // The landing gate selects only its check pass (spec 004 FR2); its plain pass runs the
+    // whole corpus.
+    let affected = if patterns.is_empty() || a.landing_gate {
+        None
+    } else {
+        Some(select(&patterns)?)
     };
     let opts = Options {
         full: a.full,
@@ -588,10 +597,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     };
     let var = |k: &str, v: &str| (k.to_string(), v.to_string());
     if a.landing_gate {
-        // spec 004 FR2: plain mode and check mode, both reported, both must pass.
+        // spec 004 FR2 (DEC-3: throughput first): the whole corpus in plain mode, then check
+        // mode only on the tests coverage selects for the changed modules.
         if bin.is_none() {
             return Err("--landing-gate needs slean (not --reference-only)".into());
         }
+        let modules = slean_oracle::gate::gate_modules(a.gate_check.as_deref(), &patterns)?;
+        let (tests, selection) = select(&modules)?;
         let nonce = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs())
@@ -600,13 +612,29 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .join("checks")
             .join(format!("{}-gate-{nonce}", corpus.name()));
         std::fs::create_dir_all(&logs).map_err(|e| e.to_string())?;
-        let passes = slean_oracle::gate::landing_gate_passes(
-            &logs,
-            a.gate_check.as_deref().unwrap_or("all"),
-        );
-        let (_, reports) = run_passes("Landing gate: plain and check mode", "gate", passes)?;
+        let passes = slean_oracle::gate::landing_gate_passes(&logs, &modules.join(","));
+        let mut reports = vec![];
+        for (label, extra, item_logs) in passes {
+            let mut ctx = make_ctx(extra)?;
+            ctx.item_logs = item_logs;
+            let pass_opts = Options {
+                full: a.full,
+                filter: a.filter.clone(),
+                exclude: a.exclude.clone(),
+                busy_ok: a.busy_ok,
+                affected: (label == "check").then(|| (tests.clone(), selection.clone())),
+            };
+            let r = run::run(&ctx, corpus.as_ref(), &pass_opts, &modes)?;
+            r.write(
+                &work
+                    .join("reports")
+                    .join(format!("{}-gate-{label}.json", corpus.name())),
+            )?;
+            println!("gate {label}: {}", r.summary(a.details));
+            reports.push((label, r));
+        }
         // Check mode's per-item logs: a call returning a different result fails its item (spec
-        // 004 FR2); a call charging more heartbeats is reported (spec 004 FR11: deferred).
+        // 004 FR2); heartbeats are not compared (spec 004 FR11: deferred).
         let (mut over_items, mut other_items, mut under, mut under_total, mut processes) =
             (0, 0, 0, 0i64, 0);
         let mut runs: Vec<(String, Vec<Status>)> = vec![];
@@ -624,15 +652,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                     over_items += (!c.over.is_empty()) as usize;
                     other_items += (!c.other.is_empty()) as usize;
                     if let Some(why) = slean_oracle::gate::item_check_failure(&c) {
-                        if over_items + other_items <= a.details {
+                        if other_items <= a.details {
                             println!("gate check: {}: {why} (log {})", x.id, log.display());
                         }
                         status = Status::Fail;
-                    }
-                    if let Some(report) = slean_oracle::gate::item_heartbeat_report(&c)
-                        && over_items <= a.details
-                    {
-                        println!("gate check: {}: {report}", x.id);
                     }
                 }
                 statuses.push(status);
@@ -640,10 +663,21 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             runs.push((label.clone(), statuses));
         }
         println!(
-            "check mode: {processes} checked process(es); {other_items} item(s) with calls whose results differ (failing); {over_items} with calls charging more heartbeats than Lean (reported: heartbeat parity is deferred); {under} call(s) charged fewer heartbeats (allowed, {under_total} in total); logs {}",
+            "\nLanding gate ({}): plain mode {} items, check mode of {} on {} selected items; check mode: {processes} checked process(es), {other_items} item(s) with calls whose results differ{}; logs {}",
+            corpus.name(),
+            runs[0].1.len(),
+            modules.join(", "),
+            runs[1].1.len(),
+            if over_items + under > 0 {
+                format!(
+                    " ({over_items} item(s) with heartbeat overcharges and {under} undercharged call(s), {under_total} in total, reported only)"
+                )
+            } else {
+                String::new()
+            },
             logs.display()
         );
-        if processes == 0 {
+        if processes == 0 && !runs[1].1.is_empty() {
             // A check that did nothing: the corpus's items don't pass the per-item log variable
             // to slean (spec 040 DEC-3).
             return Err(format!(

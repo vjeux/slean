@@ -1,8 +1,9 @@
-//! The landing gate (spec 004 FR2): a port lands only after the corpus passes both with the
-//! ports switched on (plain mode: what users run) and in check mode (every call of a ported
-//! function runs the original too and compares the results). Check mode keeps the original's
-//! results, so it alone can hide a crash of the port; plain mode alone can't name the function
-//! that differs.
+//! The landing gate (spec 004 FR2; DEC-3, throughput first): a port lands after Lean's tests pass
+//! with the ports switched on (plain mode: what users run), and check mode (every call of a
+//! ported function runs the original too and compares the results) passes on the tests coverage
+//! selects for the changed modules only. Check mode keeps the original's results, so it alone can
+//! hide a crash of the port; plain mode alone can hide a wrong result no output shows. Everything
+//! slower (lean-bench, Mathlib, the memory-error runs) runs after landing.
 //! Heartbeats are not compared per call (`SLEAN_CHECK_HEARTBEATS` stays off): heartbeat parity is
 //! deferred until after the port (spec 001 FR5, DEC-6), and logging every call's difference made
 //! check-mode logs grow to gigabytes per test. A log that has them anyway is still read: overcharges
@@ -30,6 +31,36 @@ pub fn landing_gate_passes(check_logs: &Path, checked: &str) -> Vec<GatePass> {
             Some((RUST_CHECK_LOG_ENV.to_string(), check_logs.to_path_buf())),
         ),
     ]
+}
+
+/// The modules the landing gate checks: `--gate-check`'s list, else the `--affected` /
+/// `--affected-by` patterns (the batch's changed modules); never empty, and never `all` (spec
+/// 004 FR2: check mode runs only on what the batch changed).
+pub fn gate_modules(gate_check: Option<&str>, affected: &[String]) -> Result<Vec<String>, String> {
+    let from_flag: Vec<String> = gate_check
+        .unwrap_or("")
+        .split(',')
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
+    let modules = if from_flag.is_empty() {
+        affected.to_vec()
+    } else {
+        from_flag
+    };
+    if modules.is_empty() {
+        return Err(
+            "the landing gate checks the modules a batch changes: pass --gate-check MODULES, or --affected-by REV to take them from the Rust files changed since REV"
+                .into(),
+        );
+    }
+    if modules.iter().any(|m| m == "all") {
+        return Err(
+            "the landing gate's check mode runs on the changed modules only (spec 004 FR2), not `all`"
+                .into(),
+        );
+    }
+    Ok(modules)
 }
 
 /// What one item's check-mode log shows.
@@ -166,21 +197,20 @@ pub fn landing_gate_verdict(runs: &[(String, Vec<Status>)]) -> Result<(), String
 mod tests {
     use super::*;
 
-    /// spec 004 FR2: the landing gate runs the corpus in plain mode and in check mode (with
-    /// heartbeats compared per call, logged per item), reports both, and fails when either mode
+    /// spec 004 FR2: the landing gate runs the corpus in plain mode and check mode on the changed
+    /// modules only (logged per item; never `all`), reports both, and fails when either mode
     /// fails an item.
     #[test]
     fn landing_gate_runs_plain_and_check_mode() {
-        let passes = landing_gate_passes(Path::new("/tmp/checks"), "all");
+        let passes = landing_gate_passes(Path::new("/tmp/checks"), "Lean.Meta.Tactic.Lets");
         assert_eq!(passes.len(), 2);
         assert_eq!((passes[0].0.as_str(), passes[0].1.len()), ("plain", 0));
         assert!(passes[0].2.is_none());
         assert_eq!(passes[1].0, "check");
-        assert!(
-            passes[1]
-                .1
-                .contains(&(RUST_CHECK_ENV.to_string(), "all".to_string()))
-        );
+        assert!(passes[1].1.contains(&(
+            RUST_CHECK_ENV.to_string(),
+            "Lean.Meta.Tactic.Lets".to_string()
+        )));
         assert!(!passes[1].1.iter().any(|(k, _)| k == CHECK_HEARTBEATS_ENV));
         assert_eq!(
             passes[1].2,
@@ -199,6 +229,18 @@ mod tests {
             .unwrap_err();
         assert!(e.contains("check mode: 1 item"), "{e}");
         assert!(landing_gate_verdict(&run(ok.clone(), ok)[..1]).is_err());
+        // The checked modules: --gate-check, else the batch's changed modules; never empty or
+        // `all`.
+        assert_eq!(
+            gate_modules(Some("A.B, C"), &[]).unwrap(),
+            vec!["A.B".to_string(), "C".to_string()]
+        );
+        assert_eq!(
+            gate_modules(None, &["Lean.Meta.X".to_string()]).unwrap(),
+            vec!["Lean.Meta.X".to_string()]
+        );
+        assert!(gate_modules(None, &[]).is_err());
+        assert!(gate_modules(Some("all"), &[]).is_err());
     }
 
     /// spec 004 FR11: in check mode, a ported call charging more heartbeats
