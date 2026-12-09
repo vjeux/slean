@@ -631,7 +631,7 @@ version = "0.0.0"
 dependencies = [
  "blake3",
  "lean-obj-macros",
- "slean-rt",
+ "slean-rt-core",
 ]
 
 [[package]]
@@ -649,7 +649,7 @@ version = "0.0.0"
 dependencies = [
  "lean-glue",
  "lean-obj",
- "slean-rt",
+ "slean-rt-core",
 ]
 
 [[package]]
@@ -1283,6 +1283,13 @@ dependencies = [
 name = "slean-rt"
 version = "0.0.0"
 dependencies = [
+ "slean-rt-core",
+]
+
+[[package]]
+name = "slean-rt-core"
+version = "0.0.0"
+dependencies = [
  "libc",
  "slean-rt-macros",
 ]
@@ -1302,7 +1309,7 @@ version = "0.0.0"
 dependencies = [
  "lean-obj",
  "lean-types",
- "slean-rt",
+ "slean-rt-core",
 ]
 
 [[package]]

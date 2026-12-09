@@ -1,12 +1,22 @@
-# Plan: slean-rt as the tier-1 core (spec 010 FR11, SAFETY.md §2)
+# Plan: slean-rt-core as the tier-1 core (spec 010 FR11, SAFETY.md §2)
 
-slean-rt holds Lean's whole runtime today: about 14k lines and 380 C entry points, with an
+slean-rt-core holds Lean's whole runtime today: about 14k lines and 380 C entry points, with an
 unsafe budget of 1045. SAFETY.md's tier 1 keeps only what is inherently unsafe: the allocator,
 object headers and reference counts, layouts, closure application, thunks, tasks and promises,
 and the libuv edges. That is about 2.5k lines. Everything else moves onto the safe API
 (lean-obj) in a tier-3 crate, with its C entry points exported through IR's `export!`.
 
-## What stays (tier 1, `slean-rt`)
+## Crates
+
+- `slean-rt-core` (tier 1): the runtime's unsafe core. lean-obj depends on it, and only on it.
+- `slean-rt-std` (tier 3, `#![forbid(unsafe_code)]`): runtime functions on lean-obj's safe API,
+  their C entry points exported through `export!`'s `native` form.
+- `slean-rt`: what every other crate depends on. It re-exports slean-rt-core, links slean-rt-std,
+  and keeps the Rust signatures of the entries that move for callers not yet on lean-obj.
+- The Nat and Int arithmetic entries stay in slean-rt-core while lean-obj's num.rs calls them.
+  They move in the same change that puts num.rs on limbs (frontend).
+
+## What stays (tier 1, `slean-rt-core`)
 
 | File | Contents |
 |---|---|
@@ -46,8 +56,8 @@ scalars) and the Rust function. The unsafe frame is the macro's.
 ## Order and checks
 
 process, sharecommon, string, arrays, nat, io: smallest and least hot first. Each step:
-- removes its unsafe blocks from slean-rt, and `unsafe-report --check` lowers the budget in the
-  same commit;
+- removes its unsafe blocks from slean-rt-core, and `unsafe-report --check` lowers the budget in
+  the same commit;
 - passes lean-tests-smoke and lean-bench on the oracle, plus the memcheck smoke;
 - reports lean-bench numbers before and after, from the same machine, for the hot paths
   (string, arrays, nat).

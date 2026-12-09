@@ -7,11 +7,11 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-slean-rt = { path = "../slean-rt" }
+slean-rt = { package = "slean-rt-core", path = "../slean-rt-core" }
 # graph: structural digests (slean-record's content versions).
 blake3 = { version = "1", features = ["pure"] }
 # import! (tier-2 glue, syntax by IR).
 lean-obj-macros = { path = "../lean-obj-macros" }
 
 [dev-dependencies]
-slean-rt = { path = "../slean-rt", features = ["abi"] }
+slean-rt = { package = "slean-rt-core", path = "../slean-rt-core", features = ["abi"] }

@@ -9,8 +9,8 @@ repository.workspace = true
 [dependencies]
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
-slean-rt = { path = "../slean-rt" }
+slean-rt = { package = "slean-rt-core", path = "../slean-rt-core" }
 
 [dev-dependencies]
 # Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).
-slean-rt = { path = "../slean-rt", features = ["abi"] }
+slean-rt = { package = "slean-rt-core", path = "../slean-rt-core", features = ["abi"] }

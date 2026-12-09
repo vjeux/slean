@@ -730,7 +730,7 @@ pub fn bench(args: impl Iterator<Item = String>) -> Result<(), String> {
 }
 
 pub const GEN_APPLY_USAGE: &str = "  gen-apply [--check]
-      Regenerate crates/slean-rt/src/apply_gen.rs (lean_apply_1 .. lean_apply_16, specialized
+      Regenerate crates/slean-rt-core/src/apply_gen.rs (lean_apply_1 .. lean_apply_16, specialized
       per closure arity like Lean's script/apply.lean); --check fails if it is out of date.
 ";
 
@@ -843,7 +843,7 @@ pub fn gen_apply(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(args, &[])?;
     args.check(&["check"])?;
     let check = args.has("check");
-    let path = repo_root().join("crates/slean-rt/src/apply_gen.rs");
+    let path = repo_root().join("crates/slean-rt-core/src/apply_gen.rs");
     let src = apply_gen_source();
     if check {
         let cur = std::fs::read_to_string(&path).unwrap_or_default();
