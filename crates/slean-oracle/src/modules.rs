@@ -183,7 +183,8 @@ fn compile(ctx: &Ctx, t: &ModuleTask, slean_side: bool) -> Result<Compiled, Stri
         _ => ctx.reference_id,
     };
     let mut k = KeyBuilder::new("module");
-    k.u64(2)
+    // 3: both sides padded to slean::ENV_SLOTS variables.
+    k.u64(3)
         .u64(if slean_side {
             0
         } else {

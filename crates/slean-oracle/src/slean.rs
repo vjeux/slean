@@ -143,8 +143,24 @@ impl Slean {
         for (k, v) in &self.env {
             spec = spec.env(k, v);
         }
+        // Padding up to ENV_SLOTS variables, as the reference gets (`corpus::reference_padding`):
+        // both sides see as many variables whatever slean's environment holds.
+        for i in self.env.len()..self.env.len() + padding_slots(self.env.len()) {
+            spec = spec.env(format!("SLEAN_PAD_{i}"), "0");
+        }
         spec
     }
+}
+
+/// How many environment variables of their own both sides get: slean its `SLEAN_*` switches
+/// plus padding, the reference padding only. Code that reads the whole environment charges
+/// heartbeats per variable, so the counts must match; a fixed count also keeps the reference's
+/// results (whose key includes it) valid across slean environments (variants, `--rust`, images).
+pub const ENV_SLOTS: usize = 24;
+
+/// The padding variables a side with `own` variables of its own gets (at least 0).
+pub fn padding_slots(own: usize) -> usize {
+    ENV_SLOTS.saturating_sub(own)
 }
 
 /// Whether a run declined, and why: exit code 2 and the text after `slean: unsupported:` on
@@ -189,6 +205,33 @@ pub fn truncate(s: &str, n: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 040 FR7: both sides see as many variables of their own (slean's switches plus
+    /// padding, the reference padding only), so a slean variant never changes the reference's
+    /// environment or its results' key.
+    #[test]
+    fn both_sides_see_the_same_number_of_variables() {
+        assert_eq!(padding_slots(3), ENV_SLOTS - 3);
+        assert_eq!(padding_slots(ENV_SLOTS + 5), 0);
+        let dir = std::env::temp_dir().join(format!("slean-oracle-pad-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let bin = dir.join("lean");
+        std::fs::copy("/bin/true", &bin).unwrap();
+        for n in [0usize, 3] {
+            let env = (0..n)
+                .map(|i| (format!("SLEAN_X{i}"), "1".to_string()))
+                .collect();
+            let sl = Slean::with_env(&bin, env).unwrap();
+            let spec = sl.apply(crate::process::Spec::new(&bin, &dir));
+            let own = spec
+                .env
+                .iter()
+                .filter(|(k, _)| k.to_string_lossy().starts_with("SLEAN_"))
+                .count();
+            assert_eq!(own, ENV_SLOTS.max(sl.env.len()), "{:?}", spec.env);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn reasons() {

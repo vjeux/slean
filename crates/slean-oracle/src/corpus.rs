@@ -997,13 +997,15 @@ pub fn slean_toolchain(ctx: &Ctx, sl: &Slean) -> Result<PathBuf, String> {
 }
 
 /// The version of how script items run and what a run records: bump it whenever that changes,
-/// so cached results of the old way are never reused (spec 004 FR4). 9: the trees moved to
+/// so cached results of the old way are never reused (spec 004 FR4). 10: both sides padded to
+/// slean::ENV_SLOTS variables. 9: the trees moved to
 /// side-ref/side-sln (build outputs embed their path).
-pub const SCRIPT_KEY_VERSION: u64 = 9;
+pub const SCRIPT_KEY_VERSION: u64 = 10;
 
-/// The same for command items. 4: build outputs of commands run in a copy are recorded, and
+/// The same for command items. 5: padded to slean::ENV_SLOTS variables. 4: build outputs of
+/// commands run in a copy are recorded, and
 /// the key starts with the harness key.
-pub const CMD_KEY_VERSION: u64 = 4;
+pub const CMD_KEY_VERSION: u64 = 5;
 
 /// The start of a result's key: its kind, the harness version, and the side's identity (the
 /// toolchain, and for slean every variable of its environment: `Slean::with_env`).
@@ -1077,9 +1079,12 @@ pub fn reference_padding(ctx: &Ctx, trace: bool) -> Vec<(String, String)> {
     v
 }
 
-/// The number of padding variables [`reference_padding`] adds for slean's extra ones.
+/// The number of padding variables [`reference_padding`] adds: as many variables as slean's
+/// side has (its switches plus its own padding, `slean::ENV_SLOTS` in all), whatever slean's
+/// environment holds, so the reference's results stay valid across slean environments.
 pub fn reference_padding_count(ctx: &Ctx) -> u64 {
-    ctx.slean.as_ref().map_or(0, |s| s.env.len() as u64)
+    let own = ctx.slean.as_ref().map_or(0, |s| s.env.len());
+    own.max(crate::slean::ENV_SLOTS) as u64
 }
 
 fn run_script(
