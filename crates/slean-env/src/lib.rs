@@ -7,6 +7,8 @@
 
 pub mod env_extension;
 pub mod environment;
+pub mod hygiene;
+pub mod internal_exception_id;
 pub mod scoped_env_extension;
 
 #[path = "gen/exports.rs"]

@@ -100,14 +100,14 @@ pub fn main(p: Obj, e: Expr, s: LOption<LMVarId>) -> LOption<LMVarId> {
     LOption::from_option(st)
 }
 /// `visitLevel p l s`.
-pub fn visit_level(p: Obj, l: Level, s: LOption<LMVarId>) -> LOption<LMVarId> {
+pub fn visit_level(p: Obj, l: Level, s: &LOption<LMVarId>) -> LOption<LMVarId> {
     let p = Closure::from_obj(p);
     let mut st = s.get().cloned();
     visit_level_(&p, &l, &mut st);
     LOption::from_option(st)
 }
 /// `mainLevel p l s`.
-pub fn main_level(p: Obj, l: Level, s: LOption<LMVarId>) -> LOption<LMVarId> {
+pub fn main_level(p: Obj, l: Level, s: &LOption<LMVarId>) -> LOption<LMVarId> {
     let p = Closure::from_obj(p);
     let mut st = s.get().cloned();
     main_level_(&p, &l, &mut st);

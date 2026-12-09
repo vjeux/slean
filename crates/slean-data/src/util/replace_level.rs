@@ -106,3 +106,7 @@ pub fn replace_level(f: Obj, e: Expr) -> Expr {
     }
     .visit(&e)
 }
+/// `ReplaceLevelImpl.replaceUnsafe f? e` (the implementation of `Expr.replaceLevel`).
+pub fn replace_unsafe(f: Obj, e: Expr) -> Expr {
+    replace_level(f, e)
+}

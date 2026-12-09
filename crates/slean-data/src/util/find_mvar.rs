@@ -52,14 +52,14 @@ fn main_(p: &Closure, e: &Expr, s: &mut Option<MVarId>) {
 }
 
 /// `visit p e s`.
-pub fn visit(p: Obj, e: Expr, s: LOption<MVarId>) -> LOption<MVarId> {
+pub fn visit(p: Obj, e: Expr, s: &LOption<MVarId>) -> LOption<MVarId> {
     let p = Closure::from_obj(p);
     let mut st = s.get().cloned();
     visit_(&p, &e, &mut st);
     LOption::from_option(st)
 }
 /// `main p e s`.
-pub fn main(p: Obj, e: Expr, s: LOption<MVarId>) -> LOption<MVarId> {
+pub fn main(p: Obj, e: Expr, s: &LOption<MVarId>) -> LOption<MVarId> {
     let p = Closure::from_obj(p);
     let mut st = s.get().cloned();
     main_(&p, &e, &mut st);

@@ -33,3 +33,6 @@ Lean.Environment.registerConstAdded = environment::register_const_added
 Lean.Environment.find? = environment::find_q
 Lean.Environment.findAsync? = environment::find_async_q
 Lean.Environment.findConstVal? = environment::find_const_val_q
+Lean.InternalExceptionId.toString = internal_exception_id::to_string
+Lean.instBEqInternalExceptionId.beq = internal_exception_id::beq
+Lean.getSanitizeNames = hygiene::get_sanitize_names

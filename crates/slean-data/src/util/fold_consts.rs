@@ -79,19 +79,19 @@ fn constants(e: &Expr) -> Vec<Name> {
 }
 
 /// `Expr.foldConsts e init f`: `f c acc` for each constant `c`, in order.
-pub fn fold_consts(e: &Expr, init: Obj, f: Obj) -> Obj {
+pub fn fold_consts(e: Expr, init: Obj, f: Obj) -> Obj {
     let f = Closure::from_obj(f);
-    constants(e)
+    constants(&e)
         .into_iter()
         .fold(init, |acc, c| f.apply2(c.into_obj(), acc))
 }
 /// `Expr.getUsedConstants e`.
-pub fn get_used_constants(e: &Expr) -> LArray<Name> {
-    LArray::from_vec(constants(e))
+pub fn get_used_constants(e: Expr) -> LArray<Name> {
+    LArray::from_vec(constants(&e))
 }
 /// `Expr.getUsedConstantsAsSet e`.
-pub fn get_used_constants_as_set(e: &Expr) -> TreeSet<Name> {
-    constants(e)
+pub fn get_used_constants_as_set(e: Expr) -> TreeSet<Name> {
+    constants(&e)
         .into_iter()
         .fold(TreeSet::empty(), |s, c| s.insert(quick_cmp, c))
 }

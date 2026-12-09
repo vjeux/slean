@@ -1,13 +1,19 @@
 //! Lean/Data.
 
 pub mod assoc_list;
+pub mod edit_distance;
 pub mod kv_map;
+pub mod l_bool;
+pub mod l_option;
 pub mod name;
 pub mod name_map;
 pub mod name_trie;
+pub mod open_decl;
+pub mod options;
 pub mod persistent_array;
 pub mod persistent_hash_map;
 pub mod persistent_hash_set;
+pub mod position;
 pub mod prefix_tree;
 pub mod rb_map;
 pub mod rb_tree;

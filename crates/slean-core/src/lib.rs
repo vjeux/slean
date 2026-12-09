@@ -9,7 +9,6 @@
 pub mod abi;
 pub mod check;
 pub mod data;
-pub mod legacy;
 pub mod name;
 pub mod selftest;
 pub mod std_data;

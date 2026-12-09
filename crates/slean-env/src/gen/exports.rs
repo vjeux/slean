@@ -611,6 +611,55 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_hygiene = "Lean.Hygiene";
+    initializers runtime_initialize_Lean_Hygiene, meta_initialize_Lean_Hygiene, initialize_Lean_Hygiene;
+    imports [
+        Lean_Data_Format: runtime_initialize_Lean_Data_Format, initialize_Lean_Data_Format;
+    ];
+    phases runtime [runtime_initialize_Lean_Data_Format] meta [];
+    forward [
+        l_Lean_Unhygienic_run(O, O) -> O; // Lean.Unhygienic.run def (Erased, Object) : TObject
+        l_Lean_Unhygienic_run___redArg(O) -> O; // Lean.Unhygienic.run._redArg def (Object) : TObject
+        l_Lean_sanitizeName(O, O) -> O; // Lean.sanitizeName def (TObject, Object) : Object
+        l_Lean_sanitizeSyntax(O, O) -> O; // Lean.sanitizeSyntax def (TObject, Object) : Object
+    ];
+    aliases [l_Lean_Unhygienic_instMonadQuotation];
+    globals [l_Lean_pp_sanitizeNames];
+    scalar_globals [];
+    port "Lean.getSanitizeNames" = crate::hygiene::get_sanitize_names {
+        fn l_Lean_getSanitizeNames(x0: &lean_types::lean::data::options::Options) -> bool;
+        boxed l_Lean_getSanitizeNames___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_internalexceptionid = "Lean.InternalExceptionId";
+    initializers runtime_initialize_Lean_InternalExceptionId, meta_initialize_Lean_InternalExceptionId, initialize_Lean_InternalExceptionId;
+    imports [
+        Init_System_IO: runtime_initialize_Init_System_IO, initialize_Init_System_IO;
+        Init_Data_ToString_Name: runtime_initialize_Init_Data_ToString_Name, initialize_Init_Data_ToString_Name;
+        Init_Data_ToString_Macro: runtime_initialize_Init_Data_ToString_Macro, initialize_Init_Data_ToString_Macro;
+    ];
+    phases runtime [runtime_initialize_Init_System_IO, runtime_initialize_Init_Data_ToString_Name, runtime_initialize_Init_Data_ToString_Macro] meta [];
+    forward [
+        l_Lean_InternalExceptionId_getName(O) -> O; // Lean.InternalExceptionId.getName def (@& TObject, Void) : Object
+        l_Lean_InternalExceptionId_getName___boxed(O, O) -> O; // Lean.InternalExceptionId.getName (boxed)
+        l_Lean_registerInternalExceptionId(O) -> O; // Lean.registerInternalExceptionId def (TObject, Void) : Object
+        l_Lean_registerInternalExceptionId___boxed(O, O) -> O; // Lean.registerInternalExceptionId (boxed)
+    ];
+    aliases [l_Lean_instBEqInternalExceptionId];
+    globals [l_Lean_instInhabitedInternalExceptionId, l_Lean_instInhabitedInternalExceptionId_default, l_Lean_internalExceptionsRef];
+    scalar_globals [];
+    port "Lean.InternalExceptionId.toString" = crate::internal_exception_id::to_string {
+        fn l_Lean_InternalExceptionId_toString(x0: lean_types::lean::internal_exception_id::InternalExceptionId) -> lean_obj::LString;
+    }
+    port "Lean.instBEqInternalExceptionId.beq" = crate::internal_exception_id::beq {
+        fn l_Lean_instBEqInternalExceptionId_beq(x0: &lean_types::lean::internal_exception_id::InternalExceptionId, x1: &lean_types::lean::internal_exception_id::InternalExceptionId) -> bool;
+        boxed l_Lean_instBEqInternalExceptionId_beq___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_scopedenvextension = "Lean.ScopedEnvExtension";
     initializers runtime_initialize_Lean_ScopedEnvExtension, meta_initialize_Lean_ScopedEnvExtension, initialize_Lean_ScopedEnvExtension;
     imports [
@@ -745,5 +794,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_envextension, lean_environment, lean_scopedenvextension];
+    entry_points [lean_envextension, lean_environment, lean_hygiene, lean_internalexceptionid, lean_scopedenvextension];
 }
