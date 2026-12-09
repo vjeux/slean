@@ -165,4 +165,14 @@ impl<'a> JobM<'a> {
     pub(crate) fn set_trace(&mut self, t: Obj) {
         self.trace = t;
     }
+
+    /// The job's trace.
+    pub(crate) fn trace(&self) -> &Obj {
+        &self.trace
+    }
+
+    /// `modify fun s => {s with canceled := true}`.
+    pub(crate) fn set_canceled(&mut self) {
+        self.canceled = 1;
+    }
 }

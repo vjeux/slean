@@ -291,3 +291,182 @@ pub fn tar(dir: FilePath, file: FilePath, gzip: bool, exclude: &LArray<FilePath>
         ))
     })
 }
+
+lean_obj::global! {
+    pub static POSTPONE_COMPILE: Obj = "l_Lean_Compiler_compiler_postponeCompile";
+}
+
+lean_obj::import! {
+    /// `Lean.LeanOptions.toOptions`.
+    fn lean_options_to_options(o: Obj) -> Obj = "l_Lean_LeanOptions_toOptions";
+    /// `ToJson ModuleSetup` (derived).
+    fn module_setup_to_json(s: Obj) -> lean_types::lean::data::json::basic::Json = "l_Lean_instToJsonModuleSetup_toJson";
+}
+
+/// `Lean.Option.get opts opt` of a Boolean option: its `DataValue.ofBool` (constructor 1) in the
+/// options' map, else its default.
+fn bool_option(opts: &Obj, opt: &Obj) -> bool {
+    use lean_containers::TreeMapExt;
+    use lean_types::init::prelude::Name;
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+    let o = opt.ctor().expect("an Option");
+    let name = Name::cast_ref(o.field(0));
+    let default = o.field(1).unbox() == Some(1);
+    let map = TreeMap::<Name, Obj>::cast_ref(opts.ctor().expect("an Options").field(0));
+    match map.get(lean_containers::name::quick_cmp, name) {
+        Some(v) => match v.ctor() {
+            Some(c) if c.tag() == 1 => c.u8(0) != 0,
+            _ => default,
+        },
+        None => default,
+    }
+}
+
+/// `Lake.compileLeanModule leanFile relLeanFile setup setupFile arts leanArgs leanPath lean`:
+/// write the module's setup file, run `lean` on the file with the artifacts' output options and
+/// `--json`, and log its messages (with the file shown by its relative path) and any other
+/// output. A `ModuleSetup` holds `name`, `package?`, `imports?`, `importArts`, `dynlibs`,
+/// `plugins` and `options`, then the byte `isModule`; `ModuleArtifacts` its optional `lean?`,
+/// `olean?`, `oleanServer?`, `oleanPrivate?`, `ilean?`, `irSig?`, `ir?`, `c?` and `bc?` paths.
+#[allow(clippy::too_many_arguments)]
+pub fn compile_lean_module(
+    lean_file: FilePath,
+    rel_lean_file: FilePath,
+    setup: lean_types::lean::setup::ModuleSetup,
+    setup_file: FilePath,
+    arts: lean_types::lean::setup::ModuleArtifacts,
+    lean_args: LArray<LString>,
+    lean_path: List<FilePath>,
+    lean: FilePath,
+    log: Obj,
+) -> Obj {
+    run(log, |log| {
+        let mut args: Vec<String> = lean_args.iter().map(|a| a.as_str().to_string()).collect();
+        args.push(s(&lean_file));
+        let art = |i: usize| -> Option<FilePath> {
+            LOption::<FilePath>::cast_ref(arts.as_obj().ctor().expect("ModuleArtifacts").field(i))
+                .get()
+                .cloned()
+        };
+        let out_arg = |log: &mut Log, args: &mut Vec<String>, i: usize, flag: &str| {
+            if let Some(f) = art(i) {
+                create_parent_dirs(log, &f)?;
+                args.push(flag.to_string());
+                args.push(s(&f));
+            }
+            Ok::<(), Failed>(())
+        };
+        out_arg(log, &mut args, 1, "-o")?;
+        out_arg(log, &mut args, 4, "-i")?;
+        let sc = setup.as_obj().ctor().expect("a ModuleSetup");
+        let is_module = sc.u8(0) != 0;
+        let postpone = is_module && {
+            let opts = lean_options_to_options(sc.field(6).clone());
+            bool_option(&opts, POSTPONE_COMPILE.get())
+        };
+        if !postpone {
+            out_arg(log, &mut args, 7, "-c")?;
+        }
+        out_arg(log, &mut args, 8, "-b")?;
+        create_parent_dirs(log, &setup_file)?;
+        let json = module_setup_to_json(setup.as_obj().clone());
+        let text =
+            lean_calls::lean::data::json::printer::pretty(json, &lean_obj::Nat::from_u64(80));
+        log.io(lean_calls::init::system::io::write_file(&setup_file, &text).map(|_| ()))?;
+        args.push("--setup".to_string());
+        args.push(s(&setup_file));
+        args.push("--json".to_string());
+        crate::util::elog::with_log_error_pos(log, |log| {
+            let spawn_args = spawn(
+                &s(&lean),
+                args,
+                vec![("LEAN_PATH", search_path(&lean_path))],
+            );
+            let out = crate::util::proc::raw_proc_in(log, &spawn_args, false, &LOption::none())?;
+            use lean_types::init::system::io::OutputApi;
+            let out_log_pos = log.pos();
+            let stdout = out.stdout().as_str().to_string();
+            if !stdout.is_empty() {
+                let mut txt = String::new();
+                for ln in stdout.split('\n') {
+                    let msg = serial_message_of_line(ln);
+                    if let Some(msg) = msg {
+                        if !txt.is_empty() {
+                            log.push(crate::util::elog::INFO, &format!("stdout:\n{txt}"));
+                        }
+                        let msg = with_file_name(
+                            msg,
+                            crate::util::file_path::mk_rel_path_string(rel_lean_file.clone()),
+                        );
+                        // `logSerialMessage`: silent messages are not logged.
+                        let silent = msg
+                            .as_obj()
+                            .ctor()
+                            .expect("a SerialMessage")
+                            .field(0)
+                            .ctor()
+                            .expect("a BaseMessage")
+                            .u8(2)
+                            != 0;
+                        if !silent {
+                            log.push_entry(crate::util::log::entry_of_serial_message(msg));
+                        }
+                    } else if !(txt.is_empty() && ln.is_empty()) {
+                        txt.push_str(ln);
+                        txt.push('\n');
+                    }
+                }
+                if !txt.is_empty() {
+                    log.push(crate::util::elog::INFO, &format!("stdout:\n{txt}"));
+                }
+            }
+            let stderr = out.stderr().as_str().to_string();
+            if !stderr.is_empty() {
+                log.push(
+                    crate::util::elog::INFO,
+                    &format!("stderr:\n{}", crate::util::elog::trim_ascii(&stderr)),
+                );
+            }
+            let has_errors = log.has_error_from(out_log_pos);
+            let code = out.exit_code();
+            if code == 1 && has_errors {
+                Err(Failed(log.pos()))
+            } else if code != 0 || has_errors {
+                Err(log.error(&format!("Lean exited with code {code}")))
+            } else {
+                Ok(Obj::boxed(0))
+            }
+        })
+    })
+}
+
+/// `{msg with fileName}`: a `SerialMessage` holds its `BaseMessage String` (whose field 0 is
+/// the file name) and its kind.
+fn with_file_name(
+    msg: lean_types::lean::message::SerialMessage,
+    file: LString,
+) -> lean_types::lean::message::SerialMessage {
+    let mut m = msg.into_obj();
+    {
+        let mut c = m.make_mut().expect("a SerialMessage");
+        let mut base = c.take(0);
+        base.make_mut()
+            .expect("a BaseMessage")
+            .set(0, file.into_obj());
+        c.set(0, base);
+    }
+    lean_types::lean::message::SerialMessage::from_obj(m)
+}
+
+/// `Json.parse ln >>= fromJson?` of a `SerialMessage`.
+fn serial_message_of_line(ln: &str) -> Option<lean_types::lean::message::SerialMessage> {
+    use lean_types::init::prelude::ExceptView;
+    let j = match lean_calls::lean::data::json::parser::parse(LString::new(ln)).view() {
+        ExceptView::Ok { a0 } => a0.clone(),
+        ExceptView::Error { .. } => return None,
+    };
+    match lean_calls::lean::message::inst_from_json_serial_message_from_json(j).view() {
+        ExceptView::Ok { a0 } => Some(a0.clone()),
+        ExceptView::Error { .. } => None,
+    }
+}

@@ -6,7 +6,7 @@
 #![forbid(unsafe_code)]
 
 use crate::util::elog::{self, Failed, INFO, Log, TRACE, trim_ascii};
-use lean_obj::{LString, Obj};
+use lean_obj::{LString, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::containers::{OptionApi, ProdApi};
 use lean_types::init::system::file_path::FilePathApi;
@@ -201,4 +201,12 @@ pub(crate) fn capture_proc_opt(args: SpawnArgs) -> Option<String> {
         Ok(out) if out.exit_code() == 0 => Some(trim_ascii(out.stdout().as_str()).to_string()),
         _ => None,
     }
+}
+
+/// `Lake.captureProc args`: the command's trimmed standard output (`captureProc'`).
+pub fn capture_proc(args: SpawnArgs, log: Obj) -> Obj {
+    let mut log = Log::of(log);
+    let r = capture_proc_prime_in(&mut log, &args)
+        .map(|out| LString::new(trim_ascii(out.stdout().as_str())).into_obj());
+    log.finish(r)
 }

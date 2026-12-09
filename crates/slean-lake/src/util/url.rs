@@ -85,3 +85,33 @@ mod tests {
         assert_eq!(hex_encode_byte(16), '*');
     }
 }
+
+/// `Lake.Internal.getCurl`: `CURL` from the environment, else `curl`.
+pub fn get_curl() -> LString {
+    use lean_types::containers::OptionApi;
+    match lean_calls::init::system::io::get_env(&LString::new("CURL")).get() {
+        Some(s) => s.clone(),
+        None => LString::new("curl"),
+    }
+}
+
+/// `Lake.getUrl url headers`: the body of a `GET` request of the URL (silent `curl`,
+/// following redirects, with three retries), each header passed with `-H`.
+pub fn get_url(
+    url: LString,
+    headers: &lean_obj::LArray<LString>,
+    log: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut args: Vec<String> = ["-s", "-L", "--retry", "3"]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+    for h in headers.iter() {
+        args.push("-H".to_string());
+        args.push(h.as_str().to_string());
+    }
+    args.push(url.as_str().to_string());
+    let curl = get_curl();
+    let spawn = crate::util::proc::spawn_args(curl.as_str(), &args, None, vec![]);
+    crate::util::proc::capture_proc(spawn, log)
+}

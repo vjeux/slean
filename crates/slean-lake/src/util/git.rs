@@ -424,3 +424,49 @@ pub fn prune_remote(remote: LString, repo: Obj, log: Obj) -> Obj {
 pub fn has_no_diff(repo: Obj) -> bool {
     test(dir(&repo), &["diff", "--exit-code", "HEAD"])
 }
+
+// ----- Constants and the remaining wrappers.
+
+/// `Lake.Git.defaultRemote`.
+pub fn default_remote() -> LString {
+    LString::new("origin")
+}
+
+/// `Lake.Git.upstreamBranch`.
+pub fn upstream_branch() -> LString {
+    LString::new("master")
+}
+
+/// `Lake.GitRev.head`.
+pub fn rev_head() -> LString {
+    LString::new("HEAD")
+}
+
+/// `Lake.GitRev.fetchHead`.
+pub fn rev_fetch_head() -> LString {
+    LString::new("FETCH_HEAD")
+}
+
+/// `Lake.GitRepo.cwd`: the repository at `.` (a one-field structure).
+pub fn repo_cwd() -> Obj {
+    lean_types::init::system::file_path::FilePath::mk(LString::new(".")).into_obj()
+}
+
+/// `_private.Lake.Util.Git.0.Lake.GitRepo.testExecGit args repo`: whether git succeeds, its
+/// output logged (verbose on success, info on failure).
+pub fn test_exec_git(args: LArray<LString>, repo: Obj, log: Obj) -> Obj {
+    run(log, |log| {
+        let ok = with_args(&args, |a| test_exec_in(log, dir(&repo), a))?;
+        Ok(Obj::boxed(u64::from(ok) as usize))
+    })
+}
+
+/// `Lake.GitRepo.getHeadRevision? repo`.
+pub fn get_head_revision_q(repo: Obj) -> LOption<LString> {
+    resolve_revision_q(LString::new("HEAD"), repo)
+}
+
+/// `Lake.GitRepo.hasDiff repo`.
+pub fn has_diff(repo: Obj) -> bool {
+    !has_no_diff(repo)
+}

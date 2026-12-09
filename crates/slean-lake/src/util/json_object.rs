@@ -34,3 +34,52 @@ pub fn get_json_q(
 ) -> LOption<Obj> {
     LOption::from_option(tree_get(obj.obj(), prop.as_str()).cloned())
 }
+
+// ----- Building, inserting and erasing (lean-containers' tree map operations, which build the
+// tree Lean's own do).
+
+type Raw = lean_types::lean_std::data::tree_map::raw::basic::Raw<LString, Json>;
+type Tree = lean_types::lean_std::data::tree_map::basic::TreeMap<LString, Obj>;
+
+fn str_cmp(a: &LString, b: &LString) -> Ordering {
+    a.as_str().as_bytes().cmp(b.as_str().as_bytes())
+}
+
+/// `Lake.JsonObject.empty`.
+pub fn empty() -> Raw {
+    use lean_containers::TreeMapExt;
+    Raw::from_obj(Tree::empty().into_obj())
+}
+
+/// `Lake.JsonObject.toJson obj`: `Json.obj` (constructor 5).
+pub fn to_json(obj: Raw) -> Json {
+    Json::from_obj(Obj::new_ctor(5, [obj.into_obj()], 0).finish())
+}
+
+/// `Lake.JsonObject.fromJson? json` (`Json.getObj?`).
+pub fn from_json_q(json: Json) -> lean_types::init::prelude::Except<LString, Raw> {
+    use lean_types::init::prelude::{Except, ExceptApi};
+    match json.as_obj().ctor() {
+        Some(c) if c.tag() == 5 => Except::ok(Raw::cast_ref(c.field(0)).clone()),
+        _ => Except::error(LString::new("object expected")),
+    }
+}
+
+/// `Lake.JsonObject.contains obj prop`.
+pub fn contains(obj: Raw, prop: LString) -> bool {
+    tree_get(obj.obj(), prop.as_str()).is_some()
+}
+
+/// `Lake.JsonObject.insertJson obj prop val`.
+pub fn insert_json(obj: Raw, prop: LString, val: Json) -> Raw {
+    use lean_containers::TreeMapExt;
+    let t = Tree::from_obj(obj.into_obj()).insert(str_cmp, prop, val.into_obj());
+    Raw::from_obj(t.into_obj())
+}
+
+/// `Lake.JsonObject.erase obj prop`.
+pub fn erase(obj: Raw, prop: &LString) -> Raw {
+    use lean_containers::TreeMapExt;
+    let t = Tree::from_obj(obj.into_obj()).erase(str_cmp, prop);
+    Raw::from_obj(t.into_obj())
+}

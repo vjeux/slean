@@ -332,3 +332,44 @@ pub fn parse(s: LString) -> Except<LString, Obj> {
         Err(e) => Except::error(LString::new(&e)),
     }
 }
+
+/// `_private.Lake.Build.Key.0.Lake.PartialBuildKey.parse.parseTarget s`.
+pub fn parse_target_port(s: LString) -> Except<LString, Obj> {
+    match parse_target(s.as_str()) {
+        Ok(k) => Except::ok(k),
+        Err(e) => Except::error(LString::new(&e)),
+    }
+}
+
+/// `_private.Lake.Build.Key.0.Lake.PartialBuildKey.toString.getPkgName p`: a package's base
+/// name from its key name.
+pub fn get_pkg_name_port(p: &Name) -> Name {
+    pkg_name(p)
+}
+
+/// The text of a string slice.
+fn slice_text(s: &lean_types::init::data::string::defs::Slice) -> String {
+    use lean_types::init::data::string::defs::{SliceView, StringPosApi};
+    let SliceView {
+        str,
+        start_inclusive,
+        end_exclusive,
+        ..
+    } = s.view();
+    let byte = |p: &lean_types::init::prelude::PosRaw| {
+        lean_obj::Nat::cast_ref(p.as_obj()).to_u64().unwrap_or(0) as usize
+    };
+    let (b, e) = (byte(start_inclusive.offset()), byte(end_exclusive.offset()));
+    str.as_str().get(b..e).unwrap_or("").to_owned()
+}
+
+/// `_private.Lake.Build.Key.0.Lake.PartialBuildKey.parse.parsePackageTarget pkg target`.
+pub fn parse_package_target_port(
+    pkg: Name,
+    target: &lean_types::init::data::string::defs::Slice,
+) -> Except<LString, Obj> {
+    match parse_package_target(pkg, &slice_text(target)) {
+        Ok(k) => Except::ok(k),
+        Err(e) => Except::error(LString::new(&e)),
+    }
+}

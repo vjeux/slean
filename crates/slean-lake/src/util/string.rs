@@ -89,3 +89,17 @@ mod tests {
         assert_eq!(lower_hex_u64(u64::MAX), "ffffffffffffffff");
     }
 }
+
+/// `_private.Lake.Util.String.0.Lake.lowerHexByte n`: the ASCII byte of a hexadecimal digit.
+pub fn lower_hex_byte(n: u8) -> u8 {
+    if n <= 9 {
+        n.wrapping_add(48)
+    } else {
+        n.wrapping_add(87)
+    }
+}
+
+/// `_private.Lake.Util.String.0.Lake.lowerHexChar n`.
+pub fn lower_hex_char(n: u8) -> char {
+    char::from(lower_hex_byte(n))
+}

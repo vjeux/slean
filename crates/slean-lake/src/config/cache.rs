@@ -644,3 +644,50 @@ pub fn tmp_path(p: FilePath) -> FilePath {
         "tmp",
     ))
 }
+
+// ----- Cache maps (`Std.HashMap Hash CacheMap.Entry`, updated with lean-containers into the
+// structure Lean's insertion builds) and cache references. An entry holds its output data and
+// a byte, `platformIndependent`.
+
+type CacheMap = lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::Boxed<u64>, Obj>;
+
+fn hash_key(h: u64) -> lean_types::Boxed<u64> {
+    use lean_types::containers::BoxedApi;
+    lean_types::Boxed::new(h)
+}
+
+/// `Lake.CacheMap.get? inputHash cache`: the output data of the input hash.
+pub fn cache_map_get_q(h: u64, cache: &CacheMap) -> LOption<Json> {
+    use lean_containers::HashMapExt;
+    LOption::from_option(
+        cache
+            .get(&hash_key(h))
+            .map(|e| Json::cast_ref(e.ctor().expect("a CacheMap.Entry").field(0)).clone()),
+    )
+}
+
+/// `_private.Lake.Config.Cache.0.Lake.CacheMap.insertCore inputHash out cache
+/// platformIndependent`.
+pub fn cache_map_insert_core(
+    h: u64,
+    out: Json,
+    cache: CacheMap,
+    platform_independent: bool,
+) -> CacheMap {
+    use lean_containers::HashMapExt;
+    let e = Obj::new_ctor(0, [out.into_obj()], 1)
+        .u8(0, u8::from(platform_independent))
+        .finish();
+    cache.insert(hash_key(h), e)
+}
+
+lean_obj::import! {
+    /// `ST.Prim.Ref.get`.
+    fn st_ref_get(r: &Obj) -> Obj = "lean_st_ref_get";
+}
+
+/// `Lake.CacheRef.get? inputHash cache`: the map's output data of the input hash.
+pub fn cache_ref_get_q(h: u64, cache: &Obj) -> LOption<Json> {
+    let m = st_ref_get(cache);
+    cache_map_get_q(h, CacheMap::cast_ref(&m))
+}
