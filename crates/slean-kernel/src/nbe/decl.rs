@@ -335,6 +335,12 @@ pub fn check_export_nbe(store: &Frozen, decls: &[ExportDecl], opts: &CheckOption
     let orders = &orders;
     let t0 = std::time::Instant::now();
     std::thread::scope(|s| {
+        // The constants of every term, in one pass beside the workers (only a worker
+        // that checks a declaration after a later one needs them).
+        if threads > 1 {
+            let env = &env;
+            s.spawn(move || orders.fill(store, env));
+        }
         if let Some(every) = opts.progress {
             let (current, started, checked, finished) = (&current, &started, &checked, &finished);
             let total = todo.len();

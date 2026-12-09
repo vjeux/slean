@@ -220,6 +220,35 @@ impl ConstOrders {
         ConstOrders(zeroed_atomics(store.expr_capacity() as usize))
     }
 
+    /// Fills the table in id order (a node's children have lower ids), skipping entries
+    /// already filled: one sequential pass, run beside the workers, so that their
+    /// lookups mostly find the entry.
+    pub fn fill(&self, store: &Frozen, env: &crate::env::Env) {
+        use std::sync::atomic::Ordering::Relaxed;
+        let t = &self.0;
+        let order = |c: NameId| env.get(c).map_or(u32::MAX, |c| c.order.saturating_add(1));
+        let get = |x: ExprId| t.get(x.0 as usize).map_or(u32::MAX, |a| a.load(Relaxed));
+        store.for_each_expr(|id, node| {
+            let Some(slot) = t.get(id.0 as usize) else {
+                return;
+            };
+            if slot.load(Relaxed) != 0 {
+                return;
+            }
+            let m = match node.view() {
+                ExprView::Const(c, _) => order(c),
+                ExprView::App(f, a) => get(f).max(get(a)),
+                ExprView::Lam(_, ty, b, _) | ExprView::Pi(_, ty, b, _) => get(ty).max(get(b)),
+                ExprView::Let(_, ty, v, b, _) => get(ty).max(get(v)).max(get(b)),
+                ExprView::Proj(s, _, y) => order(s).max(get(y)),
+                ExprView::MData(_, y) => get(y),
+                _ => 1,
+            };
+            // Children come first in id order, so none is unfilled (0) here.
+            slot.store(m.max(1), Relaxed);
+        });
+    }
+
     /// One more than the largest order of a constant `e` names (1: none), `u32::MAX` for
     /// an unknown constant.
     pub fn of(&self, store: &Frozen, env: &crate::env::Env, e: ExprId) -> u32 {
