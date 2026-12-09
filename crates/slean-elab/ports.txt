@@ -185,3 +185,6 @@ _private.Lean.Elab.Command.WithWeakNamespace.0.Lean.Elab.Command.resolveNamespac
 # pending (batch off until the landing gate): Lean.Elab.Modifiers.filterAttrs = decl_modifiers::modifiers_filter_attrs
 # pending (batch off until the landing gate): Lean.Elab.Modifiers.anyAttr = decl_modifiers::modifiers_any_attr
 # pending (batch off until the landing gate): Lean.Elab.expandDeclIdCore = decl_modifiers::expand_decl_id_core
+# pending (batch off until the landing gate): Lean.Elab.Term.expandOptType = binders_util::expand_opt_type
+# pending (batch off until the landing gate): Lean.Elab.Term.getMatchAltsNumPatterns = binders_util::get_match_alts_num_patterns
+# pending (batch off until the landing gate): Lean.Elab.Term.expandMatchAlt = binders_util::expand_match_alt
