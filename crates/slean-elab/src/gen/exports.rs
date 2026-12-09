@@ -2191,8 +2191,6 @@ lean_obj::export! {
         l_Lean_Elab_Term_MutualClosure_FixPoint_run___boxed(O, O) -> O; // Lean.Elab.Term.MutualClosure.FixPoint.run (boxed)
         l_Lean_Elab_Term_MutualClosure_Replacement_apply(O, O) -> O; // Lean.Elab.Term.MutualClosure.Replacement.apply def (TObject, @& Object) : Object
         l_Lean_Elab_Term_MutualClosure_Replacement_apply___boxed(O, O) -> O; // Lean.Elab.Term.MutualClosure.Replacement.apply (boxed)
-        l_Lean_Elab_Term_MutualClosure_getKindForLetRecs(O) -> u8; // Lean.Elab.Term.MutualClosure.getKindForLetRecs def (@& Object) : UInt8
-        l_Lean_Elab_Term_MutualClosure_getKindForLetRecs___boxed(O) -> O; // Lean.Elab.Term.MutualClosure.getKindForLetRecs (boxed)
         l_Lean_Elab_Term_MutualClosure_getModifiersForLetRecs(O) -> O; // Lean.Elab.Term.MutualClosure.getModifiersForLetRecs def (@& Object) : Object
         l_Lean_Elab_Term_MutualClosure_getModifiersForLetRecs___boxed(O) -> O; // Lean.Elab.Term.MutualClosure.getModifiersForLetRecs (boxed)
         l_Lean_Elab_Term_MutualClosure_insertReplacementForLetRecs(O, O) -> O; // Lean.Elab.Term.MutualClosure.insertReplacementForLetRecs def (TObject, TObject) : TObject
@@ -2256,6 +2254,52 @@ lean_obj::export! {
     port "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.useProofAsSorry" = crate::mutual_def::use_proof_as_sorry {
         fn l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_useProofAsSorry(x0: u8 as lean_types::lean::elab::def_view::DefKind, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CoreM<'_>;
         boxed l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_useProofAsSorry___boxed;
+    }
+    port "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.withFunLocalDecls.loop" = crate::mutual_def::with_fun_local_decls_loop {
+        fn l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_withFunLocalDecls_loop(x0: _ O, x1: lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>, x2: lean_obj::Obj, x3: lean_obj::Nat, x4: lean_obj::LArray<lean_types::lean::expr::Expr>, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_withFunLocalDecls_loop___boxed;
+        red_arg l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_withFunLocalDecls_loop___redArg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_withFunLocalDecls_loop___redArg___boxed;
+    }
+    port "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.withFunLocalDecls" = crate::mutual_def::with_fun_local_decls {
+        fn l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_withFunLocalDecls(x0: _ O, x1: lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_withFunLocalDecls___boxed;
+        red_arg l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_withFunLocalDecls___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_withFunLocalDecls___redArg___boxed;
+    }
+    port "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.instantiateMVarsAtHeader" = crate::mutual_def::instantiate_mvars_at_header {
+        fn l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_instantiateMVarsAtHeader(x0: lean_types::lean::elab::mutual_def::DefViewElabHeader, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::elab::mutual_def::DefViewElabHeader via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_instantiateMVarsAtHeader___boxed;
+        red_arg l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_instantiateMVarsAtHeader___redArg(x0, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_instantiateMVarsAtHeader___redArg___boxed;
+    }
+    port "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.instantiateMVarsAtLetRecToLift" = crate::mutual_def::instantiate_mvars_at_let_rec_to_lift {
+        fn l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_instantiateMVarsAtLetRecToLift(x0: lean_types::lean::elab::term::term_elab_m::LetRecToLift, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::elab::term::term_elab_m::LetRecToLift via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_instantiateMVarsAtLetRecToLift___boxed;
+        red_arg l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_instantiateMVarsAtLetRecToLift___redArg(x0, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_instantiateMVarsAtLetRecToLift___redArg___boxed;
+    }
+    port "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.typeHasRecFun" = crate::mutual_def::type_has_rec_fun {
+        fn l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_typeHasRecFun(x0: &lean_types::lean::expr::Expr, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_types::List<lean_types::lean::elab::term::term_elab_m::LetRecToLift>) -> lean_types::Option<lean_types::lean::expr::FVarId>;
+        boxed l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_typeHasRecFun___boxed;
+    }
+    port "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.getFunName" = crate::mutual_def::get_fun_name {
+        fn l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_getFunName(x0: lean_types::lean::expr::FVarId, x1: &lean_types::List<lean_types::lean::elab::term::term_elab_m::LetRecToLift>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::init::prelude::Name via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_getFunName___boxed;
+    }
+    port "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.checkLetRecsToLiftTypes" = crate::mutual_def::check_let_recs_to_lift_types {
+        fn l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_checkLetRecsToLiftTypes(x0: lean_obj::LArray<lean_types::lean::expr::Expr>, x1: lean_types::List<lean_types::lean::elab::term::term_elab_m::LetRecToLift>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_checkLetRecsToLiftTypes___boxed;
+    }
+    port "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.removeUnusedVars" = crate::mutual_def::remove_unused_vars {
+        fn l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_removeUnusedVars(x0: &lean_obj::LArray<lean_types::lean::expr::Expr>, x1: &lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>, x2: &lean_obj::LArray<lean_types::lean::expr::Expr>, x3: lean_types::List<lean_types::lean::elab::term::term_elab_m::LetRecToLift>, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_types::lean::local_context::LocalContext, lean_types::Prod<lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>, lean_obj::LArray<lean_types::lean::expr::Expr>>> via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_removeUnusedVars___boxed;
+        red_arg l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_removeUnusedVars___redArg(x0 borrowed, x1 borrowed, x2 borrowed, x3, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_removeUnusedVars___redArg___boxed;
+    }
+    port "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.withUsed" = crate::mutual_def::with_used {
+        fn l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_withUsed(x0: _ O, x1: &lean_obj::LArray<lean_types::lean::expr::Expr>, x2: &lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>, x3: &lean_obj::LArray<lean_types::lean::expr::Expr>, x4: lean_types::List<lean_types::lean::elab::term::term_elab_m::LetRecToLift>, x5: lean_obj::Obj, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_withUsed___boxed;
+        red_arg l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_withUsed___redArg(x1 borrowed, x2 borrowed, x3 borrowed, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_withUsed___redArg___boxed;
+    }
+    port "Lean.Elab.Term.MutualClosure.getKindForLetRecs" = crate::mutual_def::get_kind_for_let_recs {
+        fn l_Lean_Elab_Term_MutualClosure_getKindForLetRecs(x0: &lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>) -> u8 as lean_types::lean::elab::def_view::DefKind;
+        boxed l_Lean_Elab_Term_MutualClosure_getKindForLetRecs___boxed;
     }
 }
 

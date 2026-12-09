@@ -402,4 +402,6 @@ lean_obj::global! {
 lean_obj::import! {
     /// `Lean.Meta.transform._at_._private.Lean.Elab.MutualDef.0.Lean.Elab.Term.cleanupOfNat.spec_0` (calls-aux.txt)
     pub fn transform_at_cleanup_of_nat(m: &mut lean_types::monad::MetaM<'_>, input: lean_types::lean::expr::Expr, pre: lean_obj::Obj, post: lean_obj::Obj, used_let_only: bool, skip_const_in_app: bool) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_transform___at___00__private_Lean_Elab_MutualDef_0__Lean_Elab_Term_cleanupOfNat_spec__0"(input, pre, post, used_let_only, skip_const_in_app, m..4);
+    /// `Lean.Meta.withAuxDecl._at_._private.Lean.Elab.MutualDef.0.Lean.Elab.Term.withFunLocalDecls.loop.spec_0._redArg` (calls-aux.txt)
+    pub fn with_aux_decl_at_with_fun_local_decls(m: &mut lean_types::monad::TermM<'_>, short_decl_name: lean_types::init::prelude::Name, ty: lean_types::lean::expr::Expr, decl_name: lean_types::init::prelude::Name, k: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_withAuxDecl___at___00__private_Lean_Elab_MutualDef_0__Lean_Elab_Term_withFunLocalDecls_loop_spec__0___redArg"(short_decl_name, ty, decl_name, k, m..6);
 }

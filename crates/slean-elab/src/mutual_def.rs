@@ -292,3 +292,261 @@ pub fn use_proof_as_sorry(m: &mut lean_types::monad::CoreM<'_>, k: DefKind) -> R
     }
     Ok(false)
 }
+
+use lean_types::lean::elab::term::term_elab_m::{LetRecToLift, LetRecToLiftApi};
+
+fn header_type(h: &DefViewElabHeader) -> Expr {
+    h.to_def_view_elab_header_data().r#type().clone()
+}
+
+/// `withFunLocalDecls.loop headers k i fvars`: an auxiliary declaration for each recursive header
+/// from `i` on, then `k`.
+pub fn with_fun_local_decls_loop(
+    m: &mut TermM<'_>,
+    headers: LArray<DefViewElabHeader>,
+    k: Obj,
+    i: Nat,
+    fvars: LArray<Expr>,
+) -> Result<Obj> {
+    let (mut i, fvars) = (i, fvars);
+    loop {
+        let Some(header) = i.to_u64().and_then(|j| headers.get(j as usize)).cloned() else {
+            return Closure::cast_ref(&k)
+                .call(m, vec![fvars.into_obj()])
+                .map_err(Exception::from_obj);
+        };
+        if crate::decl_modifiers::modifiers_is_nonrec(header.to_def_view().modifiers()) {
+            i = i.add(&Nat::from_u64(1));
+            continue;
+        }
+        let data = header.to_def_view_elab_header_data();
+        let (headers2, k2, next, fvars2) = (
+            headers.clone(),
+            k.clone(),
+            i.add(&Nat::from_u64(1)),
+            fvars.clone(),
+        );
+        let cont = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, move |m, args| {
+            let fvar = Expr::cast_ref(&args[0]).clone();
+            with_fun_local_decls_loop(
+                m,
+                headers2.clone(),
+                k2.clone(),
+                next.clone(),
+                fvars2.clone().push(fvar),
+            )
+            .map_err(|e| e.into_obj())
+        });
+        return lean_calls::lean::elab::mutual_def::with_aux_decl_at_with_fun_local_decls(
+            m,
+            data.short_decl_name().clone(),
+            data.r#type().clone(),
+            data.decl_name().clone(),
+            cont.into_obj(),
+        );
+    }
+}
+
+/// `withFunLocalDecls headers k`.
+pub fn with_fun_local_decls(
+    m: &mut TermM<'_>,
+    headers: LArray<DefViewElabHeader>,
+    k: Obj,
+) -> Result<Obj> {
+    with_fun_local_decls_loop(m, headers, k, Nat::from_u64(0), LArray::new())
+}
+
+/// `instantiateMVarsAtHeader header`.
+pub fn instantiate_mvars_at_header(
+    m: &mut TermM<'_>,
+    header: DefViewElabHeader,
+) -> Result<DefViewElabHeader> {
+    let t = lean_calls::lean::meta::basic::instantiate_m_vars_profiling(
+        m.inner_mut(),
+        header_type(&header),
+    )?;
+    let data = header.to_def_view_elab_header_data().clone().with_type(t);
+    Ok(header.with_to_def_view_elab_header_data(data))
+}
+
+/// `instantiateMVarsAtLetRecToLift toLift`.
+pub fn instantiate_mvars_at_let_rec_to_lift(
+    m: &mut TermM<'_>,
+    to_lift: LetRecToLift,
+) -> Result<LetRecToLift> {
+    let t = lean_calls::lean::meta::basic::instantiate_m_vars_profiling(
+        m.inner_mut(),
+        to_lift.r#type().clone(),
+    )?;
+    let v = lean_calls::lean::meta::basic::instantiate_m_vars_profiling(
+        m.inner_mut(),
+        to_lift.val().clone(),
+    )?;
+    Ok(to_lift.with_type(t).with_val(v))
+}
+
+fn fvar_id_beq(a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FVarId) -> bool {
+    use lean_types::lean::expr::FVarIdApi;
+    name_beq(a.name(), b.name())
+}
+
+/// `typeHasRecFun type funFVars letRecsToLift`: a function being defined that occurs in `type`
+/// (the first one `Expr.find?` meets).
+pub fn type_has_rec_fun(
+    r#type: &Expr,
+    fun_fvars: LArray<Expr>,
+    let_recs_to_lift: List<LetRecToLift>,
+) -> LOption<lean_types::lean::expr::FVarId> {
+    use lean_types::lean::expr::ExprView;
+    let p = Closure::from_fn(1, move |args| {
+        let e = Expr::cast_ref(&args[0]);
+        let hit = match e.view() {
+            ExprView::Fvar { fvar_id } => {
+                fun_fvars.iter().any(|f| lean_calls::lean::expr::eqv(f, e))
+                    || let_recs_to_lift
+                        .iter()
+                        .any(|t| fvar_id_beq(t.fvar_id(), fvar_id))
+            }
+            _ => false,
+        };
+        Obj::boxed(hit as usize)
+    });
+    match lean_calls::lean::util::find_expr::find_impl_q(p.as_obj(), r#type)
+        .get()
+        .map(|e| e.view())
+    {
+        Some(ExprView::Fvar { fvar_id }) => LOption::some(fvar_id.clone()),
+        _ => LOption::none(),
+    }
+}
+
+/// `getFunName fvarId letRecsToLift`: the user name of the function `fvarId` stands for.
+pub fn get_fun_name(
+    m: &mut TermM<'_>,
+    fvar_id: lean_types::lean::expr::FVarId,
+    let_recs_to_lift: &List<LetRecToLift>,
+) -> Result<Name> {
+    if let Some(decl) =
+        lean_calls::lean::meta::basic::f_var_id_find_decl_q(m.inner_mut(), fvar_id.clone())?.get()
+    {
+        return Ok(lean_calls::lean::local_context::user_name(decl));
+    }
+    match let_recs_to_lift
+        .iter()
+        .find(|t| fvar_id_beq(t.fvar_id(), &fvar_id))
+    {
+        Some(t) => Ok(t.short_decl_name().clone()),
+        None => throw_error(m, "unknown function"),
+    }
+}
+
+/// `checkLetRecsToLiftTypes funVars letRecsToLift`: no `let rec` type mentions a function being
+/// defined.
+pub fn check_let_recs_to_lift_types(
+    m: &mut TermM<'_>,
+    fun_vars: LArray<Expr>,
+    let_recs_to_lift: List<LetRecToLift>,
+) -> Result<()> {
+    for to_lift in let_recs_to_lift.iter() {
+        if let Some(fvar_id) =
+            type_has_rec_fun(to_lift.r#type(), fun_vars.clone(), let_recs_to_lift.clone())
+                .get()
+                .cloned()
+        {
+            let fn_name = get_fun_name(m, fvar_id, &let_recs_to_lift)?;
+            let msg = MessageData::compose(
+                MessageData::compose(
+                    text("invalid type in `let rec`, it uses `"),
+                    lean_calls::lean::message::of_name(fn_name),
+                ),
+                text("` which is being defined simultaneously"),
+            );
+            let r = to_lift.r#ref().clone();
+            return crate::term::term_elab_m::with_ref(m, &r, |m| {
+                lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+                    .map(|_| unreachable!("throwError returns no value"))
+            });
+        }
+    }
+    Ok(())
+}
+
+/// `removeUnusedVars vars headers values toLift`: the section variables the headers, values and
+/// `let rec`s use (transitively through types), and the local context without the others.
+pub fn remove_unused_vars(
+    m: &mut TermM<'_>,
+    vars: &LArray<Expr>,
+    headers: &LArray<DefViewElabHeader>,
+    values: &LArray<Expr>,
+    to_lift: List<LetRecToLift>,
+) -> Result<
+    lean_types::Prod<
+        lean_types::lean::local_context::LocalContext,
+        lean_types::Prod<LArray<lean_types::lean::metavar_context::LocalInstance>, LArray<Expr>>,
+    >,
+> {
+    // `collectUsed`: `Expr.collectFVars` instantiates metavariables first.
+    let mut used = lean_calls::lean::util::collect_f_vars::DEFAULT
+        .get()
+        .clone();
+    let collect = |m: &mut TermM<'_>,
+                   used: &mut lean_types::lean::util::collect_f_vars::State,
+                   e: Expr|
+     -> Result<()> {
+        let e = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, e)?;
+        *used = lean_calls::lean::util::collect_f_vars::collect_f_vars(used.clone(), e);
+        Ok(())
+    };
+    for h in headers.iter() {
+        collect(m, &mut used, header_type(h))?;
+    }
+    for v in values.iter() {
+        collect(m, &mut used, v.clone())?;
+    }
+    for t in to_lift.iter() {
+        collect(m, &mut used, t.r#type().clone())?;
+        collect(m, &mut used, t.val().clone())?;
+    }
+    lean_calls::lean::meta::collect_f_vars::remove_unused(m.inner_mut(), vars, used)
+}
+
+/// `withUsed vars headers values toLift k`: `k` on the used section variables, in the local
+/// context without the unused ones.
+pub fn with_used(
+    m: &mut TermM<'_>,
+    vars: &LArray<Expr>,
+    headers: &LArray<DefViewElabHeader>,
+    values: &LArray<Expr>,
+    to_lift: List<LetRecToLift>,
+    k: Obj,
+) -> Result<Obj> {
+    use lean_types::ProdApi;
+    let r = remove_unused_vars(m, vars, headers, values, to_lift)?;
+    let (lctx, insts, vars) = (
+        r.fst().clone(),
+        r.snd().fst().clone(),
+        r.snd().snd().clone(),
+    );
+    use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
+    let ctx = MetaContextApi::with_local_instances(
+        MetaContextApi::with_lctx(m.inner().ctx().clone(), lctx),
+        insts,
+    );
+    crate::term::term_elab_m::with_meta_ctx(m, &ctx, move |m| {
+        Closure::cast_ref(&k)
+            .call(m, vec![vars.into_obj()])
+            .map_err(Exception::from_obj)
+    })
+}
+
+/// `MutualClosure.getKindForLetRecs mainHeaders`: theorems' `let rec`s are theorems.
+pub fn get_kind_for_let_recs(main_headers: &LArray<DefViewElabHeader>) -> DefKind {
+    if main_headers
+        .iter()
+        .any(|h| def_kind_is_theorem(h.to_def_view().kind()))
+    {
+        DefKind::Theorem
+    } else {
+        DefKind::Def
+    }
+}

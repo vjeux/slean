@@ -9,6 +9,7 @@ pub mod canonicalizer;
 pub mod check;
 pub mod coe;
 pub mod coe_attr;
+pub mod collect_f_vars;
 pub mod collect_m_vars;
 pub mod congr_theorems;
 pub mod constructions;
