@@ -127,7 +127,7 @@ fn is_candidate(m: &MetaM<'_>, ctx: &FindCtx<'_>, e: &Expr) -> Option<Expr> {
     };
     if ctx.kind.consider_ite() && (is_app_of(e, NAME_ITE.get()) || is_app_of(e, NAME_DITE.get())) {
         let num_args = e.get_app_num_args();
-        if num_args >= 5 && !get_arg_bang(e, 1, 5).loose_bvar_range() > 0 {
+        if num_args >= 5 && get_arg_bang(e, 1, 5).loose_bvar_range() == 0 {
             return ret(get_bounded_app_fn(e, num_args - 5));
         }
     }
@@ -175,7 +175,7 @@ fn visit(
     if let Some(c) = is_candidate(m, ctx, e) {
         return Ok(Some(c));
     }
-    if !e.loose_bvar_range() > 0 && lean_calls::lean::meta::infer_type::is_proof(m, e.clone())? {
+    if e.loose_bvar_range() == 0 && lean_calls::lean::meta::infer_type::is_proof(m, e.clone())? {
         return Ok(None);
     }
     match e.view() {

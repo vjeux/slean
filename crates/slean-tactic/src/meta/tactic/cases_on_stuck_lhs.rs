@@ -73,7 +73,7 @@ pub fn cases_on_stuck_lhs(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<Vec
         // `some (α, lhs)`.
         let lhs = p.snd().clone();
         if let Some(fvar_id) = find_fvar(m, &lhs)? {
-            // The compiled `MVarId.cases` (the Rust port is switched off).
+            // `MVarId.cases` through its export.
             let subgoals = lean_calls::lean::meta::tactic::cases::m_var_id_cases(
                 m,
                 mvar_id.clone(),

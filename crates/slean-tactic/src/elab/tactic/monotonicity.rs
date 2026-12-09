@@ -533,7 +533,7 @@ pub fn solve_mono_step(m: &mut MetaM<'_>, k: &FailK, goal: &MVarId) -> MetaResul
             let candidate = (first..first + calls::nat_to_usize(info.num_discrs()))
                 .all(|i| args.get(i).is_some_and(|a| a.loose_bvar_range() == 0));
             if candidate {
-                // The compiled `Split.splitMatch` (the Rust port is switched off).
+                // `Split.splitMatch` through its export.
                 return lean_calls::lean::meta::tactic::split::split_match(
                     m,
                     goal.clone(),

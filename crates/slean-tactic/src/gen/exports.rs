@@ -3397,6 +3397,128 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_meta_tactic_split = "Lean.Meta.Tactic.Split";
+    initializers runtime_initialize_Lean_Meta_Tactic_Split, meta_initialize_Lean_Meta_Tactic_Split, initialize_Lean_Meta_Tactic_Split;
+    imports [
+        Lean_Meta_Match_MatcherApp_Basic: runtime_initialize_Lean_Meta_Match_MatcherApp_Basic, initialize_Lean_Meta_Match_MatcherApp_Basic;
+        Lean_Meta_Tactic_Apply: runtime_initialize_Lean_Meta_Tactic_Apply, initialize_Lean_Meta_Tactic_Apply;
+        Lean_Meta_Tactic_Generalize: runtime_initialize_Lean_Meta_Tactic_Generalize, initialize_Lean_Meta_Tactic_Generalize;
+        Lean_Meta_Tactic_Simp_Types: runtime_initialize_Lean_Meta_Tactic_Simp_Types, initialize_Lean_Meta_Tactic_Simp_Types;
+        Lean_Meta_Tactic_Simp_Main: runtime_initialize_Lean_Meta_Tactic_Simp_Main, initialize_Lean_Meta_Tactic_Simp_Main;
+        Lean_Meta_Tactic_SplitIf: runtime_initialize_Lean_Meta_Tactic_SplitIf, initialize_Lean_Meta_Tactic_SplitIf;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Match_MatcherApp_Basic, runtime_initialize_Lean_Meta_Tactic_Apply, runtime_initialize_Lean_Meta_Tactic_Generalize, runtime_initialize_Lean_Meta_Tactic_Simp_Types, runtime_initialize_Lean_Meta_Tactic_Simp_Main, runtime_initialize_Lean_Meta_Tactic_SplitIf] meta [];
+    forward [
+        l_Lean_Meta_Split_getSimpMatchContext(O, O, O, O) -> O; // Lean.Meta.Split.getSimpMatchContext def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Split_getSimpMatchContext___boxed(O, O, O, O, O) -> O; // Lean.Meta.Split.getSimpMatchContext (boxed)
+        l_Lean_Meta_Split_getSimpMatchContext___redArg(O, O, O) -> O; // Lean.Meta.Split.getSimpMatchContext._redArg def (@& Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Split_getSimpMatchContext___redArg___boxed(O, O, O, O) -> O; // Lean.Meta.Split.getSimpMatchContext._redArg (boxed)
+        l_Lean_Meta_Split_isDiscrGenException(O) -> u8; // Lean.Meta.Split.isDiscrGenException def (@& Object) : UInt8
+        l_Lean_Meta_Split_isDiscrGenException___boxed(O) -> O; // Lean.Meta.Split.isDiscrGenException (boxed)
+        l_Lean_Meta_Split_mkDiscrGenErrorMsg(O) -> O; // Lean.Meta.Split.mkDiscrGenErrorMsg def (Object) : Object
+        l_Lean_Meta_Split_simpMatch(O, O, O, O, O) -> O; // Lean.Meta.Split.simpMatch def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Split_simpMatchTarget(O, O, O, O, O) -> O; // Lean.Meta.Split.simpMatchTarget def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Split_simpMatchTarget___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.Split.simpMatchTarget (boxed)
+        l_Lean_Meta_Split_simpMatch___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.Split.simpMatch (boxed)
+        l_Lean_Meta_Split_throwDiscrGenError(O, O, O, O, O, O) -> O; // Lean.Meta.Split.throwDiscrGenError def (Erased, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Split_throwDiscrGenError___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Split.throwDiscrGenError (boxed)
+        l_Lean_Meta_Split_throwDiscrGenError___redArg(O, O, O, O, O) -> O; // Lean.Meta.Split.throwDiscrGenError._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Split_throwDiscrGenError___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.Split.throwDiscrGenError._redArg (boxed)
+    ];
+    aliases [];
+    globals [l_Lean_Meta_Split_discrGenExId];
+    scalar_globals [];
+    port "Lean.Meta.Split.splitMatch" = crate::meta::tactic::split::exports::split_match {
+        fn l_Lean_Meta_Split_splitMatch(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::List<lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Split_splitMatch___boxed;
+    }
+    port "Lean.Meta.Split.applyMatchSplitter" = crate::meta::tactic::split::exports::apply_match_splitter {
+        fn l_Lean_Meta_Split_applyMatchSplitter(x0: lean_types::lean::expr::MVarId, x1: lean_types::init::prelude::Name, x2: lean_obj::LArray<lean_types::lean::level::Level>, x3: &lean_obj::LArray<lean_types::lean::expr::Expr>, x4: lean_obj::LArray<lean_types::lean::expr::Expr>, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::List<lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Split_applyMatchSplitter___boxed;
+    }
+    port "Lean.Meta.splitTarget?" = crate::meta::tactic::split::exports::split_target_q {
+        fn l_Lean_Meta_splitTarget_x3f(x0: lean_types::lean::expr::MVarId, x1: bool, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_types::List<lean_types::lean::expr::MVarId>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_splitTarget_x3f___boxed;
+    }
+    port "Lean.Meta.splitLocalDecl?" = crate::meta::tactic::split::exports::split_local_decl_q {
+        fn l_Lean_Meta_splitLocalDecl_x3f(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::FVarId, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::List<lean_types::lean::expr::MVarId>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_splitLocalDecl_x3f___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_splitif = "Lean.Meta.Tactic.SplitIf";
+    initializers runtime_initialize_Lean_Meta_Tactic_SplitIf, meta_initialize_Lean_Meta_Tactic_SplitIf, initialize_Lean_Meta_Tactic_SplitIf;
+    imports [
+        Lean_Meta_Tactic_Cases: runtime_initialize_Lean_Meta_Tactic_Cases, initialize_Lean_Meta_Tactic_Cases;
+        Lean_Meta_Tactic_Simp_Rewrite: runtime_initialize_Lean_Meta_Tactic_Simp_Rewrite, initialize_Lean_Meta_Tactic_Simp_Rewrite;
+        Lean_Meta_Tactic_Simp_Main: runtime_initialize_Lean_Meta_Tactic_Simp_Main, initialize_Lean_Meta_Tactic_Simp_Main;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Cases, runtime_initialize_Lean_Meta_Tactic_Simp_Rewrite, runtime_initialize_Lean_Meta_Tactic_Simp_Main] meta [];
+    forward [
+        l_Lean_Meta_FindSplitImpl_checkVisited(O, O, O, O, O, O, O) -> O; // Lean.Meta.FindSplitImpl.checkVisited def (Object, @& Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_FindSplitImpl_checkVisited___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.FindSplitImpl.checkVisited (boxed)
+        l_Lean_Meta_FindSplitImpl_checkVisited___redArg(O, O) -> O; // Lean.Meta.FindSplitImpl.checkVisited._redArg def (Object, Object, Void) : Object
+        l_Lean_Meta_FindSplitImpl_checkVisited___redArg___boxed(O, O, O) -> O; // Lean.Meta.FindSplitImpl.checkVisited._redArg (boxed)
+        l_Lean_Meta_FindSplitImpl_visit(O, O, O, O, O, O, O) -> O; // Lean.Meta.FindSplitImpl.visit def (Object, @& Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_FindSplitImpl_visit___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.FindSplitImpl.visit (boxed)
+        l_Lean_Meta_SplitIf_getSimpContext(O, O, O, O) -> O; // Lean.Meta.SplitIf.getSimpContext def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_SplitIf_getSimpContext___boxed(O, O, O, O, O) -> O; // Lean.Meta.SplitIf.getSimpContext (boxed)
+        l_Lean_Meta_SplitIf_mkDischarge_x3f(u8, O, O, O, O) -> O; // Lean.Meta.SplitIf.mkDischarge? def (UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_SplitIf_mkDischarge_x3f___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.SplitIf.mkDischarge? (boxed)
+        l_Lean_Meta_SplitIf_mkDischarge_x3f___redArg(u8, O) -> O; // Lean.Meta.SplitIf.mkDischarge?._redArg def (UInt8, @& Object, Void) : Object
+        l_Lean_Meta_SplitIf_mkDischarge_x3f___redArg___boxed(O, O, O) -> O; // Lean.Meta.SplitIf.mkDischarge?._redArg (boxed)
+        l_Lean_Meta_SplitKind_both_elim(O, u8, O, O) -> O; // Lean.Meta.SplitKind.both.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Meta_SplitKind_both_elim___boxed(O, O, O, O) -> O; // Lean.Meta.SplitKind.both.elim (boxed)
+        l_Lean_Meta_SplitKind_both_elim___redArg(O) -> O; // Lean.Meta.SplitKind.both.elim._redArg def (@& TObject) : TObject
+        l_Lean_Meta_SplitKind_both_elim___redArg___boxed(O) -> O; // Lean.Meta.SplitKind.both.elim._redArg (boxed)
+        l_Lean_Meta_SplitKind_considerIte(u8) -> u8; // Lean.Meta.SplitKind.considerIte def (UInt8) : UInt8
+        l_Lean_Meta_SplitKind_considerIte___boxed(O) -> O; // Lean.Meta.SplitKind.considerIte (boxed)
+        l_Lean_Meta_SplitKind_considerMatch(u8) -> u8; // Lean.Meta.SplitKind.considerMatch def (UInt8) : UInt8
+        l_Lean_Meta_SplitKind_considerMatch___boxed(O) -> O; // Lean.Meta.SplitKind.considerMatch (boxed)
+        l_Lean_Meta_SplitKind_ctorElim(O, O, u8, O, O) -> O; // Lean.Meta.SplitKind.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Meta_SplitKind_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.SplitKind.ctorElim (boxed)
+        l_Lean_Meta_SplitKind_ctorElim___redArg(O) -> O; // Lean.Meta.SplitKind.ctorElim._redArg def (@& TObject) : TObject
+        l_Lean_Meta_SplitKind_ctorElim___redArg___boxed(O) -> O; // Lean.Meta.SplitKind.ctorElim._redArg (boxed)
+        l_Lean_Meta_SplitKind_ite_elim(O, u8, O, O) -> O; // Lean.Meta.SplitKind.ite.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Meta_SplitKind_ite_elim___boxed(O, O, O, O) -> O; // Lean.Meta.SplitKind.ite.elim (boxed)
+        l_Lean_Meta_SplitKind_ite_elim___redArg(O) -> O; // Lean.Meta.SplitKind.ite.elim._redArg def (@& TObject) : TObject
+        l_Lean_Meta_SplitKind_ite_elim___redArg___boxed(O) -> O; // Lean.Meta.SplitKind.ite.elim._redArg (boxed)
+        l_Lean_Meta_SplitKind_match_elim(O, u8, O, O) -> O; // Lean.Meta.SplitKind.match.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Meta_SplitKind_match_elim___boxed(O, O, O, O) -> O; // Lean.Meta.SplitKind.match.elim (boxed)
+        l_Lean_Meta_SplitKind_match_elim___redArg(O) -> O; // Lean.Meta.SplitKind.match.elim._redArg def (@& TObject) : TObject
+        l_Lean_Meta_SplitKind_match_elim___redArg___boxed(O) -> O; // Lean.Meta.SplitKind.match.elim._redArg (boxed)
+    ];
+    aliases [];
+    globals [l_Lean_Meta_backward_split];
+    scalar_globals [];
+    port "Lean.Meta.findSplit?" = crate::meta::tactic::split_if::exports::find_split_q {
+        fn l_Lean_Meta_findSplit_x3f(x0: lean_types::lean::expr::Expr, x1: u8 as lean_types::lean::meta::tactic::split_if::SplitKind, x2: lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::Expr>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_findSplit_x3f___boxed;
+    }
+    port "Lean.Meta.SplitIf.splitIfAt?" = crate::meta::tactic::split_if::exports::split_if_at_q {
+        fn l_Lean_Meta_SplitIf_splitIfAt_x3f(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::Expr, x2: lean_types::Option<lean_types::init::prelude::Name>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_types::Prod<lean_types::lean::meta::tactic::cases::ByCasesSubgoal, lean_types::lean::meta::tactic::cases::ByCasesSubgoal>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_SplitIf_splitIfAt_x3f___boxed;
+    }
+    port "Lean.Meta.simpIfTarget" = crate::meta::tactic::split_if::exports::simp_if_target {
+        fn l_Lean_Meta_simpIfTarget(x0: lean_types::lean::expr::MVarId, x1: bool, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_simpIfTarget___boxed;
+    }
+    port "Lean.Meta.simpIfLocalDecl" = crate::meta::tactic::split_if::exports::simp_if_local_decl {
+        fn l_Lean_Meta_simpIfLocalDecl(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::FVarId, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_simpIfLocalDecl___boxed;
+    }
+    port "Lean.Meta.splitIfTarget?" = crate::meta::tactic::split_if::exports::split_if_target_q {
+        fn l_Lean_Meta_splitIfTarget_x3f(x0: lean_types::lean::expr::MVarId, x1: lean_types::Option<lean_types::init::prelude::Name>, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_types::Prod<lean_types::lean::meta::tactic::cases::ByCasesSubgoal, lean_types::lean::meta::tactic::cases::ByCasesSubgoal>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_splitIfTarget_x3f___boxed;
+    }
+    port "Lean.Meta.splitIfLocalDecl?" = crate::meta::tactic::split_if::exports::split_if_local_decl_q {
+        fn l_Lean_Meta_splitIfLocalDecl_x3f(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::FVarId, x2: lean_types::Option<lean_types::init::prelude::Name>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_types::Prod<lean_types::lean::expr::MVarId, lean_types::lean::expr::MVarId>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_splitIfLocalDecl_x3f___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_meta_tactic_subst = "Lean.Meta.Tactic.Subst";
     initializers runtime_initialize_Lean_Meta_Tactic_Subst, meta_initialize_Lean_Meta_Tactic_Subst, initialize_Lean_Meta_Tactic_Subst;
     imports [
@@ -3658,5 +3780,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_elab_tactic_basic, lean_elab_tactic_builtintactic, lean_elab_tactic_change, lean_elab_tactic_congr, lean_elab_tactic_conv_basic, lean_elab_tactic_conv_change, lean_elab_tactic_conv_congr, lean_elab_tactic_conv_delta, lean_elab_tactic_conv_lets, lean_elab_tactic_conv_pattern, lean_elab_tactic_conv_rewrite, lean_elab_tactic_conv_simp, lean_elab_tactic_conv_unfold, lean_elab_tactic_decide, lean_elab_tactic_delta, lean_elab_tactic_elabterm, lean_elab_tactic_exposenames, lean_elab_tactic_ext, lean_elab_tactic_falseorbycontra, lean_elab_tactic_generalize, lean_elab_tactic_guard, lean_elab_tactic_induction, lean_elab_tactic_injection, lean_elab_tactic_lets, lean_elab_tactic_librarysearch, lean_elab_tactic_location, lean_elab_tactic_monotonicity, lean_elab_tactic_normcast, lean_elab_tactic_rcases, lean_elab_tactic_repeat, lean_elab_tactic_rewrite, lean_elab_tactic_rfl, lean_elab_tactic_show, lean_elab_tactic_solvebyelim, lean_elab_tactic_split, lean_elab_tactic_symm, lean_elab_tactic_unfold, lean_meta_tactic_ac_main, lean_meta_tactic_acyclic, lean_meta_tactic_apply, lean_meta_tactic_assert, lean_meta_tactic_assumption, lean_meta_tactic_backtrack, lean_meta_tactic_cases, lean_meta_tactic_casesonstucklhs, lean_meta_tactic_cleanup, lean_meta_tactic_clear, lean_meta_tactic_congr, lean_meta_tactic_constructor, lean_meta_tactic_contradiction, lean_meta_tactic_delta, lean_meta_tactic_eliminfo, lean_meta_tactic_exposenames, lean_meta_tactic_fvarsubst, lean_meta_tactic_funindcollect, lean_meta_tactic_funindinfo, lean_meta_tactic_generalize, lean_meta_tactic_induction, lean_meta_tactic_injection, lean_meta_tactic_intro, lean_meta_tactic_lets, lean_meta_tactic_librarysearch, lean_meta_tactic_normcast, lean_meta_tactic_refl, lean_meta_tactic_rename, lean_meta_tactic_repeat, lean_meta_tactic_replace, lean_meta_tactic_revert, lean_meta_tactic_rewrite, lean_meta_tactic_rewrites, lean_meta_tactic_rfl, lean_meta_tactic_solvebyelim, lean_meta_tactic_subst, lean_meta_tactic_symm, lean_meta_tactic_unfold, lean_meta_tactic_unifyeq, lean_meta_tactic_util];
+    entry_points [lean_elab_tactic_basic, lean_elab_tactic_builtintactic, lean_elab_tactic_change, lean_elab_tactic_congr, lean_elab_tactic_conv_basic, lean_elab_tactic_conv_change, lean_elab_tactic_conv_congr, lean_elab_tactic_conv_delta, lean_elab_tactic_conv_lets, lean_elab_tactic_conv_pattern, lean_elab_tactic_conv_rewrite, lean_elab_tactic_conv_simp, lean_elab_tactic_conv_unfold, lean_elab_tactic_decide, lean_elab_tactic_delta, lean_elab_tactic_elabterm, lean_elab_tactic_exposenames, lean_elab_tactic_ext, lean_elab_tactic_falseorbycontra, lean_elab_tactic_generalize, lean_elab_tactic_guard, lean_elab_tactic_induction, lean_elab_tactic_injection, lean_elab_tactic_lets, lean_elab_tactic_librarysearch, lean_elab_tactic_location, lean_elab_tactic_monotonicity, lean_elab_tactic_normcast, lean_elab_tactic_rcases, lean_elab_tactic_repeat, lean_elab_tactic_rewrite, lean_elab_tactic_rfl, lean_elab_tactic_show, lean_elab_tactic_solvebyelim, lean_elab_tactic_split, lean_elab_tactic_symm, lean_elab_tactic_unfold, lean_meta_tactic_ac_main, lean_meta_tactic_acyclic, lean_meta_tactic_apply, lean_meta_tactic_assert, lean_meta_tactic_assumption, lean_meta_tactic_backtrack, lean_meta_tactic_cases, lean_meta_tactic_casesonstucklhs, lean_meta_tactic_cleanup, lean_meta_tactic_clear, lean_meta_tactic_congr, lean_meta_tactic_constructor, lean_meta_tactic_contradiction, lean_meta_tactic_delta, lean_meta_tactic_eliminfo, lean_meta_tactic_exposenames, lean_meta_tactic_fvarsubst, lean_meta_tactic_funindcollect, lean_meta_tactic_funindinfo, lean_meta_tactic_generalize, lean_meta_tactic_induction, lean_meta_tactic_injection, lean_meta_tactic_intro, lean_meta_tactic_lets, lean_meta_tactic_librarysearch, lean_meta_tactic_normcast, lean_meta_tactic_refl, lean_meta_tactic_rename, lean_meta_tactic_repeat, lean_meta_tactic_replace, lean_meta_tactic_revert, lean_meta_tactic_rewrite, lean_meta_tactic_rewrites, lean_meta_tactic_rfl, lean_meta_tactic_solvebyelim, lean_meta_tactic_split, lean_meta_tactic_splitif, lean_meta_tactic_subst, lean_meta_tactic_symm, lean_meta_tactic_unfold, lean_meta_tactic_unifyeq, lean_meta_tactic_util];
 }
