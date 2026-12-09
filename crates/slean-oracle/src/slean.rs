@@ -302,3 +302,70 @@ pub fn image_cache_line(state: &(PathBuf, usize, u64, usize)) -> String {
         state.3
     )
 }
+
+/// What one item's image logs show across `--images`' saving and loading passes (spec 040
+/// FR17): its saves, its hits, the misses on a key it saved (the image was evicted at the
+/// cache's size cap before the loading pass), and a problem: a miss on a key the saving pass
+/// didn't save (the key changed between identical runs) or a rejected image.
+#[derive(Debug, Default, PartialEq)]
+pub struct ImageOutcome {
+    pub saved: usize,
+    pub hits: usize,
+    pub evicted: usize,
+    pub problem: Option<String>,
+}
+
+/// Reads one item's SLEAN_IMAGE_LOG of the saving pass and of the loading pass (lines
+/// `save|hit|miss|reject <key> …`).
+pub fn image_outcome(save_log: &str, hit_log: &str) -> ImageOutcome {
+    let key_of = |l: &str, ev: &str| -> Option<String> {
+        let mut w = l.split(' ');
+        (w.next() == Some(ev)).then(|| w.next().unwrap_or("").to_string())
+    };
+    let saved: Vec<String> = save_log.lines().filter_map(|l| key_of(l, "save")).collect();
+    let mut o = ImageOutcome {
+        saved: saved.len(),
+        ..Default::default()
+    };
+    for l in hit_log.lines() {
+        if key_of(l, "hit").is_some() {
+            o.hits += 1;
+        } else if let Some(k) = key_of(l, "miss") {
+            if saved.contains(&k) {
+                o.evicted += 1;
+            } else if !saved.is_empty() && o.problem.is_none() {
+                o.problem = Some(format!(
+                    "the loading pass missed key {k}, which the saving pass didn't save ({})",
+                    saved.join(", ")
+                ));
+            }
+        } else if key_of(l, "reject").is_some() && o.problem.is_none() {
+            o.problem = Some(format!("rejected: {l}"));
+        }
+    }
+    o
+}
+
+#[cfg(test)]
+mod image_outcome_tests {
+    use super::*;
+
+    /// spec 040 FR17: a loading-pass miss on the key the saving pass saved is an eviction at the
+    /// cache's size cap (Mathlib's 8,713 import sets don't fit 20 GiB), not a failure; a miss on
+    /// another key (the key changed between identical runs) or a rejection is.
+    #[test]
+    fn image_misses_after_eviction_are_told_from_key_changes() {
+        let save = "miss aaa 10\nsave aaa 10\n";
+        assert_eq!(image_outcome(save, "hit aaa 11\n").hits, 1);
+        let evicted = image_outcome(save, "miss aaa 12\nsave aaa 12\n");
+        assert_eq!(
+            (evicted.hits, evicted.evicted, evicted.problem),
+            (0, 1, None)
+        );
+        let changed = image_outcome(save, "miss bbb 12\nsave bbb 12\n");
+        assert!(changed.problem.unwrap().contains("bbb"));
+        let rejected = image_outcome(save, "reject aaa stale\n");
+        assert!(rejected.problem.unwrap().contains("rejected"));
+        assert_eq!(image_outcome("", "miss ccc 1\n").problem, None);
+    }
+}

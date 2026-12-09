@@ -884,35 +884,28 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             passes,
         )?;
         let images = std::fs::read_dir(&dir).map(|d| d.count()).unwrap_or(0);
-        let events = |log: &std::path::Path, event: &str| {
-            std::fs::read_to_string(log)
-                .unwrap_or_default()
-                .lines()
-                .filter(|l| l.split(' ').next() == Some(event))
-                .count()
-        };
-        let (mut saves, mut hits, mut misses) = (0, 0, 0);
+        // Per item (spec 040 FR17): a loading-pass miss on the key the saving pass saved is an
+        // eviction at the cache's size cap; a miss on another key, or a rejection, is a failure.
+        let (mut saves, mut hits, mut evicted) = (0, 0, 0);
         let mut unhit = vec![];
         for x in &reports[2].1.results {
             let key = format!("{}.log", slean_oracle::coverage::item_key(&x.id));
-            let (s, h) = (save_logs.join(&key), hit_logs.join(&key));
-            let (saved, hit) = (events(&s, "save"), events(&h, "hit"));
-            let missed = events(&h, "miss") + events(&h, "reject");
-            saves += saved;
-            hits += hit;
-            misses += missed;
-            if saved > 0 && hit == 0 {
-                let first = std::fs::read_to_string(&h)
-                    .unwrap_or_default()
-                    .lines()
-                    .next()
-                    .unwrap_or("no image event")
-                    .to_string();
-                unhit.push(format!("{}: saved {saved}, then {first}", x.id));
+            let read = |p: std::path::PathBuf| std::fs::read_to_string(p).unwrap_or_default();
+            let o = slean_oracle::slean::image_outcome(
+                &read(save_logs.join(&key)),
+                &read(hit_logs.join(&key)),
+            );
+            saves += o.saved;
+            hits += o.hits;
+            evicted += o.evicted;
+            if o.hits == 0
+                && let Some(p) = o.problem
+            {
+                unhit.push(format!("{}: saved {}, then {p}", x.id, o.saved));
             }
         }
         println!(
-            "\n{images} file(s) in the image directory; saving pass: {saves} image(s) saved; loading pass: {hits} hit(s), {misses} miss(es) or rejection(s) (SLEAN_IMAGE_LOG, one file per item)"
+            "\n{images} file(s) in the image directory; saving pass: {saves} image(s) saved; loading pass: {hits} hit(s), {evicted} miss(es) on an image evicted at the cache's size cap (SLEAN_IMAGE_LOG, one file per item)"
         );
         for u in unhit.iter().take(a.details.max(10)) {
             println!("images: no hit after a save: {u}");
@@ -925,7 +918,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             Err("the loading pass hit no image: it checked nothing".into())
         } else if !unhit.is_empty() {
             Err(format!(
-                "{} item(s) saved an image and did not hit it when run again",
+                "{} item(s) saved an image and did not hit it when run again (not an eviction)",
                 unhit.len()
             ))
         } else {

@@ -57,7 +57,7 @@ Every compatibility claim about slean goes through the oracle (`cargo xtask orac
 | FR14 | `trace_commands_are_parsed`; `oracle mathlib-modules` | unit, corpus |
 | FR15 | `examples_get_names`; `kernel_recheck_lists_theorems`; `oracle lean-bench` | unit, integration |
 | FR16 | `geometric_means`; `dates`; `xtask perf` | unit |
-| FR17 | `cache_keys_cover_the_environment_and_the_harness_version`; `oracle lean-tests` (with --images); `xtask nightly`; `nightly_keeps_the_summary_lines` | unit, integration |
+| FR17 | `cache_keys_cover_the_environment_and_the_harness_version`; `image_misses_after_eviction_are_told_from_key_changes`; `oracle lean-tests` (with --images); `xtask nightly`; `nightly_keeps_the_summary_lines` | unit, integration |
 | FR18 | `instruction_deltas_flag_programs_over_two_percent`; `xtask batch-check` | unit, integration |
 | FR19 | `a_stale_or_failed_toolchain_is_refused`; `xtask oracle` | unit |
 
