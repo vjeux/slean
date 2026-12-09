@@ -581,14 +581,14 @@ fn simp_app_visit(
         } else if !info.has_fwd_deps() {
             let ra = simp(m, a)?;
             mk_congr_prime(m.meta_m(), e, &fr, &ra)
-        } else if whnf_d_type_is_arrow(m.meta_m(), f)? {
+        } else if whnf_d_type_is_arrow(m.meta_m(), &fe)? {
             let ra = simp(m, a)?;
             mk_congr_prime(m.meta_m(), e, &fr, &ra)
         } else {
             let a2 = dsimp(m, a)?;
             mk_congr_fun_prime(m.meta_m(), e, &fr, a2)
         }
-    } else if whnf_d_type_is_arrow(m.meta_m(), f)? {
+    } else if whnf_d_type_is_arrow(m.meta_m(), &fe)? {
         let ra = simp(m, a)?;
         mk_congr_prime(m.meta_m(), e, &fr, &ra)
     } else {
@@ -839,5 +839,82 @@ pub fn result_add_foralls(m: &mut MetaM<'_>, r: &SimpResult, xs: &[Expr]) -> R<S
             }
             Ok(mk_result(e_new, Some(p), true))
         }
+    }
+}
+
+/// The compiled entries (signatures as the IR has them).
+pub mod exports {
+    use super::*;
+    type Res = R<SimpResult>;
+
+    pub fn congr_args(m: &mut SimpM<'_>, r: SimpResult, args: &LArray<Expr>) -> Res {
+        let args: Vec<Expr> = args.iter().cloned().collect();
+        super::congr_args(m, r, &args)
+    }
+    pub fn simp_app_using_congr(m: &mut SimpM<'_>, e: Expr) -> Res {
+        super::simp_app_using_congr(m, &e)
+    }
+    pub fn try_auto_congr_theorem_q(
+        m: &mut SimpM<'_>,
+        e: Expr,
+    ) -> R<lean_types::Option<SimpResult>> {
+        Ok(lean_types::Option::from_option(
+            super::try_auto_congr_theorem_q(m, &e)?,
+        ))
+    }
+    pub fn mk_eq_trans_opt_proof_result(
+        m: &mut MetaM<'_>,
+        h: lean_types::Option<Expr>,
+        cache: bool,
+        r: SimpResult,
+    ) -> Res {
+        super::mk_eq_trans_opt_proof_result(m, h.get().cloned(), cache, r)
+    }
+    pub fn mk_eq_trans_result_step(m: &mut MetaM<'_>, r: SimpResult, s: Step) -> R<Step> {
+        super::mk_eq_trans_result_step(m, &r, s)
+    }
+    pub fn result_mk_eq_trans(m: &mut MetaM<'_>, r1: SimpResult, r2: SimpResult) -> Res {
+        super::result_mk_eq_trans(m, &r1, r2)
+    }
+    pub fn result_get_proof(m: &mut MetaM<'_>, r: SimpResult) -> R<Expr> {
+        super::result_get_proof(m, &r)
+    }
+    pub fn result_get_proof_prime(m: &mut MetaM<'_>, source: Expr, r: SimpResult) -> R<Expr> {
+        super::result_get_proof_prime(m, &source, &r)
+    }
+    pub fn mk_congr_fun(m: &mut MetaM<'_>, r: SimpResult, a: Expr) -> Res {
+        super::mk_congr_fun(m, &r, a)
+    }
+    pub fn mk_congr_arg(m: &mut MetaM<'_>, f: Expr, r: SimpResult) -> Res {
+        super::mk_congr_arg(m, f, &r)
+    }
+    pub fn mk_congr(m: &mut MetaM<'_>, r1: SimpResult, r2: SimpResult) -> Res {
+        super::mk_congr(m, &r1, &r2)
+    }
+    pub fn mk_imp_congr(m: &mut MetaM<'_>, src: Expr, r1: SimpResult, r2: SimpResult) -> Res {
+        super::mk_imp_congr(m, &src, &r1, &r2)
+    }
+    pub fn result_add_extra_args(
+        m: &mut MetaM<'_>,
+        r: SimpResult,
+        extra_args: &LArray<Expr>,
+    ) -> Res {
+        let v: Vec<Expr> = extra_args.iter().cloned().collect();
+        super::result_add_extra_args(m, &r, &v)
+    }
+    pub fn step_add_extra_args(m: &mut MetaM<'_>, s: Step, extra_args: &LArray<Expr>) -> R<Step> {
+        let v: Vec<Expr> = extra_args.iter().cloned().collect();
+        super::step_add_extra_args(m, &s, &v)
+    }
+    pub fn result_add_lambdas(m: &mut MetaM<'_>, r: SimpResult, xs: &LArray<Expr>) -> Res {
+        let v: Vec<Expr> = xs.iter().cloned().collect();
+        super::result_add_lambdas(m, &r, &v)
+    }
+    pub fn result_add_foralls(m: &mut MetaM<'_>, r: SimpResult, xs: &LArray<Expr>) -> Res {
+        let v: Vec<Expr> = xs.iter().cloned().collect();
+        super::result_add_foralls(m, &r, &v)
+    }
+    pub fn remove_unnecessary_casts(_m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
+        Ok(super::remove_unnecessary_casts(&e))
     }
 }

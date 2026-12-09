@@ -301,6 +301,11 @@ Lean.Meta.Tactic.Grind.Arith.ModelUtil
 Lean.Meta.Tactic.Grind.Arith.Cutsat.Model
 Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC
 Lean.Meta.Eqns
+Lean.Meta.Match.MatchEqsExt
+Lean.Meta.Tactic.Simp.Arith
+Lean.Meta.Tactic.Simp.Arith.Util
+Lean.Meta.Tactic.Simp.Arith.Nat.Simp
+Lean.Meta.Tactic.Simp.Arith.Int.Simp
 Lean.Meta.Tactic.Simp.SimpTheorems
 Lean.Meta.Tactic.Simp.SimpCongrTheorems
 Lean.Meta.Tactic.Simp.Simproc

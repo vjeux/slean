@@ -1386,6 +1386,11 @@ fn find_local_decl_depends_on(
     }
 }
 
+/// `dependsOn e fvarId` (`exprDependsOn`: `findExprDependsOn e (fvarId == ·)`).
+pub fn expr_depends_on(m: &mut MetaM<'_>, e: &Expr, fvar_id: &FVarId) -> MetaResult<bool> {
+    depends_on_main(m, e, std::slice::from_ref(fvar_id), &mut HashSet::new())
+}
+
 /// `DependsOn.main pf (fun _ => false) e` with `pf := (toErase.contains ·)`; instantiating
 /// metavariable-headed applications updates the metavariable context, as `findExprDependsOn`'s
 /// `setMCtx` does.

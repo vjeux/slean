@@ -18,6 +18,14 @@ slean_core::static_name! {
     N_OF_NAT = "OfNat.ofNat";
     N_OF_SCIENTIFIC = "OfScientific.ofScientific";
     N_CHAR_OF_NAT = "Char.ofNat";
+    C_DEBUG_SIMP_CONGR = "Debug.Meta.Tactic.simp.congr";
+    C_SIMP_CONGR = "Meta.Tactic.simp.congr";
+    N_S = "s";
+    N_X = "x";
+    N_IFF = "Iff";
+    N_PROPEXT = "propext";
+    N_EQ_SUBSTR = "Eq.substr";
+    N_FORALL_PROP_DOMAIN_CONGR = "forall_prop_domain_congr";
 }
 
 /// `Simp.State` field indices.
@@ -428,6 +436,725 @@ pub fn simp_const(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
     Ok(result_of(reduce(m, e.clone())?))
 }
 
+/// `withMetaCtx ctx x` seen from `SimpM`: `x` with the `MetaM` layer's context replaced.
+pub(crate) fn with_meta_ctx<T>(
+    m: &mut SimpM<'_>,
+    ctx: &lean_types::lean::meta::basic::Context,
+    f: impl FnOnce(&mut SimpM<'_>) -> T,
+) -> T {
+    let methods = m.ctx();
+    let mut m2 = lean_obj::monad::ReaderLayer::new(
+        methods,
+        m.inner_mut().map_inner(|meta| meta.rebind(ctx)),
+    );
+    f(&mut m2)
+}
+
+/// `withLocalDecl n bi type k` seen from `SimpM` (`withLocalDeclImp`, then `withNewFVar`).
+pub(crate) fn with_local_decl<T>(
+    m: &mut SimpM<'_>,
+    n: Name,
+    bi: BinderInfo,
+    ty: Expr,
+    k: impl FnOnce(&mut SimpM<'_>, Expr) -> R<T>,
+) -> R<T> {
+    use lean_types::lean::meta::basic::ContextApi as _;
+    let fvar_id = m.meta_m().mk_fresh_fvar_id();
+    let lctx = slean_meta::imports::local_context_mk_local_decl(
+        m.meta_m().lctx().clone(),
+        fvar_id.clone(),
+        n,
+        ty.clone(),
+        bi,
+        0,
+    );
+    let fvar = Expr::fvar(fvar_id);
+    let ctx1 = m.meta_m().ctx().clone().with_lctx(lctx);
+    with_meta_ctx(m, &ctx1, |m| match m.meta_m().is_class(ty)? {
+        Some(c) => {
+            let decl = m.meta_m().get_fvar_local_decl(&fvar)?;
+            if lc::local_context::is_implementation_detail(&decl) {
+                return k(m, fvar);
+            }
+            let insts = m.meta_m().local_instances().clone().push({
+                use lean_types::lean::metavar_context::LocalInstanceApi as _;
+                lean_types::lean::metavar_context::LocalInstance::mk(c, fvar.clone())
+            });
+            let ctx2 = m.meta_m().ctx().clone().with_local_instances(insts);
+            with_meta_ctx(m, &ctx2, |m| k(m, fvar.clone()))
+        }
+        None => k(m, fvar),
+    })
+}
+
+/// `forallTelescopeReducing type k` seen from `SimpM`: the telescope runs in `MetaM`, and `k`
+/// runs in the context it built (all a telescope does after reaching `k` is restore its reader).
+pub(crate) fn forall_telescope_reducing<T>(
+    m: &mut SimpM<'_>,
+    ty: Expr,
+    k: impl FnOnce(&mut SimpM<'_>, &[Expr], Expr) -> R<T>,
+) -> R<T> {
+    let (ctx, xs, body) =
+        m.meta_m()
+            .forall_telescope_reducing(ty, true, false, |mm, xs, body| {
+                Ok((mm.ctx().clone(), xs.to_vec(), body))
+            })?;
+    with_meta_ctx(m, &ctx, |m| k(m, &xs, body))
+}
+
+/// `withFreshCache x`: `x` with an empty cache, the old one put back afterwards.
+pub(crate) fn with_fresh_cache<T>(
+    m: &mut SimpM<'_>,
+    f: impl FnOnce(&mut SimpM<'_>) -> R<T>,
+) -> R<T> {
+    use lean_containers::SMapExt;
+    let saved = m.with_simp_state(|s| s.cache().clone());
+    m.modify_simp_state(|s| set_state_cache(s, Cache::empty().into_obj()));
+    let r = f(m);
+    m.modify_simp_state(|s| set_state_cache(s, saved));
+    r
+}
+
+fn set_state_cache(s: State, c: lean_obj::Obj) -> State {
+    let mut o = s.into_obj();
+    {
+        let mut sm = o.make_mut().expect("Simp.State: a constructor");
+        drop(sm.take(STATE_CACHE));
+        sm.set(STATE_CACHE, c);
+    }
+    State::from_obj(o)
+}
+
+/// `withNewLemmas xs f`.
+pub fn with_new_lemmas<T>(
+    m: &mut SimpM<'_>,
+    xs: &[Expr],
+    f: impl FnOnce(&mut SimpM<'_>) -> R<T>,
+) -> R<T> {
+    if m.simp_ctx().config().contextual() {
+        with_fresh_cache(m, |m| {
+            let mut s = m.simp_ctx().simp_theorems().clone();
+            let mut updated = false;
+            let ctx = m.simp_ctx().clone();
+            for x in xs {
+                if slean_meta::infer_type::is_proof(m.meta_m(), x)? {
+                    use lean_types::lean::meta::tactic::simp::simp_theorems::OriginApi as _;
+                    let origin = lean_types::lean::meta::tactic::simp::simp_theorems::Origin::fvar(
+                        x.fvar_id().clone(),
+                    );
+                    s = lc::meta::tactic::simp::simp_theorems::add_theorem(
+                        m.meta_m(),
+                        s,
+                        origin,
+                        x.clone(),
+                        ctx.index_config().clone(),
+                    )?;
+                    updated = true;
+                }
+            }
+            if updated {
+                let ctx2 = m.simp_ctx().clone().with_simp_theorems(s);
+                m.with_simp_ctx(&ctx2, f)
+            } else {
+                f(m)
+            }
+        })
+    } else if m.methods().well_behaved_discharge() {
+        f(m)
+    } else {
+        with_fresh_cache(m, f)
+    }
+}
+
+/// `lambdaTelescopeDSimp e k`.
+pub fn lambda_telescope_dsimp<T>(
+    m: &mut SimpM<'_>,
+    e: &Expr,
+    k: impl FnOnce(&mut SimpM<'_>, &[Expr], Expr) -> R<T>,
+) -> R<T> {
+    lambda_telescope_dsimp_go(m, Vec::new(), e.clone(), k)
+}
+
+fn lambda_telescope_dsimp_go<T>(
+    m: &mut SimpM<'_>,
+    xs: Vec<Expr>,
+    e: Expr,
+    k: impl FnOnce(&mut SimpM<'_>, &[Expr], Expr) -> R<T>,
+) -> R<T> {
+    match e.view() {
+        ExprView::Lam {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        } => {
+            let d = st::dsimp(m, binder_type.clone())?;
+            let (n, b, bi) = (binder_name.clone(), body.clone(), binder_info);
+            with_local_decl(m, n, bi, d, move |m, x| {
+                let b = lc::expr::instantiate1(&b, &x);
+                let mut xs = xs;
+                xs.push(x);
+                lambda_telescope_dsimp_go(m, xs, b, k)
+            })
+        }
+        _ => k(m, &xs, e),
+    }
+}
+
+/// `withParent e x`.
+fn with_parent<T>(m: &mut SimpM<'_>, e: &Expr, f: impl FnOnce(&mut SimpM<'_>) -> R<T>) -> R<T> {
+    let ctx = m
+        .simp_ctx()
+        .clone()
+        .with_parent_q(lean_types::Option::from_option(Some(e.clone())));
+    m.with_simp_ctx(&ctx, f)
+}
+
+/// `simpProj e`.
+pub fn simp_proj(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
+    if let Some(e2) = with_simp_meta_config(m, |m| slean_meta::whnf::reduce_proj_q(m.meta_m(), e))?
+    {
+        return Ok(result_of(e2));
+    }
+    let s = lc::expr::proj_expr_bang(e);
+    let ts = m.meta_m().infer_type(s.clone())?;
+    let motive =
+        m.meta_m()
+            .with_local_decl(N_S.get().clone(), BinderInfo::Default, ts, |mm, sv| {
+                let p = e.update_proj(sv.clone());
+                let tp = mm.infer_type(p.clone())?;
+                if slean_meta::expr_def_eq::expr_depends_on(mm, &tp, sv.fvar_id())? {
+                    return Ok(None);
+                }
+                let eq = lc::meta::app_builder::mk_eq(mm, e.clone(), p)?;
+                let motive = lc::meta::basic::mk_lambda_f_vars(
+                    mm,
+                    &LArray::from_vec(vec![sv]),
+                    eq,
+                    false,
+                    true,
+                    false,
+                    true,
+                    BinderInfo::Implicit as u8,
+                )?;
+                if !lc::meta::check::is_type_correct(mm, motive.clone())? {
+                    Ok(None)
+                } else {
+                    Ok(Some(motive))
+                }
+            })?;
+    if let Some(motive) = motive {
+        let r = st::simp(m, s)?;
+        let e_new = e.update_proj(r.expr().clone());
+        match proof_of(&r) {
+            None => Ok(result_of(e_new)),
+            Some(h) => {
+                let refl = lc::meta::app_builder::mk_eq_refl(m.meta_m(), e.clone())?;
+                let h_new = lc::meta::app_builder::mk_eq_nd_rec(m.meta_m(), motive, refl, h)?;
+                Ok(mk_result(e_new, Some(h_new), true))
+            }
+        }
+    } else {
+        Ok(result_of(st::dsimp(m, e.clone())?))
+    }
+}
+
+/// `simpLambda e`.
+pub fn simp_lambda(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
+    with_parent(m, e, |m| {
+        lambda_telescope_dsimp(m, e, |m, xs, b| {
+            let xs = xs.to_vec();
+            with_new_lemmas(m, &xs, |m| {
+                let r = st::simp(m, b)?;
+                st::result_add_lambdas(m.meta_m(), &r, &xs)
+            })
+        })
+    })
+}
+
+fn bool_text(b: bool) -> &'static str {
+    if b { "true" } else { "false" }
+}
+
+/// `simpArrow e`.
+pub fn simp_arrow(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
+    trace_debug(m, || m!("arrow ", e.clone()))?;
+    let p = lc::expr::binding_domain_bang(e);
+    let q = lc::expr::binding_body_bang(e);
+    let rp = st::simp(m, p.clone())?;
+    if is_tracing_enabled_for(m.meta_m().inner(), C_DEBUG_SIMP.get()) {
+        let contextual = m.simp_ctx().config().contextual();
+        let pp = slean_meta::infer_type::is_prop(m.meta_m(), &p)?;
+        let pq = slean_meta::infer_type::is_prop(m.meta_m(), &q)?;
+        let msg = m!(
+            "arrow [",
+            bool_text(contextual),
+            "] ",
+            p.clone(),
+            " [",
+            bool_text(pp),
+            "] -> ",
+            q.clone(),
+            " [",
+            bool_text(pq),
+            "]"
+        );
+        add_trace(m.meta_m(), C_DEBUG_SIMP.get(), msg)?;
+    }
+    let contextual = m.simp_ctx().config().contextual()
+        && slean_meta::infer_type::is_prop(m.meta_m(), &p)?
+        && slean_meta::infer_type::is_prop(m.meta_m(), &q)?;
+    if contextual {
+        trace_debug(m, || m!("ctx arrow ", rp.expr().clone(), " -> ", q.clone()))?;
+        let name = lc::expr::binding_name_bang(e);
+        with_local_decl(m, name, BinderInfo::Default, rp.expr().clone(), |m, h| {
+            with_new_lemmas(m, std::slice::from_ref(&h), |m| {
+                let rq = st::simp(m, q.clone())?;
+                match proof_of(&rq) {
+                    None => st::mk_imp_congr(m.meta_m(), e, &rp, &rq),
+                    Some(hq) => {
+                        let hq = lc::meta::basic::mk_lambda_f_vars(
+                            m.meta_m(),
+                            &LArray::from_vec(vec![h.clone()]),
+                            hq,
+                            false,
+                            true,
+                            false,
+                            true,
+                            BinderInfo::Implicit as u8,
+                        )?;
+                        let rp_proof = st::result_get_proof(m.meta_m(), &rp)?;
+                        if lc::expr::contains_f_var(rq.expr(), h.fvar_id()) {
+                            let e_new = lc::meta::basic::mk_forall_f_vars(
+                                m.meta_m(),
+                                &LArray::from_vec(vec![h.clone()]),
+                                rq.expr().clone(),
+                                false,
+                                true,
+                                true,
+                                BinderInfo::Implicit as u8,
+                            )?;
+                            let pr = m.meta_m().with_transparency(
+                                slean_meta::basic::TransparencyMode::Default,
+                                |mm| lc::meta::app_builder::mk_imp_dep_congr_ctx(mm, rp_proof, hq),
+                            )?;
+                            Ok(mk_result(e_new, Some(pr), true))
+                        } else {
+                            let e_new = e.update_forall(rp.expr().clone(), rq.expr().clone());
+                            let pr = m.meta_m().with_transparency(
+                                slean_meta::basic::TransparencyMode::Default,
+                                |mm| lc::meta::app_builder::mk_imp_congr_ctx(mm, rp_proof, hq),
+                            )?;
+                            Ok(mk_result(e_new, Some(pr), true))
+                        }
+                    }
+                }
+            })
+        })
+    } else {
+        let rq = st::simp(m, q)?;
+        st::mk_imp_congr(m.meta_m(), e, &rp, &rq)
+    }
+}
+
+/// `simpForall e`.
+pub fn simp_forall(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
+    with_parent(m, e, |m| {
+        trace_debug(m, || m!("forall ", e.clone()))?;
+        if lc::expr::is_arrow(e) {
+            return simp_arrow(m, e);
+        }
+        if !slean_meta::infer_type::is_prop(m.meta_m(), e)? {
+            return Ok(result_of(st::dsimp(m, e.clone())?));
+        }
+        let ExprView::ForallE {
+            binder_name,
+            binder_type: domain,
+            body,
+            binder_info,
+        } = e.view()
+        else {
+            unreachable!("simpForall: a forall")
+        };
+        let (name, domain, body, bi) = (
+            binder_name.clone(),
+            domain.clone(),
+            body.clone(),
+            binder_info,
+        );
+        if slean_meta::infer_type::is_prop(m.meta_m(), &domain)? {
+            // The domain is a proposition too: `forall_prop_domain_congr` if it simplifies.
+            let rd = st::simp(m, domain.clone())?;
+            if let Some(h1) = proof_of(&rd) {
+                let p1 = domain.clone();
+                let p2 = rd.expr().clone();
+                let q1 = Expr::lam(name.clone(), p1.clone(), body.clone(), bi);
+                return with_local_decl(m, name.clone(), bi, p2.clone(), |m, a| {
+                    with_new_lemmas(m, std::slice::from_ref(&a), |m| {
+                        let prop = Expr::sort(Level::zero());
+                        let substr = Expr::r#const(
+                            N_EQ_SUBSTR.get().clone(),
+                            List::cons(Level::succ(Level::zero()), List::nil()),
+                        );
+                        let motive = Expr::lam(
+                            N_X.get().clone(),
+                            prop.clone(),
+                            Expr::bvar(Nat::small(0)),
+                            BinderInfo::Default,
+                        );
+                        let h1_substr_a =
+                            [prop, motive, p2.clone(), p1.clone(), h1.clone(), a.clone()]
+                                .into_iter()
+                                .fold(substr, Expr::app);
+                        let q = lc::expr::instantiate1(&body, &h1_substr_a);
+                        let rb = st::simp(m, q)?;
+                        let pr = st::result_get_proof(m.meta_m(), &rb)?;
+                        let xs = LArray::from_vec(vec![a.clone()]);
+                        let h2 = lc::meta::basic::mk_lambda_f_vars(
+                            m.meta_m(),
+                            &xs,
+                            pr,
+                            false,
+                            true,
+                            false,
+                            true,
+                            BinderInfo::Implicit as u8,
+                        )?;
+                        let q2 = lc::meta::basic::mk_lambda_f_vars(
+                            m.meta_m(),
+                            &xs,
+                            rb.expr().clone(),
+                            false,
+                            true,
+                            false,
+                            true,
+                            BinderInfo::Implicit as u8,
+                        )?;
+                        let result = lc::meta::basic::mk_forall_f_vars(
+                            m.meta_m(),
+                            &xs,
+                            rb.expr().clone(),
+                            false,
+                            true,
+                            true,
+                            BinderInfo::Implicit as u8,
+                        )?;
+                        let proof = [p1.clone(), p2.clone(), q1.clone(), q2, h1.clone(), h2]
+                            .into_iter()
+                            .fold(
+                                Expr::r#const(
+                                    N_FORALL_PROP_DOMAIN_CONGR.get().clone(),
+                                    List::nil(),
+                                ),
+                                Expr::app,
+                            );
+                        Ok(mk_result(result, Some(proof), true))
+                    })
+                });
+            }
+        }
+        let domain = st::dsimp(m, domain)?;
+        with_local_decl(m, name, bi, domain, |m, x| {
+            with_new_lemmas(m, std::slice::from_ref(&x), |m| {
+                let b = lc::expr::instantiate1(&body, &x);
+                let rb = st::simp(m, b)?;
+                let xs = LArray::from_vec(vec![x.clone()]);
+                let e_new = lc::meta::basic::mk_forall_f_vars(
+                    m.meta_m(),
+                    &xs,
+                    rb.expr().clone(),
+                    false,
+                    true,
+                    true,
+                    BinderInfo::Implicit as u8,
+                )?;
+                match proof_of(&rb) {
+                    None => Ok(result_of(e_new)),
+                    Some(h) => {
+                        let l = lc::meta::basic::mk_lambda_f_vars(
+                            m.meta_m(),
+                            &xs,
+                            h,
+                            false,
+                            true,
+                            false,
+                            true,
+                            BinderInfo::Implicit as u8,
+                        )?;
+                        let pr = lc::meta::app_builder::mk_forall_congr(m.meta_m(), l)?;
+                        Ok(mk_result(e_new, Some(pr), true))
+                    }
+                }
+            })
+        })
+    })
+}
+
+/// `simpLet e`.
+pub fn simp_let(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
+    let e2 = e.clone();
+    let mut t = SimpTrace(m);
+    slean_core::rt::trace::with_trace_node(
+        &mut t,
+        C_DEBUG_SIMP.get(),
+        slean_core::rt::trace::default_trace_result,
+        |_, _| Ok(m!("let", slean_core::rt::message::indent_expr(&e2))),
+        |t| simp_let_body(t.0, e),
+        true,
+        "",
+    )
+}
+
+fn simp_let_body(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
+    let ExprView::LetE { nondep, .. } = e.view() else {
+        unreachable!("simpLet: a let")
+    };
+    if nondep {
+        return lc::meta::tactic::simp::main::simp_have_telescope(m, e.clone());
+    }
+    let e = if m.simp_ctx().config().let_to_have() {
+        let e_new = lc::meta::let_to_have::let_to_have(m.meta_m(), e.clone())?;
+        if let ExprView::LetE { nondep: true, .. } = e_new.view() {
+            trace_debug(m, || {
+                m!(
+                    "letToHave ==>",
+                    slean_core::rt::message::indent_expr(&e_new)
+                )
+            })?;
+            return lc::meta::tactic::simp::main::simp_have_telescope(m, e_new);
+        }
+        e_new
+    } else {
+        e.clone()
+    };
+    Ok(result_of(st::dsimp(m, e)?))
+}
+
+/// `throwCongrHypothesisFailed`.
+fn throw_congr_hypothesis_failed<T>() -> R<T> {
+    let id = lc::meta::tactic::simp::main::CONGR_HYPOTHESIS_EXCEPTION_ID
+        .get()
+        .clone();
+    {
+        use lean_types::lean::data::kv_map::KVMapApi as _;
+        use lean_types::lean::exception::ExceptionApi as _;
+        Err(Exception::internal(
+            id,
+            lean_types::lean::data::kv_map::KVMap::mk(List::nil()),
+        ))
+    }
+}
+
+/// `processCongrHypothesis h hType`.
+pub fn process_congr_hypothesis(m: &mut SimpM<'_>, h: &Expr, h_type: Expr) -> R<bool> {
+    forall_telescope_reducing(m, h_type, |m, xs, h_type| {
+        let xs = xs.to_vec();
+        with_new_lemmas(m, &xs, |m| {
+            let lhs = m
+                .meta_m()
+                .instantiate_mvars(lc::expr::app_arg_bang(&lc::expr::app_fn_bang(&h_type)));
+            let r = st::simp(m, lhs.clone())?;
+            let rhs = lc::expr::app_arg_bang(&h_type);
+            let mv = rhs.get_app_fn().clone();
+            let zs = rhs.get_app_args();
+            let val = lc::meta::basic::mk_lambda_f_vars(
+                m.meta_m(),
+                &LArray::from_vec(zs),
+                r.expr().clone(),
+                false,
+                true,
+                false,
+                true,
+                BinderInfo::Implicit as u8,
+            )?;
+            if !with_simp_meta_config(m, |m| m.meta_m().is_def_eq(mv, val))? {
+                return throw_congr_hypothesis_failed();
+            }
+            let mut proof = st::result_get_proof(m.meta_m(), &r)?;
+            if lc::expr::is_app_of(&h_type, N_IFF.get()) {
+                let p = proof.clone();
+                proof = lean_obj::except::try_catch(
+                    m,
+                    |m| lc::meta::app_builder::mk_iff_of_eq(m.meta_m(), p),
+                    |_, _| throw_congr_hypothesis_failed(),
+                )?;
+            }
+            let l = lc::meta::basic::mk_lambda_f_vars(
+                m.meta_m(),
+                &LArray::from_vec(xs.clone()),
+                proof,
+                false,
+                true,
+                false,
+                true,
+                BinderInfo::Implicit as u8,
+            )?;
+            if !m.meta_m().is_def_eq(h.clone(), l)? {
+                return throw_congr_hypothesis_failed();
+            }
+            Ok(proof_of(&r).is_some() || (!xs.is_empty() && &lhs != r.expr()))
+        })
+    })
+}
+
+/// `trySimpCongrTheorem? c e`.
+pub fn try_simp_congr_theorem_q(
+    m: &mut SimpM<'_>,
+    c: &lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem,
+    e: &Expr,
+) -> R<Option<SimpResult>> {
+    use lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheoremApi as _;
+    m.with_new_mctx_depth(false, |m| {
+        with_parent(m, e, |m| {
+            let thm_name = c.theorem_name().clone();
+            st::record_congr_theorem(m, thm_name.clone())?;
+            if is_tracing_enabled_for(m.meta_m().inner(), C_DEBUG_SIMP_CONGR.get()) {
+                add_trace(
+                    m.meta_m(),
+                    C_DEBUG_SIMP_CONGR.get(),
+                    m!(thm_name.clone(), ", ", e.clone()),
+                )?;
+            }
+            let thm =
+                slean_meta::meta_basic::mk_const_with_fresh_mvar_levels(m.meta_m(), &thm_name)?;
+            let thm_type = m.meta_m().infer_type(thm.clone())?;
+            let thm_has_binder_name_hint =
+                lc::meta::binder_name_hint::has_binder_name_hint(&thm_type);
+            let t = lc::meta::basic::forall_meta_telescope_reducing(
+                m.meta_m(),
+                thm_type,
+                lean_types::Option::from_option(None),
+                0,
+            )?;
+            let xs: Vec<Expr> = t.fst().iter().cloned().collect();
+            let bis: Vec<BinderInfo> = t.snd().fst().iter().map(|b| b.get()).collect();
+            let ty = t.snd().snd().clone();
+            let hyps: Vec<usize> = c
+                .hypotheses_pos()
+                .iter()
+                .map(|n| n.to_small().unwrap_or(usize::MAX))
+                .collect();
+            if hyps.iter().any(|&i| i >= xs.len()) {
+                return Ok(None);
+            }
+            let is_iff = lc::expr::is_app_of(&ty, N_IFF.get());
+            let lhs = lc::expr::app_arg_bang(&lc::expr::app_fn_bang(&ty));
+            let rhs = lc::expr::app_arg_bang(&ty);
+            let num_args = lhs.get_app_num_args();
+            let mut e = e.clone();
+            let mut extra_args: Vec<Expr> = Vec::new();
+            if e.get_app_num_args() > num_args {
+                let args = e.get_app_args();
+                e = args[..num_args]
+                    .iter()
+                    .fold(e.get_app_fn().clone(), |f, a| Expr::app(f, a.clone()));
+                extra_args = args[num_args..].to_vec();
+            }
+            if !with_simp_meta_config(m, |m| m.meta_m().is_def_eq(lhs.clone(), e.clone()))? {
+                return Ok(None);
+            }
+            let mut modified = false;
+            for &i in &hyps {
+                let h = xs[i].clone();
+                let h_type = m.meta_m().infer_type(h.clone())?;
+                let h_type = m.meta_m().instantiate_mvars(h_type);
+                let h_type = if thm_has_binder_name_hint {
+                    lc::meta::binder_name_hint::resolve_binder_name_hint(
+                        m.meta_m().inner_mut(),
+                        h_type,
+                    )?
+                } else {
+                    h_type
+                };
+                let ht = h_type.clone();
+                let r = lean_obj::except::try_catch(
+                    m,
+                    |m| process_congr_hypothesis(m, &h, ht).map(Some),
+                    |m, _| {
+                        if is_tracing_enabled_for(m.meta_m().inner(), C_SIMP_CONGR.get()) {
+                            add_trace(
+                                m.meta_m(),
+                                C_SIMP_CONGR.get(),
+                                m!(
+                                    "processCongrHypothesis ",
+                                    thm_name.clone(),
+                                    " failed ",
+                                    h_type.clone()
+                                ),
+                            )?;
+                        }
+                        Ok(None)
+                    },
+                )?;
+                match r {
+                    Some(true) => modified = true,
+                    Some(false) => {}
+                    None => return Ok(None),
+                }
+            }
+            if !modified {
+                if is_tracing_enabled_for(m.meta_m().inner(), C_SIMP_CONGR.get()) {
+                    add_trace(
+                        m.meta_m(),
+                        C_SIMP_CONGR.get(),
+                        m!(thm_name.clone(), " not modified"),
+                    )?;
+                }
+                return Ok(None);
+            }
+            if !crate::rewrite::synthesize_args(m, &origin_decl(thm_name.clone()), &bis, &xs)? {
+                if is_tracing_enabled_for(m.meta_m().inner(), C_SIMP_CONGR.get()) {
+                    add_trace(
+                        m.meta_m(),
+                        C_SIMP_CONGR.get(),
+                        m!(thm_name.clone(), " synthesizeArgs failed"),
+                    )?;
+                }
+                return Ok(None);
+            }
+            let e_new = m.meta_m().instantiate_mvars(rhs);
+            let mut proof = m
+                .meta_m()
+                .instantiate_mvars(xs.iter().fold(thm, |f, x| Expr::app(f, x.clone())));
+            if is_iff {
+                let p = proof.clone();
+                match lean_obj::except::try_catch(
+                    m,
+                    |m| {
+                        lc::meta::app_builder::mk_app_m(
+                            m.meta_m(),
+                            N_PROPEXT.get().clone(),
+                            LArray::from_vec(vec![p]),
+                        )
+                        .map(Some)
+                    },
+                    |_, _| Ok(None),
+                )? {
+                    Some(p) => proof = p,
+                    None => return Ok(None),
+                }
+            }
+            if lc::meta::has_assignable_m_var::has_assignable_m_var(m.meta_m(), proof.clone())?
+                || lc::meta::has_assignable_m_var::has_assignable_m_var(m.meta_m(), e_new.clone())?
+            {
+                if is_tracing_enabled_for(m.meta_m().inner(), C_SIMP_CONGR.get()) {
+                    add_trace(
+                        m.meta_m(),
+                        C_SIMP_CONGR.get(),
+                        m!(thm_name.clone(), " has unassigned metavariables"),
+                    )?;
+                }
+                return Ok(None);
+            }
+            Ok(Some(st::congr_args(
+                m,
+                mk_result(e_new, Some(proof), true),
+                &extra_args,
+            )?))
+        })
+    })
+}
+
 /// `cacheResult e cfg r`.
 pub fn cache_result(m: &mut SimpM<'_>, e: &Expr, cfg: &SimpConfig, r: SimpResult) -> R<SimpResult> {
     if cfg.memoize() && r.cache() {
@@ -513,7 +1240,6 @@ pub fn simp_app(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
 
 /// `simpStep e`.
 pub fn simp_step(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
-    use lc::meta::tactic::simp::main as cm;
     match expr_tag(e) {
         expr_tag::MDATA => {
             let ExprView::Mdata { data_0, expr } = e.view() else {
@@ -523,11 +1249,11 @@ pub fn simp_step(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
             let ne = Expr::mdata(data_0.clone(), r.expr().clone());
             Ok(r.with_expr(ne))
         }
-        expr_tag::PROJ => cm::simp_proj(m, e.clone()),
+        expr_tag::PROJ => simp_proj(m, e),
         expr_tag::APP => simp_app(m, e),
-        expr_tag::LAM => cm::simp_lambda(m, e.clone()),
-        expr_tag::FORALL_E => cm::simp_forall(m, e.clone()),
-        expr_tag::LET_E => cm::simp_let(m, e.clone()),
+        expr_tag::LAM => simp_lambda(m, e),
+        expr_tag::FORALL_E => simp_forall(m, e),
+        expr_tag::LET_E => simp_let(m, e),
         expr_tag::CONST => simp_const(m, e),
         expr_tag::BVAR => unreachable!("simpStep: a loose bound variable"),
         expr_tag::SORT | expr_tag::LIT => Ok(result_of(e.clone())),
@@ -665,9 +1391,72 @@ pub fn simp_impl(m: &mut SimpM<'_>, e: Expr) -> R<SimpResult> {
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
     use super::*;
+    type Res = R<SimpResult>;
 
-    /// `simpImpl e` (`@[export lean_simp]`).
-    pub fn simp_impl(m: &mut SimpM<'_>, e: Expr) -> R<SimpResult> {
+    pub fn simp_impl(m: &mut SimpM<'_>, e: Expr) -> Res {
         super::simp_impl(m, e)
+    }
+    pub fn simp_proj(m: &mut SimpM<'_>, e: Expr) -> Res {
+        super::simp_proj(m, &e)
+    }
+    pub fn simp_lambda(m: &mut SimpM<'_>, e: Expr) -> Res {
+        super::simp_lambda(m, &e)
+    }
+    pub fn simp_arrow(m: &mut SimpM<'_>, e: Expr) -> Res {
+        super::simp_arrow(m, &e)
+    }
+    pub fn simp_forall(m: &mut SimpM<'_>, e: Expr) -> Res {
+        super::simp_forall(m, &e)
+    }
+    pub fn simp_let(m: &mut SimpM<'_>, e: Expr) -> Res {
+        super::simp_let(m, &e)
+    }
+    pub fn simp_const(m: &mut SimpM<'_>, e: Expr) -> Res {
+        super::simp_const(m, &e)
+    }
+    pub fn simp_step(m: &mut SimpM<'_>, e: Expr) -> Res {
+        super::simp_step(m, &e)
+    }
+    pub fn simp_app(m: &mut SimpM<'_>, e: Expr) -> Res {
+        super::simp_app(m, &e)
+    }
+    pub fn congr(m: &mut SimpM<'_>, e: Expr) -> Res {
+        super::congr(m, &e)
+    }
+    pub fn congr_default(m: &mut SimpM<'_>, e: Expr) -> Res {
+        super::congr_default(m, &e)
+    }
+    pub fn visit_fn(m: &mut SimpM<'_>, e: Expr) -> Res {
+        super::visit_fn(m, &e)
+    }
+    pub fn cache_result(m: &mut SimpM<'_>, e: Expr, cfg: &SimpConfig, r: SimpResult) -> Res {
+        super::cache_result(m, &e, cfg, r)
+    }
+    pub fn simp_loop(m: &mut SimpM<'_>, e: Expr) -> Res {
+        super::simp_loop(m, &e)
+    }
+    pub fn process_congr_hypothesis(m: &mut SimpM<'_>, h: Expr, h_type: Expr) -> R<bool> {
+        super::process_congr_hypothesis(m, &h, h_type)
+    }
+    pub fn try_simp_congr_theorem_q(
+        m: &mut SimpM<'_>,
+        c: lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem,
+        e: Expr,
+    ) -> R<lean_types::Option<SimpResult>> {
+        Ok(lean_types::Option::from_option(
+            super::try_simp_congr_theorem_q(m, &c, &e)?,
+        ))
+    }
+    pub fn is_of_nat_nat_lit(e: &Expr) -> bool {
+        super::is_of_nat_nat_lit(e)
+    }
+    pub fn is_of_scientific_lit(e: &Expr) -> bool {
+        super::is_of_scientific_lit(e)
+    }
+    pub fn is_char_lit(e: &Expr) -> bool {
+        super::is_char_lit(e)
+    }
+    pub fn fold_raw_nat_lit(m: &mut SimpM<'_>, e: Expr) -> R<Expr> {
+        Ok(super::fold_raw_nat_lit(m, e))
     }
 }

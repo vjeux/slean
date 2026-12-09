@@ -6,11 +6,13 @@
 use crate::main::{with_simp_index_config, with_simp_meta_config};
 use crate::runtime::*;
 use crate::simp_theorems::{pp_origin, pp_simp_theorem};
+use crate::simproc::SimprocsArray;
 use crate::types::{self as st, R, mk_result};
 use lean_calls::lean as lc;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::lean::meta::discr_tree::types::DiscrTree;
 use lean_types::lean::meta::tactic::simp::simp_theorems::{Origin, SimpTheorem, SimpTheoremApi};
+use lean_types::lean::meta::transform::{TransformStep, TransformStepApi, TransformStepView};
 use slean_core::m;
 use slean_core::rt::message::{indent_d, indent_expr, of_text_string};
 use slean_core::rt::trace::{
@@ -24,6 +26,17 @@ slean_core::static_name! {
     C_REWRITE = "Meta.Tactic.simp.rewrite";
     C_UNIFY = "Meta.Tactic.simp.unify";
     C_BACKWARD_DEFEQ = "Meta.Tactic.simp.backwardDefEq";
+    C_GROUND = "Meta.Tactic.simp.ground";
+    N_TRUE = "True";
+    N_FALSE = "False";
+    N_TRUE_B = "Bool.true";
+    N_FALSE_B = "Bool.false";
+    N_EQ_TRUE_OF_DECIDE = "eq_true_of_decide";
+    N_EQ_FALSE_OF_DECIDE = "eq_false_of_decide";
+    N_NAT = "Nat";
+    N_INT = "Int";
+    N_RFL = "rfl";
+    N_EQ_MPR = "Eq.mpr";
 }
 
 /// `Simp.State.cache`'s index, and `SMap`'s fields (`map₁`, `map₂`, the byte `stage₁`).
@@ -677,6 +690,747 @@ fn diagnose_when_no_index(
     Ok(())
 }
 
+// ---------------------------------------------------------------------------------------------
+// The default simprocs and dischargers.
+
+fn step_continue() -> Step {
+    Step::r#continue(lean_types::Option::from_option(None))
+}
+
+fn dstep_continue() -> TransformStep {
+    TransformStep::r#continue(lean_types::Option::from_option(None))
+}
+
+/// `andThen f g e` (`f >> g` on `Simproc`s).
+pub fn and_then(
+    m: &mut SimpM<'_>,
+    e: &Expr,
+    f: impl FnOnce(&mut SimpM<'_>, &Expr) -> R<Step>,
+    g: impl FnOnce(&mut SimpM<'_>, &Expr) -> R<Step>,
+) -> R<Step> {
+    use lean_types::lean::meta::tactic::simp::types::StepView as V;
+    let s = f(m, e)?;
+    match s.view() {
+        V::Done { .. } | V::Visit { .. } => Ok(s),
+        V::Continue { e_q } => match e_q.get() {
+            None => g(m, e),
+            Some(r) => {
+                let r = r.clone();
+                let s2 = g(m, r.expr())?;
+                st::mk_eq_trans_result_step(m.meta_m(), &r, s2)
+            }
+        },
+    }
+}
+
+/// `dandThen f g e` (`f >> g` on `DSimproc`s).
+pub fn dand_then(
+    m: &mut SimpM<'_>,
+    e: &Expr,
+    f: impl FnOnce(&mut SimpM<'_>, &Expr) -> R<TransformStep>,
+    g: impl FnOnce(&mut SimpM<'_>, &Expr) -> R<TransformStep>,
+) -> R<TransformStep> {
+    let s = f(m, e)?;
+    match s.view() {
+        TransformStepView::Done { .. } | TransformStepView::Visit { .. } => Ok(s),
+        TransformStepView::Continue { e_q } => match e_q.get() {
+            None => g(m, e),
+            Some(e_new) => {
+                let e_new = e_new.clone();
+                g(m, &e_new)
+            }
+        },
+    }
+}
+
+/// `withTransparency mode x` seen from `SimpM`.
+pub(crate) fn with_transparency<T>(
+    m: &mut SimpM<'_>,
+    mode: slean_meta::basic::TransparencyMode,
+    f: impl FnOnce(&mut SimpM<'_>) -> T,
+) -> T {
+    use lean_types::lean::meta::basic::ContextApi as _;
+    if m.meta_m().transparency() == mode {
+        return f(m);
+    }
+    let keyed = slean_meta::imports::config_with_key_set_transparency(
+        mode as u8,
+        m.meta_m().ctx().keyed_config().clone(),
+    );
+    let ctx = m.meta_m().ctx().clone().with_keyed_config(keyed);
+    crate::main::with_meta_ctx(m, &ctx, f)
+}
+
+/// `simpUsingDecide e`.
+pub fn simp_using_decide(m: &mut SimpM<'_>, e: &Expr) -> R<Step> {
+    if !m.simp_ctx().config().decide() {
+        return Ok(step_continue());
+    }
+    if e.has_fvar() || e.has_mvar() || lc::expr::is_true(e.clone()) || lc::expr::is_false(e.clone())
+    {
+        return Ok(step_continue());
+    }
+    let e = e.clone();
+    lean_obj::except::try_catch(
+        m,
+        |m| {
+            let d = lc::meta::app_builder::mk_decide(m.meta_m(), e.clone())?;
+            let r = m
+                .meta_m()
+                .with_transparency(slean_meta::basic::TransparencyMode::Default, |mm| {
+                    mm.whnf(d.clone())
+                })?;
+            let mk = |m: &mut SimpM<'_>, value: &Name, prop: &Name, thm: &Name| -> R<Step> {
+                let c = Expr::r#const(value.clone(), List::nil());
+                let refl = lc::meta::app_builder::mk_eq_refl(m.meta_m(), c)?;
+                let pr = [e.clone(), lc::expr::app_arg_bang(&d), refl]
+                    .into_iter()
+                    .fold(Expr::r#const(thm.clone(), List::nil()), Expr::app);
+                Ok(Step::done(mk_result(
+                    Expr::r#const(prop.clone(), List::nil()),
+                    Some(pr),
+                    true,
+                )))
+            };
+            if r.is_const() && r.const_name() == Some(N_TRUE_B.get()) {
+                mk(m, N_TRUE_B.get(), N_TRUE.get(), N_EQ_TRUE_OF_DECIDE.get())
+            } else if r.is_const() && r.const_name() == Some(N_FALSE_B.get()) {
+                mk(
+                    m,
+                    N_FALSE_B.get(),
+                    N_FALSE.get(),
+                    N_EQ_FALSE_OF_DECIDE.get(),
+                )
+            } else {
+                Ok(step_continue())
+            }
+        },
+        |_, _| Ok(step_continue()),
+    )
+}
+
+fn visit_pair(p: &lean_types::Prod<Expr, Expr>) -> Step {
+    Step::visit(mk_result(p.fst().clone(), Some(p.snd().clone()), true))
+}
+
+/// `simpArith e`.
+pub fn simp_arith(m: &mut SimpM<'_>, e: &Expr) -> R<Step> {
+    use lc::meta::tactic::simp::arith as ar;
+    if !m.simp_ctx().config().arith() {
+        return Ok(step_continue());
+    }
+    if ar::util::is_linear_cnstr(e.clone()) {
+        if let Some(p) = ar::nat::simp::simp_cnstr_q(m.meta_m(), e.clone())?.get() {
+            return Ok(visit_pair(p));
+        }
+        if let Some(p) = ar::int::simp::simp_rel_q(m.meta_m(), e.clone())?.get() {
+            return Ok(visit_pair(p));
+        }
+        if let Some(p) = ar::int::simp::simp_eq_q(m.meta_m(), e.clone())?.get() {
+            return Ok(visit_pair(p));
+        }
+        return Ok(step_continue());
+    }
+    if let Some(alpha) = ar::util::is_linear_term_q(e.clone()).get() {
+        if ar::parent_is_target(m.simp_ctx().parent_q().clone()) {
+            return Ok(Step::r#continue(lean_types::Option::from_option(Some(
+                mk_result(e.clone(), None, false),
+            ))));
+        }
+        // `match_expr α with | Nat => … | Int => … | _ => .continue`.
+        let alpha = lc::expr::cleanup_annotations(alpha.clone());
+        if alpha.const_name() == Some(N_NAT.get()) && alpha.is_const() {
+            if let Some(p) = ar::nat::simp::simp_expr_q(m.meta_m(), e.clone())?.get() {
+                return Ok(visit_pair(p));
+            }
+        } else if alpha.const_name() == Some(N_INT.get()) && alpha.is_const() {
+            if let Some(p) = ar::int::simp::simp_expr_q(m.meta_m(), e.clone())?.get() {
+                return Ok(visit_pair(p));
+            }
+        } else {
+            return Ok(step_continue());
+        }
+    }
+    if ar::util::is_dvd_cnstr(e.clone()) {
+        if let Some(p) = ar::int::simp::simp_dvd_q(m.meta_m(), e.clone())?.get() {
+            return Ok(visit_pair(p));
+        }
+    }
+    Ok(step_continue())
+}
+
+/// `simpMatchDiscrs? info e`.
+pub fn simp_match_discrs_q(
+    m: &mut SimpM<'_>,
+    info: &lean_types::lean::meta::r#match::matcher_info::MatcherInfo,
+    e: &Expr,
+) -> R<Option<SimpResult>> {
+    use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi as _;
+    let num_args = e.get_app_num_args();
+    let arity = lc::meta::r#match::matcher_info::arity(info)
+        .to_small()
+        .unwrap_or(usize::MAX);
+    if num_args < arity {
+        return Ok(None);
+    }
+    let prefix_size = info.num_params().to_small().unwrap_or(usize::MAX) + 1;
+    let n = num_args - prefix_size;
+    let f = lc::expr::strip_args_n(e, Nat::small(n));
+    let infos = lc::meta::fun_info::get_fun_info_n_args(m.meta_m(), f.clone(), Nat::small(n))?
+        .param_info()
+        .clone();
+    let args = lc::expr::get_app_args_n(e.clone(), Nat::small(n));
+    let mut r = st::result_of(f);
+    let mut modified = false;
+    let num_discrs = info.num_discrs().to_small().unwrap_or(usize::MAX);
+    for i in 0..num_discrs {
+        let arg = args
+            .get(i)
+            .cloned()
+            .unwrap_or_else(|| Expr::bvar(Nat::small(0)));
+        let fwd = infos.get(i).map(|p| p.has_fwd_deps());
+        if fwd == Some(false) {
+            let arg_new = st::simp(m, arg.clone())?;
+            if arg_new.expr() != &arg {
+                modified = true;
+            }
+            r = st::mk_congr(m.meta_m(), &r, &arg_new)?;
+        } else {
+            let t = m.meta_m().infer_type(r.expr().clone())?;
+            let t = m.meta_m().whnf_d(t)?;
+            if lc::expr::is_arrow(&t) {
+                let arg_new = st::simp(m, arg.clone())?;
+                if arg_new.expr() != &arg {
+                    modified = true;
+                }
+                r = st::mk_congr(m.meta_m(), &r, &arg_new)?;
+            } else {
+                let arg_new = st::dsimp(m, arg.clone())?;
+                if arg_new != arg {
+                    modified = true;
+                }
+                r = st::mk_congr_fun(m.meta_m(), &r, arg_new)?;
+            }
+        }
+    }
+    if !modified {
+        return Ok(None);
+    }
+    for i in num_discrs..args.len() {
+        r = st::mk_congr_fun(m.meta_m(), &r, args.get(i).expect("in range").clone())?;
+    }
+    Ok(Some(r))
+}
+
+/// `{ origin := .decl n, proof := mkConst n, rfl := (← isRflTheorem n), backwardRfl := … }`.
+fn eqn_simp_theorem(m: &mut SimpM<'_>, n: &Name) -> R<SimpTheorem> {
+    use lean_types::lean::meta::tactic::simp::simp_theorems::{
+        OriginApi as _, SimpTheoremApi as _,
+    };
+    let rfl =
+        lc::meta::tactic::simp::simp_theorems::is_rfl_theorem(m.meta_m().inner_mut(), n.clone())?;
+    let backward_rfl = lc::meta::tactic::simp::simp_theorems::is_backward_rfl_theorem(
+        m.meta_m().inner_mut(),
+        n.clone(),
+    )?;
+    Ok(SimpTheorem::mk(
+        LArray::new(),
+        LArray::new(),
+        Expr::r#const(n.clone(), List::nil()),
+        Nat::small(1000),
+        true,
+        false,
+        Origin::decl(n.clone(), true, false),
+        rfl,
+        backward_rfl,
+    ))
+}
+
+/// `simpMatchCore matcherName e`.
+pub fn simp_match_core(m: &mut SimpM<'_>, matcher_name: &Name, e: &Expr) -> R<Step> {
+    use lean_types::lean::meta::r#match::match_eqs_ext::MatchEqnsApi as _;
+    let eqns =
+        lc::meta::r#match::match_eqs_ext::get_equations_for(m.meta_m(), matcher_name.clone())?;
+    for match_eq in eqns.eqn_names().iter() {
+        let thm = eqn_simp_theorem(m, match_eq)?;
+        let r = with_transparency(m, slean_meta::basic::TransparencyMode::Reducible, |m| {
+            try_theorem_q(m, e, &thm)
+        })?;
+        if let Some(r) = r {
+            return Ok(Step::visit(r));
+        }
+    }
+    Ok(step_continue())
+}
+
+/// `simpMatch e`.
+pub fn simp_match(m: &mut SimpM<'_>, e: &Expr) -> R<Step> {
+    if !m.simp_ctx().config().iota() {
+        return Ok(step_continue());
+    }
+    if let Some(e2) =
+        with_simp_meta_config(m, |m| slean_meta::whnf::reduce_rec_matcher_q(m.meta_m(), e))?
+    {
+        return Ok(Step::visit(st::result_of(e2)));
+    }
+    let Some(decl_name) = e.get_app_fn().const_name().cloned() else {
+        return Ok(step_continue());
+    };
+    let info = m.meta_m().with_env_ref(|env| {
+        lc::meta::r#match::matcher_info::extension_get_matcher_info_q(
+            env.clone(),
+            decl_name.clone(),
+        )
+    });
+    let Some(info) = info.get().cloned() else {
+        return Ok(step_continue());
+    };
+    if let Some(r) = simp_match_discrs_q(m, &info, e)? {
+        return Ok(Step::visit(r));
+    }
+    simp_match_core(m, &decl_name, e)
+}
+
+fn rewrite_with(
+    m: &mut SimpM<'_>,
+    e: &Expr,
+    post: bool,
+    tag: &str,
+    rfl_only: bool,
+) -> R<Option<SimpResult>> {
+    use lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheoremsApi as _;
+    let thms_array = m.simp_ctx().simp_theorems().clone();
+    for thms in thms_array.iter() {
+        let tree = if post { thms.post() } else { thms.pre() };
+        if let Some(r) = rewrite_q(m, e, tree, thms.erased(), tag, rfl_only)? {
+            return Ok(Some(r));
+        }
+    }
+    Ok(None)
+}
+
+/// `rewritePre rflOnly e`.
+pub fn rewrite_pre(m: &mut SimpM<'_>, e: &Expr, rfl_only: bool) -> R<Step> {
+    Ok(match rewrite_with(m, e, false, "pre", rfl_only)? {
+        Some(r) => Step::visit(r),
+        None => step_continue(),
+    })
+}
+
+/// `rewritePost rflOnly e`.
+pub fn rewrite_post(m: &mut SimpM<'_>, e: &Expr, rfl_only: bool) -> R<Step> {
+    Ok(match rewrite_with(m, e, true, "post", rfl_only)? {
+        Some(r) => Step::visit(r),
+        None => step_continue(),
+    })
+}
+
+/// `drewritePre e`.
+pub fn drewrite_pre(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+    Ok(match rewrite_with(m, e, false, "dpre", true)? {
+        Some(r) => TransformStep::visit(r.expr().clone()),
+        None => dstep_continue(),
+    })
+}
+
+/// `drewritePost e`.
+pub fn drewrite_post(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+    Ok(match rewrite_with(m, e, true, "dpost", true)? {
+        Some(r) => TransformStep::visit(r.expr().clone()),
+        None => dstep_continue(),
+    })
+}
+
+/// `dpreDefault s e`.
+pub fn dpre_default(m: &mut SimpM<'_>, s: &SimprocsArray, e: &Expr) -> R<TransformStep> {
+    dand_then(m, e, drewrite_pre, |m, e| {
+        crate::simproc::user_pre_dsimprocs(m, s, e)
+    })
+}
+
+/// `dpostDefault s e`.
+pub fn dpost_default(m: &mut SimpM<'_>, s: &SimprocsArray, e: &Expr) -> R<TransformStep> {
+    dand_then(m, e, drewrite_post, |m, e| {
+        crate::simproc::user_post_dsimprocs(m, s, e)
+    })
+}
+
+/// `dischargeGround e`.
+pub fn discharge_ground(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
+    let r = st::simp(m, e.clone())?;
+    if lc::expr::is_true(r.expr().clone()) {
+        lean_obj::except::try_catch(
+            m,
+            |m| {
+                let p = st::result_get_proof(m.meta_m(), &r)?;
+                Ok(Some(lc::meta::app_builder::mk_of_eq_true(m.meta_m(), p)?))
+            },
+            |_, _| Ok(None),
+        )
+    } else {
+        Ok(None)
+    }
+}
+
+/// `seval e`.
+pub fn seval(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
+    use lean_types::lean::meta::tactic::simp::types::UsedSimpsApi as _;
+    let methods = lc::meta::tactic::simp::rewrite::mk_s_eval_methods(m.meta_m().inner_mut())?;
+    let ctx = lc::meta::tactic::simp::rewrite::mk_s_eval_context(m.meta_m())?;
+    let (cache_saved, used_saved) =
+        m.with_simp_state(|s| (s.cache().clone(), s.used_theorems().clone()));
+    let r = m.with_methods(&methods, |m| {
+        m.with_simp_ctx(&ctx, |m| {
+            m.modify_simp_state(|s| {
+                let s = set_cache(s, |_| {
+                    use lean_containers::SMapExt;
+                    lean_types::lean::data::s_map::SMap::<Expr, SimpResult>::empty().into_obj()
+                });
+                let empty_map = {
+                    use lean_containers::PersistentHashMapExt;
+                    lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, Nat>::empty().into_obj()
+                };
+                let empty_used = lean_types::lean::meta::tactic::simp::types::UsedSimps::mk(empty_map, Nat::small(0));
+                s.with_used_theorems(empty_used)
+            });
+            st::simp(m, e.clone())
+        })
+    });
+    m.modify_simp_state(|s| set_cache(s, |_| cache_saved).with_used_theorems(used_saved));
+    r
+}
+
+/// `getConstInfo n`.
+fn get_const_info(m: &mut SimpM<'_>, n: &Name) -> R<lean_types::lean::declaration::ConstantInfo> {
+    match m
+        .meta_m()
+        .with_env_ref(|env| slean_meta::imports::environment_find_q(env, n))
+    {
+        Some(info) => Ok(info),
+        None => slean_meta::imports::throw_unknown_constant(m.meta_m(), n.clone()),
+    }
+}
+
+fn is_matcher(m: &mut SimpM<'_>, n: &Name) -> bool {
+    m.meta_m().with_env_ref(|env| {
+        lc::meta::r#match::matcher_info::is_matcher_core(env.clone(), n.clone())
+    })
+}
+
+fn origin_decl(n: &Name) -> Origin {
+    use lean_types::lean::meta::tactic::simp::simp_theorems::OriginApi as _;
+    Origin::decl(n.clone(), true, false)
+}
+
+/// `sevalGround e`.
+pub fn seval_ground(m: &mut SimpM<'_>, e: &Expr) -> R<Step> {
+    if !(!e.has_expr_mvar() && !e.has_fvar()) {
+        return Ok(step_continue());
+    }
+    let f = e.get_app_fn().clone();
+    let ExprView::Const {
+        decl_name,
+        us: lvls,
+    } = f.view()
+    else {
+        return Ok(step_continue());
+    };
+    let (decl_name, lvls) = (decl_name.clone(), lvls.clone());
+    let thms = m.simp_ctx().simp_theorems().clone();
+    if lc::meta::tactic::simp::simp_theorems::is_erased(&thms, &origin_decl(&decl_name)) {
+        return Ok(step_continue());
+    }
+    if is_matcher(m, &decl_name) {
+        return Ok(step_continue());
+    }
+    let eqns = m
+        .meta_m()
+        .with_transparency(slean_meta::basic::TransparencyMode::Default, |mm| {
+            lc::meta::eqns::get_eqns_for_q(mm, decl_name.clone())
+        })?;
+    if let Some(eqns) = eqns.get() {
+        for eqn in eqns.iter() {
+            let thm = eqn_simp_theorem(m, eqn)?;
+            if let Some(result) = try_theorem_q(m, e, &thm)? {
+                trace(m, C_GROUND.get(), |_| {
+                    m!("unfolded, ", e.clone(), " => ", result.expr().clone())
+                })?;
+                return Ok(Step::visit(result));
+            }
+        }
+        return Ok(step_continue());
+    }
+    if e.is_const() {
+        let t = m.meta_m().infer_type(e.clone())?;
+        let t = m.meta_m().whnf_d(t)?;
+        if t.is_forall() {
+            return Ok(step_continue());
+        }
+    }
+    let info = get_const_info(m, &decl_name)?;
+    let num_lps = lc::declaration::level_params(&info).len();
+    if !(lc::declaration::has_value(&info, false) && num_lps == lvls.len()) {
+        return Ok(step_continue());
+    }
+    let f_body =
+        lc::core_m::instantiate_value_level_params(m.meta_m().inner_mut(), &info, lvls, false)?;
+    let mut rev = e.get_app_args();
+    rev.reverse();
+    let e_new = lc::expr::beta_rev(f_body, &LArray::from_vec(rev), true, false);
+    trace(m, C_GROUND.get(), |_| {
+        m!("delta, ", e.clone(), " => ", e_new.clone())
+    })?;
+    Ok(Step::visit(st::result_of(e_new)))
+}
+
+/// `preSEval s e`.
+pub fn pre_seval(m: &mut SimpM<'_>, s: &SimprocsArray, e: &Expr) -> R<Step> {
+    and_then(
+        m,
+        e,
+        |m, e| rewrite_pre(m, e, false),
+        |m, e| {
+            and_then(m, e, simp_match, |m, e| {
+                crate::simproc::user_pre_simprocs(m, s, e)
+            })
+        },
+    )
+}
+
+/// `postSEval s e`.
+pub fn post_seval(m: &mut SimpM<'_>, s: &SimprocsArray, e: &Expr) -> R<Step> {
+    and_then(
+        m,
+        e,
+        |m, e| rewrite_post(m, e, false),
+        |m, e| {
+            and_then(
+                m,
+                e,
+                |m, e| crate::simproc::user_post_simprocs(m, s, e),
+                seval_ground,
+            )
+        },
+    )
+}
+
+/// `simpGround e`.
+pub fn simp_ground(m: &mut SimpM<'_>, e: &Expr) -> R<Step> {
+    if !m.simp_ctx().config().ground() {
+        return Ok(step_continue());
+    }
+    if !(!e.has_expr_mvar() && !e.has_fvar()) {
+        return Ok(step_continue());
+    }
+    let Some(decl_name) = e.get_app_fn().const_name().cloned() else {
+        return Ok(step_continue());
+    };
+    let thms = m.simp_ctx().simp_theorems().clone();
+    if lc::meta::tactic::simp::simp_theorems::is_erased(&thms, &origin_decl(&decl_name)) {
+        return Ok(step_continue());
+    }
+    if is_matcher(m, &decl_name) {
+        return Ok(step_continue());
+    }
+    let e2 = e.clone();
+    let mut t = SimpTrace(m);
+    let r = with_trace_node(
+        &mut t,
+        C_GROUND.get(),
+        default_trace_result,
+        |_, r: &R<SimpResult>| {
+            Ok(match r {
+                Ok(r) => m!("seval: ", e2.clone(), " => ", r.expr().clone()),
+                Err(err) => m!(
+                    "seval: ",
+                    e2.clone(),
+                    " => ",
+                    slean_core::rt::imports::exception_to_message_data(err.clone())
+                ),
+            })
+        },
+        |t| seval(t.0, e),
+        true,
+        "",
+    )?;
+    Ok(Step::done(r))
+}
+
+/// `preDefault s e`.
+pub fn pre_default(m: &mut SimpM<'_>, s: &SimprocsArray, e: &Expr) -> R<Step> {
+    and_then(
+        m,
+        e,
+        |m, e| rewrite_pre(m, e, false),
+        |m, e| {
+            and_then(m, e, simp_match, |m, e| {
+                and_then(
+                    m,
+                    e,
+                    |m, e| crate::simproc::user_pre_simprocs(m, s, e),
+                    simp_using_decide,
+                )
+            })
+        },
+    )
+}
+
+/// `postDefault s e`.
+pub fn post_default(m: &mut SimpM<'_>, s: &SimprocsArray, e: &Expr) -> R<Step> {
+    and_then(
+        m,
+        e,
+        |m, e| rewrite_post(m, e, false),
+        |m, e| {
+            and_then(
+                m,
+                e,
+                |m, e| crate::simproc::user_post_simprocs(m, s, e),
+                |m, e| {
+                    and_then(m, e, simp_ground, |m, e| {
+                        and_then(m, e, simp_arith, simp_using_decide)
+                    })
+                },
+            )
+        },
+    )
+}
+
+/// `isEqnThmHypothesis e`.
+pub fn is_eqn_thm_hypothesis(e: &Expr) -> bool {
+    fn go(e: &Expr) -> bool {
+        match e.view() {
+            ExprView::ForallE {
+                binder_type: d,
+                body: b,
+                ..
+            } => {
+                (lc::util::recognizers::is_eq(d)
+                    || lc::util::recognizers::is_h_eq(d)
+                    || lc::expr::has_loose_b_var(b, &Nat::small(0)))
+                    && go(b)
+            }
+            _ => lc::expr::is_false(e.clone()),
+        }
+    }
+    e.is_forall() && go(e)
+}
+
+/// `dischargeUsingAssumption? e`.
+fn discharge_using_assumption_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
+    let lctx_init_indices = m
+        .simp_ctx()
+        .lctx_init_indices()
+        .to_small()
+        .unwrap_or(usize::MAX);
+    let contextual = m.simp_ctx().config().contextual();
+    // `(← getLCtx).findDeclRevM?`: the declarations from the last.
+    let decls = {
+        use lean_types::lean::local_context::LocalContextApi as _;
+        m.meta_m().lctx().decls().clone()
+    };
+    let n = lean_containers::PersistentArrayExt::size(&decls);
+    for i in (0..n).rev() {
+        let decl = {
+            match lean_containers::PersistentArrayExt::get(&decls, i).and_then(|d| d.get()) {
+                Some(d) => d.clone(),
+                None => continue,
+            }
+        };
+        if lc::local_context::is_implementation_detail(&decl) {
+            continue;
+        }
+        let index = lc::local_context::index(&decl)
+            .to_small()
+            .unwrap_or(usize::MAX);
+        if !contextual && index >= lctx_init_indices {
+            continue;
+        }
+        let ty = lc::local_context::r_type(&decl);
+        if with_simp_meta_config(m, |m| m.meta_m().is_def_eq(e.clone(), ty.clone()))? {
+            return Ok(Some(lc::local_context::to_expr(decl)));
+        }
+    }
+    Ok(None)
+}
+
+/// `dischargeRfl e`.
+pub fn discharge_rfl(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
+    let (ctx, xs, body) = m
+        .meta_m()
+        .forall_telescope(e.clone(), false, |mm, xs, body| {
+            Ok((mm.ctx().clone(), xs.to_vec(), body))
+        })?;
+    crate::main::with_meta_ctx(m, &ctx, |m| {
+        let Some(eq) = lc::util::recognizers::eq_q(&body).get().cloned() else {
+            return Ok(None);
+        };
+        let t = eq.fst().clone();
+        let a = eq.snd().fst().clone();
+        let b = eq.snd().snd().clone();
+        if !(a.get_app_fn().is_mvar() || b.get_app_fn().is_mvar()) {
+            return Ok(None);
+        }
+        if with_simp_meta_config(m, |m| m.meta_m().is_def_eq(a.clone(), b.clone()))? {
+            trace(m, C_DISCHARGE.get(), |_| {
+                m!("Discharging with rfl: ", body.clone())
+            })?;
+            let u = lc::meta::infer_type::get_level(m.meta_m(), t.clone())?;
+            let proof = Expr::app(
+                Expr::app(
+                    Expr::r#const(N_RFL.get().clone(), List::cons(u, List::nil())),
+                    t,
+                ),
+                a,
+            );
+            let proof = lc::meta::basic::mk_lambda_f_vars(
+                m.meta_m(),
+                &LArray::from_vec(xs.clone()),
+                proof,
+                false,
+                true,
+                false,
+                true,
+                BinderInfo::Implicit as u8,
+            )?;
+            return Ok(Some(proof));
+        }
+        Ok(None)
+    })
+}
+
+/// `dischargeDefault? e`.
+pub fn discharge_default_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
+    let e = lc::expr::cleanup_annotations(e.clone());
+    if is_eqn_thm_hypothesis(&e) {
+        if let Some(r) = discharge_using_assumption_q(m, &e)? {
+            return Ok(Some(r));
+        }
+        if let Some(r) =
+            lc::meta::tactic::simp::rewrite::discharge_eqn_thm_hypothesis_q(m.meta_m(), e.clone())?
+                .get()
+        {
+            return Ok(Some(r.clone()));
+        }
+    }
+    let r = st::simp(m, e.clone())?;
+    if let Some(p) = discharge_rfl(m, r.expr())? {
+        let pr = st::result_get_proof(m.meta_m(), &r)?;
+        let c = Expr::r#const(
+            N_EQ_MPR.get().clone(),
+            List::cons(Level::zero(), List::nil()),
+        );
+        Ok(Some(
+            [e, r.expr().clone(), pr, p].into_iter().fold(c, Expr::app),
+        ))
+    } else if lc::expr::is_true(r.expr().clone()) {
+        let pr = st::result_get_proof(m.meta_m(), &r)?;
+        Ok(Some(lc::meta::app_builder::mk_of_eq_true(m.meta_m(), pr)?))
+    } else {
+        Ok(None)
+    }
+}
+
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
     use super::*;
@@ -734,5 +1488,89 @@ pub mod exports {
             tag.as_str(),
             rfl_only,
         )?))
+    }
+
+    type Res = R<SimpResult>;
+    type St = R<Step>;
+    type DSt = R<TransformStep>;
+    type Opt = R<lean_types::Option<Expr>>;
+
+    pub fn rewrite_pre(m: &mut SimpM<'_>, rfl_only: bool, e: Expr) -> St {
+        super::rewrite_pre(m, &e, rfl_only)
+    }
+    pub fn rewrite_post(m: &mut SimpM<'_>, rfl_only: bool, e: Expr) -> St {
+        super::rewrite_post(m, &e, rfl_only)
+    }
+    pub fn drewrite_pre(m: &mut SimpM<'_>, e: Expr) -> DSt {
+        super::drewrite_pre(m, &e)
+    }
+    pub fn drewrite_post(m: &mut SimpM<'_>, e: Expr) -> DSt {
+        super::drewrite_post(m, &e)
+    }
+    pub fn dpre_default(m: &mut SimpM<'_>, s: &SimprocsArray, e: Expr) -> DSt {
+        super::dpre_default(m, s, &e)
+    }
+    pub fn dpost_default(m: &mut SimpM<'_>, s: &SimprocsArray, e: Expr) -> DSt {
+        super::dpost_default(m, s, &e)
+    }
+    pub fn pre_default(m: &mut SimpM<'_>, s: SimprocsArray, e: Expr) -> St {
+        super::pre_default(m, &s, &e)
+    }
+    pub fn post_default(m: &mut SimpM<'_>, s: &SimprocsArray, e: Expr) -> St {
+        super::post_default(m, s, &e)
+    }
+    pub fn simp_match(m: &mut SimpM<'_>, e: Expr) -> St {
+        super::simp_match(m, &e)
+    }
+    pub fn simp_match_core(m: &mut SimpM<'_>, matcher_name: Name, e: Expr) -> St {
+        super::simp_match_core(m, &matcher_name, &e)
+    }
+    pub fn simp_match_discrs_q(
+        m: &mut SimpM<'_>,
+        info: lean_types::lean::meta::r#match::matcher_info::MatcherInfo,
+        e: Expr,
+    ) -> R<lean_types::Option<SimpResult>> {
+        Ok(lean_types::Option::from_option(super::simp_match_discrs_q(
+            m, &info, &e,
+        )?))
+    }
+    pub fn simp_using_decide(m: &mut SimpM<'_>, e: Expr) -> St {
+        super::simp_using_decide(m, &e)
+    }
+    pub fn simp_arith(m: &mut SimpM<'_>, e: Expr) -> St {
+        super::simp_arith(m, &e)
+    }
+    pub fn simp_ground(m: &mut SimpM<'_>, e: Expr) -> St {
+        super::simp_ground(m, &e)
+    }
+    pub fn seval(m: &mut SimpM<'_>, e: Expr) -> Res {
+        super::seval(m, &e)
+    }
+    pub fn seval_ground(m: &mut SimpM<'_>, e: Expr) -> St {
+        super::seval_ground(m, &e)
+    }
+    pub fn pre_seval(m: &mut SimpM<'_>, s: &SimprocsArray, e: Expr) -> St {
+        super::pre_seval(m, s, &e)
+    }
+    pub fn post_seval(m: &mut SimpM<'_>, s: &SimprocsArray, e: Expr) -> St {
+        super::post_seval(m, s, &e)
+    }
+    pub fn discharge_ground(m: &mut SimpM<'_>, e: Expr) -> Opt {
+        Ok(lean_types::Option::from_option(super::discharge_ground(
+            m, &e,
+        )?))
+    }
+    pub fn discharge_default_q(m: &mut SimpM<'_>, e: Expr) -> Opt {
+        Ok(lean_types::Option::from_option(super::discharge_default_q(
+            m, &e,
+        )?))
+    }
+    pub fn discharge_rfl(m: &mut SimpM<'_>, e: Expr) -> Opt {
+        Ok(lean_types::Option::from_option(super::discharge_rfl(
+            m, &e,
+        )?))
+    }
+    pub fn is_eqn_thm_hypothesis(e: Expr) -> bool {
+        super::is_eqn_thm_hypothesis(&e)
     }
 }
