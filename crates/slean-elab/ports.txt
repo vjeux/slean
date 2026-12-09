@@ -33,3 +33,4 @@ Lean.Elab.realizeGlobalNameWithInfos = info_tree::main::realize_global_name_with
 # pending (batch off until the landing gate): Lean.Elab.expandOptDeclSig = decl_util::expand_opt_decl_sig
 # pending (batch off until the landing gate): Lean.Elab.expandDeclSig = decl_util::expand_decl_sig
 # pending (batch off until the landing gate): Lean.Elab.sortDeclLevelParams = decl_util::sort_decl_level_params
+# pending (batch off until the landing gate): Lean.Elab.getDeclarationSelectionRef = declaration_range::get_declaration_selection_ref
