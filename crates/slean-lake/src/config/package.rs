@@ -9,6 +9,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::config::module::normalize;
 use crate::util::file_path::join_relative_port;
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
@@ -20,21 +21,6 @@ fn field(o: &Obj, i: usize) -> &Obj {
 
 fn fp(o: &Obj) -> FilePath {
     FilePath::cast_ref(o).clone()
-}
-
-/// `System.FilePath.normalize` (see `config::module`).
-fn normalize(p: FilePath) -> FilePath {
-    if !cfg!(windows) {
-        return p;
-    }
-    let s = p.to_string().as_str();
-    let mut out: String = s.chars().map(|c| if c == '/' { '\\' } else { c }).collect();
-    let b = out.as_bytes();
-    if b.len() >= 2 && b[1] == b':' && b[0].is_ascii_lowercase() {
-        let up = (b[0] as char).to_ascii_uppercase().to_string();
-        out.replace_range(0..1, &up);
-    }
-    FilePath::mk(LString::new(&out))
 }
 
 /// `pkg.dir` joined with the configuration's field `i`, normalized.

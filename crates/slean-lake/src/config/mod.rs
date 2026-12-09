@@ -13,3 +13,4 @@ pub mod module;
 pub mod out_format;
 pub mod package;
 pub mod pattern;
+pub mod workspace;

@@ -23,7 +23,7 @@ fn fp(o: &Obj) -> FilePath {
 
 /// `System.FilePath.normalize`: on Windows, separators become `\` and a drive letter upper case;
 /// elsewhere the path itself.
-fn normalize(p: FilePath) -> FilePath {
+pub(crate) fn normalize(p: FilePath) -> FilePath {
     if !cfg!(windows) {
         return p;
     }
