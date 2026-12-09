@@ -282,9 +282,16 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
         self.state().update(|s| s.with_mctx(mctx));
     }
     fn modify_mctx(&mut self, f: impl FnOnce(MetavarContext) -> MetavarContext) {
+        // `modify fun s => { s with mctx := f s.mctx }`: the context moved out of the state (field
+        // 0), so that `f` updates it in place when nothing else holds it (spec 021 FR10).
         self.state().update(|s| {
-            let mctx = s.mctx().clone();
-            s.with_mctx(f(mctx))
+            let mut o = s.into_obj();
+            {
+                let mut sm = o.make_mut().expect("Meta.State: a constructor");
+                let mctx = MetavarContext::from_obj(sm.take(0));
+                sm.set(0, f(mctx).into_obj());
+            }
+            lean_types::lean::meta::basic::State::from_obj(o)
         });
     }
     fn with_meta_ctx<R>(&mut self, ctx: &MetaContext, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R {
@@ -376,13 +383,21 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
         lean::saved_state_restore(self, s.clone())
     }
     fn mk_fresh_id(&mut self) -> Name {
+        // `modifyGet fun s => (s.ngen.curr, { s with ngen := s.ngen.next })`: the generator moved
+        // out of the state (field 2), so that `next` updates it in place when nothing else holds
+        // it (spec 021 FR10).
         let mut out = None;
         self.inner_mut().state().update(|s| {
-            let g = s.ngen().clone();
-            let idx = g.idx().clone();
-            out = Some(Name::num(g.name_prefix().clone(), idx.clone()));
-            let next = Nat::small(idx.to_small().expect("fresh name index") + 1);
-            s.with_ngen(g.with_idx(next))
+            let mut o = s.into_obj();
+            {
+                let mut sm = o.make_mut().expect("Core.State: a constructor");
+                let g = lean_types::init::meta_types::NameGenerator::from_obj(sm.take(2));
+                let idx = g.idx().clone();
+                out = Some(Name::num(g.name_prefix().clone(), idx.clone()));
+                let next = Nat::small(idx.to_small().expect("fresh name index") + 1);
+                sm.set(2, g.with_idx(next).into_obj());
+            }
+            lean_types::lean::core_m::State::from_obj(o)
         });
         out.expect("set by the update")
     }

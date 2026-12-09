@@ -76,11 +76,17 @@ impl<'a> CoreOps<'a> for CoreM<'a> {
 
     fn modify_env(&mut self, f: impl FnOnce(Environment) -> Environment) {
         let cache = lean::core_cache_default();
-        // TODO(spec 021 FR10): the state keeps its reference to the environment while `f` runs,
-        // so `f` copies it where Lean's compiled code updates it in place.
+        // `modify fun s => { s with env := f s.env, cache := {} }`: the environment moved out of
+        // the state (field 0), so that `f` updates it in place when nothing else holds it (spec
+        // 021 FR10).
         self.state().update(|s| {
-            let env = s.env().clone();
-            s.with_env(f(env)).with_cache(cache)
+            let mut o = s.into_obj();
+            {
+                let mut sm = o.make_mut().expect("Core.State: a constructor");
+                let env = Environment::from_obj(sm.take(0));
+                sm.set(0, f(env).into_obj());
+            }
+            lean_types::lean::core_m::State::from_obj(o).with_cache(cache)
         });
     }
 

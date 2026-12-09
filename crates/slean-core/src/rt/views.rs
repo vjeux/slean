@@ -50,65 +50,112 @@ pub trait ExprExt {
     fn fvar_id(&self) -> &FVarId;
 }
 
+/// `Expr`'s constructor tags (Lean/Expr.lean).
+pub mod expr_tag {
+    pub const BVAR: u8 = 0;
+    pub const FVAR: u8 = 1;
+    pub const MVAR: u8 = 2;
+    pub const SORT: u8 = 3;
+    pub const CONST: u8 = 4;
+    pub const APP: u8 = 5;
+    pub const LAM: u8 = 6;
+    pub const FORALL_E: u8 = 7;
+    pub const LET_E: u8 = 8;
+    pub const LIT: u8 = 9;
+    pub const MDATA: u8 = 10;
+    pub const PROJ: u8 = 11;
+}
+
+/// The constructor tag of `e`, without building a view.
+#[inline]
+pub fn expr_tag(e: &Expr) -> u8 {
+    e.as_obj().ctor().map_or(u8::MAX, |c| c.tag())
+}
+
+/// `.app f a`'s function and argument, without building a view (spine walks are hot).
+#[inline]
+pub fn app_parts(e: &Expr) -> Option<(&Expr, &Expr)> {
+    let c = e.as_obj().ctor()?;
+    if c.tag() == expr_tag::APP {
+        Some((
+            <Expr as Value>::cast_ref(c.field(0)),
+            <Expr as Value>::cast_ref(c.field(1)),
+        ))
+    } else {
+        None
+    }
+}
+
+/// Field 0 of `e` when its tag is `tag` (the single-field constructors' payload).
+#[inline]
+fn field0_if<T: Value>(e: &Expr, tag: u8) -> Option<&T> {
+    let c = e.as_obj().ctor()?;
+    if c.tag() == tag {
+        Some(<T as Value>::cast_ref(c.field(0)))
+    } else {
+        None
+    }
+}
+
 impl ExprExt for Expr {
     fn has_mvar(&self) -> bool {
         (self.data() >> 41) & 3 != 0
     }
+    #[inline]
     fn get_app_fn(&self) -> &Expr {
         let mut e = self;
-        while let ExprView::App { r#fn, .. } = e.view() {
-            e = r#fn;
+        while let Some((f, _)) = app_parts(e) {
+            e = f;
         }
         e
     }
+    #[inline]
     fn get_app_num_args(&self) -> usize {
         let mut e = self;
         let mut n = 0;
-        while let ExprView::App { r#fn, .. } = e.view() {
-            e = r#fn;
+        while let Some((f, _)) = app_parts(e) {
+            e = f;
             n += 1;
         }
         n
     }
     fn get_app_args(&self) -> Vec<Expr> {
-        let mut args = vec![];
+        let mut args = Vec::with_capacity(self.get_app_num_args());
         let mut e = self;
-        while let ExprView::App { r#fn, arg } = e.view() {
-            args.push(arg.clone());
-            e = r#fn;
+        while let Some((f, a)) = app_parts(e) {
+            args.push(a.clone());
+            e = f;
         }
         args.reverse();
         args
     }
+    #[inline]
     fn is_forall(&self) -> bool {
-        matches!(self.view(), ExprView::ForallE { .. })
+        expr_tag(self) == expr_tag::FORALL_E
     }
+    #[inline]
     fn is_mvar(&self) -> bool {
-        matches!(self.view(), ExprView::Mvar { .. })
+        expr_tag(self) == expr_tag::MVAR
     }
+    #[inline]
     fn is_fvar(&self) -> bool {
-        matches!(self.view(), ExprView::Fvar { .. })
+        expr_tag(self) == expr_tag::FVAR
     }
+    #[inline]
     fn is_const(&self) -> bool {
-        matches!(self.view(), ExprView::Const { .. })
+        expr_tag(self) == expr_tag::CONST
     }
+    #[inline]
     fn const_name(&self) -> Option<&Name> {
-        match self.view() {
-            ExprView::Const { decl_name, .. } => Some(decl_name),
-            _ => None,
-        }
+        field0_if::<Name>(self, expr_tag::CONST)
     }
+    #[inline]
     fn mvar_id(&self) -> &MVarId {
-        match self.view() {
-            ExprView::Mvar { mvar_id } => mvar_id,
-            _ => panic!("mvarId!: metavariable expected"),
-        }
+        field0_if::<MVarId>(self, expr_tag::MVAR).expect("mvarId!: metavariable expected")
     }
+    #[inline]
     fn fvar_id(&self) -> &FVarId {
-        match self.view() {
-            ExprView::Fvar { fvar_id } => fvar_id,
-            _ => panic!("fvarId!: free variable expected"),
-        }
+        field0_if::<FVarId>(self, expr_tag::FVAR).expect("fvarId!: free variable expected")
     }
 }
 
