@@ -1093,6 +1093,28 @@ fn rust_ty(t: &slean_ir::types::IrType) -> &'static str {
 }
 
 /// `cargo xtask decl-sigs`: see [`DECL_SIGS_USAGE`].
+/// The C symbol a call of `d` links against: an `extern`'s C entry (`@[extern "lean_io_realpath"]`;
+/// its `l_` name does not exist), else the mangled `l_` name. An inline C extern has no symbol:
+/// the line says so and names its boxed wrapper.
+fn c_symbol(d: &Decl) -> String {
+    use slean_ir::types::ExternEntry;
+    let mangled = d.name().mangle("l_");
+    let Decl::Extern { ext, .. } = d else {
+        return mangled;
+    };
+    let c = |b: &slean_ir::name::Name| matches!(b.to_string().as_str(), "c" | "all");
+    match ext.iter().find(|e| match e {
+        ExternEntry::Adhoc(b) | ExternEntry::Inline(b, _) | ExternEntry::Standard(b, _) => c(b),
+        ExternEntry::Opaque => false,
+    }) {
+        Some(ExternEntry::Standard(_, sym)) => sym.clone(),
+        Some(ExternEntry::Inline(_, expr)) => {
+            format!("{mangled}___boxed /* inline C `{expr}`, no symbol of its own */")
+        }
+        _ => mangled,
+    }
+}
+
 pub fn decl_sigs(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut lib = None;
     let mut names = Vec::new();
@@ -1124,7 +1146,7 @@ pub fn decl_sigs(args: impl Iterator<Item = String>) -> Result<(), String> {
                     .collect();
                 let line = format!(
                     "    fn {}({}) -> {}; // {} {}",
-                    d.name().mangle("l_"),
+                    c_symbol(d),
                     params.join(", "),
                     rust_ty(d.result_type()),
                     d.name(),
@@ -1148,6 +1170,37 @@ pub fn decl_sigs(args: impl Iterator<Item = String>) -> Result<(), String> {
 mod tests {
     use super::ordered_imports;
     use std::collections::BTreeSet;
+
+    /// spec 004 FR14: `decl-sigs` names the symbol a call links against: an extern's C entry
+    /// (`IO.FS.realPath` is `lean_io_realpath`; `l_IO_FS_realPath` does not exist), the mangled
+    /// name otherwise.
+    #[test]
+    fn decl_sigs_name_an_externs_c_symbol() {
+        use slean_ir::name::Name;
+        use slean_ir::types::{Decl, ExternEntry, IrType};
+        let n = |s: &str| s.split('.').fold(Name::from_comps(vec![]), |n, c| n.str(c));
+        let ext = |e: ExternEntry| Decl::Extern {
+            name: n("IO.FS.realPath"),
+            params: vec![],
+            ty: IrType::Object,
+            ext: vec![e],
+        };
+        assert_eq!(
+            super::c_symbol(&ext(ExternEntry::Standard(
+                n("all"),
+                "lean_io_realpath".into()
+            ))),
+            "lean_io_realpath"
+        );
+        assert!(
+            super::c_symbol(&ext(ExternEntry::Inline(n("c"), "#1 + #2".into())))
+                .starts_with("l_IO_FS_realPath___boxed")
+        );
+        assert_eq!(
+            super::c_symbol(&ext(ExternEntry::Opaque)),
+            "l_IO_FS_realPath"
+        );
+    }
 
     fn header(entries: &[(&str, bool)]) -> Vec<(String, bool)> {
         entries.iter().map(|(s, m)| (s.to_string(), *m)).collect()

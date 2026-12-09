@@ -75,6 +75,7 @@ These change the generated IR and C, which must stay byte-identical to Lean's (s
 | Borrowed `Task.get`; don't share freshly allocated empty arrays in CSE | claimed ([mizchi/lean4#1] §2.4) | IR |
 | JIT on by default | waiting on its Mathlib run being identical (spec 015 DEC-1) | oracle, then IR |
 | AOT library must not slow the edit loop: a touched file costs 17.4 s with AOT vs 7.7 s without | measured on Mathlib | build, in progress |
+| Load the AOT library without eager relocation (lazy binding, a prelinked or mmap'd image): every process pays ~0.35 G instructions to load it | measured: mathlib/startup 13.32 G with AOT vs 12.97 G with SLEAN_AOT=0 at 15967573 (wall 4.77 s vs 5.89 s: AOT still wins overall) | build |
 
 ## Fast kernel (paused, spec 002 DEC-9)
 
