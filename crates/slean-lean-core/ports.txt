@@ -1,0 +1,12 @@
+# Ported Lean declarations and their Rust functions (paths from this crate's root).
+# `cargo xtask abi-gen --exports --lean-build <dir>` generates src/gen/exports.rs from this list.
+Lean.privateHeader = private_name::private_header
+Lean.mkPrivateNameCore = private_name::mk_private_name_core
+Lean.isPrivateName = private_name::is_private_name
+Lean.isPrivatePrefix = private_name::is_private_prefix
+_private.Lean.PrivateName.0.Lean.isPrivatePrefix.go = private_name::is_private_prefix_go
+_private.Lean.PrivateName.0.Lean.privateToUserNameAux = private_name::private_to_user_name_aux
+Lean.privateToUserName? = private_name::private_to_user_name_q
+Lean.privateToUserName = private_name::private_to_user_name
+_private.Lean.PrivateName.0.Lean.privatePrefixAux = private_name::private_prefix_aux
+Lean.privatePrefix? = private_name::private_prefix_q

@@ -1083,6 +1083,7 @@ dependencies = [
  "slean-image",
  "slean-ir",
  "slean-kernel-lean",
+ "slean-lean-core",
  "slean-leanobj",
  "slean-meta",
  "slean-olean-abi",
@@ -1194,6 +1195,17 @@ dependencies = [
  "slean-panic",
  "slean-rt",
  "slean-rt-std",
+]
+
+[[package]]
+name = "slean-lean-core"
+version = "0.0.0"
+dependencies = [
+ "lean-calls",
+ "lean-obj",
+ "lean-types",
+ "slean-leanobj",
+ "slean-rt",
 ]
 
 [[package]]

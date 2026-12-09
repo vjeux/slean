@@ -13,6 +13,7 @@ slean-image = { path = "../slean-image" }
 slean-meta = { path = "../slean-meta" }
 slean-core = { path = "../slean-core" }
 slean-elab = { path = "../slean-elab" }
+slean-lean-core = { path = "../slean-lean-core" }
 slean-kernel-lean = { path = "../slean-kernel-lean" }
 slean-grind = { path = "../slean-grind" }
 slean-sym = { path = "../slean-sym" }

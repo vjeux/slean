@@ -120,5 +120,6 @@ pub fn kernel_entry_points() -> Vec<*const ()> {
 pub fn legacy_entry_points() -> Vec<*const ()> {
     let mut v = slean_core::legacy::entry_points();
     v.extend(slean_elab::entry_points());
+    v.extend(slean_lean_core::entry_points());
     v
 }

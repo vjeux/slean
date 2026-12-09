@@ -266,6 +266,7 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
 /// Tier-3 crates: their lib.rs MUST say `#![forbid(unsafe_code)]` (spec 003 FR1).
 pub(crate) const FORBID: &[&str] = &[
     "slean-elab",
+    "slean-lean-core",
     "lean-types",
     "slean-grammar",
     "slean-rt-std",
