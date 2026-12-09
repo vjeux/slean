@@ -994,8 +994,8 @@ pub fn main(
 ) -> MetaResult<Option<AbstractMVarsResult>> {
     let hb = core_lean::get_num_heartbeats();
     let ctx = m.inner().ctx();
-    let cold = ctx.to_cold().clone().with_init_heartbeats(hb);
-    let cctx = ctx.clone().with_to_cold(cold);
+    let cold = slean_core::rt::core_m::copy_of(ctx.to_cold()).with_init_heartbeats(hb);
+    let cctx = slean_core::rt::core_m::copy_of(&ctx).with_to_cold(cold);
     m.with_inner(
         |c| c.rebind(&cctx),
         |m| {
@@ -1131,7 +1131,7 @@ fn synth_instance_core_body(
     max_result_size: usize,
     parent_recording: bool,
 ) -> MetaResult<Option<Expr>> {
-    let cctx = m.inner().ctx().clone().with_is_recording_deps(true);
+    let cctx = slean_core::rt::core_m::copy_of(m.inner().ctx()).with_is_recording_deps(true);
     m.with_inner(
         |c| c.rebind(&cctx),
         |m| {
@@ -1142,9 +1142,7 @@ fn synth_instance_core_body(
                 |m, _| Ok(m!(m.instantiate_mvars(ty.clone()))),
                 |m| {
                     let keyed = lean::config_to_config_with_key(lean::synth_instance_config());
-                    let ctx = m
-                        .ctx()
-                        .clone()
+                    let ctx = slean_core::rt::core_m::copy_of(m.ctx())
                         .with_keyed_config(keyed)
                         .with_in_type_class_resolution(true);
                     m.with_meta_ctx(&ctx, |m| {
@@ -1371,9 +1369,8 @@ fn check_hit(
     let attempt = |m: &mut MetaM<'_>| -> MetaResult<lean_types::Option<AbstractMVarsResult>> {
         let hb = core_lean::get_num_heartbeats();
         let ctx = m.inner().ctx();
-        let cctx = ctx
-            .clone()
-            .with_to_cold(ctx.to_cold().clone().with_init_heartbeats(hb));
+        let cctx = slean_core::rt::core_m::copy_of(&ctx)
+            .with_to_cold(slean_core::rt::core_m::copy_of(ctx.to_cold()).with_init_heartbeats(hb));
         m.with_inner(
             |c| c.rebind(&cctx),
             |m| {
@@ -1449,9 +1446,7 @@ pub fn with_options_unrestricted_meta<R>(
     let (name, default) = core_lean::max_rec_depth_option();
     let max_rec_depth = slean_core::rt::options::get_nat(&options, &name, default);
     let ctx = m.inner().ctx().clone();
-    let cold = ctx
-        .to_cold()
-        .clone()
+    let cold = slean_core::rt::core_m::copy_of(ctx.to_cold())
         .with_options(options)
         .with_max_rec_depth(Nat::small(max_rec_depth));
     let cctx = ctx.with_to_cold(cold).with_option_flags(flags);
@@ -1486,9 +1481,7 @@ pub fn synth_pending(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
                 return Ok(false);
             }
             // `withIncSynthPending`.
-            let ctx = m
-                .ctx()
-                .clone()
+            let ctx = slean_core::rt::core_m::copy_of(m.ctx())
                 .with_synth_pending_depth(Nat::small(depth + 1));
             m.with_meta_ctx(&ctx, |m| {
                 trace_m(m, C_SYNTH_PENDING.get(), |_| {

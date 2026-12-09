@@ -606,9 +606,27 @@ pub fn environment_find_q(
     env: &Environment,
     n: &Name,
 ) -> Option<lean_types::lean::declaration::ConstantInfo> {
-    lc::environment::environment_find_q_(env.clone(), n.clone(), false)
+    use lean_containers::HashMapExt;
+    use lean_types::lean::data::s_map::SMapApi as _;
+    use lean_types::lean::environment::{
+        KernelEnvironmentApi as _, LeanEnvironmentApi as _, VisibilityMapApi as _,
+    };
+    // `if let some c := (env.base.get env).constants.map₁[n]? then return c`: the imported
+    // constants, read in place (the compiled call takes `env` and `n` owned and boxes its
+    // result).
+    let base = env.base();
+    let kenv = if env.is_exporting() {
+        base.public()
+    } else {
+        base.private()
+    };
+    if let Some(c) = kenv.constants().map1().get(n) {
+        return Some(c.clone());
+    }
+    // `env.findAsyncCore? n |>.map (·.toConstantInfo)`.
+    lc::environment::find_async_core_q(env.clone(), n.clone(), false)
         .get()
-        .cloned()
+        .map(|c| lc::environment::to_constant_info(c.clone()))
 }
 
 /// `mvarId.assign val`.
@@ -647,9 +665,7 @@ pub fn with_config<R>(
     k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
 ) -> MetaResult<R> {
     use crate::basic::MetaOps;
-    let ctx = m
-        .context()
-        .clone()
+    let ctx = slean_core::rt::core_m::copy_of(m.context())
         .with_keyed_config(config_to_config_with_key(cfg));
     m.with_meta_ctx(&ctx, k)
 }
@@ -922,4 +938,48 @@ pub fn assign_level_mvar(m: &mut MetaM<'_>, id: lean_types::lean::level::LevelMV
             Level,
         >| { la.insert(id, val) },
     );
+}
+
+/// Whether `Match.Extension.getMatcherInfo? env declName` may find something: it answers `none`
+/// for a name whose last component (macro scopes erased) does not start with `match_`, without
+/// reading the environment. `true` (look it up) for a name with macro scopes.
+pub fn may_be_matcher_name(n: &Name) -> bool {
+    use lean_types::init::prelude::NameView;
+    // `n.hasMacroScopes`: the first string component, below the numeric ones, is `_hyg`.
+    let mut cur = n;
+    loop {
+        match cur.view() {
+            NameView::Num { pre, .. } => cur = pre,
+            NameView::Str { str, .. } => {
+                if str.as_str() == "_hyg" {
+                    return true;
+                }
+                break;
+            }
+            _ => break,
+        }
+    }
+    match n.view() {
+        NameView::Str { str, .. } => str.as_str().starts_with("match_"),
+        _ => false,
+    }
+}
+
+/// `Match.Extension.getMatcherInfo? env declName` (`getMatcherInfoCore?`).
+pub fn get_matcher_info_q(
+    env: &Environment,
+    n: &Name,
+) -> Option<lean_types::lean::meta::r#match::matcher_info::MatcherInfo> {
+    if !may_be_matcher_name(n) {
+        return None;
+    }
+    lc::meta::r#match::matcher_info::extension_get_matcher_info_q(env.clone(), n.clone())
+        .get()
+        .cloned()
+}
+
+/// `isMatcherCore env declName`.
+pub fn is_matcher_core(env: &Environment, n: &Name) -> bool {
+    may_be_matcher_name(n)
+        && lc::meta::r#match::matcher_info::is_matcher_core(env.clone(), n.clone())
 }

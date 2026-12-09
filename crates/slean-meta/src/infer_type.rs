@@ -460,8 +460,7 @@ pub fn with_infer_type_config<R>(
         {
             k(m)
         } else {
-            let cfg = cfg
-                .clone()
+            let cfg = slean_core::rt::core_m::copy_of(cfg)
                 .with_beta(true)
                 .with_iota(true)
                 .with_zeta(true)
@@ -992,9 +991,12 @@ pub fn infer_argument_types_n(m: &mut MetaM<'_>, n: usize, e: &Expr) -> MetaResu
 }
 
 /// `e.consumeMData`.
-fn consume_mdata(e: &Expr) -> &Expr {
+pub(crate) fn consume_mdata(e: &Expr) -> &Expr {
     let mut e = e;
-    while let ExprView::Mdata { expr, .. } = e.view() {
+    while expr_tag(e) == expr_tag::MDATA {
+        let ExprView::Mdata { expr, .. } = e.view() else {
+            unreachable!("Expr: an mdata")
+        };
         e = expr;
     }
     e

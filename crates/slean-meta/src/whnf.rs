@@ -149,7 +149,13 @@ fn record_unfold(m: &mut MetaM<'_>, n: Name) -> MetaResult<()> {
     lc::meta::basic::record_unfold(m, n).map(drop)
 }
 
+/// `recordUnfoldAxiom n`: a `modifyDiag`, so nothing unless diagnostics are enabled (checked here
+/// first: the compiled call takes the handle's contexts owned).
 fn record_unfold_axiom(m: &mut MetaM<'_>, n: Name) -> MetaResult<()> {
+    use slean_core::rt::core_m::CoreOps;
+    if !m.inner().is_diagnostics_enabled() {
+        return Ok(());
+    }
     lc::meta::basic::record_unfold_axiom(m, n).map(drop)
 }
 
@@ -753,9 +759,7 @@ fn whnf_matcher(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         TransparencyMode::Reducible | TransparencyMode::Instances | TransparencyMode::Implicit
     ) {
         let kc = lean::config_with_key_with_can_unfold_at_matcher_pred(m.context().keyed_config());
-        let ctx = m
-            .context()
-            .clone()
+        let ctx = slean_core::rt::core_m::copy_of(m.context())
             .with_custom_can_unfold_predicate_q(lean_types::Option::none())
             .with_keyed_config(kc);
         m.with_meta_ctx(&ctx, |m| m.whnf(e))
@@ -766,20 +770,18 @@ fn whnf_matcher(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
 
 /// `reduceMatcher? e`.
 pub fn reduce_matcher_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<ReduceMatcherResult> {
-    let e = lc::expr::consume_m_data(e);
-    let ExprView::Const {
-        decl_name,
-        us: decl_levels,
-    } = e.get_app_fn().view()
-    else {
+    let e = crate::infer_type::consume_mdata(e).clone();
+    let Some(decl_name) = e.get_app_fn().const_name() else {
         return Ok(ReduceMatcherResult::NotMatcher);
     };
-    let Some(info) =
-        lc::meta::r#match::matcher_info::extension_get_matcher_info_q(m.env(), decl_name.clone())
-            .get()
-            .cloned()
-    else {
+    let Some(info) = m.with_env_ref(|env| lean::get_matcher_info_q(env, decl_name)) else {
         return Ok(ReduceMatcherResult::NotMatcher);
+    };
+    let ExprView::Const {
+        us: decl_levels, ..
+    } = e.get_app_fn().view()
+    else {
+        unreachable!("reduceMatcher?: a constant")
     };
     let args = e.get_app_args();
     let num_params = nat_usize(info.num_params());
@@ -1334,12 +1336,8 @@ pub fn unfold_definition_q(m: &mut MetaM<'_>, e: &Expr, ignore: bool) -> MetaRes
                     Ok(Some(r))
                 }
                 _ => {
-                    if lc::meta::r#match::matcher_info::extension_get_matcher_info_q(
-                        m.env(),
-                        f_name,
-                    )
-                    .get()
-                    .is_some()
+                    if m.with_env_ref(|env| lean::get_matcher_info_q(env, &f_name))
+                        .is_some()
                     {
                         Ok(None)
                     } else {
@@ -1421,8 +1419,8 @@ pub fn whnf_core_unfolding_annotations(m: &mut MetaM<'_>, e: Expr) -> MetaResult
 
 /// `reduceRecMatcher? e`.
 pub fn reduce_rec_matcher_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
-    let e = lc::expr::consume_m_data(e);
-    if !matches!(e.view(), ExprView::App { .. }) {
+    let e = crate::infer_type::consume_mdata(e).clone();
+    if expr_tag(&e) != expr_tag::APP {
         return Ok(None);
     }
     if let ReduceMatcherResult::Reduced(r) = reduce_matcher_q(m, &e)? {

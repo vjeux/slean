@@ -169,8 +169,7 @@ fn discharge_body(m: &mut SimpM<'_>, x: Expr, ty: Expr) -> R<DischargeResult> {
         return Ok(DischargeResult::MaxDepth);
     }
     // `withIncDischargeDepth`.
-    let ctx2 = ctx
-        .clone()
+    let ctx2 = slean_core::rt::core_m::copy_of(&ctx)
         .with_discharge_depth(ctx.discharge_depth().wrapping_add(1));
     m.with_simp_ctx(&ctx2, |m| {
         let used = m.with_simp_state(|s| s.used_theorems().clone());
@@ -757,7 +756,7 @@ pub(crate) fn with_transparency<T>(
         mode as u8,
         m.meta_m().ctx().keyed_config().clone(),
     );
-    let ctx = m.meta_m().ctx().clone().with_keyed_config(keyed);
+    let ctx = slean_core::rt::core_m::copy_of(m.meta_m().ctx()).with_keyed_config(keyed);
     crate::main::with_meta_ctx(m, &ctx, f)
 }
 
@@ -976,13 +975,10 @@ pub fn simp_match(m: &mut SimpM<'_>, e: &Expr) -> R<Step> {
     let Some(decl_name) = e.get_app_fn().const_name().cloned() else {
         return Ok(step_continue());
     };
-    let info = m.meta_m().with_env_ref(|env| {
-        lc::meta::r#match::matcher_info::extension_get_matcher_info_q(
-            env.clone(),
-            decl_name.clone(),
-        )
-    });
-    let Some(info) = info.get().cloned() else {
+    let info = m
+        .meta_m()
+        .with_env_ref(|env| slean_meta::imports::get_matcher_info_q(env, &decl_name));
+    let Some(info) = info else {
         return Ok(step_continue());
     };
     if let Some(r) = simp_match_discrs_q(m, &info, e)? {
@@ -1112,9 +1108,8 @@ fn get_const_info(m: &mut SimpM<'_>, n: &Name) -> R<lean_types::lean::declaratio
 }
 
 fn is_matcher(m: &mut SimpM<'_>, n: &Name) -> bool {
-    m.meta_m().with_env_ref(|env| {
-        lc::meta::r#match::matcher_info::is_matcher_core(env.clone(), n.clone())
-    })
+    m.meta_m()
+        .with_env_ref(|env| slean_meta::imports::is_matcher_core(env, n))
 }
 
 fn origin_decl(n: &Name) -> Origin {

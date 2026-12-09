@@ -125,33 +125,45 @@ impl Obj {
     /// The constructor object for in-place update: `self` itself when exclusive, else a copy
     /// (fields retained, scalars copied) that replaces `self`. `None` for a non-constructor.
     pub fn make_mut(&mut self) -> Option<CtorMut<'_>> {
-        let (tag, num_objs, scalar_size) = {
+        let (num_objs, scalar_size) = {
             let c = self.ctor()?;
-            (c.tag, c.num_objs, c.scalar_size)
+            (c.num_objs, c.scalar_size)
         };
         if !self.is_exclusive() {
-            // SAFETY: a fresh object of the same shape; each field is retained once for the
-            // copy; the scalar bytes are inside both objects.
-            let copy = unsafe {
-                let o = lean_alloc_ctor(tag as u32, num_objs as u32, scalar_size as u32);
-                for i in 0..num_objs {
-                    let f = lean_ctor_get(self.ptr, i as u32);
-                    lean_inc(f);
-                    *lean_ctor_obj_cptr(o).add(i) = f;
-                }
-                std::ptr::copy_nonoverlapping(
-                    lean_ctor_scalar_cptr(self.ptr),
-                    lean_ctor_scalar_cptr(o),
-                    scalar_size,
-                );
-                Obj::from_raw(o)
-            };
-            *self = copy;
+            *self = self.copy_ctor()?;
         }
         Some(CtorMut {
             obj: self,
             num_objs,
             scalar_size,
+        })
+    }
+
+    /// An exclusive copy of this constructor object (fields retained, scalars copied), made
+    /// without taking a reference to `self`: `{ c with … }` on a borrowed `c` is
+    /// `c.copy_ctor()` then an in-place `make_mut`, where `c.clone().make_mut()` would also
+    /// retain and release `c` (two atomic updates on a shared object). `None` for a
+    /// non-constructor.
+    pub fn copy_ctor(&self) -> Option<Obj> {
+        let (tag, num_objs, scalar_size) = {
+            let c = self.ctor()?;
+            (c.tag, c.num_objs, c.scalar_size)
+        };
+        // SAFETY: a fresh object of the same shape; each field is retained once for the copy;
+        // the scalar bytes are inside both objects.
+        Some(unsafe {
+            let o = lean_alloc_ctor(tag as u32, num_objs as u32, scalar_size as u32);
+            for i in 0..num_objs {
+                let f = lean_ctor_get(self.ptr, i as u32);
+                lean_inc(f);
+                *lean_ctor_obj_cptr(o).add(i) = f;
+            }
+            std::ptr::copy_nonoverlapping(
+                lean_ctor_scalar_cptr(self.ptr),
+                lean_ctor_scalar_cptr(o),
+                scalar_size,
+            );
+            Obj::from_raw(o)
         })
     }
 

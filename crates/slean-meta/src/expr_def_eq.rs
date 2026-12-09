@@ -18,6 +18,7 @@ use slean_core::rt::trace::{
     add_trace, bool_trace_result, is_tracing_enabled_for, with_trace_node_before,
 };
 use slean_core::rt::views::*;
+use slean_leanobj::fx::FxHashSet;
 use std::collections::{HashMap, HashSet};
 
 slean_core::static_name! {
@@ -261,8 +262,7 @@ fn with_beta_iota_zeta_proj<R>(
     {
         k(m)
     } else {
-        let cfg = cfg
-            .clone()
+        let cfg = slean_core::rt::core_m::copy_of(cfg)
             .with_beta(true)
             .with_iota(true)
             .with_zeta(true)
@@ -695,7 +695,7 @@ fn is_def_eq_binding_aux(
                 let subst = LArray::from_vec(fvars.clone());
                 let e1 = lc::expr::instantiate_rev(&e1, &subst);
                 let e2 = lc::expr::instantiate_rev(&e2, &subst);
-                let ctx = m.context().clone().with_lctx(lctx);
+                let ctx = slean_core::rt::core_m::copy_of(m.context()).with_lctx(lctx);
                 return m.with_meta_ctx(&ctx, |m| {
                     let mut k = |m: &mut MetaM<'_>| def_eq(m, e1.clone(), e2.clone());
                     is_def_eq_binding_domain(m, &fvars, &ds2, 0, &mut k)
@@ -960,7 +960,7 @@ fn collect_let_decls_from(
     e: &Expr,
 ) -> MetaResult<()> {
     let e = m.instantiate_mvars(e.clone());
-    let mut visited: HashSet<usize> = HashSet::new();
+    let mut visited: FxHashSet<usize> = FxHashSet::default();
     let mut stack = vec![e];
     while let Some(e) = stack.pop() {
         if !visited.insert(e.as_obj().addr()) {
@@ -1376,7 +1376,7 @@ fn find_local_decl_depends_on(
     d: &LocalDecl,
     to_erase: &[FVarId],
 ) -> MetaResult<bool> {
-    let mut visited: HashSet<usize> = HashSet::new();
+    let mut visited: FxHashSet<usize> = FxHashSet::default();
     if depends_on_main(m, d.type_(), to_erase, &mut visited)? {
         return Ok(true);
     }
@@ -1388,7 +1388,12 @@ fn find_local_decl_depends_on(
 
 /// `dependsOn e fvarId` (`exprDependsOn`: `findExprDependsOn e (fvarId == ·)`).
 pub fn expr_depends_on(m: &mut MetaM<'_>, e: &Expr, fvar_id: &FVarId) -> MetaResult<bool> {
-    depends_on_main(m, e, std::slice::from_ref(fvar_id), &mut HashSet::new())
+    depends_on_main(
+        m,
+        e,
+        std::slice::from_ref(fvar_id),
+        &mut FxHashSet::default(),
+    )
 }
 
 /// `DependsOn.main pf (fun _ => false) e` with `pf := (toErase.contains ·)`; instantiating
@@ -1398,7 +1403,7 @@ fn depends_on_main(
     m: &mut MetaM<'_>,
     e: &Expr,
     to_erase: &[FVarId],
-    visited: &mut HashSet<usize>,
+    visited: &mut FxHashSet<usize>,
 ) -> MetaResult<bool> {
     if !e.has_fvar() && !e.has_mvar() {
         return Ok(false);
@@ -1410,7 +1415,7 @@ fn depends_on_visit(
     m: &mut MetaM<'_>,
     e: &Expr,
     to_erase: &[FVarId],
-    visited: &mut HashSet<usize>,
+    visited: &mut FxHashSet<usize>,
 ) -> MetaResult<bool> {
     if !e.has_mvar() && !e.has_fvar() {
         return Ok(false);
@@ -1425,7 +1430,7 @@ fn depends_on_visit_app(
     m: &mut MetaM<'_>,
     e: &Expr,
     to_erase: &[FVarId],
-    visited: &mut HashSet<usize>,
+    visited: &mut FxHashSet<usize>,
 ) -> MetaResult<bool> {
     match e.view() {
         ExprView::App { r#fn, arg } => Ok(depends_on_visit_app(m, r#fn, to_erase, visited)?
@@ -1438,7 +1443,7 @@ fn depends_on_visit_main(
     m: &mut MetaM<'_>,
     e: &Expr,
     to_erase: &[FVarId],
-    visited: &mut HashSet<usize>,
+    visited: &mut FxHashSet<usize>,
 ) -> MetaResult<bool> {
     match e.view() {
         ExprView::Proj { r#struct, .. } => depends_on_visit(m, r#struct, to_erase, visited),
@@ -1553,7 +1558,7 @@ fn check_assignment_quick(
     if !e.has_expr_mvar() && !e.has_fvar() {
         return true;
     }
-    let mut visited: HashSet<usize> = HashSet::new();
+    let mut visited: FxHashSet<usize> = FxHashSet::default();
     let fvars_arr = expr_array(fvars);
     quick_visit(
         has_ctx_locals,
@@ -1578,7 +1583,7 @@ fn quick_visit(
     fvars: &[Expr],
     fvars_arr: &LArray<Expr>,
     e: &Expr,
-    visited: &mut HashSet<usize>,
+    visited: &mut FxHashSet<usize>,
 ) -> bool {
     if !e.has_expr_mvar() && !e.has_fvar() {
         return true;
@@ -1586,7 +1591,7 @@ fn quick_visit(
     if !visited.insert(e.as_obj().addr()) {
         return true;
     }
-    let v = |x: &Expr, visited: &mut HashSet<usize>| {
+    let v = |x: &Expr, visited: &mut FxHashSet<usize>| {
         quick_visit(
             has_ctx_locals,
             mctx,
@@ -1735,7 +1740,7 @@ fn type_occurs_check(mctx: &MetavarContext, id: &MVarId, v: &Expr) -> bool {
     if !v.has_expr_mvar() {
         return true;
     }
-    let mut visited: HashSet<usize> = HashSet::new();
+    let mut visited: FxHashSet<usize> = FxHashSet::default();
     let mut stack = vec![v.clone()];
     while let Some(e) = stack.pop() {
         if !e.has_expr_mvar() {
@@ -2247,7 +2252,7 @@ fn try_heuristic(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<bool> {
     };
     let info = info.clone();
     if !(is_non_trivial_regular(m, &info)?
-        || lc::meta::r#match::matcher_info::is_matcher_core(m.env(), t_name.clone()))
+        || m.with_env_ref(|env| lean::is_matcher_core(env, &t_name)))
         && !(t.has_expr_mvar() || s.has_expr_mvar())
     {
         return Ok(false);
@@ -3252,8 +3257,7 @@ fn mk_def_eq_cache_key(
 /// `whnfCoreAtDefEq e`.
 fn whnf_core_at_def_eq(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
     if flags(m) & FLAG_LAZY_WHNF_CORE != 0 {
-        let cfg = m
-            .config()
+        let cfg = slean_core::rt::core_m::copy_of(m.config_ref())
             .with_proj(lean_types::lean::meta::basic::ProjReductionKind::YesWithDeltaI);
         lean::with_config(m, cfg, |m| crate::whnf::whnf_core(m, e))
     } else {

@@ -118,13 +118,13 @@ impl<'a> CoreOps<'a> for CoreM<'a> {
         if curr == max {
             return Err(max_rec_depth_error(self.ref_()));
         }
-        let inner = ctx.clone().with_curr_rec_depth(Nat::small(curr + 1));
+        let inner = copy_of(ctx).with_curr_rec_depth(Nat::small(curr + 1));
         self.with_ctx(&inner, f)
     }
 
     fn with_ref<R>(&mut self, r: Syntax, f: impl FnOnce(&mut CoreM<'_>) -> R) -> R {
         let r = lean::replace_ref(&r, self.ctx().r#ref());
-        let inner = self.ctx().clone().with_ref(r);
+        let inner = copy_of(self.ctx()).with_ref(r);
         self.with_ctx(&inner, f)
     }
 
@@ -132,7 +132,7 @@ impl<'a> CoreOps<'a> for CoreM<'a> {
         let hb = lean::get_num_heartbeats();
         let ctx = self.ctx();
         let cold = ctx.to_cold().clone().with_init_heartbeats(hb);
-        let inner = ctx.clone().with_to_cold(cold);
+        let inner = copy_of(&ctx).with_to_cold(cold);
         self.with_ctx(&inner, f)
     }
 
@@ -168,4 +168,12 @@ pub fn max_rec_depth_error(r: Syntax) -> Exception {
         r,
         MessageData::tagged(RUNTIME_MAX_REC_DEPTH.get().clone(), msg),
     )
+}
+
+/// `{ v with … }` on a borrowed object: the generated `with_*` setters applied to an exclusive
+/// copy (`Obj::copy_ctor`), so the borrowed object is neither retained nor released (an atomic
+/// pair when it is shared between threads, as contexts are).
+pub fn copy_of<K: lean_obj::Kind>(v: &lean_obj::Lean<K>) -> lean_obj::Lean<K> {
+    use lean_obj::Value;
+    lean_obj::Lean::from_obj(v.as_obj().copy_ctor().expect("a constructor"))
 }

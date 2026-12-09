@@ -7,9 +7,20 @@ use super::core_m::{CoreM, CoreResult};
 use super::views::*;
 use lean_calls::lean as lc;
 
-/// `Lean.Core.checkSystem moduleName`.
+/// `Lean.Core.checkSystem moduleName`. The hot module names are persistent strings, as the
+/// literals compiled Lean passes (a fresh string per call was a measurable allocation).
 pub fn core_check_system(m: &mut CoreM<'_>, module: &str) -> CoreResult<()> {
-    lc::core_m::check_system(m, LString::new(module)).map(drop)
+    static SIMP: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("simp"));
+    static IS_DEF_EQ: lean_obj::LeanLazy<LString> =
+        lean_obj::LeanLazy::new(|| LString::new("isDefEq"));
+    static WHNF: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("whnf"));
+    let s = match module {
+        "simp" => SIMP.get().clone(),
+        "isDefEq" => IS_DEF_EQ.get().clone(),
+        "whnf" => WHNF.get().clone(),
+        _ => LString::new(module),
+    };
+    lc::core_m::check_system(m, s).map(drop)
 }
 
 /// `Lean.Core.checkInterrupted`.

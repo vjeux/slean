@@ -309,7 +309,7 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
         self.with_ctx(ctx, f)
     }
     fn with_lctx<R>(&mut self, lctx: LocalContext, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R {
-        let ctx = self.ctx().clone().with_lctx(lctx);
+        let ctx = slean_core::rt::core_m::copy_of(self.ctx()).with_lctx(lctx);
         self.with_ctx(&ctx, f)
     }
     fn with_local_context<R>(
@@ -318,9 +318,7 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
         local_insts: LArray<LocalInstance>,
         f: impl FnOnce(&mut MetaM<'_>) -> R,
     ) -> R {
-        let ctx = self
-            .ctx()
-            .clone()
+        let ctx = slean_core::rt::core_m::copy_of(self.ctx())
             .with_lctx(lctx)
             .with_local_instances(local_insts);
         self.with_ctx(&ctx, f)
@@ -335,7 +333,7 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
         }
         let keyed =
             lean::config_with_key_set_transparency(mode as u8, self.ctx().keyed_config().clone());
-        let ctx = self.ctx().clone().with_keyed_config(keyed);
+        let ctx = slean_core::rt::core_m::copy_of(self.ctx()).with_keyed_config(keyed);
         self.with_ctx(&ctx, f)
     }
     fn with_reducible<R>(&mut self, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R {
@@ -357,7 +355,8 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
                 self.inner().ref_(),
             ));
         }
-        let inner_ctx = ctx.clone().with_curr_rec_depth(Nat::small(curr + 1));
+        let inner_ctx =
+            slean_core::rt::core_m::copy_of(ctx).with_curr_rec_depth(Nat::small(curr + 1));
         self.with_inner(|c| c.rebind(&inner_ctx), f)
     }
     fn check_system(&mut self, module: &str) -> MetaResult<()> {
@@ -544,7 +543,7 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
             .local_instances()
             .clone()
             .push(LocalInstance::mk(class_name, fvar.clone()));
-        let ctx = self.ctx().clone().with_local_instances(insts);
+        let ctx = slean_core::rt::core_m::copy_of(self.ctx()).with_local_instances(insts);
         self.with_ctx(&ctx, k)
     }
     fn with_new_local_instances<R>(
@@ -717,7 +716,7 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
         if insts.len() == size {
             return k(&mut self.reborrow());
         }
-        let ctx = self.ctx().clone().with_local_instances(insts);
+        let ctx = slean_core::rt::core_m::copy_of(self.ctx()).with_local_instances(insts);
         self.with_ctx(&ctx, k)
     }
     fn with_existing_local_decls<R>(

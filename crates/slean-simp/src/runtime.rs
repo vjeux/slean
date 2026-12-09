@@ -88,8 +88,7 @@ impl<'a> SimpOps<'a> for SimpM<'a> {
         if curr == max {
             return Err(slean_core::rt::core_m::max_rec_depth_error(core.ref_()));
         }
-        let new_ctx = ctx
-            .clone()
+        let new_ctx = slean_core::rt::core_m::copy_of(ctx)
             .with_curr_rec_depth(lean_obj::Nat::small(curr + 1));
         let mut m =
             self.map_inner(|sl| sl.map_inner(|meta| meta.map_inner(|core| core.rebind(&new_ctx))));

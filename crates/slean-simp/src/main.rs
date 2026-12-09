@@ -105,7 +105,7 @@ fn with_config_with_key<T>(
     f: impl FnOnce(&mut SimpM<'_>) -> R<T>,
 ) -> R<T> {
     use lean_types::lean::meta::basic::ContextApi as _;
-    let ctx = m.meta_m().ctx().clone().with_keyed_config(keyed);
+    let ctx = slean_core::rt::core_m::copy_of(m.meta_m().ctx()).with_keyed_config(keyed);
     let methods = m.ctx();
     let mut m2 = lean_obj::monad::ReaderLayer::new(
         methods,
@@ -257,9 +257,7 @@ fn is_match_def(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
     }
     let f = e.get_app_fn();
     Ok(match f.const_name() {
-        Some(n) => m.with_env_ref(|env| {
-            lc::meta::r#match::matcher_info::is_matcher_core(env.clone(), n.clone())
-        }),
+        Some(n) => m.with_env_ref(|env| slean_meta::imports::is_matcher_core(env, n)),
         None => false,
     })
 }
@@ -469,7 +467,7 @@ pub(crate) fn with_local_decl<T>(
         0,
     );
     let fvar = Expr::fvar(fvar_id);
-    let ctx1 = m.meta_m().ctx().clone().with_lctx(lctx);
+    let ctx1 = slean_core::rt::core_m::copy_of(m.meta_m().ctx()).with_lctx(lctx);
     with_meta_ctx(m, &ctx1, |m| match m.meta_m().is_class(ty)? {
         Some(c) => {
             let decl = m.meta_m().get_fvar_local_decl(&fvar)?;
@@ -480,7 +478,8 @@ pub(crate) fn with_local_decl<T>(
                 use lean_types::lean::metavar_context::LocalInstanceApi as _;
                 lean_types::lean::metavar_context::LocalInstance::mk(c, fvar.clone())
             });
-            let ctx2 = m.meta_m().ctx().clone().with_local_instances(insts);
+            let ctx2 =
+                slean_core::rt::core_m::copy_of(m.meta_m().ctx()).with_local_instances(insts);
             with_meta_ctx(m, &ctx2, |m| k(m, fvar.clone()))
         }
         None => k(m, fvar),
@@ -553,7 +552,7 @@ pub fn with_new_lemmas<T>(
                 }
             }
             if updated {
-                let ctx2 = m.simp_ctx().clone().with_simp_theorems(s);
+                let ctx2 = slean_core::rt::core_m::copy_of(m.simp_ctx()).with_simp_theorems(s);
                 m.with_simp_ctx(&ctx2, f)
             } else {
                 f(m)
@@ -603,9 +602,7 @@ fn lambda_telescope_dsimp_go<T>(
 
 /// `withParent e x`.
 fn with_parent<T>(m: &mut SimpM<'_>, e: &Expr, f: impl FnOnce(&mut SimpM<'_>) -> R<T>) -> R<T> {
-    let ctx = m
-        .simp_ctx()
-        .clone()
+    let ctx = slean_core::rt::core_m::copy_of(m.simp_ctx())
         .with_parent_q(lean_types::Option::from_option(Some(e.clone())));
     m.with_simp_ctx(&ctx, f)
 }
@@ -1201,9 +1198,7 @@ pub fn congr_default(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
         let v = visit_fn(m, result.expr())?;
         st::result_mk_eq_trans(m.meta_m(), &result, v)
     } else {
-        let ctx = m
-            .simp_ctx()
-            .clone()
+        let ctx = slean_core::rt::core_m::copy_of(m.simp_ctx())
             .with_parent_q(lean_types::Option::from_option(Some(e.clone())));
         m.with_simp_ctx(&ctx, |m| st::simp_app_using_congr(m, e))
     }

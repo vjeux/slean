@@ -55,7 +55,7 @@ impl<'a> TermOps<'a> for TermM<'a> {
         self.with_inner(|m| m.rebind(ctx), f)
     }
     fn without_err_to_sorry<R>(&mut self, f: impl FnOnce(&mut TermM<'_>) -> R) -> R {
-        let ctx = self.ctx().clone().with_err_to_sorry(false);
+        let ctx = slean_core::rt::core_m::copy_of(self.ctx()).with_err_to_sorry(false);
         self.with_ctx(&ctx, f)
     }
     fn pending_mvars(&self) -> List<MVarId> {

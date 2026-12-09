@@ -333,7 +333,7 @@ fn process_postponed_step(m: &mut MetaM<'_>, exception_on_failure: bool) -> Meta
         let p = PersistentArrayExt::get(&ps, i)
             .expect("index in range")
             .clone();
-        let ctx = m.context().clone().with_def_eq_ctx_q(p.ctx_q().clone());
+        let ctx = slean_core::rt::core_m::copy_of(m.context()).with_def_eq_ctx_q(p.ctx_q().clone());
         let ok = m.with_meta_ctx(&ctx, |m| {
             crate::level_def_eq::is_level_def_eq_aux_impl(m, p.lhs().clone(), p.rhs().clone())
         })?;
@@ -402,7 +402,7 @@ fn process_postponed_loop(
             continue;
         }
         if !may_postpone && m.config_ref().univ_approx() && !m.context().univ_approx() {
-            let ctx = m.context().clone().with_univ_approx(true);
+            let ctx = slean_core::rt::core_m::copy_of(m.context()).with_univ_approx(true);
             return m.with_meta_ctx(&ctx, |m| {
                 process_postponed_loop(m, may_postpone, exception_on_failure)
             });
@@ -474,9 +474,7 @@ pub fn is_expr_def_eq(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
         m.lctx().clone(),
         m.local_instances().clone(),
     );
-    let ctx = m
-        .context()
-        .clone()
+    let ctx = slean_core::rt::core_m::copy_of(m.context())
         .with_def_eq_ctx_q(lean_types::Option::some(dctx));
     m.with_meta_ctx(&ctx, |m| {
         lean::modify_meta_cache_field(
