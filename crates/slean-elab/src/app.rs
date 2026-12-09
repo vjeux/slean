@@ -3000,3 +3000,153 @@ pub fn elab_app_fn_resolutions(
         Ok(acc)
     })
 }
+
+/// A `TermElabResult`'s value and saved state when it is `.ok`.
+fn term_result_ok(
+    r: &Obj,
+) -> Option<(
+    Expr,
+    lean_types::lean::elab::term::term_elab_m::TermSavedState,
+)> {
+    let c = r.ctor()?;
+    if c.tag() != 0 {
+        return None;
+    }
+    Some((
+        Expr::from_obj(c.field(0).clone()),
+        lean_types::lean::elab::term::term_elab_m::TermSavedState::from_obj(c.field(1).clone()),
+    ))
+}
+
+/// `try x catch _ => false` in `TermElabM` (interrupts and runtime exceptions propagate).
+fn try_or_false(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> Result<bool>) -> Result<bool> {
+    match x(m) {
+        Ok(b) => Ok(b),
+        Err(e)
+            if lean_calls::lean::exception::is_interrupt(&e)
+                || lean_calls::lean::core_m::is_runtime(e.clone()) =>
+        {
+            Err(e)
+        }
+        Err(_) => Ok(false),
+    }
+}
+
+/// `getSuccesses candidates`: the successful candidates, narrowed (when more than one) to those
+/// whose result is not a pending coercion, then to those whose pending problems all resolve.
+pub fn get_successes(m: &mut TermM<'_>, candidates: &LArray<Obj>) -> Result<LArray<Obj>> {
+    use lean_types::lean::elab::synthetic_m_vars::PostponeBehavior;
+    use lean_types::lean::elab::term::term_elab_m::{
+        SyntheticMVarDeclApi as _, SyntheticMVarKindView,
+    };
+    let r1: Vec<Obj> = candidates
+        .iter()
+        .filter(|c| term_result_ok(c).is_some())
+        .cloned()
+        .collect();
+    if r1.len() <= 1 {
+        return Ok(LArray::from_vec(r1));
+    }
+    let mut r2 = Vec::new();
+    for c in candidates.iter() {
+        let Some((e, s)) = term_result_ok(c) else {
+            continue;
+        };
+        let keep = if is_mvar_expr(&e) {
+            try_or_false(m, |m| {
+                lean_calls::lean::elab::term::term_elab_m::restore(m, s, false)?;
+                crate::synthetic_m_vars::synthesize_synthetic_mvars(
+                    m,
+                    PostponeBehavior::Yes,
+                    false,
+                )?;
+                let e = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, e)?;
+                if is_mvar_expr(&e) {
+                    if let Some(decl) =
+                        crate::term::term_elab_m::get_synthetic_mvar_decl_q(m, &mvar_id_of(&e))?
+                            .get()
+                    {
+                        if matches!(decl.kind().view(), SyntheticMVarKindView::Coe { .. }) {
+                            return Ok(false);
+                        }
+                    }
+                }
+                Ok(true)
+            })?
+        } else {
+            true
+        };
+        if keep {
+            r2.push(c.clone());
+        }
+    }
+    if r2.is_empty() {
+        return Ok(LArray::from_vec(r1));
+    }
+    if r2.len() == 1 {
+        return Ok(LArray::from_vec(r2));
+    }
+    let mut r3 = Vec::new();
+    for c in candidates.iter() {
+        let Some((_, s)) = term_result_ok(c) else {
+            continue;
+        };
+        let keep = try_or_false(m, |m| {
+            lean_calls::lean::elab::term::term_elab_m::restore(m, s, false)?;
+            crate::synthetic_m_vars::synthesize_synthetic_mvars(m, PostponeBehavior::No, false)?;
+            Ok(true)
+        })?;
+        if keep {
+            r3.push(c.clone());
+        }
+    }
+    if r3.is_empty() {
+        return Ok(LArray::from_vec(r1));
+    }
+    Ok(LArray::from_vec(r3))
+}
+
+fn is_mvar_expr(e: &Expr) -> bool {
+    matches!(e.view(), lean_types::lean::expr::ExprView::Mvar { .. })
+}
+
+/// `elabAppFnId fIdent fExplicitUnivs lvals namedArgs args expectedType? explicit ellipsis
+/// overloaded acc`: the candidates for an identifier in function position, one per resolution.
+#[allow(clippy::too_many_arguments)]
+pub fn elab_app_fn_id(
+    m: &mut TermM<'_>,
+    f_ident: Syntax,
+    f_explicit_univs: List<lean_types::lean::level::Level>,
+    lvals: List<LVal>,
+    named_args: LArray<NamedArg>,
+    args: LArray<Arg>,
+    expected_type_q: LOption<Expr>,
+    explicit: bool,
+    ellipsis: bool,
+    overloaded: bool,
+    acc: LArray<Obj>,
+) -> Result<LArray<Obj>> {
+    use lean_types::ProdApi;
+    let (fi, et) = (f_ident.clone(), expected_type_q.clone());
+    let r = crate::term::term_elab_m::with_ref(m, &f_ident, move |m| {
+        crate::term::term_elab_m::resolve_name_prime(m, fi, f_explicit_univs, et)
+    })?;
+    let (n, f_res) = (r.fst().clone(), r.snd().clone());
+    if f_res.is_nil() {
+        lean_calls::lean::elab::app::throw_unknown_id_with_suggestions(m, &f_ident, n)?;
+    }
+    elab_app_fn_resolutions(
+        m,
+        f_ident,
+        f_res,
+        lvals,
+        named_args,
+        args,
+        expected_type_q,
+        explicit,
+        ellipsis,
+        overloaded,
+        acc,
+        false,
+    )
+}
