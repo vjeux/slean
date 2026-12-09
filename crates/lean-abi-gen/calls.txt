@@ -160,4 +160,3 @@ Lean.Modifiers
 Lean.OriginalConstKind
 Lean.HeadIndex
 Init.Util
-Lean.AuxRecursor
