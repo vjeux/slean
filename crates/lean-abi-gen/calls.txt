@@ -112,6 +112,7 @@ Lean.Meta.Check
 Lean.Meta.Iterator
 Lean.Meta.Tactic.IndependentOf
 Lean.Meta.Tactic.Backtrack
+Lean.Elab.Tactic.Monotonicity
 Lean.Meta.MatchUtil
 Lean.Meta.LetToHave
 Init.Meta.Defs

@@ -17,6 +17,7 @@ pub mod induction;
 pub mod injection;
 pub mod lets;
 pub mod location;
+pub mod monotonicity;
 pub mod rcases;
 pub mod repeat;
 pub mod rewrite;

@@ -10,6 +10,7 @@ pub mod induction;
 pub mod injection;
 pub mod lets;
 pub mod location;
+pub mod monotonicity;
 pub mod r_cases;
 pub mod rename_inaccessibles;
 pub mod repeat;
