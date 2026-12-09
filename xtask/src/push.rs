@@ -135,8 +135,68 @@ fn release_held_for(dir: &Path) {
 
 /// Appends a landed push's lock wait and hold times to `target/push-log.tsv` (spec 004 FR13), so
 /// lock contention shows: unix time, holder, wait s, hold s, commit.
+/// The last landed push's holder, lock wait and hold (seconds), for [`log_push_remote`].
+static LAST_TIMES: std::sync::Mutex<Option<(String, f64, f64)>> = std::sync::Mutex::new(None);
+
+/// The branch that records every landed push's lock wait and hold, one empty commit each
+/// (`git log origin/push-log`): contention across all pushers, not one checkout's.
+pub const PUSH_LOG_REF: &str = "refs/heads/push-log";
+
+/// The message of a [`PUSH_LOG_REF`] commit.
+pub fn push_log_message(holder: &str, waited: f64, held: f64, head: &str) -> String {
+    format!("push-log: {holder} waited {waited:.0} s held {held:.0} s {head}")
+}
+
+/// Appends a landed push's wait and hold to [`PUSH_LOG_REF`] (spec 004 FR13), after the lock is
+/// released; best effort: a race with another pusher's record retries, a failure is reported.
+fn log_push_remote(
+    dir: &Path,
+    remote: &str,
+    auth: &[String],
+    holder: &str,
+    waited: f64,
+    held: f64,
+    head: &str,
+) {
+    let msg = push_log_message(holder, waited, held, head);
+    for _ in 0..5 {
+        let mut a: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
+        a.extend(["ls-remote", remote, PUSH_LOG_REF]);
+        let parent = git_out(dir, &a)
+            .ok()
+            .and_then(|o| o.split_whitespace().next().map(String::from))
+            .unwrap_or_default();
+        if !parent.is_empty() {
+            let mut f: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
+            f.extend(["fetch", "-q", remote, PUSH_LOG_REF]);
+            if git_out(dir, &f).is_err() {
+                continue;
+            }
+        }
+        let mut c = vec!["commit-tree", EMPTY_TREE];
+        if !parent.is_empty() {
+            c.extend(["-p", &parent]);
+        }
+        c.extend(["-m", &msg]);
+        let Ok(commit) = git_out(dir, &c) else {
+            continue;
+        };
+        let lease = format!("--force-with-lease={PUSH_LOG_REF}:{parent}");
+        let refspec = format!("{commit}:{PUSH_LOG_REF}");
+        let mut p: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
+        p.extend(["push", "-q", &lease, remote, &refspec]);
+        if git_out(dir, &p).is_ok() {
+            return;
+        }
+    }
+    eprintln!("push: could not record the push in {PUSH_LOG_REF}");
+}
+
 fn log_push(dir: &Path, holder: &str, waited: f64, held: f64, head: &str) {
     use std::io::Write as _;
+    if let Ok(mut t) = LAST_TIMES.lock() {
+        *t = Some((holder.to_string(), waited, held));
+    }
     let path = dir.join("target").join("push-log.tsv");
     let new = !path.exists();
     let Ok(mut f) = std::fs::OpenOptions::new()
@@ -410,8 +470,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             Err("push: pre-push failed; nothing was pushed".into())
         }
     };
-    let head = push_until_landed(&root, "origin", tries, &auth_options(), &check)?;
+    let auth = auth_options();
+    let head = push_until_landed(&root, "origin", tries, &auth, &check)?;
     println!("push: {head} is on origin/main");
+    // After the lock is released: the shared record of every push's wait and hold.
+    if let Some((holder, waited, held)) = LAST_TIMES.lock().ok().and_then(|mut t| t.take()) {
+        log_push_remote(&root, "origin", &auth, &holder, waited, held, &head);
+    }
     Ok(())
 }
 
@@ -865,6 +930,46 @@ pub fn acquire(
 #[cfg(test)]
 mod lock_tests {
     use super::*;
+
+    /// spec 004 FR13: every landed push appends its wait and hold to the remote's push-log
+    /// branch, in order, so contention across all pushers shows in one `git log`.
+    #[test]
+    fn landed_pushes_are_recorded_in_the_push_log() {
+        let base = std::env::temp_dir().join(format!("slean-pushlog-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let origin = base.join("origin.git");
+        let run = |dir: &Path, args: &[&str]| assert!(git(dir, args).unwrap().0, "git {args:?}");
+        run(
+            &base,
+            &[
+                "init",
+                "-q",
+                "--bare",
+                "-b",
+                "main",
+                origin.to_str().unwrap(),
+            ],
+        );
+        let a = base.join("a");
+        run(
+            &base,
+            &["clone", "-q", origin.to_str().unwrap(), a.to_str().unwrap()],
+        );
+        run(&a, &["config", "user.email", "t@example.com"]);
+        run(&a, &["config", "user.name", "t"]);
+        log_push_remote(&a, "origin", &[], "frontend", 12.0, 3.0, "abc");
+        log_push_remote(&a, "origin", &[], "oracle", 600.4, 141.0, "def");
+        run(&a, &["fetch", "-q", "origin", PUSH_LOG_REF]);
+        let log = git_out(&a, &["log", "--format=%s", "FETCH_HEAD"]).unwrap();
+        assert_eq!(
+            log.lines().collect::<Vec<_>>(),
+            vec![
+                "push-log: oracle waited 600 s held 141 s def",
+                "push-log: frontend waited 12 s held 3 s abc"
+            ]
+        );
+    }
 
     /// spec 004 FR13: the push lock is taken when free, refused while another pusher's lease
     /// runs, taken over once it ended, and released only by its holder.
