@@ -33,6 +33,7 @@ mod prepush;
 mod push;
 mod record_added;
 mod rt;
+mod rust_bisect;
 mod scoreboard;
 mod specs;
 mod stdlib;

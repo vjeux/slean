@@ -96,6 +96,18 @@ struct OracleArgs {
     /// port alone, compared with it (the per-module parity check).
     #[arg(long)]
     rust: Option<String>,
+    /// Which Rust ports break the selected items (spec 040 FR21): the items failing with every
+    /// port on are rerun with every port off (still failing: not a port), then with groups of
+    /// the switchable ports alone, split down to single modules, then with every port but the
+    /// culprits.
+    #[arg(long)]
+    rust_bisect: bool,
+    /// `--rust-bisect`: how many groups each group splits into (default 8).
+    #[arg(long, default_value_t = 8)]
+    bisect_fanout: usize,
+    /// `--rust-bisect`: how many configurations run at once (default 8), each with -j jobs.
+    #[arg(long, default_value_t = 8)]
+    bisect_parallel: usize,
     /// Every item must pass: one that fails, declines, times out or errors fails the run (spec
     /// 040 FR20; batch-check and the nightly run Mathlib with it). Without it, only cross-check
     /// mismatches and `--baseline` regressions do.
@@ -1007,6 +1019,20 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         } else {
             Ok(())
         };
+    }
+    if a.rust_bisect {
+        let Some(b) = &bin else {
+            return Err("--rust-bisect needs slean (not --reference-only)".into());
+        };
+        return crate::rust_bisect::main(
+            &work,
+            corpus.name(),
+            b,
+            &a.filter,
+            jobs,
+            a.bisect_fanout,
+            a.bisect_parallel,
+        );
     }
     if a.rust.as_deref() == Some("each") {
         let Some(b) = &bin else {
