@@ -973,3 +973,67 @@ pub mod entries3 {
         super::check_kind(m, &k)
     }
 }
+
+lean_obj::import! {
+    /// `mkAntiquot.formatter' name kind anonymous isPseudoKind`, as the closure compiled code
+    /// builds.
+    pap fn mk_antiquot_formatter_pap(name: Obj, kind: Obj, anonymous: Obj, is_pseudo_kind: Obj) -> Closure = "l_Lean_PrettyPrinter_Formatter_mkAntiquot_formatter_x27___boxed" / 9;
+    /// `formatterForKind k`, as the closure compiled code builds.
+    pap fn formatter_for_kind_pap(k: Obj) -> Closure = "l_Lean_PrettyPrinter_Formatter_formatterForKindUnsafe___boxed" / 6;
+    /// `push f *> goLeft` (`categoryFormatterCore`'s formatter of raw syntax), as compiled code
+    /// builds it over the formatted syntax.
+    pap fn push_go_left_pap(f: Obj) -> Closure = "l_Lean_PrettyPrinter_Formatter_categoryFormatterCore___lam__1___boxed" / 6;
+}
+
+/// `categoryFormatterCore cat`: the antiquotation formatter, else the node kind's formatter.
+pub fn category_formatter_core(m: &mut FormatterM<'_>, cat: &Name) -> FResult<Obj> {
+    m.state()
+        .update(|st| st.with_must_be_grouped(true).with_is_ungrouped(false));
+    let stx = get_cur(m);
+    let cls = name(&["PrettyPrinter", "format"]);
+    slean_core::rt::trace::trace(m.inner_mut(), &cls, || {
+        let f = lean_calls::init::data::format::syntax::format_stx(
+            stx.clone(),
+            lean_types::Option::none(),
+            false,
+        );
+        MessageData::compose(
+            msg_text("formatting "),
+            lean_calls::lean::message::indent_d(slean_core::rt::message::of_format(f)),
+        )
+    })?;
+    if kind(&stx) == name(&["choice"]) {
+        return visit_args_with(m, |m| {
+            let k = kind(&get_cur(m));
+            orig::formatter_for_kind_unsafe(m, k)
+        });
+    }
+    let s = lean_calls::init::data::to_string::name::to_string(cat.clone(), true);
+    let anti = mk_antiquot_formatter_pap(
+        s.into_obj(),
+        cat.clone().into_obj(),
+        Obj::boxed(1),
+        Obj::boxed(1),
+    );
+    let p = if *cat == name(&["rawStx"]) {
+        let f = lean_calls::init::data::format::syntax::format_stx(
+            stx.clone(),
+            lean_types::Option::none(),
+            false,
+        );
+        push_go_left_pap(f.into_obj())
+    } else {
+        formatter_for_kind_pap(kind(&stx).into_obj())
+    };
+    orelse_formatter(m, anti.into_obj(), p.into_obj())
+}
+
+/// Port entries of `categoryFormatterCore`.
+pub mod entries4 {
+    use super::*;
+
+    /// `categoryFormatterCore`.
+    pub fn category_formatter_core(m: &mut FormatterM<'_>, cat: Name) -> FResult<Obj> {
+        super::category_formatter_core(m, &cat)
+    }
+}

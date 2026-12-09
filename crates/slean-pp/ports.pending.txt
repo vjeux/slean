@@ -1,0 +1,2 @@
+# Ported declarations waiting for their batch's landing gate (spec 004 FR3).
+Lean.PrettyPrinter.Formatter.categoryFormatterCore = formatter::entries4::category_formatter_core
