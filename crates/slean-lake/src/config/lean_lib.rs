@@ -73,3 +73,265 @@ pub fn is_plugin(lib: Obj) -> bool {
         _ => false,
     }
 }
+
+// ----- The library's configuration, combined with its package's.
+//
+// A `LeanLib` (a `ConfigTarget`) holds its package (0), name (1) and `LeanLibConfig` (2); the
+// config holds `toLeanConfig` (0), `srcDir` (1), `roots` (2), `globs` (3), `libName` (4),
+// `needs` (5), `extraDepTargets` (6), `defaultFacets` (7) and `nativeFacets` (8, a function of
+// `shouldExport`), then the bytes `libPrefixOnWindows`, `precompileLibrary`,
+// `precompileModules` and `allowImportAll`. Its `LeanConfig` is laid out as the package's (see
+// config::package).
+
+use crate::config::package as pkg_cfg;
+use lean_obj::closure::Closure;
+use lean_types::init::system::file_path::{FilePath, FilePathApi};
+use lean_types::lean::util::lean_options::LeanOptions;
+
+lean_obj::import! {
+    /// `Lake.BuildType.leanOptions`
+    fn build_type_lean_options(t0: u8) -> LeanOptions = "l_Lake_BuildType_leanOptions";
+    /// `Lean.LeanOptions.ofArray`
+    fn options_of_array(opts0: &LArray<Obj>) -> LeanOptions = "l_Lean_LeanOptions_ofArray";
+    /// `Lean.LeanOptions.append`
+    fn options_append(a0: LeanOptions, b1: LeanOptions) -> LeanOptions = "l_Lean_LeanOptions_append";
+    /// `Lean.LeanOptions.appendArray`
+    fn options_append_array(a0: LeanOptions, b1: &LArray<Obj>) -> LeanOptions = "l_Lean_LeanOptions_appendArray";
+}
+
+fn lib_pkg(lib: &Obj) -> &Obj {
+    field(lib, 0)
+}
+
+fn lib_cfg(lib: &Obj) -> &Obj {
+    field(lib, 2)
+}
+
+fn lib_lean_cfg(lib: &Obj) -> &Obj {
+    field(lib_cfg(lib), 0)
+}
+
+fn lib_byte(lib: &Obj, i: usize) -> bool {
+    lib_cfg(lib).ctor().expect("a LeanLibConfig").u8(i) != 0
+}
+
+fn lean_byte_of(lean_cfg: &Obj, i: usize) -> u8 {
+    lean_cfg.ctor().expect("a LeanConfig").u8(i)
+}
+
+fn concat<T: Value + Clone>(a: &LArray<T>, b: &LArray<T>) -> LArray<T> {
+    LArray::from_vec(a.iter().cloned().chain(b.iter().cloned()).collect())
+}
+
+fn arr<T: Value>(o: &Obj) -> &LArray<T> {
+    LArray::cast_ref(o)
+}
+
+/// `Lake.LeanLib.config`.
+pub fn config(lib: &Obj) -> Obj {
+    lib_cfg(lib).clone()
+}
+
+/// `Lake.LeanLib.srcDir`: the configured source directory in the package's.
+pub fn src_dir(lib: Obj) -> FilePath {
+    let sub = crate::config::module::normalize(FilePath::cast_ref(field(lib_cfg(&lib), 1)).clone());
+    let base = pkg_cfg::src_dir(lib_pkg(&lib).clone());
+    crate::util::file_path::join_relative_port(base, sub)
+}
+
+/// `Lake.LeanLib.rootDir`: the source directory.
+pub fn root_dir(lib: Obj) -> FilePath {
+    src_dir(lib)
+}
+
+/// `Lake.LeanLib.roots`.
+pub fn roots(lib: &Obj) -> LArray<Name> {
+    arr::<Name>(field(lib_cfg(lib), 2)).clone()
+}
+
+/// `Lake.LeanLib.extraDepTargets`.
+pub fn extra_dep_targets(lib: &Obj) -> LArray<Name> {
+    arr::<Name>(field(lib_cfg(lib), 6)).clone()
+}
+
+/// `Lake.LeanLib.defaultFacets`.
+pub fn default_facets(lib: &Obj) -> LArray<Name> {
+    arr::<Name>(field(lib_cfg(lib), 7)).clone()
+}
+
+/// `Lake.LeanLib.nativeFacets shouldExport`: the configuration's function of it.
+pub fn native_facets(lib: Obj, should_export: bool) -> LArray<Obj> {
+    let f = Closure::cast_ref(field(lib_cfg(&lib), 8));
+    LArray::from_obj(f.apply1(Obj::boxed(should_export as usize)))
+}
+
+/// `Lake.LeanLib.isLocalModule mod`.
+pub fn is_local_module(m: &Name, lib: &Obj) -> bool {
+    crate::config::lean_lib_config::is_local_module(Name::cast_ref(field(lib, 1)), m, lib_cfg(lib))
+}
+
+/// `Lake.LeanLib.isBuildableModule mod`.
+pub fn is_buildable_module(m: &Name, lib: &Obj) -> bool {
+    crate::config::lean_lib_config::is_buildable_module(
+        Name::cast_ref(field(lib, 1)),
+        m,
+        lib_cfg(lib),
+    )
+}
+
+/// `Lake.LeanLib.libPrefixOnWindows`: the library's or the package's.
+pub fn lib_prefix_on_windows(lib: &Obj) -> bool {
+    lib_byte(lib, 0) || pkg_cfg::lib_prefix_on_windows(lib_pkg(lib))
+}
+
+/// `Lake.LeanLib.precompileModules`: the package's or the library's.
+pub fn precompile_modules(lib: &Obj) -> bool {
+    pkg_cfg::precompile_modules(lib_pkg(lib)) || lib_byte(lib, 2)
+}
+
+/// `Lake.LeanLib.precompileImports`.
+pub fn precompile_imports(lib: &Obj) -> bool {
+    precompile_modules(lib)
+        || pkg_cfg::precompile_imports(lib_pkg(lib))
+        || lean_byte_of(lib_lean_cfg(lib), 2) != 0
+}
+
+/// `Lake.LeanLib.shouldPrecompile`: modules precompiled, or the library.
+pub fn should_precompile(lib: &Obj) -> bool {
+    precompile_modules(lib) || lib_byte(lib, 1)
+}
+
+/// `Lake.LeanLib.platformIndependent`: the library's, else the package's.
+pub fn platform_independent(lib: &Obj) -> lean_types::Option<lean_types::Boxed<bool>> {
+    use lean_types::containers::OptionApi;
+    let own = lean_types::Option::<lean_types::Boxed<bool>>::cast_ref(field(lib_lean_cfg(lib), 10));
+    if own.get().is_some() {
+        own.clone()
+    } else {
+        pkg_cfg::platform_independent(lib_pkg(lib))
+    }
+}
+
+/// `Lake.LeanLib.buildType`: the lesser of the package's and the library's.
+pub fn build_type(lib: &Obj) -> u8 {
+    pkg_cfg::build_type(lib_pkg(lib)).min(lean_byte_of(lib_lean_cfg(lib), 0))
+}
+
+/// `Lake.LeanLib.backend`: the library's unless it is the default, else the package's.
+pub fn backend(lib: &Obj) -> u8 {
+    crate::config::lean_config::or_prefer_left(
+        lean_byte_of(lib_lean_cfg(lib), 1),
+        pkg_cfg::backend(lib_pkg(lib)),
+    )
+}
+
+/// `Lake.LeanLib.allowImportAll`.
+pub fn allow_import_all(lib: &Obj) -> bool {
+    lib_byte(lib, 3) || pkg_cfg::allow_import_all(lib_pkg(lib))
+}
+
+/// `Lake.LeanLib.requiresModuleSystem`.
+pub fn requires_module_system(lib: &Obj) -> bool {
+    lean_byte_of(lib_lean_cfg(lib), 3) != 0 || pkg_cfg::requires_module_system(lib_pkg(lib))
+}
+
+/// `Lake.LeanLib.allowNonModules`.
+pub fn allow_non_modules(lib: &Obj) -> bool {
+    lean_byte_of(lib_lean_cfg(lib), 4) != 0 || pkg_cfg::allow_non_modules(lib_pkg(lib))
+}
+
+/// `Lake.LeanLib.leanOptions`: the build type's, the package's, then the library's.
+pub fn lean_options(lib: &Obj) -> LeanOptions {
+    let bt = build_type_lean_options(build_type(lib));
+    let with_pkg = options_append(bt, pkg_cfg::lean_options(lib_pkg(lib)));
+    options_append(with_pkg, options_of_array(arr(field(lib_lean_cfg(lib), 0))))
+}
+
+/// `Lake.LeanLib.serverOptions`: the build type's, the package's server options, then the
+/// library's options and server options.
+pub fn server_options(lib: &Obj) -> LeanOptions {
+    let empty = options_of_array(&LArray::new());
+    let o = options_append(empty, build_type_lean_options(build_type(lib)));
+    let o = options_append(o, pkg_cfg::more_server_options(lib_pkg(lib)));
+    let o = options_append_array(o, arr(field(lib_lean_cfg(lib), 0)));
+    options_append_array(o, arr(field(lib_lean_cfg(lib), 4)))
+}
+
+/// `Lake.LeanLib.leanArgs`: the build type's, the package's, then the library's.
+pub fn lean_args(lib: &Obj) -> LArray<LString> {
+    let bt = crate::config::lean_config::lean_args(build_type(lib));
+    let a = concat(&bt, &pkg_cfg::more_lean_args(lib_pkg(lib)));
+    concat(&a, arr(field(lib_lean_cfg(lib), 1)))
+}
+
+/// `Lake.LeanLib.leancArgs`: the build type's, the package's, then the library's.
+pub fn leanc_args(lib: &Obj) -> LArray<LString> {
+    let bt = crate::config::lean_config::leanc_args(build_type(lib));
+    let a = concat(&bt, &pkg_cfg::more_leanc_args(lib_pkg(lib)));
+    concat(&a, arr(field(lib_lean_cfg(lib), 3)))
+}
+
+macro_rules! pkg_then_lib {
+    ($($(#[$doc:meta])* $name:ident: $ty:ty = $pkg_fn:ident, $i:expr;)*) => {$(
+        $(#[$doc])*
+        pub fn $name(lib: Obj) -> LArray<$ty> {
+            let p = pkg_cfg::$pkg_fn(lib_pkg(&lib));
+            concat(LArray::<$ty>::cast_ref(&p.into_obj()), arr(field(lib_lean_cfg(&lib), $i)))
+        }
+    )*};
+}
+
+pkg_then_lib! {
+    /// `Lake.LeanLib.weakLeanArgs`: the package's, then the library's.
+    weak_lean_args: LString = weak_lean_args, 2;
+    /// `Lake.LeanLib.weakLeancArgs`.
+    weak_leanc_args: LString = weak_leanc_args, 5;
+    /// `Lake.LeanLib.moreLinkObjs`.
+    more_link_objs: Obj = more_link_objs, 6;
+    /// `Lake.LeanLib.moreLinkLibs`.
+    more_link_libs: Obj = more_link_libs, 7;
+    /// `Lake.LeanLib.linkArgs`.
+    link_args: LString = more_link_args, 8;
+    /// `Lake.LeanLib.weakLinkArgs`.
+    weak_link_args: LString = weak_link_args, 9;
+    /// `Lake.LeanLib.dynlibs`.
+    dynlibs: Obj = dynlibs, 11;
+    /// `Lake.LeanLib.plugins`.
+    plugins: Obj = plugins, 12;
+}
+
+/// `Lake.LeanLib.staticLibFileName`: `lib<libName>.a`.
+pub fn static_lib_file_name(lib: Obj) -> FilePath {
+    FilePath::mk(crate::util::native_lib::name_to_static_lib(
+        lib_name(lib),
+        false,
+    ))
+}
+
+/// `Lake.LeanLib.sharedLibFileName`: `lib<libName>.<ext>`.
+pub fn shared_lib_file_name(lib: Obj) -> FilePath {
+    FilePath::mk(crate::util::native_lib::name_to_shared_lib(
+        &lib_name(lib),
+        false,
+    ))
+}
+
+/// `Lake.LeanLib.staticLibFile`: in the package's static library directory.
+pub fn static_lib_file(lib: Obj) -> FilePath {
+    let dir = pkg_cfg::static_lib_dir(lib_pkg(&lib).clone());
+    crate::util::file_path::join_relative_port(dir, static_lib_file_name(lib))
+}
+
+/// `Lake.LeanLib.staticExportLibFile`: the static library's `.export` variant.
+pub fn static_export_lib_file(lib: Obj) -> FilePath {
+    let dir = pkg_cfg::static_lib_dir(lib_pkg(&lib).clone());
+    let name = static_lib_file_name(lib).to_string().as_str().to_string();
+    let name = crate::config::module::add_extension(&name, "export");
+    crate::util::file_path::join_relative_port(dir, FilePath::mk(LString::new(&name)))
+}
+
+/// `Lake.LeanLib.sharedLibFile`: in the package's shared library directory.
+pub fn shared_lib_file(lib: Obj) -> FilePath {
+    let dir = pkg_cfg::shared_lib_dir(lib_pkg(&lib).clone());
+    crate::util::file_path::join_relative_port(dir, shared_lib_file_name(lib))
+}

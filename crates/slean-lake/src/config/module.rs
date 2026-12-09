@@ -241,3 +241,242 @@ mod tests {
         assert_eq!(join("a", "/b"), "/b");
     }
 }
+
+// ----- Module paths and the module's build settings (its library's).
+//
+// A `Module` holds its library (0) and name (1).
+
+use crate::config::lean_lib as lib_cfg;
+use crate::config::package as pkg_cfg;
+use lean_obj::LArray;
+use lean_types::lean::util::lean_options::LeanOptions;
+
+lean_obj::import! {
+    /// `Lean.Name.getString!`
+    fn name_get_string(n0: &Name) -> LString = "l_Lean_Name_getString_x21";
+    /// `Lean.Name.getPrefix`
+    fn name_get_prefix(n0: &Name) -> Name = "l_Lean_Name_getPrefix";
+}
+
+lean_obj::global! {
+    /// `Lake.sharedLibExt`
+    pub static SHARED_LIB_EXT: LString = "l_Lake_sharedLibExt";
+}
+
+fn m_lib(m: &Obj) -> &Obj {
+    field(m, 0)
+}
+
+fn m_name(m: &Obj) -> &Name {
+    Name::cast_ref(field(m, 1))
+}
+
+fn m_pkg(m: &Obj) -> &Obj {
+    field(m_lib(m), 0)
+}
+
+fn mod_path(dir: &FilePath, name: Name, ext: &str) -> FilePath {
+    lean_calls::lean::util::path::mod_to_file_path(dir, name, &LString::new(ext))
+}
+
+/// `Lake.Module.pkg`: its library's package.
+pub fn module_pkg(m: &Obj) -> Obj {
+    m_pkg(m).clone()
+}
+
+/// `Lake.Module.rootDir`: its library's root directory.
+pub fn module_root_dir(m: Obj) -> FilePath {
+    lib_cfg::root_dir(m_lib(&m).clone())
+}
+
+/// `Lake.Module.fileName ext`: the name's last component with the extension.
+pub fn module_file_name(ext: &LString, m: &Obj) -> LString {
+    let base = name_get_string(m_name(m));
+    LString::new(&add_extension(base.as_str(), ext.as_str()))
+}
+
+/// `Lake.Module.filePath dir ext`: `Lean.modToFilePath dir name ext`.
+pub fn module_file_path(dir: &FilePath, ext: &LString, m: Obj) -> FilePath {
+    lean_calls::lean::util::path::mod_to_file_path(dir, m_name(&m).clone(), ext)
+}
+
+/// `Lake.Module.srcPath ext`: in its library's source directory.
+pub fn module_src_path(ext: &LString, m: Obj) -> FilePath {
+    let dir = lib_cfg::src_dir(m_lib(&m).clone());
+    lean_calls::lean::util::path::mod_to_file_path(&dir, m_name(&m).clone(), ext)
+}
+
+/// `Lake.Module.relLeanFile`: its `.lean` source relative to the package directory.
+pub fn module_rel_lean_file(m: Obj) -> FilePath {
+    let dir = FilePath::cast_ref(field(m_pkg(&m), 4)).clone();
+    let src = module_src_path(&LString::new("lean"), m);
+    crate::util::file_path::rel_path_from_port(&dir, src)
+}
+
+/// `Lake.Module.leanLibPath ext`: in its package's Lean library directory.
+pub fn module_lean_lib_path(ext: &LString, m: Obj) -> FilePath {
+    let dir = pkg_cfg::lean_lib_dir(m_pkg(&m).clone());
+    lean_calls::lean::util::path::mod_to_file_path(&dir, m_name(&m).clone(), ext)
+}
+
+/// `Lake.Module.leanLibDir`: its prefix's directory in the Lean library directory.
+pub fn module_lean_lib_dir(m: Obj) -> FilePath {
+    let dir = pkg_cfg::lean_lib_dir(m_pkg(&m).clone());
+    mod_path(&dir, name_get_prefix(m_name(&m)), "")
+}
+
+/// `Lake.Module.irPath ext`: in its package's IR directory.
+pub fn module_ir_path(ext: &LString, m: Obj) -> FilePath {
+    let dir = pkg_cfg::ir_dir(m_pkg(&m).clone());
+    lean_calls::lean::util::path::mod_to_file_path(&dir, m_name(&m).clone(), ext)
+}
+
+/// `Lake.Module.irDir`: its prefix's directory in the IR directory.
+pub fn module_ir_dir(m: Obj) -> FilePath {
+    let dir = pkg_cfg::ir_dir(m_pkg(&m).clone());
+    mod_path(&dir, name_get_prefix(m_name(&m)), "")
+}
+
+macro_rules! ir_files {
+    ($($(#[$doc:meta])* $name:ident = $ext:expr;)*) => {$(
+        $(#[$doc])*
+        pub fn $name(m: Obj) -> FilePath {
+            module_ir_path(&LString::new($ext), m)
+        }
+    )*};
+}
+
+ir_files! {
+    /// `Lake.Module.irSetupFile`.
+    module_ir_setup_file = "irsetup.json";
+    /// `Lake.Module.coExportFile`.
+    module_co_export_file = "c.o.export";
+    /// `Lake.Module.coNoExportFile`.
+    module_co_no_export_file = "c.o.noexport";
+    /// `Lake.Module.bcFile`.
+    module_bc_file = "bc";
+    /// `Lake.Module.bcoFile`.
+    module_bco_file = "bc.o";
+    /// `Lake.Module.ltarFile`.
+    module_ltar_file = "ltar";
+}
+
+/// `Lake.Module.dynlibName`: the module's initialization stem, under its package's id.
+pub fn module_dynlib_name(m: Obj) -> LString {
+    let id = pkg_cfg::id_q(m_pkg(&m).clone());
+    lean_calls::lean::compiler::name_mangling::mk_module_initialization_stem(
+        m_name(&m).clone(),
+        &id,
+    )
+}
+
+/// `Lake.Module.dynlibFile`: `<dynlibName>.<sharedLibExt>` in the Lean library directory.
+pub fn module_dynlib_file(m: Obj) -> FilePath {
+    let dir = pkg_cfg::lean_lib_dir(m_pkg(&m).clone());
+    let file = format!(
+        "{}.{}",
+        module_dynlib_name(m).as_str(),
+        SHARED_LIB_EXT.get().as_str()
+    );
+    crate::util::file_path::join_relative_port(dir, FilePath::mk(LString::new(&file)))
+}
+
+macro_rules! from_lib_ref {
+    ($($(#[$doc:meta])* $name:ident -> $ty:ty = $f:ident;)*) => {$(
+        $(#[$doc])*
+        pub fn $name(m: &Obj) -> $ty {
+            lib_cfg::$f(m_lib(m))
+        }
+    )*};
+}
+
+macro_rules! from_lib_owned {
+    ($($(#[$doc:meta])* $name:ident -> $ty:ty = $f:ident;)*) => {$(
+        $(#[$doc])*
+        pub fn $name(m: Obj) -> $ty {
+            lib_cfg::$f(m_lib(&m).clone())
+        }
+    )*};
+}
+
+from_lib_ref! {
+    /// `Lake.Module.serverOptions`.
+    module_server_options -> LeanOptions = server_options;
+    /// `Lake.Module.buildType`.
+    module_build_type -> u8 = build_type;
+    /// `Lake.Module.backend`.
+    module_backend -> u8 = backend;
+    /// `Lake.Module.allowImportAll`.
+    module_allow_import_all -> bool = allow_import_all;
+    /// `Lake.Module.requiresModuleSystem`.
+    module_requires_module_system -> bool = requires_module_system;
+    /// `Lake.Module.allowNonModules`.
+    module_allow_non_modules -> bool = allow_non_modules;
+    /// `Lake.Module.leanOptions`.
+    module_lean_options -> LeanOptions = lean_options;
+    /// `Lake.Module.leanArgs`.
+    module_lean_args -> LArray<LString> = lean_args;
+    /// `Lake.Module.leancArgs`.
+    module_leanc_args -> LArray<LString> = leanc_args;
+    /// `Lake.Module.platformIndependent`.
+    module_platform_independent -> lean_types::Option<lean_types::Boxed<bool>> = platform_independent;
+    /// `Lake.Module.shouldPrecompileImports`.
+    module_should_precompile_imports -> bool = precompile_imports;
+    /// `Lake.Module.shouldPrecompile`.
+    module_should_precompile -> bool = precompile_modules;
+}
+
+from_lib_owned! {
+    /// `Lake.Module.dynlibs`.
+    module_dynlibs -> LArray<Obj> = dynlibs;
+    /// `Lake.Module.plugins`.
+    module_plugins -> LArray<Obj> = plugins;
+    /// `Lake.Module.weakLeanArgs`.
+    module_weak_lean_args -> LArray<LString> = weak_lean_args;
+    /// `Lake.Module.weakLeancArgs`.
+    module_weak_leanc_args -> LArray<LString> = weak_leanc_args;
+    /// `Lake.Module.linkArgs`.
+    module_link_args -> LArray<LString> = link_args;
+    /// `Lake.Module.weakLinkArgs`.
+    module_weak_link_args -> LArray<LString> = weak_link_args;
+}
+
+/// `Lake.Module.nativeFacets shouldExport`: its library's.
+pub fn module_native_facets(m: Obj, should_export: bool) -> LArray<Obj> {
+    lib_cfg::native_facets(m_lib(&m).clone(), should_export)
+}
+
+/// `Lake.Module.leanIncludeDir?`: the package's bootstrap include directory, when bootstrapped.
+pub fn module_lean_include_dir_q(m: Obj) -> lean_types::Option<FilePath> {
+    use lean_types::containers::OptionApi;
+    let pkg = m_pkg(&m).clone();
+    if pkg_cfg::bootstrap(&pkg) {
+        lean_types::Option::some(pkg_cfg::bootstrap_include_dir(pkg))
+    } else {
+        lean_types::Option::none()
+    }
+}
+
+fn module_of(lib: &Obj, name: Name) -> Obj {
+    Obj::new_ctor(0, [lib.clone(), name.into_obj()], 0).finish()
+}
+
+/// `Lake.LeanLib.findModule? mod`: the module, if the library builds it.
+pub fn lean_lib_find_module_q(m: Name, lib: Obj) -> lean_types::Option<Obj> {
+    use lean_types::containers::OptionApi;
+    if lib_cfg::is_buildable_module(&m, &lib) {
+        lean_types::Option::some(module_of(&lib, m))
+    } else {
+        lean_types::Option::none()
+    }
+}
+
+/// `Lake.LeanLib.rootModules`: the roots the library builds.
+pub fn root_modules(lib: Obj) -> LArray<Obj> {
+    let v = lib_cfg::roots(&lib)
+        .iter()
+        .filter(|r| lib_cfg::is_buildable_module(r, &lib))
+        .map(|r| module_of(&lib, r.clone()))
+        .collect();
+    LArray::from_vec(v)
+}

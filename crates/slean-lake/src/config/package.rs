@@ -92,3 +92,293 @@ pub fn name(pkg: &Obj) -> Name {
 pub fn is_root(pkg: &Obj) -> bool {
     Nat::cast_ref(field(pkg, 0)).is_zero()
 }
+
+// ----- The package's configuration as `Package` accessors.
+//
+// A `Package` holds `wsIdx`, `baseName`, `keyName`, `origName`, `dir` (4), `relDir`, `config`
+// (6), …, `scope` (10), `remoteUrl` (11), …, `buildArchive` (21). Its `PackageConfig` holds
+// `toLeanConfig` (1), `extraDepTargets` (2), `moreGlobalServerArgs` (3), `buildDir` (5),
+// `nativeLibDir` (7), `releaseRepo` (10), `testDriverArgs` (13), `lintDriverArgs` (15),
+// `version` (16), `versionTags` (17), `description` (18), `keywords` (19), `homepage` (20),
+// `license` (21), `licenseFiles` (22), `readmeFile` (23), `enableArtifactCache?` (24) and
+// `restoreAllArtifacts?` (25), then the bytes `bootstrap`, `precompileModules`,
+// `preferReleaseBuild`, `reservoir`, `libPrefixOnWindows`, `allowImportAll` and
+// `fixedToolchain`. Its `LeanConfig` holds `leanOptions`, `moreLeanArgs`, `weakLeanArgs`,
+// `moreLeancArgs`, `moreServerOptions`, `weakLeancArgs`, `moreLinkObjs`, `moreLinkLibs`,
+// `moreLinkArgs`, `weakLinkArgs`, `platformIndependent`, `dynlibs` and `plugins` (0–12), then
+// the bytes `buildType`, `backend`, `precompileImports`, `requiresModuleSystem` and
+// `allowNonModules`.
+
+use lean_obj::LArray;
+use lean_types::containers::{BoxedApi, OptionApi};
+use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::util::lean_options::LeanOptions;
+use lean_types::{Boxed, Option as LOption};
+
+lean_obj::import! {
+    /// `Lean.LeanOptions.ofArray`
+    fn lean_options_of_array(opts0: &LArray<Obj>) -> LeanOptions = "l_Lean_LeanOptions_ofArray";
+    /// `Lean.LeanOptions.appendArray`
+    fn lean_options_append_array(self0: LeanOptions, opts1: &LArray<Obj>) -> LeanOptions = "l_Lean_LeanOptions_appendArray";
+}
+
+const PKG_OBJECTS: usize = 28;
+const LEAN_OBJECTS: usize = 13;
+
+fn cfg(pkg: &Obj) -> &Obj {
+    field(pkg, 6)
+}
+
+fn lean_cfg(pkg: &Obj) -> &Obj {
+    field(cfg(pkg), 1)
+}
+
+fn cfg_byte(pkg: &Obj, i: usize) -> u8 {
+    let _ = PKG_OBJECTS;
+    cfg(pkg).ctor().expect("a PackageConfig").u8(i)
+}
+
+fn lean_byte(pkg: &Obj, i: usize) -> u8 {
+    let _ = LEAN_OBJECTS;
+    lean_cfg(pkg).ctor().expect("a LeanConfig").u8(i)
+}
+
+fn plain(n: &Obj) -> LString {
+    lean_calls::init::data::to_string::name::to_string(Name::cast_ref(n).clone(), false)
+}
+
+fn under(base: FilePath, sub: &str) -> FilePath {
+    join_relative_port(base, FilePath::mk(LString::new(sub)))
+}
+
+macro_rules! cfg_fields {
+    ($($(#[$doc:meta])* $name:ident -> $ty:ty = $sel:ident($i:expr);)*) => {$(
+        $(#[$doc])*
+        pub fn $name(pkg: &Obj) -> $ty {
+            <$ty>::cast_ref(field($sel(pkg), $i)).clone()
+        }
+    )*};
+}
+
+cfg_fields! {
+    /// `Lake.Package.description`.
+    description -> LString = cfg(18);
+    /// `Lake.Package.homepage`.
+    homepage -> LString = cfg(20);
+    /// `Lake.Package.license`.
+    license -> LString = cfg(21);
+    /// `Lake.Package.keywords`.
+    keywords -> LArray<LString> = cfg(19);
+    /// `Lake.Package.extraDepTargets`.
+    extra_dep_targets -> LArray<Name> = cfg(2);
+    /// `Lake.Package.moreGlobalServerArgs`.
+    more_global_server_args -> LArray<LString> = cfg(3);
+    /// `Lake.Package.testDriverArgs`.
+    test_driver_args -> LArray<LString> = cfg(13);
+    /// `Lake.Package.lintDriverArgs`.
+    lint_driver_args -> LArray<LString> = cfg(15);
+    /// `Lake.Package.version`.
+    version -> Obj = cfg(16);
+    /// `Lake.Package.versionTags`.
+    version_tags -> Obj = cfg(17);
+    /// `Lake.Package.releaseRepo?`.
+    release_repo_q -> LOption<LString> = cfg(10);
+    /// `Lake.Package.enableArtifactCache?`.
+    enable_artifact_cache_q -> LOption<Boxed<bool>> = cfg(24);
+    /// `Lake.Package.restoreAllArtifacts?`.
+    restore_all_artifacts_q -> LOption<Boxed<bool>> = cfg(25);
+    /// `Lake.Package.moreLeanArgs`.
+    more_lean_args -> LArray<LString> = lean_cfg(1);
+    /// `Lake.Package.weakLeanArgs`.
+    weak_lean_args -> LArray<LString> = lean_cfg(2);
+    /// `Lake.Package.moreLeancArgs`.
+    more_leanc_args -> LArray<LString> = lean_cfg(3);
+    /// `Lake.Package.weakLeancArgs`.
+    weak_leanc_args -> LArray<LString> = lean_cfg(5);
+    /// `Lake.Package.moreLinkObjs`.
+    more_link_objs -> Obj = lean_cfg(6);
+    /// `Lake.Package.moreLinkLibs`.
+    more_link_libs -> Obj = lean_cfg(7);
+    /// `Lake.Package.moreLinkArgs`.
+    more_link_args -> LArray<LString> = lean_cfg(8);
+    /// `Lake.Package.weakLinkArgs`.
+    weak_link_args -> LArray<LString> = lean_cfg(9);
+    /// `Lake.Package.platformIndependent`.
+    platform_independent -> LOption<Boxed<bool>> = lean_cfg(10);
+    /// `Lake.Package.dynlibs`.
+    dynlibs -> Obj = lean_cfg(11);
+    /// `Lake.Package.plugins`.
+    plugins -> Obj = lean_cfg(12);
+}
+
+macro_rules! cfg_flags {
+    ($($(#[$doc:meta])* $name:ident = $sel:ident($i:expr);)*) => {$(
+        $(#[$doc])*
+        pub fn $name(pkg: &Obj) -> bool {
+            $sel(pkg, $i) != 0
+        }
+    )*};
+}
+
+cfg_flags! {
+    /// `Lake.Package.bootstrap`.
+    bootstrap = cfg_byte(0);
+    /// `Lake.Package.precompileModules`.
+    precompile_modules = cfg_byte(1);
+    /// `Lake.Package.preferReleaseBuild`.
+    prefer_release_build = cfg_byte(2);
+    /// `Lake.Package.reservoir`.
+    reservoir = cfg_byte(3);
+    /// `Lake.Package.libPrefixOnWindows`.
+    lib_prefix_on_windows = cfg_byte(4);
+    /// `Lake.Package.allowImportAll`.
+    allow_import_all = cfg_byte(5);
+    /// `Lake.Package.fixedToolchain`.
+    fixed_toolchain = cfg_byte(6);
+    /// `Lake.Package.precompileImports`.
+    precompile_imports = lean_byte(2);
+    /// `Lake.Package.requiresModuleSystem`.
+    requires_module_system = lean_byte(3);
+    /// `Lake.Package.allowNonModules`.
+    allow_non_modules = lean_byte(4);
+}
+
+/// `Lake.Package.buildType` (`BuildType`'s index).
+pub fn build_type(pkg: &Obj) -> u8 {
+    lean_byte(pkg, 0)
+}
+
+/// `Lake.Package.backend` (`Backend`'s index).
+pub fn backend(pkg: &Obj) -> u8 {
+    lean_byte(pkg, 1)
+}
+
+/// `Lake.Package.isPlatformIndependent`: `platformIndependent == some true`.
+pub fn is_platform_independent(pkg: Obj) -> bool {
+    platform_independent(&pkg).get().is_some_and(|b| b.get())
+}
+
+/// `Lake.Package.leanOptions`: the configuration's options as `LeanOptions`.
+pub fn lean_options(pkg: &Obj) -> LeanOptions {
+    lean_options_of_array(LArray::cast_ref(field(lean_cfg(pkg), 0)))
+}
+
+/// `Lake.Package.moreServerOptions`: the options, then the server's additional ones.
+pub fn more_server_options(pkg: &Obj) -> LeanOptions {
+    let base = lean_options(pkg);
+    lean_options_append_array(base, LArray::cast_ref(field(lean_cfg(pkg), 4)))
+}
+
+/// `Lake.Package.id?`: the package's original name, unless it is bootstrapped.
+pub fn id_q(pkg: Obj) -> LOption<LString> {
+    if bootstrap(&pkg) {
+        LOption::none()
+    } else {
+        LOption::some(plain(field(&pkg, 3)))
+    }
+}
+
+/// `Lake.Package.prettyName`: the base name, unescaped.
+pub fn pretty_name(pkg: Obj) -> LString {
+    plain(field(&pkg, 1))
+}
+
+/// `Lake.Package.cacheScope`: the base name, unescaped.
+pub fn cache_scope(pkg: Obj) -> LString {
+    plain(field(&pkg, 1))
+}
+
+/// `Lake.Package.reservoirName`: the original name, unescaped.
+pub fn reservoir_name(pkg: Obj) -> LString {
+    plain(field(&pkg, 3))
+}
+
+/// `Lake.Package.reservoirScope?`: `<scope>/<original name>`, unless the scope is empty.
+pub fn reservoir_scope_q(pkg: Obj) -> LOption<Obj> {
+    let scope = LString::cast_ref(field(&pkg, 10)).as_str();
+    if scope.is_empty() {
+        return LOption::none();
+    }
+    let s = format!("{scope}/{}", plain(field(&pkg, 3)).as_str());
+    LOption::some(crate::config::cache::scope_of_string(LString::new(&s)))
+}
+
+/// `Lake.Package.remoteUrl?`: the remote URL, unless it is empty.
+pub fn remote_url_q(pkg: &Obj) -> LOption<LString> {
+    let url = LString::cast_ref(field(pkg, 11));
+    if url.as_str().is_empty() {
+        LOption::none()
+    } else {
+        LOption::some(url.clone())
+    }
+}
+
+/// `Lake.Package.relLakeDir`: `.lake`.
+pub fn rel_lake_dir(_pkg: &Obj) -> FilePath {
+    FilePath::mk(LString::new(".lake"))
+}
+
+/// `Lake.Package.buildArchiveFile`: the build archive in the Lake directory.
+pub fn build_archive_file(pkg: Obj) -> FilePath {
+    let archive = LString::cast_ref(field(&pkg, 21)).as_str().to_string();
+    under(lake_dir(pkg), &archive)
+}
+
+/// `Lake.Package.barrelFile`: `build.barrel` in the Lake directory.
+pub fn barrel_file(pkg: Obj) -> FilePath {
+    under(lake_dir(pkg), "build.barrel")
+}
+
+/// `Lake.Package.bootstrapIncludeDir`: `include` in the build directory.
+pub fn bootstrap_include_dir(pkg: Obj) -> FilePath {
+    under(build_dir(pkg), "include")
+}
+
+/// The native library directory (`nativeLibDir`) in the build directory.
+fn native_lib_dir(pkg: Obj) -> FilePath {
+    let sub = normalize(fp(field(cfg(&pkg), 7)));
+    join_relative_port(build_dir(pkg), sub)
+}
+
+/// `Lake.Package.staticLibDir`.
+pub fn static_lib_dir(pkg: Obj) -> FilePath {
+    native_lib_dir(pkg)
+}
+
+/// `Lake.Package.sharedLibDir`.
+pub fn shared_lib_dir(pkg: Obj) -> FilePath {
+    native_lib_dir(pkg)
+}
+
+/// `Lake.Package.relLicenseFiles`: the configured license files, normalized.
+pub fn rel_license_files(pkg: Obj) -> LArray<FilePath> {
+    let files = LArray::<FilePath>::cast_ref(field(cfg(&pkg), 22));
+    LArray::from_vec(files.iter().map(|f| normalize(f.clone())).collect())
+}
+
+/// `Lake.Package.licenseFiles`: the license files in the package directory.
+pub fn license_files(pkg: Obj) -> LArray<FilePath> {
+    let dir = fp(field(&pkg, 4));
+    let rel = rel_license_files(pkg);
+    LArray::from_vec(
+        rel.iter()
+            .map(|f| join_relative_port(dir.clone(), normalize(f.clone())))
+            .collect(),
+    )
+}
+
+/// `Lake.Package.relReadmeFile`: the configured readme, normalized.
+pub fn rel_readme_file(pkg: Obj) -> FilePath {
+    normalize(fp(field(cfg(&pkg), 23)))
+}
+
+/// `Lake.Package.readmeFile`: the readme in the package directory.
+pub fn readme_file(pkg: Obj) -> FilePath {
+    let dir = fp(field(&pkg, 4));
+    join_relative_port(dir, rel_readme_file(pkg))
+}
+
+/// `Lake.Package.clean`: remove the build directory.
+pub fn clean(pkg: Obj) -> Result<(), IoError> {
+    crate::util::io::remove_dir_all_if_exists(&build_dir(pkg))
+}
