@@ -1512,3 +1512,214 @@ fn mvar_id_eq(a: &MVarId, b: &MVarId) -> bool {
     use lean_types::lean::expr::MVarIdApi;
     name_beq(a.name(), b.name())
 }
+
+// ---------------------------------------------------------------------------------------------
+// `ElabElim`: the `elab_as_elim` application elaborator, in `ElabElim.M := ReaderT Context
+// (StateRefT State TermElabM)`.
+
+use lean_types::lean::data::l_option::{LOption as LOpt, LOptionApi, LOptionView};
+use lean_types::lean::elab::app::{
+    ElabElimContextApi, ElabElimInfoApi, ElabElimState, ElabElimStateApi,
+};
+use lean_types::monad::ElabElimM;
+
+fn est<R>(m: &ElabElimM<'_>, f: impl FnOnce(&ElabElimState) -> R) -> R {
+    m.with_state(f)
+}
+
+fn emodify(m: &mut ElabElimM<'_>, f: impl FnOnce(ElabElimState) -> ElabElimState) {
+    m.state().update(f)
+}
+
+/// `ElabElim.getNextArg? binderName binderInfo`: the named argument for the parameter, else the
+/// next positional one for an explicit parameter (`undef` when there is none), else `none`.
+pub fn elab_elim_get_next_arg_q(
+    m: &mut ElabElimM<'_>,
+    binder_name: &Name,
+    binder_info: lean_types::lean::expr::BinderInfo,
+) -> Result<LOpt<Arg>> {
+    use lean_types::lean::expr::BinderInfo;
+    let named = est(m, |s| s.named_args().clone());
+    if let Some(named_arg) = find_named_arg_q(&named, binder_name).get().cloned() {
+        let n = binder_name.clone();
+        emodify(m, move |s| {
+            let rest = erase_named_arg(s.named_args().clone(), &n);
+            s.with_named_args(rest)
+        });
+        return Ok(LOpt::some(named_arg.val().clone()));
+    }
+    if binder_info != BinderInfo::Default {
+        return Ok(LOpt::none());
+    }
+    let next = est(m, |s| match s.args().view() {
+        lean_types::containers::ListView::Cons { head, tail } => Some((head.clone(), tail.clone())),
+        lean_types::containers::ListView::Nil => None,
+    });
+    match next {
+        None => Ok(LOpt::undef()),
+        Some((arg, args)) => {
+            emodify(m, move |s| s.with_args(args));
+            Ok(LOpt::some(arg))
+        }
+    }
+}
+
+/// `ElabElim.setMotive motive`.
+pub fn elab_elim_set_motive(m: &mut ElabElimM<'_>, motive: Expr) -> Result<()> {
+    emodify(m, move |s| s.with_motive_q(LOption::some(motive)));
+    Ok(())
+}
+
+/// `ElabElim.elabArg arg argExpectedType`: the argument elaborated (when still syntax) and coerced
+/// to the parameter's type.
+pub fn elab_elim_elab_arg(
+    m: &mut ElabElimM<'_>,
+    arg: Arg,
+    arg_expected_type: Expr,
+) -> Result<Expr> {
+    match arg.view() {
+        ArgView::Expr { val } => {
+            let f = est(m, |s| s.f().clone());
+            ensure_arg_type(m.inner_mut(), f, val.clone(), arg_expected_type)
+        }
+        ArgView::Stx { val: stx } => {
+            let stx = stx.clone();
+            let val = crate::term::term_elab_m::elab_term(
+                m.inner_mut(),
+                stx.clone(),
+                LOption::some(arg_expected_type.clone()),
+                true,
+                true,
+            )?;
+            let f = est(m, |s| s.f().clone());
+            crate::term::term_elab_m::with_ref(m.inner_mut(), &stx, |m| {
+                ensure_arg_type(m, f, val, arg_expected_type)
+            })
+        }
+        _ => unreachable!("Arg has two constructors"),
+    }
+}
+
+/// `ElabElim.saveArgInfo arg binderName`: the argument's name for error messages.
+pub fn elab_elim_save_arg_info(m: &mut ElabElimM<'_>, arg: &Expr, binder_name: Name) -> Result<()> {
+    if let lean_types::lean::expr::ExprView::Mvar { mvar_id } = arg.view() {
+        crate::term::term_elab_m::register_mvar_arg_name(
+            m.inner_mut(),
+            mvar_id.clone(),
+            binder_name,
+        )?;
+    }
+    Ok(())
+}
+
+/// `ElabElim.mkImplicitArg argExpectedType bi`: a fresh metavariable (synthetic for an instance,
+/// recorded in `instMVars`).
+pub fn elab_elim_mk_implicit_arg(
+    m: &mut ElabElimM<'_>,
+    arg_expected_type: Expr,
+    bi: lean_types::lean::expr::BinderInfo,
+) -> Result<Expr> {
+    use lean_types::lean::expr::BinderInfo;
+    use lean_types::lean::metavar_context::MetavarKind;
+    let inst = bi == BinderInfo::InstImplicit;
+    let kind = if inst {
+        MetavarKind::Synthetic
+    } else {
+        MetavarKind::Natural
+    };
+    let arg = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+        m.inner_mut().inner_mut(),
+        LOption::some(arg_expected_type),
+        kind as u8,
+        Name::anonymous(),
+    )?;
+    if inst {
+        let id = mvar_id_of(&arg);
+        emodify(m, move |s| {
+            let a = s.inst_m_vars().clone().push(id);
+            s.with_inst_m_vars(a)
+        });
+    }
+    Ok(arg)
+}
+
+/// `ElabElim.main`: the motive, the major premises and the other arguments, parameter by
+/// parameter, then `finalize`.
+pub fn elab_elim_main(m: &mut ElabElimM<'_>) -> Result<Expr> {
+    use lean_types::lean::expr::ExprView;
+    loop {
+        let f_type = est(m, |s| s.f_type().clone());
+        let w = lean_calls::lean::meta::basic::whnf_forall(m.inner_mut().inner_mut(), f_type)?;
+        let ExprView::ForallE {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        } = w.view()
+        else {
+            return lean_calls::lean::elab::app::elab_elim_finalize(m);
+        };
+        let (binder_name, binder_type, body, bi) = (
+            binder_name.clone(),
+            binder_type.clone(),
+            body.clone(),
+            binder_info,
+        );
+        let idx = est(m, |s| s.idx().clone());
+        let (motive_pos, is_major) = {
+            let info = m.ctx().elim_info();
+            (
+                info.motive_pos().clone(),
+                info.majors_pos().iter().any(|p| *p == idx),
+            )
+        };
+        let arg = if motive_pos == idx {
+            let next = elab_elim_get_next_arg_q(m, &binder_name, bi)?;
+            let motive = match next.view() {
+                LOptionView::Some { a0 } => elab_elim_elab_arg(m, a0.clone(), binder_type)?,
+                _ => elab_elim_mk_implicit_arg(m, binder_type, bi)?,
+            };
+            elab_elim_set_motive(m, motive.clone())?;
+            motive
+        } else if is_major {
+            let next = elab_elim_get_next_arg_q(m, &binder_name, bi)?;
+            match next.view() {
+                LOptionView::Some { a0 } => elab_elim_elab_arg(m, a0.clone(), binder_type)?,
+                LOptionView::Undef => return lean_calls::lean::elab::app::elab_elim_finalize(m),
+                _ => elab_elim_mk_implicit_arg(m, binder_type, bi)?,
+            }
+        } else {
+            let next = elab_elim_get_next_arg_q(m, &binder_name, bi)?;
+            match next.view() {
+                LOptionView::Some { a0 } => match a0.view() {
+                    ArgView::Stx { val: stx } => crate::term::term_elab_m::postpone_elab_term(
+                        m.inner_mut(),
+                        stx.clone(),
+                        LOption::some(binder_type),
+                    )?,
+                    ArgView::Expr { val } => {
+                        let f = est(m, |s| s.f().clone());
+                        ensure_arg_type(m.inner_mut(), f, val.clone(), binder_type)?
+                    }
+                    _ => unreachable!("Arg has two constructors"),
+                },
+                LOptionView::Undef => return lean_calls::lean::elab::app::elab_elim_finalize(m),
+                _ => elab_elim_mk_implicit_arg(m, binder_type, bi)?,
+            }
+        };
+        // `addArgAndContinue arg`.
+        let a2 = arg.clone();
+        emodify(m, move |s| {
+            let idx = s.idx().add(&Nat::from_u64(1));
+            let f = lean_calls::lean::expr::mk_app(s.f().clone(), a2.clone());
+            let f_type = lean_calls::lean::meta::infer_type::instantiate_beta_rev_range(
+                body,
+                &Nat::from_u64(0),
+                &Nat::from_u64(1),
+                &LArray::from_vec(vec![a2]),
+            );
+            s.with_idx(idx).with_f(f).with_f_type(f_type)
+        });
+        elab_elim_save_arg_info(m, &arg, binder_name)?;
+    }
+}
