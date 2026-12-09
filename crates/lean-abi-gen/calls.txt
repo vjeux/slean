@@ -498,3 +498,7 @@ Lean.Meta.Tactic.Grind.Inv
 Lean.Meta.Tactic.Grind.PP
 Lean.Meta.Tactic.Grind.Core
 Lean.Elab.MutualDef
+Lean.Meta.Tactic.Grind.Arith.IsRelevant
+Lean.Meta.Tactic.Grind.EMatch
+Lean.Meta.Sym.Arith.EvalNum
+Lean.Meta.Tactic.Grind.MatchDiscrOnly

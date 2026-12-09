@@ -661,6 +661,8 @@ pub(crate) const IMPORT_HANDLES: &[(&str, &str, usize, &str)] = &[
         11,
         "-r--r-r-c-c",
     ),
+    // `EMatch.M := ReaderT Context (StateRefT SearchState GoalM)` (kernel's grind E-matching).
+    ("Lean.Meta.Grind.EMatch.M", "EMatchM", 12, "-cr--r-r-c-c"),
     ("Lean.Meta.Grind.AC.ACM", "ACM", 11, "-r--r-r-c-c"),
     ("Lean.Meta.Grind.Order.OrderM", "OrderM", 11, "-r--r-r-c-c"),
     // Omega (tactics track): `CanonM := ReaderT TransparencyMode (StateRefT State MetaM)`, its

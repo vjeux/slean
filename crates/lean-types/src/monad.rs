@@ -159,6 +159,13 @@ pub type CutsatProofM<'a> = ReaderLayer<
     meta::tactic::grind::arith::cutsat::proof::Context,
     StateLayer<'a, meta::tactic::grind::arith::cutsat::proof::State, GoalM<'a>>,
 >;
+/// `EMatch.M := ReaderT EMatch.Context (StateRefT EMatch.SearchState GoalM)`
+/// (`Lean/Meta/Tactic/Grind/EMatch.lean`).
+pub type EMatchM<'a> = ReaderLayer<
+    'a,
+    meta::tactic::grind::e_match::Context,
+    StateLayer<'a, meta::tactic::grind::e_match::SearchState, GoalM<'a>>,
+>;
 /// `Linear.LinearM := ReaderT LinearM.Context GoalM` (`Grind/Arith/Linear/LinearM.lean`).
 pub type LinearM<'a> =
     ReaderLayer<'a, meta::tactic::grind::arith::linear::linear_m::Context, GoalM<'a>>;

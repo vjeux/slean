@@ -1,0 +1,1032 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Internalize.lean`, in part: the
+//! internalization of terms into the E-graph (`internalizeImpl`, Lean's `lean_grind_internalize`,
+//! with its argument walk and the function-congruence traversal), the application index
+//! (`updateIndicesFound`, `updateAppMap`), case-split candidates (`checkAndAddSplitCandidate`,
+//! the extensionality candidates of `addSplitCandidatesForExt`), cast congruences, eta, literals,
+//! and the constants' theorem activation walk (`activateTheoremsForConstsIn`). `addCongrTable` and
+//! `isMorallyIff` are in `core.rs`. Theorem activation itself (`activateTheorems`,
+//! `activateTheorem`, `preprocessTheorem`, `internalizePattern`), `addMatchEqns`,
+//! `internalizeMatchCond`, `propagateEtaStruct` and `useFunCongrAtDecl` stay Lean's.
+//!
+//! Safe code over lean-types handles and lean-containers; entries from export!.
+
+use crate::core::add_congr_table_port as add_congr_table;
+use crate::goal_types::{
+    already_internalized, mk_enode, mk_enode_core, push_eq, push_eq_true, push_heq,
+    push_propagate_up, register_parent,
+};
+use crate::grind_m::is_split;
+use crate::handles::{
+    Res, config, core, grind, grind_ctx, is_tracing_enabled, meta, report_issue, sym, throw_error,
+    trace_goal, with_inc_rec_depth,
+};
+use crate::split_info::{add_lookahead_candidate, add_split_candidate};
+use lean_calls::lean::meta::app_builder::mk_eq_refl;
+use lean_calls::lean::meta::basic::{infer_type, is_def_eq_d, is_inductive_predicate, whnf};
+use lean_calls::lean::meta::infer_type::{get_level, is_prop, type_former_type_level};
+use lean_calls::lean::meta::lit_values::{
+    get_bit_vec_value_q, get_char_value_q, get_fin_value_q, get_int_value_q, get_nat_value_q,
+    get_string_value_q, get_u_int8_value_q, get_u_int16_value_q, get_u_int32_value_q,
+    get_u_int64_value_q,
+};
+use lean_calls::lean::meta::tactic::grind::internalize as lean_internalize;
+use lean_calls::lean::meta::tactic::grind::types::{grind_internalize, solvers_internalize};
+use lean_containers::Key;
+use lean_containers::key::KeyOps;
+use lean_obj::{LArray, Nat, Obj, Value};
+use lean_types::init::prelude::Name;
+use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::lean::head_index::{HeadIndex, HeadIndexApi};
+use lean_types::lean::level::Level;
+use lean_types::lean::meta::tactic::grind::types::{SplitArg, SplitInfo, SplitInfoApi};
+use lean_types::lean::meta::whnf::ReduceMatcherResultView;
+use lean_types::monad::{GoalM, GrindM, MetaM};
+use lean_types::prelude::*;
+use lean_types::{List, Option as LOption, Prod};
+use slean_core::m;
+use slean_core::rt::message::indent_expr;
+use slean_sym::expr_match::safe::{app_of, spine};
+use slean_sym::name;
+
+name! {
+    CLS_INTERNALIZE = "grind.internalize",
+    CLS_DEBUG_INTERNALIZE = "grind.debug.internalize",
+    CLS_DEBUG_APP_MAP = "grind.debug.appMap",
+    CLS_DEBUG_EXT = "grind.debug.ext",
+    CLS_EXT_CANDIDATE = "grind.ext.candidate",
+    EQ = "Eq",
+    HEQ = "HEq",
+    TRUE = "True",
+    FALSE = "False",
+    DITE = "dite",
+    ITE = "ite",
+    EXISTS = "Exists",
+    SUBTYPE = "Subtype",
+    CAST = "cast",
+    CAST_HEQ = "cast_heq",
+    EQ_REC = "Eq.rec",
+    EQ_NDREC = "Eq.ndrec",
+    EQ_REC_ON = "Eq.recOn",
+    GRIND_EQ_REC_HEQ = "Lean.Grind.eqRec_heq",
+    GRIND_EQ_NDREC_HEQ = "Lean.Grind.eqNDRec_heq",
+    GRIND_EQ_REC_ON_HEQ = "Lean.Grind.eqRecOn_heq",
+    OF_NAT_OF_NAT = "OfNat.ofNat",
+    BIT_VEC = "BitVec",
+    FIN = "Fin",
+    MATCH_COND = "Lean.Grind.MatchCond",
+    NESTED_PROOF = "Lean.Grind.nestedProof",
+    NESTED_DECIDABLE = "Lean.Grind.nestedDecidable",
+    EQ_TRUE = "eq_true",
+}
+
+/// `HeadIndex` keys, hashed and compared by Lean's compiled instances.
+pub(crate) struct HeadIndexOps;
+
+impl KeyOps for HeadIndexOps {
+    fn hash(&self, k: &Obj) -> u64 {
+        lean_calls::lean::head_index::hash(HeadIndex::cast_ref(k))
+    }
+    fn eq(&self, a: &Obj, b: &Obj) -> bool {
+        lean_calls::lean::head_index::beq(HeadIndex::cast_ref(a), HeadIndex::cast_ref(b))
+    }
+}
+
+fn app_fn(e: &Expr) -> &Expr {
+    let mut f = e;
+    while let ExprView::App { r#fn, .. } = f.view() {
+        f = r#fn;
+    }
+    f
+}
+
+fn app_args(e: &Expr) -> Vec<Expr> {
+    let mut args = Vec::new();
+    let mut f = e;
+    while let ExprView::App { r#fn, arg } = f.view() {
+        args.push(arg.clone());
+        f = r#fn;
+    }
+    args.reverse();
+    args
+}
+
+fn is_app_of_arity(e: &Expr, n: &Name, arity: usize) -> bool {
+    let mut f = e;
+    let mut k = 0;
+    while let ExprView::App { r#fn, .. } = f.view() {
+        f = r#fn;
+        k += 1;
+    }
+    k == arity && matches!(f.view(), ExprView::Const { decl_name, .. } if decl_name == n)
+}
+
+fn is_const_of(e: &Expr, n: &Name) -> bool {
+    matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == n)
+}
+
+/// `updateIndicesFound k`.
+pub fn update_indices_found(g: &mut GoalM<'_>, k: HeadIndex) -> Res<()> {
+    let h = HeadIndexOps.hash(k.obj());
+    let found = g.with_state(|goal| {
+        lean_containers::phash_map::raw::find_entry_aux(
+            &HeadIndexOps,
+            goal.to_goal_state().indices_found(),
+            h,
+            k.obj(),
+        )
+        .is_some()
+    });
+    if found {
+        return Ok(());
+    }
+    g.state().update(|goal| {
+        let gs = goal.to_goal_state().clone();
+        let set = lean_containers::phash_map::raw::insert_aux(
+            &HeadIndexOps,
+            gs.indices_found().clone(),
+            h,
+            1,
+            k.into_obj(),
+            Obj::boxed(0),
+        );
+        goal.with_to_goal_state(gs.with_indices_found(set))
+    });
+    Ok(())
+}
+
+/// `updateAppMap e` (private): `e` recorded under its head index.
+pub fn update_app_map(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    let key = lean_calls::lean::head_index::to_head_index(e.clone());
+    update_indices_found(g, key.clone())?;
+    if is_tracing_enabled(g, CLS_DEBUG_APP_MAP.get()) {
+        let r = lean_calls::init::data::repr::repr(
+            lean_calls::lean::head_index::INST_REPR_HEAD_INDEX
+                .get()
+                .clone(),
+            key.clone(),
+        );
+        let e2 = e.clone();
+        trace_goal(g, CLS_DEBUG_APP_MAP.get(), |_| {
+            Ok(m!(
+                e2.clone(),
+                " => ",
+                slean_core::rt::message::of_format(r.clone())
+            ))
+        })?;
+    }
+    let h = HeadIndexOps.hash(key.obj());
+    g.state().update(|goal| {
+        let gs = goal.to_goal_state().clone();
+        let map = gs.app_map().clone();
+        let es = lean_containers::phash_map::raw::find_entry_aux(&HeadIndexOps, &map, h, key.obj())
+            .map(|(_, v)| List::<Expr>::cast_ref(v).clone());
+        let v = match es {
+            Some(es) => List::cons(e, es),
+            None => List::cons(e, List::nil()),
+        };
+        let map = lean_containers::phash_map::raw::insert_aux(
+            &HeadIndexOps,
+            map,
+            h,
+            1,
+            key.clone().into_obj(),
+            v.into_obj(),
+        );
+        goal.with_to_goal_state(gs.with_app_map(map))
+    });
+    lean_calls::lean::meta::tactic::grind::types::save_app_of(grind(g), key)?;
+    Ok(())
+}
+
+/// `addDefaultSplitCandidate e` (private): a default split with the context's split source.
+pub fn add_default_split_candidate(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    let source = grind_ctx(g).split_source().clone();
+    add_split_candidate(g, <SplitInfo as SplitInfoApi>::default(e, source))
+}
+
+/// `checkAndAddSplitCandidate e` (private).
+pub fn check_and_add_split_candidate(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    match e.view() {
+        ExprView::App { .. } => {
+            let cfg = config(g);
+            if cfg.split_ite()
+                && (lean_calls::lean::meta::tactic::grind::util::is_ite(&e)
+                    || lean_calls::lean::meta::tactic::grind::util::is_d_ite(&e))
+            {
+                return add_default_split_candidate(g, e);
+            }
+            if crate::core::is_morally_iff(&e) {
+                return add_default_split_candidate(g, e);
+            }
+            if cfg.split_match() {
+                let env = slean_core::rt::core_m::CoreOps::env(core(g));
+                if lean_calls::lean::meta::r#match::matcher_info::is_matcher_app_core(env, &e) {
+                    let r = lean_calls::lean::meta::whnf::reduce_matcher_q(meta(g), &e)?;
+                    if matches!(r.view(), ReduceMatcherResultView::Reduced { .. }) {
+                        return Ok(());
+                    }
+                    return add_default_split_candidate(g, e);
+                }
+            }
+            let ExprView::Const { decl_name, .. } = app_fn(&e).view() else {
+                return Ok(());
+            };
+            let decl_name = decl_name.clone();
+            if [EQ.get(), HEQ.get(), TRUE.get(), FALSE.get()].contains(&&decl_name) {
+                return Ok(());
+            }
+            if !is_inductive_predicate(meta(g), decl_name.clone())? {
+                return Ok(());
+            }
+            if is_split(grind(g), &decl_name)? || cfg.split_ind_pred() {
+                add_default_split_candidate(g, e)?;
+            }
+            Ok(())
+        }
+        ExprView::Fvar { .. } => {
+            let ty = infer_type(meta(g), e.clone())?;
+            let ty = whnf(meta(g), ty)?;
+            let ExprView::Const { decl_name, .. } = app_fn(&ty).view() else {
+                return Ok(());
+            };
+            let decl_name = decl_name.clone();
+            if is_split(grind(g), &decl_name)? {
+                add_default_split_candidate(g, e)?;
+            }
+            Ok(())
+        }
+        ExprView::ForallE { binder_type: d, .. } => {
+            let d = d.clone();
+            let source = grind_ctx(g).split_source().clone();
+            let cfg = config(g);
+            if cfg.split_imp() {
+                if is_prop(meta(g), d)? {
+                    add_split_candidate(g, <SplitInfo as SplitInfoApi>::imp(e, source))?;
+                }
+            } else if crate::arith::is_relevant::is_relevant_pred(g, d.clone())? {
+                if cfg.lookahead() {
+                    add_lookahead_candidate(
+                        g,
+                        <SplitInfo as SplitInfoApi>::imp(e.clone(), source.clone()),
+                    )?;
+                }
+                add_split_candidate(g, <SplitInfo as SplitInfoApi>::imp(e, source))?;
+            } else if let ExprView::ForallE { body, .. } = d.view()
+                && body.loose_bvar_range() > 0
+                && is_prop(meta(g), d.clone())?
+            {
+                add_split_candidate(g, <SplitInfo as SplitInfoApi>::imp(e, source))?;
+            }
+            Ok(())
+        }
+        _ => Ok(()),
+    }
+}
+
+fn const_levels(f: &Expr) -> List<Level> {
+    match f.view() {
+        ExprView::Const { us, .. } => us.clone(),
+        _ => List::nil(),
+    }
+}
+
+fn mk_app_n(f: Expr, args: &[Expr]) -> Expr {
+    args.iter().fold(f, |acc, a| Expr::app(acc, a.clone()))
+}
+
+/// `pushCastHEqs e` (private): `cast`/`Eq.rec`-like terms heterogeneously equal to their value.
+pub fn push_cast_heqs(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    let (h, a) = spine(&e);
+    if let Some([alpha, beta, hh, x]) = app_of(&h, &a, CAST.get(), 4) {
+        let pf = mk_app_n(
+            Expr::r#const(CAST_HEQ.get().clone(), const_levels(&h)),
+            &[alpha.clone(), beta.clone(), hh.clone(), x.clone()],
+        );
+        let x = x.clone();
+        return push_heq(g, e, x, pf);
+    }
+    if let Some([alpha, x, motive, v, b, hh]) = app_of(&h, &a, EQ_REC.get(), 6) {
+        let pf = mk_app_n(
+            Expr::r#const(GRIND_EQ_REC_HEQ.get().clone(), const_levels(&h)),
+            &[
+                alpha.clone(),
+                x.clone(),
+                motive.clone(),
+                v.clone(),
+                b.clone(),
+                hh.clone(),
+            ],
+        );
+        let v = v.clone();
+        return push_heq(g, e, v, pf);
+    }
+    if let Some([alpha, x, motive, v, b, hh]) = app_of(&h, &a, EQ_NDREC.get(), 6) {
+        let pf = mk_app_n(
+            Expr::r#const(GRIND_EQ_NDREC_HEQ.get().clone(), const_levels(&h)),
+            &[
+                alpha.clone(),
+                x.clone(),
+                motive.clone(),
+                v.clone(),
+                b.clone(),
+                hh.clone(),
+            ],
+        );
+        let v = v.clone();
+        return push_heq(g, e, v, pf);
+    }
+    if let Some([alpha, x, motive, b, hh, v]) = app_of(&h, &a, EQ_REC_ON.get(), 6) {
+        let pf = mk_app_n(
+            Expr::r#const(GRIND_EQ_REC_ON_HEQ.get().clone(), const_levels(&h)),
+            &[
+                alpha.clone(),
+                x.clone(),
+                motive.clone(),
+                b.clone(),
+                hh.clone(),
+                v.clone(),
+            ],
+        );
+        let v = v.clone();
+        return push_heq(g, e, v, pf);
+    }
+    Ok(())
+}
+
+/// `mkENode' e generation funCC` (private): an uninterpreted, non-constructor node.
+pub fn mk_enode_prime(g: &mut GoalM<'_>, e: Expr, generation: &Nat, fun_cc: bool) -> Res<()> {
+    mk_enode_core(g, e, false, false, generation.clone(), fun_cc)
+}
+
+/// `tryEta e generation` (private): `e` equated with its eta-reduced form.
+pub fn try_eta(g: &mut GoalM<'_>, e: Expr, generation: Nat) -> Res<()> {
+    let e2 = lean_calls::lean::expr::eta(e.clone());
+    if lean_glue::instances::lean_expr_eqv(e.obj(), e2.obj()) {
+        return Ok(());
+    }
+    let e2 = lean_calls::lean::meta::sym::sym_m::share_common(sym(g), e2)?;
+    grind_internalize(g, e2.clone(), generation, LOption::none())?;
+    let pf = mk_eq_refl(meta(g), e.clone())?;
+    push_eq(g, e, e2, pf)
+}
+
+/// `useFunCongrAtFn f` (private, in `GrindM`).
+pub fn use_fun_congr_at_fn_grind(m: &mut GrindM<'_>, f: &Expr) -> Res<bool> {
+    if !m.inner().ctx().config().fun_cc() {
+        return Ok(false);
+    }
+    let ExprView::Const { decl_name, .. } = f.view() else {
+        return Ok(true);
+    };
+    let n = decl_name.clone();
+    lean_internalize::use_fun_congr_at_decl(m, n)
+}
+
+/// `useFunCongrAtFn f` from `GoalM`.
+pub fn use_fun_congr_at_fn(g: &mut GoalM<'_>, f: &Expr) -> Res<bool> {
+    use_fun_congr_at_fn_grind(grind(g), f)
+}
+
+/// `isNonParametricLitValue e` (private): a `Nat`, `Int`, `String`, `Char` or fixed-width
+/// unsigned literal.
+pub fn is_non_parametric_lit_value(m: &mut MetaM<'_>, e: &Expr) -> Res<bool> {
+    if get_nat_value_q(m, e)?.get().is_some() {
+        return Ok(true);
+    }
+    if get_int_value_q(m, e.clone())?.get().is_some() {
+        return Ok(true);
+    }
+    if get_string_value_q(e.clone()).get().is_some() {
+        return Ok(true);
+    }
+    if get_char_value_q(m, e.clone())?.get().is_some() {
+        return Ok(true);
+    }
+    if get_u_int8_value_q(m, e.clone())?.get().is_some() {
+        return Ok(true);
+    }
+    if get_u_int16_value_q(m, e.clone())?.get().is_some() {
+        return Ok(true);
+    }
+    if get_u_int32_value_q(m, e.clone())?.get().is_some() {
+        return Ok(true);
+    }
+    if get_u_int64_value_q(m, e.clone())?.get().is_some() {
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+/// `isOfNatFinBitVecLiteral e` (private): an `OfNat.ofNat` literal of `BitVec n` or `Fin n`.
+pub fn is_of_nat_fin_bit_vec_literal(m: &mut MetaM<'_>, e: &Expr) -> Res<bool> {
+    let (h, a) = spine(e);
+    let Some([alpha, _, _]) = app_of(&h, &a, OF_NAT_OF_NAT.get(), 3) else {
+        return Ok(false);
+    };
+    let (ah, aa) = spine(alpha);
+    if app_of(&ah, &aa, BIT_VEC.get(), 1).is_some() {
+        return Ok(get_bit_vec_value_q(m, e.clone())?.get().is_some());
+    }
+    if app_of(&ah, &aa, FIN.get(), 1).is_some() {
+        return Ok(get_fin_value_q(m, e.clone())?.get().is_some());
+    }
+    Ok(false)
+}
+
+/// `activateTheoremsForConstsIn e generation` (private): the theorems of every constant in `e`
+/// (`Expr.forEach'`: each structurally distinct subterm once, in pre-order, without entering an
+/// application whose head is opaque for indexing).
+pub fn activate_theorems_for_consts_in(g: &mut GoalM<'_>, e: Expr, generation: Nat) -> Res<()> {
+    struct Key(Expr);
+    impl PartialEq for Key {
+        fn eq(&self, o: &Self) -> bool {
+            lean_glue::instances::lean_expr_eqv(self.0.obj(), o.0.obj())
+        }
+    }
+    impl Eq for Key {}
+    impl std::hash::Hash for Key {
+        fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
+            h.write_u64(self.0.key_hash());
+        }
+    }
+    fn visit(
+        g: &mut GoalM<'_>,
+        e: &Expr,
+        generation: &Nat,
+        seen: &mut std::collections::HashSet<Key>,
+    ) -> Res<()> {
+        if seen.contains(&Key(e.clone())) {
+            return Ok(());
+        }
+        let go_on = match e.view() {
+            ExprView::Const { decl_name, .. } => {
+                let n = decl_name.clone();
+                update_indices_found(g, HeadIndex::r#const(n.clone()))?;
+                lean_internalize::activate_theorems(g, n, generation.clone())?;
+                false
+            }
+            ExprView::App { .. } => match app_fn(e).view() {
+                ExprView::Const { decl_name, .. } => {
+                    !lean_calls::lean::meta::tactic::grind::e_match_theorem::is_opaque_for_indexing(
+                        decl_name,
+                    )
+                }
+                _ => true,
+            },
+            _ => true,
+        };
+        if go_on {
+            match e.view() {
+                ExprView::ForallE {
+                    binder_type, body, ..
+                }
+                | ExprView::Lam {
+                    binder_type, body, ..
+                } => {
+                    let (d, b) = (binder_type.clone(), body.clone());
+                    visit(g, &d, generation, seen)?;
+                    visit(g, &b, generation, seen)?;
+                }
+                ExprView::LetE {
+                    r#type,
+                    value,
+                    body,
+                    ..
+                } => {
+                    let (t, v, b) = (r#type.clone(), value.clone(), body.clone());
+                    visit(g, &t, generation, seen)?;
+                    visit(g, &v, generation, seen)?;
+                    visit(g, &b, generation, seen)?;
+                }
+                ExprView::App { r#fn, arg } => {
+                    let (f, a) = (r#fn.clone(), arg.clone());
+                    visit(g, &f, generation, seen)?;
+                    visit(g, &a, generation, seen)?;
+                }
+                ExprView::Mdata { expr, .. } => {
+                    let b = expr.clone();
+                    visit(g, &b, generation, seen)?;
+                }
+                ExprView::Proj { r#struct, .. } => {
+                    let b = r#struct.clone();
+                    visit(g, &b, generation, seen)?;
+                }
+                _ => {}
+            }
+        }
+        seen.insert(Key(e.clone()));
+        Ok(())
+    }
+    let mut seen = std::collections::HashSet::new();
+    visit(g, &e, &generation, &mut seen)
+}
+
+/// `internalizeNonParametricLiteral e generation parent?` (private).
+pub fn internalize_non_parametric_literal(
+    g: &mut GoalM<'_>,
+    e: Expr,
+    generation: &Nat,
+    parent: LOption<Expr>,
+) -> Res<()> {
+    mk_enode(g, e.clone(), generation.clone(), false)?;
+    activate_theorems_for_consts_in(g, e.clone(), generation.clone())?;
+    solvers_internalize(g, e, parent)?;
+    Ok(())
+}
+
+/// `internalizeOfNatFinBitVecLiteral e generation parent?` (private).
+pub fn internalize_of_nat_fin_bit_vec_literal(
+    g: &mut GoalM<'_>,
+    e: Expr,
+    generation: &Nat,
+    parent: LOption<Expr>,
+) -> Res<()> {
+    mk_enode(g, e.clone(), generation.clone(), false)?;
+    solvers_internalize(g, e.clone(), parent)?;
+    let (h, a) = spine(&e);
+    let Some([alpha, _, inst]) = app_of(&h, &a, OF_NAT_OF_NAT.get(), 3) else {
+        return Ok(());
+    };
+    let (alpha, inst) = (alpha.clone(), inst.clone());
+    grind_internalize(
+        g,
+        alpha.clone(),
+        generation.clone(),
+        LOption::some(e.clone()),
+    )?;
+    grind_internalize(
+        g,
+        inst.clone(),
+        generation.clone(),
+        LOption::some(e.clone()),
+    )?;
+    register_parent(g, e.clone(), &alpha)?;
+    register_parent(g, e, &inst)?;
+    update_indices_found(g, HeadIndex::r#const(OF_NAT_OF_NAT.get().clone()))?;
+    lean_internalize::activate_theorems(g, OF_NAT_OF_NAT.get().clone(), generation.clone())?;
+    Ok(())
+}
+
+/// `extParentsToIgnore declName` (private).
+pub fn ext_parents_to_ignore(decl_name: &Name) -> bool {
+    [
+        EQ.get(),
+        HEQ.get(),
+        DITE.get(),
+        ITE.get(),
+        EXISTS.get(),
+        SUBTYPE.get(),
+    ]
+    .contains(&decl_name)
+}
+
+/// `addSplitCandidatesForExt arg generation parent?` (private): for each argument position of
+/// `parent` holding `arg`, an equality with the arguments of the same type recorded at that
+/// position of the same function, as an argument split.
+pub fn add_split_candidates_for_ext(
+    g: &mut GoalM<'_>,
+    arg: Expr,
+    generation: Nat,
+    parent: LOption<Expr>,
+) -> Res<()> {
+    let Some(parent) = parent.get().cloned() else {
+        return Ok(());
+    };
+    if !matches!(parent.view(), ExprView::App { .. }) {
+        return Ok(());
+    }
+    let f = app_fn(&parent).clone();
+    if let ExprView::Const { decl_name, .. } = f.view()
+        && ext_parents_to_ignore(decl_name)
+    {
+        return Ok(());
+    }
+    let ty = infer_type(meta(g), arg.clone())?;
+    let u = type_former_type_level(meta(g), ty.clone())?;
+    if let Some(u) = u.get()
+        && *u != Level::zero()
+    {
+        return Ok(());
+    }
+    let mut i = app_args(&parent).len();
+    let mut it = parent.clone();
+    loop {
+        let ExprView::App { r#fn, arg: a } = it.view() else {
+            return Ok(());
+        };
+        let (next, a) = (r#fn.clone(), a.clone());
+        i -= 1;
+        if arg.ptr_eq(&a) {
+            add_split_candidates_for_ext_found(g, &arg, &f, i, &ty, &parent, &generation)?;
+        }
+        it = next;
+    }
+}
+
+/// `addSplitCandidatesForExt.found`.
+fn add_split_candidates_for_ext_found(
+    g: &mut GoalM<'_>,
+    arg: &Expr,
+    f: &Expr,
+    i: usize,
+    ty: &Expr,
+    parent: &Expr,
+    generation: &Nat,
+) -> Res<()> {
+    {
+        let (f2, a2) = (f.clone(), arg.clone());
+        let si = i.to_string();
+        trace_goal(g, CLS_DEBUG_EXT.get(), |_| {
+            Ok(m!(f2.clone(), ", ", si.clone(), ", ", a2.clone()))
+        })?;
+    }
+    let key = Prod::new(f.clone(), Nat::small(i));
+    let others: Vec<SplitArg> = g.with_state(|goal| {
+        let map = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
+            Prod<Expr, Nat>,
+            List<SplitArg>,
+        >::cast_ref(goal.to_goal_state().split().args_at());
+        lean_containers::PersistentHashMapExt::find(map, &key)
+            .map(|l| l.iter().cloned().collect())
+            .unwrap_or_default()
+    });
+    for other in &others {
+        if is_def_eq_d(meta(g), ty.clone(), other.r#type().clone())? {
+            let u = get_level(meta(g), ty.clone())?;
+            let eq = mk_app_n(
+                Expr::r#const(EQ.get().clone(), List::from_vec(vec![u])),
+                &[ty.clone(), arg.clone(), other.arg().clone()],
+            );
+            let eq = lean_calls::lean::meta::sym::sym_m::share_common(sym(g), eq)?;
+            grind_internalize(g, eq.clone(), generation.clone(), LOption::none())?;
+            let eq2 = eq.clone();
+            trace_goal(g, CLS_EXT_CANDIDATE.get(), |_| Ok(m!(eq2.clone())))?;
+            let source = grind_ctx(g).split_source().clone();
+            add_split_candidate(
+                g,
+                <SplitInfo as SplitInfoApi>::arg(
+                    other.app().clone(),
+                    parent.clone(),
+                    Nat::small(i),
+                    eq,
+                    source,
+                ),
+            )?;
+        }
+    }
+    let entry = SplitArg::mk(arg.clone(), ty.clone(), parent.clone());
+    let new_list = List::cons(entry, List::from_vec(others));
+    g.state().update(|goal| {
+        let gs = goal.to_goal_state().clone();
+        let sp = gs.split().clone();
+        let map = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
+            Prod<Expr, Nat>,
+            List<SplitArg>,
+        >::cast_ref(sp.args_at())
+        .clone();
+        let map = lean_containers::PersistentHashMapExt::insert(map, key, new_list);
+        goal.with_to_goal_state(gs.with_split(sp.with_args_at(map.into_obj())))
+    });
+    Ok(())
+}
+
+/// `addSplitCandidatesForFunext arg generation parent?` (private).
+pub fn add_split_candidates_for_funext(
+    g: &mut GoalM<'_>,
+    arg: Expr,
+    generation: Nat,
+    parent: LOption<Expr>,
+) -> Res<()> {
+    if !config(g).funext() {
+        return Ok(());
+    }
+    add_split_candidates_for_ext(g, arg, generation, parent)
+}
+
+/// `internalizeImpl e generation parent?` (private, `lean_grind_internalize`): `e` and its
+/// subterms entered in the E-graph.
+pub fn internalize_impl(
+    g: &mut GoalM<'_>,
+    e: Expr,
+    generation: Nat,
+    parent: LOption<Expr>,
+) -> Res<()> {
+    with_inc_rec_depth(g, |g| {
+        if already_internalized(g, &e)? {
+            let e2 = e.clone();
+            trace_goal(g, CLS_DEBUG_INTERNALIZE.get(), |_| {
+                Ok(m!("already internalized: ", e2.clone()))
+            })?;
+            if grind_ctx(g).debug() {
+                let inside = g.with_state(|goal| {
+                    goal.to_goal_state()
+                        .internalizing()
+                        .iter()
+                        .any(|x| x.ptr_eq(&e))
+                });
+                if inside {
+                    return throw_error(
+                        g,
+                        m!(
+                            "`grind` internal error, `internalize` reached an application whose arguments are still being internalized",
+                            indent_expr(&e)
+                        ),
+                    );
+                }
+            }
+            solvers_internalize(g, e, parent)?;
+            return Ok(());
+        }
+        internalize_go(g, &e, &generation, &parent)?;
+        lean_internalize::propagate_eta_struct(g, e, generation)?;
+        Ok(())
+    })
+}
+
+/// `internalizeImpl.go`.
+fn internalize_go(
+    g: &mut GoalM<'_>,
+    e: &Expr,
+    generation: &Nat,
+    parent: &LOption<Expr>,
+) -> Res<()> {
+    {
+        let (gen_, e2) = (generation.to_string(), e.clone());
+        trace_goal(g, CLS_INTERNALIZE.get(), |_| {
+            Ok(m!("[", gen_.clone(), "] ", e2.clone()))
+        })?;
+    }
+    let p = || parent.clone();
+    match e.view() {
+        ExprView::Bvar { .. } => crate::handles::panic_m(
+            "PANIC at _private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeImpl.go Lean.Meta.Tactic.Grind.Internalize:626:18: unreachable code has been reached",
+        ),
+        ExprView::Sort { .. } => {
+            mk_enode_prime(g, e.clone(), generation, false)?;
+            solvers_internalize(g, e.clone(), p())?;
+            Ok(())
+        }
+        ExprView::Fvar { .. } => {
+            mk_enode_prime(g, e.clone(), generation, false)?;
+            check_and_add_split_candidate(g, e.clone())?;
+            solvers_internalize(g, e.clone(), p())?;
+            Ok(())
+        }
+        ExprView::LetE { .. } => {
+            mk_enode_prime(g, e.clone(), generation, false)?;
+            activate_theorems_for_consts_in(g, e.clone(), generation.clone())?;
+            solvers_internalize(g, e.clone(), p())?;
+            Ok(())
+        }
+        ExprView::Lam { .. } => {
+            add_split_candidates_for_funext(g, e.clone(), generation.clone(), p())?;
+            mk_enode_prime(g, e.clone(), generation, false)?;
+            activate_theorems_for_consts_in(g, e.clone(), generation.clone())?;
+            try_eta(g, e.clone(), generation.clone())?;
+            solvers_internalize(g, e.clone(), p())?;
+            Ok(())
+        }
+        ExprView::ForallE {
+            binder_type, body, ..
+        } => {
+            let (d, b) = (binder_type.clone(), body.clone());
+            mk_enode_prime(g, e.clone(), generation, false)?;
+            internalize_impl(g, d.clone(), generation.clone(), LOption::some(e.clone()))?;
+            register_parent(g, e.clone(), &d)?;
+            if b.loose_bvar_range() > 0 {
+                activate_theorems_for_consts_in(g, b, generation.clone())?;
+            } else {
+                internalize_impl(g, b.clone(), generation.clone(), LOption::some(e.clone()))?;
+                register_parent(g, e.clone(), &b)?;
+                add_congr_table(g, e.clone())?;
+            }
+            if is_prop(meta(g), d)? && is_prop(meta(g), e.clone())? {
+                push_propagate_up(g, e.clone())?;
+                check_and_add_split_candidate(g, e.clone())?;
+            }
+            solvers_internalize(g, e.clone(), p())?;
+            Ok(())
+        }
+        ExprView::Lit { .. } => {
+            mk_enode(g, e.clone(), generation.clone(), false)?;
+            solvers_internalize(g, e.clone(), p())?;
+            Ok(())
+        }
+        ExprView::Const { decl_name, .. } => {
+            let n = decl_name.clone();
+            update_indices_found(g, HeadIndex::r#const(n.clone()))?;
+            mk_enode(g, e.clone(), generation.clone(), false)?;
+            lean_internalize::activate_theorems(g, n, generation.clone())?;
+            solvers_internalize(g, e.clone(), p())?;
+            Ok(())
+        }
+        ExprView::Mvar { .. } => {
+            mk_enode_prime(g, e.clone(), generation, false)?;
+            solvers_internalize(g, e.clone(), p())?;
+            Ok(())
+        }
+        ExprView::Mdata { .. } => {
+            report_issue(
+                g,
+                m!(
+                    "unexpected metadata found during internalization",
+                    indent_expr(e),
+                    "\n`grind` uses a pre-processing step that eliminates metadata"
+                ),
+            )?;
+            mk_enode_prime(g, e.clone(), generation, false)?;
+            solvers_internalize(g, e.clone(), p())?;
+            Ok(())
+        }
+        ExprView::Proj { .. } => {
+            report_issue(
+                g,
+                m!(
+                    "unexpected kernel projection term during internalization",
+                    indent_expr(e),
+                    "\n`grind` uses a pre-processing step that folds them as projection applications, the pre-processor failed to fold this term"
+                ),
+            )?;
+            mk_enode_prime(g, e.clone(), generation, false)?;
+            solvers_internalize(g, e.clone(), p())?;
+            Ok(())
+        }
+        ExprView::App { .. } => {
+            if is_non_parametric_lit_value(meta(g), e)? {
+                return internalize_non_parametric_literal(g, e.clone(), generation, p());
+            }
+            if is_of_nat_fin_bit_vec_literal(meta(g), e)? {
+                return internalize_of_nat_fin_bit_vec_literal(g, e.clone(), generation, p());
+            }
+            if is_app_of_arity(e, MATCH_COND.get(), 1) {
+                lean_internalize::internalize_match_cond(g, e.clone(), generation.clone())?;
+                return Ok(());
+            }
+            let f = app_fn(e).clone();
+            let args = app_args(e);
+            let fun_cc = use_fun_congr_at_fn(g, &f)?;
+            mk_enode(g, e.clone(), generation.clone(), fun_cc)?;
+            update_app_map(g, e.clone())?;
+            check_and_add_split_candidate(g, e.clone())?;
+            lean_internalize::add_match_eqns(g, f.clone(), generation.clone())?;
+            if grind_ctx(g).debug() {
+                modify_internalizing(g, |a| a.push(e.clone()));
+                let r = internalize_args(g, e, &f, &args, fun_cc, generation);
+                modify_internalizing(g, |mut a| {
+                    a.make_mut().pop();
+                    a
+                });
+                r?;
+            } else {
+                internalize_args(g, e, &f, &args, fun_cc, generation)?;
+            }
+            push_cast_heqs(g, e.clone())?;
+            add_congr_table(g, e.clone())?;
+            solvers_internalize(g, e.clone(), p())?;
+            push_propagate_up(g, e.clone())?;
+            lean_calls::lean::meta::tactic::grind::beta::propagate_beta_for_new_app(g, e.clone())?;
+            crate::propagate_inj::mk_inj_eq(g, e.clone())?;
+            Ok(())
+        }
+        _ => Ok(()),
+    }
+}
+
+fn modify_internalizing(g: &mut GoalM<'_>, f: impl FnOnce(LArray<Expr>) -> LArray<Expr>) {
+    g.state().update(|goal| {
+        let gs = goal.to_goal_state().clone();
+        let a = gs.internalizing().clone();
+        goal.with_to_goal_state(gs.with_internalizing(f(a)))
+    });
+}
+
+/// `internalizeImpl.internalizeArgs f args funCC`.
+fn internalize_args(
+    g: &mut GoalM<'_>,
+    e: &Expr,
+    f: &Expr,
+    args: &[Expr],
+    fun_cc: bool,
+    generation: &Nat,
+) -> Res<()> {
+    let pe = || LOption::some(e.clone());
+    if args.len() == 2 && is_const_of(f, NESTED_PROOF.get()) {
+        let c = args[0].clone();
+        internalize_impl(g, c.clone(), generation.clone(), pe())?;
+        register_parent(g, e.clone(), &c)?;
+        let pf = mk_app_n(
+            Expr::r#const(EQ_TRUE.get().clone(), List::nil()),
+            &[c.clone(), args[1].clone()],
+        );
+        return push_eq_true(g, c, pf);
+    }
+    if args.len() == 2 && is_const_of(f, NESTED_DECIDABLE.get()) {
+        let c = args[0].clone();
+        internalize_impl(g, c.clone(), generation.clone(), pe())?;
+        return register_parent(g, e.clone(), &c);
+    }
+    if is_const_of(f, ITE.get()) && args.len() == 5 {
+        let c = args[1].clone();
+        internalize_impl(g, c, generation.clone(), pe())?;
+        for arg in args {
+            register_parent(g, e.clone(), arg)?;
+        }
+        return Ok(());
+    }
+    if let ExprView::Const { decl_name, .. } = f.view() {
+        let n = decl_name.clone();
+        lean_internalize::activate_theorems(g, n, generation.clone())?;
+        if fun_cc {
+            internalize_impl(g, f.clone(), generation.clone(), pe())?;
+        }
+    } else {
+        internalize_impl(g, f.clone(), generation.clone(), pe())?;
+    }
+    register_parent(g, e.clone(), f)?;
+    if fun_cc {
+        let ExprView::App { r#fn: curr, arg: a } = e.view() else {
+            return crate::handles::panic_m(
+                "PANIC at _private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeImpl.internalizeArgs Lean.Meta.Tactic.Grind.Internalize:749:31: unreachable code has been reached",
+            );
+        };
+        let (curr, a) = (curr.clone(), a.clone());
+        internalize_impl(g, a.clone(), generation.clone(), pe())?;
+        traverse(g, e, &curr, generation)?;
+        register_parent(g, e.clone(), &a)?;
+        register_parent(g, e.clone(), &curr)?;
+    } else {
+        for arg in args {
+            internalize_impl(g, arg.clone(), generation.clone(), pe())?;
+            register_parent(g, e.clone(), arg)?;
+        }
+    }
+    Ok(())
+}
+
+/// `internalizeImpl.internalizeArgs.traverse curr`: each partial application of the spine as a
+/// function-congruence node.
+fn traverse(g: &mut GoalM<'_>, e: &Expr, curr: &Expr, generation: &Nat) -> Res<()> {
+    let ExprView::App { r#fn: f, arg: a } = curr.view() else {
+        return Ok(());
+    };
+    let (f, a) = (f.clone(), a.clone());
+    mk_enode(g, curr.clone(), generation.clone(), true)?;
+    internalize_impl(g, a.clone(), generation.clone(), LOption::some(e.clone()))?;
+    traverse(g, e, &f, generation)?;
+    register_parent(g, curr.clone(), &a)?;
+    register_parent(g, curr.clone(), &f)?;
+    add_congr_table(g, curr.clone())?;
+    Ok(())
+}
+
+/// `internalizeImpl`'s C entry signature (`lean_grind_internalize`).
+pub fn entry_internalize_impl(
+    g: &mut GoalM<'_>,
+    e: Expr,
+    generation: Nat,
+    parent: LOption<Expr>,
+) -> Res<()> {
+    internalize_impl(g, e, generation, parent)
+}
+
+/// `updateAppMap`'s C entry signature.
+pub fn entry_update_app_map(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    update_app_map(g, e)
+}
+
+// C entry signatures (owned arguments where the compiled code passes them owned).
+
+/// `mkENode'`'s C entry signature.
+pub fn entry_mk_enode_prime(g: &mut GoalM<'_>, e: Expr, generation: Nat, fun_cc: bool) -> Res<()> {
+    mk_enode_prime(g, e, &generation, fun_cc)
+}
+/// `useFunCongrAtFn`'s C entry signature.
+pub fn entry_use_fun_congr_at_fn(m: &mut GrindM<'_>, f: Expr) -> Res<bool> {
+    use_fun_congr_at_fn_grind(m, &f)
+}
+/// `isNonParametricLitValue`'s C entry signature.
+pub fn entry_is_non_parametric_lit_value(m: &mut MetaM<'_>, e: Expr) -> Res<bool> {
+    is_non_parametric_lit_value(m, &e)
+}
+/// `isOfNatFinBitVecLiteral`'s C entry signature.
+pub fn entry_is_of_nat_fin_bit_vec_literal(m: &mut MetaM<'_>, e: Expr) -> Res<bool> {
+    is_of_nat_fin_bit_vec_literal(m, &e)
+}
+/// `internalizeNonParametricLiteral`'s C entry signature.
+pub fn entry_internalize_non_parametric_literal(
+    g: &mut GoalM<'_>,
+    e: Expr,
+    generation: Nat,
+    parent: LOption<Expr>,
+) -> Res<()> {
+    internalize_non_parametric_literal(g, e, &generation, parent)
+}
+/// `internalizeOfNatFinBitVecLiteral`'s C entry signature.
+pub fn entry_internalize_of_nat_fin_bit_vec_literal(
+    g: &mut GoalM<'_>,
+    e: Expr,
+    generation: Nat,
+    parent: LOption<Expr>,
+) -> Res<()> {
+    internalize_of_nat_fin_bit_vec_literal(g, e, &generation, parent)
+}

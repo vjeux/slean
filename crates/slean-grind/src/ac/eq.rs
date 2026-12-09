@@ -1,0 +1,1009 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/AC/Eq.lean` (Copyright Amazon.com, Inc. or
+//! its affiliates, Apache 2.0): the AC solver's completion procedure. Equalities and
+//! disequalities are normalized, simplified by the basis (`gen_cnstr_fns`' functions, for both
+//! kinds of constraint), oriented, superposed (with the AC, A and idempotent rules), queued by
+//! `EqCnstr.compare`, and moved to the basis; `check` runs it per operator and propagates the
+//! equalities it finds. Also `AC/DenoteExpr.lean`'s denotations, for the traces.
+//!
+//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! export!.
+
+use crate::ac::seq::{
+    compare as seq_compare, contains, first_var, is_var, last_var, length, shares_var, subseq,
+    subset,
+};
+use crate::ac::util::{
+    check_max_steps, get_struct, get_term_op_ids, has_neutral, inc_steps, is_commutative,
+    is_idempotent, modify_struct_with, run as acm_run,
+};
+use crate::handles::{Res, panic_m};
+use lean_calls::init::grind::ac as lac;
+use lean_containers::PersistentArrayExt;
+use lean_obj::{Nat, Obj, Value};
+use lean_types::init::grind::ac::{Expr as AcExpr, ExprView as AcExprView, Seq, SeqApi, SeqView};
+use lean_types::init::prelude::Name;
+use lean_types::lean::data::persistent_array::PersistentArray;
+use lean_types::lean::expr::Expr;
+use lean_types::lean::meta::tactic::grind::ac::seq::{
+    SubseqResult, SubseqResultView, SubsetResult, SubsetResultView,
+};
+use lean_types::lean::meta::tactic::grind::ac::types::{
+    DiseqCnstr, DiseqCnstrApi, DiseqCnstrProof, DiseqCnstrProofApi, EqCnstr, EqCnstrApi,
+    EqCnstrProof, EqCnstrProofApi, Struct, StructApi,
+};
+use lean_types::monad::{ACM, GoalM};
+use lean_types::prelude::*;
+use lean_types::{List, Option as LOption};
+use slean_core::m;
+use slean_sym::name;
+use std::cmp::Ordering;
+
+name! {
+    CLS_DEBUG_AC_SIMPLIFY = "grind.debug.ac.simplify",
+    CLS_DEBUG_AC_SIMP = "grind.debug.ac.simp",
+    CLS_AC_ASSERT = "grind.ac.assert",
+    CLS_DEBUG_AC_QUEUE = "grind.debug.ac.queue",
+    CLS_DEBUG_AC_SUPERPOSE = "grind.debug.ac.superpose",
+    CLS_AC_BASIS = "grind.ac.basis",
+    CLS_DEBUG_AC_CHECK = "grind.debug.ac.check",
+    CLS_DEBUG_AC_EQ = "grind.debug.ac.eq",
+    EQ = "Eq",
+    NE = "Ne",
+}
+
+fn goal<'b, 'a>(m: &'b mut ACM<'a>) -> &'b mut GoalM<'a> {
+    m.inner_mut()
+}
+
+fn tracing(m: &mut ACM<'_>, cls: &Name) -> bool {
+    crate::handles::is_tracing_enabled(goal(m), cls)
+}
+
+fn trace_m(m: &mut ACM<'_>, cls: &Name, msg: lean_types::lean::message::MessageData) -> Res<()> {
+    crate::handles::trace(goal(m), cls, |_| Ok(msg.clone()))
+}
+
+fn trace_goal_m(
+    m: &mut ACM<'_>,
+    cls: &Name,
+    msg: lean_types::lean::message::MessageData,
+) -> Res<()> {
+    crate::handles::trace_goal(goal(m), cls, |_| Ok(msg.clone()))
+}
+
+// ---------------------------------------------------------------------------------------------
+// AC/DenoteExpr.lean
+
+fn struct_var(s: &Struct, x: &Nat) -> Res<Expr> {
+    let vars = PersistentArray::<Expr>::cast_ref(s.vars());
+    let i = x.to_u64().map_or(usize::MAX, |v| v as usize);
+    match vars.get(i) {
+        Some(v) => Ok(v.clone()),
+        None => panic_m(
+            "PANIC at Lean.PersistentArray.get! Lean.Data.PersistentArray:170:4: index out of bounds",
+        ),
+    }
+}
+
+/// `Seq.denoteExpr s`: `s` as an application of the operator.
+pub fn seq_denote_expr(m: &mut ACM<'_>, s: &Seq) -> Res<Expr> {
+    let st = get_struct(m)?;
+    match s.view() {
+        SeqView::Var { x } => struct_var(&st, x),
+        SeqView::Cons { x, s } => {
+            let v = struct_var(&st, x)?;
+            let rest = seq_denote_expr(m, s)?;
+            Ok(Expr::app(Expr::app(st.op().clone(), v), rest))
+        }
+        _ => panic_m("Seq: no other constructor"),
+    }
+}
+
+/// `Expr.denoteExpr e`.
+pub fn ac_expr_denote_expr(m: &mut ACM<'_>, e: &AcExpr) -> Res<Expr> {
+    let st = get_struct(m)?;
+    match e.view() {
+        AcExprView::Var { x } => struct_var(&st, x),
+        AcExprView::Op { lhs, rhs } => {
+            let (l, r) = (lhs.clone(), rhs.clone());
+            let l = ac_expr_denote_expr(m, &l)?;
+            let r = ac_expr_denote_expr(m, &r)?;
+            Ok(Expr::app(Expr::app(st.op().clone(), l), r))
+        }
+        _ => panic_m("AC.Expr: no other constructor"),
+    }
+}
+
+fn denote_rel(m: &mut ACM<'_>, rel: &Name, lhs: &Seq, rhs: &Seq) -> Res<Expr> {
+    let st = get_struct(m)?;
+    let l = seq_denote_expr(m, lhs)?;
+    let r = seq_denote_expr(m, rhs)?;
+    let head = Expr::r#const(rel.clone(), List::from_vec(vec![st.u().clone()]));
+    Ok([st.r#type().clone(), l, r]
+        .into_iter()
+        .fold(head, Expr::app))
+}
+
+/// `EqCnstr.denoteExpr c`.
+pub fn eq_cnstr_denote_expr(m: &mut ACM<'_>, c: &EqCnstr) -> Res<Expr> {
+    denote_rel(m, EQ.get(), c.c_lhs(), c.c_rhs())
+}
+
+/// `DiseqCnstr.denoteExpr c`.
+pub fn diseq_cnstr_denote_expr(m: &mut ACM<'_>, c: &DiseqCnstr) -> Res<Expr> {
+    denote_rel(m, NE.get(), c.c_lhs(), c.c_rhs())
+}
+
+// ---------------------------------------------------------------------------------------------
+// AC/Eq.lean
+
+/// `withExprs a b k`: `k` for each operator both terms belong to.
+pub fn with_exprs(
+    g: &mut GoalM<'_>,
+    a: &Expr,
+    b: &Expr,
+    mut k: impl FnMut(&mut ACM<'_>) -> Res<()>,
+) -> Res<()> {
+    let ids1: Vec<Nat> = get_term_op_ids(g, a)?.iter().cloned().collect();
+    if ids1.is_empty() {
+        return Ok(());
+    }
+    let ids2: Vec<Nat> = get_term_op_ids(g, b)?.iter().cloned().collect();
+    let (mut i, mut j) = (0, 0);
+    while i < ids1.len() && j < ids2.len() {
+        match ids1[i].cmp(&ids2[j]) {
+            Ordering::Equal => {
+                acm_run(g, ids1[i].clone(), &mut k)?;
+                i += 1;
+                j += 1;
+            }
+            Ordering::Less => i += 1,
+            Ordering::Greater => j += 1,
+        }
+    }
+    Ok(())
+}
+
+/// `asACExpr e`: `e`'s reified expression, or its variable.
+pub fn as_ac_expr(m: &mut ACM<'_>, e: &Expr) -> Res<AcExpr> {
+    let st = get_struct(m)?;
+    let key = lean_types::lean::meta::sym::expr_ptr::ExprPtr::mk(e.clone());
+    let denote = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
+        lean_types::lean::meta::sym::expr_ptr::ExprPtr,
+        AcExpr,
+    >::cast_ref(st.denote());
+    if let Some(e2) = lean_containers::PersistentHashMapExt::find(denote, &key) {
+        return Ok(e2.clone());
+    }
+    let var_map = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
+        lean_types::lean::meta::sym::expr_ptr::ExprPtr,
+        Nat,
+    >::cast_ref(st.var_map());
+    match lean_containers::PersistentHashMapExt::find(var_map, &key) {
+        Some(x) => Ok(AcExpr::var(x.clone())),
+        None => {
+            // `Option.get!` on `none`: Lean's panic message, then the default variable `0`.
+            let none = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
+            let _ = lean_calls::init::prelude::panic::<Obj>(
+                &none,
+                lean_obj::LString::new(
+                    "PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none",
+                ),
+            );
+            Ok(AcExpr::var(Nat::small(0)))
+        }
+    }
+}
+
+/// `norm e`: `e`'s sequence, without neutral elements and sorted as the operator allows.
+pub fn norm(m: &mut ACM<'_>, e: &AcExpr) -> Res<Seq> {
+    let comm = is_commutative(m)?;
+    let neutral = has_neutral(m)?;
+    let s = lac::to_seq(e.clone());
+    Ok(match (comm, neutral) {
+        (true, true) => lac::sort(lac::erase0(s)),
+        (true, false) => lac::sort(s),
+        (false, true) => lac::erase0(s),
+        (false, false) => s,
+    })
+}
+
+fn basis(m: &mut ACM<'_>) -> Res<Vec<EqCnstr>> {
+    Ok(get_struct(m)?.basis().iter().cloned().collect())
+}
+
+/// `Seq.findSimpA? s` (private): the first basis equation whose left-hand side is a subsequence.
+fn find_simp_a(m: &mut ACM<'_>, s: &Seq) -> Res<Option<(EqCnstr, SubseqResult)>> {
+    for c in basis(m)? {
+        let r = subseq(c.c_lhs(), s);
+        if !matches!(r.view(), SubseqResultView::False) {
+            return Ok(Some((c, r)));
+        }
+    }
+    Ok(None)
+}
+
+/// `Seq.findSimpAC? s` (private): the first basis equation whose left-hand side is a subset.
+fn find_simp_ac(m: &mut ACM<'_>, s: &Seq) -> Res<Option<(EqCnstr, SubsetResult)>> {
+    for c in basis(m)? {
+        let r = subset(c.c_lhs(), s);
+        if !matches!(r.view(), SubsetResultView::False) {
+            return Ok(Some((c, r)));
+        }
+    }
+    Ok(None)
+}
+
+fn seq_eq(a: &Seq, b: &Seq) -> bool {
+    lac::inst_b_eq_seq_beq(a, b)
+}
+
+fn append(a: &Seq, b: &Seq) -> Seq {
+    lac::concat(a.clone(), b.clone())
+}
+
+/// The operations `gen_cnstr_fns` instantiates for `EqCnstr` and for `DiseqCnstr`.
+trait Cnstr: Sized + Clone {
+    fn c_lhs(&self) -> &Seq;
+    fn c_rhs(&self) -> &Seq;
+    fn with_sides(self, lhs: Seq, rhs: Seq, h: Self::Proof) -> Self;
+    fn c_with_lhs(self, lhs: Seq, h: Self::Proof) -> Self;
+    fn c_with_rhs(self, rhs: Seq, h: Self::Proof) -> Self;
+    type Proof;
+    fn erase_dup_h(c: Self) -> Self::Proof;
+    fn erase0_h(c: Self) -> Self::Proof;
+    fn simp_exact_h(lhs: bool, c1: EqCnstr, c2: Self) -> Self::Proof;
+    fn simp_ac_h(lhs: bool, s: Seq, c1: EqCnstr, c2: Self) -> Self::Proof;
+    fn simp_suffix_h(lhs: bool, s: Seq, c1: EqCnstr, c2: Self) -> Self::Proof;
+    fn simp_prefix_h(lhs: bool, s: Seq, c1: EqCnstr, c2: Self) -> Self::Proof;
+    fn simp_middle_h(lhs: bool, s1: Seq, s2: Seq, c1: EqCnstr, c2: Self) -> Self::Proof;
+    fn denote(&self, m: &mut ACM<'_>) -> Res<Expr>;
+}
+
+impl Cnstr for EqCnstr {
+    type Proof = EqCnstrProof;
+    fn c_lhs(&self) -> &Seq {
+        EqCnstrApi::lhs(self)
+    }
+    fn c_rhs(&self) -> &Seq {
+        EqCnstrApi::rhs(self)
+    }
+    fn with_sides(self, lhs: Seq, rhs: Seq, h: EqCnstrProof) -> Self {
+        EqCnstrApi::with_rhs(EqCnstrApi::with_lhs(self, lhs), rhs).with_h(h)
+    }
+    fn c_with_lhs(self, lhs: Seq, h: EqCnstrProof) -> Self {
+        EqCnstrApi::with_lhs(self, lhs).with_h(h)
+    }
+    fn c_with_rhs(self, rhs: Seq, h: EqCnstrProof) -> Self {
+        EqCnstrApi::with_rhs(self, rhs).with_h(h)
+    }
+    fn erase_dup_h(c: Self) -> EqCnstrProof {
+        EqCnstrProof::erase_dup(c)
+    }
+    fn erase0_h(c: Self) -> EqCnstrProof {
+        EqCnstrProof::erase0(c)
+    }
+    fn simp_exact_h(lhs: bool, c1: EqCnstr, c2: Self) -> EqCnstrProof {
+        EqCnstrProof::simp_exact(lhs, c1, c2)
+    }
+    fn simp_ac_h(lhs: bool, s: Seq, c1: EqCnstr, c2: Self) -> EqCnstrProof {
+        EqCnstrProof::simp_ac(lhs, s, c1, c2)
+    }
+    fn simp_suffix_h(lhs: bool, s: Seq, c1: EqCnstr, c2: Self) -> EqCnstrProof {
+        EqCnstrProof::simp_suffix(lhs, s, c1, c2)
+    }
+    fn simp_prefix_h(lhs: bool, s: Seq, c1: EqCnstr, c2: Self) -> EqCnstrProof {
+        EqCnstrProof::simp_prefix(lhs, s, c1, c2)
+    }
+    fn simp_middle_h(lhs: bool, s1: Seq, s2: Seq, c1: EqCnstr, c2: Self) -> EqCnstrProof {
+        EqCnstrProof::simp_middle(lhs, s1, s2, c1, c2)
+    }
+    fn denote(&self, m: &mut ACM<'_>) -> Res<Expr> {
+        eq_cnstr_denote_expr(m, self)
+    }
+}
+
+impl Cnstr for DiseqCnstr {
+    type Proof = DiseqCnstrProof;
+    fn c_lhs(&self) -> &Seq {
+        DiseqCnstrApi::lhs(self)
+    }
+    fn c_rhs(&self) -> &Seq {
+        DiseqCnstrApi::rhs(self)
+    }
+    fn with_sides(self, lhs: Seq, rhs: Seq, h: DiseqCnstrProof) -> Self {
+        DiseqCnstrApi::with_lhs(self, lhs).with_rhs(rhs).with_h(h)
+    }
+    fn c_with_lhs(self, lhs: Seq, h: DiseqCnstrProof) -> Self {
+        DiseqCnstrApi::with_lhs(self, lhs).with_h(h)
+    }
+    fn c_with_rhs(self, rhs: Seq, h: DiseqCnstrProof) -> Self {
+        DiseqCnstrApi::with_rhs(self, rhs).with_h(h)
+    }
+    fn erase_dup_h(c: Self) -> DiseqCnstrProof {
+        DiseqCnstrProof::erase_dup(c)
+    }
+    fn erase0_h(c: Self) -> DiseqCnstrProof {
+        DiseqCnstrProof::erase0(c)
+    }
+    fn simp_exact_h(lhs: bool, c1: EqCnstr, c2: Self) -> DiseqCnstrProof {
+        DiseqCnstrProof::simp_exact(lhs, c1, c2)
+    }
+    fn simp_ac_h(lhs: bool, s: Seq, c1: EqCnstr, c2: Self) -> DiseqCnstrProof {
+        DiseqCnstrProof::simp_ac(lhs, s, c1, c2)
+    }
+    fn simp_suffix_h(lhs: bool, s: Seq, c1: EqCnstr, c2: Self) -> DiseqCnstrProof {
+        DiseqCnstrProof::simp_suffix(lhs, s, c1, c2)
+    }
+    fn simp_prefix_h(lhs: bool, s: Seq, c1: EqCnstr, c2: Self) -> DiseqCnstrProof {
+        DiseqCnstrProof::simp_prefix(lhs, s, c1, c2)
+    }
+    fn simp_middle_h(lhs: bool, s1: Seq, s2: Seq, c1: EqCnstr, c2: Self) -> DiseqCnstrProof {
+        DiseqCnstrProof::simp_middle(lhs, s1, s2, c1, c2)
+    }
+    fn denote(&self, m: &mut ACM<'_>) -> Res<Expr> {
+        diseq_cnstr_denote_expr(m, self)
+    }
+}
+
+/// `eraseDup c`.
+fn erase_dup<C: Cnstr>(m: &mut ACM<'_>, c: C) -> Res<C> {
+    if !is_idempotent(m)? {
+        return Ok(c);
+    }
+    let lhs = lac::erase_dup(c.c_lhs().clone());
+    let rhs = lac::erase_dup(c.c_rhs().clone());
+    if seq_eq(c.c_lhs(), &lhs) && seq_eq(c.c_rhs(), &rhs) {
+        return Ok(c);
+    }
+    let h = C::erase_dup_h(c.clone());
+    Ok(c.with_sides(lhs, rhs, h))
+}
+
+/// `erase0 c`.
+fn erase0<C: Cnstr>(m: &mut ACM<'_>, c: C) -> Res<C> {
+    if !has_neutral(m)? {
+        return Ok(c);
+    }
+    let lhs = lac::erase0(c.c_lhs().clone());
+    let rhs = lac::erase0(c.c_rhs().clone());
+    if seq_eq(c.c_lhs(), &lhs) && seq_eq(c.c_rhs(), &rhs) {
+        return Ok(c);
+    }
+    let h = C::erase0_h(c.clone());
+    Ok(c.with_sides(lhs, rhs, h))
+}
+
+/// `cleanup c`.
+fn cleanup<C: Cnstr>(m: &mut ACM<'_>, c: C) -> Res<C> {
+    let c = erase_dup(m, c)?;
+    erase0(m, c)
+}
+
+/// `simplifyLhsWithA c c' r` / `simplifyRhsWithA c c' r`.
+fn simplify_side_with_a<C: Cnstr>(c: C, c2: &EqCnstr, r: &SubseqResult, on_lhs: bool) -> C {
+    let new = |side: Seq, h: C::Proof, c: C| {
+        if on_lhs {
+            c.c_with_lhs(side, h)
+        } else {
+            c.c_with_rhs(side, h)
+        }
+    };
+    match r.view() {
+        SubseqResultView::Exact => {
+            let h = C::simp_exact_h(on_lhs, c2.clone(), c.clone());
+            new(c2.rhs().clone(), h, c)
+        }
+        SubseqResultView::Prefix { s } => {
+            let h = C::simp_prefix_h(on_lhs, s.clone(), c2.clone(), c.clone());
+            new(append(c2.rhs(), s), h, c)
+        }
+        SubseqResultView::Suffix { s } => {
+            let h = C::simp_suffix_h(on_lhs, s.clone(), c2.clone(), c.clone());
+            new(append(s, c2.rhs()), h, c)
+        }
+        SubseqResultView::Middle { p, s } => {
+            let h = C::simp_middle_h(on_lhs, p.clone(), s.clone(), c2.clone(), c.clone());
+            new(append(&append(p, c2.rhs()), s), h, c)
+        }
+        _ => c,
+    }
+}
+
+/// `simplifyLhsWithAC c c' r` / `simplifyRhsWithAC c c' r`.
+fn simplify_side_with_ac<C: Cnstr>(c: C, c2: &EqCnstr, r: &SubsetResult, on_lhs: bool) -> C {
+    let new = |side: Seq, h: C::Proof, c: C| {
+        if on_lhs {
+            c.c_with_lhs(side, h)
+        } else {
+            c.c_with_rhs(side, h)
+        }
+    };
+    match r.view() {
+        SubsetResultView::Exact => {
+            let h = C::simp_exact_h(on_lhs, c2.clone(), c.clone());
+            new(c2.rhs().clone(), h, c)
+        }
+        SubsetResultView::Strict { s } => {
+            let h = C::simp_ac_h(on_lhs, s.clone(), c2.clone(), c.clone());
+            new(lac::union(c2.rhs().clone(), s.clone()), h, c)
+        }
+        _ => c,
+    }
+}
+
+/// `simplifyA c`.
+fn simplify_a<C: Cnstr>(m: &mut ACM<'_>, c: C) -> Res<C> {
+    let mut c = cleanup(m, c)?;
+    loop {
+        inc_steps(goal(m))?;
+        if check_max_steps(goal(m))? {
+            return Ok(c);
+        }
+        if let Some((c2, r)) = find_simp_a(m, c.c_lhs())? {
+            c = simplify_side_with_a(c, &c2, &r, true);
+            c = cleanup(m, c)?;
+        } else if let Some((c2, r)) = find_simp_a(m, c.c_rhs())? {
+            c = simplify_side_with_a(c, &c2, &r, false);
+            c = cleanup(m, c)?;
+        } else {
+            if tracing(m, CLS_DEBUG_AC_SIMPLIFY.get()) {
+                let d = c.denote(m)?;
+                trace_m(m, CLS_DEBUG_AC_SIMPLIFY.get(), m!(d))?;
+            }
+            return Ok(c);
+        }
+    }
+}
+
+/// `simplifyWithA' c c'`.
+fn simplify_with_a_prime<C: Cnstr>(c: C, c2: &EqCnstr) -> Option<C> {
+    let r1 = subseq(c2.lhs(), c.c_lhs());
+    let c = simplify_side_with_a(c, c2, &r1, true);
+    let r2 = subseq(c2.lhs(), c.c_rhs());
+    let c = simplify_side_with_a(c, c2, &r2, false);
+    if matches!(r1.view(), SubseqResultView::False) && matches!(r2.view(), SubseqResultView::False)
+    {
+        None
+    } else {
+        Some(c)
+    }
+}
+
+/// `simplifyWithAC' c c'`.
+fn simplify_with_ac_prime<C: Cnstr>(c: C, c2: &EqCnstr) -> Option<C> {
+    let r1 = subset(c2.lhs(), c.c_lhs());
+    let c = simplify_side_with_ac(c, c2, &r1, true);
+    let r2 = subset(c2.lhs(), c.c_rhs());
+    let c = simplify_side_with_ac(c, c2, &r2, false);
+    if matches!(r1.view(), SubsetResultView::False) && matches!(r2.view(), SubsetResultView::False)
+    {
+        None
+    } else {
+        Some(c)
+    }
+}
+
+/// `simplifyAC c`.
+fn simplify_ac<C: Cnstr>(m: &mut ACM<'_>, c: C) -> Res<C> {
+    let mut c = cleanup(m, c)?;
+    loop {
+        inc_steps(goal(m))?;
+        if tracing(m, CLS_DEBUG_AC_SIMP.get()) {
+            let d = c.denote(m)?;
+            trace_m(m, CLS_DEBUG_AC_SIMP.get(), m!(d))?;
+        }
+        if check_max_steps(goal(m))? {
+            return Ok(c);
+        }
+        if let Some((c2, r)) = find_simp_ac(m, c.c_lhs())? {
+            c = simplify_side_with_ac(c, &c2, &r, true);
+            c = cleanup(m, c)?;
+        } else if let Some((c2, r)) = find_simp_ac(m, c.c_rhs())? {
+            c = simplify_side_with_ac(c, &c2, &r, false);
+            c = cleanup(m, c)?;
+        } else {
+            if tracing(m, CLS_DEBUG_AC_SIMP.get()) {
+                let d = c.denote(m)?;
+                trace_m(m, CLS_DEBUG_AC_SIMP.get(), m!("done: ", d))?;
+            }
+            return Ok(c);
+        }
+    }
+}
+
+/// `simplifyWith c c'`.
+fn simplify_with<C: Cnstr>(m: &mut ACM<'_>, c: C, c2: &EqCnstr) -> Res<Option<C>> {
+    inc_steps(goal(m))?;
+    if is_commutative(m)? {
+        Ok(simplify_with_ac_prime(c, c2))
+    } else {
+        Ok(simplify_with_a_prime(c, c2))
+    }
+}
+
+/// `simplify c`.
+fn simplify<C: Cnstr>(m: &mut ACM<'_>, c: C) -> Res<C> {
+    if is_commutative(m)? {
+        simplify_ac(m, c)
+    } else {
+        simplify_a(m, c)
+    }
+}
+
+/// `saveDiseq c` (private).
+fn save_diseq(m: &mut ACM<'_>, c: DiseqCnstr) {
+    modify_struct_with(m, move |s| {
+        let d = PersistentArray::<DiseqCnstr>::cast_ref(s.diseqs())
+            .clone()
+            .push(c);
+        s.with_diseqs(d.into_obj())
+    });
+}
+
+/// `DiseqCnstr.assert c` (private).
+pub fn diseq_cnstr_assert(m: &mut ACM<'_>, c: DiseqCnstr) -> Res<()> {
+    let c = erase_dup(m, c)?;
+    let c = simplify(m, c)?;
+    if tracing(m, CLS_AC_ASSERT.get()) {
+        let d = diseq_cnstr_denote_expr(m, &c)?;
+        trace_m(m, CLS_AC_ASSERT.get(), m!(d))?;
+    }
+    if seq_eq(c.c_lhs(), c.c_rhs()) {
+        lean_calls::lean::meta::tactic::grind::ac::proof::set_unsat(m, c)?;
+        return Ok(());
+    }
+    save_diseq(m, c);
+    Ok(())
+}
+
+/// `mkEqCnstr lhs rhs h` (private): a constraint with the next id.
+fn mk_eq_cnstr(m: &mut ACM<'_>, lhs: Seq, rhs: Seq, h: EqCnstrProof) -> Res<EqCnstr> {
+    let id = get_struct(m)?.next_id().clone();
+    modify_struct_with(m, |s| {
+        let n = s.next_id().add(&Nat::small(1));
+        s.with_next_id(n)
+    });
+    Ok(EqCnstr::mk(lhs, rhs, h, id))
+}
+
+/// `EqCnstr.orient c` (private): the larger side on the left.
+fn orient(c: EqCnstr) -> EqCnstr {
+    if seq_compare(c.c_rhs(), c.c_lhs()) == Ordering::Greater {
+        let h = EqCnstrProof::swap(c.clone());
+        let (l, r) = (c.c_lhs().clone(), c.c_rhs().clone());
+        c.with_lhs(r).with_rhs(l).with_h(h)
+    } else {
+        c
+    }
+}
+
+/// `EqCnstr.compare c₁ c₂`: by left-hand side length, then id.
+fn eq_cnstr_compare(a: &Obj, b: &Obj) -> Ordering {
+    let (a, b) = (EqCnstr::cast_ref(a), EqCnstr::cast_ref(b));
+    length(a.lhs())
+        .cmp(&length(b.lhs()))
+        .then_with(|| a.id().cmp(b.id()))
+}
+
+fn queue_obj(s: &Struct) -> Obj {
+    s.queue().obj().clone()
+}
+
+/// `EqCnstr.addToQueue c` (private).
+fn add_to_queue(m: &mut ACM<'_>, c: EqCnstr) -> Res<()> {
+    if tracing(m, CLS_DEBUG_AC_QUEUE.get()) {
+        let d = eq_cnstr_denote_expr(m, &c)?;
+        trace_m(m, CLS_DEBUG_AC_QUEUE.get(), m!(d))?;
+    }
+    modify_struct_with(m, move |s| {
+        let q = queue_obj(&s);
+        // `Std.TreeSet.insert`: an element comparing equal is kept.
+        if lean_containers::tree_map::raw::get_entry(&eq_cnstr_compare, &q, c.obj()).is_some() {
+            return s;
+        }
+        let q = lean_containers::tree_map::raw::insert(
+            &eq_cnstr_compare,
+            q,
+            c.into_obj(),
+            Obj::boxed(0),
+        );
+        s.with_queue(Value::from_obj(q))
+    });
+    Ok(())
+}
+
+/// `EqCnstr.superposeWithAC c₁` (private).
+fn superpose_with_ac(m: &mut ACM<'_>, c1: &EqCnstr) -> Res<()> {
+    if check_max_steps(goal(m))? {
+        return Ok(());
+    }
+    let lhs1 = c1.lhs().clone();
+    for c2 in basis(m)? {
+        let lhs2 = c2.lhs().clone();
+        if tracing(m, CLS_DEBUG_AC_SUPERPOSE.get()) {
+            let sv = shares_var(&lhs1, &lhs2).to_string();
+            let d1 = seq_denote_expr(m, &lhs1)?;
+            let d2 = seq_denote_expr(m, &lhs2)?;
+            trace_m(
+                m,
+                CLS_DEBUG_AC_SUPERPOSE.get(),
+                m!("[", sv, "]: ", d1, ", ", d2),
+            )?;
+        }
+        if shares_var(&lhs1, &lhs2) {
+            let Some(t) = crate::ac::seq::superpose_ac(&lhs1, &lhs2) else {
+                return panic_m(
+                    "PANIC at _private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.EqCnstr.superposeWithAC Lean.Meta.Tactic.Grind.AC.Eq:231:55: unreachable code has been reached",
+                );
+            };
+            let (r1, c, r2) = (
+                t.fst().clone(),
+                t.snd().fst().clone(),
+                t.snd().snd().clone(),
+            );
+            let lhs = lac::union(c1.rhs().clone(), r2.clone());
+            let rhs = lac::union(c2.rhs().clone(), r1.clone());
+            let h = EqCnstrProof::superpose_ac(r1, c, r2, c1.clone(), c2.clone());
+            let c = mk_eq_cnstr(m, lhs, rhs, h)?;
+            add_to_queue(m, c)?;
+        }
+    }
+    Ok(())
+}
+
+/// `EqCnstr.superposeA c₁ c₂` (private).
+fn superpose_a(m: &mut ACM<'_>, c1: &EqCnstr, c2: &EqCnstr) -> Res<()> {
+    let (lhs1, lhs2) = (c1.lhs(), c2.lhs());
+    if let Some(t) = crate::ac::seq::superpose(lhs1, lhs2) {
+        let (p, c, s) = (
+            t.fst().clone(),
+            t.snd().fst().clone(),
+            t.snd().snd().clone(),
+        );
+        let lhs = append(c1.rhs(), &s);
+        let rhs = append(&p, c2.rhs());
+        let h = EqCnstrProof::superpose(p, c, s, c1.clone(), c2.clone());
+        let c = mk_eq_cnstr(m, lhs, rhs, h)?;
+        add_to_queue(m, c)?;
+    }
+    Ok(())
+}
+
+/// `EqCnstr.superposeWithA c₁` (private).
+fn superpose_with_a(m: &mut ACM<'_>, c1: &EqCnstr) -> Res<()> {
+    if check_max_steps(goal(m))? {
+        return Ok(());
+    }
+    for c2 in basis(m)? {
+        if shares_var(c1.lhs(), c2.lhs()) {
+            superpose_a(m, c1, &c2)?;
+            superpose_a(m, &c2, c1)?;
+        }
+    }
+    Ok(())
+}
+
+/// `EqCnstr.addToQueue' c` (private).
+fn add_to_queue_prime(m: &mut ACM<'_>, c: EqCnstr) -> Res<()> {
+    if has_neutral(m)? && contains(c.c_rhs(), &Nat::small(0)) {
+        let c = erase0(m, c)?;
+        return add_to_queue(m, c);
+    }
+    add_to_queue(m, c)
+}
+
+/// `EqCnstr.superposeACIdempotent c` (private).
+fn superpose_ac_idempotent(m: &mut ACM<'_>, c: &EqCnstr) -> Res<()> {
+    let mut s = c.c_lhs().clone();
+    loop {
+        let (x, next) = match s.view() {
+            SeqView::Var { x } => (x.clone(), None),
+            SeqView::Cons { x, s } => (x.clone(), Some(s.clone())),
+            _ => return Ok(()),
+        };
+        // `goVar x`
+        if !contains(c.c_rhs(), &x) {
+            let rhs = lac::insert(x.clone(), c.c_rhs().clone());
+            let h = EqCnstrProof::superpose_ac_idempotent(x, c.clone());
+            let c2 = mk_eq_cnstr(m, c.c_lhs().clone(), rhs, h)?;
+            add_to_queue_prime(m, c2)?;
+        }
+        match next {
+            Some(n) => s = n,
+            None => return Ok(()),
+        }
+    }
+}
+
+/// `EqCnstr.superposeAIdempotent c` (private).
+fn superpose_a_idempotent(m: &mut ACM<'_>, c: &EqCnstr) -> Res<()> {
+    let x = first_var(c.c_lhs()).clone();
+    if !crate::ac::seq::entry_starts_with_var(c.c_rhs(), &x) {
+        let rhs = append(&Seq::var(x.clone()), c.c_rhs());
+        let h = EqCnstrProof::superpose_head_idempotent(x, c.clone());
+        let c2 = mk_eq_cnstr(m, c.c_lhs().clone(), rhs, h)?;
+        add_to_queue_prime(m, c2)?;
+    }
+    let x = last_var(c.c_lhs()).clone();
+    if !crate::ac::seq::entry_ends_with_var(c.c_rhs(), &x) {
+        let rhs = append(c.c_rhs(), &Seq::var(x.clone()));
+        let h = EqCnstrProof::superpose_tail_idempotent(x, c.clone());
+        let c2 = mk_eq_cnstr(m, c.c_lhs().clone(), rhs, h)?;
+        add_to_queue_prime(m, c2)?;
+    }
+    Ok(())
+}
+
+/// `EqCnstr.superposeWith c` (private).
+fn superpose_with(m: &mut ACM<'_>, c: &EqCnstr) -> Res<()> {
+    if matches!(c.c_lhs().view(), SeqView::Var { .. }) {
+        return Ok(());
+    }
+    if is_commutative(m)? {
+        superpose_with_ac(m, c)?;
+        if is_idempotent(m)? {
+            superpose_ac_idempotent(m, c)?;
+        }
+    } else {
+        superpose_with_a(m, c)?;
+        if is_idempotent(m)? {
+            superpose_a_idempotent(m, c)?;
+        }
+    }
+    Ok(())
+}
+
+/// `EqCnstr.simplifyBasis c` (private): the basis equations `c` simplifies requeued.
+fn simplify_basis(m: &mut ACM<'_>, c: &EqCnstr) -> Res<()> {
+    let mut acc: Vec<EqCnstr> = Vec::new();
+    for c1 in basis(m)? {
+        if let Some(c2) = simplify_with(m, c1.clone(), c)? {
+            if tracing(m, CLS_DEBUG_AC_SIMP.get()) {
+                let (d1, d, d2) = (
+                    eq_cnstr_denote_expr(m, &c1)?,
+                    eq_cnstr_denote_expr(m, c)?,
+                    eq_cnstr_denote_expr(m, &c2)?,
+                );
+                trace_m(m, CLS_DEBUG_AC_SIMP.get(), m!(d1, " using ", d, " := ", d2))?;
+            }
+            add_to_queue(m, c2)?;
+        } else {
+            acc.push(c1);
+        }
+    }
+    let b = List::from_vec(acc);
+    modify_struct_with(m, move |s| s.with_basis(b));
+    Ok(())
+}
+
+/// `addSorted c cs` (private): `c` before the first equation whose left-hand side is not
+/// shorter.
+fn add_sorted(c: EqCnstr, cs: &List<EqCnstr>) -> List<EqCnstr> {
+    let v: Vec<EqCnstr> = cs.iter().cloned().collect();
+    let n = length(c.c_lhs());
+    let pos = v
+        .iter()
+        .position(|c2| n <= length(c2.lhs()))
+        .unwrap_or(v.len());
+    let mut out = v;
+    out.insert(pos, c);
+    List::from_vec(out)
+}
+
+/// `EqCnstr.addToBasisCore c` (private).
+fn add_to_basis_core(m: &mut ACM<'_>, c: EqCnstr) -> Res<()> {
+    if tracing(m, CLS_AC_BASIS.get()) {
+        let (l, r) = (
+            seq_denote_expr(m, c.c_lhs())?,
+            seq_denote_expr(m, c.c_rhs())?,
+        );
+        trace_m(m, CLS_AC_BASIS.get(), m!(l, " ↝ ", r))?;
+    }
+    modify_struct_with(m, move |s| {
+        let b = add_sorted(c, s.basis());
+        s.with_basis(b).with_recheck(true)
+    });
+    Ok(())
+}
+
+/// `EqCnstr.addToBasisAfterSimp c` (private).
+fn add_to_basis_after_simp(m: &mut ACM<'_>, c: EqCnstr) -> Res<()> {
+    simplify_basis(m, &c)?;
+    superpose_with(m, &c)?;
+    add_to_basis_core(m, c)
+}
+
+/// `EqCnstr.addToBasis c` (private).
+fn add_to_basis(m: &mut ACM<'_>, c: EqCnstr) -> Res<()> {
+    let c = simplify(m, c)?;
+    if seq_eq(c.c_lhs(), c.c_rhs()) {
+        return Ok(());
+    }
+    let c = orient(c);
+    add_to_basis_after_simp(m, c)
+}
+
+/// `EqCnstr.assert c` (private).
+pub fn eq_cnstr_assert(m: &mut ACM<'_>, c: EqCnstr) -> Res<()> {
+    let c = simplify(m, c)?;
+    if seq_eq(c.c_lhs(), c.c_rhs()) {
+        return Ok(());
+    }
+    let c = orient(c);
+    if tracing(m, CLS_AC_ASSERT.get()) {
+        let d = eq_cnstr_denote_expr(m, &c)?;
+        trace_m(m, CLS_AC_ASSERT.get(), m!(d))?;
+    }
+    if is_var(c.c_lhs()) {
+        add_to_basis_after_simp(m, c)
+    } else {
+        add_to_queue(m, c)
+    }
+}
+
+/// `processNewEq a b`.
+pub fn process_new_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
+    with_exprs(g, &a, &b, |m| {
+        let ea = as_ac_expr(m, &a)?;
+        let lhs = norm(m, &ea)?;
+        let eb = as_ac_expr(m, &b)?;
+        let rhs = norm(m, &eb)?;
+        let h = EqCnstrProof::core(a.clone(), b.clone(), ea, eb);
+        let c = mk_eq_cnstr(m, lhs, rhs, h)?;
+        eq_cnstr_assert(m, c)
+    })
+}
+
+/// `processNewDiseq a b`.
+pub fn process_new_diseq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
+    with_exprs(g, &a, &b, |m| {
+        let ea = as_ac_expr(m, &a)?;
+        let lhs = norm(m, &ea)?;
+        let eb = as_ac_expr(m, &b)?;
+        let rhs = norm(m, &eb)?;
+        let h = DiseqCnstrProof::core(a.clone(), b.clone(), ea, eb);
+        diseq_cnstr_assert(m, DiseqCnstr::mk(lhs, rhs, h))
+    })
+}
+
+/// `isQueueEmpty` (private).
+fn is_queue_empty(m: &mut ACM<'_>) -> Res<bool> {
+    Ok(lean_containers::tree_map::raw::size(&queue_obj(&get_struct(m)?)) == 0)
+}
+
+/// `needCheck` (private).
+fn need_check(m: &mut ACM<'_>) -> Res<bool> {
+    if !is_queue_empty(m)? {
+        return Ok(true);
+    }
+    Ok(get_struct(m)?.recheck())
+}
+
+/// `getNext?` (private): the queue's least constraint, removed.
+fn get_next_q(m: &mut ACM<'_>) -> Res<Option<EqCnstr>> {
+    let q = queue_obj(&get_struct(m)?);
+    let min = lean_containers::tree_map::raw::foldl(&q, None, |acc: Option<Obj>, k, _| {
+        acc.or_else(|| Some(k.clone()))
+    });
+    let Some(c) = min else {
+        return Ok(None);
+    };
+    let c = EqCnstr::from_obj(c);
+    let c2 = c.clone();
+    modify_struct_with(m, move |s| {
+        let q = lean_containers::tree_map::raw::erase(&eq_cnstr_compare, queue_obj(&s), c2.obj());
+        s.with_queue(Value::from_obj(q))
+    });
+    inc_steps(goal(m))?;
+    Ok(Some(c))
+}
+
+/// `checkDiseqs` (private).
+fn check_diseqs(m: &mut ACM<'_>) -> Res<()> {
+    let diseqs = PersistentArray::<DiseqCnstr>::cast_ref(get_struct(m)?.diseqs()).clone();
+    modify_struct_with(m, |s| {
+        s.with_diseqs(PersistentArray::<DiseqCnstr>::empty().into_obj())
+    });
+    let v: Vec<DiseqCnstr> = diseqs.foldl(Vec::new(), |mut v, c| {
+        v.push(c.clone());
+        v
+    });
+    for c in v {
+        diseq_cnstr_assert(m, c)?;
+        if crate::goal_types::is_inconsistent(goal(m))? {
+            return Ok(());
+        }
+    }
+    Ok(())
+}
+
+/// `EqCnstr.simplifyRHS c`: the right-hand side normalized by the basis.
+pub fn simplify_rhs(m: &mut ACM<'_>, c: EqCnstr) -> Res<EqCnstr> {
+    let comm = is_commutative(m)?;
+    let idempotent = is_idempotent(m)?;
+    let neutral = has_neutral(m)?;
+    let mut c = c;
+    let mut progress = true;
+    while progress {
+        progress = false;
+        inc_steps(goal(m))?;
+        if check_max_steps(goal(m))? {
+            return Ok(c);
+        }
+        if neutral && contains(c.c_rhs(), &Nat::small(0)) {
+            let rhs = lac::erase0(c.c_rhs().clone());
+            if !seq_eq(&rhs, c.c_rhs()) {
+                let h = EqCnstrProof::erase0_rhs(c.clone());
+                c = c.with_rhs(rhs).with_h(h);
+                progress = true;
+            }
+        }
+        if idempotent {
+            let rhs = lac::erase_dup(c.c_rhs().clone());
+            if !seq_eq(&rhs, c.c_rhs()) {
+                let h = EqCnstrProof::erase_dup_rhs(c.clone());
+                c = c.with_rhs(rhs).with_h(h);
+                progress = true;
+            }
+        }
+        if comm {
+            if let Some((c2, r)) = find_simp_ac(m, c.c_rhs())? {
+                c = simplify_side_with_ac(c, &c2, &r, false);
+                progress = true;
+            }
+        } else if let Some((c2, r)) = find_simp_a(m, c.c_rhs())? {
+            c = simplify_side_with_a(c, &c2, &r, false);
+            progress = true;
+        }
+    }
+    Ok(c)
+}
+
+/// `checkStruct` (private): the completion loop for the current operator.
+pub fn check_struct(
+    m: &mut ACM<'_>,
+) -> Res<lean_types::lean::meta::tactic::grind::check_result::CheckResult> {
+    use lean_types::lean::meta::tactic::grind::check_result::CheckResult;
+    if !need_check(m)? {
+        return Ok(CheckResult::None);
+    }
+    if tracing(m, CLS_DEBUG_AC_CHECK.get()) {
+        let op = get_struct(m)?.op().clone();
+        trace_goal_m(m, CLS_DEBUG_AC_CHECK.get(), m!(op))?;
+    }
+    loop {
+        lean_calls::lean::core_m::check_system(
+            crate::handles::core(goal(m)),
+            lean_obj::LString::new("ac"),
+        )?;
+        let Some(c) = get_next_q(m)? else { break };
+        if tracing(m, CLS_DEBUG_AC_CHECK.get()) {
+            let d = eq_cnstr_denote_expr(m, &c)?;
+            trace_goal_m(m, CLS_DEBUG_AC_CHECK.get(), m!(d))?;
+        }
+        add_to_basis(m, c)?;
+        if crate::goal_types::is_inconsistent(goal(m))? {
+            return Ok(CheckResult::Closed);
+        }
+        if check_max_steps(goal(m))? {
+            return Ok(CheckResult::Progress);
+        }
+    }
+    check_diseqs(m)?;
+    modify_struct_with(m, |s| s.with_recheck(false));
+    if lean_calls::lean::meta::tactic::grind::ac::eq::propagate_eqs(m)? {
+        return Ok(CheckResult::Propagated);
+    }
+    Ok(CheckResult::Progress)
+}
+
+// C entry signatures (owned arguments where the compiled code passes them owned).
+
+/// `norm`'s C entry signature.
+pub fn entry_norm(m: &mut ACM<'_>, e: AcExpr) -> Res<Seq> {
+    norm(m, &e)
+}
+
+#[allow(dead_code)]
+fn _unused(_: LOption<Expr>) {}
