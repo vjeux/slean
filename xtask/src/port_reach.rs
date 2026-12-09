@@ -1,5 +1,7 @@
 //! `cargo xtask port-reach <Module> <symbol>... [--lean-build <stage1>]`: the functions of a Lean
 //! module's compiled C that reach the given functions through the module's own code.
+//! `cargo xtask port-reach --check`: every swapped module's own calls bind to its ports, and the
+//! copies of ported functions Lean's C compiler inlined, which still run the original.
 //!
 //! A module swapped whole by `export!` keeps its original code for every symbol it does not port,
 //! and that code calls the module's own originals: the swap renames the references inside the
@@ -14,7 +16,7 @@
 //! function (a closed term, a closure) leads to that function's references.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 struct Def {
     exported: bool,
@@ -61,6 +63,123 @@ fn identifiers(body: &str) -> BTreeSet<&str> {
         .collect()
 }
 
+/// The relocation targets of each function of an object file: function symbol → the symbols
+/// its section's relocations name (Lean's objects put each function in its own section).
+fn relocation_targets(path: &Path) -> Result<BTreeMap<String, BTreeSet<String>>, String> {
+    use object::{
+        Object, ObjectSection, ObjectSymbol, RelocationTarget, SymbolKind, SymbolSection,
+    };
+    let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let file = object::File::parse(&*data).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut by_section: BTreeMap<usize, Vec<String>> = BTreeMap::new();
+    for s in file.symbols() {
+        if let (SymbolKind::Text, SymbolSection::Section(i), Ok(name)) =
+            (s.kind(), s.section(), s.name())
+            && s.is_definition()
+        {
+            by_section.entry(i.0).or_default().push(name.to_string());
+        }
+    }
+    let mut out: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for sec in file.sections() {
+        let Some(fns) = by_section.get(&sec.index().0) else {
+            continue;
+        };
+        let mut targets = BTreeSet::new();
+        for (_, r) in sec.relocations() {
+            if let RelocationTarget::Symbol(i) = r.target()
+                && let Ok(sym) = file.symbol_by_index(i)
+                && let Ok(name) = sym.name()
+            {
+                targets.insert(name.to_string());
+            }
+        }
+        for f in fns {
+            out.entry(f.clone())
+                .or_default()
+                .extend(targets.iter().cloned());
+        }
+    }
+    Ok(out)
+}
+
+/// `--check`: for every module swapped whole (target/slean/ported.txt), the original's object
+/// (target/slean/lib/orig) must reference no `slean_lean_` alias of a ported function: the
+/// module's own calls bind to the Rust definitions (spec 002 FR9). Reports the copies of ported
+/// functions that Lean's C compiler inlined into the module's other functions, which still run
+/// the original's code: a function whose C calls a ported function while its object code has
+/// no relocation to it.
+fn check(lean_build: &Path, slean: &Path) -> Result<(), String> {
+    let list = std::fs::read_to_string(slean.join("ported.txt"))
+        .map_err(|e| format!("{}: {e}", slean.join("ported.txt").display()))?;
+    let modules: Vec<&str> = list.lines().filter_map(|l| l.strip_suffix("\t1")).collect();
+    let mut bound = 0usize;
+    let mut violations = Vec::new();
+    let mut inlined_total = 0usize;
+    for m in &modules {
+        let rel = m.replace('.', "/");
+        let orig = slean.join("lib").join("orig").join(format!("{m}.o"));
+        let obj = slean.join("obj").join(format!("{rel}.o"));
+        let c = lean_build.join("lib").join("temp").join(format!("{rel}.c"));
+        let locations = crate::symbols::object_symbol_locations(&orig)?;
+        // The ported functions: those whose original is kept under an alias.
+        let ported: BTreeSet<&str> = locations
+            .iter()
+            .filter(|(_, (_, _, function))| *function)
+            .filter_map(|(s, _)| s.strip_prefix("slean_lean_"))
+            .collect();
+        for (f, targets) in relocation_targets(&orig)? {
+            for t in &targets {
+                if let Some(p) = t.strip_prefix("slean_lean_")
+                    && ported.contains(p)
+                {
+                    violations.push(format!("{m}: {f} references {t}"));
+                }
+                if ported.contains(t.as_str()) {
+                    bound += 1;
+                }
+            }
+        }
+        let src = std::fs::read_to_string(&c).map_err(|e| format!("{}: {e}", c.display()))?;
+        let defs = definitions(&crate::c_scan::strip_comments(&src));
+        let relocs = relocation_targets(&obj)?;
+        let mut inlined = Vec::new();
+        for (f, def) in &defs {
+            // A ported function's own original runs only through its alias.
+            if ported.contains(f.as_str()) {
+                continue;
+            }
+            let Some(targets) = relocs.get(f) else {
+                continue;
+            };
+            for id in identifiers(&def.body) {
+                if id != f && ported.contains(id) && !targets.contains(id) {
+                    inlined.push(format!("{f} <- {id}"));
+                }
+            }
+        }
+        if !inlined.is_empty() {
+            println!("{m}: {} inlined copies of ported functions", inlined.len());
+            for i in &inlined {
+                println!("  {i}");
+            }
+        }
+        inlined_total += inlined.len();
+    }
+    println!(
+        "port-reach --check: {} swapped modules, {bound} references to ported functions bound to Rust, {inlined_total} inlined copies (they run the original)",
+        modules.len()
+    );
+    if violations.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "port-reach --check: {} references to ported originals (spec 002 FR9):\n{}",
+            violations.len(),
+            violations.join("\n")
+        ))
+    }
+}
 pub fn run(args: &[String]) -> Result<(), String> {
     let mut lean_build = PathBuf::from("target/lean4/build/release/stage1");
     let mut rest = Vec::new();
@@ -74,9 +193,12 @@ pub fn run(args: &[String]) -> Result<(), String> {
         rest.push(args[i].clone());
         i += 1;
     }
-    let (module, targets) = rest
-        .split_first()
-        .ok_or("usage: cargo xtask port-reach <Module> <symbol>... [--lean-build <stage1>]")?;
+    if rest.first().is_some_and(|a| a == "--check") {
+        return check(&lean_build, Path::new("target/slean"));
+    }
+    let (module, targets) = rest.split_first().ok_or(
+        "usage: cargo xtask port-reach <Module> <symbol>... | --check [--lean-build <stage1>]",
+    )?;
     let path = lean_build
         .join("lib")
         .join("temp")

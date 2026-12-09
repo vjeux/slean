@@ -216,150 +216,250 @@ pub static mut l___private_Lean_Environment_0__Lean_EnvExtension_numTrackedExtsR
 pub static mut l___private_Lean_Environment_0__Lean_instInhabitedAsyncConsts: *mut lean_object =
     std::ptr::null_mut();
 
-/// Copies the original's exported globals after its initializers ran.
+/// Copies the original's exported globals after its initializers ran, into the statics still unset:
+/// a zero-initialized global's original is weak (spec 002 DEC-8), so the original's initializer
+/// sets the static itself and its alias stays zero.
 unsafe fn copy_globals() {
     unsafe {
-        l_Lean_EnvExtensionEntrySpec = slean_leanobj::port::original_global_value::<*mut lean_object>(
-            "l_Lean_EnvExtensionEntrySpec",
-        );
-        l_Lean_EnvExtensionStateSpec = slean_leanobj::port::original_global_value::<
-            *const lean_object,
-        >("l_Lean_EnvExtensionStateSpec");
-        l_Lean_EnvExtension_instInhabitedAsyncMode =
-            slean_leanobj::port::original_global_value::<*mut lean_object>(
-                "l_Lean_EnvExtension_instInhabitedAsyncMode",
+        if l_Lean_EnvExtensionEntrySpec as usize == 0 {
+            l_Lean_EnvExtensionEntrySpec = slean_leanobj::port::original_global_value::<
+                *mut lean_object,
+            >("l_Lean_EnvExtensionEntrySpec");
+        }
+        if l_Lean_EnvExtensionStateSpec as usize == 0 {
+            l_Lean_EnvExtensionStateSpec = slean_leanobj::port::original_global_value::<
+                *const lean_object,
+            >("l_Lean_EnvExtensionStateSpec");
+        }
+        if l_Lean_EnvExtension_instInhabitedAsyncMode as usize == 0 {
+            l_Lean_EnvExtension_instInhabitedAsyncMode =
+                slean_leanobj::port::original_global_value::<*mut lean_object>(
+                    "l_Lean_EnvExtension_instInhabitedAsyncMode",
+                );
+        }
+        if l_Lean_EnvExtension_instInhabitedAsyncMode_default as usize == 0 {
+            l_Lean_EnvExtension_instInhabitedAsyncMode_default =
+                slean_leanobj::port::original_global_value::<*mut lean_object>(
+                    "l_Lean_EnvExtension_instInhabitedAsyncMode_default",
+                );
+        }
+        if l_Lean_Environment_instBEqVisibility as usize == 0 {
+            l_Lean_Environment_instBEqVisibility =
+                slean_leanobj::port::original_global_value::<*const lean_object>(
+                    "l_Lean_Environment_instBEqVisibility",
+                );
+        }
+        if l_Lean_Environment_instInhabitedVisibility as usize == 0 {
+            l_Lean_Environment_instInhabitedVisibility =
+                slean_leanobj::port::original_global_value::<u8>(
+                    "l_Lean_Environment_instInhabitedVisibility",
+                );
+        }
+        if l_Lean_Environment_instInhabitedVisibility_default as usize == 0 {
+            l_Lean_Environment_instInhabitedVisibility_default =
+                slean_leanobj::port::original_global_value::<u8>(
+                    "l_Lean_Environment_instInhabitedVisibility_default",
+                );
+        }
+        if l_Lean_Kernel_instInhabitedDiagnostics as usize == 0 {
+            l_Lean_Kernel_instInhabitedDiagnostics =
+                slean_leanobj::port::original_global_value::<*mut lean_object>(
+                    "l_Lean_Kernel_instInhabitedDiagnostics",
+                );
+        }
+        if l_Lean_Kernel_instInhabitedDiagnostics_default as usize == 0 {
+            l_Lean_Kernel_instInhabitedDiagnostics_default =
+                slean_leanobj::port::original_global_value::<*mut lean_object>(
+                    "l_Lean_Kernel_instInhabitedDiagnostics_default",
+                );
+        }
+        if l_Lean_debug_skipKernelTC as usize == 0 {
+            l_Lean_debug_skipKernelTC = slean_leanobj::port::original_global_value::<
+                *mut lean_object,
+            >("l_Lean_debug_skipKernelTC");
+        }
+        if l_Lean_defHeightOverrideExt as usize == 0 {
+            l_Lean_defHeightOverrideExt = slean_leanobj::port::original_global_value::<
+                *mut lean_object,
+            >("l_Lean_defHeightOverrideExt");
+        }
+        if l_Lean_instBEqAsyncBranch as usize == 0 {
+            l_Lean_instBEqAsyncBranch = slean_leanobj::port::original_global_value::<
+                *const lean_object,
+            >("l_Lean_instBEqAsyncBranch");
+        }
+        if l_Lean_instBEqConstantKind as usize == 0 {
+            l_Lean_instBEqConstantKind = slean_leanobj::port::original_global_value::<
+                *const lean_object,
+            >("l_Lean_instBEqConstantKind");
+        }
+        if l_Lean_instBEqModuleIdx as usize == 0 {
+            l_Lean_instBEqModuleIdx = slean_leanobj::port::original_global_value::<
+                *const lean_object,
+            >("l_Lean_instBEqModuleIdx");
+        }
+        if l_Lean_instHashableModuleIdx as usize == 0 {
+            l_Lean_instHashableModuleIdx = slean_leanobj::port::original_global_value::<
+                *const lean_object,
+            >("l_Lean_instHashableModuleIdx");
+        }
+        if l_Lean_instInhabitedAsyncConstantInfo as usize == 0 {
+            l_Lean_instInhabitedAsyncConstantInfo =
+                slean_leanobj::port::original_global_value::<*mut lean_object>(
+                    "l_Lean_instInhabitedAsyncConstantInfo",
+                );
+        }
+        if l_Lean_instInhabitedAsyncConstantInfo_default as usize == 0 {
+            l_Lean_instInhabitedAsyncConstantInfo_default =
+                slean_leanobj::port::original_global_value::<*mut lean_object>(
+                    "l_Lean_instInhabitedAsyncConstantInfo_default",
+                );
+        }
+        if l_Lean_instInhabitedAsyncConsts_default as usize == 0 {
+            l_Lean_instInhabitedAsyncConsts_default =
+                slean_leanobj::port::original_global_value::<*mut lean_object>(
+                    "l_Lean_instInhabitedAsyncConsts_default",
+                );
+        }
+        if l_Lean_instInhabitedConstantKind as usize == 0 {
+            l_Lean_instInhabitedConstantKind = slean_leanobj::port::original_global_value::<u8>(
+                "l_Lean_instInhabitedConstantKind",
             );
-        l_Lean_EnvExtension_instInhabitedAsyncMode_default =
-            slean_leanobj::port::original_global_value::<*mut lean_object>(
-                "l_Lean_EnvExtension_instInhabitedAsyncMode_default",
+        }
+        if l_Lean_instInhabitedConstantKind_default as usize == 0 {
+            l_Lean_instInhabitedConstantKind_default =
+                slean_leanobj::port::original_global_value::<u8>(
+                    "l_Lean_instInhabitedConstantKind_default",
+                );
+        }
+        if l_Lean_instInhabitedDeclChangeLog as usize == 0 {
+            l_Lean_instInhabitedDeclChangeLog = slean_leanobj::port::original_global_value::<
+                *const lean_object,
+            >("l_Lean_instInhabitedDeclChangeLog");
+        }
+        if l_Lean_instInhabitedDeclChangeLog_default as usize == 0 {
+            l_Lean_instInhabitedDeclChangeLog_default =
+                slean_leanobj::port::original_global_value::<*const lean_object>(
+                    "l_Lean_instInhabitedDeclChangeLog_default",
+                );
+        }
+        if l_Lean_instInhabitedEffectiveImport as usize == 0 {
+            l_Lean_instInhabitedEffectiveImport =
+                slean_leanobj::port::original_global_value::<*mut lean_object>(
+                    "l_Lean_instInhabitedEffectiveImport",
+                );
+        }
+        if l_Lean_instInhabitedEffectiveImport_default as usize == 0 {
+            l_Lean_instInhabitedEffectiveImport_default =
+                slean_leanobj::port::original_global_value::<*mut lean_object>(
+                    "l_Lean_instInhabitedEffectiveImport_default",
+                );
+        }
+        if l_Lean_instInhabitedEnvExtensionState as usize == 0 {
+            l_Lean_instInhabitedEnvExtensionState =
+                slean_leanobj::port::original_global_value::<*mut lean_object>(
+                    "l_Lean_instInhabitedEnvExtensionState",
+                );
+        }
+        if l_Lean_instInhabitedImportState as usize == 0 {
+            l_Lean_instInhabitedImportState = slean_leanobj::port::original_global_value::<
+                *mut lean_object,
+            >("l_Lean_instInhabitedImportState");
+        }
+        if l_Lean_instInhabitedImportState_default as usize == 0 {
+            l_Lean_instInhabitedImportState_default =
+                slean_leanobj::port::original_global_value::<*mut lean_object>(
+                    "l_Lean_instInhabitedImportState_default",
+                );
+        }
+        if l_Lean_instInhabitedModuleData as usize == 0 {
+            l_Lean_instInhabitedModuleData = slean_leanobj::port::original_global_value::<
+                *const lean_object,
+            >("l_Lean_instInhabitedModuleData");
+        }
+        if l_Lean_instInhabitedModuleData_default as usize == 0 {
+            l_Lean_instInhabitedModuleData_default =
+                slean_leanobj::port::original_global_value::<*const lean_object>(
+                    "l_Lean_instInhabitedModuleData_default",
+                );
+        }
+        if l_Lean_instInhabitedModuleIdx as usize == 0 {
+            l_Lean_instInhabitedModuleIdx = slean_leanobj::port::original_global_value::<
+                *mut lean_object,
+            >("l_Lean_instInhabitedModuleIdx");
+        }
+        if l_Lean_instLEOLeanLevel as usize == 0 {
+            l_Lean_instLEOLeanLevel = slean_leanobj::port::original_global_value::<*mut lean_object>(
+                "l_Lean_instLEOLeanLevel",
             );
-        l_Lean_Environment_instBEqVisibility = slean_leanobj::port::original_global_value::<
-            *const lean_object,
-        >("l_Lean_Environment_instBEqVisibility");
-        l_Lean_Environment_instInhabitedVisibility = slean_leanobj::port::original_global_value::<u8>(
-            "l_Lean_Environment_instInhabitedVisibility",
-        );
-        l_Lean_Environment_instInhabitedVisibility_default =
-            slean_leanobj::port::original_global_value::<u8>(
-                "l_Lean_Environment_instInhabitedVisibility_default",
+        }
+        if l_Lean_instLTOLeanLevel as usize == 0 {
+            l_Lean_instLTOLeanLevel = slean_leanobj::port::original_global_value::<*mut lean_object>(
+                "l_Lean_instLTOLeanLevel",
             );
-        l_Lean_Kernel_instInhabitedDiagnostics = slean_leanobj::port::original_global_value::<
-            *mut lean_object,
-        >("l_Lean_Kernel_instInhabitedDiagnostics");
-        l_Lean_Kernel_instInhabitedDiagnostics_default =
-            slean_leanobj::port::original_global_value::<*mut lean_object>(
-                "l_Lean_Kernel_instInhabitedDiagnostics_default",
+        }
+        if l_Lean_instOrdOLeanLevel as usize == 0 {
+            l_Lean_instOrdOLeanLevel = slean_leanobj::port::original_global_value::<
+                *const lean_object,
+            >("l_Lean_instOrdOLeanLevel");
+        }
+        if l_Lean_instReprConstantKind as usize == 0 {
+            l_Lean_instReprConstantKind = slean_leanobj::port::original_global_value::<
+                *const lean_object,
+            >("l_Lean_instReprConstantKind");
+        }
+        if l_Lean_instReprOLeanLevel as usize == 0 {
+            l_Lean_instReprOLeanLevel = slean_leanobj::port::original_global_value::<
+                *const lean_object,
+            >("l_Lean_instReprOLeanLevel");
+        }
+        if l_Lean_instToStringModuleIdx as usize == 0 {
+            l_Lean_instToStringModuleIdx = slean_leanobj::port::original_global_value::<
+                *const lean_object,
+            >("l_Lean_instToStringModuleIdx");
+        }
+        if l_Lean_persistentEnvExtensionsRef as usize == 0 {
+            l_Lean_persistentEnvExtensionsRef = slean_leanobj::port::original_global_value::<
+                *mut lean_object,
+            >("l_Lean_persistentEnvExtensionsRef");
+        }
+        if l_Lean_Kernel_Environment___private__1 as usize == 0 {
+            l_Lean_Kernel_Environment___private__1 = slean_leanobj::port::original_global_value(
+                "l_Lean_Kernel_Environment___private__1",
             );
-        l_Lean_debug_skipKernelTC = slean_leanobj::port::original_global_value::<*mut lean_object>(
-            "l_Lean_debug_skipKernelTC",
-        );
-        l_Lean_defHeightOverrideExt = slean_leanobj::port::original_global_value::<*mut lean_object>(
-            "l_Lean_defHeightOverrideExt",
-        );
-        l_Lean_instBEqAsyncBranch = slean_leanobj::port::original_global_value::<*const lean_object>(
-            "l_Lean_instBEqAsyncBranch",
-        );
-        l_Lean_instBEqConstantKind = slean_leanobj::port::original_global_value::<*const lean_object>(
-            "l_Lean_instBEqConstantKind",
-        );
-        l_Lean_instBEqModuleIdx = slean_leanobj::port::original_global_value::<*const lean_object>(
-            "l_Lean_instBEqModuleIdx",
-        );
-        l_Lean_instHashableModuleIdx = slean_leanobj::port::original_global_value::<
-            *const lean_object,
-        >("l_Lean_instHashableModuleIdx");
-        l_Lean_instInhabitedAsyncConstantInfo = slean_leanobj::port::original_global_value::<
-            *mut lean_object,
-        >("l_Lean_instInhabitedAsyncConstantInfo");
-        l_Lean_instInhabitedAsyncConstantInfo_default =
-            slean_leanobj::port::original_global_value::<*mut lean_object>(
-                "l_Lean_instInhabitedAsyncConstantInfo_default",
-            );
-        l_Lean_instInhabitedAsyncConsts_default =
-            slean_leanobj::port::original_global_value::<*mut lean_object>(
-                "l_Lean_instInhabitedAsyncConsts_default",
-            );
-        l_Lean_instInhabitedConstantKind =
-            slean_leanobj::port::original_global_value::<u8>("l_Lean_instInhabitedConstantKind");
-        l_Lean_instInhabitedConstantKind_default = slean_leanobj::port::original_global_value::<u8>(
-            "l_Lean_instInhabitedConstantKind_default",
-        );
-        l_Lean_instInhabitedDeclChangeLog = slean_leanobj::port::original_global_value::<
-            *const lean_object,
-        >("l_Lean_instInhabitedDeclChangeLog");
-        l_Lean_instInhabitedDeclChangeLog_default =
-            slean_leanobj::port::original_global_value::<*const lean_object>(
-                "l_Lean_instInhabitedDeclChangeLog_default",
-            );
-        l_Lean_instInhabitedEffectiveImport = slean_leanobj::port::original_global_value::<
-            *mut lean_object,
-        >("l_Lean_instInhabitedEffectiveImport");
-        l_Lean_instInhabitedEffectiveImport_default =
-            slean_leanobj::port::original_global_value::<*mut lean_object>(
-                "l_Lean_instInhabitedEffectiveImport_default",
-            );
-        l_Lean_instInhabitedEnvExtensionState = slean_leanobj::port::original_global_value::<
-            *mut lean_object,
-        >("l_Lean_instInhabitedEnvExtensionState");
-        l_Lean_instInhabitedImportState = slean_leanobj::port::original_global_value::<
-            *mut lean_object,
-        >("l_Lean_instInhabitedImportState");
-        l_Lean_instInhabitedImportState_default =
-            slean_leanobj::port::original_global_value::<*mut lean_object>(
-                "l_Lean_instInhabitedImportState_default",
-            );
-        l_Lean_instInhabitedModuleData = slean_leanobj::port::original_global_value::<
-            *const lean_object,
-        >("l_Lean_instInhabitedModuleData");
-        l_Lean_instInhabitedModuleData_default = slean_leanobj::port::original_global_value::<
-            *const lean_object,
-        >("l_Lean_instInhabitedModuleData_default");
-        l_Lean_instInhabitedModuleIdx = slean_leanobj::port::original_global_value::<
-            *mut lean_object,
-        >("l_Lean_instInhabitedModuleIdx");
-        l_Lean_instLEOLeanLevel = slean_leanobj::port::original_global_value::<*mut lean_object>(
-            "l_Lean_instLEOLeanLevel",
-        );
-        l_Lean_instLTOLeanLevel = slean_leanobj::port::original_global_value::<*mut lean_object>(
-            "l_Lean_instLTOLeanLevel",
-        );
-        l_Lean_instOrdOLeanLevel = slean_leanobj::port::original_global_value::<*const lean_object>(
-            "l_Lean_instOrdOLeanLevel",
-        );
-        l_Lean_instReprConstantKind = slean_leanobj::port::original_global_value::<
-            *const lean_object,
-        >("l_Lean_instReprConstantKind");
-        l_Lean_instReprOLeanLevel = slean_leanobj::port::original_global_value::<*const lean_object>(
-            "l_Lean_instReprOLeanLevel",
-        );
-        l_Lean_instToStringModuleIdx = slean_leanobj::port::original_global_value::<
-            *const lean_object,
-        >("l_Lean_instToStringModuleIdx");
-        l_Lean_persistentEnvExtensionsRef = slean_leanobj::port::original_global_value::<
-            *mut lean_object,
-        >("l_Lean_persistentEnvExtensionsRef");
-        l_Lean_Kernel_Environment___private__1 =
-            slean_leanobj::port::original_global_value("l_Lean_Kernel_Environment___private__1");
-        l_Lean_PersistentEnvExtensionDescrCore_name___autoParam =
-            slean_leanobj::port::original_global_value(
-                "l_Lean_PersistentEnvExtensionDescrCore_name___autoParam",
-            );
-        l_Lean_getMaxHeight___boxed__const__1 =
-            slean_leanobj::port::original_global_value("l_Lean_getMaxHeight___boxed__const__1");
-        l_Lean_registerEnvExtension___auto__1 =
-            slean_leanobj::port::original_global_value("l_Lean_registerEnvExtension___auto__1");
-        l___private_Lean_Environment_0__Lean_EnvExtension_envExtensionsRef =
-            slean_leanobj::port::original_global_value(
-                "l___private_Lean_Environment_0__Lean_EnvExtension_envExtensionsRef",
-            );
-        l___private_Lean_Environment_0__Lean_EnvExtension_numTrackedExtsRef =
-            slean_leanobj::port::original_global_value(
-                "l___private_Lean_Environment_0__Lean_EnvExtension_numTrackedExtsRef",
-            );
-        l___private_Lean_Environment_0__Lean_instInhabitedAsyncConsts =
-            slean_leanobj::port::original_global_value(
-                "l___private_Lean_Environment_0__Lean_instInhabitedAsyncConsts",
-            );
+        }
+        if l_Lean_PersistentEnvExtensionDescrCore_name___autoParam as usize == 0 {
+            l_Lean_PersistentEnvExtensionDescrCore_name___autoParam =
+                slean_leanobj::port::original_global_value(
+                    "l_Lean_PersistentEnvExtensionDescrCore_name___autoParam",
+                );
+        }
+        if l_Lean_getMaxHeight___boxed__const__1 as usize == 0 {
+            l_Lean_getMaxHeight___boxed__const__1 =
+                slean_leanobj::port::original_global_value("l_Lean_getMaxHeight___boxed__const__1");
+        }
+        if l_Lean_registerEnvExtension___auto__1 as usize == 0 {
+            l_Lean_registerEnvExtension___auto__1 =
+                slean_leanobj::port::original_global_value("l_Lean_registerEnvExtension___auto__1");
+        }
+        if l___private_Lean_Environment_0__Lean_EnvExtension_envExtensionsRef as usize == 0 {
+            l___private_Lean_Environment_0__Lean_EnvExtension_envExtensionsRef =
+                slean_leanobj::port::original_global_value(
+                    "l___private_Lean_Environment_0__Lean_EnvExtension_envExtensionsRef",
+                );
+        }
+        if l___private_Lean_Environment_0__Lean_EnvExtension_numTrackedExtsRef as usize == 0 {
+            l___private_Lean_Environment_0__Lean_EnvExtension_numTrackedExtsRef =
+                slean_leanobj::port::original_global_value(
+                    "l___private_Lean_Environment_0__Lean_EnvExtension_numTrackedExtsRef",
+                );
+        }
+        if l___private_Lean_Environment_0__Lean_instInhabitedAsyncConsts as usize == 0 {
+            l___private_Lean_Environment_0__Lean_instInhabitedAsyncConsts =
+                slean_leanobj::port::original_global_value(
+                    "l___private_Lean_Environment_0__Lean_instInhabitedAsyncConsts",
+                );
+        }
     }
 }
 

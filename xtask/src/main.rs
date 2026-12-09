@@ -27,6 +27,7 @@ mod port_reach;
 mod port_skeleton;
 mod porting;
 mod prepush;
+mod record_added;
 mod rt;
 mod scoreboard;
 mod specs;
@@ -135,6 +136,7 @@ fn main() {
         Some("downstream-summary") => downstream_summary::run(args),
         Some("port-skeleton") => port_skeleton::run(args),
         Some("port-reach") => port_reach::run(&args.collect::<Vec<_>>()),
+        Some("record-added") => record_added::run(&args.collect::<Vec<_>>()),
         Some("elab-prof") => elab_prof::run(args),
         Some("tactic-prof") => tactic_prof::run(args),
         Some("kbench") => kbench::run(args),

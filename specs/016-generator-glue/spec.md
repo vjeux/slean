@@ -71,9 +71,9 @@ The generated initializer runs its imports (FR3), then the original's initialize
 
 Environment images key extension state by registration index, and the registration order follows the order in which initializers run. An initializer that runs its imports in any other order (the object's sorted `initialize_*` symbols, say) restores another extension's state from an image built under Lean's order, and crashes. So imports run exactly as `emitInitFn` runs them (FR3), from the module header of the linked build (FR8). Check mode keeps the originals' results and cannot see such a difference, hence the plain-mode gate (FR6). 2026-12-08.
 
-### DEC-3 — Calls inside a swapped module stay in the original
+### DEC-3 — Calls inside a swapped module reach the ports
 
-The swap renames a Rust-defined symbol's definition and its references inside the original object. Original code that calls a ported function from within its own module keeps calling the original. Every exported entry that reaches a behavior must therefore be ported: in PhaseExt, `getMonoDecl?` calls `getDeclCore?._redArg` internally, so a port of `getDeclCore?` alone changes nothing. 2026-12-08.
+The swap weakens the original definitions of Rust-defined symbols and keeps them under `slean_lean_<symbol>` aliases (spec 002 DEC-8, FR9). Original code that calls a ported function from within its own module, through any symbol form (`_redArg`, `___boxed`), therefore calls the Rust definition, and forwarders and typed originals reach the original through its alias. Copies of a ported function that Lean's C compiler inlined into the module's other functions still run the original; `xtask port-reach --check` lists them. 2026-12-08.
 
 ## Open questions
 
