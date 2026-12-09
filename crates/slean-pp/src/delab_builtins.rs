@@ -766,3 +766,258 @@ pub mod entries5 {
         super::delab_delayed_assigned_mvar(m)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Numerals: OfNat, Neg, HDiv, OfScientific
+
+type RS = Result<TSyntax, Exception>;
+
+fn opt(
+    m: &mut DelabM<'_>,
+    f: fn(&lean_types::lean::data::options::Options) -> bool,
+) -> Result<bool, Exception> {
+    let opts = crate::delab_basic::get_options_at_curr_pos(m)?;
+    Ok(f(&opts))
+}
+
+/// `withOverApp arity x` for a Rust delaborator `x`.
+pub fn with_over_app_fn(
+    m: &mut DelabM<'_>,
+    arity: usize,
+    x: impl Fn(&mut DelabM<'_>) -> RS + 'static,
+) -> RS {
+    let n = lean_calls::lean::expr::get_app_num_args(&get_expr(m))
+        .to_small()
+        .unwrap_or(usize::MAX);
+    if n < arity {
+        return failure(m);
+    }
+    if n == arity {
+        return x(m);
+    }
+    let c = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::DelabFamily>(
+        0,
+        move |m, _| x(m).map(|s| s.into_obj()).map_err(|e| e.into_obj()),
+    );
+    with_over_app(m, arity, c.into_obj())
+}
+
+/// `(($stx : $ty))` with `ty` the delaborated first argument, when `showType`.
+fn with_numeric_type(m: &mut DelabM<'_>, stx: TSyntax, show_type: bool) -> RS {
+    if !show_type {
+        return Ok(stx);
+    }
+    let ty = crate::delab_basic::with_nary_arg(m, 0, crate::delab_basic::delab)?;
+    Ok(crate::delab_basic::type_ascription_with(
+        m,
+        stx,
+        ty,
+        BUILTINS_OPENS,
+    ))
+}
+
+/// `delabOfNatCore showType`: `OfNat.ofNat _ n _` as the numeral `n`.
+pub fn delab_of_nat_core(m: &mut DelabM<'_>, show_type: bool) -> RS {
+    let e = get_expr(m);
+    // `.app (.app (.app (.const ``OfNat.ofNat ..) _) (.lit (.natVal n))) _`
+    let n = (|| {
+        let ExprView::App { r#fn: f1, .. } = e.view() else {
+            return None;
+        };
+        let ExprView::App { r#fn: f2, arg: lit } = f1.view() else {
+            return None;
+        };
+        let ExprView::App { r#fn: c, .. } = f2.view() else {
+            return None;
+        };
+        let ExprView::Const { decl_name, .. } = c.view() else {
+            return None;
+        };
+        if *decl_name != name(&["OfNat", "ofNat"]) {
+            return None;
+        }
+        let ExprView::Lit { a0 } = lit.view() else {
+            return None;
+        };
+        match a0.view() {
+            LiteralView::NatVal { val } => Some(val.clone()),
+            _ => None,
+        }
+    })();
+    let Some(n) = n else {
+        return failure(m);
+    };
+    let stx = crate::delab_basic::annotate_term_info(m, TSyntax::mk(quote_nat(&n)))?;
+    with_numeric_type(m, stx, show_type)
+}
+
+/// `delabNegIntCore showType`: `-n`.
+pub fn delab_neg_int_core(m: &mut DelabM<'_>, show_type: bool) -> RS {
+    if !lean_calls::lean::expr::is_app_of_arity(&get_expr(m), &name(&["Neg", "neg"]), Nat::small(3))
+    {
+        return failure(m);
+    }
+    let n = crate::delab_basic::with_app_arg(m, |m| delab_of_nat_core(m, false))?;
+    let info = ref_info(m);
+    let neg = node(
+        &info,
+        name(&["term-_"]),
+        vec![atom(&info, "-"), n.raw().clone()],
+    );
+    let stx = crate::delab_basic::annotate_term_info(m, TSyntax::mk(neg))?;
+    with_numeric_type(m, stx, show_type)
+}
+
+/// `delabDivRatCore showType`: `p / q` for numerals over one type.
+pub fn delab_div_rat_core(m: &mut DelabM<'_>, show_type: bool) -> RS {
+    let e = get_expr(m);
+    if !lean_calls::lean::expr::is_app_of_arity(&e, &name(&["HDiv", "hDiv"]), Nat::small(6)) {
+        return failure(m);
+    }
+    let n = lean_calls::lean::expr::get_app_num_args(&e);
+    let arg = |i: usize| lean_calls::lean::expr::get_arg_bang(&e, &Nat::small(i), &n);
+    if !lean_calls::lean::expr::eqv(&arg(0), &arg(1)) {
+        return failure(m);
+    }
+    if !lean_calls::lean::expr::eqv(&arg(0), &arg(2)) {
+        return failure(m);
+    }
+    let p = crate::delab_basic::with_app_fn(m, |m| {
+        crate::delab_basic::with_app_arg(m, |m| {
+            crate::delab_basic::or_else(
+                m,
+                |m| delab_of_nat_core(m, false),
+                |m| delab_neg_int_core(m, false),
+            )
+        })
+    })?;
+    let q = crate::delab_basic::with_app_arg(m, |m| delab_of_nat_core(m, false))?;
+    let info = ref_info(m);
+    let div = node(
+        &info,
+        name(&["term_/_"]),
+        vec![p.raw().clone(), atom(&info, "/"), q.raw().clone()],
+    );
+    let stx = crate::delab_basic::annotate_term_info(m, TSyntax::mk(div))?;
+    with_numeric_type(m, stx, show_type)
+}
+
+/// `delabOfNat`.
+pub fn delab_of_nat(m: &mut DelabM<'_>) -> RS {
+    let show_type = opt(m, crate::delab_options::get_pp_numeric_types)?;
+    if opt(m, crate::delab_options::get_pp_explicit)? {
+        return failure(m);
+    }
+    if !opt(m, crate::delab_options::get_pp_coercions)? {
+        return failure(m);
+    }
+    with_over_app_fn(m, 3, move |m| {
+        let st = show_type || opt(m, crate::delab_options::get_pp_numeric_types)?;
+        delab_of_nat_core(m, st)
+    })
+}
+
+/// `delabNeg`.
+pub fn delab_neg(m: &mut DelabM<'_>) -> RS {
+    if opt(m, crate::delab_options::get_pp_explicit)?
+        || !opt(m, crate::delab_options::get_pp_coercions)?
+    {
+        return failure(m);
+    }
+    let st = opt(m, crate::delab_options::get_pp_numeric_types)?;
+    delab_neg_int_core(m, st)
+}
+
+/// `delabHDiv`.
+pub fn delab_h_div(m: &mut DelabM<'_>) -> RS {
+    if opt(m, crate::delab_options::get_pp_explicit)?
+        || !opt(m, crate::delab_options::get_pp_coercions)?
+    {
+        return failure(m);
+    }
+    let st = opt(m, crate::delab_options::get_pp_numeric_types)?;
+    delab_div_rat_core(m, st)
+}
+
+/// `delabOfScientific`: `OfScientific.ofScientific _ _ m s e` as a scientific literal.
+pub fn delab_of_scientific(m: &mut DelabM<'_>) -> RS {
+    if opt(m, crate::delab_options::get_pp_explicit)?
+        || !opt(m, crate::delab_options::get_pp_coercions)?
+    {
+        return failure(m);
+    }
+    with_over_app_fn(m, 5, |m| {
+        let expr = get_expr(m);
+        let n = lean_calls::lean::expr::get_app_num_args(&expr);
+        if n != Nat::small(5) {
+            return failure(m);
+        }
+        let arg = |i: usize| lean_calls::lean::expr::get_arg_bang(&expr, &Nat::small(i), &n);
+        let nat_lit = |e: Expr| match e.view() {
+            ExprView::Lit { a0 } => match a0.view() {
+                LiteralView::NatVal { val } => Some(val.clone()),
+                _ => None,
+            },
+            _ => None,
+        };
+        let Some(mant) = nat_lit(arg(2)) else {
+            return failure(m);
+        };
+        let Some(exp) = nat_lit(arg(4)) else {
+            return failure(m);
+        };
+        let s = match arg(3).view() {
+            ExprView::Const { decl_name, .. } if *decl_name == name(&["Bool", "true"]) => true,
+            ExprView::Const { decl_name, .. } if *decl_name == name(&["Bool", "false"]) => false,
+            _ => return failure(m),
+        };
+        let str = mant.to_string();
+        let len = Nat::small(str.len());
+        let lit = if s && exp == len {
+            format!("0.{str}")
+        } else if s && exp < len {
+            let cut = str.len() - exp.to_small().unwrap_or(0);
+            format!("{}.{}", &str[..cut], &str[cut..])
+        } else {
+            format!("{str}e{}{}", if s { "-" } else { "" }, exp)
+        };
+        Ok(lean_calls::init::meta::defs::mk_scientific_lit(
+            LString::new(&lit),
+            none_info(),
+        ))
+    })
+}
+
+/// Port entries of the numeral delaborators.
+pub mod entries6 {
+    use super::*;
+
+    /// `delabOfNatCore`.
+    pub fn delab_of_nat_core(m: &mut DelabM<'_>, show_type: bool) -> RS {
+        super::delab_of_nat_core(m, show_type)
+    }
+    /// `delabNegIntCore`.
+    pub fn delab_neg_int_core(m: &mut DelabM<'_>, show_type: bool) -> RS {
+        super::delab_neg_int_core(m, show_type)
+    }
+    /// `delabDivRatCore`.
+    pub fn delab_div_rat_core(m: &mut DelabM<'_>, show_type: bool) -> RS {
+        super::delab_div_rat_core(m, show_type)
+    }
+    /// `delabOfNat`.
+    pub fn delab_of_nat(m: &mut DelabM<'_>) -> RS {
+        super::delab_of_nat(m)
+    }
+    /// `delabNeg`.
+    pub fn delab_neg(m: &mut DelabM<'_>) -> RS {
+        super::delab_neg(m)
+    }
+    /// `delabHDiv`.
+    pub fn delab_h_div(m: &mut DelabM<'_>) -> RS {
+        super::delab_h_div(m)
+    }
+    /// `delabOfScientific`.
+    pub fn delab_of_scientific(m: &mut DelabM<'_>) -> RS {
+        super::delab_of_scientific(m)
+    }
+}
