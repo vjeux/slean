@@ -1,2 +1,28 @@
 # Ports written on the safe API and switched off until their batch's landing gate (spec 004 FR3):
 # they move to ports.txt in the commit that switches the batch on.
+# Batch I (kernel-perf): BVDecide Prover.Bitblast (toReflectionProof, lratChecker), Prover.Cegar.Basic accessors.
+_private.Lean.Meta.Tactic.BVDecide.Prover.Bitblast.0.Lean.Meta.Tactic.BVDecide.LratCert.toReflectionProof = bv_decide::prover::bitblast::entry_to_reflection_proof
+Lean.Meta.Tactic.BVDecide.lratChecker = bv_decide::prover::bitblast::entry_lrat_checker
+Lean.Meta.Tactic.BVDecide.CegarM.getReflectionResult = bv_decide::prover::cegar::basic::entry_get_reflection_result
+Lean.Meta.Tactic.BVDecide.CegarM.getDidChange = bv_decide::prover::cegar::basic::entry_get_did_change
+Lean.Meta.Tactic.BVDecide.CegarM.setDidChange = bv_decide::prover::cegar::basic::entry_set_did_change
+Lean.Meta.Tactic.BVDecide.CegarM.getTheoryState = bv_decide::prover::cegar::basic::entry_get_theory_state
+Lean.Meta.Tactic.BVDecide.CegarM.pushNewHyp = bv_decide::prover::cegar::basic::entry_push_new_hyp
+Lean.Meta.Tactic.BVDecide.CegarM.getUsedHyps = bv_decide::prover::cegar::basic::entry_get_used_hyps
+Lean.Meta.Tactic.BVDecide.CegarM.drainNewHyps = bv_decide::prover::cegar::basic::entry_drain_new_hyps
+Lean.Meta.Tactic.BVDecide.CegarM.getTacticContext = bv_decide::prover::cegar::basic::entry_get_tactic_context
+Lean.Meta.Tactic.BVDecide.CegarM.hasRefinementProcedures = bv_decide::prover::cegar::basic::entry_has_refinement_procedures
+Lean.Meta.Tactic.BVDecide.CegarM.consumeSolverTime = bv_decide::prover::cegar::basic::entry_consume_solver_time
+Lean.Meta.Tactic.BVDecide.CegarM.getSolverTime = bv_decide::prover::cegar::basic::entry_get_solver_time
+Lean.Meta.Tactic.BVDecide.CegarM.consumeRound = bv_decide::prover::cegar::basic::entry_consume_round
+Lean.Meta.Tactic.BVDecide.CegarM.getRounds = bv_decide::prover::cegar::basic::entry_get_rounds
+Lean.Meta.Tactic.BVDecide.CegarM.setPreProcessCaches = bv_decide::prover::cegar::basic::entry_set_pre_process_caches
+Lean.Meta.Tactic.BVDecide.CegarM.getSatSolver = bv_decide::prover::cegar::basic::entry_get_sat_solver
+Lean.Meta.Tactic.BVDecide.CegarM.createCert = bv_decide::prover::cegar::basic::entry_create_cert
+Lean.Meta.Tactic.BVDecide.CegarM.CounterExample.ofArray = bv_decide::prover::cegar::basic::entry_counter_example_of_array
+Lean.Meta.Tactic.BVDecide.CegarCert.solvedWithPreProcessing = bv_decide::prover::cegar::basic::entry_solved_with_pre_processing
+Lean.Meta.Tactic.BVDecide.CegarCert.ofLratCert = bv_decide::prover::cegar::basic::entry_of_lrat_cert
+# Deriving (kernel-perf since Dec 9): Lean.Elab.Deriving.Util's non-quotation helpers.
+Lean.Elab.Deriving.mkInductArgNames = elab::deriving::util::entry_mk_induct_arg_names
+Lean.Elab.Deriving.mkContext = elab::deriving::util::entry_mk_context
+Lean.Elab.Deriving.mkDiscrs = elab::deriving::util::entry_mk_discrs

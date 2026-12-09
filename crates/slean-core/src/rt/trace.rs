@@ -332,3 +332,61 @@ impl<'a> TraceM<'a> for lean_types::monad::MetaM<'a> {
         ))
     }
 }
+
+/// A monad stack at or above `MetaM` (`ReaderT`/`StateRefT` layers over it, as `TermElabM`,
+/// `SymM`, `GrindM` or bv_decide's `LemmaM`): its `MetaM`, from which the layers above lift
+/// `MonadTrace` and `AddMessageContext` (Lean's instances through `MonadLift`).
+pub trait MetaStack<'a> {
+    /// The stack's `MetaM` layer.
+    fn meta_m(&self) -> &lean_types::monad::MetaM<'a>;
+    /// The stack's `MetaM` layer, mutably.
+    fn meta_m_mut(&mut self) -> &mut lean_types::monad::MetaM<'a>;
+}
+
+impl<'a> MetaStack<'a> for lean_types::monad::MetaM<'a> {
+    fn meta_m(&self) -> &lean_types::monad::MetaM<'a> {
+        self
+    }
+    fn meta_m_mut(&mut self) -> &mut lean_types::monad::MetaM<'a> {
+        self
+    }
+}
+
+/// `MetaStack` and `TraceM` for a layer over a stack at or above `MetaM`: the inner stack's, as
+/// Lean lifts `MonadTrace` and `AddMessageContext` through `ReaderT` and `StateRefT`.
+macro_rules! lifted_layer {
+    ($([$($g:tt)*] $ty:ty;)*) => {$(
+        impl<'a, $($g)*> MetaStack<'a> for $ty {
+            fn meta_m(&self) -> &lean_types::monad::MetaM<'a> {
+                self.inner().meta_m()
+            }
+            fn meta_m_mut(&mut self) -> &mut lean_types::monad::MetaM<'a> {
+                self.inner_mut().meta_m_mut()
+            }
+        }
+
+        impl<'a, $($g)*> TraceM<'a> for $ty {
+            fn trace_core(&self) -> &CoreM<'a> {
+                self.meta_m().inner()
+            }
+            fn trace_core_mut(&mut self) -> &mut CoreM<'a> {
+                self.meta_m_mut().inner_mut()
+            }
+            /// `MetaM`'s `addMessageContextFull`, lifted.
+            fn add_message_context(&mut self, msg: MessageData) -> CoreResult<MessageData> {
+                self.meta_m_mut().add_message_context(msg)
+            }
+        }
+    )*};
+}
+
+lifted_layer! {
+    ['b, C: lean_obj::Value, S: lean_obj::Value, I: lean_obj::monad::MonadHandle + MetaStack<'a>]
+        lean_obj::monad::Layer<'b, C, S, I>;
+    ['b, C: lean_obj::Value, I: lean_obj::monad::MonadHandle + MetaStack<'a>]
+        lean_obj::monad::ReaderLayer<'b, C, I>;
+    ['b, S: lean_obj::Value, I: lean_obj::monad::MonadHandle + MetaStack<'a>]
+        lean_obj::monad::StateLayer<'b, S, I>;
+    [T: lean_obj::monad::ScalarArg, I: lean_obj::monad::MonadHandle + MetaStack<'a>]
+        lean_obj::monad::ScalarReaderLayer<T, I>;
+}

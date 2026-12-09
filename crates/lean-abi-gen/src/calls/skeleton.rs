@@ -508,6 +508,25 @@ pub(crate) const IMPORT_HANDLES: &[(&str, &str, usize, &str)] = &[
     ("Lean.Meta.Sym.Arith.PolyM", "PolyM", 7, "--r-c-c"),
     // `ReaderT NormM.Context (StateRefT NormM.State SymM)`: pointer-keyed state, restored.
     ("Lean.Meta.Sym.Arith.NormM", "NormM", 8, "-r-r-c-c"),
+    // bv_decide's reflection and CEGAR monads: pointer-keyed caches and the solver, restored.
+    (
+        "Lean.Meta.Tactic.BVDecide.ReifyM",
+        "ReifyM",
+        11,
+        "-r--r-r-c-c",
+    ),
+    (
+        "Lean.Meta.Tactic.BVDecide.LemmaM",
+        "LemmaM",
+        12,
+        "r-r--r-r-c-c",
+    ),
+    (
+        "Lean.Meta.Tactic.BVDecide.CegarM",
+        "CegarM",
+        14,
+        "-rr-r--r-r-c-c",
+    ),
     ("Lean.Meta.Grind.GrindM", "GrindM", 9, "--r-r-c-c"),
     ("Lean.Meta.Grind.GoalM", "GoalM", 10, "r--r-r-c-c"),
     // `ReaderT RingM.Context GoalM`.

@@ -357,7 +357,10 @@ fn generate(src: &Path) -> Result<String, String> {
     for (label, prefix) in [
         ("Lean's implementation (`src/Lean`)", "Lean"),
         ("Lake (`src/lake`)", "lake/"),
-        ("LeanExport", "LeanExport"),
+        (
+            "LeanExport (stays Lean: replaced by slean-export)",
+            "LeanExport",
+        ),
         ("Init (stays Lean)", "Init"),
         ("Std (stays Lean)", "Std"),
     ] {
@@ -647,7 +650,9 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Meta.Tactic.BVDecide", "tactics"),
     ("Lean.Elab.Tactic.BVDecide", "tactics"),
     ("Lean.Cadical", "kernel perf"),
-    ("LeanExport", "kernel perf"),
+    // LeanExport stays Lean: slean-export replaces it (slean has its own exporter, `slean export`),
+    // and the toolchain's `leanexport` driver is not part of slean (coordinator, Dec 9).
+    ("LeanExport", "stays Lean"),
     ("Lean.Meta.Tactic.Simp", "elaborator core"),
     ("Lean.Meta.Tactic", "tactics"),
     ("Lean.Elab.Tactic", "tactics"),

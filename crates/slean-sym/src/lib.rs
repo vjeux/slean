@@ -22,6 +22,7 @@ pub mod bv_decide;
 pub mod cadical;
 pub mod canon;
 pub mod d_simp;
+pub mod elab;
 pub mod eta;
 pub mod expr_match;
 pub mod expr_ptr;

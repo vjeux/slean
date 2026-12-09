@@ -60,6 +60,17 @@ Std.Internal.Parsec.ByteArray
 Std.Tactic.BVDecide.LRAT.Parser
 Lean.Meta.Tactic.BVDecide.Normalize.Basic
 Lean.Meta.Tactic.BVDecide.Normalize.Enums
+Lean.Meta.Tactic.BVDecide.Reflect.Basic
+Lean.Meta.Tactic.BVDecide.Reflect.SatAtBVLogical
+Lean.Meta.Tactic.BVDecide.LRAT.Cert
+Lean.Meta.Tactic.BVDecide.Prover.Bitblast
+Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic
+Std.Tactic.BVDecide.Bitblast.BVExpr.Circuit.Impl.Substructure
+Std.Sat.AIG.CNF
+Std.Sat.AIG.Basic
+Lean.Meta.Native
+Std.Tactic.BVDecide.Bitblast.BVExpr.Basic
+Lean.Elab.Deriving.Util
 Lean.Meta.Tactic.Grind.Types
 Lean.Meta.Tactic.Grind.Simp
 Lean.Meta.Tactic.Grind.VarRename
@@ -323,6 +334,8 @@ Lean.Meta.Tactic.Simp.Types
 Lean.DocString.Links
 Lean.Elab.Tactic.Decide
 Lean.Meta.Native
+Std.Tactic.BVDecide.Bitblast.BVExpr.Basic
+Lean.Elab.Deriving.Util
 Lean.Meta.Tactic.AuxLemma
 Lean.Util.CollectLevelParams
 Lean.Meta.Coe
