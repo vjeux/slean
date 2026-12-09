@@ -847,3 +847,109 @@ pub mod entries2 {
         super::level_parenthesizer(m, &prec)
     }
 }
+
+fn trace_backtrack(m: &mut ParenthesizerM<'_>, f: impl FnOnce() -> MessageData) -> PResult<()> {
+    let cls = name(&["PrettyPrinter", "parenthesize", "backtrack"]);
+    slean_core::rt::trace::trace(m.inner_mut(), &cls, f)
+}
+
+/// `checkKind k`: a backtrack when the current node is of another kind.
+pub fn check_kind(m: &mut ParenthesizerM<'_>, k: &Name) -> PResult<Obj> {
+    let stx = get_cur(m);
+    let sk = kind(&stx);
+    if *k != sk {
+        trace_backtrack(m, || {
+            msg_cat(vec![
+                msg(fmt("unexpected node kind '")),
+                msg(fmt_name(&sk)),
+                msg(fmt("', expected '")),
+                msg(fmt_name(k)),
+                msg(fmt("'")),
+            ])
+        })?;
+        return throw_backtrack();
+    }
+    unit()
+}
+
+fn unexpected_symbol(
+    m: &mut ParenthesizerM<'_>,
+    stx: &Syntax,
+    expected: &[&LString],
+) -> PResult<Obj> {
+    trace_backtrack(m, || {
+        let mut parts = vec![
+            msg(fmt("unexpected syntax '")),
+            msg(fmt_stx(stx)),
+            msg(fmt("', expected symbol '")),
+        ];
+        for (i, s) in expected.iter().enumerate() {
+            if i > 0 {
+                parts.push(msg(fmt("' or '")));
+            }
+            parts.push(msg(fmt(s.as_str())));
+        }
+        parts.push(msg(fmt("'")));
+        msg_cat(parts)
+    })?;
+    throw_backtrack()
+}
+
+/// `symbolNoAntiquot.parenthesizer sym`.
+pub fn symbol_no_antiquot_parenthesizer(m: &mut ParenthesizerM<'_>, sym: LString) -> PResult<Obj> {
+    let stx = get_cur(m);
+    if lean_calls::init::meta::defs::is_token(sym.clone(), stx.clone()) {
+        visit_token(m)
+    } else {
+        unexpected_symbol(m, &stx, &[&sym])
+    }
+}
+
+/// `unicodeSymbolNoAntiquot.parenthesizer sym asciiSym _preserveForPP`.
+pub fn unicode_symbol_no_antiquot_parenthesizer(
+    m: &mut ParenthesizerM<'_>,
+    sym: LString,
+    ascii_sym: LString,
+) -> PResult<Obj> {
+    let stx = get_cur(m);
+    if lean_calls::init::meta::defs::is_token(sym.clone(), stx.clone())
+        || lean_calls::init::meta::defs::is_token(ascii_sym.clone(), stx.clone())
+    {
+        visit_token(m)
+    } else {
+        unexpected_symbol(m, &stx, &[&sym, &ascii_sym])
+    }
+}
+
+/// Port entries of `checkKind` and the symbol parenthesizers.
+pub mod entries3 {
+    use super::*;
+
+    /// `checkKind`.
+    pub fn check_kind(m: &mut ParenthesizerM<'_>, k: Name) -> PResult<Obj> {
+        super::check_kind(m, &k)
+    }
+    /// `symbolNoAntiquot.parenthesizer`.
+    pub fn symbol_no_antiquot_parenthesizer(
+        m: &mut ParenthesizerM<'_>,
+        sym: LString,
+    ) -> PResult<Obj> {
+        super::symbol_no_antiquot_parenthesizer(m, sym)
+    }
+    /// `nonReservedSymbolNoAntiquot.parenthesizer`: `symbolNoAntiquot.parenthesizer`.
+    pub fn non_reserved_symbol_no_antiquot_parenthesizer(
+        m: &mut ParenthesizerM<'_>,
+        sym: LString,
+    ) -> PResult<Obj> {
+        super::symbol_no_antiquot_parenthesizer(m, sym)
+    }
+    /// `unicodeSymbolNoAntiquot.parenthesizer`.
+    pub fn unicode_symbol_no_antiquot_parenthesizer(
+        m: &mut ParenthesizerM<'_>,
+        sym: LString,
+        ascii_sym: LString,
+        _preserve_for_pp: bool,
+    ) -> PResult<Obj> {
+        super::unicode_symbol_no_antiquot_parenthesizer(m, sym, ascii_sym)
+    }
+}

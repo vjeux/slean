@@ -938,3 +938,38 @@ pub mod entries2 {
         super::unicode_symbol_no_antiquot_formatter(m, sym, ascii_sym, preserve_for_pp)
     }
 }
+
+/// `checkKind k`: a backtrack when the current node is of another kind.
+pub fn check_kind(m: &mut FormatterM<'_>, k: &Name) -> FResult<Obj> {
+    let stx = get_cur(m);
+    let sk = kind(&stx);
+    if *k != sk {
+        let cls = name(&["PrettyPrinter", "format", "backtrack"]);
+        slean_core::rt::trace::trace(m.inner_mut(), &cls, || {
+            let n = |n: &Name| {
+                slean_core::rt::message::of_format(Format::text(
+                    lean_calls::init::data::to_string::name::to_string(n.clone(), true),
+                ))
+            };
+            msg_concat(vec![
+                msg_text("unexpected node kind '"),
+                n(&sk),
+                msg_text("', expected '"),
+                n(k),
+                msg_text("'"),
+            ])
+        })?;
+        return throw_backtrack();
+    }
+    unit()
+}
+
+/// Port entries of `checkKind`.
+pub mod entries3 {
+    use super::*;
+
+    /// `checkKind`.
+    pub fn check_kind(m: &mut FormatterM<'_>, k: Name) -> FResult<Obj> {
+        super::check_kind(m, &k)
+    }
+}
