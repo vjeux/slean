@@ -201,3 +201,8 @@ _private.Lean.Elab.Command.WithWeakNamespace.0.Lean.Elab.Command.resolveNamespac
 # pending (batch off until the landing gate): Lean.Elab.Term.registerLevelMVarErrorInfo = term::term_elab_m::register_level_mvar_error_info
 # pending (batch off until the landing gate): Lean.Elab.Term.registerLevelMVarErrorExprInfo = term::term_elab_m::register_level_mvar_error_expr_info
 # pending (batch off until the landing gate): Lean.Elab.Term.mkExplicitBinder = term::term_elab_m::mk_explicit_binder
+# pending (batch off until the landing gate): Lean.Elab.Term.withoutErrToSorryImp = term::term_elab_m::without_err_to_sorry_imp
+# pending (batch off until the landing gate): Lean.Elab.Term.withoutHeedElabAsElimImp = term::term_elab_m::without_heed_elab_as_elim_imp
+# pending (batch off until the landing gate): Lean.Elab.Term.withoutSavingRecAppSyntax = term::term_elab_m::without_saving_rec_app_syntax
+# pending (batch off until the landing gate): Lean.Elab.Term.withoutPostponing = term::term_elab_m::without_postponing
+# pending (batch off until the landing gate): Lean.Elab.Term.withLevelNames = term::term_elab_m::with_level_names

@@ -5,11 +5,12 @@
 use lean_calls::init::prelude::{mk_atom, mk_node, mk_null_node};
 use lean_calls::lean::expr::get_app_fn;
 use lean_calls::lean::metavar_context::get_decl;
-use lean_obj::{LArray, LString, LeanLazy};
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, LString, LeanLazy, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax, TSyntax, TSyntaxApi};
 use lean_types::lean::elab::term::term_elab_m::{
-    ContextApi as _, LetRecToLift, LevelMVarErrorInfo, LevelMVarErrorInfoApi, MVarErrorInfo,
-    MVarErrorInfoApi, MVarErrorKind, MVarErrorKindApi, TermStateApi,
+    Context as TermContext, ContextApi, LetRecToLift, LevelMVarErrorInfo, LevelMVarErrorInfoApi,
+    MVarErrorInfo, MVarErrorInfoApi, MVarErrorKind, MVarErrorKindApi, TermStateApi,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, MVarId};
@@ -148,4 +149,51 @@ pub fn mk_explicit_binder(ident: TSyntax, r#type: TSyntax) -> Syntax {
     mk_node(EXPLICIT_BINDER.get().clone(), LArray::from_vec(args))
         .raw()
         .clone()
+}
+
+/// Runs the action `x` (a Lean `TermElabM` closure) in `m`.
+fn run(m: &mut impl lean_obj::monad::MonadHandle, x: &Obj) -> TermResult<Obj> {
+    Closure::cast_ref(x)
+        .call(m, Vec::new())
+        .map_err(Exception::from_obj)
+}
+
+/// Runs `x` with the term context updated by `f` (`withReader f x`).
+fn with_reader(
+    m: &mut TermM<'_>,
+    f: impl FnOnce(TermContext) -> TermContext,
+    x: &Obj,
+) -> TermResult<Obj> {
+    let ctx = f(m.ctx().clone());
+    m.with_ctx(&ctx, |m| run(m, x))
+}
+
+/// `withoutErrToSorryImp x`: `x` without turning errors into `sorry`.
+pub fn without_err_to_sorry_imp(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
+    with_reader(m, |c| c.with_err_to_sorry(false), &x)
+}
+
+/// `withoutHeedElabAsElimImp x`: `x` ignoring `elab_as_elim`.
+pub fn without_heed_elab_as_elim_imp(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
+    with_reader(m, |c| c.with_heed_elab_as_elim(false), &x)
+}
+
+/// `withoutSavingRecAppSyntax x`: `x` without storing syntax for recursive applications.
+pub fn without_saving_rec_app_syntax(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
+    with_reader(m, |c| c.with_save_rec_app_syntax(false), &x)
+}
+
+/// `withoutPostponing x`: `x` with `tryPostpone` a no-op.
+pub fn without_postponing(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
+    with_reader(m, |c| c.with_may_postpone(false), &x)
+}
+
+/// `withLevelNames levelNames x`: `x` with `levelNames` as the universe level names, the
+/// previous ones restored after (also when `x` throws).
+pub fn with_level_names(m: &mut TermM<'_>, level_names: List<Name>, x: Obj) -> TermResult<Obj> {
+    let saved = m.with_state(|s| s.level_names().clone());
+    set_level_names(m, level_names)?;
+    let r = run(m, &x);
+    set_level_names(m, saved)?;
+    r
 }
