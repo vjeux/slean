@@ -1864,3 +1864,500 @@ pub mod entries13 {
         super::delab_let_e(m)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// ∀ and → (Builtins.lean: shouldGroupWithNext, delabForallBinders, delabForall)
+
+fn binder_info_of(e: &Expr) -> BinderInfo {
+    match e.view() {
+        ExprView::Lam { binder_info, .. } | ExprView::ForallE { binder_info, .. } => binder_info,
+        _ => BinderInfo::Default,
+    }
+}
+
+/// `shouldGroupWithNext.getPPBinderTypes e`.
+fn pp_binder_types(e: &Expr, opts: &lean_types::lean::data::options::Options) -> bool {
+    if matches!(e.view(), ExprView::ForallE { .. }) {
+        crate::delab_options::get_pp_pi_binder_types(opts)
+    } else {
+        crate::delab_options::get_pp_fun_binder_types(opts)
+    }
+}
+
+/// `shouldGroupWithNext`: whether this binder joins the next one in one group.
+pub fn should_group_with_next(m: &mut DelabM<'_>) -> Result<bool, Exception> {
+    let e = get_expr(m);
+    let opts = crate::delab_basic::get_options_at_curr_pos(m)?;
+    let pp_e = pp_binder_types(&e, &opts);
+    let next = match e.view() {
+        ExprView::Lam { body, .. } if matches!(body.view(), ExprView::Lam { .. }) => body.clone(),
+        ExprView::ForallE { body, .. } if matches!(body.view(), ExprView::ForallE { .. }) => {
+            body.clone()
+        }
+        _ => return Ok(false),
+    };
+    let e2 = e.clone();
+    let pp_next = crate::delab_basic::with_binding_body(m, name(&["_"]), move |m| {
+        let opts = crate::delab_basic::get_options_at_curr_pos(m)?;
+        Ok(pp_binder_types(&e2, &opts))
+    })?;
+    Ok(binder_info_of(&e) == binder_info_of(&next)
+        && lean_calls::lean::expr::eqv(
+            &lean_calls::lean::expr::binding_domain_bang(&e),
+            &lean_calls::lean::expr::binding_domain_bang(&next),
+        )
+        && binder_info_of(&next) != BinderInfo::InstImplicit
+        && pp_e == pp_next)
+}
+
+/// `delabForallBinders prop delabGroup curNames curDep`.
+fn delab_forall_binders(
+    m: &mut DelabM<'_>,
+    prop: bool,
+    cur_names: Vec<Syntax>,
+    cur_dep: bool,
+) -> RS {
+    use crate::delab_basic::{delab, with_binding_body_unused_name};
+    let opts = crate::delab_basic::get_options_at_curr_pos(m)?;
+    let e = get_expr(m);
+    let mut dep = !lean_calls::lean::expr::is_arrow(&e)
+        || (crate::delab_options::get_pp_pi_binder_names(&opts)
+            && (!lean_calls::init::prelude::has_macro_scopes(
+                &lean_calls::lean::expr::binding_name_bang(&e),
+            ) || crate::delab_options::get_pp_pi_binder_names_hygienic(&opts)));
+    if !dep
+        && prop
+        && binder_info_of(&e) == BinderInfo::Default
+        && opt(m, crate::delab_options::get_pp_foralls)?
+    {
+        let dom = lean_calls::lean::expr::binding_domain_bang(&e);
+        let dom_prop = lean_obj::except::try_catch(
+            m,
+            |m| lean_calls::lean::meta::infer_type::is_prop(m.inner_mut(), dom),
+            |_, _| Ok(false),
+        )?;
+        dep = !dom_prop;
+    }
+    if !cur_names.is_empty() && dep != cur_dep {
+        let body = delab(m)?;
+        return forall_group(m, prop, &cur_names, cur_dep, body);
+    }
+    let preserve = crate::delab_options::get_bool(&opts, &name(&["pp", "piPreserveNames"]), false);
+    if should_group_with_next(m)? {
+        with_binding_body_unused_name(m, preserve, &empty_name_set(), move |m, n| {
+            let mut names = cur_names;
+            names.push(n.raw().clone());
+            delab_forall_binders(m, prop, names, dep)
+        })
+    } else {
+        let (stx, n) = with_binding_body_unused_name(m, preserve, &empty_name_set(), |m, n| {
+            Ok((delab(m)?, n))
+        })?;
+        let mut names = cur_names;
+        names.push(n.raw().clone());
+        forall_group(m, prop, &names, dep, stx)
+    }
+}
+
+fn null_node(info: &SourceInfo, args: Vec<Syntax>) -> Syntax {
+    node(info, name(&["null"]), args)
+}
+
+/// `delabForall`'s group: one binder group in front of `stxBody`.
+fn forall_group(
+    m: &mut DelabM<'_>,
+    prop: bool,
+    cur_names: &[Syntax],
+    dependent: bool,
+    stx_body: TSyntax,
+) -> RS {
+    use crate::delab_basic::{delab, with_binding_domain};
+    let e = get_expr(m);
+    let info = ref_info(m);
+    let names = || null_node(&info, cur_names.to_vec());
+    let type_spec = |t: &TSyntax| null_node(&info, vec![atom(&info, ":"), t.raw().clone()]);
+    let group = match binder_info_of(&e) {
+        BinderInfo::Implicit => {
+            let t = with_binding_domain(m, delab)?;
+            node(
+                &info,
+                term_kind("implicitBinder"),
+                vec![atom(&info, "{"), names(), type_spec(&t), atom(&info, "}")],
+            )
+        }
+        BinderInfo::StrictImplicit => {
+            let t = with_binding_domain(m, delab)?;
+            node(
+                &info,
+                term_kind("strictImplicitBinder"),
+                vec![atom(&info, "⦃"), names(), type_spec(&t), atom(&info, "⦄")],
+            )
+        }
+        BinderInfo::InstImplicit => {
+            let named = dependent
+                || !lean_calls::init::prelude::has_macro_scopes(
+                    &lean_calls::lean::expr::binding_name_bang(&e),
+                );
+            let t = with_binding_domain(m, delab)?;
+            let id = if named {
+                null_node(
+                    &info,
+                    vec![
+                        cur_names.last().cloned().unwrap_or_else(Syntax::missing),
+                        atom(&info, ":"),
+                    ],
+                )
+            } else {
+                null_node(&info, vec![])
+            };
+            node(
+                &info,
+                term_kind("instBinder"),
+                vec![atom(&info, "["), id, t.raw().clone(), atom(&info, "]")],
+            )
+        }
+        BinderInfo::Default => {
+            if dependent {
+                if prop
+                    && !opt(m, crate::delab_options::get_pp_pi_binder_types)?
+                    && opt(m, crate::delab_options::get_pp_foralls)?
+                {
+                    return Ok(TSyntax::mk(node(
+                        &info,
+                        term_kind("forall"),
+                        vec![
+                            atom(&info, "∀"),
+                            names(),
+                            null_node(&info, vec![]),
+                            atom(&info, ","),
+                            stx_body.raw().clone(),
+                        ],
+                    )));
+                }
+                let t = with_binding_domain(m, delab)?;
+                node(
+                    &info,
+                    term_kind("explicitBinder"),
+                    vec![
+                        atom(&info, "("),
+                        names(),
+                        type_spec(&t),
+                        null_node(&info, vec![]),
+                        atom(&info, ")"),
+                    ],
+                )
+            } else {
+                let t = with_binding_domain(m, delab)?;
+                let mut body = stx_body.raw().clone();
+                for _ in cur_names.iter().rev() {
+                    body = node(
+                        &info,
+                        term_kind("arrow"),
+                        vec![t.raw().clone(), atom(&info, "→"), body],
+                    );
+                }
+                return Ok(TSyntax::mk(body));
+            }
+        }
+    };
+    if prop && opt(m, crate::delab_options::get_pp_foralls)? {
+        let b = stx_body.raw();
+        let forall = term_kind("forall");
+        if lean_calls::init::prelude::get_kind(b.clone()) == forall {
+            let args: Vec<Syntax> = match b.view() {
+                lean_types::init::prelude::SyntaxView::Node { args, .. } => {
+                    args.iter().cloned().collect()
+                }
+                _ => Vec::new(),
+            };
+            let ty_empty = args.get(2).is_some_and(|a| {
+                lean_calls::init::prelude::get_kind(a.clone()) == name(&["null"])
+                    && matches!(a.view(), lean_types::init::prelude::SyntaxView::Node { args, .. } if args.len() == 0)
+            });
+            if args.len() == 5 && ty_empty {
+                let mut groups = vec![group];
+                if let lean_types::init::prelude::SyntaxView::Node { args: gs, .. } = args[1].view()
+                {
+                    groups.extend(gs.iter().cloned());
+                }
+                return Ok(TSyntax::mk(node(
+                    &info,
+                    forall,
+                    vec![
+                        atom(&info, "∀"),
+                        null_node(&info, groups),
+                        null_node(&info, vec![]),
+                        atom(&info, ","),
+                        args[4].clone(),
+                    ],
+                )));
+            }
+        }
+        Ok(TSyntax::mk(node(
+            &info,
+            forall,
+            vec![
+                atom(&info, "∀"),
+                null_node(&info, vec![group]),
+                null_node(&info, vec![]),
+                atom(&info, ","),
+                b.clone(),
+            ],
+        )))
+    } else {
+        Ok(TSyntax::mk(node(
+            &info,
+            term_kind("depArrow"),
+            vec![group, atom(&info, "→"), stx_body.raw().clone()],
+        )))
+    }
+}
+
+/// `delabForall`.
+pub fn delab_forall(m: &mut DelabM<'_>) -> RS {
+    let e = get_expr(m);
+    let prop = lean_obj::except::try_catch(
+        m,
+        |m| lean_calls::lean::meta::infer_type::is_prop(m.inner_mut(), e),
+        |_, _| Ok(false),
+    )?;
+    delab_forall_binders(m, prop, Vec::new(), false)
+}
+
+/// Port entries of the ∀ delaborator.
+pub mod entries14 {
+    use super::*;
+
+    /// `shouldGroupWithNext` (private).
+    pub fn should_group_with_next(m: &mut DelabM<'_>) -> Result<bool, Exception> {
+        super::should_group_with_next(m)
+    }
+    /// `delabForall`.
+    pub fn delab_forall(m: &mut DelabM<'_>) -> RS {
+        super::delab_forall(m)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// λ (Builtins.lean: delabBinders, delabLamAux, delabLam)
+
+type NameSet = lean_types::lean_std::data::tree_set::basic::TreeSet<Name>;
+
+fn syntax_args(s: &Syntax) -> Vec<Syntax> {
+    match s.view() {
+        lean_types::init::prelude::SyntaxView::Node { args, .. } => args.iter().cloned().collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn is_kind(s: &Syntax, k: &Name) -> bool {
+    lean_calls::init::prelude::get_kind(s.clone()) == *k
+}
+
+/// `fun binders* => body` (`↦` under `pp.unicode.fun`).
+fn fun_node(info: &SourceInfo, binders: Vec<Syntax>, body: Syntax, arrow: &str) -> Syntax {
+    node(
+        info,
+        term_kind("fun"),
+        vec![
+            atom(info, "fun"),
+            node(
+                info,
+                term_kind("basicFun"),
+                vec![
+                    null_node(info, binders),
+                    null_node(info, vec![]),
+                    atom(info, arrow),
+                    body,
+                ],
+            ),
+        ],
+    )
+}
+
+/// `delabLamAux`'s group: the binder group in front of the body's own `fun` binders.
+fn lam_group(
+    m: &mut DelabM<'_>,
+    cur_names: &[Syntax],
+    dep: bool,
+    pp_types: bool,
+    stx_body: TSyntax,
+) -> RS {
+    use crate::delab_basic::{delab, with_binding_domain};
+    let e = get_expr(m);
+    let info = ref_info(m);
+    // `(fun $binderGroups* => $stxBody)`
+    let body = stx_body.raw().clone();
+    let (mut binders, body) = {
+        let basic = syntax_args(&body).get(1).cloned();
+        match basic {
+            Some(b)
+                if is_kind(&body, &term_kind("fun"))
+                    && is_kind(&b, &term_kind("basicFun"))
+                    && syntax_args(&b).get(1).is_some_and(|t| {
+                        is_kind(t, &name(&["null"])) && syntax_args(t).is_empty()
+                    }) =>
+            {
+                let bargs = syntax_args(&b);
+                (syntax_args(&bargs[0]), bargs[3].clone())
+            }
+            _ => (Vec::new(), body),
+        }
+    };
+    let bi = binder_info_of(&e);
+    if bi == BinderInfo::Default && !pp_types {
+        let mut v = cur_names.to_vec();
+        v.extend(binders);
+        binders = v;
+    } else {
+        let names = || null_node(&info, cur_names.to_vec());
+        let type_spec = |t: &TSyntax| null_node(&info, vec![atom(&info, ":"), t.raw().clone()]);
+        let new_binder = match (bi, pp_types) {
+            (BinderInfo::Default, _) => {
+                let head = TSyntax::mk(cur_names.first().cloned().unwrap_or_else(Syntax::missing));
+                let rest =
+                    LArray::from_vec(cur_names.iter().skip(1).cloned().collect::<Vec<Syntax>>());
+                let cur = lean_calls::init::meta::defs::mk_app(head, rest.into_obj());
+                let t = with_binding_domain(m, delab)?;
+                crate::delab_basic::type_ascription_with(m, cur, t, BUILTINS_OPENS)
+                    .raw()
+                    .clone()
+            }
+            (BinderInfo::Implicit, true) => {
+                let t = with_binding_domain(m, delab)?;
+                node(
+                    &info,
+                    term_kind("implicitBinder"),
+                    vec![atom(&info, "{"), names(), type_spec(&t), atom(&info, "}")],
+                )
+            }
+            (BinderInfo::Implicit, false) => node(
+                &info,
+                term_kind("implicitBinder"),
+                vec![
+                    atom(&info, "{"),
+                    names(),
+                    null_node(&info, vec![]),
+                    atom(&info, "}"),
+                ],
+            ),
+            (BinderInfo::StrictImplicit, true) => {
+                let t = with_binding_domain(m, delab)?;
+                node(
+                    &info,
+                    term_kind("strictImplicitBinder"),
+                    vec![atom(&info, "⦃"), names(), type_spec(&t), atom(&info, "⦄")],
+                )
+            }
+            (BinderInfo::StrictImplicit, false) => node(
+                &info,
+                term_kind("strictImplicitBinder"),
+                vec![
+                    atom(&info, "⦃"),
+                    names(),
+                    null_node(&info, vec![]),
+                    atom(&info, "⦄"),
+                ],
+            ),
+            (BinderInfo::InstImplicit, _) => {
+                let named = dep
+                    && cur_names.iter().any(|n| {
+                        let id = lean_calls::init::meta::defs::get_id(&TSyntax::mk(n.clone()));
+                        lean_calls::lean::syntax::has_ident(&id, &body)
+                    });
+                let t = with_binding_domain(m, delab)?;
+                let id = if named {
+                    null_node(
+                        &info,
+                        vec![
+                            cur_names.last().cloned().unwrap_or_else(Syntax::missing),
+                            atom(&info, ":"),
+                        ],
+                    )
+                } else {
+                    null_node(&info, vec![])
+                };
+                node(
+                    &info,
+                    term_kind("instBinder"),
+                    vec![atom(&info, "["), id, t.raw().clone(), atom(&info, "]")],
+                )
+            }
+        };
+        let mut v = vec![new_binder];
+        v.extend(binders);
+        binders = v;
+    }
+    let arrow = if opt(m, crate::delab_options::get_pp_unicode_fun)? {
+        "↦"
+    } else {
+        "=>"
+    };
+    let info = ref_info(m);
+    Ok(TSyntax::mk(fun_node(&info, binders, body, arrow)))
+}
+
+/// `delabBinders allNames curNames dep ppTypes` for λ (`delabBody` is `delabLamAux`'s).
+fn delab_lam_binders(
+    m: &mut DelabM<'_>,
+    all_names: NameSet,
+    cur_names: Vec<Syntax>,
+    dep: bool,
+    pp_types: bool,
+) -> RS {
+    use crate::delab_basic::with_binding_body_unused_name;
+    let e = get_expr(m);
+    let dep = dep
+        || lean_calls::lean::expr::has_loose_b_vars(&lean_calls::lean::expr::binding_body_bang(&e));
+    let pp_types = pp_types || opt(m, crate::delab_options::get_pp_fun_binder_types)?;
+    if should_group_with_next(m)? {
+        let avoid = all_names.clone();
+        with_binding_body_unused_name(m, false, &avoid, move |m, n| {
+            let id = lean_calls::init::meta::defs::get_id(&n);
+            let all = lean_calls::lean::data::name_map::basic::name_set_insert(all_names, id);
+            let mut names = cur_names;
+            names.push(n.raw().clone());
+            delab_lam_binders(m, all, names, dep, pp_types)
+        })
+    } else {
+        let avoid = all_names.clone();
+        let (cur2, stx) = with_binding_body_unused_name(m, false, &avoid, move |m, n| {
+            let id = lean_calls::init::meta::defs::get_id(&n);
+            let all = lean_calls::lean::data::name_map::basic::name_set_insert(all_names, id);
+            let mut names = cur_names;
+            names.push(n.raw().clone());
+            // `delabBody allNames'`
+            let body = if matches!(get_expr(m).view(), ExprView::Lam { .. }) {
+                delab_lam_aux(m, all)?
+            } else {
+                crate::delab_basic::delab(m)?
+            };
+            Ok((names, body))
+        })?;
+        lam_group(m, &cur2, dep, pp_types, stx)
+    }
+}
+
+/// `delabLamAux allNames`.
+fn delab_lam_aux(m: &mut DelabM<'_>, all_names: NameSet) -> RS {
+    delab_lam_binders(m, all_names, Vec::new(), false, false)
+}
+
+/// `delabLam`.
+pub fn delab_lam(m: &mut DelabM<'_>) -> RS {
+    delab_lam_aux(m, empty_name_set())
+}
+
+/// Port entries of the λ delaborator.
+pub mod entries15 {
+    use super::*;
+
+    /// `delabLamAux` (private).
+    pub fn delab_lam_aux(m: &mut DelabM<'_>, all_names: NameSet) -> RS {
+        super::delab_lam_aux(m, all_names)
+    }
+    /// `delabLam`.
+    pub fn delab_lam(m: &mut DelabM<'_>) -> RS {
+        super::delab_lam(m)
+    }
+}
