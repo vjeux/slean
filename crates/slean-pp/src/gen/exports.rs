@@ -394,5 +394,369 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_prettyprinter_formatter];
+    module lean_prettyprinter_parenthesizer = "Lean.PrettyPrinter.Parenthesizer";
+    initializers runtime_initialize_Lean_PrettyPrinter_Parenthesizer, meta_initialize_Lean_PrettyPrinter_Parenthesizer, initialize_Lean_PrettyPrinter_Parenthesizer;
+    imports [
+        Lean_Parser_Extension: runtime_initialize_Lean_Parser_Extension, initialize_Lean_Parser_Extension;
+        Lean_Parser_StrInterpolation: runtime_initialize_Lean_Parser_StrInterpolation, initialize_Lean_Parser_StrInterpolation;
+        Lean_ParserCompiler_Attribute: runtime_initialize_Lean_ParserCompiler_Attribute, initialize_Lean_ParserCompiler_Attribute;
+        Lean_PrettyPrinter_Basic: runtime_initialize_Lean_PrettyPrinter_Basic, initialize_Lean_PrettyPrinter_Basic;
+        Lean_PrettyPrinter_Delaborator_Options: runtime_initialize_Lean_PrettyPrinter_Delaborator_Options, initialize_Lean_PrettyPrinter_Delaborator_Options;
+        Lean_ExtraModUses: runtime_initialize_Lean_ExtraModUses, initialize_Lean_ExtraModUses;
+    ];
+    phases runtime [runtime_initialize_Lean_Parser_Extension, runtime_initialize_Lean_Parser_StrInterpolation, runtime_initialize_Lean_ParserCompiler_Attribute, runtime_initialize_Lean_PrettyPrinter_Basic, runtime_initialize_Lean_PrettyPrinter_Delaborator_Options, runtime_initialize_Lean_ExtraModUses] meta [];
+    forward [
+        l_Lean_PrettyPrinter_ParenthesizerM_orElse(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.ParenthesizerM.orElse def (Erased, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_PrettyPrinter_ParenthesizerM_orElse___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.ParenthesizerM.orElse (boxed)
+        l_Lean_PrettyPrinter_ParenthesizerM_orElse___redArg(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.ParenthesizerM.orElse._redArg def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_PrettyPrinter_ParenthesizerM_orElse___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.ParenthesizerM.orElse._redArg (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_categoryParser_parenthesizer(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.categoryParser.parenthesizer def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_categoryParser_parenthesizer___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.categoryParser.parenthesizer (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_charLitNoAntiquot_parenthesizer___redArg(O) -> O; // Lean.PrettyPrinter.Parenthesizer.charLitNoAntiquot.parenthesizer._redArg def (@& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_charLitNoAntiquot_parenthesizer___redArg___boxed(O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.charLitNoAntiquot.parenthesizer._redArg (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_checkKind(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.checkKind def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_checkKind___boxed(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.checkKind (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_checkKind___redArg(O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.checkKind._redArg def (TObject, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_checkKind___redArg___boxed(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.checkKind._redArg (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_checkPrec_parenthesizer___redArg(O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.checkPrec.parenthesizer._redArg def (TObject, @& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_checkPrec_parenthesizer___redArg___boxed(O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.checkPrec.parenthesizer._redArg (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_fieldIdx_parenthesizer___redArg(O) -> O; // Lean.PrettyPrinter.Parenthesizer.fieldIdx.parenthesizer._redArg def (@& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_fieldIdx_parenthesizer___redArg___boxed(O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.fieldIdx.parenthesizer._redArg (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_hexnum_parenthesizer___redArg(O) -> O; // Lean.PrettyPrinter.Parenthesizer.hexnum.parenthesizer._redArg def (@& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_hexnum_parenthesizer___redArg___boxed(O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.hexnum.parenthesizer._redArg (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_hygieneInfoNoAntiquot_parenthesizer___redArg(O) -> O; // Lean.PrettyPrinter.Parenthesizer.hygieneInfoNoAntiquot.parenthesizer._redArg def (@& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_hygieneInfoNoAntiquot_parenthesizer___redArg___boxed(O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.hygieneInfoNoAntiquot.parenthesizer._redArg (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_identEq_parenthesizer___redArg(O) -> O; // Lean.PrettyPrinter.Parenthesizer.identEq.parenthesizer._redArg def (@& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_identEq_parenthesizer___redArg___boxed(O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.identEq.parenthesizer._redArg (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_interpretParserDescr_x27___boxed(O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.interpretParserDescr' (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_level_parenthesizer(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.level.parenthesizer def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_level_parenthesizer___boxed(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.level.parenthesizer (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_liftCoreM(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.liftCoreM def (Erased, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_liftCoreM___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.liftCoreM (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_liftCoreM___redArg(O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.liftCoreM._redArg def (Object, @& Object, @& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_liftCoreM___redArg___boxed(O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.liftCoreM._redArg (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_maybeParenthesize(O, u8, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.maybeParenthesize def (TObject, UInt8, Object, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_maybeParenthesize___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.maybeParenthesize (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_mkAntiquot_parenthesizer_x27___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.mkAntiquot.parenthesizer' (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_nameLitNoAntiquot_parenthesizer___redArg(O) -> O; // Lean.PrettyPrinter.Parenthesizer.nameLitNoAntiquot.parenthesizer._redArg def (@& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_nameLitNoAntiquot_parenthesizer___redArg___boxed(O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.nameLitNoAntiquot.parenthesizer._redArg (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_nonReservedSymbolNoAntiquot_parenthesizer(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.nonReservedSymbolNoAntiquot.parenthesizer def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_nonReservedSymbolNoAntiquot_parenthesizer___boxed(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.nonReservedSymbolNoAntiquot.parenthesizer (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_nonReservedSymbolNoAntiquot_parenthesizer___redArg(O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.nonReservedSymbolNoAntiquot.parenthesizer._redArg def (Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_nonReservedSymbolNoAntiquot_parenthesizer___redArg___boxed(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.nonReservedSymbolNoAntiquot.parenthesizer._redArg (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_numLitNoAntiquot_parenthesizer___redArg(O) -> O; // Lean.PrettyPrinter.Parenthesizer.numLitNoAntiquot.parenthesizer._redArg def (@& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_numLitNoAntiquot_parenthesizer___redArg___boxed(O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.numLitNoAntiquot.parenthesizer._redArg (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_parenthesizeCategoryCore(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.parenthesizeCategoryCore def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_parenthesizeCategoryCore___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.parenthesizeCategoryCore (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_parenthesizerForKindUnsafe(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.parenthesizerForKindUnsafe def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_parenthesizerForKindUnsafe___boxed(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.parenthesizerForKindUnsafe (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_pushNone_parenthesizer___redArg(O) -> O; // Lean.PrettyPrinter.Parenthesizer.pushNone.parenthesizer._redArg def (@& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_pushNone_parenthesizer___redArg___boxed(O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.pushNone.parenthesizer._redArg (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_rawCh_parenthesizer___redArg(O) -> O; // Lean.PrettyPrinter.Parenthesizer.rawCh.parenthesizer._redArg def (@& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_rawCh_parenthesizer___redArg___boxed(O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.rawCh.parenthesizer._redArg (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_rawIdentNoAntiquot_parenthesizer___redArg(O) -> O; // Lean.PrettyPrinter.Parenthesizer.rawIdentNoAntiquot.parenthesizer._redArg def (@& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_rawIdentNoAntiquot_parenthesizer___redArg___boxed(O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.rawIdentNoAntiquot.parenthesizer._redArg (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_rawStx_parenthesizer___redArg(O) -> O; // Lean.PrettyPrinter.Parenthesizer.rawStx.parenthesizer._redArg def (@& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_rawStx_parenthesizer___redArg___boxed(O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.rawStx.parenthesizer._redArg (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_registerAlias(O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.registerAlias def (TObject, Object, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_registerAlias___boxed(O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.registerAlias (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_scientificLitNoAntiquot_parenthesizer___redArg(O) -> O; // Lean.PrettyPrinter.Parenthesizer.scientificLitNoAntiquot.parenthesizer._redArg def (@& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_scientificLitNoAntiquot_parenthesizer___redArg___boxed(O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.scientificLitNoAntiquot.parenthesizer._redArg (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_strLitNoAntiquot_parenthesizer___redArg(O) -> O; // Lean.PrettyPrinter.Parenthesizer.strLitNoAntiquot.parenthesizer._redArg def (@& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_strLitNoAntiquot_parenthesizer___redArg___boxed(O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.strLitNoAntiquot.parenthesizer._redArg (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_symbolNoAntiquot_parenthesizer(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.symbolNoAntiquot.parenthesizer def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_symbolNoAntiquot_parenthesizer___boxed(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.symbolNoAntiquot.parenthesizer (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_symbolNoAntiquot_parenthesizer___redArg(O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.symbolNoAntiquot.parenthesizer._redArg def (Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_symbolNoAntiquot_parenthesizer___redArg___boxed(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.symbolNoAntiquot.parenthesizer._redArg (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_tactic_parenthesizer(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.tactic.parenthesizer def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_tactic_parenthesizer___boxed(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.tactic.parenthesizer (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_term_parenthesizer(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.term.parenthesizer def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_term_parenthesizer___boxed(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.term.parenthesizer (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_throwBacktrack(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.throwBacktrack def (Erased, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_throwBacktrack___boxed(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.throwBacktrack (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_throwBacktrack___redArg() -> O; // Lean.PrettyPrinter.Parenthesizer.throwBacktrack._redArg def (Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_throwBacktrack___redArg___boxed(O) -> O; // Lean.PrettyPrinter.Parenthesizer.throwBacktrack._redArg (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_unicodeSymbolNoAntiquot_parenthesizer(O, O, u8, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.unicodeSymbolNoAntiquot.parenthesizer def (Object, Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_unicodeSymbolNoAntiquot_parenthesizer___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.unicodeSymbolNoAntiquot.parenthesizer (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_unicodeSymbolNoAntiquot_parenthesizer___redArg(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.unicodeSymbolNoAntiquot.parenthesizer._redArg def (Object, Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_unicodeSymbolNoAntiquot_parenthesizer___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.unicodeSymbolNoAntiquot.parenthesizer._redArg (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_withFn_parenthesizer___redArg(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.withFn.parenthesizer._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_withFn_parenthesizer___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.withFn.parenthesizer._redArg (boxed)
+        l_Lean_PrettyPrinter_Parenthesizer_withForbiddens_parenthesizer___redArg(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.withForbiddens.parenthesizer._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Parenthesizer_withForbiddens_parenthesizer___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.withForbiddens.parenthesizer._redArg (boxed)
+        l_Lean_PrettyPrinter_instOrElseParenthesizerM(O) -> O; // Lean.PrettyPrinter.instOrElseParenthesizerM def (Erased) : Object
+        l_Lean_PrettyPrinter_instOrElseParenthesizerM___redArg() -> O; // Lean.PrettyPrinter.instOrElseParenthesizerM._redArg def (Void) : Object
+        l_Lean_PrettyPrinter_instOrElseParenthesizerM___redArg___boxed(O) -> O; // Lean.PrettyPrinter.instOrElseParenthesizerM._redArg (boxed)
+        l_Lean_PrettyPrinter_parenthesize(O, O, O, O) -> O; // Lean.PrettyPrinter.parenthesize def (Object, TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_PrettyPrinter_parenthesizeCategory(O, O, O, O) -> O; // Lean.PrettyPrinter.parenthesizeCategory def (TObject, TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_PrettyPrinter_parenthesizeCategory___boxed(O, O, O, O, O) -> O; // Lean.PrettyPrinter.parenthesizeCategory (boxed)
+        l_Lean_PrettyPrinter_parenthesizeCommand(O, O, O) -> O; // Lean.PrettyPrinter.parenthesizeCommand def (TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_PrettyPrinter_parenthesizeCommand___boxed(O, O, O, O) -> O; // Lean.PrettyPrinter.parenthesizeCommand (boxed)
+        l_Lean_PrettyPrinter_parenthesizeTactic(O, O, O) -> O; // Lean.PrettyPrinter.parenthesizeTactic def (TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_PrettyPrinter_parenthesizeTactic___boxed(O, O, O, O) -> O; // Lean.PrettyPrinter.parenthesizeTactic (boxed)
+        l_Lean_PrettyPrinter_parenthesizeTerm(O, O, O) -> O; // Lean.PrettyPrinter.parenthesizeTerm def (TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_PrettyPrinter_parenthesizeTerm___boxed(O, O, O, O) -> O; // Lean.PrettyPrinter.parenthesizeTerm (boxed)
+        l_Lean_PrettyPrinter_parenthesize___boxed(O, O, O, O, O) -> O; // Lean.PrettyPrinter.parenthesize (boxed)
+        l_Lean_Syntax_MonadTraverser_goLeft___at___00Lean_PrettyPrinter_Parenthesizer_visitArgs_spec__1___boxed(O, O, O, O, O) -> O; // Lean.Syntax.MonadTraverser.goLeft._at_.Lean.PrettyPrinter.Parenthesizer.visitArgs.spec_1 (boxed)
+    ];
+    aliases [l_Lean_PrettyPrinter_Parenthesizer_instCoeForallForallParenthesizerAliasValue, l_Lean_PrettyPrinter_Parenthesizer_instCoeForallParenthesizerAliasValue, l_Lean_PrettyPrinter_Parenthesizer_instCoeParenthesizerAliasValue, l_Lean_PrettyPrinter_Parenthesizer_instMonadTraverserParenthesizerM];
+    globals [l_Lean_PrettyPrinter_Parenthesizer_instMonadQuotationParenthesizerM, l_Lean_PrettyPrinter_Parenthesizer_parenthesizerAliasesRef, l_Lean_PrettyPrinter_categoryParenthesizerAttribute, l_Lean_PrettyPrinter_combinatorParenthesizerAttribute, l_Lean_PrettyPrinter_parenthesizerAttribute];
+    scalar_globals [];
+    port "Lean.PrettyPrinter.Parenthesizer.addPrecCheck" = crate::paren_entries::add_prec_check {
+        fn l_Lean_PrettyPrinter_Parenthesizer_addPrecCheck(x0: lean_obj::Nat, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_addPrecCheck___boxed;
+        red_arg l_Lean_PrettyPrinter_Parenthesizer_addPrecCheck___redArg(x0, x2 borrowed, void) boxed l_Lean_PrettyPrinter_Parenthesizer_addPrecCheck___redArg___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.visitArgs" = crate::paren_entries::visit_args {
+        fn l_Lean_PrettyPrinter_Parenthesizer_visitArgs(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_visitArgs___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.visitToken" = crate::paren_entries::visit_token {
+        fn l_Lean_PrettyPrinter_Parenthesizer_visitToken(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_visitToken___boxed;
+        red_arg l_Lean_PrettyPrinter_Parenthesizer_visitToken___redArg(x1 borrowed, void) boxed l_Lean_PrettyPrinter_Parenthesizer_visitToken___redArg___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.orelse.parenthesizer" = crate::paren_entries::orelse_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_orelse_parenthesizer(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_orelse_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.recover.parenthesizer" = crate::paren_entries::recover_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_recover_parenthesizer(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_recover_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.recover'.parenthesizer" = crate::paren_entries::recover_prime_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_recover_x27_parenthesizer(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_recover_x27_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.withAntiquot.parenthesizer" = crate::paren_entries::with_antiquot_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_withAntiquot_parenthesizer(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_withAntiquot_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.withAntiquotSuffixSplice.parenthesizer" = crate::paren_entries::with_antiquot_suffix_splice_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_withAntiquotSuffixSplice_parenthesizer(x0: &lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_withAntiquotSuffixSplice_parenthesizer___boxed;
+        red_arg l_Lean_PrettyPrinter_Parenthesizer_withAntiquotSuffixSplice_parenthesizer___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_PrettyPrinter_Parenthesizer_withAntiquotSuffixSplice_parenthesizer___redArg___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.tokenWithAntiquot.parenthesizer" = crate::paren_entries::token_with_antiquot_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_tokenWithAntiquot_parenthesizer(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_tokenWithAntiquot_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.parserOfStack.parenthesizer" = crate::paren_entries::parser_of_stack_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_parserOfStack_parenthesizer(x0: &lean_obj::Nat, x1: &lean_obj::Nat, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_parserOfStack_parenthesizer___boxed;
+        red_arg l_Lean_PrettyPrinter_Parenthesizer_parserOfStack_parenthesizer___redArg(x0 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void) boxed l_Lean_PrettyPrinter_Parenthesizer_parserOfStack_parenthesizer___redArg___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.error.parenthesizer" = crate::paren_entries::error_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_error_parenthesizer(x0: &lean_obj::LString, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_error_parenthesizer___boxed;
+        red_arg l_Lean_PrettyPrinter_Parenthesizer_error_parenthesizer___redArg(void) boxed l_Lean_PrettyPrinter_Parenthesizer_error_parenthesizer___redArg___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.errorAtSavedPos.parenthesizer" = crate::paren_entries::error_at_saved_pos_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_errorAtSavedPos_parenthesizer(x0: &lean_obj::LString, x1: bool, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_errorAtSavedPos_parenthesizer___boxed;
+        red_arg l_Lean_PrettyPrinter_Parenthesizer_errorAtSavedPos_parenthesizer___redArg(void) boxed l_Lean_PrettyPrinter_Parenthesizer_errorAtSavedPos_parenthesizer___redArg___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.atomic.parenthesizer" = crate::paren_entries::atomic_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_atomic_parenthesizer(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_atomic_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.lookahead.parenthesizer" = crate::paren_entries::lookahead_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_lookahead_parenthesizer(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_lookahead_parenthesizer___boxed;
+        red_arg l_Lean_PrettyPrinter_Parenthesizer_lookahead_parenthesizer___redArg(void) boxed l_Lean_PrettyPrinter_Parenthesizer_lookahead_parenthesizer___redArg___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.notFollowedBy.parenthesizer" = crate::paren_entries::not_followed_by_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_notFollowedBy_parenthesizer(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_notFollowedBy_parenthesizer___boxed;
+        red_arg l_Lean_PrettyPrinter_Parenthesizer_notFollowedBy_parenthesizer___redArg(void) boxed l_Lean_PrettyPrinter_Parenthesizer_notFollowedBy_parenthesizer___redArg___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.andthen.parenthesizer" = crate::paren_entries::andthen_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_andthen_parenthesizer(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_andthen_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.node.parenthesizer" = crate::paren_entries::node_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_node_parenthesizer(x0: lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_node_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.checkPrec.parenthesizer" = crate::paren_entries::check_prec_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_checkPrec_parenthesizer(x0: lean_obj::Nat, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_checkPrec_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.withFn.parenthesizer" = crate::paren_entries::with_fn_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_withFn_parenthesizer(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_withFn_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.withForbiddens.parenthesizer" = crate::paren_entries::with_forbiddens_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_withForbiddens_parenthesizer(x0: &lean_obj::LArray<lean_obj::LString>, x1: lean_obj::Obj, x2: _ O, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_withForbiddens_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.leadingNode.parenthesizer" = crate::paren_entries::leading_node_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_leadingNode_parenthesizer(x0: lean_types::init::prelude::Name, x1: lean_obj::Nat, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_leadingNode_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.trailingNode.parenthesizer" = crate::paren_entries::trailing_node_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_trailingNode_parenthesizer(x0: lean_types::init::prelude::Name, x1: lean_obj::Nat, x2: lean_obj::Nat, x3: lean_obj::Obj, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_trailingNode_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.rawCh.parenthesizer" = crate::paren_entries::raw_ch_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_rawCh_parenthesizer(x0: char, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_rawCh_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.identNoAntiquot.parenthesizer" = crate::paren_entries::ident_no_antiquot_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_identNoAntiquot_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_identNoAntiquot_parenthesizer___boxed;
+        red_arg l_Lean_PrettyPrinter_Parenthesizer_identNoAntiquot_parenthesizer___redArg(x1 borrowed, x2 borrowed, x3 borrowed, void) boxed l_Lean_PrettyPrinter_Parenthesizer_identNoAntiquot_parenthesizer___redArg___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.rawIdentNoAntiquot.parenthesizer" = crate::paren_entries::raw_ident_no_antiquot_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_rawIdentNoAntiquot_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_rawIdentNoAntiquot_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.identEq.parenthesizer" = crate::paren_entries::ident_eq_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_identEq_parenthesizer(x0: &lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_identEq_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.charLitNoAntiquot.parenthesizer" = crate::paren_entries::char_lit_no_antiquot_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_charLitNoAntiquot_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_charLitNoAntiquot_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.strLitNoAntiquot.parenthesizer" = crate::paren_entries::str_lit_no_antiquot_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_strLitNoAntiquot_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_strLitNoAntiquot_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.nameLitNoAntiquot.parenthesizer" = crate::paren_entries::name_lit_no_antiquot_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_nameLitNoAntiquot_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_nameLitNoAntiquot_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.numLitNoAntiquot.parenthesizer" = crate::paren_entries::num_lit_no_antiquot_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_numLitNoAntiquot_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_numLitNoAntiquot_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.scientificLitNoAntiquot.parenthesizer" = crate::paren_entries::scientific_lit_no_antiquot_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_scientificLitNoAntiquot_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_scientificLitNoAntiquot_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.fieldIdx.parenthesizer" = crate::paren_entries::field_idx_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_fieldIdx_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_fieldIdx_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.manyNoAntiquot.parenthesizer" = crate::paren_entries::many_no_antiquot_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_manyNoAntiquot_parenthesizer(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_manyNoAntiquot_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.many1NoAntiquot.parenthesizer" = crate::paren_entries::many1_no_antiquot_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_many1NoAntiquot_parenthesizer(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_many1NoAntiquot_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.many1Unbox.parenthesizer" = crate::paren_entries::many1_unbox_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_many1Unbox_parenthesizer(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_many1Unbox_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.optionalNoAntiquot.parenthesizer" = crate::paren_entries::optional_no_antiquot_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_optionalNoAntiquot_parenthesizer(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_optionalNoAntiquot_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.sepByNoAntiquot.parenthesizer" = crate::paren_entries::sep_by_no_antiquot_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_sepByNoAntiquot_parenthesizer(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_sepByNoAntiquot_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.sepBy1NoAntiquot.parenthesizer" = crate::paren_entries::sep_by1_no_antiquot_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_sepBy1NoAntiquot_parenthesizer(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_sepBy1NoAntiquot_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.withPosition.parenthesizer" = crate::paren_entries::with_position_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_withPosition_parenthesizer(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_withPosition_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.withPositionAfterLinebreak.parenthesizer" = crate::paren_entries::with_position_after_linebreak_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_withPositionAfterLinebreak_parenthesizer(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_withPositionAfterLinebreak_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.withoutInfo.parenthesizer" = crate::paren_entries::without_info_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_withoutInfo_parenthesizer(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_withoutInfo_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.checkStackTop.parenthesizer" = crate::paren_entries::check_stack_top_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_checkStackTop_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_checkStackTop_parenthesizer___boxed;
+        red_arg l_Lean_PrettyPrinter_Parenthesizer_checkStackTop_parenthesizer___redArg(void) boxed l_Lean_PrettyPrinter_Parenthesizer_checkStackTop_parenthesizer___redArg___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.checkWsBefore.parenthesizer" = crate::paren_entries::check_ws_before_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_checkWsBefore_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_checkWsBefore_parenthesizer___boxed;
+        red_arg l_Lean_PrettyPrinter_Parenthesizer_checkWsBefore_parenthesizer___redArg(void) boxed l_Lean_PrettyPrinter_Parenthesizer_checkWsBefore_parenthesizer___redArg___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.checkNoWsBefore.parenthesizer" = crate::paren_entries::check_no_ws_before_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_checkNoWsBefore_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_checkNoWsBefore_parenthesizer___boxed;
+        red_arg l_Lean_PrettyPrinter_Parenthesizer_checkNoWsBefore_parenthesizer___redArg(void) boxed l_Lean_PrettyPrinter_Parenthesizer_checkNoWsBefore_parenthesizer___redArg___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.checkLinebreakBefore.parenthesizer" = crate::paren_entries::check_linebreak_before_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_checkLinebreakBefore_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_checkLinebreakBefore_parenthesizer___boxed;
+        red_arg l_Lean_PrettyPrinter_Parenthesizer_checkLinebreakBefore_parenthesizer___redArg(void) boxed l_Lean_PrettyPrinter_Parenthesizer_checkLinebreakBefore_parenthesizer___redArg___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.checkTailWs.parenthesizer" = crate::paren_entries::check_tail_ws_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_checkTailWs_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_checkTailWs_parenthesizer___boxed;
+        red_arg l_Lean_PrettyPrinter_Parenthesizer_checkTailWs_parenthesizer___redArg(void) boxed l_Lean_PrettyPrinter_Parenthesizer_checkTailWs_parenthesizer___redArg___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.checkColEq.parenthesizer" = crate::paren_entries::check_col_eq_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_checkColEq_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_checkColEq_parenthesizer___boxed;
+        red_arg l_Lean_PrettyPrinter_Parenthesizer_checkColEq_parenthesizer___redArg(void) boxed l_Lean_PrettyPrinter_Parenthesizer_checkColEq_parenthesizer___redArg___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.checkColGe.parenthesizer" = crate::paren_entries::check_col_ge_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_checkColGe_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_checkColGe_parenthesizer___boxed;
+        red_arg l_Lean_PrettyPrinter_Parenthesizer_checkColGe_parenthesizer___redArg(void) boxed l_Lean_PrettyPrinter_Parenthesizer_checkColGe_parenthesizer___redArg___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.checkColGt.parenthesizer" = crate::paren_entries::check_col_gt_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_checkColGt_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_checkColGt_parenthesizer___boxed;
+        red_arg l_Lean_PrettyPrinter_Parenthesizer_checkColGt_parenthesizer___redArg(void) boxed l_Lean_PrettyPrinter_Parenthesizer_checkColGt_parenthesizer___redArg___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.checkLineEq.parenthesizer" = crate::paren_entries::check_line_eq_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_checkLineEq_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_checkLineEq_parenthesizer___boxed;
+        red_arg l_Lean_PrettyPrinter_Parenthesizer_checkLineEq_parenthesizer___redArg(void) boxed l_Lean_PrettyPrinter_Parenthesizer_checkLineEq_parenthesizer___redArg___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.eoi.parenthesizer" = crate::paren_entries::eoi_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_eoi_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_eoi_parenthesizer___boxed;
+        red_arg l_Lean_PrettyPrinter_Parenthesizer_eoi_parenthesizer___redArg(void) boxed l_Lean_PrettyPrinter_Parenthesizer_eoi_parenthesizer___redArg___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.checkNoImmediateColon.parenthesizer" = crate::paren_entries::check_no_immediate_colon_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_checkNoImmediateColon_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_checkNoImmediateColon_parenthesizer___boxed;
+        red_arg l_Lean_PrettyPrinter_Parenthesizer_checkNoImmediateColon_parenthesizer___redArg(void) boxed l_Lean_PrettyPrinter_Parenthesizer_checkNoImmediateColon_parenthesizer___redArg___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.skip.parenthesizer" = crate::paren_entries::skip_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_skip_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_skip_parenthesizer___boxed;
+        red_arg l_Lean_PrettyPrinter_Parenthesizer_skip_parenthesizer___redArg(void) boxed l_Lean_PrettyPrinter_Parenthesizer_skip_parenthesizer___redArg___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.pushNone.parenthesizer" = crate::paren_entries::push_none_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_pushNone_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_pushNone_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.hygieneInfoNoAntiquot.parenthesizer" = crate::paren_entries::hygiene_info_no_antiquot_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_hygieneInfoNoAntiquot_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_hygieneInfoNoAntiquot_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.interpolatedStr.parenthesizer" = crate::paren_entries::interpolated_str_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_interpolatedStr_parenthesizer(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_interpolatedStr_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.hexnum.parenthesizer" = crate::paren_entries::hexnum_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_hexnum_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_hexnum_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.rawStx.parenthesizer" = crate::paren_entries::raw_stx_parenthesizer {
+        fn l_Lean_PrettyPrinter_Parenthesizer_rawStx_parenthesizer(x0: &lean_obj::Nat, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_rawStx_parenthesizer___boxed;
+    }
+}
+
+lean_obj::export! {
+    entry_points [lean_prettyprinter_formatter, lean_prettyprinter_parenthesizer];
 }
