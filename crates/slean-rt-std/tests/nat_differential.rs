@@ -174,3 +174,26 @@ fn overflow_mul_matches_big() {
         assert!(nat_big(&n::overflow_mul(a, b)) == want, "{a} {b}");
     }
 }
+
+/// spec 010 FR2: an `Int` cast to `Nat` (`unsafeCast`, as Lean's tests/lake/tests/challenge-olean-issue
+/// stores one in an .olean) keeps its sign, and `UIntN.ofNat` reads the signed value as Lean's
+/// `mpz::smod64` does: −2³² gives 2⁶⁴ − 2³², not 2³².
+#[test]
+fn negative_int_cast_to_nat_truncates_signed() {
+    use lean_obj::Value;
+    let i = Int::from_parts(true, &[1u64 << 32]);
+    let as_nat = Nat::from_obj(i.into_obj());
+    assert_eq!(n::uint64_of_big_nat(&as_nat), 0xFFFF_FFFF_0000_0000);
+    assert_eq!(n::uint32_of_big_nat(&as_nat), 0);
+    assert_eq!(n::uint8_of_big_nat(&as_nat), 0);
+    let j = Int::from_parts(true, &[(1u64 << 32) + 5]);
+    let as_nat = Nat::from_obj(j.into_obj());
+    assert_eq!(
+        n::uint64_of_big_nat(&as_nat),
+        ((1u64 << 32) + 5).wrapping_neg()
+    );
+    assert_eq!(n::uint8_of_big_nat(&as_nat), 5u8.wrapping_neg());
+    // a positive big number is unchanged
+    let k = Nat::from_limbs(&[7, 1]);
+    assert_eq!(n::uint64_of_big_nat(&k), 7);
+}

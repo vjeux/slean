@@ -5,7 +5,7 @@
 //! `Nat` limbs. Results are Lean's for every input, small or big, and so is which result is a
 //! new object: `big_mod` of a smaller big number builds a new one, as `mpz_to_nat` does.
 
-use lean_obj::{Int, Nat};
+use lean_obj::{Int, Nat, Value};
 use slean_rt::nat::{
     Big, bit_length, cmp_mag, divrem_mag, gcd_mag, mul_mag, pow_mag, shl_mag, shr_mag,
 };
@@ -377,10 +377,19 @@ fn low64(neg: bool, mag: &[u64]) -> u64 {
     if neg { lo.wrapping_neg() } else { lo }
 }
 
+/// Whether a big number's object is negative. A `Nat` is never negative, except an `Int` cast to
+/// `Nat` (`unsafeCast`), whose object keeps its sign, as the `Int` stored in an .olean does.
+fn mpz_neg(a: &Nat) -> bool {
+    Int::from_obj(a.clone().into_obj())
+        .parts()
+        .is_some_and(|(neg, _)| neg)
+}
+
 /// `UInt64.ofNat a` for a big `a` (`lean_uint64_of_big_nat`; the 8-, 16- and 32-bit forms
-/// truncate it).
+/// truncate it): the low 64 bits in two's complement, of the signed value as GMP holds it
+/// (Lean's `mpz::smod64`), so an `Int` cast to `Nat` hashes as in Lean.
 pub fn uint64_of_big_nat(a: &Nat) -> u64 {
-    low64(false, &mag(a))
+    low64(mpz_neg(a), &mag(a))
 }
 
 /// `USize.ofNat a` for a big `a` (`lean_usize_of_big_nat`).

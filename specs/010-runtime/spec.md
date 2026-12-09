@@ -35,7 +35,7 @@ The runtime also has a debug mode (`cargo xtask slean --memcheck`) that turns me
 | Req | Verification | Level |
 |---|---|---|
 | FR1 | `oracle lean-tests`; `oracle lean-bench`; `arrays_match_the_recorded_results` (tests/golden/arrays.txt), `byte_array_eq_matches_the_runtime` (slean-rt-std) | integration, unit |
-| FR2 | `karatsuba_matches_schoolbook`; `arithmetic`; `heap_mpz_sizes_like_lean` (slean-rt-core); `nats_match_the_recorded_results` (tests/golden/nats.txt); `nat_ops_match_big`; `int_ops_match_big`; `overflow_mul_matches_big` (slean-rt-std) | unit |
+| FR2 | `karatsuba_matches_schoolbook`; `arithmetic`; `heap_mpz_sizes_like_lean` (slean-rt-core); `nats_match_the_recorded_results` (tests/golden/nats.txt); `nat_ops_match_big`; `int_ops_match_big`; `overflow_mul_matches_big`, `negative_int_cast_to_nat_truncates_signed` (slean-rt-std); `oracle slean-tests` (tests/lean/runtime/int_cast_to_nat.lean) | unit |
 | FR3 | `floats_print_like_ostream_with_precision`; `decimal_roundtrip`; `frexp_matches_c`; `floats_match_the_recorded_results` (tests/golden/floats.txt; slean-rt-std) | unit |
 | FR4 | `bins_cover_sizes`; `churn_single_thread`; `cross_thread_frees`; `thread_exit_and_adoption`; `segments_full_free_full` | unit |
 | FR5 | `every_arity_and_split`; `exact_partial_oversaturated` | unit |
