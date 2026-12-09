@@ -431,8 +431,311 @@ pub fn eval_right(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
 }
 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+/// `evalTactic` as a Lean closure (`Syntax → TacticM Unit`).
+fn eval_tactic_closure() -> lean_obj::Obj {
+    use lean_obj::closure::Closure;
+    use lean_obj::{Obj, Value};
+    Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(1, |t, mut args| {
+        let stx = Syntax::from_obj(args.pop().expect("one argument"));
+        crate::elab::tactic::basic::eval_tactic(t, stx)
+            .map(|()| Obj::boxed(0))
+            .map_err(|e| e.into_obj())
+    })
+    .into_obj()
+}
+
+/// `evalSepTactics` (the compiled original) as a Lean closure.
+fn eval_sep_tactics_closure() -> lean_obj::Obj {
+    use lean_obj::closure::Closure;
+    use lean_obj::{Obj, Value};
+    Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(1, |t, mut args| {
+        let stx = Syntax::from_obj(args.pop().expect("one argument"));
+        lean_calls::lean::elab::tactic::builtin_tactic::eval_sep_tactics(t, stx)
+            .map(|_| Obj::boxed(0))
+            .map_err(|e| e.into_obj())
+    })
+    .into_obj()
+}
+
+/// `Term.withNarrowedArgTacticReuse argIdx act stx` at `TacticM`.
+fn with_narrowed_arg_tactic_reuse(
+    t: &mut TacticM<'_>,
+    arg_idx: usize,
+    act: lean_obj::Obj,
+    stx: &Syntax,
+) -> TacticResult<()> {
+    lean_calls::lean::elab::tactic::builtin_tactic::with_narrowed_arg_tactic_reuse_at_tactic(
+        t,
+        lean_obj::Nat::from_u64(arg_idx as u64),
+        act,
+        stx.clone(),
+    )
+    .map(drop)
+}
+
+/// `evalWithAnnotateState`: `with_annotate_state stx tac`.
+pub fn eval_with_annotate_state(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    use lean_obj::closure::Closure;
+    use lean_obj::{Obj, Value};
+    let stx2 = stx.clone();
+    let x = Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(0, move |t, _| {
+        with_narrowed_arg_tactic_reuse(t, 2, eval_tactic_closure(), &stx2)
+            .map(|()| Obj::boxed(0))
+            .map_err(|e| e.into_obj())
+    });
+    lean_calls::lean::elab::tactic::basic::with_tactic_info_context::<Obj>(
+        t,
+        syntax::arg(stx, 1),
+        x.into_obj(),
+    )
+    .map(drop)
+}
+
+/// `evalSeq1`: `evalSepTactics stx[0]`.
+pub fn eval_seq1(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    lean_calls::lean::elab::tactic::builtin_tactic::eval_sep_tactics(t, syntax::arg(stx, 0))
+        .map(drop)
+}
+
+/// `evalParen`: `(tac)`.
+pub fn eval_paren(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    with_narrowed_arg_tactic_reuse(t, 1, eval_tactic_closure(), stx)
+}
+
+/// `evalTacticSeq1Indented`.
+pub fn eval_tactic_seq1_indented(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    with_narrowed_arg_tactic_reuse(t, 0, eval_sep_tactics_closure(), stx)
+}
+
+/// `evalTacticSeq`.
+pub fn eval_tactic_seq(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    with_narrowed_arg_tactic_reuse(t, 0, eval_tactic_closure(), stx)
+}
+
+static KIND_CASE: LeanStatic<Name> = LeanStatic::new();
+static KIND_CASE_PRIME: LeanStatic<Name> = LeanStatic::new();
+static KIND_RENAME_I: LeanStatic<Name> = LeanStatic::new();
+
+/// The kinds of the `case` tactics (set by `init`).
+pub fn init_case_kinds() {
+    let tactic = |s: &str| {
+        ["Lean", "Parser", "Tactic", s]
+            .iter()
+            .fold(names::anonymous(), |n, p| {
+                lean_types::init::prelude::Name::str(n, lean_obj::LString::new(p))
+            })
+    };
+    KIND_CASE.set(tactic("case"));
+    KIND_CASE_PRIME.set(tactic("case'"));
+    KIND_RENAME_I.set(tactic("renameI"));
+}
+
+/// `mkNullNode args`.
+fn mk_null_node(args: Vec<Syntax>) -> Syntax {
+    use lean_types::init::prelude::{SourceInfo, SourceInfoApi, SyntaxApi};
+    Syntax::node(
+        SourceInfo::none(),
+        syntax::null_kind().clone(),
+        lean_obj::LArray::from_vec(args),
+    )
+}
+
+/// `withTacticInfoContext stx x` with a Rust `x`.
+fn with_tactic_info_context(
+    t: &mut TacticM<'_>,
+    stx: Syntax,
+    x: impl FnOnce(&mut TacticM<'_>) -> TacticResult<()> + 'static,
+) -> TacticResult<()> {
+    use lean_obj::closure::Closure;
+    use lean_obj::{Obj, Value};
+    let x = std::cell::RefCell::new(Some(x));
+    let act = Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(0, move |t, _| {
+        let x = x.borrow_mut().take().expect("run once");
+        x(t).map(|()| Obj::boxed(0)).map_err(|e| e.into_obj())
+    });
+    lean_calls::lean::elab::tactic::basic::with_tactic_info_context::<Obj>(t, stx, act.into_obj())
+        .map(drop)
+}
+
+/// `closeUsingOrAdmit tac` with a Rust `tac`.
+fn close_using_or_admit(
+    t: &mut TacticM<'_>,
+    tac: impl FnOnce(&mut TacticM<'_>) -> TacticResult<()> + 'static,
+) -> TacticResult<()> {
+    use lean_obj::closure::Closure;
+    use lean_obj::{Obj, Value};
+    let tac = std::cell::RefCell::new(Some(tac));
+    let act = Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(0, move |t, _| {
+        let tac = tac.borrow_mut().take().expect("run once");
+        tac(t).map(|()| Obj::boxed(0)).map_err(|e| e.into_obj())
+    });
+    lean_calls::lean::elab::tactic::basic::close_using_or_admit(t, act.into_obj()).map(drop)
+}
+
+/// The `tag hs*` alternatives of a `case` tactic.
+fn case_args(stx: &Syntax) -> Vec<(lean_types::init::prelude::TSyntax, Syntax)> {
+    syntax::sep_args(&syntax::arg(stx, 1))
+        .into_iter()
+        .map(|a| {
+            let tag = lean_types::init::prelude::TSyntax::from_obj(syntax::arg(&a, 0).into_obj());
+            (tag, syntax::arg(&a, 1))
+        })
+        .collect()
+}
+
+/// `getCaseGoals tag` then `renameInaccessibles g hs`.
+fn case_goal(
+    t: &mut TacticM<'_>,
+    tag: &lean_types::init::prelude::TSyntax,
+    hs: &Syntax,
+) -> TacticResult<(MVarId, List<MVarId>)> {
+    use lean_obj::Value;
+    let r = lean_calls::lean::elab::tactic::builtin_tactic::get_case_goals(t, tag.clone())?;
+    let (g, gs) = (r.fst().clone(), r.snd().clone());
+    let hs_arr: lean_obj::LArray<Syntax> = syntax::args(hs);
+    let g = lean_calls::lean::elab::tactic::rename_inaccessibles::rename_inaccessibles(
+        t.inner_mut(),
+        g,
+        hs_arr.into_obj(),
+    )?;
+    Ok((g, gs))
+}
+
+/// `evalCase`: `case tag hs* | ... => tac`.
+pub fn eval_case(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    if !syntax::is_node_of(stx, KIND_CASE.get(), 4) {
+        return throw_unsupported_syntax();
+    }
+    let case_tk = syntax::arg(stx, 0);
+    let arr = syntax::arg(stx, 2);
+    let tac = syntax::arg(stx, 3);
+    let args = case_args(stx);
+    crate::elab::tactic::elab_term::without_tactic_incrementality(t, args.len() > 1, |t| {
+        for (tag, hs) in &args {
+            let (g, gs) = case_goal(t, tag, hs)?;
+            t.set_goals(List::cons(g.clone(), List::nil()));
+            crate::meta::tactic::util::set_tag(t.inner_mut().inner_mut(), &g, names::anonymous());
+            let case_ref = mk_null_node(vec![arr.clone(), tac.clone()]);
+            let info_ref = mk_null_node(vec![case_tk.clone(), arr.clone()]);
+            let stx2 = stx.clone();
+            crate::runtime::TacticCtxOps::with_ref_tactic(t, &case_ref, |t| {
+                close_using_or_admit(t, move |t| {
+                    with_tactic_info_context(t, info_ref, move |t| {
+                        with_narrowed_arg_tactic_reuse(t, 3, eval_tactic_closure(), &stx2)
+                    })
+                })
+            })?;
+            t.set_goals(gs);
+        }
+        Ok(())
+    })
+}
+
+/// `evalCase'`: `case' tag hs* | ... => tac` (goals not required to be closed).
+pub fn eval_case_prime(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    if !syntax::is_node_of(stx, KIND_CASE_PRIME.get(), 4) {
+        return throw_unsupported_syntax();
+    }
+    let case_tk = syntax::arg(stx, 0);
+    let arr = syntax::arg(stx, 2);
+    let tac = syntax::arg(stx, 3);
+    let mut acc: Vec<MVarId> = Vec::new();
+    for (tag, hs) in case_args(stx) {
+        let (g, gs) = case_goal(t, &tag, &hs)?;
+        let mvar_tag = crate::meta::tactic::util::get_tag(t.inner_mut().inner_mut(), &g)?;
+        t.set_goals(List::cons(g, List::nil()));
+        let case_ref = mk_null_node(vec![arr.clone(), tac.clone()]);
+        let info_ref = mk_null_node(vec![case_tk.clone(), arr.clone()]);
+        let tac2 = tac.clone();
+        crate::runtime::TacticCtxOps::with_ref_tactic(t, &case_ref, |t| {
+            with_tactic_info_context(t, info_ref, move |t| {
+                crate::elab::tactic::basic::eval_tactic(t, tac2)
+            })
+        })?;
+        let gs2 = crate::elab::tactic::basic::get_unsolved_goals(t);
+        let gs2: Vec<MVarId> = gs2.iter().cloned().collect();
+        if gs2.len() == 1 {
+            crate::meta::tactic::util::set_tag(t.inner_mut().inner_mut(), &gs2[0], mvar_tag);
+        }
+        acc.extend(gs2);
+        t.set_goals(gs);
+    }
+    let mut all = acc;
+    all.extend(t.get_goals().iter().cloned());
+    t.set_goals(List::from_vec(all));
+    Ok(())
+}
+
+/// `evalRenameInaccessibles`: `rename_i hs*`.
+pub fn eval_rename_inaccessibles(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    use lean_obj::Value;
+    if !syntax::is_node_of(stx, KIND_RENAME_I.get(), 2) {
+        return throw_unsupported_syntax();
+    }
+    let g = crate::elab::tactic::basic::get_main_goal(t)?;
+    let hs: lean_obj::LArray<Syntax> = syntax::args(&syntax::arg(stx, 1));
+    let g = lean_calls::lean::elab::tactic::rename_inaccessibles::rename_inaccessibles(
+        t.inner_mut(),
+        g,
+        hs.into_obj(),
+    )?;
+    crate::elab::tactic::basic::replace_main_goal(t, &List::cons(g, List::nil()))
+}
+
+/// `evalSubstEqs`: `subst_eqs`.
+pub fn eval_subst_eqs(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
+    crate::elab::tactic::basic::lift_meta_tactic1(t, |m, g| {
+        crate::meta::tactic::cases::subst_eqs(m, &g)
+    })
+}
+
 pub mod exports {
     use super::*;
+
+    pub fn eval_case(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_case(t, &stx)
+    }
+
+    pub fn eval_case_prime(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_case_prime(t, &stx)
+    }
+
+    pub fn eval_rename_inaccessibles(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_rename_inaccessibles(t, &stx)
+    }
+
+    pub fn eval_subst_eqs(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_subst_eqs(t, stx)
+    }
+
+    pub fn eval_with_annotate_state(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_with_annotate_state(t, &stx)
+    }
+
+    pub fn eval_seq1(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_seq1(t, stx)
+    }
+
+    pub fn eval_paren(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_paren(t, &stx)
+    }
+
+    pub fn eval_tactic_seq1_indented(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_tactic_seq1_indented(t, &stx)
+    }
+
+    pub fn eval_tactic_seq(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_tactic_seq(t, &stx)
+    }
 
     macro_rules! tactic_exports {
         (borrowed: $($b:ident),* ; owned: $($o:ident),* $(,)?) => {

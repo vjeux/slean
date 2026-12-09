@@ -316,3 +316,8 @@ lean_obj::import! {
     /// `Lean.Elab.Tactic.evalTacticSeq1Indented`
     pub fn eval_tactic_seq1_indented(m: &mut lean_types::monad::TacticM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_evalTacticSeq1Indented"(a0, m..8);
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.Elab.Term.withNarrowedArgTacticReuse._at_.Lean.Elab.Tactic.evalWithAnnotateState.spec_0` (calls-aux.txt)
+    pub fn with_narrowed_arg_tactic_reuse_at_tactic(m: &mut lean_types::monad::TacticM<'_>, arg_idx: lean_obj::Nat, act: lean_obj::Obj, stx: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_withNarrowedArgTacticReuse___at___00Lean_Elab_Tactic_evalWithAnnotateState_spec__0"(_, arg_idx, act, stx, m..8);
+}

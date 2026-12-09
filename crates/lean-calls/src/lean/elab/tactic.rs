@@ -11,6 +11,7 @@ pub mod injection;
 pub mod lets;
 pub mod location;
 pub mod r_cases;
+pub mod rename_inaccessibles;
 pub mod repeat;
 pub mod rewrite;
 pub mod split;

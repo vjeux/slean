@@ -45,6 +45,7 @@ static NAME_UNDERSCORE: LeanStatic<Name> = LeanStatic::new();
 static NAME_INDUCTION: LeanStatic<Name> = LeanStatic::new();
 static NAME_CASES: LeanStatic<Name> = LeanStatic::new();
 static NAME_X: LeanStatic<Name> = LeanStatic::new();
+static NAME_ELAB_INDUCTION: LeanStatic<Name> = LeanStatic::new();
 static TRACE_INDUCTION: LeanStatic<Name> = LeanStatic::new();
 static OPT_CUSTOM_ELIMINATORS: LeanStatic<Name> = LeanStatic::new();
 
@@ -57,6 +58,7 @@ fn dotted(parts: &[&str]) -> Name {
 /// The module's closed terms, built once at initialization.
 pub fn init() {
     KIND_HOLE.set(dotted(&["Lean", "Parser", "Term", "hole"]));
+    NAME_ELAB_INDUCTION.set(dotted(&["Elab", "induction"]));
     KIND_SYNTHETIC_HOLE.set(dotted(&["Lean", "Parser", "Term", "syntheticHole"]));
     KIND_INDUCTION.set(dotted(&["Lean", "Parser", "Tactic", "induction"]));
     KIND_CASES.set(dotted(&["Lean", "Parser", "Tactic", "cases"]));
@@ -851,7 +853,11 @@ pub fn get_elim_name_info(
 pub fn should_generalize_target(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
     if let ExprView::Fvar { fvar_id } = e.view() {
         let d = m.get_fvar_decl(fvar_id)?;
-        Ok(matches!(d.view(), LocalDeclView::Ldecl { .. }))
+        // `isLet` (`allowNondep := false`): a nondependent `let` (a `have`) is not one.
+        Ok(matches!(
+            d.view(),
+            LocalDeclView::Ldecl { nondep: false, .. }
+        ))
     } else {
         Ok(true)
     }
@@ -925,8 +931,382 @@ pub fn check_induction_targets(m: &mut MetaM<'_>, targets: &[Expr]) -> MetaResul
 }
 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+/// `elabElimTargets targets`: the targets elaborated; those named (`h : e`) or not plain
+/// variables generalized, with the `h` hypotheses to tag.
+pub fn elab_elim_targets(
+    t: &mut TacticM<'_>,
+    targets: &[Syntax],
+) -> TacticResult<(Vec<Expr>, Vec<(lean_types::init::prelude::TSyntax, FVarId)>)> {
+    use lean_types::lean::elab::tactic::induction::ElimTargetViewApi;
+    with_main_context(t, |t| {
+        struct Info {
+            h_ident: Option<lean_types::init::prelude::TSyntax>,
+            expr: Expr,
+            arg: Option<GeneralizeArg>,
+        }
+        let mut infos = Vec::new();
+        for target in targets {
+            let view =
+                lean_calls::lean::elab::tactic::induction::mk_target_view(t, target.clone())?;
+            let expr = lean_calls::lean::elab::tactic::elab_term::elab_term(
+                t,
+                view.term().clone(),
+                lean_types::Option::none(),
+                false,
+            )?;
+            let h_ident = view.h_ident_q().get().cloned();
+            let arg = if let Some(h) = &h_ident {
+                let h_name =
+                    syntax::get_id(&Syntax::from_obj(lean_obj::Value::into_obj(h.clone())));
+                Some(GeneralizeArg::mk(
+                    expr.clone(),
+                    lean_types::Option::none(),
+                    lean_types::Option::some(h_name),
+                ))
+            } else if should_generalize_target(t.inner_mut().inner_mut(), &expr)? {
+                Some(GeneralizeArg::mk(
+                    expr.clone(),
+                    lean_types::Option::none(),
+                    lean_types::Option::none(),
+                ))
+            } else {
+                None
+            };
+            infos.push(Info { h_ident, expr, arg });
+        }
+        if infos.iter().all(|i| i.arg.is_none()) {
+            return Ok((infos.into_iter().map(|i| i.expr).collect(), Vec::new()));
+        }
+        lift_meta_tactic_aux(t, |m, g| {
+            let args: Vec<GeneralizeArg> = infos.iter().filter_map(|i| i.arg.clone()).collect();
+            let (fvar_ids_new, g) = crate::meta::tactic::generalize::generalize(
+                m,
+                &g,
+                &args,
+                slean_meta::basic::TransparencyMode::Instances,
+            )?;
+            let mut result = Vec::new();
+            let mut j = 0;
+            for info in &infos {
+                if info.arg.is_some() {
+                    result.push(Expr::fvar(fvar_ids_new[j].clone()));
+                    j += 1;
+                } else {
+                    result.push(info.expr.clone());
+                }
+            }
+            let h_idents: Vec<_> = infos.iter().filter_map(|i| i.h_ident.clone()).collect();
+            let rest = fvar_ids_new
+                .get(j..)
+                .map(<[FVarId]>::to_vec)
+                .unwrap_or_default();
+            let tags: Vec<_> = h_idents.into_iter().zip(rest).collect();
+            Ok(((result, tags), List::cons(g, List::nil())))
+        })
+    })
+}
+
+/// The alternatives part shared by `evalInductionCore` and `evalCasesCore`: under
+/// `Term.withNarrowedArgTacticReuse` at the alternatives, the eliminator assigned and
+/// `ElimApp.evalAlts` run on the `with` clause.
+#[allow(clippy::too_many_arguments)]
+fn eval_alts_with_reuse(
+    t: &mut TacticM<'_>,
+    stx: &Syntax,
+    tactic_kind: &'static str,
+    mvar_id: MVarId,
+    elim_info: ElimInfo,
+    result: ElimAppResult,
+    mk_init_info: lean_obj::Obj,
+    num_eqs: usize,
+    generalized: Vec<FVarId>,
+    to_clear: Vec<FVarId>,
+    to_tag: Vec<(lean_types::init::prelude::TSyntax, FVarId)>,
+    append_others: bool,
+) -> TacticResult<()> {
+    use lean_obj::closure::Closure;
+    use lean_obj::{Obj, Value};
+    use lean_types::monad::TacticFamily;
+    let tac_stx = syntax::arg(stx, 0);
+    let act = Closure::from_monadic_fn::<TacticFamily>(1, move |t, mut args| {
+        let opt = Syntax::from_obj(args.pop().expect("one argument"));
+        let r: TacticResult<()> = (|| {
+            lean_calls::lean::elab::tactic::induction::check_for_induction_with_no_alts(
+                t,
+                lean_obj::LString::new(tactic_kind),
+                &opt,
+            )?;
+            let opt_pre_tac = if syntax::is_none(&opt) {
+                lean_types::init::prelude::Syntax::node(
+                    lean_types::init::prelude::SourceInfo::none(),
+                    syntax::null_kind().clone(),
+                    LArray::new(),
+                )
+            } else {
+                syntax::arg(&syntax::arg(&opt, 0), 1)
+            };
+            let (mvar_id, elim_info, result, mk_init_info, tac_stx) = (
+                mvar_id.clone(),
+                elim_info.clone(),
+                result.clone(),
+                mk_init_info.clone(),
+                tac_stx.clone(),
+            );
+            let (generalized, to_clear, to_tag) =
+                (generalized.clone(), to_clear.clone(), to_tag.clone());
+            let cont = Closure::from_monadic_fn::<TacticFamily>(1, move |t, mut args| {
+                let alts_q: lean_types::Option<LArray<Syntax>> =
+                    lean_types::Option::from_obj(args.pop().expect("one argument"));
+                let r: TacticResult<()> = (|| {
+                    calls::assign(
+                        t.inner_mut().inner_mut(),
+                        &mvar_id,
+                        result.elim_app().clone(),
+                    );
+                    let to_tag: Vec<_> = to_tag
+                        .iter()
+                        .map(|(h, f)| lean_types::Prod::new(h.clone(), f.clone()))
+                        .collect();
+                    lean_calls::lean::elab::tactic::induction::eval_alts(
+                        t,
+                        elim_info.clone(),
+                        result.alts().clone(),
+                        opt_pre_tac.clone(),
+                        alts_q,
+                        mk_init_info.clone(),
+                        tac_stx.clone(),
+                        Nat::from_u64(num_eqs as u64),
+                        LArray::from_vec(generalized.clone()),
+                        LArray::from_vec(to_clear.clone()),
+                        LArray::from_vec(to_tag),
+                    )?;
+                    if append_others {
+                        crate::elab::tactic::basic::append_goals(
+                            t,
+                            List::from_vec(result.others().iter().cloned().collect()),
+                        );
+                    }
+                    Ok(())
+                })();
+                r.map(|()| Obj::boxed(0)).map_err(|e| e.into_obj())
+            });
+            lean_calls::lean::elab::tactic::induction::with_alts_of_opt_induction_alts::<Obj>(
+                t,
+                opt,
+                cont.into_obj(),
+            )?;
+            Ok(())
+        })();
+        r.map(|()| Obj::boxed(0)).map_err(|e| e.into_obj())
+    });
+    lean_calls::lean::elab::tactic::builtin_tactic::with_narrowed_arg_tactic_reuse_at_tactic(
+        t,
+        Nat::from_u64(induction_alts_pos(stx) as u64),
+        act.into_obj(),
+        stx.clone(),
+    )?;
+    Ok(())
+}
+
+/// `evalInductionCore stx elimInfo targets toTag`.
+pub fn eval_induction_core(
+    t: &mut TacticM<'_>,
+    stx: &Syntax,
+    elim_info: &ElimInfo,
+    targets: &[Expr],
+    to_tag: Vec<(lean_types::init::prelude::TSyntax, FVarId)>,
+) -> TacticResult<()> {
+    use crate::runtime::TacticOps;
+    use slean_core::rt::views::ExprExt;
+    let mvar_id = crate::elab::tactic::basic::get_main_goal(t)?;
+    let mk_init_info =
+        lean_calls::lean::elab::tactic::induction::mk_initial_tactic_info_for_induction(
+            t,
+            stx.clone(),
+        )?;
+    let tag = crate::meta::tactic::util::get_tag(t.inner_mut().inner_mut(), &mvar_id)?;
+    t.with_mvar_context_tactic(&mvar_id, |t| {
+        check_induction_targets(t.inner_mut().inner_mut(), targets)?;
+        let target_fvar_ids: Vec<FVarId> = targets.iter().map(|e| e.fvar_id().clone()).collect();
+        let r = lean_calls::lean::elab::tactic::induction::generalize_vars(
+            t,
+            mvar_id.clone(),
+            stx.clone(),
+            LArray::from_vec(targets.to_vec()),
+            elim_info.elim_expr().clone(),
+        )?;
+        let generalized: Vec<FVarId> = r.fst().iter().cloned().collect();
+        let mvar_id = r.snd().clone();
+        t.with_mvar_context_tactic(&mvar_id, |t| {
+            let target_ref = syntax::arg(stx, 1);
+            let result = t.with_ref_tactic(&target_ref, |t| {
+                mk_elim_app(t.inner_mut(), elim_info, targets, &tag)
+            })?;
+            trace(
+                t.inner_mut().inner_mut(),
+                &NAME_ELAB_INDUCTION.get().clone(),
+                || m!("elimApp: ", result.elim_app().clone()),
+            )?;
+            let complex: Vec<Expr> = result.complex_args().iter().cloned().collect();
+            set_motive_arg(
+                t.inner_mut().inner_mut(),
+                &mvar_id,
+                result.motive(),
+                &target_fvar_ids,
+                &complex,
+            )?;
+            eval_alts_with_reuse(
+                t,
+                stx,
+                "induction",
+                mvar_id.clone(),
+                elim_info.clone(),
+                result,
+                mk_init_info,
+                0,
+                generalized,
+                target_fvar_ids,
+                to_tag,
+                true,
+            )
+        })
+    })
+}
+
+/// `evalCasesCore stx elimInfo targets toTag`.
+pub fn eval_cases_core(
+    t: &mut TacticM<'_>,
+    stx: &Syntax,
+    elim_info: &ElimInfo,
+    targets: &[Expr],
+    to_tag: Vec<(lean_types::init::prelude::TSyntax, FVarId)>,
+) -> TacticResult<()> {
+    use crate::runtime::TacticOps;
+    use slean_core::rt::views::ExprExt;
+    let target_ref = syntax::arg(stx, 1);
+    let mvar_id = crate::elab::tactic::basic::get_main_goal(t)?;
+    let mk_init_info =
+        lean_calls::lean::elab::tactic::induction::mk_initial_tactic_info_for_induction(
+            t,
+            stx.clone(),
+        )?;
+    let tag = crate::meta::tactic::util::get_tag(t.inner_mut().inner_mut(), &mvar_id)?;
+    t.with_mvar_context_tactic(&mvar_id, |t| {
+        let result = t.with_ref_tactic(&target_ref, |t| {
+            mk_elim_app(t.inner_mut(), elim_info, targets, &tag)
+        })?;
+        let elim_args: Vec<Expr> = result.elim_args().iter().cloned().collect();
+        let m = t.inner_mut().inner_mut();
+        let mut new_targets = Vec::new();
+        for i in elim_info.targets_pos().iter() {
+            let e = elim_args
+                .get(small(i))
+                .cloned()
+                .unwrap_or_else(calls::default_expr);
+            new_targets.push(m.instantiate_mvars(e));
+        }
+        let motive_pos = small(elim_info.motive_pos());
+        let motive = elim_args
+            .get(motive_pos)
+            .cloned()
+            .unwrap_or_else(calls::default_expr);
+        let motive_type = m.infer_type(motive.clone())?;
+        let mvar_id = crate::meta::tactic::cases::generalize_targets_eq(
+            m,
+            &mvar_id,
+            motive_type,
+            &new_targets,
+        )?;
+        let (targets_new, mvar_id) = crate::meta::tactic::intro::intro_n(
+            m,
+            &mvar_id,
+            new_targets.len(),
+            List::nil(),
+            false,
+        )?;
+        t.with_mvar_context_tactic(&mvar_id, |t| {
+            let complex: Vec<Expr> = result.complex_args().iter().cloned().collect();
+            set_motive_arg(
+                t.inner_mut().inner_mut(),
+                &mvar_id,
+                motive.mvar_id(),
+                &targets_new,
+                &complex,
+            )?;
+            eval_alts_with_reuse(
+                t,
+                stx,
+                "case analysis",
+                mvar_id.clone(),
+                elim_info.clone(),
+                result,
+                mk_init_info,
+                new_targets.len(),
+                Vec::new(),
+                targets_new.clone(),
+                to_tag,
+                false,
+            )
+        })
+    })
+}
+
 pub mod exports {
     use super::*;
+
+    pub fn elab_elim_targets(
+        t: &mut TacticM<'_>,
+        targets: LArray<Syntax>,
+    ) -> TacticResult<
+        lean_types::Prod<
+            LArray<Expr>,
+            LArray<lean_types::Prod<lean_types::init::prelude::TSyntax, FVarId>>,
+        >,
+    > {
+        crate::init_ports();
+        let targets: Vec<Syntax> = targets.iter().cloned().collect();
+        let (es, tags) = super::elab_elim_targets(t, &targets)?;
+        let tags: Vec<_> = tags
+            .into_iter()
+            .map(|(h, f)| lean_types::Prod::new(h, f))
+            .collect();
+        Ok(lean_types::Prod::new(
+            LArray::from_vec(es),
+            LArray::from_vec(tags),
+        ))
+    }
+
+    pub fn eval_induction_core(
+        t: &mut TacticM<'_>,
+        stx: Syntax,
+        elim_info: ElimInfo,
+        targets: LArray<Expr>,
+        to_tag: LArray<lean_types::Prod<lean_types::init::prelude::TSyntax, FVarId>>,
+    ) -> TacticResult<()> {
+        crate::init_ports();
+        let targets: Vec<Expr> = targets.iter().cloned().collect();
+        let to_tag: Vec<_> = to_tag
+            .iter()
+            .map(|p| (p.fst().clone(), p.snd().clone()))
+            .collect();
+        super::eval_induction_core(t, &stx, &elim_info, &targets, to_tag)
+    }
+
+    pub fn eval_cases_core(
+        t: &mut TacticM<'_>,
+        stx: Syntax,
+        elim_info: ElimInfo,
+        targets: LArray<Expr>,
+        to_tag: LArray<lean_types::Prod<lean_types::init::prelude::TSyntax, FVarId>>,
+    ) -> TacticResult<()> {
+        crate::init_ports();
+        let targets: Vec<Expr> = targets.iter().cloned().collect();
+        let to_tag: Vec<_> = to_tag
+            .iter()
+            .map(|p| (p.fst().clone(), p.snd().clone()))
+            .collect();
+        super::eval_cases_core(t, &stx, &elim_info, &targets, to_tag)
+    }
 
     pub fn mk_elim_app(
         t: &mut TermM<'_>,

@@ -57,6 +57,7 @@ pub fn init_ports() {
         elab::tactic::basic::init();
         elab::tactic::elab_term::init();
         elab::tactic::builtin_tactic::init();
+        elab::tactic::builtin_tactic::init_case_kinds();
         elab::tactic::location::init();
         elab::tactic::injection::init();
         elab::tactic::induction::init();
