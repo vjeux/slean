@@ -128,3 +128,5 @@ Lake.PartialBuildKey.mk = build::key::partial_mk
 # pending (batch off until the landing gate): Lake.Log.dropFrom = util::log::log_drop_from
 # pending (batch off until the landing gate): Lake.Log.toString = util::log::log_to_string
 # pending (batch off until the landing gate): Lake.Log.maxLv = util::log::log_max_lv
+# pending (batch off until the landing gate): Lake.StrPatDescr.matches = config::pattern::str_pat_descr_matches
+# pending (batch off until the landing gate): Lake.PatternDescr.matches = config::pattern::pattern_descr_matches
