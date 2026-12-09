@@ -1,0 +1,92 @@
+# Optimization opportunities
+
+Speedups we know about but aren't working on yet. Porting comes first (spec 002 DEC-9). Each entry gets picked up during its subsystem's optimization pass (spec 002 DEC-3) or after the port. When you find an opportunity and don't act on it, add a row here in the same commit. When one lands, delete its row: git keeps the history.
+
+Columns:
+- **Evidence**: *measured* means our own numbers; *claimed* means a source's numbers we haven't reproduced.
+- **Constraint**: the compatibility rule the change must respect (spec 001).
+
+## Runtime (`lean.h`, slean-rt)
+
+| Opportunity | Evidence | Constraint | Owner, when |
+|---|---|---|---|
+| Inline `Name` equality: pointer equality, `Name.anonymous` and differing hashes decided inline | claimed: only 3.7M of 33.2M comparisons still call the runtime when compiling `Lean.Elab.App` ([mizchi/lean4#1] §3) | none (object code only; emitted C unchanged) | runtime, after the port |
+| Inline `ST.Ref` get/take/put for references not shared between threads | claimed: 655M instructions of out-of-line calls compiling `Lean.Elab.App` ([mizchi/lean4#1] §3) | none | runtime, after the port |
+| Inline `Array.push` and `ByteArray.push` fast paths (exclusive, spare capacity) | claimed: 30% of an LZ77 kernel, 15% of lean-zstd ([mizchi/lean4#1] §1.5, §7) | none | runtime, after the port |
+| Reference counting and freeing | measured: object freeing is 18% of typeclass-grh cycles; `lean_dec_ref_cold` is 20% of a decide-heavy proof | heartbeats (deferred, spec 001 FR5) | runtime and porters, optimization passes |
+| `lean_mark_persistent` push-time filter | measured: 2–3% of import on v4.35.0 (vjeux/lean4 `perf-master` de1fd18) | none | runtime, after the port |
+| PGO build of slean | measured: 9–11% wall/CPU on v4.35.0 for Lean's C++ (vjeux/lean4 c5d4014); fast kernel: −1 to −3.5% instructions, cycles flat | none | build, after the port |
+
+## Overhead of ported code
+
+| Opportunity | Evidence | Constraint | Owner, when |
+|---|---|---|---|
+| Direct Rust-to-Rust calls instead of round trips through C exports between ported modules | measured: with all ports on, simp 123.5 G vs 102.5 G and grind 54.4 G vs 45.4 G instructions with ports off (+20% each); typeclass-grh 421.5 G vs 398.6 G | none | every porter, optimization passes |
+| Take state fields instead of cloning them (`modifyMCtx`, `modifyEnv`, `mkFreshId` cloned and made every update copy-on-write) | measured: fixing it took typeclass-grh from 509.7 G to 413–426 G | none | every porter: check for it in each port |
+| Re-port the hot accessors that went back to compiled code (241 in slean-data, 39 in slean-env: `Expr`, `Level`, `ConstantInfo`, `LocalDecl`/`LocalContext` lookups) once their callers are Rust | measured: as Rust behind C exports they cost more than the compiled originals | none | olean/db, once callers are ported |
+| `SLEAN_RUST=<list>` looks up a set on every call | measured: ~36 G on typeclass-grh (only when the variable is a list) | none | frontend: a per-entry flag |
+| Std SipHash sets in ported code (sorry, num_objs, fold_consts, fvar_subset, replace_level) to an Fx-style hasher | flagged by the oracle's instruction deltas | iteration order must not reach results (spec 001 FR7) | olean/db |
+
+## Elaborator and Meta
+
+| Opportunity | Evidence | Constraint | Owner, when |
+|---|---|---|---|
+| Postponed problems retried on every progress step: wake them only when a metavariable they wait on is assigned | measured: 292k identical type class queries = 40 of 73 s in one grh-compact file (StickelbergerInteger) | answer order (FR7); a stuck-query cache broke proofs four times on v4.35.0, so this needs a design that changes no outcome | elaborator core, after the port |
+| Type class, simp and defeq caches keyed by interned ids and kept across declarations | v4.36 already keeps the type class cache across commands (~12% on Mathlib per its notes) | same as above | elaborator core, after the port |
+| Fresh metavariable ids, `instantiateMVars`, level assignments | measured on typeclass-grh: 3%, 5.6% and 1.8% of cycles | none | elaborator core, Meta optimization pass |
+| Lazy universe metavariables (lean4#16132) | measured: under 1% on typeclass-grh | changes printed `?u.N` indices unless ids are reserved (FR1) | elaborator core |
+| Inlinable `BEq`/`Hashable` for `FVarId`/`MVarId`/`LevelMVarId`; inlined `Expr`/`Level` cached-data accessors | claimed: 1.2% and 248M instructions compiling `Lean.Elab.App` ([mizchi/lean4#1] §4) | none | elaborator core, olean/db |
+| Environment lookups: inline `findAsync?`, borrow the environment in constant and extension-state lookups, prefix search for asynchronous constants without allocating | claimed: 115M, ~0.6%, 478M → 273M ([mizchi/lean4#1] §4) | the PR's `findLongestPrefix?` fix changes which constants are found: keep v4.36.0's behavior | olean/db, Environment optimization pass |
+| `KeyedDeclsAttribute.addBuiltin` in constant time | claimed: 70M instructions at the start of every process ([mizchi/lean4#1] §4) | none | frontend |
+| Fresh pointer sets and `forEachWhere` caches instead of copying a shared empty one | claimed: ~0.5% of `Init.Data.List.Lemmas` ([mizchi/lean4#1] §4) | none | olean/db |
+| `getFunInfo` `collectDeps` and the unused-section-variables linter walk shared terms once per path | measured: 2080 s → 61 s and 56 s → under 1 s on real projects with byte-identical .olean files; fixed on Lean master (lean4#17021), not in v4.36.0 | none (outputs identical) | elaborator core, frontend: port the fixed algorithm |
+
+## Compiler (LCNF, IR)
+
+All of these keep the compiler's output byte-identical (spec 001 FR3, `cargo xtask compiler-diff`). Source: [mizchi/lean4#1] §4, instructions compiling `Lean.Elab.App`.
+
+| Opportunity | Evidence | Owner, when |
+|---|---|---|
+| `simp` tracks used variables in a hash set instead of a tree set | claimed: ~3% of the total | IR, compiler optimization pass |
+| `ToImpure.collectUseInfo` updates its sets and maps in place | claimed: ~2% of the total | IR |
+| `inlineProjInst?` internalizes only the part of an instance a projection needs | claimed: 1.82G → 973M | IR |
+| `FunDeclInfoMap.update` with a pure lookup | claimed: 1.01G → 487M | IR |
+| Cache imported declarations (and misses) in `getDecl?`; look up imported LCNF declarations by name | claimed: 494M → 243M; ~0.7% | IR |
+| Constructor tracking in `simp` without copies (`getIndInfo?`, `simpCtorDiscr?`) | claimed: 352M → 271M, 439M → 359M | IR |
+| `isRuntimeBuiltinType` with a hash set; specialization keys with `Core.transform` | claimed: 61M → 8M; ~0.5% | IR |
+
+## Native code generation (AOT and JIT only)
+
+These change the generated IR and C, which must stay byte-identical to Lean's (spec 001 FR3). They can live only in slean's own AOT/JIT backend, which compiles IR to machine code without writing it out, checked by the AOT variant of the Mathlib comparison.
+
+| Opportunity | Evidence | Owner, when |
+|---|---|---|
+| Pass loop state field by field (`flattenStructParams`) | claimed: 34% of the 4.9× on byte kernels ([mizchi/lean4#1] §1.1, §7) | IR, after the port |
+| Loop counters and array indices in machine words; one bounds check for neighboring accesses | claimed: up to 25× on xxh64 with the passes above ([mizchi/lean4#1] §1.2–1.4) | IR, after the port |
+| Return small structures, `Option`/`Except` and `EST.Out` results unboxed | claimed: lean-zstd 1.45×, stage-2 compiler 4–8% fewer instructions ([mizchi/lean4#1] §2) | IR, after the port |
+| Borrowed `Task.get`; don't share freshly allocated empty arrays in CSE | claimed ([mizchi/lean4#1] §2.4) | IR |
+| JIT on by default | waiting on its Mathlib run being identical (spec 015 DEC-1) | oracle, then IR |
+| AOT library must not slow the edit loop: a touched file costs 17.4 s with AOT vs 7.7 s without | measured on Mathlib | build, in progress |
+
+## Fast kernel (paused, spec 002 DEC-9)
+
+| Opportunity | Evidence | Constraint |
+|---|---|---|
+| Inductive blocks through the reference port | measured: 9% of Mathlib export cycles (32.6 s → 29.5 s when skipped) | checking constructor types needs an environment with only the block's types visible |
+| Compact term table (16–17-byte columns instead of 32-byte nodes) | measured: nodes are 3.4 GB on Mathlib; gruszka's IPC is 1.55 vs our 1.25 | none |
+| Lazy arguments, designed in from the start | measured: never-compared arguments are 9–15% of evaluation misses; a bolt-on prototype rejected valid exports and was slower | none |
+| Keep facts about constants across sessions | measured: session resets redo work (+4% instructions after the memory-footprint change) | `-j` independence (spec 014 FR4) |
+| Current gap | Mathlib export 31.0 s; gruszka 28.7 s; nano-lean 42.9 s | |
+
+## Imports, builds and the architecture
+
+| Opportunity | Evidence | Constraint |
+|---|---|---|
+| Lazy declaration loading through an on-disk name index; one packed archive per package instead of ~55k .olean parts | measured: 55k file opens per `import Mathlib` | FR3 for the files Lake writes |
+| Native `lake build` for workspaces with Lake-only custom targets (ProofWidgets) | measured: a Mathlib no-op takes ~1 s natively vs 11 s through Lake | Lake's verdict wins when a Lake-only target is stale (spec 031) |
+| Declaration-level reuse after an edit | measured: 134 of 275 commands reused on an Order/Basic proof edit (ideal: 274) | soundness (spec 030) |
+| Build server holding Mathlib and the caches across files (`slean serve`) | design in INCREMENTAL.md | none |
+| Never find the same proof twice: a proof cache across builds keyed by the statement and the facts the search read | design (Dec 7 analysis) | needs step-counted limits instead of allocation-counted heartbeats |
+| Compile Mathlib's knowledge: instances into a resolver, simp sets into matching code, `decide` into compiled kernel evaluation | design (Dec 7 analysis) | same answers in the same order (FR7) |
+
+[mizchi/lean4#1]: https://github.com/mizchi/lean4/pull/1

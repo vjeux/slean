@@ -90,4 +90,4 @@ In a module with ported definitions, the original definitions are weakened and k
 
 ### DEC-9 — Porting comes first
 
-vjeux, Dec 8, on ways to go faster: the fast-kernel performance track pauses and its agent ports (`Lean.Meta.Sym`, its share in PORTING.md); no Lean-to-Rust translator (DEC-1 stands); the number of agents stays as is. Dec 8, 2026.
+vjeux, Dec 8, on ways to go faster: the fast-kernel performance track pauses and its agent ports (`Lean.Meta.Sym`, its share in PORTING.md); no Lean-to-Rust translator (DEC-1 stands); the number of agents stays as is. vjeux, Dec 9: "let's keep the port going for now, but can you keep track of all the optimization opportunities somewhere": newly found optimization opportunities are recorded in perf/OPPORTUNITIES.md instead of started, and taken up in their subsystem's optimization pass (DEC-3) or after the port. Dec 9, 2026.

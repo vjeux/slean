@@ -12,4 +12,5 @@ These rules apply to every contributor, human or agent. The specs in [specs/](sp
 - **Ported code** names its Lean source file in a comment. Lean is Apache 2.0; see NOTICE.
 - **Memory safety** ([SAFETY.md](SAFETY.md)): `unsafe` appears only in the tier-1 core (the object API, the runtime's allocator and object layouts, JIT/AOT execution, region mapping), hand-written with a `SAFETY:` comment on every block. Generated FFI glue only invokes the core's macros. Every other crate, ported code and generated views included, has `#![forbid(unsafe_code)]`.
 - **Specs** ([specs/](specs/README.md)): every agreed contract is a spec with numbered requirements and a Verification plan naming the tests that hold it. A test that protects a requirement cites it (`/// spec 003 FR4: …`). Every bug fix lands with a test cited from a spec, adding a requirement if none covers it. `cargo xtask spec-check` runs in CI.
+- **Optimization opportunities** you find but don't act on go in [perf/OPPORTUNITIES.md](perf/OPPORTUNITIES.md), in the same commit; delete a row when its change lands.
 - **No secrets, hostnames or internal links** in the repository.
