@@ -2,6 +2,7 @@
 //! 2.0): the universe level elaborator, in `LevelElabM := ReaderT Context (EStateM Exception
 //! State)`. Its entries take the context and state and return the `EStateM.Result`.
 
+use crate::options::{get_bool_option, get_nat_option, name_of};
 use lean_calls::init::meta::defs::{curr, is_nat_lit_q, lean_mk_ident, next};
 use lean_calls::init::prelude::{get_arg, get_args, get_id, get_kind};
 use lean_calls::lean::level::{
@@ -9,11 +10,9 @@ use lean_calls::lean::level::{
 };
 use lean_calls::lean::message::{note, of_format, of_syntax, string_to_message_data};
 use lean_calls::lean::metavar_context::add_level_m_var_decl;
-use lean_obj::{HashEq, LString, LeanLazy, Nat, Obj, Value};
+use lean_obj::{HashEq, LString, LeanLazy, Nat, Value};
 use lean_types::init::data::format::basic::{Format, FormatApi};
-use lean_types::init::prelude::{Name, NameApi, Result as EResult, ResultApi, Syntax, TSyntaxApi};
-use lean_types::lean::data::kv_map::{DataValue, DataValueView};
-use lean_types::lean::data::options::{Options, OptionsApi};
+use lean_types::init::prelude::{Name, Result as EResult, ResultApi, Syntax, TSyntaxApi};
 use lean_types::lean::elab::level::{Context, ContextApi, State, StateApi};
 use lean_types::lean::exception::{Exception, ExceptionApi};
 use lean_types::lean::level::{Level, LevelMVarId};
@@ -22,12 +21,6 @@ use lean_types::{List, ListApi, OptionApi};
 
 /// A `LevelElabM` outcome: the value and the final state, or the exception and the state.
 type LRes<T> = Result<(T, State), (Exception, State)>;
-
-fn name_of(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)))
-}
 
 static PAREN: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Level", "paren"]));
 static MAX: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Level", "max"]));
@@ -41,41 +34,6 @@ static RELAXED_AUTO_IMPLICIT: LeanLazy<Name> = LeanLazy::new(|| name_of(&["relax
 
 fn name_beq(a: &Name, b: &Name) -> bool {
     <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(a.as_obj(), b.as_obj())
-}
-
-/// `Options` lookup (`opts.map`, a `NameMap DataValue`): the value at `name`.
-fn option_value(opts: &Options, name: &Name) -> Option<DataValue> {
-    let mut t: &Obj = opts.map();
-    loop {
-        let c = t.ctor().filter(|c| c.tag() == 0)?;
-        match lean_containers::name::quick_cmp(name, Name::cast_ref(c.field(1))) {
-            std::cmp::Ordering::Less => t = c.field(3),
-            std::cmp::Ordering::Greater => t = c.field(4),
-            std::cmp::Ordering::Equal => return Some(DataValue::cast_ref(c.field(2)).clone()),
-        }
-    }
-}
-
-/// `opt.get opts` for a natural number option.
-fn get_nat_option(opts: &Options, name: &Name, default: u64) -> Nat {
-    match option_value(opts, name) {
-        Some(v) => match v.view() {
-            DataValueView::OfNat { v } => v.clone(),
-            _ => Nat::from_u64(default),
-        },
-        None => Nat::from_u64(default),
-    }
-}
-
-/// `opt.get opts` for a Boolean option.
-fn get_bool_option(opts: &Options, name: &Name, default: bool) -> bool {
-    match option_value(opts, name).map(|v| match v.view() {
-        DataValueView::OfBool { v } => Some(v),
-        _ => None,
-    }) {
-        Some(Some(b)) => b,
-        _ => default,
-    }
 }
 
 fn text(s: &str) -> MessageData {

@@ -300,3 +300,6 @@ Lean.Elab.Term.mkTermInfo = term::term_elab_m::mk_term_info
 # pending (batch off until the landing gate): Lean.Elab.Term.observing = term::term_elab_m::observing
 # pending (batch off until the landing gate): Lean.Elab.Term.applyResult = term::term_elab_m::apply_result
 # pending (batch off until the landing gate): Lean.Elab.Term.commitIfDidNotPostpone = term::term_elab_m::commit_if_did_not_postpone
+# pending (batch off until the landing gate): Lean.Elab.Term.throwMVarError = term::term_elab_m::throw_mvar_error
+# pending (batch off until the landing gate): Lean.Elab.Term.mkTacticMVar = term::term_elab_m::mk_tactic_mvar
+# pending (batch off until the landing gate): Lean.Elab.Term.mkInstMVar = term::term_elab_m::mk_inst_mvar

@@ -26,6 +26,7 @@ pub mod info_tree {
     pub mod util;
 }
 pub mod level;
+pub(crate) mod options;
 pub mod synthetic_m_vars;
 pub mod language {
     pub mod basic;

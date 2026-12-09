@@ -1047,3 +1047,90 @@ pub fn commit_if_did_not_postpone(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> 
     let r = observing(m, x)?;
     apply_result(m, r)
 }
+
+/// `throwMVarError m`: abort when errors were already logged, else Lean's error `m`.
+pub fn throw_mvar_error(m: &mut TermM<'_>, msg: MessageData) -> TermResult<Obj> {
+    use lean_types::lean::core_m::StateApi as _;
+    let errors = m
+        .inner()
+        .inner()
+        .with_state(|s| lean_calls::lean::message::has_errors(s.messages()));
+    if errors {
+        return Err(crate::exception::abort_term_exception());
+    }
+    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+}
+
+static DEBUG_BY_AS_SORRY: LeanLazy<Name> =
+    LeanLazy::new(|| crate::options::name_of(&["debug", "byAsSorry"]));
+
+/// `mkTacticMVar type tacticCode kind delayOnMVars`: a synthetic opaque metavariable a tactic
+/// block fills later (or a `sorry` for a proposition under `debug.byAsSorry`).
+pub fn mk_tactic_mvar(
+    m: &mut TermM<'_>,
+    r#type: Expr,
+    tactic_code: Syntax,
+    kind: lean_types::lean::elab::term::term_elab_m::TacticMVarKind,
+    delay_on_mvars: bool,
+) -> TermResult<Expr> {
+    use lean_types::lean::elab::term::term_elab_m::{SyntheticMVarKind, SyntheticMVarKindApi};
+    use lean_types::lean::metavar_context::MetavarKind;
+    let opts = m.inner().inner().ctx().to_cold().options().clone();
+    if crate::options::get_bool_option(&opts, DEBUG_BY_AS_SORRY.get(), false)
+        && lean_calls::lean::meta::infer_type::is_prop(m.inner_mut(), r#type.clone())?
+    {
+        return with_ref(m, &tactic_code, |m| {
+            lean_calls::lean::meta::sorry::mk_labeled_sorry(m.inner_mut(), r#type, false, true)
+        });
+    }
+    let mvar = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+        m.inner_mut(),
+        LOption::some(r#type),
+        MetavarKind::SyntheticOpaque as u8,
+        Name::anonymous(),
+    )?;
+    let ExprView::Mvar { mvar_id } = mvar.view() else {
+        unreachable!("mkFreshExprMVar returns a metavariable")
+    };
+    let mvar_id = mvar_id.clone();
+    let r = m.inner().inner().ctx().r#ref().clone();
+    let saved = save_context(m)?;
+    let k = SyntheticMVarKind::tactic(tactic_code, saved, kind, delay_on_mvars);
+    register_synthetic_mvar(m, r, mvar_id, k)?;
+    Ok(mvar)
+}
+
+/// `mkInstMVar type extraErrorMsg?`: a synthetic metavariable for an instance, synthesized now or
+/// registered as pending.
+pub fn mk_inst_mvar(
+    m: &mut TermM<'_>,
+    r#type: Expr,
+    extra_error_msg_q: LOption<MessageData>,
+) -> TermResult<Expr> {
+    use lean_types::lean::elab::term::term_elab_m::{SyntheticMVarKind, SyntheticMVarKindApi};
+    use lean_types::lean::metavar_context::MetavarKind;
+    let mvar = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+        m.inner_mut(),
+        LOption::some(r#type),
+        MetavarKind::Synthetic as u8,
+        Name::anonymous(),
+    )?;
+    let ExprView::Mvar { mvar_id } = mvar.view() else {
+        unreachable!("mkFreshExprMVar returns a metavariable")
+    };
+    let mvar_id = mvar_id.clone();
+    let done = lean_calls::lean::elab::term::term_elab_m::synthesize_inst_m_var_core(
+        m,
+        mvar_id.clone(),
+        LOption::none(),
+        &extra_error_msg_q,
+    )?;
+    if !done {
+        register_synthetic_mvar_with_curr_ref(
+            m,
+            mvar_id,
+            SyntheticMVarKind::type_class(extra_error_msg_q),
+        )?;
+    }
+    Ok(mvar)
+}
