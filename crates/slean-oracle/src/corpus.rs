@@ -941,9 +941,10 @@ pub fn test_toolchain(
     src: Option<&Path>,
 ) -> Result<PathBuf, String> {
     let mut k = KeyBuilder::new("test-toolchain");
-    k.u64(3).str(&ctx.reference.dir.to_string_lossy());
+    // 4: one directory per binary (not per environment).
+    k.u64(4).str(&ctx.reference.dir.to_string_lossy());
     match slean {
-        Some(sl) => k.str("slean").hash(sl.id),
+        Some(sl) => k.str("slean").hash(sl.bin_id),
         None => k.str("reference"),
     };
     k.str(

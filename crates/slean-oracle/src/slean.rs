@@ -25,6 +25,10 @@ pub struct Slean {
     /// Hash of the binary, of its sibling `lake` if any, and of `env`: results cached for one
     /// binary and environment are reused only for them.
     pub id: H,
+    /// Hash of the binary and its `lake` alone: what a toolchain directory holding them depends on
+    /// (one per binary, whatever the environment, so programs that key caches on their own path,
+    /// like import images, see the same binary in every pass).
+    pub bin_id: H,
     /// Extra environment of every slean process (`--slean-env`, e.g. a mode switch).
     pub env: Vec<(String, String)>,
     /// slean's own `lake`, when the binary has one next to it (`cargo xtask slean` puts both
@@ -89,10 +93,21 @@ impl Slean {
             }
         }
         env.sort();
+        let bin_hash = hash::file(&bin)?;
+        let lake_hash = match &lake {
+            Some(l) => Some(hash::file(l)?),
+            None => None,
+        };
+        let mut b = hash::KeyBuilder::new("slean-binary");
+        b.hash(bin_hash);
+        if let Some(h) = lake_hash {
+            b.str("lake").hash(h);
+        }
+        let bin_id = b.finish();
         let mut k = hash::KeyBuilder::new("slean");
-        k.hash(hash::file(&bin)?);
-        if let Some(l) = &lake {
-            k.str("lake").hash(hash::file(l)?);
+        k.hash(bin_hash);
+        if let Some(h) = lake_hash {
+            k.str("lake").hash(h);
         }
         for (key, v) in &env {
             k.str(key).str(v);
@@ -106,6 +121,7 @@ impl Slean {
                 .is_ok_and(|s| s.success()),
             bin,
             id: k.finish(),
+            bin_id,
             env,
             lake,
         })

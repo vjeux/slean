@@ -20,6 +20,7 @@ mod lean_build;
 mod lean_patches;
 mod lean_scan;
 mod lint_exceptions;
+mod nightly;
 mod oracle;
 mod perf;
 mod port_reach;
@@ -61,6 +62,7 @@ fn usage() -> String {
         images_aot_check::USAGE,
         grammar_gen::USAGE,
         batch_check::USAGE,
+        nightly::USAGE,
         bench_summary::USAGE,
         scoreboard::USAGE,
         specs::USAGE,
@@ -117,6 +119,7 @@ fn main() {
         Some("images-aot-check") => images_aot_check::run(args),
         Some("grammar-gen") => grammar_gen::run(args),
         Some("batch-check") => batch_check::run(args),
+        Some("nightly") => nightly::run(args),
         Some("bench-summary") => bench_summary::run(args),
         Some("scoreboard") => scoreboard::run(args),
         Some("spec-check") => specs::run(args),
