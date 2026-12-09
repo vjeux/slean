@@ -1,9 +1,9 @@
 //! Port of Lean v4.36.0's `src/Lean/PrettyPrinter/Formatter.lean` (Copyright Sebastian Ullrich,
 //! Apache 2.0) on lean-obj's safe API, in `FormatterM` (lean-types' handle): the formatter's state
 //! operations and its combinator formatters. Formatters are Lean closures (`Formatter :=
-//! FormatterM Unit`), run with [`run`]. Functions that trace (`checkKind`, `symbolNoAntiquot`,
-//! `categoryFormatterCore`, `format`) and `parseToken` stay compiled for now and are called
-//! through lean-calls.
+//! FormatterM Unit`), run with [`run`]. Traces go through slean-core's TraceM on the CoreM
+//! underneath; `checkKind`, `categoryFormatterCore`, `format` and `parseToken` stay compiled for
+//! now and are called through lean-calls.
 
 #![forbid(unsafe_code)]
 
@@ -790,4 +790,151 @@ pub fn visit_atom(m: &mut FormatterM<'_>, k: Name) -> FResult<Obj> {
     push_token(m, info.clone(), val.clone(), false)?;
     go_left(m);
     unit()
+}
+
+// ---------------------------------------------------------------------------------------------
+// Symbols
+
+use lean_types::lean::message::{MessageData, MessageDataApi};
+
+/// `throwBacktrack`.
+pub fn throw_backtrack<T>() -> FResult<T> {
+    Err(Exception::internal(
+        lean_calls::lean::pretty_printer::basic::BACKTRACK_EXCEPTION_ID
+            .get()
+            .clone(),
+        lean_calls::lean::data::kv_map::EMPTY.get().clone(),
+    ))
+}
+
+fn msg_text(s: &str) -> MessageData {
+    slean_core::rt::message::of_format(Format::text(LString::new(s)))
+}
+
+fn msg_concat(parts: Vec<MessageData>) -> MessageData {
+    let mut it = parts.into_iter();
+    let first = it.next().unwrap_or_else(|| msg_text(""));
+    it.fold(first, MessageData::compose)
+}
+
+/// `trace[PrettyPrinter.format.backtrack] "unexpected syntax '{format stx}', expected symbol
+/// '{sym}'…"`, then `throwBacktrack`.
+fn backtrack_unexpected(
+    m: &mut FormatterM<'_>,
+    stx: &Syntax,
+    expected: &[&LString],
+) -> FResult<Obj> {
+    let cls = name(&["PrettyPrinter", "format", "backtrack"]);
+    slean_core::rt::trace::trace(m.inner_mut(), &cls, || {
+        let mut parts = vec![
+            msg_text("unexpected syntax '"),
+            slean_core::rt::message::of_format(lean_calls::init::data::format::syntax::format_stx(
+                stx.clone(),
+                lean_types::Option::none(),
+                false,
+            )),
+            msg_text("', expected symbol '"),
+        ];
+        for (i, s) in expected.iter().enumerate() {
+            if i > 0 {
+                parts.push(msg_text("' or '"));
+            }
+            parts.push(msg_text(s.as_str()));
+        }
+        parts.push(msg_text("'"));
+        msg_concat(parts)
+    })?;
+    throw_backtrack()
+}
+
+fn atom_info(stx: &Syntax) -> Option<SourceInfo> {
+    match stx.view() {
+        SyntaxView::Atom { info, .. } => Some(info.clone()),
+        _ => None,
+    }
+}
+
+/// `symbolNoAntiquot.formatter sym`: the token, or a backtrack when the syntax is another one.
+pub fn symbol_no_antiquot_formatter(m: &mut FormatterM<'_>, sym: LString) -> FResult<Obj> {
+    let stx = get_cur(m);
+    if lean_calls::init::meta::defs::is_token(sym.clone(), stx.clone()) {
+        // `isToken` holds only of atoms
+        let info = atom_info(&stx).expect("isToken holds only of atoms");
+        with_maybe_tag_with(m, get_expr_pos(&stx), |m| push_token(m, info, sym, false))?;
+        go_left(m);
+        unit()
+    } else {
+        backtrack_unexpected(m, &stx, &[&sym])
+    }
+}
+
+/// `rawCh.formatter ch trailingWs`.
+pub fn raw_ch_formatter(m: &mut FormatterM<'_>, ch: char, trailing_ws: bool) -> FResult<Obj> {
+    if !trailing_ws {
+        reset_lead_word(m)?;
+    }
+    let s = String::from(ch);
+    symbol_no_antiquot_formatter(m, LString::new(&s))
+}
+
+/// `unicodeSymbolNoAntiquot.formatter sym asciiSym preserveForPP`.
+pub fn unicode_symbol_no_antiquot_formatter(
+    m: &mut FormatterM<'_>,
+    sym: LString,
+    ascii_sym: LString,
+    preserve_for_pp: bool,
+) -> FResult<Obj> {
+    let stx = get_cur(m);
+    let uses_unicode = lean_calls::init::meta::defs::is_token(sym.clone(), stx.clone());
+    let uses_ascii = lean_calls::init::meta::defs::is_token(ascii_sym.clone(), stx.clone());
+    if uses_unicode || uses_ascii {
+        let info = atom_info(&stx).expect("isToken holds only of atoms");
+        let opts = m.inner().ctx().to_cold().options().clone();
+        let tk = if lean_calls::lean::pretty_printer::delaborator::options::get_pp_unicode(&opts)
+            && (!preserve_for_pp || uses_unicode)
+        {
+            sym
+        } else {
+            ascii_sym
+        };
+        with_maybe_tag_with(m, get_expr_pos(&stx), |m| push_token(m, info, tk, false))?;
+        go_left(m);
+        unit()
+    } else {
+        backtrack_unexpected(m, &stx, &[&sym, &ascii_sym])
+    }
+}
+
+/// Port entries of the symbol formatters.
+pub mod entries2 {
+    use super::*;
+
+    /// `throwBacktrack`.
+    pub fn throw_backtrack(_m: &mut FormatterM<'_>) -> FResult<Obj> {
+        super::throw_backtrack()
+    }
+    /// `symbolNoAntiquot.formatter`.
+    pub fn symbol_no_antiquot_formatter(m: &mut FormatterM<'_>, sym: LString) -> FResult<Obj> {
+        super::symbol_no_antiquot_formatter(m, sym)
+    }
+    /// `nonReservedSymbolNoAntiquot.formatter`: `symbolNoAntiquot.formatter`.
+    pub fn non_reserved_symbol_no_antiquot_formatter(
+        m: &mut FormatterM<'_>,
+        sym: LString,
+    ) -> FResult<Obj> {
+        super::symbol_no_antiquot_formatter(m, sym)
+    }
+    /// `rawCh.formatter`.
+    pub fn raw_ch_formatter(m: &mut FormatterM<'_>, ch: char, trailing_ws: bool) -> FResult<Obj> {
+        super::raw_ch_formatter(m, ch, trailing_ws)
+    }
+    /// `unicodeSymbolNoAntiquot.formatter`.
+    pub fn unicode_symbol_no_antiquot_formatter(
+        m: &mut FormatterM<'_>,
+        sym: LString,
+        ascii_sym: LString,
+        preserve_for_pp: bool,
+    ) -> FResult<Obj> {
+        super::unicode_symbol_no_antiquot_formatter(m, sym, ascii_sym, preserve_for_pp)
+    }
 }
