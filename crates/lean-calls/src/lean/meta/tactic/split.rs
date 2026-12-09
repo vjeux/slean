@@ -87,3 +87,8 @@ lean_obj::global! {
     /// `Lean.Meta.Split.discrGenExId`
     pub static DISCR_GEN_EX_ID: lean_types::lean::internal_exception_id::InternalExceptionId = "l_Lean_Meta_Split_discrGenExId";
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.Meta.matchMatcherApp?._at_._private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.generalizeMatchDiscrs.mkNewTarget.spec_0` (calls-aux.txt)
+    pub fn match_matcher_app_q_at_split(m: &mut lean_types::monad::MetaM<'_>, e: lean_types::lean::expr::Expr, also_cases_on: bool) -> core::result::Result<lean_types::Option<lean_types::lean::meta::r#match::matcher_app::basic::MatcherApp>, lean_types::lean::exception::Exception> = "l_Lean_Meta_matchMatcherApp_x3f___at___00__private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_generalizeMatchDiscrs_mkNewTarget_spec__0"(e, also_cases_on, m..4);
+}

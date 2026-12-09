@@ -1,0 +1,647 @@
+//! `Lean.Meta.Tactic.Split` (`Lean/Meta/Tactic/Split.lean`): splitting a `match`-expression
+//! with its splitter theorem (`applyMatchSplitter`, `splitMatch`), and `splitTarget?` /
+//! `splitLocalDecl?` for the `split` tactic.
+//!
+//! Not ported (the compiled originals run): the `match` simplification (`getSimpMatchContext`,
+//! `simpMatch`, `simpMatchCore`, which build `SimpM` methods), `withEqs` and
+//! `generalizeMatchDiscrs` (a `transform` with an `IO.Ref`).
+
+use crate::calls;
+use crate::meta::tactic::split_if::{SplitKind, find_split, split_if_local_decl, split_if_target};
+use crate::meta::tactic::util::throw_error;
+use crate::names;
+use lean_obj::{LArray, LeanStatic, Nat};
+use lean_types::List;
+
+use lean_types::init::prelude::Name;
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::{Expr, ExprApi, ExprView, FVarId, MVarId};
+use lean_types::lean::message::MessageDataApi;
+use lean_types::lean::meta::r#match::match_eqs_ext::{MatchEqns, MatchEqnsApi};
+use lean_types::lean::meta::r#match::matcher_app::basic::{MatcherApp, MatcherAppApi};
+use lean_types::lean::meta::r#match::matcher_info::{AltParamInfoApi, MatcherInfoApi};
+use lean_types::lean::meta::tactic::cases::ByCasesSubgoalApi;
+use lean_types::lean::meta::tactic::f_var_subst::FVarSubst;
+use lean_types::lean::meta::tactic::generalize::{GeneralizeArg, GeneralizeArgApi};
+use lean_types::monad::MetaM;
+use lean_types::prelude::*;
+use slean_core::m;
+use slean_core::rt::message::indent_expr;
+use slean_core::rt::trace::trace;
+use slean_core::rt::views::ExprExt;
+use slean_meta::basic::MetaOps;
+use slean_meta::imports::MetaResult;
+
+static TRACE_SPLIT_DEBUG: LeanStatic<Name> = LeanStatic::new();
+static TRACE_SPLIT_FAILURE: LeanStatic<Name> = LeanStatic::new();
+
+fn dotted(parts: &[&str]) -> Name {
+    parts.iter().fold(names::anonymous(), |n, s| {
+        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
+    })
+}
+
+/// The module's closed terms, built once at initialization.
+pub fn init() {
+    TRACE_SPLIT_DEBUG.set(dotted(&["split", "debug"]));
+    TRACE_SPLIT_FAILURE.set(dotted(&["split", "failure"]));
+}
+
+fn nat(n: &Nat) -> usize {
+    calls::nat_to_usize(n)
+}
+
+fn fvar_of(e: &Expr) -> Option<FVarId> {
+    match e.view() {
+        ExprView::Fvar { fvar_id } => Some(fvar_id.clone()),
+        _ => None,
+    }
+}
+
+fn goal_msg(g: &MVarId) -> lean_types::lean::message::MessageData {
+    lean_types::lean::message::MessageData::of_goal(g.clone())
+}
+
+/// `isDiscrGenException ex`.
+pub fn is_discr_gen_exception(ex: &Exception) -> bool {
+    lean_calls::lean::meta::tactic::split::is_discr_gen_exception(ex)
+}
+
+/// `mkDiscrGenErrorMsg e`.
+fn mk_discr_gen_error_msg(e: &Expr) -> lean_types::lean::message::MessageData {
+    m!(
+        "`split` tactic failed to generalize discriminant(s) at",
+        indent_expr(e),
+        "\nresulting expression was not type correct\npossible solution: generalize discriminant(s) manually before using `split`"
+    )
+}
+
+/// `throwDiscrGenError e`.
+fn throw_discr_gen_error<T>(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<T> {
+    throw_error(m, mk_discr_gen_error_msg(e))
+}
+
+/// `throwInternalMisuseError msg`.
+fn throw_internal_misuse_error<T>(
+    m: &mut MetaM<'_>,
+    msg: lean_types::lean::message::MessageData,
+) -> MetaResult<T> {
+    let note = lean_calls::lean::message::note(m!(
+        "This error typically occurs when the `split` tactic's internal functions have been used in a new metaprogram"
+    ));
+    throw_error(m, calls::message_append(msg, note))
+}
+
+/// `generalizeMatchPropDiscrs mvarId discrs`: the non-variable proof discriminants generalized.
+fn generalize_match_prop_discrs(
+    m: &mut MetaM<'_>,
+    mvar_id: &MVarId,
+    discrs: &[Expr],
+) -> MetaResult<(Vec<Expr>, MVarId)> {
+    m.with_mvar_context(mvar_id, |m| {
+        let mut g = mvar_id.clone();
+        let mut out = Vec::new();
+        for discr in discrs {
+            if fvar_of(discr).is_none()
+                && lean_calls::lean::meta::infer_type::is_proof(m, discr.clone())?
+            {
+                let arg = GeneralizeArg::mk(
+                    discr.clone(),
+                    lean_types::Option::none(),
+                    lean_types::Option::none(),
+                );
+                let (fvar_ids, g2) = crate::meta::tactic::generalize::generalize(
+                    m,
+                    &g,
+                    &[arg],
+                    slean_meta::basic::TransparencyMode::Instances,
+                )?;
+                g = g2;
+                out.push(Expr::fvar(fvar_ids[0].clone()));
+                continue;
+            }
+            out.push(discr.clone());
+        }
+        Ok((out, g))
+    })
+}
+
+/// `substDiscrEqs mvarId fvarSubst discrEqs`.
+fn subst_discr_eqs(
+    m: &mut MetaM<'_>,
+    mvar_id: &MVarId,
+    fvar_subst: FVarSubst,
+    discr_eqs: &[FVarId],
+) -> MetaResult<MVarId> {
+    m.with_mvar_context(mvar_id, |m| {
+        let mut g = mvar_id.clone();
+        let mut subst = fvar_subst;
+        for f in discr_eqs {
+            let e = crate::meta::tactic::fvar_subst::apply(&subst, &Expr::fvar(f.clone()));
+            if let Some(f) = fvar_of(&e) {
+                let (f, g2) = crate::meta::tactic::subst::heq_to_eq(m, &g, &f, true)?;
+                match crate::meta::tactic::subst::subst_core_q(
+                    m,
+                    &g2,
+                    &f,
+                    false,
+                    subst.clone(),
+                    true,
+                    false,
+                )? {
+                    Some((s, g3)) => {
+                        g = g3;
+                        subst = s;
+                    }
+                    None => match crate::meta::tactic::subst::subst_core_q(
+                        m,
+                        &g2,
+                        &f,
+                        true,
+                        subst.clone(),
+                        true,
+                        false,
+                    )? {
+                        Some((s, g3)) => {
+                            g = g3;
+                            subst = s;
+                        }
+                        None => g = g2,
+                    },
+                }
+            }
+        }
+        Ok(g)
+    })
+}
+
+/// `applyMatchSplitter mvarId matcherDeclName us params discrs`.
+pub fn apply_match_splitter(
+    m: &mut MetaM<'_>,
+    mvar_id: &MVarId,
+    matcher_decl_name: &Name,
+    us: &[lean_types::lean::level::Level],
+    params: &[Expr],
+    discrs: &[Expr],
+) -> MetaResult<List<MVarId>> {
+    let info = lean_calls::lean::meta::r#match::matcher_info::get_matcher_info_core_q(
+        m.env().clone(),
+        matcher_decl_name.clone(),
+    )
+    .get()
+    .cloned();
+    let Some(info) = info else {
+        let msg = m!(
+            "Internal error in `split` tactic: `",
+            lean_calls::lean::message::of_const_name(matcher_decl_name.clone(), false),
+            "` is not an auxiliary declaration used to encode `match`-expressions"
+        );
+        return throw_internal_misuse_error(m, msg);
+    };
+    let match_eqns: MatchEqns = lean_calls::lean::meta::r#match::match_eqs::get_equations_for_impl(
+        m,
+        matcher_decl_name.clone(),
+    )?;
+    let splitter_pre = crate::expr_util::mk_app_n(
+        Expr::r#const(
+            match_eqns.splitter_name().clone(),
+            List::from_vec(us.to_vec()),
+        ),
+        params.to_vec(),
+    );
+    let splitter_ty = m.infer_type(splitter_pre)?;
+    let motive_type = match lean_calls::lean::meta::basic::whnf_forall(m, splitter_ty)?.view() {
+        ExprView::ForallE { binder_type, .. } => binder_type.clone(),
+        _ => calls::default_expr(),
+    };
+    trace(m, TRACE_SPLIT_DEBUG.get(), || {
+        m!("applyMatchSplitter\n", goal_msg(mvar_id))
+    })?;
+    let (discrs, g) = generalize_match_prop_discrs(m, mvar_id, discrs)?;
+    trace(m, TRACE_SPLIT_DEBUG.get(), || {
+        m!("after generalizeMatchPropDiscrs\n", goal_msg(&g))
+    })?;
+    let r = lean_calls::lean::meta::tactic::split::generalize_match_discrs(
+        m,
+        g,
+        matcher_decl_name.clone(),
+        motive_type.clone(),
+        LArray::from_vec(discrs.clone()),
+    )?;
+    let discr_fvar_ids: Vec<FVarId> = r.fst().iter().cloned().collect();
+    let discr_eqs: Vec<FVarId> = r.snd().fst().iter().cloned().collect();
+    let g = r.snd().snd().clone();
+    trace(m, TRACE_SPLIT_DEBUG.get(), || {
+        m!("after generalizeMatchDiscrs\n", goal_msg(&g))
+    })?;
+    let targets: Vec<Expr> = discr_fvar_ids
+        .iter()
+        .map(|f| Expr::fvar(f.clone()))
+        .collect();
+    let g = crate::meta::tactic::cases::generalize_targets_eq(m, &g, motive_type, &targets)?;
+    m.with_mvar_context(&g, |m| {
+        trace(m, TRACE_SPLIT_DEBUG.get(), || {
+            let eqs: Vec<lean_types::lean::message::MessageData> = discr_eqs
+                .iter()
+                .map(|f| lean_calls::lean::message::of_expr(Expr::fvar(f.clone())))
+                .collect();
+            calls::message_append(
+                calls::string_to_message_data("discrEqs after generalizeTargetsEq: "),
+                slean_core::rt::message::of_list(List::from_vec(eqs)),
+            )
+        })
+    })?;
+    trace(m, TRACE_SPLIT_DEBUG.get(), || {
+        m!("after generalize\n", goal_msg(&g))
+    })?;
+    let num_eqs = discrs.len();
+    let (discr_fvar_ids_new, g) =
+        crate::meta::tactic::intro::intro_n(m, &g, discrs.len(), List::nil(), false)?;
+    trace(m, TRACE_SPLIT_DEBUG.get(), || {
+        m!("after introN\n", goal_msg(&g))
+    })?;
+    let discrs_new: Vec<Expr> = discr_fvar_ids_new
+        .iter()
+        .map(|f| Expr::fvar(f.clone()))
+        .collect();
+    let mvar_type = crate::meta::tactic::util::get_type(m, &g)?;
+    let elim_univ = m.with_mvar_context(&g, |m| {
+        lean_calls::lean::meta::infer_type::get_level(m, mvar_type.clone())
+    })?;
+    let mut us: Vec<_> = us.to_vec();
+    match info.u_elim_pos_q().get() {
+        Some(pos) => {
+            let pos = nat(pos);
+            if pos < us.len() {
+                us[pos] = elim_univ;
+            }
+        }
+        None => {
+            if !calls::level_is_zero(&elim_univ) {
+                let msg = m!(
+                    "`split` tactic failed to split a match-expression: The splitter auxiliary theorem `",
+                    lean_calls::lean::message::of_const_name(
+                        match_eqns.splitter_name().clone(),
+                        false
+                    ),
+                    "` can only eliminate into `Prop`"
+                );
+                return throw_error(m, msg);
+            }
+        }
+    }
+    let splitter = crate::expr_util::mk_app_n(
+        Expr::r#const(match_eqns.splitter_name().clone(), List::from_vec(us)),
+        params.to_vec(),
+    );
+    let num_alts = match_eqns.eqn_names().len();
+    let alt_infos: Vec<_> = match_eqns
+        .splitter_match_info()
+        .alt_infos()
+        .iter()
+        .cloned()
+        .collect();
+    let num_discr_eqs =
+        nat(&lean_calls::lean::meta::r#match::matcher_info::get_num_discr_eqs(&info));
+    m.with_mvar_context(&g, |m| {
+        let motive = calls::mk_lambda_fvars(m, &discrs_new, mvar_type.clone())?;
+        let mut args = vec![motive];
+        args.extend(discrs_new.iter().cloned());
+        let splitter = crate::expr_util::mk_app_n(splitter, args);
+        // `check` (default transparency `.all`).
+        lean_calls::lean::meta::check::meta_check(m, splitter.clone(), 0)?;
+        trace(m, TRACE_SPLIT_DEBUG.get(), || m!("after check splitter"))?;
+        let mvar_ids = lean_calls::lean::meta::tactic::apply::apply_n(
+            m,
+            g.clone(),
+            splitter,
+            Nat::from_u64(num_alts as u64),
+            true,
+        )?;
+        let mut out: Vec<MVarId> = Vec::new();
+        for (i, mvar_id) in mvar_ids.iter().enumerate() {
+            let alt_info = alt_infos.get(i).cloned().expect("an alternative's info");
+            let mvar_id = if alt_info.has_unit_thunk() {
+                trace(m, TRACE_SPLIT_DEBUG.get(), || {
+                    m!(
+                        "introducing unit param for alt ",
+                        calls::string_to_message_data(&i.to_string())
+                    )
+                })?;
+                let (unit_fvar_id, g) = crate::meta::tactic::intro::intro1(m, mvar_id)?;
+                crate::meta::tactic::clear::try_clear(m, &g, &unit_fvar_id)?
+            } else {
+                let n = nat(alt_info.num_fields()) + nat(alt_info.num_overlaps());
+                crate::meta::tactic::intro::intro_n(m, mvar_id, n, List::nil(), false)?.1
+            };
+            trace(m, TRACE_SPLIT_DEBUG.get(), || {
+                m!("before unifyEqs\n", goal_msg(&mvar_id))
+            })?;
+            match crate::meta::tactic::cases::unify_eqs_q(
+                m,
+                num_discr_eqs + num_eqs,
+                &mvar_id,
+                crate::meta::tactic::fvar_subst::empty(),
+                None,
+            )? {
+                None => {}
+                Some((mvar_id, subst)) => {
+                    trace(m, TRACE_SPLIT_DEBUG.get(), || {
+                        m!("after unifyEqs\n", goal_msg(&mvar_id))
+                    })?;
+                    let mvar_id = subst_discr_eqs(m, &mvar_id, subst, &discr_eqs)?;
+                    out.push(mvar_id);
+                }
+            }
+        }
+        Ok(List::from_vec(out))
+    })
+}
+
+/// `splitMatch mvarId e`.
+pub fn split_match(m: &mut MetaM<'_>, mvar_id: &MVarId, e: &Expr) -> MetaResult<List<MVarId>> {
+    m.with_mvar_context(mvar_id, |m| {
+        let app: Option<MatcherApp> =
+            lean_calls::lean::meta::tactic::split::match_matcher_app_q_at_split(
+                m,
+                e.clone(),
+                false,
+            )?
+            .get()
+            .cloned();
+        let Some(app) = app else {
+            let msg = m!(
+                "Internal error in `split` tactic: Match application expected",
+                indent_expr(e)
+            );
+            return throw_internal_misuse_error(m, msg);
+        };
+        let match_eqns: MatchEqns =
+            lean_calls::lean::meta::r#match::match_eqs::get_equations_for_impl(
+                m,
+                app.matcher_name().clone(),
+            )?;
+        let levels: Vec<_> = app.matcher_levels().iter().cloned().collect();
+        let params: Vec<Expr> = app.params().iter().cloned().collect();
+        let discrs: Vec<Expr> = app.discrs().iter().cloned().collect();
+        let mvar_ids =
+            apply_match_splitter(m, mvar_id, app.matcher_name(), &levels, &params, &discrs)?;
+        let mut out = Vec::new();
+        for (i, g) in mvar_ids.iter().enumerate() {
+            let eqn = match_eqns
+                .eqn_names()
+                .get(i)
+                .cloned()
+                .unwrap_or_else(names::anonymous);
+            let g = lean_calls::lean::meta::tactic::split::simp_match_target_core(
+                m,
+                g.clone(),
+                app.matcher_name().clone(),
+                eqn,
+            )?;
+            out.push(g);
+        }
+        Ok(List::from_vec(out))
+    })
+}
+
+fn is_ite_or_dite(e: &Expr) -> bool {
+    e.get_app_num_args() == 5
+        && matches!(e.get_app_fn().view(), ExprView::Const { decl_name, .. }
+            if calls::name_beq(decl_name, &names::simple("ite")) || calls::name_beq(decl_name, &names::simple("dite")))
+}
+
+/// `commitWhenSome? x`.
+fn commit_when_some<T>(
+    m: &mut MetaM<'_>,
+    x: impl FnOnce(&mut MetaM<'_>) -> MetaResult<Option<T>>,
+) -> MetaResult<Option<T>> {
+    let s = m.save_state()?;
+    match x(m) {
+        Ok(Some(a)) => Ok(Some(a)),
+        Ok(None) => {
+            m.restore(&s)?;
+            Ok(None)
+        }
+        Err(e) => {
+            m.restore(&s)?;
+            Err(e)
+        }
+    }
+}
+
+/// `splitTarget? mvarId splitIte useNewSemantics`.
+pub fn split_target(
+    m: &mut MetaM<'_>,
+    mvar_id: &MVarId,
+    split_ite: bool,
+    use_new: bool,
+) -> MetaResult<Option<List<MVarId>>> {
+    commit_when_some(m, |m| {
+        m.with_mvar_context(mvar_id, |m| {
+            let target = crate::meta::tactic::util::get_type(m, mvar_id)?;
+            let target = m.instantiate_mvars(target);
+            let kind = if split_ite {
+                SplitKind::Both
+            } else {
+                SplitKind::Match
+            };
+            let mut bad_cases: Vec<Expr> = Vec::new();
+            loop {
+                let Some(e) = find_split(m, target.clone(), kind, &bad_cases)? else {
+                    trace(m, TRACE_SPLIT_DEBUG.get(), || {
+                        m!("did not find term to split\n", goal_msg(mvar_id))
+                    })?;
+                    return Ok(None);
+                };
+                if is_ite_or_dite(&e) {
+                    return Ok(split_if_target(m, mvar_id, None, use_new)?.map(|(s1, s2)| {
+                        List::from_vec(vec![s1.mvar_id().clone(), s2.mvar_id().clone()])
+                    }));
+                }
+                match lean_obj::except::try_catch(
+                    m,
+                    |m| split_match(m, mvar_id, &e).map(Some),
+                    |_, ex| Err(ex),
+                ) {
+                    Ok(r) => return Ok(r),
+                    Err(ex)
+                        if lean_obj::except::LeanException::is_interrupt(&ex)
+                            || lean_obj::except::LeanException::is_runtime(&ex) =>
+                    {
+                        return Err(ex);
+                    }
+                    Err(ex) => {
+                        if is_discr_gen_exception(&ex) {
+                            trace(m, TRACE_SPLIT_FAILURE.get(), || mk_discr_gen_error_msg(&e))?;
+                        } else {
+                            let ex_msg = lean_calls::lean::exception::to_message_data(ex.clone());
+                            trace(m, TRACE_SPLIT_FAILURE.get(), || {
+                                m!(
+                                    "`split` tactic failed at",
+                                    indent_expr(&e),
+                                    "\n",
+                                    ex_msg.clone()
+                                )
+                            })?;
+                        }
+                        bad_cases.push(e);
+                    }
+                }
+            }
+        })
+    })
+}
+
+/// `splitLocalDecl? mvarId fvarId`.
+pub fn split_local_decl(
+    m: &mut MetaM<'_>,
+    mvar_id: &MVarId,
+    fvar_id: &FVarId,
+) -> MetaResult<Option<List<MVarId>>> {
+    commit_when_some(m, |m| {
+        m.with_mvar_context(mvar_id, |m| {
+            let ty = m.infer_type(Expr::fvar(fvar_id.clone()))?;
+            let ty = m.instantiate_mvars(ty);
+            let Some(e) = find_split(m, ty, SplitKind::Both, &[])? else {
+                return Ok(None);
+            };
+            if is_ite_or_dite(&e) {
+                return Ok(split_if_local_decl(m, mvar_id, fvar_id, None)?
+                    .map(|(g1, g2)| List::from_vec(vec![g1, g2])));
+            }
+            let result = commit_when_some(m, |m| {
+                let attempt = lean_obj::except::try_catch(
+                    m,
+                    |m| {
+                        let (fvar_ids, g) = crate::meta::tactic::revert::revert(
+                            m,
+                            mvar_id,
+                            &[fvar_id.clone()],
+                            false,
+                            false,
+                        )?;
+                        let num = fvar_ids.len();
+                        let gs = split_match(m, &g, &e)?;
+                        let mut out = Vec::new();
+                        for g in gs.iter() {
+                            out.push(crate::meta::tactic::intro::intro_np(m, g, num)?.1);
+                        }
+                        Ok(Some(List::from_vec(out)))
+                    },
+                    |_, ex| {
+                        if is_discr_gen_exception(&ex) {
+                            Ok(None)
+                        } else {
+                            Err(ex)
+                        }
+                    },
+                )?;
+                Ok(attempt)
+            })?;
+            if result.is_some() {
+                return Ok(result);
+            }
+            // Generalization failed: try again on an `assert`ed copy.
+            let decl = m.get_fvar_decl(fvar_id)?;
+            use slean_meta::basic::LocalDeclExt;
+            let is_let = matches!(
+                decl.view(),
+                lean_types::lean::local_context::LocalDeclView::Ldecl { nondep: false, .. }
+            );
+            let goal_ty = crate::meta::tactic::util::get_type(m, mvar_id)?;
+            let depends = is_let
+                || calls::expr_depends_on(m, &goal_ty, fvar_id)?
+                || lean_calls::lean::meta::basic::has_forward_deps(m, fvar_id.clone())?;
+            if depends {
+                let decl_ty = decl.type_().clone();
+                let user_name = match decl.view() {
+                    lean_types::lean::local_context::LocalDeclView::Cdecl { user_name, .. }
+                    | lean_types::lean::local_context::LocalDeclView::Ldecl { user_name, .. } => {
+                        user_name.clone()
+                    }
+                    _ => unreachable!(),
+                };
+                let r = lean_obj::except::try_catch(
+                    m,
+                    |m| {
+                        let g = crate::meta::tactic::assert::assert(
+                            m,
+                            mvar_id,
+                            user_name,
+                            decl_ty,
+                            Expr::fvar(fvar_id.clone()),
+                        )?;
+                        let gs = split_match(m, &g, &e)?;
+                        let mut out = Vec::new();
+                        for g in gs.iter() {
+                            out.push(crate::meta::tactic::intro::intro1p(m, g)?.1);
+                        }
+                        Ok(Some(List::from_vec(out)))
+                    },
+                    |m, ex| {
+                        if is_discr_gen_exception(&ex) {
+                            throw_discr_gen_error(m, &e)
+                        } else {
+                            Err(ex)
+                        }
+                    },
+                )?;
+                return Ok(r);
+            }
+            throw_discr_gen_error(m, &e)
+        })
+    })
+}
+
+/// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+pub mod exports {
+    use super::*;
+
+    pub fn split_match(m: &mut MetaM<'_>, mvar_id: MVarId, e: Expr) -> MetaResult<List<MVarId>> {
+        crate::init_ports();
+        super::split_match(m, &mvar_id, &e)
+    }
+
+    pub fn apply_match_splitter(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        matcher_decl_name: Name,
+        us: LArray<lean_types::lean::level::Level>,
+        params: LArray<Expr>,
+        discrs: LArray<Expr>,
+    ) -> MetaResult<List<MVarId>> {
+        crate::init_ports();
+        let us: Vec<_> = us.iter().cloned().collect();
+        let params: Vec<_> = params.iter().cloned().collect();
+        let discrs: Vec<_> = discrs.iter().cloned().collect();
+        super::apply_match_splitter(m, &mvar_id, &matcher_decl_name, &us, &params, &discrs)
+    }
+
+    pub fn split_target_q(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        split_ite: bool,
+        use_new: bool,
+    ) -> MetaResult<lean_types::Option<List<MVarId>>> {
+        crate::init_ports();
+        Ok(
+            match super::split_target(m, &mvar_id, split_ite, use_new)? {
+                Some(gs) => lean_types::Option::some(gs),
+                None => lean_types::Option::none(),
+            },
+        )
+    }
+
+    pub fn split_local_decl_q(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        fvar_id: FVarId,
+    ) -> MetaResult<lean_types::Option<List<MVarId>>> {
+        crate::init_ports();
+        Ok(match super::split_local_decl(m, &mvar_id, &fvar_id)? {
+            Some(gs) => lean_types::Option::some(gs),
+            None => lean_types::Option::none(),
+        })
+    }
+}
