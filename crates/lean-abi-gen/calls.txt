@@ -182,7 +182,6 @@ Lean.Meta.Tactic.Clear
 Lean.Meta.Transform
 Lean.Data.Format
 Lean.PrettyPrinter.Delaborator.Options
-Lean.AuxRecursor
 # Frontend's batch 3 (slean-elab: Lean.Elab.ParseImportsFast, Lean.Elab.Import, Lean.Language.Basic,
 # Lean.Language.Util): IO errors' messages, JSON printing, name maps and sets, deprecated modules,
 # search paths, the module-package extension, and the ported modules' own compiled declarations.
