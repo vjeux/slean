@@ -276,3 +276,212 @@ pub mod entries2 {
         super::add_omission_info(m, pos, stx, e, reason)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Term information
+
+use lean_containers::TreeMapExt as _;
+use lean_types::lean::elab::info_tree::types::{
+    DelabTermInfo, DelabTermInfoApi, ElabInfo, ElabInfoApi, FieldInfo, FieldInfoApi, Info, InfoApi,
+    TermInfo, TermInfoApi,
+};
+use lean_types::lean::pretty_printer::delaborator::basic::StateApi as DelabStateApi;
+use lean_types::lean_std::data::tree_map::basic::TreeMap;
+
+lean_obj::import! {
+    /// `fun _ => pure s`: the docstring closure `addDelabTermInfo` makes of `docString?`, as
+    /// compiled code builds it.
+    pap fn doc_string_lam_pap(s: Obj) -> lean_obj::closure::Closure = "l_Lean_PrettyPrinter_Delaborator_addDelabTermInfo___redArg___lam__0___boxed" / 3;
+}
+
+/// `getLCtx`.
+fn lctx(m: &DelabM<'_>) -> lean_types::lean::local_context::LocalContext {
+    use lean_types::lean::meta::basic::ContextApi as _;
+    m.inner().ctx().lctx().clone()
+}
+
+/// `modify fun s => { s with infos := s.infos.insert pos info }`.
+fn insert_info(m: &mut DelabM<'_>, pos: Nat, info: Info) {
+    m.state().update(|s| {
+        let infos: TreeMap<Nat, Info> = TreeMap::from_obj(s.infos().clone());
+        let infos = infos.insert(|a: &Nat, b: &Nat| a.cmp(b), pos, info);
+        s.with_infos(infos.into_obj())
+    });
+}
+
+/// `addTermInfo.mkTermInfo stx e isBinder`.
+fn mk_term_info(m: &DelabM<'_>, stx: Syntax, e: Expr, is_binder: bool) -> TermInfo {
+    TermInfo::mk(
+        ElabInfo::mk(name(&["Delab"]), stx),
+        lctx(m),
+        lean_types::Option::none(),
+        e,
+        is_binder,
+        false,
+    )
+}
+
+/// `addTermInfo pos stx e isBinder`.
+pub fn add_term_info(m: &mut DelabM<'_>, pos: Nat, stx: Syntax, e: Expr, is_binder: bool) {
+    let ti = mk_term_info(m, stx, e, is_binder);
+    insert_info(m, pos, Info::of_term_info(ti));
+}
+
+/// `addFieldInfo pos projName fieldName stx val`.
+pub fn add_field_info(
+    m: &mut DelabM<'_>,
+    pos: Nat,
+    proj_name: Name,
+    field_name: Name,
+    stx: Syntax,
+    val: Expr,
+) {
+    let fi = FieldInfo::mk(proj_name, field_name, lctx(m), val, stx);
+    insert_info(m, pos, Info::of_field_info(fi));
+}
+
+/// `addDelabTermInfo pos stx e isBinder location? docString? mkDocString? explicit`.
+#[allow(clippy::too_many_arguments)]
+pub fn add_delab_term_info(
+    m: &mut DelabM<'_>,
+    pos: Nat,
+    stx: Syntax,
+    e: Expr,
+    is_binder: bool,
+    location: lean_types::Option<lean_types::lean::data::declaration_range::DeclarationLocation>,
+    doc_string: lean_types::Option<LString>,
+    mk_doc_string: lean_types::Option<Obj>,
+    explicit: bool,
+) {
+    let ti = mk_term_info(m, stx, e, is_binder);
+    // `mkDocString? <|> docString?.map (fun _ => pure ·)`
+    let mk = match (mk_doc_string.get(), doc_string.get()) {
+        (Some(f), _) => lean_types::Option::some(f.clone()),
+        (None, Some(s)) => {
+            lean_types::Option::some(doc_string_lam_pap(s.clone().into_obj()).into_obj())
+        }
+        (None, None) => lean_types::Option::none(),
+    };
+    let dti = DelabTermInfo::mk(ti, location, mk, explicit);
+    insert_info(m, pos, Info::of_delab_term_info(dti));
+}
+
+/// `annotateTermInfo stx`: annotated at the current position, with its term information.
+pub fn annotate_term_info(m: &mut DelabM<'_>, stx: TSyntax) -> Result<TSyntax, Exception> {
+    let stx = annotate_cur_pos(m, stx)?;
+    let pos = get_pos(m);
+    let e = get_expr(m);
+    add_term_info(m, pos, stx.raw().clone(), e, false);
+    Ok(stx)
+}
+
+/// `annotateTermInfoUnlessAnnotated stx`.
+pub fn annotate_term_info_unless_annotated(
+    m: &mut DelabM<'_>,
+    stx: TSyntax,
+) -> Result<TSyntax, Exception> {
+    use lean_types::init::prelude::SourceInfoView;
+    if let Some(info) = lean_calls::init::prelude::get_info_q(stx.raw()).get() {
+        if let SourceInfoView::Synthetic { pos, end_pos, .. } = info.view() {
+            if pos.byte_idx() == end_pos.byte_idx() {
+                let p = pos.byte_idx().clone();
+                let annotated = m.with_state(|s| {
+                    TreeMap::<Nat, Info>::from_obj(s.infos().clone())
+                        .contains(|a: &Nat, b: &Nat| a.cmp(b), &p)
+                });
+                if annotated {
+                    return Ok(stx);
+                }
+            }
+        }
+    }
+    annotate_term_info(m, stx)
+}
+
+/// Port entries of the term-information functions.
+pub mod entries3 {
+    use super::*;
+
+    fn run(m: &mut DelabM<'_>, d: Obj) -> Result<TSyntax, Exception> {
+        lean_obj::closure::Closure::from_obj(d)
+            .call(m, Vec::new())
+            .map(TSyntax::from_obj)
+            .map_err(Exception::from_obj)
+    }
+
+    /// `addTermInfo`.
+    pub fn add_term_info(
+        m: &mut DelabM<'_>,
+        pos: Nat,
+        stx: Syntax,
+        e: Expr,
+        is_binder: bool,
+    ) -> Result<Obj, Exception> {
+        super::add_term_info(m, pos, stx, e, is_binder);
+        Ok(Obj::boxed(0))
+    }
+    /// `addFieldInfo`.
+    pub fn add_field_info(
+        m: &mut DelabM<'_>,
+        pos: Nat,
+        proj_name: Name,
+        field_name: Name,
+        stx: Syntax,
+        val: Expr,
+    ) -> Result<Obj, Exception> {
+        super::add_field_info(m, pos, proj_name, field_name, stx, val);
+        Ok(Obj::boxed(0))
+    }
+    /// `addDelabTermInfo`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn add_delab_term_info(
+        m: &mut DelabM<'_>,
+        pos: Nat,
+        stx: Syntax,
+        e: Expr,
+        is_binder: bool,
+        location: lean_types::Option<
+            lean_types::lean::data::declaration_range::DeclarationLocation,
+        >,
+        doc_string: lean_types::Option<LString>,
+        mk_doc_string: lean_types::Option<Obj>,
+        explicit: bool,
+    ) -> Result<Obj, Exception> {
+        super::add_delab_term_info(
+            m,
+            pos,
+            stx,
+            e,
+            is_binder,
+            location,
+            doc_string,
+            mk_doc_string,
+            explicit,
+        );
+        Ok(Obj::boxed(0))
+    }
+    /// `annotateTermInfo`.
+    pub fn annotate_term_info(m: &mut DelabM<'_>, stx: TSyntax) -> Result<TSyntax, Exception> {
+        super::annotate_term_info(m, stx)
+    }
+    /// `annotateTermInfoUnlessAnnotated`.
+    pub fn annotate_term_info_unless_annotated(
+        m: &mut DelabM<'_>,
+        stx: TSyntax,
+    ) -> Result<TSyntax, Exception> {
+        super::annotate_term_info_unless_annotated(m, stx)
+    }
+    /// `withAnnotateTermInfo`.
+    pub fn with_annotate_term_info(m: &mut DelabM<'_>, d: Obj) -> Result<TSyntax, Exception> {
+        let stx = run(m, d)?;
+        super::annotate_term_info(m, stx)
+    }
+    /// `withAnnotateTermInfoUnlessAnnotated`.
+    pub fn with_annotate_term_info_unless_annotated(
+        m: &mut DelabM<'_>,
+        d: Obj,
+    ) -> Result<TSyntax, Exception> {
+        let stx = run(m, d)?;
+        super::annotate_term_info_unless_annotated(m, stx)
+    }
+}

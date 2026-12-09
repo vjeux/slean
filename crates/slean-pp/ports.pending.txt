@@ -1,2 +1,9 @@
 # Ported declarations waiting for their batch's landing gate (spec 004 FR3).
 Lean.PrettyPrinter.Formatter.categoryFormatterCore = formatter::entries4::category_formatter_core
+Lean.PrettyPrinter.Delaborator.addTermInfo = delab_basic::entries3::add_term_info
+Lean.PrettyPrinter.Delaborator.addFieldInfo = delab_basic::entries3::add_field_info
+Lean.PrettyPrinter.Delaborator.addDelabTermInfo = delab_basic::entries3::add_delab_term_info
+Lean.PrettyPrinter.Delaborator.annotateTermInfo = delab_basic::entries3::annotate_term_info
+Lean.PrettyPrinter.Delaborator.annotateTermInfoUnlessAnnotated = delab_basic::entries3::annotate_term_info_unless_annotated
+Lean.PrettyPrinter.Delaborator.withAnnotateTermInfo = delab_basic::entries3::with_annotate_term_info
+Lean.PrettyPrinter.Delaborator.withAnnotateTermInfoUnlessAnnotated = delab_basic::entries3::with_annotate_term_info_unless_annotated
