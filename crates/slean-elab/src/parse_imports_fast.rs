@@ -630,7 +630,7 @@ pub fn parse_imports_prime(input: LString, file_name: LString) -> Result<ModuleH
 }
 
 /// `IO.println s` at `IO`: `s` and a newline through the standard output's `putStr`.
-fn println(s: LString) -> Result<Obj, IoError> {
+pub(crate) fn println(s: LString) -> Result<Obj, IoError> {
     let stdout = get_stdout();
     let r = Closure::cast_ref(stdout.put_str()).apply2(s.push('\n').into_obj(), Obj::boxed(0));
     decode_est_out(r).map_err(IoError::from_obj)

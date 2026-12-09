@@ -13,6 +13,7 @@ pub mod decl_util;
 pub mod declaration_range;
 pub mod error_utils;
 pub mod exception;
+pub mod import;
 pub mod info_tree {
     pub mod main;
 }
