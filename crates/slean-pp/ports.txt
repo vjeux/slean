@@ -321,3 +321,13 @@ _private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborato
 Lean.PrettyPrinter.Delaborator.delabForall = delab_builtins::entries14::delab_forall
 _private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabLamAux = delab_builtins::entries15::delab_lam_aux
 Lean.PrettyPrinter.Delaborator.delabLam = delab_builtins::entries15::delab_lam
+# Delaborator: mdata, do, PProd.mk, delabConst, withFnRefWhenTagAppFns (batch switched on after its landing gate):
+_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.reflectDataValue = delab_builtins::entries16::reflect_data_value
+Lean.PrettyPrinter.Delaborator.delabMData = delab_builtins::entries16::delab_m_data
+Lean.PrettyPrinter.Delaborator.delabDoElems = delab_builtins::entries17::delab_do_elems
+Lean.PrettyPrinter.Delaborator.delabDo = delab_builtins::entries17::delab_do
+Lean.PrettyPrinter.Delaborator.delabPProdMkCore = delab_builtins::entries18::delab_p_prod_mk_core
+Lean.PrettyPrinter.Delaborator.delabPProdMk = delab_builtins::entries18::delab_p_prod_mk
+Lean.PrettyPrinter.Delaborator.delabMProdMk = delab_builtins::entries18::delab_m_prod_mk
+Lean.PrettyPrinter.Delaborator.delabConst = delab_builtins::entries19::delab_const
+Lean.PrettyPrinter.Delaborator.withFnRefWhenTagAppFns = delab_builtins::entries20::with_fn_ref_when_tag_app_fns
