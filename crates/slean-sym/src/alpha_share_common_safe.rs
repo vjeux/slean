@@ -3,8 +3,7 @@
 //! `shareCommonAlphaInc`), with `AlphaKey`'s hash and equality on the children's pointers.
 //!
 //! Safe code over lean-types handles and lean-containers, calling compiled Lean through
-//! lean-calls; written for export! (`ports.pending.txt` until the batch's landing gate). The
-//! unsafe hand-written port in `alpha_share_common.rs` stays on until then.
+//! lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::expr_ptr::{hash_ptr_expr, is_same_expr};
 use lean_calls::lean::data::kv_map::eqv as kv_map_eqv;
@@ -28,7 +27,7 @@ crate::name! {
 }
 
 type Cache = HashMap<ExprPtr, Expr>;
-type Set = lean_types::lean::data::persistent_hash_set::PersistentHashSet<AlphaKey>;
+pub(crate) type Set = lean_types::lean::data::persistent_hash_set::PersistentHashSet<AlphaKey>;
 
 /// `mixHash` (`lean_uint64_mix_hash`).
 fn mix_hash(mut h: u64, mut k: u64) -> u64 {
@@ -198,13 +197,13 @@ pub fn is_reducible(ctx: Context, decl_name: Name) -> bool {
     ctx.check_reducible() && is_unfold_reducible_candidate(ctx.env().clone(), decl_name)
 }
 
-fn key(e: &Expr) -> AlphaKey {
+pub(crate) fn key(e: &Expr) -> AlphaKey {
     AlphaKey::mk(e.clone())
 }
 
 /// `set.find? { expr := e }`'s stored expression (`findD … dummy` is "not found" exactly when it
 /// returns the dummy).
-fn find(set: &Set, e: &Expr) -> Option<Expr> {
+pub(crate) fn find(set: &Set, e: &Expr) -> Option<Expr> {
     set.find(&key(e)).map(|k| k.expr().clone())
 }
 
@@ -463,7 +462,7 @@ pub fn share_common_alpha(
 // ----- the incremental variant (`AlphaShareCommonM`, without the pointer map)
 
 /// `saveInc e` (private).
-fn save_inc_set(set: &mut Set, e: Expr) -> Expr {
+pub(crate) fn save_inc_set(set: &mut Set, e: Expr) -> Expr {
     match find(set, &e) {
         None => {
             *set = std::mem::replace(set, Set::empty()).insert(key(&e));

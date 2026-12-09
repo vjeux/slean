@@ -259,7 +259,6 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
     ("slean-grind", 3),
     ("slean-lake", 362),
     ("slean-meta", 324),
-    ("slean-sym", 33),
 ];
 
 /// Tier-3 crates: their lib.rs MUST say `#![forbid(unsafe_code)]` (spec 003 FR1).
@@ -280,6 +279,7 @@ pub(crate) const FORBID: &[&str] = &[
     "slean-env",
     "slean-data",
     "lean-containers",
+    "slean-sym",
 ];
 
 /// Tier-2 glue crates: files of lean-obj macro invocations only (spec 003 FR3).

@@ -120,3 +120,33 @@ impl HashEq for crate::containers::kinds::Prod<crate::lean::expr::Expr, lean_obj
         <expr_kinds::Expr as HashEq>::lean_beq(a.fst().obj(), b.fst().obj()) && a.snd() == b.snd()
     }
 }
+
+/// `ExprPtr × ExprPtr` (`Sym.State.defEqI : PHashMap (ExprPtr × ExprPtr) Bool`):
+/// `instHashableProd` (`mixHash (hash a) (hash b)`) over `ExprPtr`'s address hash, and the
+/// derived `BEq` (pointer equality of both components).
+impl HashEq
+    for crate::containers::kinds::Prod<
+        crate::lean::meta::sym::expr_ptr::ExprPtr,
+        crate::lean::meta::sym::expr_ptr::ExprPtr,
+    >
+{
+    fn lean_hash(o: &Obj) -> u64 {
+        type P = crate::Prod<
+            crate::lean::meta::sym::expr_ptr::ExprPtr,
+            crate::lean::meta::sym::expr_ptr::ExprPtr,
+        >;
+        let p = P::cast_ref(o);
+        mix_hash(
+            <crate::lean::meta::sym::expr_ptr::kinds::ExprPtr as HashEq>::lean_hash(p.fst().obj()),
+            <crate::lean::meta::sym::expr_ptr::kinds::ExprPtr as HashEq>::lean_hash(p.snd().obj()),
+        )
+    }
+    fn lean_beq(a: &Obj, b: &Obj) -> bool {
+        type P = crate::Prod<
+            crate::lean::meta::sym::expr_ptr::ExprPtr,
+            crate::lean::meta::sym::expr_ptr::ExprPtr,
+        >;
+        let (a, b) = (P::cast_ref(a), P::cast_ref(b));
+        a.fst().obj().ptr_eq(b.fst().obj()) && a.snd().obj().ptr_eq(b.snd().obj())
+    }
+}

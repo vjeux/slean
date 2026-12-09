@@ -1,20 +1,17 @@
 [package]
 name = "slean-sym"
-description = "Lean.Meta.Sym in Rust over lean-abi (PORT-DESIGN.md; kernel tracks)"
+description = "Lean.Meta.Sym in Rust on the safe API (PORT-DESIGN.md; kernel-perf track)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
 [dependencies]
-lean-abi = { path = "../lean-abi" }
 lean-calls = { path = "../lean-calls" }
 lean-containers = { path = "../lean-containers" }
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
+slean-core = { path = "../slean-core" }
 slean-leanobj = { path = "../slean-leanobj" }
+slean-meta = { path = "../slean-meta" }
 slean-rt = { path = "../slean-rt" }
-
-[dev-dependencies]
-# Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).
-slean-rt = { path = "../slean-rt", features = ["abi"] }

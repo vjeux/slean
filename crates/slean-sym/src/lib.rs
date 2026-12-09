@@ -1,14 +1,20 @@
-//! `Lean.Meta.Sym` (`src/Lean/Meta/Sym`), ported to Rust over lean-abi's views (PORT-DESIGN.md;
-//! owners: kernel, kernel-perf). One Rust file per Lean file, one function per definition.
-//! Module paths mirror Lean's below `Lean.Meta.Sym`: the port of `Lean.Meta.Sym.Arith.Poly` is
-//! [`arith::poly`]. Each port defines every global symbol of its compiled module, so
-//! `cargo xtask slean` swaps the compiled module out; `SLEAN_RUST` switches a port off and
-//! `SLEAN_RUST_CHECK` cross-checks it against the original.
-#![allow(clippy::missing_safety_doc, non_upper_case_globals)]
+//! `Lean.Meta.Sym` (`src/Lean/Meta/Sym`), ported to Rust on lean-obj's safe API, lean-types'
+//! views and lean-containers (PORT-DESIGN.md, SAFETY.md tier 3; owner: kernel-perf). One Rust
+//! file per Lean file, one function per definition. Module paths mirror Lean's below
+//! `Lean.Meta.Sym`: the port of `Lean.Meta.Sym.Arith.Poly` is [`arith::poly`]. Ported
+//! declarations are listed in `ports.txt` (`ports.pending.txt` until their batch's landing
+//! gate); `cargo xtask abi-gen --exports` generates their C entries in `gen/exports.rs` as
+//! `lean_obj::export!` invocations. `SLEAN_RUST` switches a port off and `SLEAN_RUST_CHECK`
+//! cross-checks it against the original.
+
+#![forbid(unsafe_code)]
+#![allow(non_upper_case_globals)]
 
 #[path = "gen/exports.rs"]
 pub mod exports;
 
+pub mod abstract_s;
+pub mod alpha_share_builder;
 pub mod alpha_share_common_safe;
 pub mod arith;
 pub mod eta;
@@ -16,14 +22,20 @@ pub mod expr_match;
 pub mod expr_ptr;
 pub mod infer_type;
 pub mod instantiate_mvars_s;
+pub mod instantiate_s;
 pub mod is_class;
 pub mod lit_values;
+pub mod loose_bvars_s;
 pub mod max_fvar;
-pub mod monad;
 pub mod names;
-pub mod num;
 pub mod offset;
+pub mod proof_inst_info;
+pub mod reduce;
+pub mod replace_s;
 pub mod simp;
+pub mod sym_m;
+pub mod synth_instance;
+pub mod util;
 
 /// The entry points of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
