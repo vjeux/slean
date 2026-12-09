@@ -184,3 +184,13 @@ pub fn is_postpone_exception(ex: &Exception) -> bool {
 pub fn abort_command_exception() -> Exception {
     internal(ABORT_COMMAND_EXCEPTION_ID.get())
 }
+
+/// Whether `ex` is `Exception.internal unsupportedSyntaxExceptionId`.
+pub fn is_unsupported_syntax_exception(ex: &Exception) -> bool {
+    matches!(ex.view(), ExceptionView::Internal { id, .. } if same_id(id, UNSUPPORTED_SYNTAX_EXCEPTION_ID.get()))
+}
+
+/// Whether `ex` is `Exception.internal abortTermExceptionId`.
+pub fn is_abort_term_exception(ex: &Exception) -> bool {
+    matches!(ex.view(), ExceptionView::Internal { id, .. } if same_id(id, ABORT_TERM_EXCEPTION_ID.get()))
+}

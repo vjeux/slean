@@ -1362,3 +1362,153 @@ pub fn with_term_info_context_prime(
         move |m| mk_partial_term_info(m, elaborator, stx, expected_type_q, lctx_q),
     )
 }
+
+/// Whether `Core.tryCatch` lets `ex` through uncaught (interrupts and runtime exceptions).
+fn uncatchable(ex: &Exception) -> bool {
+    lean_calls::lean::exception::is_interrupt(ex)
+        || lean_calls::lean::core_m::is_runtime(ex.clone())
+}
+
+type TermElabEntry = lean_types::lean::keyed_decls_attribute::AttributeEntry<Obj>;
+
+/// `elabUsingElabFnsAux s stx expectedType? catchExPostpone elabFns`: the first elaborator that
+/// supports `stx` (each recorded in the info tree); errors become `sorry` when allowed, a
+/// postponement restores `s` and postpones `stx`, and an unsupported-syntax signal restores `s`
+/// and tries the next one.
+pub fn elab_using_elab_fns_aux(
+    m: &mut TermM<'_>,
+    s: lean_types::lean::elab::term::term_elab_m::TermSavedState,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+    catch_ex_postpone: bool,
+    elab_fns: List<TermElabEntry>,
+) -> TermResult<Expr> {
+    use lean_calls::lean::elab::term::term_elab_m::{postpone_elab_term_core, restore};
+    use lean_types::lean::exception::ExceptionView;
+    use lean_types::lean::keyed_decls_attribute::{AttributeEntryApi, OLeanEntryApi};
+    for elab_fn in elab_fns.iter() {
+        let decl_name = elab_fn.to_o_lean_entry().decl_name().clone();
+        let value = elab_fn.value().clone();
+        let r = with_term_info_context_r(m, decl_name, stx.clone(), expected_type_q.clone(), |m| {
+            let r = Closure::cast_ref(&value)
+                .call(
+                    m,
+                    vec![stx.clone().into_obj(), expected_type_q.clone().into_obj()],
+                )
+                .map(Expr::from_obj)
+                .map_err(Exception::from_obj);
+            let ex = match r {
+                Ok(e) => return Ok(e),
+                Err(ex) => ex,
+            };
+            if uncatchable(&ex) {
+                return Err(ex);
+            }
+            let err_to_sorry = m.ctx().err_to_sorry();
+            match ex.view() {
+                ExceptionView::Error { .. } => {
+                    if err_to_sorry {
+                        exception_to_sorry(m, ex, expected_type_q.clone())
+                    } else {
+                        Err(ex)
+                    }
+                }
+                _ => {
+                    if err_to_sorry && crate::exception::is_abort_term_exception(&ex) {
+                        exception_to_sorry(m, ex, expected_type_q.clone())
+                    } else if crate::exception::is_unsupported_syntax_exception(&ex) {
+                        Err(ex)
+                    } else if catch_ex_postpone && crate::exception::is_postpone_exception(&ex) {
+                        restore(m, s.clone(), false)?;
+                        postpone_elab_term_core(m, stx.clone(), expected_type_q.clone())
+                    } else {
+                        Err(ex)
+                    }
+                }
+            }
+        });
+        match r {
+            Ok(e) => return Ok(e),
+            Err(ex) => {
+                if !uncatchable(&ex) && crate::exception::is_unsupported_syntax_exception(&ex) {
+                    // `s.restore` also removes the info tree created above.
+                    restore(m, s.clone(), false)?;
+                    continue;
+                }
+                return Err(ex);
+            }
+        }
+    }
+    let msg = MessageData::compose(
+        lean_calls::lean::message::string_to_message_data(LString::new("unexpected syntax")),
+        lean_calls::lean::message::indent_d(lean_calls::lean::message::of_syntax(stx)),
+    );
+    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+        .map(|_| unreachable!("throwError returns no value"))
+}
+
+/// `elabUsingElabFns stx expectedType? catchExPostpone`: `stx` elaborated by the elaborators
+/// registered for its kind.
+pub fn elab_using_elab_fns(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+    catch_ex_postpone: bool,
+) -> TermResult<Expr> {
+    use lean_calls::lean::message::{indent_d, of_name, of_syntax, string_to_message_data};
+    use lean_types::lean::core_m::StateApi as _;
+    let s = lean_calls::lean::elab::term::term_elab_m::save_state(m)?;
+    let k = lean_calls::init::prelude::get_kind(stx.clone());
+    let env = m.inner().inner().with_state(|st| st.env().clone());
+    let attr = lean_calls::lean::elab::term::term_elab_m::TERM_ELAB_ATTRIBUTE
+        .get()
+        .clone();
+    let elab_fns = lean_calls::lean::keyed_decls_attribute::get_entries(&attr, env, &k);
+    if elab_fns.is_nil() {
+        let msg = MessageData::compose(
+            MessageData::compose(
+                MessageData::compose(
+                    string_to_message_data(LString::new("elaboration function for `")),
+                    of_name(k),
+                ),
+                string_to_message_data(LString::new("` has not been implemented")),
+            ),
+            indent_d(of_syntax(stx)),
+        );
+        return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+            .map(|_| unreachable!("throwError returns no value"));
+    }
+    elab_using_elab_fns_aux(m, s, stx, expected_type_q, catch_ex_postpone, elab_fns)
+}
+
+/// `withTermInfoContext' elaborator stx x expectedType?` for a Rust action `x`.
+fn with_term_info_context_r(
+    m: &mut TermM<'_>,
+    elaborator: Name,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+    x: impl FnOnce(&mut TermM<'_>) -> TermResult<Expr>,
+) -> TermResult<Expr> {
+    if m.ctx().in_pattern() {
+        let e = x(m)?;
+        return Ok(lean_calls::lean::expr::mk_pattern_with_ref(e, stx));
+    }
+    let (el2, stx2, ty2) = (elaborator.clone(), stx.clone(), expected_type_q.clone());
+    crate::info_tree::main::with_info_context_(
+        m,
+        x,
+        move |m, e| {
+            Ok(info_or_hole(mk_term_info(
+                m,
+                el2,
+                stx2,
+                e.clone(),
+                ty2,
+                LOption::none(),
+                false,
+                false,
+            )?))
+        },
+        move |m| mk_partial_term_info(m, elaborator, stx, expected_type_q, LOption::none()),
+    )
+}
