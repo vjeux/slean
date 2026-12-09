@@ -1157,13 +1157,60 @@ pub fn decl_sigs(args: impl Iterator<Item = String>) -> Result<(), String> {
             .collect::<Vec<_>>()
     })?;
     let found: BTreeMap<String, String> = found.into_iter().flatten().collect();
+    // A symbol no library under --lib defines would fail only at the final link of `cargo
+    // xtask slean` (an `@[export]` declaration has another C name; lean.h inlines have none).
+    let defined = defined_symbols(&lib);
     for n in &names {
         match found.get(n) {
-            Some(l) => println!("{l}"),
+            Some(l) => {
+                let sym = l
+                    .trim_start()
+                    .strip_prefix("fn ")
+                    .and_then(|s| s.split('(').next())
+                    .unwrap_or_default();
+                if !defined.is_empty() && !defined.contains(sym) {
+                    println!(
+                        "{l}\n    // ^ {sym} is not defined in {}: an @[export] declaration (its C name is in its source), a lean.h inline, or a symbol of another library",
+                        lib.display()
+                    );
+                } else {
+                    println!("{l}");
+                }
+            }
             None => println!("    // {n}: not found"),
         }
     }
     Ok(())
+}
+
+/// The global symbols the static libraries in `lib` define (`nm -g --defined-only`); empty when
+/// `nm` is unavailable.
+fn defined_symbols(lib: &Path) -> BTreeSet<String> {
+    let mut libs: Vec<PathBuf> = std::fs::read_dir(lib)
+        .map(|d| {
+            d.filter_map(|e| e.ok().map(|e| e.path()))
+                .filter(|p| p.extension().is_some_and(|x| x == "a"))
+                .collect()
+        })
+        .unwrap_or_default();
+    libs.sort();
+    let Ok(o) = std::process::Command::new("nm")
+        .args(["-g", "--defined-only"])
+        .args(&libs)
+        .output()
+    else {
+        return BTreeSet::new();
+    };
+    String::from_utf8_lossy(&o.stdout)
+        .lines()
+        .filter_map(|l| {
+            let mut w = l.split_whitespace();
+            match (w.next(), w.next(), w.next()) {
+                (Some(_), Some(_), Some(s)) => Some(s.to_string()),
+                _ => None,
+            }
+        })
+        .collect()
 }
 
 #[cfg(test)]
