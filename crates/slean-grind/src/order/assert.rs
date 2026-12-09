@@ -12,11 +12,11 @@ use super::order_m::{
     modify_struct_with, run, sources, targets, weight_add, weight_is_neg, weight_is_zero,
     weight_le, weight_lt,
 };
-use crate::handles::{Res, meta, trace};
+use crate::handles::{Res, meta, sym, trace};
 use lean_calls::lean::meta::app_builder::{mk_of_eq_false_core, mk_of_eq_true_core};
 use lean_calls::lean::meta::basic::infer_type;
 use lean_calls::lean::meta::dec_level::get_dec_level;
-use lean_calls::lean::meta::synth_instance::meta_synth_instance as synth_instance;
+use lean_calls::lean::meta::sym::synth_instance::synth_instance;
 use lean_calls::lean::meta::tactic::grind::order::proof::{
     mk_eq_proof_of_le_of_le, mk_le_linear_prefix, mk_le_lt_linear_prefix, mk_le_preorder_prefix,
     mk_linear_ord_ring_prefix, mk_ord_ring_prefix, mk_propagate_eq_false_proof,
@@ -800,7 +800,7 @@ pub fn process_new_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
         Expr::r#const(NAT_CAST.get().clone(), List::from_vec(vec![u.clone()])),
         alpha.clone(),
     );
-    let inst = synth_instance(meta(g), cls, LOption::none())?;
+    let inst = synth_instance(sym(g), cls)?;
     let h = app_n(
         Expr::r#const(OF_NAT_CAST_EQ.get().clone(), List::from_vec(vec![u])),
         [alpha, inst, a, b, a2.clone(), b2.clone(), h1, h2, h],

@@ -6,10 +6,10 @@
 //! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
 //! export!.
 
-use crate::handles::{Res, config, grind_ctx, meta, throw_error, trace};
+use crate::handles::{Res, config, grind_ctx, meta, sym, throw_error, trace};
 use lean_calls::lean::meta::basic::{infer_type, is_def_eq, mk_fresh_expr_m_var, whnf};
 use lean_calls::lean::meta::infer_type::get_level;
-use lean_calls::lean::meta::synth_instance::synth_instance_q;
+use lean_calls::lean::meta::sym::synth_instance::synth_instance_q;
 use lean_calls::lean::meta::tactic::grind::ac::types::{AC_EXT, INST_INHABITED_STRUCT_DEFAULT};
 use lean_calls::lean::meta::tactic::grind::arith::comm_ring::ring_id::{
     get_comm_ring_id_q, get_comm_semiring_id_q,
@@ -395,10 +395,7 @@ pub fn get_op_id_q_go(g: &mut GoalM<'_>, op: Expr) -> Res<LOption<Nat>> {
         ),
         op.clone(),
     );
-    let Some(assoc_inst) = synth_instance_q(meta(g), assoc_type, LOption::none())?
-        .get()
-        .cloned()
-    else {
+    let Some(assoc_inst) = synth_instance_q(sym(g), assoc_type)?.get().cloned() else {
         return Ok(LOption::none());
     };
     let comm_type = Expr::app(
@@ -408,7 +405,7 @@ pub fn get_op_id_q_go(g: &mut GoalM<'_>, op: Expr) -> Res<LOption<Nat>> {
         ),
         op.clone(),
     );
-    let comm_inst = synth_instance_q(meta(g), comm_type, LOption::none())?;
+    let comm_inst = synth_instance_q(sym(g), comm_type)?;
     let idem_type = Expr::app(
         Expr::app(
             Expr::r#const(IDEMPOTENT_OP.get().clone(), us.clone()),
@@ -416,15 +413,12 @@ pub fn get_op_id_q_go(g: &mut GoalM<'_>, op: Expr) -> Res<LOption<Nat>> {
         ),
         op.clone(),
     );
-    let idem_inst = synth_instance_q(meta(g), idem_type, LOption::none())?;
+    let idem_inst = synth_instance_q(sym(g), idem_type)?;
     let neutral = mk_fresh_expr_m_var(meta(g), LOption::some(alpha.clone()), 0, Name::anonymous())?;
     let identity_type = [alpha.clone(), op.clone(), neutral.clone()]
         .into_iter()
         .fold(Expr::r#const(LAWFUL_IDENTITY.get().clone(), us), Expr::app);
-    let (neutral_inst, neutral_q) = match synth_instance_q(meta(g), identity_type, LOption::none())?
-        .get()
-        .cloned()
-    {
+    let (neutral_inst, neutral_q) = match synth_instance_q(sym(g), identity_type)?.get().cloned() {
         Some(identity_inst) => {
             let neutral = meta(g).instantiate_mvars(neutral);
             let neutral = preprocess_light(g, neutral)?;
