@@ -11,8 +11,10 @@
 
 use crate::build::job_m::{JobM, Store};
 use lean_obj::closure::Closure;
-use lean_obj::{LString, Nat, Obj, Value};
+use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::Option as LOption;
+use lean_types::containers::{ListApi, OptionApi};
+use lean_types::init::prelude::InhabitedApi;
 
 /// `Lake.updateAction action`: the larger of the job's action and `action`.
 pub fn update_action(
@@ -327,4 +329,571 @@ pub fn job_m_to_fn(
         Obj::boxed(0),
     ];
     Closure::cast_ref(&x).apply(args)
+}
+
+// ----- The job combinators of pure tasks: `zipResultWith`, `zipWith`, `add`, `mix` and the
+// collections (`mixList`, `mixArray`, `collectList`, `collectArray`), and waiting on a job.
+//
+// A `Job` holds its task, its data kind (an `OptDataKind`, its name) and caption, then the
+// byte `optional`; a `JobResult` is `ok` 0 [a, state] or `error` 1 [log position, state]. The
+// continuations run on Lean's task threads, so every Lean value they capture is `Shared`
+// (marked multi-threaded first, as Lean marks a task's closure).
+
+lean_obj::global! {
+    pub static DATA_KIND_UNIT: Obj = "l_Lake_instDataKindUnit";
+}
+
+lean_obj::import! {
+    /// `Task.bind x f prio sync` (lean.h's `lean_task_bind`: not kept alive).
+    fn task_bind_core(x: Obj, f: Obj, prio: u32, sync: u8, keep_alive: u8) -> Obj = "lean_task_bind_core";
+    /// `Task.map f t prio sync` (lean.h's `lean_task_map`: not kept alive).
+    fn task_map_core(f: Obj, t: Obj, prio: u32, sync: u8, keep_alive: u8) -> Obj = "lean_task_map_core";
+}
+
+fn job_field(j: &Obj, i: usize) -> Obj {
+    j.ctor().expect("a Job").field(i).clone()
+}
+
+/// `Job.ofTask task` with the kind (caption `""`, not optional).
+fn job_of_task(task: Obj, kind: Obj) -> Obj {
+    Obj::new_ctor(0, [task, kind, LString::new("").into_obj()], 1)
+        .u8(0, 0)
+        .finish()
+}
+
+fn prio_u32(prio: &Nat) -> u32 {
+    prio.to_u64()
+        .map_or(u32::MAX, |p| p.min(u64::from(u32::MAX)) as u32)
+}
+
+/// `self.task.bind (prio) (sync := true) fun rx => other.task.map (prio) (sync) fun ry => f rx ry`.
+fn zip_tasks(
+    self_task: Obj,
+    other_task: Obj,
+    prio: u32,
+    sync: bool,
+    f: impl Fn(Obj, Obj) -> Obj + 'static,
+) -> Obj {
+    let other = lean_obj::Shared::new(other_task);
+    let f = std::sync::Arc::new(f);
+    let bind = Closure::from_fn(1, move |args| {
+        let rx = lean_obj::Shared::new(args[0].clone());
+        let f = f.clone();
+        let map = Closure::from_fn(1, move |args| f(rx.get().clone(), args[0].clone()));
+        task_map_core(map.into_obj(), other.get().clone(), prio, u8::from(sync), 0)
+    });
+    task_bind_core(self_task, bind.into_obj(), prio, 1, 0)
+}
+
+fn result_parts(r: &Obj) -> (u8, Obj, Obj) {
+    let c = r.ctor().expect("a JobResult");
+    (c.tag(), c.field(0).clone(), c.field(1).clone())
+}
+
+fn merge(a: Obj, b: Obj) -> Obj {
+    crate::build::job_basic::job_state_merge(a, b)
+}
+
+/// `{s with trace}`.
+fn with_trace(s: Obj, trace: Obj) -> Obj {
+    let mut s = s;
+    s.make_mut().expect("a JobState").set(1, trace);
+    s
+}
+
+/// `zipWith`'s combination: both values under `f` and the merged states, else an error at 0.
+fn zip_with_result(f: &Obj, rx: Obj, ry: Obj) -> Obj {
+    let (tx, a, sa) = result_parts(&rx);
+    let (ty, b, sb) = result_parts(&ry);
+    if tx == 0 && ty == 0 {
+        eresult(0, Closure::cast_ref(f).apply2(a, b), merge(sa, sb))
+    } else {
+        eresult(1, Nat::from_u64(0).into_obj(), merge(sa, sb))
+    }
+}
+
+/// `Lake.Job.zipResultWith f self other prio sync`.
+pub fn zip_result_with(kind: Obj, f: Obj, x: Obj, y: Obj, prio: Nat, sync: bool) -> Obj {
+    let f = lean_obj::Shared::new(f);
+    let t = zip_tasks(
+        job_field(&x, 0),
+        job_field(&y, 0),
+        prio_u32(&prio),
+        sync,
+        move |rx, ry| Closure::cast_ref(f.get()).apply2(rx, ry),
+    );
+    job_of_task(t, kind)
+}
+
+/// `Lake.Job.zipWith f self other prio sync`.
+pub fn zip_with(kind: Obj, f: Obj, x: Obj, y: Obj, prio: Nat, sync: bool) -> Obj {
+    let f = lean_obj::Shared::new(f);
+    let t = zip_tasks(
+        job_field(&x, 0),
+        job_field(&y, 0),
+        prio_u32(&prio),
+        sync,
+        move |rx, ry| zip_with_result(f.get(), rx, ry),
+    );
+    job_of_task(t, kind)
+}
+
+/// `Lake.Job.add self other`: `self`'s value and trace, after both jobs.
+pub fn add(x: Obj, y: Obj) -> Obj {
+    let kind = job_field(&x, 1);
+    let t = zip_tasks(job_field(&x, 0), job_field(&y, 0), 0, false, |rx, ry| {
+        let (tx, a, sa) = result_parts(&rx);
+        let (ty, _, sb) = result_parts(&ry);
+        let trace = sa.ctor().expect("a JobState").field(1).clone();
+        let s = with_trace(merge(sa, sb), trace);
+        if tx == 0 && ty == 0 {
+            eresult(0, a, s)
+        } else {
+            eresult(1, Nat::from_u64(0).into_obj(), s)
+        }
+    });
+    job_of_task(t, kind)
+}
+
+/// `self.zipWith (sync := true) f other` with the unit kind and the value `()`.
+fn mix_core(x: &Obj, y: &Obj) -> Obj {
+    let t = zip_tasks(job_field(x, 0), job_field(y, 0), 0, true, |rx, ry| {
+        let (tx, _, sa) = result_parts(&rx);
+        let (ty, _, sb) = result_parts(&ry);
+        if tx == 0 && ty == 0 {
+            eresult(0, Obj::boxed(0), merge(sa, sb))
+        } else {
+            eresult(1, Nat::from_u64(0).into_obj(), merge(sa, sb))
+        }
+    });
+    job_of_task(t, DATA_KIND_UNIT.get().clone())
+}
+
+/// `Lake.Job.mix self other`.
+pub fn mix(x: Obj, y: Obj) -> Obj {
+    mix_core(&x, &y)
+}
+
+/// `Job.traceRoot a caption`: a finished job of `a` with a nil trace of the caption (anonymous
+/// kind).
+fn trace_root(a: Obj, caption: LString) -> Obj {
+    let s = crate::build::job_basic::job_state(
+        LArray::<Obj>::new().into_obj(),
+        crate::build::trace::build_trace_nil(caption),
+        Nat::from_u64(0).into_obj(),
+        0,
+        false,
+        false,
+    );
+    let task = lean_obj::LTask::pure(eresult(0, a, s));
+    job_of_task(task.into_obj(), Obj::boxed(0))
+}
+
+/// `Lake.Job.mixList jobs traceCaption`: `jobs.foldr (·.mix ·) (traceRoot () traceCaption)`.
+pub fn mix_list(jobs: lean_types::List<Obj>, caption: LString) -> Obj {
+    let all: Vec<Obj> = jobs.iter().cloned().collect();
+    all.iter()
+        .rev()
+        .fold(trace_root(Obj::boxed(0), caption), |acc, j| {
+            mix_core(j, &acc)
+        })
+}
+
+/// `Lake.Job.mixArray jobs traceCaption`: `jobs.foldl (·.mix ·) (traceRoot () traceCaption)`.
+pub fn mix_array(jobs: &LArray<Obj>, caption: LString) -> Obj {
+    jobs.iter()
+        .fold(trace_root(Obj::boxed(0), caption), |acc, j| {
+            mix_core(&acc, j)
+        })
+}
+
+/// `zipWith (sync := true) g acc job` of a collection step (anonymous kind).
+fn collect_step(x: &Obj, y: &Obj, g: fn(Obj, Obj) -> Obj) -> Obj {
+    let t = zip_tasks(job_field(x, 0), job_field(y, 0), 0, true, move |rx, ry| {
+        let (tx, a, sa) = result_parts(&rx);
+        let (ty, b, sb) = result_parts(&ry);
+        if tx == 0 && ty == 0 {
+            eresult(0, g(a, b), merge(sa, sb))
+        } else {
+            eresult(1, Nat::from_u64(0).into_obj(), merge(sa, sb))
+        }
+    });
+    job_of_task(t, Obj::boxed(0))
+}
+
+/// `Lake.Job.collectList jobs traceCaption`: `jobs.foldr (zipWith (sync := true) List.cons)
+/// (traceRoot [] traceCaption)`.
+pub fn collect_list(jobs: lean_types::List<Obj>, caption: LString) -> Obj {
+    let all: Vec<Obj> = jobs.iter().cloned().collect();
+    all.iter()
+        .rev()
+        .fold(trace_root(Obj::boxed(0), caption), |acc, j| {
+            collect_step(j, &acc, |a, l| Obj::new_ctor(1, [a, l], 0).finish())
+        })
+}
+
+/// `Lake.Job.collectArray jobs traceCaption`: `jobs.foldl (zipWith (sync := true) Array.push)
+/// (traceRoot (Array.mkEmpty jobs.size) traceCaption)`.
+pub fn collect_array(jobs: &LArray<Obj>, caption: LString) -> Obj {
+    let init = trace_root(LArray::<Obj>::new().into_obj(), caption);
+    jobs.iter().fold(init, |acc, j| {
+        collect_step(&acc, j, |arr, a| {
+            LArray::<Obj>::from_obj(arr).push(a).into_obj()
+        })
+    })
+}
+
+/// `Lake.Job.wait self`: the job's result, once its task has finished.
+pub fn wait(j: Obj) -> Obj {
+    let task = lean_types::Task::<Obj>::from_obj(job_field(&j, 0));
+    lean_calls::init::system::io::io_wait(task)
+}
+
+// ----- Spawning jobs and continuing them: `sync`, `async`, `mapM`, `bindM`, with
+// `withLoggedIO` (a job's standard output and error captured into its log), cancellation and
+// waiting.
+
+lean_obj::import! {
+    /// `ST.Prim.Ref.get`.
+    fn st_ref_get_j(r: &Obj) -> Obj = "lean_st_ref_get";
+    /// `ST.Prim.mkRef`.
+    fn st_mk_ref_j(a: Obj) -> Obj = "lean_st_mk_ref";
+}
+
+/// The SpawnM/JobM context: index build function, package, call stack, store and build context,
+/// shared with the task threads.
+struct Ctx {
+    fetch: lean_obj::Shared<Obj>,
+    pkg: lean_obj::Shared<Obj>,
+    stack: lean_obj::Shared<Obj>,
+    store: lean_obj::Shared<Obj>,
+    ctx: lean_obj::Shared<Obj>,
+}
+
+impl Ctx {
+    fn new(fetch: Obj, pkg: &LOption<Obj>, stack: &Obj, store: &Store, ctx: &Obj) -> Ctx {
+        Ctx {
+            fetch: lean_obj::Shared::new(fetch),
+            pkg: lean_obj::Shared::new(pkg.as_obj().clone()),
+            stack: lean_obj::Shared::new(stack.clone()),
+            store: lean_obj::Shared::new(store.as_obj().clone()),
+            ctx: lean_obj::Shared::new(ctx.clone()),
+        }
+    }
+
+    /// `act.toFn fetch pkg? stack store ctx s` (a `JobM` action).
+    fn run(&self, act: &Obj, s: Obj) -> Obj {
+        let args = vec![
+            self.fetch.get().clone(),
+            self.pkg.get().clone(),
+            self.stack.get().clone(),
+            self.store.get().clone(),
+            self.ctx.get().clone(),
+            s,
+            Obj::boxed(0),
+        ];
+        Closure::cast_ref(act).apply(args)
+    }
+
+    /// Whether the build's cancellation token (`BuildContext.cancelTk?`, field 6) is set
+    /// (`CancelToken.isSet`: its flag, field 1, an `IO.Ref Bool`).
+    fn canceled(&self) -> bool {
+        let tk = self.ctx.get().ctor().expect("a BuildContext").field(6);
+        match tk.ctor() {
+            Some(some) => {
+                let tk = some.field(0);
+                st_ref_get_j(tk.ctor().expect("a CancelToken").field(1)).unbox() == Some(1)
+            }
+            None => false,
+        }
+    }
+}
+
+/// A default `JobState` (`{}`).
+fn default_state() -> Obj {
+    crate::build::job_basic::job_state(
+        LArray::<Obj>::new().into_obj(),
+        crate::build::trace::build_trace_nil(LString::new("<nil>")),
+        Nat::from_u64(0).into_obj(),
+        0,
+        false,
+        false,
+    )
+}
+
+/// `(withLoggedIO act).toFn fetch pkg? stack store ctx s`: `act` with the thread's standard
+/// output and error redirected into a buffer (restored afterwards); on success, non-empty
+/// output is logged as `stdout/stderr:` information.
+fn with_logged_io(c: &Ctx, act: &Obj, s: Obj) -> Obj {
+    use lean_calls::init::system::io::{of_buffer, set_stderr, set_stdout};
+    let empty = Obj::new_ctor(
+        0,
+        [
+            lean_obj::LByteArray::new().into_obj(),
+            Nat::from_u64(0).into_obj(),
+        ],
+        0,
+    )
+    .finish();
+    let buf = st_mk_ref_j(empty);
+    let stream = of_buffer(buf.clone());
+    let old_out = set_stdout(stream.clone());
+    let old_err = set_stderr(stream);
+    let r = c.run(act, s);
+    let _ = set_stdout(old_out);
+    let _ = set_stderr(old_err);
+    let (tag, a, s) = result_parts(&r);
+    if tag != 0 {
+        return r;
+    }
+    let data = st_ref_get_j(&buf)
+        .ctor()
+        .expect("a Buffer")
+        .field(0)
+        .clone();
+    let bytes = lean_obj::LByteArray::cast_ref(&data).as_slice().to_vec();
+    // `String.fromUTF8!`: invalid UTF-8 panics, with the empty string as the value.
+    let out = match String::from_utf8(bytes) {
+        Ok(out) => out,
+        Err(_) => {
+            let _: Obj = lean_calls::init::prelude::panic_core(
+                &lean_types::init::prelude::Inhabited::mk(LString::new("").into_obj()),
+                LString::new(
+                    "PANIC at String.fromUTF8! Init.Data.String.Basic:193:46: invalid UTF-8 string",
+                ),
+            );
+            String::new()
+        }
+    };
+    if out.is_empty() {
+        return eresult(0, a, s);
+    }
+    let entry = Obj::new_ctor(
+        0,
+        [LString::new(&format!(
+            "stdout/stderr:\n{}",
+            crate::util::elog::trim_ascii(&out)
+        ))
+        .into_obj()],
+        1,
+    )
+    .u8(0, crate::util::elog::INFO)
+    .finish();
+    eresult(0, a, crate::build::job_basic::job_state_log_entry(entry, s))
+}
+
+/// `Job.ofTask task caption` with the kind.
+fn job_with(task: Obj, kind: Obj, caption: Obj) -> Obj {
+    Obj::new_ctor(0, [task, kind, caption], 1).u8(0, 0).finish()
+}
+
+/// `Lake.Job.sync act caption`: `act` run now, in a new job state.
+#[allow(clippy::too_many_arguments)]
+pub fn sync(
+    kind: Obj,
+    act: Obj,
+    caption: LString,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    _trace: &Obj,
+) -> Obj {
+    let c = Ctx::new(fetch, pkg, stack, store, ctx);
+    let r = with_logged_io(&c, &act, default_state());
+    let task = lean_obj::LTask::pure(r);
+    job_with(task.into_obj(), kind, caption.into_obj())
+}
+
+/// `Lake.Job.async act prio caption`: `act` run as a task of the priority, in a new job state.
+#[allow(clippy::too_many_arguments)]
+pub fn job_async(
+    kind: Obj,
+    act: Obj,
+    prio: Nat,
+    caption: LString,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    _trace: &Obj,
+) -> Obj {
+    let c = Ctx::new(fetch, pkg, stack, store, ctx);
+    let act = lean_obj::Shared::new(act);
+    let body = Closure::from_fn(1, move |_world| {
+        with_logged_io(&c, act.get(), default_state())
+    });
+    let task: lean_types::Task<Obj> =
+        lean_calls::init::system::io::base_io_as_task(body.into_obj(), prio);
+    job_with(task.into_obj(), kind, caption.into_obj())
+}
+
+/// `_private.Lake.Build.Job.Monad.0.Lake.Job.canceledResult s`: an error at the log's end, with
+/// the `canceled after earlier build failure` trace entry and the canceled flag.
+pub fn canceled_result(s: Obj) -> Obj {
+    let pos = s.ctor().expect("a JobState").field(0).clone();
+    let pos = Nat::from_u64(LArray::<Obj>::cast_ref(&pos).len() as u64).into_obj();
+    let entry = Obj::new_ctor(
+        0,
+        [LString::new("canceled after earlier build failure").into_obj()],
+        1,
+    )
+    .u8(0, 0)
+    .finish();
+    let mut s = crate::build::job_basic::job_state_log_entry(entry, s);
+    s.make_mut().expect("a JobState").set_u8(2, 1);
+    eresult(1, pos, s)
+}
+
+/// `{self with task, kind}` (`Job.bindTask`).
+fn with_task(j: &Obj, task: Obj, kind: Obj) -> Obj {
+    let c = j.ctor().expect("a Job");
+    Obj::new_ctor(0, [task, kind, c.field(2).clone()], 1)
+        .u8(0, c.u8(0))
+        .finish()
+}
+
+/// `{s with trace := mixTrace trace s.trace}`.
+fn mixed_state(trace: &Obj, s: Obj) -> Obj {
+    let st = s.ctor().expect("a JobState").field(1).clone();
+    with_trace(s, crate::build::trace::build_trace_mix(trace.clone(), st))
+}
+
+/// `Lake.Job.mapM self f prio sync`: `f` on the job's value, in a task once it has finished
+/// (an error passes through; a set cancellation token cancels the continuation).
+#[allow(clippy::too_many_arguments)]
+pub fn map_m(
+    kind: Obj,
+    j: Obj,
+    f: Obj,
+    prio: Nat,
+    sync: bool,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    trace: &Obj,
+) -> Obj {
+    let c = Ctx::new(fetch, pkg, stack, store, ctx);
+    let f = lean_obj::Shared::new(f);
+    let trace = lean_obj::Shared::new(trace.clone());
+    let k = Closure::from_fn(2, move |args| {
+        let (tag, a, s) = result_parts(&args[0]);
+        if tag != 0 {
+            return args[0].clone();
+        }
+        if c.canceled() {
+            return canceled_result(s);
+        }
+        let s = mixed_state(trace.get(), s);
+        let act = Closure::cast_ref(f.get()).apply1(a);
+        with_logged_io(&c, &act, s)
+    });
+    let task = lean_types::Task::<Obj>::from_obj(job_field(&j, 0));
+    let t: lean_types::Task<Obj> =
+        lean_calls::init::system::io::base_io_map_task(k.into_obj(), task, prio, sync);
+    with_task(&j, t.into_obj(), kind)
+}
+
+/// `Lake.Job.bindM self f prio sync`: the job `f` makes of the job's value, its result merged
+/// into the first job's state (its error position offset by the first log's size).
+#[allow(clippy::too_many_arguments)]
+pub fn bind_m(
+    kind: Obj,
+    j: Obj,
+    f: Obj,
+    prio: Nat,
+    sync: bool,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    trace: &Obj,
+) -> Obj {
+    let c = Ctx::new(fetch, pkg, stack, store, ctx);
+    let f = lean_obj::Shared::new(f);
+    let trace = lean_obj::Shared::new(trace.clone());
+    let p = prio_u32(&prio);
+    let k = Closure::from_fn(2, move |args| {
+        let (tag, a, sa) = result_parts(&args[0]);
+        if tag != 0 {
+            return lean_obj::LTask::pure(args[0].clone()).into_obj();
+        }
+        if c.canceled() {
+            return lean_obj::LTask::pure(canceled_result(sa)).into_obj();
+        }
+        let sa = mixed_state(trace.get(), sa);
+        let act = Closure::cast_ref(f.get()).apply1(a);
+        let r = with_logged_io(&c, &act, sa);
+        let (tag, job, sa) = result_parts(&r);
+        if tag != 0 {
+            return lean_obj::LTask::pure(r).into_obj();
+        }
+        let sa = lean_obj::Shared::new(sa);
+        let merge_k = Closure::from_fn(1, move |args| {
+            let (tb, b, sb) = result_parts(&args[0]);
+            let sa = sa.get().clone();
+            let size = LArray::<Obj>::cast_ref(sa.ctor().expect("a JobState").field(0)).len();
+            let tr = sb.ctor().expect("a JobState").field(1).clone();
+            let s = with_trace(merge(sa, sb), tr);
+            if tb == 0 {
+                eresult(0, b, s)
+            } else {
+                let e = Nat::cast_ref(&b).to_u64().unwrap_or(0) + size as u64;
+                eresult(1, Nat::from_u64(e).into_obj(), s)
+            }
+        });
+        task_map_core(merge_k.into_obj(), job_field(&job, 0), p, 1, 0)
+    });
+    let task = lean_types::Task::<Obj>::from_obj(job_field(&j, 0));
+    let t: lean_types::Task<Obj> =
+        lean_calls::init::system::io::base_io_bind_task(task, k.into_obj(), prio, sync);
+    with_task(&j, t.into_obj(), kind)
+}
+
+/// `Lake.Job.await self`: the job's log replayed into the current one, then its value (or its
+/// error position thrown).
+pub fn job_await(j: Obj, log: Obj) -> Obj {
+    let r = wait(j);
+    let (tag, a, s) = result_parts(&r);
+    let mut log = crate::util::elog::Log::of(log);
+    let entries = s.ctor().expect("a JobState").field(0).clone();
+    for e in LArray::<Obj>::cast_ref(&entries).iter() {
+        log.push_entry(e.clone());
+    }
+    if tag == 0 {
+        log.finish(Ok(a))
+    } else {
+        let n = Nat::cast_ref(&a).to_u64().unwrap_or(0) as usize;
+        log.finish(Err(crate::util::elog::Failed(n)))
+    }
+}
+
+/// `Lake.Job.waitUnlessCanceled? self`: the job's value, `none` if it failed, or (if it was
+/// canceled) the current job canceled too.
+pub fn wait_unless_canceled_q(
+    j: Obj,
+    fetch: &Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    state: Obj,
+) -> Obj {
+    let mut m = JobM::of(fetch, pkg, stack, store, ctx, state);
+    let r = wait(j);
+    let (tag, a, s) = result_parts(&r);
+    if tag == 0 {
+        return m.finish(Ok(LOption::some(a).into_obj()));
+    }
+    if s.ctor().expect("a JobState").u8(2) != 0 {
+        m.set_canceled();
+        let pos = m.log.pos();
+        return m.finish(Err(crate::util::elog::Failed(pos)));
+    }
+    m.finish(Ok(LOption::<Obj>::none().into_obj()))
 }
