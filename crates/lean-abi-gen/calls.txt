@@ -442,3 +442,5 @@ Lean.Meta.Tactic.Grind.Arith.CommRing.Inv
 Lean.Meta.Tactic.Grind.Arith.CommRing.PP
 Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr
 Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize
+Lean.Namespace
+Lean.Elab.BuiltinCommand

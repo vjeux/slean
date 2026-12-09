@@ -16,7 +16,7 @@ use lean_types::{List, ListApi};
 type CommandResult<T> = Result<T, Exception>;
 
 /// Runs the action `x` (a Lean `CommandElabM` closure) in `m`.
-fn run(m: &mut impl lean_obj::monad::MonadHandle, x: &Obj) -> CommandResult<Obj> {
+pub(crate) fn run(m: &mut impl lean_obj::monad::MonadHandle, x: &Obj) -> CommandResult<Obj> {
     Closure::cast_ref(x)
         .call(m, Vec::new())
         .map_err(Exception::from_obj)
