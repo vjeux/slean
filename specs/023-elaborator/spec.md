@@ -20,6 +20,7 @@ Lean's elaborator (`src/Lean/Elab`, minus tactics and deriving), its info trees 
 - **FR3 — Lean's algorithms, safe Rust.** *(review)* Each Lean file of the area MUST become one Rust file of the same name with one function per definition, in tier-3 Rust (spec 003 FR1) over lean-types and the monad handles; generic monad code becomes Rust generic over a trait per Lean monad class, implemented by the handles.
 - **FR4 — Command frames in Rust.** *(review)* When the command driver is ported, the B2 command frames MUST move from lean-patches/0070 into its Rust, with the same recording.
 - **FR5 — Heartbeats.** Heartbeats follow spec 001 FR5 (parity deferred): a Rust loop that allocates no Lean objects MUST charge per step; no allocation mirroring.
+- **FR6 — Stack depth.** With the elaborator's ports switched on, an input the reference elaborates without a deep-recursion error, at Lean's default stack or at the `--tstack` its test gives, MUST elaborate without one; `--tstack`'s default stays Lean's (spec 001). The Rust frames that sit under each nested elaboration (the exported entry points, their check-mode wrapper, the ported dispatch) MUST keep cold paths out of line, so that a nesting level costs no more stack than the compiled code's.
 
 ## Verification plan
 
@@ -30,6 +31,7 @@ Lean's elaborator (`src/Lean/Elab`, minus tactics and deriving), its info trees 
 | FR3 | `cargo xtask unsafe-report --check` (slean-elab is on its forbid list); `review: slean-elab file and function mapping` | CI, review |
 | FR4 | `review: lean-patches/0070 removed when Language.Lean is ported` | review |
 | FR5 | `oracle heartbeats` (report-only until the heartbeat phase) | integration |
+| FR6 | `oracle lean-tests --landing-gate` (`tests/elab_bench/simp_congr.lean`, run at `--tstack=16384`); `oracle slean-tests` (`tests/lean/elab/deep_term_recursion.lean`, a term nested 48,000 deep at the default stack) | integration |
 
 ## Decision log
 

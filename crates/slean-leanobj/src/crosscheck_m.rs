@@ -133,6 +133,9 @@ macro_rules! digest_diff_path {
 /// # Safety
 /// `refs` are live `ST.Ref` objects the two calls use as their states, not used by other threads
 /// meanwhile; `owned` are live objects; the closures return owned `EStateM` results.
+// Out of line: inlined, its locals would sit in the frame of every exported entry point, a frame
+// live under each nested call of the port (spec 023 FR6).
+#[inline(never)]
 pub unsafe fn compare(
     refs: &[*mut lean_object],
     owned: &[*mut lean_object],
@@ -327,6 +330,15 @@ pub unsafe fn monadic_unless(
     if skip(c.result) {
         return c.result;
     }
+    log_mismatches(module, function, call, &c);
+    c.result
+}
+
+/// Logs a compared call's mismatches. Cold and out of line, so [`monadic_unless`]'s frame, live
+/// under every nested call of the port, stays small (spec 023 FR6).
+#[cold]
+#[inline(never)]
+fn log_mismatches(module: &str, function: &str, call: u64, c: &Checked) {
     for (what, a, b) in &c.details {
         port::log_mismatch(
             module,
@@ -353,7 +365,6 @@ pub unsafe fn monadic_unless(
         };
         port::log_mismatch(module, function, call, &expected, &actual);
     }
-    c.result
 }
 
 /// [`monadic`] for handles with state cells that are restored but not compared (`restored`):
