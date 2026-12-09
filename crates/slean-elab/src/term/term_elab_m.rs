@@ -852,3 +852,31 @@ pub(crate) fn commit_when(
         },
     )
 }
+
+/// `mkSyntheticSorryFor expectedType?`: a synthetic `sorry` of the expected type (a fresh type
+/// metavariable when there is none).
+pub fn mk_synthetic_sorry_for(
+    m: &mut TermM<'_>,
+    expected_type_q: LOption<Expr>,
+) -> TermResult<Expr> {
+    let expected_type = match expected_type_q.get().cloned() {
+        Some(t) => t,
+        None => lean_calls::lean::meta::basic::mk_fresh_type_m_var(
+            m.inner_mut(),
+            lean_types::lean::metavar_context::MetavarKind::Natural as u8,
+            Name::anonymous(),
+        )?,
+    };
+    lean_calls::lean::meta::sorry::mk_labeled_sorry(m.inner_mut(), expected_type, true, false)
+}
+
+/// `exceptionToSorry ex expectedType?`: `ex` logged, and a synthetic `sorry` in place of the
+/// failed elaboration.
+pub fn exception_to_sorry(
+    m: &mut TermM<'_>,
+    ex: Exception,
+    expected_type_q: LOption<Expr>,
+) -> TermResult<Expr> {
+    lean_calls::lean::elab::synthetic_m_vars::term_log_exception(m, ex)?;
+    mk_synthetic_sorry_for(m, expected_type_q)
+}
