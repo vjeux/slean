@@ -18,3 +18,4 @@ Lean.Meta.DiscrTree.reduceDT = discr_tree::main::exports::reduce_dt
 Lean.Meta.DiscrTree.Key.lt = discr_tree::basic::exports::lt
 Lean.Meta.DiscrTree.hasNoindexAnnotation = discr_tree::basic::exports::has_noindex_annotation
 Lean.Meta.DiscrTree.instBEqKey.beq = discr_tree::types::exports::beq
+Lean.Meta.DiscrTree.Key.hash = discr_tree::types::exports::hash

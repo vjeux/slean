@@ -140,8 +140,6 @@ lean_obj::export! {
         l_Lean_Meta_DiscrTree_Key_ctorElim___redArg(O, O) -> O; // Lean.Meta.DiscrTree.Key.ctorElim._redArg def (TObject, TObject) : TObject
         l_Lean_Meta_DiscrTree_Key_fvar_elim(O, O, O, O) -> O; // Lean.Meta.DiscrTree.Key.fvar.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_Meta_DiscrTree_Key_fvar_elim___redArg(O, O) -> O; // Lean.Meta.DiscrTree.Key.fvar.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Meta_DiscrTree_Key_hash(O) -> u64; // Lean.Meta.DiscrTree.Key.hash def (@& TObject) : UInt64
-        l_Lean_Meta_DiscrTree_Key_hash___boxed(O) -> O; // Lean.Meta.DiscrTree.Key.hash (boxed)
         l_Lean_Meta_DiscrTree_Key_lit_elim(O, O, O, O) -> O; // Lean.Meta.DiscrTree.Key.lit.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_Meta_DiscrTree_Key_lit_elim___redArg(O, O) -> O; // Lean.Meta.DiscrTree.Key.lit.elim._redArg def (TObject, TObject) : TObject
         l_Lean_Meta_DiscrTree_Key_other_elim(O, O, O, O) -> O; // Lean.Meta.DiscrTree.Key.other.elim def (Erased, TObject, Erased, TObject) : TObject
@@ -166,6 +164,10 @@ lean_obj::export! {
     port "Lean.Meta.DiscrTree.instBEqKey.beq" = crate::discr_tree::types::exports::beq {
         fn l_Lean_Meta_DiscrTree_instBEqKey_beq(x0: &lean_types::lean::meta::discr_tree::types::Key, x1: &lean_types::lean::meta::discr_tree::types::Key) -> bool;
         boxed l_Lean_Meta_DiscrTree_instBEqKey_beq___boxed;
+    }
+    port "Lean.Meta.DiscrTree.Key.hash" = crate::discr_tree::types::exports::hash {
+        fn l_Lean_Meta_DiscrTree_Key_hash(x0: &lean_types::lean::meta::discr_tree::types::Key) -> u64;
+        boxed l_Lean_Meta_DiscrTree_Key_hash___boxed;
     }
 }
 

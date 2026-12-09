@@ -37,7 +37,7 @@ slean resolves type class instances in Rust (`Lean.Meta.SynthInstance`, crates/s
 | FR6 | `oracle lean-tests` (the tc_cache* tests) | integration |
 | FR7 | `oracle lean-tests` | integration |
 | FR8 | `oracle heartbeats`; `oracle lean-tests` (the `synthInstance.maxHeartbeats` tests) | integration |
-| FR9 | `oracle lean-tests`; `oracle slean-tests` (tests/lean/tc/discr_tree_generic.lean); `oracle lean-tests --rust-check Lean.Meta.DiscrTree.Main,Lean.Meta.DiscrTree.Basic,Lean.Meta.DiscrTree.Types` (the discrTree, simp, instance, class, synth, grind and unification tests); sabotage controls: a getMatch that skips star edges, a Key.lt with the constructor order reversed, or a BEq Key that compares arities wrongly each fails 6 to 7 of discrTreeKey, discrTreeIota, discrTreeSimp, simpArith1, simpcfg, simpDiag and 366 | integration |
+| FR9 | `oracle lean-tests`; `oracle slean-tests` (tests/lean/tc/discr_tree_generic.lean); `oracle lean-tests --rust-check Lean.Meta.DiscrTree.Main,Lean.Meta.DiscrTree.Basic,Lean.Meta.DiscrTree.Types` (the discrTree, simp, instance, class, synth, grind and unification tests); sabotage controls: a getMatch that skips star edges, a Key.lt with the constructor order reversed, or a BEq Key that compares arities wrongly each fails 6 to 7 of discrTreeKey, discrTreeIota, discrTreeSimp, simpArith1, simpcfg, simpDiag and 366; a Key.hash that changes the star key's hash changes no output (insertion and lookup agree) and check mode reports it on all three of discrTreeKey, simpArith1 and 366 | integration |
 
 ## Decision log
 
