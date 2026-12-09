@@ -2886,3 +2886,117 @@ pub fn elab_explicit_univs(
     out.reverse();
     Ok(List::from_vec(out))
 }
+
+/// `elabAppFnResolutions fRef fns lvals namedArgs args expectedType? explicit ellipsis overloaded
+/// acc forceTermInfo`: one `observing` candidate per resolution of the function's name, its
+/// trailing name components turned into field accesses.
+#[allow(clippy::too_many_arguments)]
+pub fn elab_app_fn_resolutions(
+    m: &mut TermM<'_>,
+    f_ref: Syntax,
+    fns: List<
+        lean_types::Prod<
+            Expr,
+            lean_types::Prod<
+                Syntax,
+                lean_types::Prod<List<Syntax>, List<lean_types::lean::level::Level>>,
+            >,
+        >,
+    >,
+    lvals: List<LVal>,
+    named_args: LArray<NamedArg>,
+    args: LArray<Arg>,
+    expected_type_q: LOption<Expr>,
+    explicit: bool,
+    ellipsis: bool,
+    overloaded: bool,
+    acc: LArray<Obj>,
+    force_term_info: bool,
+) -> Result<LArray<Obj>> {
+    use lean_types::ProdApi;
+    use lean_types::lean::elab::term::term_elab_m::{ContextApi as _, LValApi};
+    let n_fns = fns.iter().count();
+    let overloaded = overloaded || n_fns > 1;
+    let ctx = m.ctx().clone();
+    let err_to_sorry = n_fns == 1 && ctx.err_to_sorry();
+    let ctx = ctx.with_err_to_sorry(err_to_sorry);
+    m.with_ctx(&ctx, |m| {
+        let mut acc = acc;
+        for r in fns.iter() {
+            let f = r.fst().clone();
+            let f_ident = r.snd().fst().clone();
+            let fields = r.snd().snd().fst().clone();
+            let proj_levels = r.snd().snd().snd().clone();
+            let fields_v: Vec<Syntax> = fields.iter().cloned().collect();
+            let last_idx = fields_v.len().saturating_sub(1);
+            let mut lvals2: Vec<LVal> = Vec::with_capacity(fields_v.len());
+            for (idx, field) in fields_v.iter().enumerate() {
+                let suffix_q = if idx == 0 {
+                    LOption::some(lean_calls::lean::elab::app::to_name(fields.clone()))
+                } else {
+                    LOption::none()
+                };
+                let levels = if idx == last_idx {
+                    proj_levels.clone()
+                } else {
+                    List::from_vec(vec![])
+                };
+                let name = lean_calls::lean::data::name::get_string_bang(
+                    &lean_calls::init::prelude::get_id(field),
+                );
+                lvals2.push(LVal::field_name(
+                    field.clone(),
+                    name,
+                    levels,
+                    suffix_q,
+                    f_ref.clone(),
+                ));
+            }
+            lvals2.extend(lvals.iter().cloned());
+            let all_lvals = List::from_vec(lvals2);
+            let (na, aa, et) = (named_args.clone(), args.clone(), expected_type_q.clone());
+            let x = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+                (|| -> Result<Obj> {
+                    crate::term::term_elab_m::check_deprecated(m, &f_ident, &f)?;
+                    let f = crate::term::term_elab_m::add_term_info(
+                        m,
+                        f_ident.clone(),
+                        f.clone(),
+                        et.clone(),
+                        LOption::none(),
+                        Name::anonymous(),
+                        false,
+                        force_term_info,
+                        false,
+                    )?;
+                    let e = elab_app_lvals(
+                        m,
+                        f,
+                        all_lvals.clone(),
+                        na.clone(),
+                        aa.clone(),
+                        et.clone(),
+                        explicit,
+                        ellipsis,
+                    )?;
+                    if overloaded {
+                        Ok(lean_calls::lean::elab::term::term_elab_m::ensure_has_type(
+                            m,
+                            et.clone(),
+                            e,
+                            LOption::none(),
+                            LOption::none(),
+                        )?
+                        .into_obj())
+                    } else {
+                        Ok(e.into_obj())
+                    }
+                })()
+                .map_err(|e| e.into_obj())
+            });
+            let s = crate::term::term_elab_m::observing(m, x.into_obj())?;
+            acc = acc.push(s);
+        }
+        Ok(acc)
+    })
+}

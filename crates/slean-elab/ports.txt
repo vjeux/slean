@@ -585,3 +585,4 @@ _private.Lean.Elab.App.0.Lean.Elab.Term.elabAppLValsAux.loop = app::elab_app_lva
 _private.Lean.Elab.App.0.Lean.Elab.Term.elabAppLValsAux = app::elab_app_lvals_aux
 _private.Lean.Elab.App.0.Lean.Elab.Term.elabAppLVals = app::elab_app_lvals
 Lean.Elab.Term.elabExplicitUnivs = app::elab_explicit_univs
+_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFnResolutions = app::elab_app_fn_resolutions
