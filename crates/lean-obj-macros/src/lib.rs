@@ -19,11 +19,13 @@ enum CArg {
     /// An erased argument: `box(0)`.
     Erased,
     /// A monad handle's trailing arguments: `m..N`, optionally `owned(i, ..)` for the slots the
-    /// callee takes owned (the rest are borrowed, `@&`).
+    /// callee takes owned (the rest are borrowed, `@&`) and `scalar(i, ..)` for the slots it takes
+    /// as an unboxed `uint8_t` (a scalar reader's value: `ScalarReaderLayer`).
     Slots {
         handle: Ident,
         count: usize,
         owned: Vec<usize>,
+        scalar: Vec<usize>,
     },
 }
 
@@ -40,21 +42,30 @@ impl Parse for CArg {
         input.parse::<Token![..]>()?;
         let count: LitInt = input.parse()?;
         let mut owned = Vec::new();
-        if input.peek(Ident) {
+        let mut scalar = Vec::new();
+        while input.peek(Ident) {
             let kw: Ident = input.parse()?;
-            if kw != "owned" {
-                return Err(syn::Error::new(kw.span(), "expected `owned(...)`"));
-            }
+            let list = if kw == "owned" {
+                &mut owned
+            } else if kw == "scalar" {
+                &mut scalar
+            } else {
+                return Err(syn::Error::new(
+                    kw.span(),
+                    "expected `owned(...)` or `scalar(...)`",
+                ));
+            };
             let inner;
             parenthesized!(inner in input);
             for i in Punctuated::<LitInt, Token![,]>::parse_terminated(&inner)? {
-                owned.push(i.base10_parse()?);
+                list.push(i.base10_parse()?);
             }
         }
         Ok(CArg::Slots {
             handle: name,
             count: count.base10_parse()?,
             owned,
+            scalar,
         })
     }
 }
@@ -275,6 +286,7 @@ fn expand(item: &Import) -> syn::Result<Tokens> {
                 handle,
                 count,
                 owned,
+                scalar,
             } => {
                 ty_of(handle)?;
                 let slots = format_ident!("__slots_{}", handle);
@@ -287,6 +299,12 @@ fn expand(item: &Import) -> syn::Result<Tokens> {
                 });
                 for k in 0..n {
                     let p = format_ident!("a{}_{}", i, k);
+                    if scalar.contains(&k) {
+                        // A scalar reader's value, pushed as a word.
+                        c_params.push(quote!(#p: u8));
+                        c_args.push(quote!(#slots[#k] as usize as u8));
+                        continue;
+                    }
                     c_params.push(quote!(#p: #obj));
                     if owned.contains(&k) {
                         // The callee consumes this argument: give it a new reference.
@@ -344,10 +362,12 @@ fn clone_carg(a: &CArg) -> CArg {
             handle,
             count,
             owned,
+            scalar,
         } => CArg::Slots {
             handle: handle.clone(),
             count: *count,
             owned: owned.clone(),
+            scalar: scalar.clone(),
         },
     }
 }

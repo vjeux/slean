@@ -514,3 +514,90 @@ impl<'a, S: Value, I: MonadHandle> StateLayer<'a, S, I> {
         }
     }
 }
+
+/// A scalar a monad layer passes as one argument word (a `uint8_t` in C: an enumeration's
+/// representation).
+pub trait ScalarArg: Copy {
+    fn to_word(self) -> usize;
+    /// The value of an argument word, whose bits above the scalar's width C leaves undefined.
+    fn from_word(w: usize) -> Self;
+}
+
+impl ScalarArg for u8 {
+    fn to_word(self) -> usize {
+        self as usize
+    }
+    fn from_word(w: usize) -> Self {
+        w as u8
+    }
+}
+
+/// A `ReaderT T Inner` layer whose context is a scalar the compiled code passes unboxed
+/// (`Cutsat.SearchM := ReaderT Search.Kind (StateRefT Search.State GoalM)`, an enumeration): one
+/// argument, the value, before the inner layer's (spec 016 FR25).
+pub struct ScalarReaderLayer<T: ScalarArg, I> {
+    val: T,
+    inner: I,
+}
+
+impl<T: ScalarArg, I: MonadHandle> MonadHandle for ScalarReaderLayer<T, I> {
+    const ARGS: usize = 1 + I::ARGS;
+    type Reborrowed<'b>
+        = ScalarReaderLayer<T, I::Reborrowed<'b>>
+    where
+        Self: 'b;
+    fn reborrow<'b>(&'b mut self) -> Self::Reborrowed<'b> {
+        ScalarReaderLayer {
+            val: self.val,
+            inner: self.inner.reborrow(),
+        }
+    }
+    fn push_args(&self, out: &mut AbiArgs) {
+        // The value as a word: never dereferenced.
+        out.push(self.val.to_word() as *mut lean_object);
+        self.inner.push_args(out);
+    }
+}
+
+impl<'a, T: ScalarArg, I: FromArgs<'a>> FromArgs<'a> for ScalarReaderLayer<T, I> {
+    unsafe fn from_args(slots: &'a [*mut lean_object]) -> Self {
+        assert!(
+            !slots.is_empty(),
+            "monad handle: missing scalar context argument"
+        );
+        ScalarReaderLayer {
+            val: T::from_word(slots[0] as usize),
+            // SAFETY: the caller's contract, for the inner layer's arguments.
+            inner: unsafe { I::from_args(&slots[1..]) },
+        }
+    }
+}
+
+impl<T: ScalarArg, I: MonadHandle> ScalarReaderLayer<T, I> {
+    /// The context.
+    pub fn val(&self) -> T {
+        self.val
+    }
+    pub fn inner_mut(&mut self) -> &mut I {
+        &mut self.inner
+    }
+    pub fn inner(&self) -> &I {
+        &self.inner
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 016 FR25: a scalar reader's value round-trips through its argument word, and the bits
+    /// above its width (undefined in a C `uint8_t` argument) are ignored.
+    #[test]
+    fn scalar_args_ignore_upper_bits() {
+        assert_eq!(<u8 as ScalarArg>::from_word(0xABCD_0001), 1);
+        assert_eq!(
+            <u8 as ScalarArg>::from_word(<u8 as ScalarArg>::to_word(7)),
+            7
+        );
+    }
+}

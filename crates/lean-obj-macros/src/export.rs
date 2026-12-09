@@ -109,6 +109,9 @@ enum Kind {
         owned: bool,
         cell: Cell,
     },
+    /// The next trailing argument of the monad handle when it is a scalar reader's value, passed
+    /// unboxed (`slot scalar u8`: `SearchM`'s `ReaderT Search.Kind`, `ScalarReaderLayer`).
+    ScalarSlot(CTy),
     /// A scalar passed as itself.
     Scalar(CTy),
     Bool,
@@ -131,7 +134,7 @@ impl Kind {
     fn cty(&self) -> CTy {
         match self {
             Kind::Void | Kind::Slot { .. } | Kind::Object { .. } => CTy::O,
-            Kind::Erased(c) | Kind::Scalar(c) => *c,
+            Kind::Erased(c) | Kind::Scalar(c) | Kind::ScalarSlot(c) => *c,
             Kind::Bool => CTy::U8,
             Kind::Char => CTy::U32,
             Kind::Enum { repr, .. } => *repr,
@@ -168,6 +171,13 @@ impl Parse for Param {
             Kind::Void
         } else if input.peek(Ident) && input.fork().parse::<Ident>()? == "slot" {
             input.parse::<Ident>()?;
+            if peek_kw(input, "scalar") {
+                input.parse::<Ident>()?;
+                return Ok(Param {
+                    name,
+                    kind: Kind::ScalarSlot(parse_cty(input)?),
+                });
+            }
             let owned = peek_kw(input, "owned");
             if owned {
                 input.parse::<Ident>()?;
@@ -910,6 +920,11 @@ fn call_body(
                     );
                 }
             }
+            // A scalar reader's value: the handle takes it as a word.
+            Kind::ScalarSlot(_) => {
+                binds.push(quote!(let #v: #cty = #a;));
+                slots.push(quote!(#v as usize as *mut ::lean_obj::ffi::lean_object));
+            }
             Kind::Scalar(_) => rust_args.push(quote!(#a)),
             Kind::Bool => rust_args.push(quote!((#a) != 0)),
             Kind::Char => rust_args.push(quote!(char::from_u32(#a).unwrap_or('\0'))),
@@ -1389,7 +1404,7 @@ fn original_item(port: &Port) -> syn::Result<Tokens> {
     let lean = &port.lean;
     let mut params = Vec::new();
     let mut call = Vec::new();
-    let (mut slots, mut owned) = (0usize, Vec::new());
+    let (mut slots, mut owned, mut scalar) = (0usize, Vec::new(), Vec::new());
     if let Some(h) = &port.handle {
         params.push(quote!(m: &mut #h));
     }
@@ -1408,6 +1423,10 @@ fn original_item(port: &Port) -> syn::Result<Tokens> {
                 if *o {
                     owned.push(proc_macro2::Literal::usize_unsuffixed(slots));
                 }
+                slots += 1;
+            }
+            Kind::ScalarSlot(_) => {
+                scalar.push(proc_macro2::Literal::usize_unsuffixed(slots));
                 slots += 1;
             }
             Kind::Scalar(c) | Kind::Enum { repr: c, .. } => {
@@ -1435,11 +1454,9 @@ fn original_item(port: &Port) -> syn::Result<Tokens> {
     }
     if port.handle.is_some() {
         let k = proc_macro2::Literal::usize_unsuffixed(slots);
-        if owned.is_empty() {
-            call.push(quote!(m .. #k));
-        } else {
-            call.push(quote!(m .. #k owned(#(#owned),*)));
-        }
+        let owned = (!owned.is_empty()).then(|| quote!(owned(#(#owned),*)));
+        let scalar = (!scalar.is_empty()).then(|| quote!(scalar(#(#scalar),*)));
+        call.push(quote!(m .. #k #owned #scalar));
     }
     let rt = &port.ret_ty;
     let ret = match &port.ret {
@@ -1907,6 +1924,23 @@ mod tests {
         let p: Port = syn::parse_str(port).expect("a port item");
         let (t, _) = expand_port(&p).expect("expands");
         t.to_string()
+    }
+
+    /// spec 016 FR25: a scalar reader's value (`slot scalar u8`) reaches the handle as a word, and
+    /// the check compares the state cells only.
+    #[test]
+    fn scalar_slots_are_words_in_the_handle() {
+        let s = expanded(
+            r#"port "Lean.Meta.Grind.Arith.Cutsat.isApprox" = crate::is_approx {
+                fn l_isApprox(x0: slot scalar u8, x1: slot cell, x2: slot, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::CoreM<'_>;
+            }"#,
+        );
+        assert!(
+            s.contains("as usize as * mut :: lean_obj :: ffi :: lean_object"),
+            "{s}"
+        );
+        // The check compares the state cells only, not the scalar.
+        assert!(s.contains("& [x1 , x4]"), "{s}");
     }
 
     /// spec 016 FR5: a `value_only` entry (an `EStateM.Result` whose state holds address-keyed

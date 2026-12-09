@@ -483,6 +483,14 @@ pub(crate) const IMPORT_HANDLES: &[(&str, &str, usize, &str)] = &[
         11,
         "-r--r-r-c-c",
     ),
+    // `ReaderT Search.Kind (StateRefT Search.State GoalM)`: `s`, a scalar reader's value passed
+    // unboxed (`u8`).
+    (
+        "Lean.Meta.Grind.Arith.Cutsat.SearchM",
+        "SearchM",
+        12,
+        "scr--r-r-c-c",
+    ),
 ];
 
 /// A type for lean-calls: lean-types' spelling (`safe_views`), from outside lean-types.
@@ -626,7 +634,8 @@ fn import_item(
             continue;
         }
         if p.from_monad && handle.is_some() {
-            if !q.borrow {
+            // A scalar (a scalar reader's value) has no reference to take.
+            if !q.borrow && !q.ty.is_scalar() {
                 owned_slots.push(slots);
             }
             slots += 1;
@@ -669,7 +678,23 @@ fn import_item(
                     .join(", ")
             )
         };
-        call.push(format!("m..{slots}{owned}"));
+        // A scalar reader's value (`s` in the handle's roles), passed unboxed.
+        let scalar_slots: Vec<String> = handle
+            .map(|(_, _, _, roles)| {
+                roles
+                    .bytes()
+                    .enumerate()
+                    .filter(|(_, r)| *r == b's')
+                    .map(|(k, _)| k.to_string())
+                    .collect()
+            })
+            .unwrap_or_default();
+        let scalar = if scalar_slots.is_empty() {
+            String::new()
+        } else {
+            format!(" scalar({})", scalar_slots.join(", "))
+        };
+        call.push(format!("m..{slots}{owned}{scalar}"));
     }
     let ret_ty = match ret_of(tdb, st, sig, d) {
         Ret::Plain(rt) => {

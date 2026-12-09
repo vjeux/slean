@@ -128,9 +128,10 @@ Lean.Compiler.ExportAttr
 Lean.Compiler.InitAttr
 Lean.Compiler.ModPkgExt
 Lean.Compiler.NameMangling
-# Kernel (grind's CommRing: RingM functions, `RingM` handle).
+# Kernel (grind's CommRing: RingM functions, `RingM` handle; Cutsat's `SearchM` handle).
 Lean.Meta.Tactic.Grind.Arith.CommRing.RingM
 Lean.Meta.Tactic.Grind.Arith.CommRing.Reify
+Lean.Meta.Tactic.Grind.Arith.Cutsat.SearchM
 Lean.Elab.SyntheticMVars
 Lean.Elab.Tactic.ElabTerm
 Lean.Elab.Tactic.Location

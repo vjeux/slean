@@ -168,6 +168,11 @@ pub fn port_items(
                 _ if sp.from_monad && handle.is_some() => {
                     let role = handle.map_or(b'-', |(_, _, _, roles)| roles.as_bytes()[k]);
                     k += 1;
+                    if role == b's' {
+                        // A scalar reader's value, passed unboxed.
+                        params.push(format!("x{i}: slot scalar u8"));
+                        continue;
+                    }
                     format!(
                         "slot{}{}",
                         if q.borrow { "" } else { " owned" },
