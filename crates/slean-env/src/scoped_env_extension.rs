@@ -169,11 +169,17 @@ pub fn export_entries_fn(
 /// `ScopedEnvExtension.modifyScopes`: applies the stack operation `f` (local to the current
 /// branch, unlogged); when it changes the state in effect and the extension tracks scopes, the
 /// generation is bumped and, with `logWrites`, `changed_decls` are logged.
+/// A scope operation as a recorded entry: its name and argument.
+fn scope_op(name: &str, arg: Obj) -> Obj {
+    Obj::new_ctor(0, [lean_obj::LString::new(name).into_obj(), arg], 0).finish()
+}
+
 fn modify_scopes(
     ext: Ext,
     mut env: LeanEnvironment,
     changed: bool,
     changed_decls: &[Name],
+    op: Obj,
     f: impl Fn(Stack) -> Stack + 'static,
 ) -> LeanEnvironment {
     let record = changed && tracks_scopes(ext.descr());
@@ -188,6 +194,13 @@ fn modify_scopes(
     });
     let pext = ext.ext().clone();
     drop(ext);
+    // The scope operation `op` versions the write (its effect depends only on the state).
+    crate::environment::record_op_write(
+        lean_types::lean::environment::EnvExtension::<Obj>::cast_ref(
+            pext.to_env_extension().as_obj(),
+        ),
+        &op,
+    );
     env::persistent_env_extension_modify_state(
         pext,
         env,
@@ -218,21 +231,28 @@ fn default_stack() -> Stack {
 
 /// `ScopedEnvExtension.pushScope`: the new scope starts as a copy of the current state.
 pub fn push_scope(ext: Ext, env: LeanEnvironment) -> LeanEnvironment {
-    modify_scopes(ext, env, false, &[], |s| {
-        let (s, stack): (Stack, List<State<Obj>>) = take_field(s, 0);
-        let stack = match stack.view() {
-            ListView::Nil => stack,
-            ListView::Cons { head, .. } => {
-                let top = head
-                    .clone()
-                    .with_delimits_local(true)
-                    .with_scope_changed(false)
-                    .with_scope_changed_decls(LArray::new());
-                List::cons(top, stack)
-            }
-        };
-        s.with_state_stack(stack)
-    })
+    modify_scopes(
+        ext,
+        env,
+        false,
+        &[],
+        scope_op("pushScope", Obj::boxed(0)),
+        |s| {
+            let (s, stack): (Stack, List<State<Obj>>) = take_field(s, 0);
+            let stack = match stack.view() {
+                ListView::Nil => stack,
+                ListView::Cons { head, .. } => {
+                    let top = head
+                        .clone()
+                        .with_delimits_local(true)
+                        .with_scope_changed(false)
+                        .with_scope_changed_decls(LArray::new());
+                    List::cons(top, stack)
+                }
+            };
+            s.with_state_stack(stack)
+        },
+    )
 }
 
 /// `ScopedEnvExtension.popScope`.
@@ -253,16 +273,22 @@ pub fn pop_scope(ext: Ext, env: LeanEnvironment) -> LeanEnvironment {
     );
     let rest = tail.clone();
     drop(s);
-    modify_scopes(ext, env, changed, &decls, move |s| {
-        s.with_state_stack(rest.clone())
-    })
+    modify_scopes(
+        ext,
+        env,
+        changed,
+        &decls,
+        scope_op("popScope", Obj::boxed(0)),
+        move |s| s.with_state_stack(rest.clone()),
+    )
 }
 
 /// `ScopedEnvExtension.setDelimitsLocal ext env depth`: `delimitsLocal := false` on the top
 /// `depth` states.
 pub fn set_delimits_local(ext: Ext, env: LeanEnvironment, depth: Nat) -> LeanEnvironment {
+    let op = scope_op("setDelimitsLocal", depth.clone().into_obj());
     let depth = depth.to_small().unwrap_or(usize::MAX);
-    modify_scopes(ext, env, false, &[], move |s| {
+    modify_scopes(ext, env, false, &[], op, move |s| {
         let (s, stack): (Stack, List<State<Obj>>) = take_field(s, 0);
         let mut n = 0;
         s.with_state_stack(map_states(stack, |st| {
@@ -389,6 +415,7 @@ pub fn get_state(
 /// `ScopedEnvExtension.activateScoped ext env ns`: opening `ns` adds its scoped entries to the
 /// top state.
 pub fn activate_scoped(ext: Ext, env: LeanEnvironment, ns: Name) -> LeanEnvironment {
+    let ns_key = ns.clone().into_obj();
     let s = local_state(&ext, &env);
     let ListView::Cons { head: top, tail } = s.state_stack().view() else {
         return env;
@@ -423,7 +450,8 @@ pub fn activate_scoped(ext: Ext, env: LeanEnvironment, ns: Name) -> LeanEnvironm
         }),
         _ => Vec::new(),
     };
-    modify_scopes(ext, env, bs.is_some(), &decls, move |s| {
+    let op = scope_op("activateScoped", ns_key);
+    modify_scopes(ext, env, bs.is_some(), &decls, op, move |s| {
         s.with_state_stack(List::cons(top.clone(), stack.clone()))
     })
 }

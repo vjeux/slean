@@ -76,6 +76,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         }
     }
     if bad.is_empty() {
+        scope_writes(&lean, &dir)?;
         println!("record-added: OK");
         Ok(())
     } else {
@@ -84,4 +85,53 @@ pub fn run(args: &[String]) -> Result<(), String> {
             bad.len()
         ))
     }
+}
+
+/// spec 030 FR3: `namespace` pushes a scope on every scoped extension, and `end` pops it. Each
+/// write is versioned by its operation, as an entry (its effect depends only on the state before
+/// it), never as an opaque write, which would version it by the whole command's input.
+fn scope_writes(lean: &PathBuf, dir: &std::path::Path) -> Result<(), String> {
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let file = dir.join("Scopes.lean");
+    let log = dir.join("scopes.jsonl");
+    std::fs::write(&file, "namespace Foo\nend Foo\n").map_err(|e| e.to_string())?;
+    let out = Command::new(lean)
+        .arg(&file)
+        .env("SLEAN_RECORD_LOG", &log)
+        .env("SLEAN_RECORD_NAMES", "1")
+        .output()
+        .map_err(|e| format!("{}: {e}", lean.display()))?;
+    if !out.status.success() {
+        return Err(format!(
+            "{} {} failed ({})",
+            lean.display(),
+            file.display(),
+            out.status
+        ));
+    }
+    let text = std::fs::read_to_string(&log).map_err(|e| format!("{}: {e}", log.display()))?;
+    let _ = std::fs::remove_dir_all(dir);
+    let mut opaque = Vec::new();
+    let mut entries = 0;
+    for (i, l) in text.lines().take(2).enumerate() {
+        let v: serde_json::Value = serde_json::from_str(l).map_err(|e| e.to_string())?;
+        for w in v["writes"].as_array().into_iter().flatten() {
+            let w = w.as_str().unwrap_or("");
+            if w.contains(" opaque") {
+                opaque.push(format!("command {}: {w}", i + 1));
+            } else if w.contains(" entries") {
+                entries += 1;
+            }
+        }
+    }
+    println!(
+        "scope writes: {entries} versioned by operation, {} opaque",
+        opaque.len()
+    );
+    if entries == 0 || !opaque.is_empty() {
+        return Err(format!(
+            "record-added: `namespace`/`end` scope writes must be versioned by operation: {entries} were, opaque: {opaque:?}"
+        ));
+    }
+    Ok(())
 }

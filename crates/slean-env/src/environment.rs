@@ -109,6 +109,20 @@ fn record_write(ext: &EnvExtension<Obj>, env: &LeanEnvironment) {
     }
 }
 
+/// Records a write of `ext`'s state by an operation whose effect depends only on the state before
+/// it and on `op` (a scope pushed or popped, a namespace's scoped entries activated): versioned
+/// as the entry `op`, like an added entry, instead of by the state's difference (a push shifts
+/// the scope stack, so a positional diff walks every scope's state); the state write the
+/// operation makes next is not recorded again.
+pub(crate) fn record_op_write(ext: &EnvExtension<Obj>, op: &Obj) {
+    if !slean_record::recording_enabled() {
+        return;
+    }
+    let fp = ext_key(ext);
+    keyed::write_entry(fp, op);
+    ENTRY_WRITE.with(|e| e.set(Some(fp)));
+}
+
 /// `EnvExtension.getState` (`getStateUnsafe`, its `@[implemented_by]`): records the read.
 pub fn get_state_unsafe(
     inst: &Inhabited<Obj>,
