@@ -1094,6 +1094,50 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_elab_tactic_rewrite = "Lean.Elab.Tactic.Rewrite";
+    initializers runtime_initialize_Lean_Elab_Tactic_Rewrite, meta_initialize_Lean_Elab_Tactic_Rewrite, initialize_Lean_Elab_Tactic_Rewrite;
+    imports [
+        Lean_Meta_Tactic_Rewrite: runtime_initialize_Lean_Meta_Tactic_Rewrite, initialize_Lean_Meta_Tactic_Rewrite;
+        Lean_Meta_Tactic_Replace: runtime_initialize_Lean_Meta_Tactic_Replace, initialize_Lean_Meta_Tactic_Replace;
+        Lean_Elab_Tactic_Location: runtime_initialize_Lean_Elab_Tactic_Location, initialize_Lean_Elab_Tactic_Location;
+        Lean_Elab_ConfigEval: runtime_initialize_Lean_Elab_ConfigEval, initialize_Lean_Elab_ConfigEval;
+        Lean_Meta_Eqns: runtime_initialize_Lean_Meta_Eqns, initialize_Lean_Meta_Eqns;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Rewrite, runtime_initialize_Lean_Meta_Tactic_Replace, runtime_initialize_Lean_Elab_Tactic_Location, runtime_initialize_Lean_Elab_ConfigEval, runtime_initialize_Lean_Meta_Eqns] meta [];
+    forward [
+        l_Lean_Elab_Tactic_elabRewrite(O, O, O, u8, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabRewrite def (TObject, Object, TObject, UInt8, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_Tactic_elabRewriteConfig(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabRewriteConfig def (TObject, Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_Tactic_elabRewriteConfig___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabRewriteConfig (boxed)
+        l_Lean_Elab_Tactic_elabRewriteConfig___redArg(O, O, u8, O, O, O) -> O; // Lean.Elab.Tactic.elabRewriteConfig._redArg def (TObject, Object, UInt8, @& Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_Tactic_elabRewriteConfig___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabRewriteConfig._redArg (boxed)
+        l_Lean_Elab_Tactic_elabRewrite___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabRewrite (boxed)
+        l_Lean_Elab_Tactic_foldRWRulesSeq(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.foldRWRulesSeq def (Erased, TObject, @& TObject, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_Tactic_foldRWRulesSeq___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.foldRWRulesSeq (boxed)
+        l_Lean_Elab_Tactic_foldRWRulesSeq___redArg(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.foldRWRulesSeq._redArg def (TObject, @& TObject, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_Tactic_foldRWRulesSeq___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.foldRWRulesSeq._redArg (boxed)
+        l_Lean_Elab_Tactic_rewriteLocalDecl(O, u8, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.rewriteLocalDecl def (TObject, UInt8, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_Tactic_rewriteLocalDeclCore(O, u8, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.rewriteLocalDeclCore def (TObject, UInt8, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_Tactic_rewriteLocalDeclCore___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.rewriteLocalDeclCore (boxed)
+        l_Lean_Elab_Tactic_rewriteLocalDecl___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.rewriteLocalDecl (boxed)
+        l_Lean_Elab_Tactic_rewriteTarget(O, u8, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.rewriteTarget def (TObject, UInt8, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_Tactic_rewriteTarget___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.rewriteTarget (boxed)
+        l_Lean_Elab_Tactic_withRWRulesSeq(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.withRWRulesSeq def (TObject, @& TObject, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_Tactic_withRWRulesSeq___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.withRWRulesSeq (boxed)
+    ];
+    aliases [];
+    globals [l___private_Lean_Elab_Tactic_Rewrite_0__Lean_Elab_Tactic_instEvalExprConfig];
+    scalar_globals [];
+    port "Lean.Elab.Tactic.finishElabRewrite" = crate::elab::tactic::rewrite::exports::finish_elab_rewrite {
+        fn l_Lean_Elab_Tactic_finishElabRewrite(x0: lean_types::lean::meta::tactic::rewrite::RewriteResult, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::tactic::rewrite::RewriteResult via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_Tactic_finishElabRewrite___boxed;
+    }
+    port "Lean.Elab.Tactic.evalRewriteSeq" = crate::elab::tactic::rewrite::exports::eval_rewrite_seq {
+        fn l_Lean_Elab_Tactic_evalRewriteSeq(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_evalRewriteSeq___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_elab_tactic_rfl = "Lean.Elab.Tactic.Rfl";
     initializers runtime_initialize_Lean_Elab_Tactic_Rfl, meta_initialize_Lean_Elab_Tactic_Rfl, initialize_Lean_Elab_Tactic_Rfl;
     imports [
@@ -1128,6 +1172,25 @@ lean_obj::export! {
     port "Lean.Elab.Tactic.evalShow" = crate::elab::tactic::show::exports::eval_show {
         fn l_Lean_Elab_Tactic_evalShow(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_evalShow___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_elab_tactic_split = "Lean.Elab.Tactic.Split";
+    initializers runtime_initialize_Lean_Elab_Tactic_Split, meta_initialize_Lean_Elab_Tactic_Split, initialize_Lean_Elab_Tactic_Split;
+    imports [
+        Lean_Meta_Tactic_Split: runtime_initialize_Lean_Meta_Tactic_Split, initialize_Lean_Meta_Tactic_Split;
+        Lean_Elab_Tactic_Location: runtime_initialize_Lean_Elab_Tactic_Location, initialize_Lean_Elab_Tactic_Location;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Split, runtime_initialize_Lean_Elab_Tactic_Location] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [l___private_Lean_Elab_Tactic_Split_0__Lean_Elab_Tactic_evalSplit_traceHint];
+    scalar_globals [];
+    port "Lean.Elab.Tactic.evalSplit" = crate::elab::tactic::split::exports::eval_split {
+        fn l_Lean_Elab_Tactic_evalSplit(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_evalSplit___boxed;
     }
 }
 
@@ -1384,6 +1447,63 @@ lean_obj::export! {
     port "Lean.MVarId.existsIntro" = crate::meta::tactic::constructor::exports::exists_intro {
         fn l_Lean_MVarId_existsIntro(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
         boxed l_Lean_MVarId_existsIntro___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_contradiction = "Lean.Meta.Tactic.Contradiction";
+    initializers runtime_initialize_Lean_Meta_Tactic_Contradiction, meta_initialize_Lean_Meta_Tactic_Contradiction, initialize_Lean_Meta_Tactic_Contradiction;
+    imports [
+        Lean_Meta_Tactic_Assumption: runtime_initialize_Lean_Meta_Tactic_Assumption, initialize_Lean_Meta_Tactic_Assumption;
+        Lean_Meta_Tactic_Cases: runtime_initialize_Lean_Meta_Tactic_Cases, initialize_Lean_Meta_Tactic_Cases;
+        Lean_Meta_Tactic_Apply: runtime_initialize_Lean_Meta_Tactic_Apply, initialize_Lean_Meta_Tactic_Apply;
+        Lean_Meta_HasNotBit: runtime_initialize_Lean_Meta_HasNotBit, initialize_Lean_Meta_HasNotBit;
+        Lean_Meta_Tactic_Simp_Rewrite: runtime_initialize_Lean_Meta_Tactic_Simp_Rewrite, initialize_Lean_Meta_Tactic_Simp_Rewrite;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Assumption, runtime_initialize_Lean_Meta_Tactic_Cases, runtime_initialize_Lean_Meta_Tactic_Apply, runtime_initialize_Lean_Meta_HasNotBit, runtime_initialize_Lean_Meta_Tactic_Simp_Rewrite] meta [];
+    forward [
+        l_Lean_Meta_ElimEmptyInductive_elim(O, O, O, O, O, O, O) -> O; // Lean.Meta.ElimEmptyInductive.elim def (TObject, TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_ElimEmptyInductive_elim___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.ElimEmptyInductive.elim (boxed)
+        l_Lean_Meta_mkGenDiseqMask(O) -> O; // Lean.Meta.mkGenDiseqMask def (@& Object) : Object
+        l_Lean_Meta_mkGenDiseqMask___boxed(O) -> O; // Lean.Meta.mkGenDiseqMask (boxed)
+    ];
+    aliases [l_Lean_Meta_ElimEmptyInductive_instMonadBacktrackSavedStateM];
+    globals [];
+    scalar_globals [];
+    port "Lean.MVarId.contradictionCore" = crate::meta::tactic::contradiction::exports::contradiction_core {
+        fn l_Lean_MVarId_contradictionCore(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::meta::tactic::contradiction::Config, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_MVarId_contradictionCore___boxed;
+    }
+    port "Lean.MVarId.contradiction" = crate::meta::tactic::contradiction::exports::contradiction {
+        fn l_Lean_MVarId_contradiction(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::meta::tactic::contradiction::Config, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_MVarId_contradiction___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_delta = "Lean.Meta.Tactic.Delta";
+    initializers runtime_initialize_Lean_Meta_Tactic_Delta, meta_initialize_Lean_Meta_Tactic_Delta, initialize_Lean_Meta_Tactic_Delta;
+    imports [
+        Lean_Meta_Tactic_Replace: runtime_initialize_Lean_Meta_Tactic_Replace, initialize_Lean_Meta_Tactic_Replace;
+        Lean_Meta_Transform: runtime_initialize_Lean_Meta_Transform, initialize_Lean_Meta_Transform;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Replace, runtime_initialize_Lean_Meta_Transform] meta [];
+    forward [
+        l_Lean_Meta_deltaExpand(O, O, u8, O, O) -> O; // Lean.Meta.deltaExpand def (Object, Object, UInt8, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_deltaExpand___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.deltaExpand (boxed)
+        l_Lean_Meta_delta_x3f(O, O, u8, O, O) -> O; // Lean.Meta.delta? def (Object, Object, UInt8, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_delta_x3f___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.delta? (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.MVarId.deltaTarget" = crate::meta::tactic::delta::exports::delta_target {
+        fn l_Lean_MVarId_deltaTarget(x0: lean_types::lean::expr::MVarId, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_MVarId_deltaTarget___boxed;
+    }
+    port "Lean.MVarId.deltaLocalDecl" = crate::meta::tactic::delta::exports::delta_local_decl {
+        fn l_Lean_MVarId_deltaLocalDecl(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::FVarId, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_MVarId_deltaLocalDecl___boxed;
     }
 }
 
@@ -1733,6 +1853,27 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_meta_tactic_rfl = "Lean.Meta.Tactic.Rfl";
+    initializers runtime_initialize_Lean_Meta_Tactic_Rfl, meta_initialize_Lean_Meta_Tactic_Rfl, initialize_Lean_Meta_Tactic_Rfl;
+    imports [
+        Lean_Elab_Tactic_Basic: runtime_initialize_Lean_Elab_Tactic_Basic, initialize_Lean_Elab_Tactic_Basic;
+        Lean_Meta_Tactic_Refl: runtime_initialize_Lean_Meta_Tactic_Refl, initialize_Lean_Meta_Tactic_Refl;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_Tactic_Basic, runtime_initialize_Lean_Meta_Tactic_Refl] meta [];
+    forward [
+        l_Lean_MVarId_liftReflToEq(O, O, O, O, O) -> O; // Lean.MVarId.liftReflToEq def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_MVarId_liftReflToEq___boxed(O, O, O, O, O, O) -> O; // Lean.MVarId.liftReflToEq (boxed)
+    ];
+    aliases [];
+    globals [l_Lean_Meta_Rfl_reflExt];
+    scalar_globals [];
+    port "Lean.MVarId.applyRfl" = crate::meta::tactic::rfl::exports::apply_rfl {
+        fn l_Lean_MVarId_applyRfl(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_MVarId_applyRfl___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_meta_tactic_subst = "Lean.Meta.Tactic.Subst";
     initializers runtime_initialize_Lean_Meta_Tactic_Subst, meta_initialize_Lean_Meta_Tactic_Subst, initialize_Lean_Meta_Tactic_Subst;
     imports [
@@ -1801,6 +1942,77 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_meta_tactic_symm = "Lean.Meta.Tactic.Symm";
+    initializers runtime_initialize_Lean_Meta_Tactic_Symm, meta_initialize_Lean_Meta_Tactic_Symm, initialize_Lean_Meta_Tactic_Symm;
+    imports [
+        Lean_Meta_Reduce: runtime_initialize_Lean_Meta_Reduce, initialize_Lean_Meta_Reduce;
+        Lean_Meta_Tactic_Replace: runtime_initialize_Lean_Meta_Tactic_Replace, initialize_Lean_Meta_Tactic_Replace;
+        Lean_Meta_DiscrTree_Main: runtime_initialize_Lean_Meta_DiscrTree_Main, initialize_Lean_Meta_DiscrTree_Main;
+        Lean_Meta_AppBuilder: runtime_initialize_Lean_Meta_AppBuilder, initialize_Lean_Meta_AppBuilder;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Reduce, runtime_initialize_Lean_Meta_Tactic_Replace, runtime_initialize_Lean_Meta_DiscrTree_Main, runtime_initialize_Lean_Meta_AppBuilder] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [l_Lean_Meta_Symm_symmExt];
+    scalar_globals [];
+    port "Lean.Expr.getSymmLems" = crate::meta::tactic::symm::exports::get_symm_lems {
+        fn l_Lean_Expr_getSymmLems(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Expr_getSymmLems___boxed;
+    }
+    port "Lean.Expr.applySymm" = crate::meta::tactic::symm::exports::expr_apply_symm {
+        fn l_Lean_Expr_applySymm(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Expr_applySymm___boxed;
+    }
+    port "Lean.MVarId.applySymm" = crate::meta::tactic::symm::exports::mvar_apply_symm {
+        fn l_Lean_MVarId_applySymm(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_MVarId_applySymm___boxed;
+    }
+    port "Lean.MVarId.applySymmAt" = crate::meta::tactic::symm::exports::apply_symm_at {
+        fn l_Lean_MVarId_applySymmAt(x0: lean_types::lean::expr::FVarId, x1: lean_types::lean::expr::MVarId, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_MVarId_applySymmAt___boxed;
+    }
+    port "Lean.MVarId.symmSaturate" = crate::meta::tactic::symm::exports::symm_saturate {
+        fn l_Lean_MVarId_symmSaturate(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_MVarId_symmSaturate___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_unfold = "Lean.Meta.Tactic.Unfold";
+    initializers runtime_initialize_Lean_Meta_Tactic_Unfold, meta_initialize_Lean_Meta_Tactic_Unfold, initialize_Lean_Meta_Tactic_Unfold;
+    imports [
+        Lean_Meta_Tactic_Delta: runtime_initialize_Lean_Meta_Tactic_Delta, initialize_Lean_Meta_Tactic_Delta;
+        Lean_Meta_Tactic_Simp_Main: runtime_initialize_Lean_Meta_Tactic_Simp_Main, initialize_Lean_Meta_Tactic_Simp_Main;
+        Lean_Meta_WHNF: runtime_initialize_Lean_Meta_WHNF, initialize_Lean_Meta_WHNF;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Delta, runtime_initialize_Lean_Meta_Tactic_Simp_Main, runtime_initialize_Lean_Meta_WHNF] meta [];
+    forward [
+        l_Lean_Meta_unfold(O, O, O, O, O, O) -> O; // Lean.Meta.unfold def (Object, TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_unfold___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.unfold (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Meta.unfoldTarget" = crate::meta::tactic::unfold::exports::unfold_target {
+        fn l_Lean_Meta_unfoldTarget(x0: lean_types::lean::expr::MVarId, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_unfoldTarget___boxed;
+    }
+    port "Lean.Meta.unfoldLocalDecl" = crate::meta::tactic::unfold::exports::unfold_local_decl {
+        fn l_Lean_Meta_unfoldLocalDecl(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::FVarId, x2: lean_types::init::prelude::Name, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_unfoldLocalDecl___boxed;
+    }
+    port "Lean.Meta.zetaDeltaTarget" = crate::meta::tactic::unfold::exports::zeta_delta_target {
+        fn l_Lean_Meta_zetaDeltaTarget(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::FVarId, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_zetaDeltaTarget___boxed;
+    }
+    port "Lean.Meta.zetaDeltaLocalDecl" = crate::meta::tactic::unfold::exports::zeta_delta_local_decl {
+        fn l_Lean_Meta_zetaDeltaLocalDecl(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::FVarId, x2: lean_types::lean::expr::FVarId, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_zetaDeltaLocalDecl___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_meta_tactic_unifyeq = "Lean.Meta.Tactic.UnifyEq";
     initializers runtime_initialize_Lean_Meta_Tactic_UnifyEq, meta_initialize_Lean_Meta_Tactic_UnifyEq, initialize_Lean_Meta_Tactic_UnifyEq;
     imports [
@@ -1820,5 +2032,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_elab_tactic_basic, lean_elab_tactic_builtintactic, lean_elab_tactic_change, lean_elab_tactic_conv_basic, lean_elab_tactic_conv_change, lean_elab_tactic_conv_congr, lean_elab_tactic_conv_delta, lean_elab_tactic_conv_simp, lean_elab_tactic_conv_unfold, lean_elab_tactic_delta, lean_elab_tactic_elabterm, lean_elab_tactic_falseorbycontra, lean_elab_tactic_generalize, lean_elab_tactic_induction, lean_elab_tactic_injection, lean_elab_tactic_lets, lean_elab_tactic_location, lean_elab_tactic_repeat, lean_elab_tactic_rfl, lean_elab_tactic_show, lean_elab_tactic_symm, lean_elab_tactic_unfold, lean_meta_tactic_apply, lean_meta_tactic_cases, lean_meta_tactic_cleanup, lean_meta_tactic_constructor, lean_meta_tactic_eliminfo, lean_meta_tactic_generalize, lean_meta_tactic_induction, lean_meta_tactic_injection, lean_meta_tactic_lets, lean_meta_tactic_refl, lean_meta_tactic_repeat, lean_meta_tactic_rewrite, lean_meta_tactic_subst, lean_meta_tactic_unifyeq];
+    entry_points [lean_elab_tactic_basic, lean_elab_tactic_builtintactic, lean_elab_tactic_change, lean_elab_tactic_conv_basic, lean_elab_tactic_conv_change, lean_elab_tactic_conv_congr, lean_elab_tactic_conv_delta, lean_elab_tactic_conv_simp, lean_elab_tactic_conv_unfold, lean_elab_tactic_delta, lean_elab_tactic_elabterm, lean_elab_tactic_falseorbycontra, lean_elab_tactic_generalize, lean_elab_tactic_induction, lean_elab_tactic_injection, lean_elab_tactic_lets, lean_elab_tactic_location, lean_elab_tactic_repeat, lean_elab_tactic_rewrite, lean_elab_tactic_rfl, lean_elab_tactic_show, lean_elab_tactic_split, lean_elab_tactic_symm, lean_elab_tactic_unfold, lean_meta_tactic_apply, lean_meta_tactic_cases, lean_meta_tactic_cleanup, lean_meta_tactic_constructor, lean_meta_tactic_contradiction, lean_meta_tactic_delta, lean_meta_tactic_eliminfo, lean_meta_tactic_generalize, lean_meta_tactic_induction, lean_meta_tactic_injection, lean_meta_tactic_lets, lean_meta_tactic_refl, lean_meta_tactic_repeat, lean_meta_tactic_rewrite, lean_meta_tactic_rfl, lean_meta_tactic_subst, lean_meta_tactic_symm, lean_meta_tactic_unfold, lean_meta_tactic_unifyeq];
 }

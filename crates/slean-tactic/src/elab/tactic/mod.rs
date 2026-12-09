@@ -8,6 +8,7 @@ pub mod delta;
 pub mod elab_term;
 pub mod false_or_by_contra;
 pub mod generalize;
+pub mod guard;
 pub mod induction;
 pub mod injection;
 pub mod lets;

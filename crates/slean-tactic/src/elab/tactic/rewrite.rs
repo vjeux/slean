@@ -99,7 +99,11 @@ fn with_instances_type_check_note<R>(
                 let r: MetaResult<MessageData> = lean_obj::except::try_catch(
                     m,
                     |m| {
-                        lean_calls::lean::meta::check::meta_check(m, e2.clone(), 4)?;
+                        lean_calls::lean::meta::check::meta_check(
+                            m,
+                            e2.clone(),
+                            lean_types::init::meta_types::TransparencyMode::Implicit as u8,
+                        )?;
                         Ok(lean_calls::lean::message::NIL.get().clone())
                     },
                     |_, ex: Exception| {
@@ -118,10 +122,10 @@ fn with_instances_type_check_note<R>(
                 lazy.into_obj(),
                 LArray::from_vec(vec![e.clone()]),
             );
-            Err(Exception::error(
-                r#ref.clone(),
-                calls::message_append(msg.clone(), note),
-            ))
+            // `mapErrorImp`: the composed message gets the current message context.
+            use slean_core::rt::trace::TraceM;
+            let msg2 = m.add_message_context(calls::message_append(msg.clone(), note))?;
+            Err(Exception::error(r#ref.clone(), msg2))
         }
     }
 }

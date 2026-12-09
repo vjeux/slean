@@ -51,6 +51,8 @@ pub fn init_ports() {
         meta::tactic::elim_info::init();
         meta::tactic::contradiction::init();
         meta::tactic::rfl::init();
+        meta::tactic::delta::init();
+        meta::tactic::congr::init();
         syntax::init();
         elab::tactic::basic::init();
         elab::tactic::elab_term::init();
@@ -71,6 +73,7 @@ pub fn init_ports() {
         elab::tactic::conv::congr::init();
         elab::tactic::rewrite::init();
         elab::tactic::split::init();
+        elab::tactic::guard::init();
     });
 }
 

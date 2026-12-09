@@ -243,3 +243,5 @@ Lean.Meta.Sym.Util
 Lean.Meta.UnificationHint
 Lean.Meta.Tactic.Grind.EMatchTheorem
 Lean.Meta.Tactic.Grind.Internalize
+Lean.Meta.Tactic.Simp.Main
+Lean.Meta.Tactic.Simp.Types

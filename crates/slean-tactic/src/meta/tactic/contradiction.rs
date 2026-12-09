@@ -41,7 +41,7 @@ fn dotted(parts: &[&str]) -> Name {
 pub fn init() {
     NAME_CONTRADICTION.set(names::simple("contradiction"));
     NAME_FALSE_ELIM.set(dotted(&["False", "elim"]));
-    NAME_FALSE.set(names::simple("false"));
+    NAME_FALSE.set(dotted(&["Bool", "false"]));
     NAME_OF_DECIDE_EQ_FALSE.set(names::simple("of_decide_eq_false"));
     TRACE_CONTRADICTION.set(dotted(&["Meta", "Tactic", "contradiction"]));
 }
