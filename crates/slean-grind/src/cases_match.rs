@@ -1,0 +1,237 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/CasesMatch.lean` (Copyright Microsoft
+//! Corporation, Apache 2.0): `isMatchCondCandidate` and grind's case analysis on a `match`
+//! application through its splitter, the alternatives' overlap conditions marked
+//! `Grind.PreMatchCond`.
+//!
+//! Safe code over lean-types handles and slean-meta's `MetaOps`, calling compiled Lean through
+//! lean-calls; entries from export!.
+
+use crate::handles::Res;
+use lean_calls::lean::expr::{mvar_id_bang, update_forall_e_bang};
+use lean_calls::lean::meta::basic::{infer_type, is_def_eq, mk_forall_f_vars, mk_lambda_f_vars};
+use lean_calls::lean::meta::infer_type::get_level;
+use lean_calls::lean::meta::tactic::grind::util::mark_as_pre_match_cond;
+use lean_calls::lean::meta::tactic::util::{get_tag, get_type, set_tag};
+use lean_obj::{LArray, Nat};
+use lean_types::init::prelude::Name;
+use lean_types::lean::expr::{BinderInfo, Expr, ExprView, MVarId};
+use lean_types::lean::level::Level;
+use lean_types::lean::meta::r#match::matcher_app::basic::MatcherApp;
+use lean_types::monad::MetaM;
+use lean_types::prelude::*;
+use lean_types::{List, Prod};
+use slean_meta::basic::MetaOps;
+use slean_sym::expr_match::safe::{app_of, spine};
+use slean_sym::name;
+
+name! {
+    EQ = "Eq",
+    HEQ = "HEq",
+    EQ_REFL = "Eq.refl",
+    HEQ_REFL = "HEq.refl",
+    FALSE = "False",
+    H = "h",
+}
+
+/// `isMatchCondCandidate e`: a `∀`-chain of closed-left-hand-side equations (or binders the
+/// rest depends on) ending in `False`.
+pub fn is_match_cond_candidate(e: &Expr) -> bool {
+    fn go(e: &Expr) -> bool {
+        if let ExprView::ForallE {
+            binder_type: d,
+            body: b,
+            ..
+        } = e.view()
+        {
+            let (head, args) = spine(d);
+            if let Some([_, lhs, _]) = app_of(&head, &args, EQ.get(), 3) {
+                return lhs.loose_bvar_range() == 0 && go(b);
+            }
+            if let Some([_, lhs, _, _]) = app_of(&head, &args, HEQ.get(), 4) {
+                return lhs.loose_bvar_range() == 0 && go(b);
+            }
+            lean_calls::lean::expr::has_loose_b_var(b, &Nat::small(0)) && go(b)
+        } else {
+            matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == FALSE.get())
+        }
+    }
+    matches!(e.view(), ExprView::ForallE { .. }) && go(e)
+}
+
+/// `addMatchCondsToAlt alt` (private).
+fn add_match_conds_to_alt(alt: &Expr) -> Expr {
+    let ExprView::ForallE {
+        binder_type: d,
+        body: b,
+        ..
+    } = alt.view()
+    else {
+        return alt.clone();
+    };
+    let d = if is_match_cond_candidate(d) {
+        mark_as_pre_match_cond(d.clone())
+    } else {
+        d.clone()
+    };
+    update_forall_e_bang(alt.clone(), d, add_match_conds_to_alt(b))
+}
+
+/// `addMatchCondsToSplitter splitterType numAlts` (private).
+fn add_match_conds_to_splitter(splitter_type: &Expr, num_alts: usize) -> Expr {
+    if num_alts == 0 {
+        return splitter_type.clone();
+    }
+    let ExprView::ForallE {
+        binder_type: alt,
+        body: b,
+        ..
+    } = splitter_type.view()
+    else {
+        return splitter_type.clone();
+    };
+    update_forall_e_bang(
+        splitter_type.clone(),
+        add_match_conds_to_alt(alt),
+        add_match_conds_to_splitter(b, num_alts - 1),
+    )
+}
+
+/// `mkEqAndProof lhs rhs` (Lean.Meta.Tactic.Cases, private): `lhs = rhs` and `Eq.refl lhs`, or
+/// their `HEq` forms when the types differ.
+fn mk_eq_and_proof(m: &mut MetaM<'_>, lhs: &Expr, rhs: &Expr) -> Res<(Expr, Expr)> {
+    let lhs_type = infer_type(m, lhs.clone())?;
+    let rhs_type = infer_type(m, rhs.clone())?;
+    let u = get_level(m, lhs_type.clone())?;
+    let us = List::from_vec(vec![u]);
+    if is_def_eq(m, lhs_type.clone(), rhs_type.clone())? {
+        let eq = [lhs_type.clone(), lhs.clone(), rhs.clone()]
+            .into_iter()
+            .fold(Expr::r#const(EQ.get().clone(), us.clone()), Expr::app);
+        let refl = [lhs_type, lhs.clone()]
+            .into_iter()
+            .fold(Expr::r#const(EQ_REFL.get().clone(), us), Expr::app);
+        return Ok((eq, refl));
+    }
+    let heq = [lhs_type.clone(), lhs.clone(), rhs_type, rhs.clone()]
+        .into_iter()
+        .fold(Expr::r#const(HEQ.get().clone(), us.clone()), Expr::app);
+    let refl = [lhs_type, lhs.clone()]
+        .into_iter()
+        .fold(Expr::r#const(HEQ_REFL.get().clone(), us), Expr::app);
+    Ok((heq, refl))
+}
+
+/// `withNewEqs targets targetsNew k` (Lean.Meta.Tactic.Cases): a local `h : targets[i] =
+/// targetsNew[i]` per target, `k` given the locals and their reflexivity proofs.
+fn with_new_eqs<R>(
+    m: &mut MetaM<'_>,
+    targets: &[Expr],
+    targets_new: &[Expr],
+    k: impl FnOnce(&mut MetaM<'_>, Vec<Expr>, Vec<Expr>) -> Res<R>,
+) -> Res<R> {
+    fn lp<R>(
+        m: &mut MetaM<'_>,
+        targets: &[Expr],
+        targets_new: &[Expr],
+        i: usize,
+        eqs: Vec<Expr>,
+        refls: Vec<Expr>,
+        k: impl FnOnce(&mut MetaM<'_>, Vec<Expr>, Vec<Expr>) -> Res<R>,
+    ) -> Res<R> {
+        if i < targets.len() {
+            let Some(tn) = targets_new.get(i) else {
+                return crate::handles::panic_m(
+                    "PANIC at Array.get!Internal Init.GetElem:242:14: index out of bounds",
+                );
+            };
+            let (ty, refl) = mk_eq_and_proof(m, &targets[i], tn)?;
+            return m.with_local_decl(H.get().clone(), BinderInfo::Default, ty, |m, eq| {
+                let (mut eqs, mut refls) = (eqs, refls);
+                eqs.push(eq);
+                refls.push(refl);
+                lp(m, targets, targets_new, i + 1, eqs, refls, k)
+            });
+        }
+        k(m, eqs, refls)
+    }
+    lp(m, targets, targets_new, 0, Vec::new(), Vec::new(), k)
+}
+
+/// `isMatchCondCandidate`'s C entry signature (`e` owned).
+pub fn entry_is_match_cond_candidate(e: Expr) -> bool {
+    is_match_cond_candidate(&e)
+}
+
+/// `addMatchCondsToAlt`'s C entry signature.
+pub fn entry_add_match_conds_to_alt(alt: Expr) -> Expr {
+    add_match_conds_to_alt(&alt)
+}
+
+/// `addMatchCondsToSplitter`'s C entry signature.
+pub fn entry_add_match_conds_to_splitter(splitter_type: Expr, num_alts: &Nat) -> Expr {
+    add_match_conds_to_splitter(&splitter_type, num_alts.to_small().unwrap_or(usize::MAX))
+}
+
+/// `casesMatch.mkMotiveAndRefls mvarId e app`: the splitter's motive (the goal under equations
+/// between the discriminants and fresh locals) and the equations' reflexivity proofs.
+pub fn mk_motive_and_refls(
+    m: &mut MetaM<'_>,
+    mvar_id: MVarId,
+    e: &Expr,
+    app: MatcherApp,
+) -> Res<Prod<Expr, LArray<Expr>>> {
+    let params: Vec<Expr> = app.params().iter().cloned().collect();
+    let discrs: Vec<Expr> = app.discrs().iter().cloned().collect();
+    let mut f = e;
+    while let ExprView::App { r#fn, .. } = f.view() {
+        f = r#fn;
+    }
+    let dummy = Expr::sort(Level::zero());
+    let aux = Expr::app(params.into_iter().fold(f.clone(), Expr::app), dummy);
+    let aux_type = infer_type(m, aux)?;
+    m.forall_telescope_reducing_aux(aux_type, Some(discrs.len()), false, false, |m, xs, _| {
+        let xs = xs.to_vec();
+        with_new_eqs(m, &discrs, &xs, |m, eqs, eq_refls| {
+            let ty = get_type(m, mvar_id.clone())?;
+            let ty = mk_forall_f_vars(
+                m,
+                &LArray::from_vec(eqs),
+                ty,
+                false,
+                true,
+                true,
+                BinderInfo::Implicit as u8,
+            )?;
+            let motive = mk_lambda_f_vars(
+                m,
+                &LArray::from_vec(xs.clone()),
+                ty,
+                false,
+                true,
+                false,
+                true,
+                BinderInfo::Implicit as u8,
+            )?;
+            Ok(Prod::new(motive, LArray::from_vec(eq_refls)))
+        })
+    })
+}
+
+/// `casesMatch.updateTags mvarId mvars`: the new goals tagged `tag`, or `tag.i` when there are
+/// several.
+pub fn update_tags(m: &mut MetaM<'_>, mvar_id: MVarId, mvars: &LArray<Expr>) -> Res<()> {
+    let tag: Name = get_tag(m, mvar_id)?;
+    let all: Vec<&Expr> = mvars.iter().collect();
+    if let [only] = all.as_slice() {
+        set_tag(m, mvar_id_bang(only), tag)?;
+    } else {
+        for (idx, mvar) in all.into_iter().enumerate() {
+            set_tag(
+                m,
+                mvar_id_bang(mvar),
+                Name::num(tag.clone(), Nat::small(idx + 1)),
+            )?;
+        }
+    }
+    Ok(())
+}

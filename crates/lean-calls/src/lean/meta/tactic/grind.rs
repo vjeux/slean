@@ -2,6 +2,7 @@
 pub mod ac;
 pub mod arith;
 pub mod cases;
+pub mod cases_match;
 pub mod diseq;
 pub mod e_match_theorem;
 pub mod extension;

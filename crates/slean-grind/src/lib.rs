@@ -13,6 +13,7 @@ pub mod anchor;
 pub mod arith;
 pub mod beta;
 pub mod cases;
+pub mod cases_match;
 pub mod cast_like;
 pub mod check_result;
 pub mod ctor;

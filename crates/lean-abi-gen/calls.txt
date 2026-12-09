@@ -315,3 +315,5 @@ Lean.Meta.Tactic.Grind.Order.OrderM
 Lean.Data.Json.Parser
 # Runtime's Delaborator port, in DelabM's handle form.
 Lean.PrettyPrinter.Delaborator.Basic
+Lean.Meta.Tactic.Grind.CasesMatch
+Lean.Meta.Match.MatchEqs
