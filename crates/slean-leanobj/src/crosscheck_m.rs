@@ -63,6 +63,68 @@ pub struct Checked {
     pub details: Vec<(String, String, String)>,
 }
 
+/// Where `a` and `b` (live objects) first differ by digest (tasks as running, as the check compares
+/// them), as a path of field indices: at each pair of constructors of one shape, the first field
+/// whose content digests differ; then the kinds of the two objects there. A macro, expanded in
+/// the caller's unsafe block.
+macro_rules! digest_diff_path {
+    ($a:expr, $b:expr, $depth:expr) => {{
+        let d = |o: *mut lean_object| {
+            crate::crosscheck::with_opaque_tasks(|| {
+                crate::crosscheck::structural(o, std::ptr::null_mut(), &mut FxHashMap::default())
+            })
+        };
+        let (mut a, mut b): (*mut lean_object, *mut lean_object) = ($a, $b);
+        let mut path = Vec::new();
+        for _ in 0..$depth {
+            if !lean_is_scalar(a)
+                && !lean_is_scalar(b)
+                && lean_ptr_tag(a) == LeanArray as u8
+                && lean_ptr_tag(b) == LeanArray as u8
+            {
+                let (na, nb) = (lean_array_size(a), lean_array_size(b));
+                if na != nb {
+                    path.push(format!("size {na} vs {nb}"));
+                    break;
+                }
+                let Some(i) =
+                    (0..na).find(|&i| d(lean_array_get_core(a, i)) != d(lean_array_get_core(b, i)))
+                else {
+                    break;
+                };
+                path.push(format!("[{i}]"));
+                a = lean_array_get_core(a, i);
+                b = lean_array_get_core(b, i);
+                continue;
+            }
+            if lean_is_scalar(a)
+                || lean_is_scalar(b)
+                || lean_ptr_tag(a) != lean_ptr_tag(b)
+                || lean_ptr_tag(a) as u32 > LeanMaxCtorTag as u32
+                || lean_ctor_num_objs(a) != lean_ctor_num_objs(b)
+            {
+                break;
+            }
+            let n = lean_ctor_num_objs(a);
+            let Some(i) = (0..n).find(|&i| d(lean_ctor_get(a, i)) != d(lean_ctor_get(b, i))) else {
+                path.push("scalars".to_string());
+                break;
+            };
+            path.push(i.to_string());
+            a = lean_ctor_get(a, i);
+            b = lean_ctor_get(b, i);
+        }
+        let kind = |o: *mut lean_object| {
+            if lean_is_scalar(o) {
+                format!("box({})", lean_unbox(o))
+            } else {
+                format!("kind {}", lean_ptr_tag(o))
+            }
+        };
+        format!("{} [{} vs {}]", path.join("."), kind(a), kind(b))
+    }};
+}
+
 /// Runs `port` and then `lean` (Lean's original) from the same states (the values of `refs`) and
 /// compares them; see the module documentation. `owned` are the arguments the function consumes:
 /// each run gets a fresh reference to them just before it starts (so both see the same counts),
@@ -151,13 +213,13 @@ pub unsafe fn compare(
                 if !crate::crosscheck::same_result(a, b) {
                     let (a, b) = first_difference(a, b);
                     // Where the two final states first differ, as a path of field indices.
-                    let lean_final = lean_st_ref_get(refs[index]);
-                    let path = finals_port.get(index).and_then(|p| {
-                        lean_obj::graph::diff_path(
-                            lean_obj::ffi::borrow::<lean_obj::Obj>(&lean_final),
-                            lean_obj::ffi::borrow::<lean_obj::Obj>(p),
-                            64,
-                        )
+                    let lean_final = without_caches(lean_st_ref_get(refs[index]));
+                    let path = finals_port.get(index).map(|&p| {
+                        lean_inc(p);
+                        let p = without_caches(p);
+                        let path = digest_diff_path!(lean_final, p, 64);
+                        lean_dec(p);
+                        path
                     });
                     lean_dec(lean_final);
                     details.push((
