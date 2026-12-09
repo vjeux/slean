@@ -3,6 +3,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod delab_options;
 pub mod entries;
 #[path = "gen/exports.rs"]
 pub mod exports;
