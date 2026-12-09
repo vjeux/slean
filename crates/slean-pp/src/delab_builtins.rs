@@ -3830,7 +3830,8 @@ pub fn delab_structure_instance(m: &mut DelabM<'_>) -> RS {
             move |m| {
                 with_fn_ref_when_tag_app_fns(m, move |m| {
                     let info = ref_info(m);
-                    let sep = atom(&info, ",");
+                    // `$[$args],*` separates with `mkAtom ","` (no source information)
+                    let sep = atom(&none_info(), ",");
                     let elems: Vec<Syntax> = lean_calls::init::meta::defs::mk_sep_array(&LArray::from_vec(args), sep).iter().cloned().collect();
                     Ok(TSyntax::mk(node(&info, term_kind("anonymousCtor"), vec![atom(&info, "⟨"), null_node(&info, elems), atom(&info, "⟩")])))
                 })
