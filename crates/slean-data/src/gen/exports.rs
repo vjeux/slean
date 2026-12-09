@@ -605,6 +605,262 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_data_persistentarray = "Lean.Data.PersistentArray";
+    initializers runtime_initialize_Lean_Data_PersistentArray, meta_initialize_Lean_Data_PersistentArray, initialize_Lean_Data_PersistentArray;
+    imports [
+        Init_Data_Nat_Fold: runtime_initialize_Init_Data_Nat_Fold, initialize_Init_Data_Nat_Fold;
+        Init_Data_UInt_Basic: runtime_initialize_Init_Data_UInt_Basic, initialize_Init_Data_UInt_Basic;
+        Init_Data_String_Defs: runtime_initialize_Init_Data_String_Defs, initialize_Init_Data_String_Defs;
+        Init_Data_ToString_Macro: runtime_initialize_Init_Data_ToString_Macro, initialize_Init_Data_ToString_Macro;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Nat_Fold, runtime_initialize_Init_Data_UInt_Basic, runtime_initialize_Init_Data_String_Defs, runtime_initialize_Init_Data_ToString_Macro, runtime_initialize_Init_Omega] meta [];
+    forward [
+        l_Lean_PersistentArrayNode_ctorElim(O, O, O, O, O, O) -> O; // Lean.PersistentArrayNode.ctorElim def (Erased, Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Lean_PersistentArrayNode_ctorElim___boxed(O, O, O, O, O, O) -> O; // Lean.PersistentArrayNode.ctorElim (boxed)
+        l_Lean_PersistentArrayNode_ctorElim___redArg(O, O) -> O; // Lean.PersistentArrayNode.ctorElim._redArg def (Object, TObject) : TObject
+        l_Lean_PersistentArrayNode_leaf_elim(O, O, O, O, O) -> O; // Lean.PersistentArrayNode.leaf.elim def (Erased, Erased, Object, Erased, TObject) : TObject
+        l_Lean_PersistentArrayNode_leaf_elim___redArg(O, O) -> O; // Lean.PersistentArrayNode.leaf.elim._redArg def (Object, TObject) : TObject
+        l_Lean_PersistentArrayNode_node_elim(O, O, O, O, O) -> O; // Lean.PersistentArrayNode.node.elim def (Erased, Erased, Object, Erased, TObject) : TObject
+        l_Lean_PersistentArrayNode_node_elim___redArg(O, O) -> O; // Lean.PersistentArrayNode.node.elim._redArg def (Object, TObject) : TObject
+        l_Lean_PersistentArray_allM(O, O, O, O, O) -> O; // Lean.PersistentArray.allM def (Erased, Erased, Object, Object, TObject) : TObject
+        l_Lean_PersistentArray_allM___redArg(O, O, O) -> O; // Lean.PersistentArray.allM._redArg def (Object, Object, TObject) : TObject
+        l_Lean_PersistentArray_all___redArg(O, O) -> u8; // Lean.PersistentArray.all._redArg def (Object, Object) : UInt8
+        l_Lean_PersistentArray_all___redArg___boxed(O, O) -> O; // Lean.PersistentArray.all._redArg (boxed)
+        l_Lean_PersistentArray_anyM(O, O, O, O, O) -> O; // Lean.PersistentArray.anyM def (Erased, Erased, Object, Object, TObject) : TObject
+        l_Lean_PersistentArray_anyMAux(O, O, O, O, O) -> O; // Lean.PersistentArray.anyMAux def (Erased, Erased, Object, TObject, Object) : TObject
+        l_Lean_PersistentArray_anyMAux___redArg(O, O, O) -> O; // Lean.PersistentArray.anyMAux._redArg def (Object, TObject, Object) : TObject
+        l_Lean_PersistentArray_anyM___redArg(O, O, O) -> O; // Lean.PersistentArray.anyM._redArg def (Object, Object, TObject) : TObject
+        l_Lean_PersistentArray_any___redArg(O, O) -> O; // Lean.PersistentArray.any._redArg def (Object, Object) : TObject
+        l_Lean_PersistentArray_empty___redArg() -> O; // Lean.PersistentArray.empty._redArg def (Void) : Object
+        l_Lean_PersistentArray_empty___redArg___boxed(O) -> O; // Lean.PersistentArray.empty._redArg (boxed)
+        l_Lean_PersistentArray_filter___redArg(O, O) -> O; // Lean.PersistentArray.filter._redArg def (Object, Object) : TObject
+        l_Lean_PersistentArray_findSomeMAux(O, O, O, O, O, O) -> O; // Lean.PersistentArray.findSomeMAux def (Erased, Erased, Object, Erased, TObject, Object) : TObject
+        l_Lean_PersistentArray_findSomeMAux___redArg(O, O, O) -> O; // Lean.PersistentArray.findSomeMAux._redArg def (Object, TObject, Object) : TObject
+        l_Lean_PersistentArray_findSomeM_x3f(O, O, O, O, O, O) -> O; // Lean.PersistentArray.findSomeM? def (Erased, Erased, Object, Erased, Object, TObject) : TObject
+        l_Lean_PersistentArray_findSomeM_x3f___redArg(O, O, O) -> O; // Lean.PersistentArray.findSomeM?._redArg def (Object, Object, TObject) : TObject
+        l_Lean_PersistentArray_findSomeRevMAux(O, O, O, O, O, O) -> O; // Lean.PersistentArray.findSomeRevMAux def (Erased, Erased, Object, Erased, TObject, Object) : TObject
+        l_Lean_PersistentArray_findSomeRevMAux___redArg(O, O, O) -> O; // Lean.PersistentArray.findSomeRevMAux._redArg def (Object, TObject, Object) : TObject
+        l_Lean_PersistentArray_findSomeRevM_x3f(O, O, O, O, O, O) -> O; // Lean.PersistentArray.findSomeRevM? def (Erased, Erased, Object, Erased, Object, TObject) : TObject
+        l_Lean_PersistentArray_findSomeRevM_x3f___redArg(O, O, O) -> O; // Lean.PersistentArray.findSomeRevM?._redArg def (Object, Object, TObject) : TObject
+        l_Lean_PersistentArray_findSomeRev_x3f___redArg(O, O) -> O; // Lean.PersistentArray.findSomeRev?._redArg def (Object, Object) : TObject
+        l_Lean_PersistentArray_findSome_x3f___redArg(O, O) -> O; // Lean.PersistentArray.findSome?._redArg def (Object, Object) : TObject
+        l_Lean_PersistentArray_foldl___redArg(O, O, O, O) -> O; // Lean.PersistentArray.foldl._redArg def (Object, TObject, TObject, @& TObject) : TObject
+        l_Lean_PersistentArray_foldl___redArg___boxed(O, O, O, O) -> O; // Lean.PersistentArray.foldl._redArg (boxed)
+        l_Lean_PersistentArray_foldrM(O, O, O, O, O, O, O) -> O; // Lean.PersistentArray.foldrM def (Erased, Erased, Erased, Object, Object, TObject, TObject) : TObject
+        l_Lean_PersistentArray_foldrM___redArg(O, O, O, O) -> O; // Lean.PersistentArray.foldrM._redArg def (Object, Object, TObject, TObject) : TObject
+        l_Lean_PersistentArray_foldr___redArg(O, O, O) -> O; // Lean.PersistentArray.foldr._redArg def (Object, TObject, TObject) : TObject
+        l_Lean_PersistentArray_forIn(O, O, O, O, O, O, O) -> O; // Lean.PersistentArray.forIn def (Erased, Erased, Object, Erased, @& Object, TObject, TObject) : TObject
+        l_Lean_PersistentArray_forInAux(O, O, O, O, O, O, O, O) -> O; // Lean.PersistentArray.forInAux def (Erased, Erased, Erased, Object, @& TObject, TObject, @& Object, TObject) : TObject
+        l_Lean_PersistentArray_forInAux___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.PersistentArray.forInAux (boxed)
+        l_Lean_PersistentArray_forInAux___redArg(O, O, O, O) -> O; // Lean.PersistentArray.forInAux._redArg def (Object, TObject, @& Object, TObject) : TObject
+        l_Lean_PersistentArray_forInAux___redArg___boxed(O, O, O, O) -> O; // Lean.PersistentArray.forInAux._redArg (boxed)
+        l_Lean_PersistentArray_forIn___boxed(O, O, O, O, O, O, O) -> O; // Lean.PersistentArray.forIn (boxed)
+        l_Lean_PersistentArray_forIn___redArg(O, O, O, O) -> O; // Lean.PersistentArray.forIn._redArg def (Object, @& Object, TObject, TObject) : TObject
+        l_Lean_PersistentArray_forIn___redArg___boxed(O, O, O, O) -> O; // Lean.PersistentArray.forIn._redArg (boxed)
+        l_Lean_PersistentArray_forMAux(O, O, O, O, O) -> O; // Lean.PersistentArray.forMAux def (Erased, Erased, Object, TObject, Object) : TObject
+        l_Lean_PersistentArray_forMAux___redArg(O, O, O) -> O; // Lean.PersistentArray.forMAux._redArg def (Object, TObject, Object) : TObject
+        l_Lean_PersistentArray_forMFrom0(O, O, O, O, O) -> O; // Lean.PersistentArray.forMFrom0 def (Erased, Erased, Object, Object, TObject) : TObject
+        l_Lean_PersistentArray_forMFrom0___redArg(O, O, O) -> O; // Lean.PersistentArray.forMFrom0._redArg def (Object, Object, TObject) : TObject
+        l_Lean_PersistentArray_instAppend(O) -> O; // Lean.PersistentArray.instAppend def (Erased) : Object
+        l_Lean_PersistentArray_instAppend___redArg() -> O; // Lean.PersistentArray.instAppend._redArg def (Void) : Object
+        l_Lean_PersistentArray_instAppend___redArg___boxed(O) -> O; // Lean.PersistentArray.instAppend._redArg (boxed)
+        l_Lean_PersistentArray_instForInOfMonad(O, O, O) -> O; // Lean.PersistentArray.instForInOfMonad def (Erased, Erased, Object) : TObject
+        l_Lean_PersistentArray_instForInOfMonad___redArg(O) -> O; // Lean.PersistentArray.instForInOfMonad._redArg def (Object) : TObject
+        l_Lean_PersistentArray_instGetElemNatLtSizeOfInhabited(O, O) -> O; // Lean.PersistentArray.instGetElemNatLtSizeOfInhabited def (Erased, TObject) : TObject
+        l_Lean_PersistentArray_instGetElemNatLtSizeOfInhabited___redArg(O) -> O; // Lean.PersistentArray.instGetElemNatLtSizeOfInhabited._redArg def (TObject) : TObject
+        l_Lean_PersistentArray_mapM(O, O, O, O, O, O) -> O; // Lean.PersistentArray.mapM def (Erased, Erased, Object, Erased, TObject, Object) : TObject
+        l_Lean_PersistentArray_mapMAux(O, O, O, O, O, O) -> O; // Lean.PersistentArray.mapMAux def (Erased, Erased, Object, Erased, TObject, Object) : TObject
+        l_Lean_PersistentArray_mapMAux___redArg(O, O, O) -> O; // Lean.PersistentArray.mapMAux._redArg def (Object, TObject, Object) : TObject
+        l_Lean_PersistentArray_mapM___redArg(O, O, O) -> O; // Lean.PersistentArray.mapM._redArg def (Object, TObject, Object) : TObject
+        l_Lean_PersistentArray_map___redArg(O, O) -> O; // Lean.PersistentArray.map._redArg def (TObject, Object) : TObject
+        l_Lean_PersistentArray_mkEmptyArray___redArg() -> O; // Lean.PersistentArray.mkEmptyArray._redArg def (Void) : Object
+        l_Lean_PersistentArray_mkEmptyArray___redArg___boxed(O) -> O; // Lean.PersistentArray.mkEmptyArray._redArg (boxed)
+        l_Lean_instInhabitedPersistentArray(O) -> O; // Lean.instInhabitedPersistentArray def (Erased) : Object
+        l_Lean_instInhabitedPersistentArrayNode(O) -> O; // Lean.instInhabitedPersistentArrayNode def (Erased) : Object
+        l_Lean_instInhabitedPersistentArrayNode___redArg() -> O; // Lean.instInhabitedPersistentArrayNode._redArg def (Void) : Object
+        l_Lean_instInhabitedPersistentArrayNode___redArg___boxed(O) -> O; // Lean.instInhabitedPersistentArrayNode._redArg (boxed)
+        l_Lean_instInhabitedPersistentArrayNode_default(O) -> O; // Lean.instInhabitedPersistentArrayNode.default def (Erased) : Object
+        l_Lean_instInhabitedPersistentArrayNode_default___redArg() -> O; // Lean.instInhabitedPersistentArrayNode.default._redArg def (Void) : Object
+        l_Lean_instInhabitedPersistentArrayNode_default___redArg___boxed(O) -> O; // Lean.instInhabitedPersistentArrayNode.default._redArg (boxed)
+        l_Lean_instInhabitedPersistentArray___redArg() -> O; // Lean.instInhabitedPersistentArray._redArg def (Void) : Object
+        l_Lean_instInhabitedPersistentArray___redArg___boxed(O) -> O; // Lean.instInhabitedPersistentArray._redArg (boxed)
+        l_Lean_instInhabitedPersistentArray_default(O) -> O; // Lean.instInhabitedPersistentArray.default def (Erased) : Object
+        l_Lean_instInhabitedPersistentArray_default___redArg() -> O; // Lean.instInhabitedPersistentArray.default._redArg def (Void) : Object
+        l_Lean_instInhabitedPersistentArray_default___redArg___boxed(O) -> O; // Lean.instInhabitedPersistentArray.default._redArg (boxed)
+        l_Lean_mkPArray___redArg(O, O) -> O; // Lean.mkPArray._redArg def (TObject, TObject) : Object
+    ];
+    aliases [l_Lean_PersistentArray_instToStringStats];
+    globals [l_Lean_PersistentArray_tooBig];
+    scalar_globals [l_Lean_PersistentArray_branching: usize, l_Lean_PersistentArray_initShift: usize];
+    port "Lean.PersistentArrayNode.isNode" = crate::data::persistent_array::is_node {
+        fn l_Lean_PersistentArrayNode_isNode(x0: _ O, x1: &lean_types::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj>) -> bool;
+        boxed l_Lean_PersistentArrayNode_isNode___boxed;
+        red_arg l_Lean_PersistentArrayNode_isNode___redArg(x1 borrowed) boxed l_Lean_PersistentArrayNode_isNode___redArg___boxed;
+    }
+    port "Lean.PersistentArray.mul2Shift" = crate::data::persistent_array::mul2_shift {
+        fn l_Lean_PersistentArray_mul2Shift(x0: usize, x1: usize) -> usize;
+        boxed l_Lean_PersistentArray_mul2Shift___boxed;
+    }
+    port "Lean.PersistentArray.div2Shift" = crate::data::persistent_array::div2_shift {
+        fn l_Lean_PersistentArray_div2Shift(x0: usize, x1: usize) -> usize;
+        boxed l_Lean_PersistentArray_div2Shift___boxed;
+    }
+    port "Lean.PersistentArray.mod2Shift" = crate::data::persistent_array::mod2_shift {
+        fn l_Lean_PersistentArray_mod2Shift(x0: usize, x1: usize) -> usize;
+        boxed l_Lean_PersistentArray_mod2Shift___boxed;
+    }
+    port "Lean.PersistentArray.mkEmptyArray" = crate::data::persistent_array::mk_empty_array {
+        fn l_Lean_PersistentArray_mkEmptyArray(x0: _ O) -> lean_obj::LArray<lean_obj::Obj>;
+    }
+    port "Lean.PersistentArray.empty" = crate::data::persistent_array::empty {
+        fn l_Lean_PersistentArray_empty(x0: _ O) -> lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>;
+    }
+    port "Lean.PersistentArray.isEmpty" = crate::data::persistent_array::is_empty {
+        fn l_Lean_PersistentArray_isEmpty(x0: _ O, x1: &lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>) -> bool;
+        boxed l_Lean_PersistentArray_isEmpty___boxed;
+        red_arg l_Lean_PersistentArray_isEmpty___redArg(x1 borrowed) boxed l_Lean_PersistentArray_isEmpty___redArg___boxed;
+    }
+    port "Lean.PersistentArray.getAux" = crate::data::persistent_array::get_aux {
+        fn l_Lean_PersistentArray_getAux(x0: _ O, x1: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: &lean_types::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj>, x3: usize, x4: usize) -> lean_obj::Obj;
+        boxed l_Lean_PersistentArray_getAux___boxed;
+        red_arg l_Lean_PersistentArray_getAux___redArg(x1 borrowed, x2 borrowed, x3, x4) boxed l_Lean_PersistentArray_getAux___redArg___boxed;
+    }
+    port "Lean.PersistentArray.get!" = crate::data::persistent_array::get_bang {
+        fn l_Lean_PersistentArray_get_x21(x0: _ O, x1: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: &lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>, x3: &lean_obj::Nat) -> lean_obj::Obj;
+        boxed l_Lean_PersistentArray_get_x21___boxed;
+        red_arg l_Lean_PersistentArray_get_x21___redArg(x1 borrowed, x2 borrowed, x3 borrowed) boxed l_Lean_PersistentArray_get_x21___redArg___boxed;
+    }
+    port "Lean.PersistentArray.setAux" = crate::data::persistent_array::set_aux {
+        fn l_Lean_PersistentArray_setAux(x0: _ O, x1: lean_types::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj>, x2: usize, x3: usize, x4: lean_obj::Obj) -> lean_types::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj>;
+        boxed l_Lean_PersistentArray_setAux___boxed;
+        red_arg l_Lean_PersistentArray_setAux___redArg(x1, x2, x3, x4) boxed l_Lean_PersistentArray_setAux___redArg___boxed;
+    }
+    port "Lean.PersistentArray.set" = crate::data::persistent_array::set {
+        fn l_Lean_PersistentArray_set(x0: _ O, x1: lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>, x2: &lean_obj::Nat, x3: lean_obj::Obj) -> lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>;
+        boxed l_Lean_PersistentArray_set___boxed;
+        red_arg l_Lean_PersistentArray_set___redArg(x1, x2 borrowed, x3) boxed l_Lean_PersistentArray_set___redArg___boxed;
+    }
+    port "Lean.PersistentArray.modifyAux" = crate::data::persistent_array::modify_aux {
+        fn l_Lean_PersistentArray_modifyAux(x0: _ O, x1: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_types::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj>, x4: usize, x5: usize) -> lean_types::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj>;
+        boxed l_Lean_PersistentArray_modifyAux___boxed;
+        red_arg l_Lean_PersistentArray_modifyAux___redArg(x2, x3, x4, x5) boxed l_Lean_PersistentArray_modifyAux___redArg___boxed;
+    }
+    port "Lean.PersistentArray.modify" = crate::data::persistent_array::modify_ {
+        fn l_Lean_PersistentArray_modify(x0: _ O, x1: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>, x3: &lean_obj::Nat, x4: lean_obj::Obj) -> lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>;
+        boxed l_Lean_PersistentArray_modify___boxed;
+        red_arg l_Lean_PersistentArray_modify___redArg(x2, x3 borrowed, x4) boxed l_Lean_PersistentArray_modify___redArg___boxed;
+    }
+    port "Lean.PersistentArray.mkNewPath" = crate::data::persistent_array::mk_new_path {
+        fn l_Lean_PersistentArray_mkNewPath(x0: _ O, x1: usize, x2: lean_obj::LArray<lean_obj::Obj>) -> lean_types::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj>;
+        boxed l_Lean_PersistentArray_mkNewPath___boxed;
+        red_arg l_Lean_PersistentArray_mkNewPath___redArg(x1, x2) boxed l_Lean_PersistentArray_mkNewPath___redArg___boxed;
+    }
+    port "Lean.PersistentArray.insertNewLeaf" = crate::data::persistent_array::insert_new_leaf {
+        fn l_Lean_PersistentArray_insertNewLeaf(x0: _ O, x1: lean_types::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj>, x2: usize, x3: usize, x4: lean_obj::LArray<lean_obj::Obj>) -> lean_types::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj>;
+        boxed l_Lean_PersistentArray_insertNewLeaf___boxed;
+        red_arg l_Lean_PersistentArray_insertNewLeaf___redArg(x1, x2, x3, x4) boxed l_Lean_PersistentArray_insertNewLeaf___redArg___boxed;
+    }
+    port "Lean.PersistentArray.mkNewTail" = crate::data::persistent_array::mk_new_tail {
+        fn l_Lean_PersistentArray_mkNewTail(x0: _ O, x1: lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>) -> lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>;
+        red_arg l_Lean_PersistentArray_mkNewTail___redArg(x1);
+    }
+    port "Lean.PersistentArray.push" = crate::data::persistent_array::push {
+        fn l_Lean_PersistentArray_push(x0: _ O, x1: lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>, x2: lean_obj::Obj) -> lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>;
+        red_arg l_Lean_PersistentArray_push___redArg(x1, x2);
+    }
+    port "Lean.PersistentArray.popLeaf" = crate::data::persistent_array::pop_leaf {
+        fn l_Lean_PersistentArray_popLeaf(x0: _ O, x1: lean_types::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj>) -> lean_types::Prod<lean_types::Option<lean_obj::LArray<lean_obj::Obj>>, lean_obj::LArray<lean_types::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj>>>;
+        red_arg l_Lean_PersistentArray_popLeaf___redArg(x1);
+    }
+    port "Lean.PersistentArray.pop" = crate::data::persistent_array::pop {
+        fn l_Lean_PersistentArray_pop(x0: _ O, x1: lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>) -> lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>;
+        red_arg l_Lean_PersistentArray_pop___redArg(x1);
+    }
+    port "Lean.PersistentArray.foldl" = crate::data::persistent_array::foldl {
+        fn l_Lean_PersistentArray_foldl(x0: _ O, x1: _ O, x2: lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: &lean_obj::Nat) -> lean_obj::Obj;
+        boxed l_Lean_PersistentArray_foldl___boxed;
+    }
+    port "Lean.PersistentArray.foldr" = crate::data::persistent_array::foldr {
+        fn l_Lean_PersistentArray_foldr(x0: _ O, x1: _ O, x2: lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.PersistentArray.filter" = crate::data::persistent_array::filter {
+        fn l_Lean_PersistentArray_filter(x0: _ O, x1: lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>, x2: lean_obj::Obj) -> lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>;
+    }
+    port "Lean.PersistentArray.toArray" = crate::data::persistent_array::to_array {
+        fn l_Lean_PersistentArray_toArray(x0: _ O, x1: &lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>) -> lean_obj::LArray<lean_obj::Obj>;
+        boxed l_Lean_PersistentArray_toArray___boxed;
+        red_arg l_Lean_PersistentArray_toArray___redArg(x1 borrowed) boxed l_Lean_PersistentArray_toArray___redArg___boxed;
+    }
+    port "Lean.PersistentArray.append" = crate::data::persistent_array::append {
+        fn l_Lean_PersistentArray_append(x0: _ O, x1: lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>, x2: &lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>) -> lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>;
+        boxed l_Lean_PersistentArray_append___boxed;
+        red_arg l_Lean_PersistentArray_append___redArg(x1, x2 borrowed) boxed l_Lean_PersistentArray_append___redArg___boxed;
+    }
+    port "Lean.PersistentArray.findSome?" = crate::data::persistent_array::find_some_q {
+        fn l_Lean_PersistentArray_findSome_x3f(x0: _ O, x1: _ O, x2: lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>, x3: lean_obj::Obj) -> lean_types::Option<lean_obj::Obj>;
+    }
+    port "Lean.PersistentArray.findSomeRev?" = crate::data::persistent_array::find_some_rev_q {
+        fn l_Lean_PersistentArray_findSomeRev_x3f(x0: _ O, x1: _ O, x2: lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>, x3: lean_obj::Obj) -> lean_types::Option<lean_obj::Obj>;
+    }
+    port "Lean.PersistentArray.toList" = crate::data::persistent_array::to_list {
+        fn l_Lean_PersistentArray_toList(x0: _ O, x1: &lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>) -> lean_types::List<lean_obj::Obj>;
+        boxed l_Lean_PersistentArray_toList___boxed;
+        red_arg l_Lean_PersistentArray_toList___redArg(x1 borrowed) boxed l_Lean_PersistentArray_toList___redArg___boxed;
+    }
+    port "Lean.PersistentArray.any" = crate::data::persistent_array::any {
+        fn l_Lean_PersistentArray_any(x0: _ O, x1: lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>, x2: lean_obj::Obj) -> bool;
+        boxed l_Lean_PersistentArray_any___boxed;
+    }
+    port "Lean.PersistentArray.all" = crate::data::persistent_array::all {
+        fn l_Lean_PersistentArray_all(x0: _ O, x1: lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>, x2: lean_obj::Obj) -> bool;
+        boxed l_Lean_PersistentArray_all___boxed;
+    }
+    port "Lean.PersistentArray.map" = crate::data::persistent_array::map {
+        fn l_Lean_PersistentArray_map(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>) -> lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>;
+    }
+    port "Lean.PersistentArray.foldlM" = crate::data::persistent_array::foldl_m {
+        fn l_Lean_PersistentArray_foldlM(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: &lean_obj::Nat) -> lean_obj::Obj;
+        boxed l_Lean_PersistentArray_foldlM___boxed;
+        red_arg l_Lean_PersistentArray_foldlM___redArg(x2, x4, x5, x6, x7 borrowed) boxed l_Lean_PersistentArray_foldlM___redArg___boxed;
+    }
+    port "Lean.PersistentArray.forM" = crate::data::persistent_array::for_m {
+        fn l_Lean_PersistentArray_forM(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>, x4: lean_obj::Obj, x5: &lean_obj::Nat) -> lean_obj::Obj;
+        boxed l_Lean_PersistentArray_forM___boxed;
+        red_arg l_Lean_PersistentArray_forM___redArg(x2, x3, x4, x5 borrowed) boxed l_Lean_PersistentArray_forM___redArg___boxed;
+    }
+    port "Lean.PersistentArray.collectStats" = crate::data::persistent_array::collect_stats {
+        fn l_Lean_PersistentArray_collectStats(x0: _ O, x1: &lean_types::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj>, x2: lean_types::lean::data::persistent_array::Stats, x3: lean_obj::Nat) -> lean_types::lean::data::persistent_array::Stats;
+        boxed l_Lean_PersistentArray_collectStats___boxed;
+        red_arg l_Lean_PersistentArray_collectStats___redArg(x1 borrowed, x2, x3) boxed l_Lean_PersistentArray_collectStats___redArg___boxed;
+    }
+    port "Lean.PersistentArray.stats" = crate::data::persistent_array::stats {
+        fn l_Lean_PersistentArray_stats(x0: _ O, x1: &lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>) -> lean_types::lean::data::persistent_array::Stats;
+        boxed l_Lean_PersistentArray_stats___boxed;
+        red_arg l_Lean_PersistentArray_stats___redArg(x1 borrowed) boxed l_Lean_PersistentArray_stats___redArg___boxed;
+    }
+    port "Lean.PersistentArray.Stats.toString" = crate::data::persistent_array::stats_to_string {
+        fn l_Lean_PersistentArray_Stats_toString(x0: lean_types::lean::data::persistent_array::Stats) -> lean_obj::LString;
+    }
+    port "Lean.mkPersistentArray" = crate::data::persistent_array::mk_persistent_array {
+        fn l_Lean_mkPersistentArray(x0: _ O, x1: lean_obj::Nat, x2: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_mkPersistentArray___redArg(x1, x2);
+    }
+    port "Lean.mkPArray" = crate::data::persistent_array::mk_p_array {
+        fn l_Lean_mkPArray(x0: _ O, x1: lean_obj::Nat, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.List.toPArray'" = crate::data::persistent_array::list_to_p_array {
+        fn l_Lean_List_toPArray_x27(x0: _ O, x1: lean_types::List<lean_obj::Obj>) -> lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>;
+        red_arg l_Lean_List_toPArray_x27___redArg(x1);
+    }
+    port "Lean.Array.toPArray'" = crate::data::persistent_array::array_to_p_array {
+        fn l_Lean_Array_toPArray_x27(x0: _ O, x1: &lean_obj::LArray<lean_obj::Obj>) -> lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>;
+        boxed l_Lean_Array_toPArray_x27___boxed;
+        red_arg l_Lean_Array_toPArray_x27___redArg(x1 borrowed) boxed l_Lean_Array_toPArray_x27___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_data_persistenthashmap = "Lean.Data.PersistentHashMap";
     initializers runtime_initialize_Lean_Data_PersistentHashMap, meta_initialize_Lean_Data_PersistentHashMap, initialize_Lean_Data_PersistentHashMap;
     imports [
@@ -1825,5 +2081,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_data_assoclist, lean_data_kvmap, lean_data_name, lean_data_namemap_basic, lean_data_nametrie, lean_data_persistenthashmap, lean_data_persistenthashset, lean_data_prefixtree, lean_data_rbmap, lean_data_rbtree, lean_data_smap, lean_data_sset, lean_data_trie];
+    entry_points [lean_data_assoclist, lean_data_kvmap, lean_data_name, lean_data_namemap_basic, lean_data_nametrie, lean_data_persistentarray, lean_data_persistenthashmap, lean_data_persistenthashset, lean_data_prefixtree, lean_data_rbmap, lean_data_rbtree, lean_data_smap, lean_data_sset, lean_data_trie];
 }
