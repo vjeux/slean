@@ -9,3 +9,4 @@ pub mod name;
 pub mod native_lib;
 pub mod opaque;
 pub mod string;
+pub mod version;
