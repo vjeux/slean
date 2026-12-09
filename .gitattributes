@@ -1,0 +1,5 @@
+# Append-only files that every porting batch adds lines to: a rebase keeps both sides' lines
+# instead of stopping on a conflict (spec 004 FR13; `cargo xtask push` rebases before pushing).
+porting/batches.tsv merge=union
+crates/lean-abi-gen/calls.txt merge=union
+crates/lean-abi-gen/calls-aux.txt merge=union

@@ -629,3 +629,73 @@ mod lock_tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 }
+
+#[cfg(test)]
+mod union_tests {
+    use super::*;
+
+    /// spec 004 FR13: the append-only files every batch adds to (porting/batches.tsv, calls.txt,
+    /// calls-aux.txt) merge by keeping both sides' lines, so a push's rebase doesn't stop on them.
+    #[test]
+    fn append_only_files_merge_by_keeping_both_sides() {
+        let attrs = include_str!("../../.gitattributes");
+        for f in [
+            "porting/batches.tsv",
+            "crates/lean-abi-gen/calls.txt",
+            "crates/lean-abi-gen/calls-aux.txt",
+        ] {
+            assert!(attrs.contains(&format!("{f} merge=union")), "{f}");
+        }
+        let base = std::env::temp_dir().join(format!("slean-union-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let run = |dir: &Path, args: &[&str]| {
+            let (ok, out) = git(dir, args).unwrap();
+            assert!(ok, "git {args:?}: {out}");
+        };
+        let origin = base.join("origin.git");
+        run(
+            &base,
+            &[
+                "init",
+                "-q",
+                "--bare",
+                "-b",
+                "main",
+                origin.to_str().unwrap(),
+            ],
+        );
+        let clone = |name: &str| {
+            let d = base.join(name);
+            run(
+                &base,
+                &["clone", "-q", origin.to_str().unwrap(), d.to_str().unwrap()],
+            );
+            run(&d, &["config", "user.email", "t@example.com"]);
+            run(&d, &["config", "user.name", "t"]);
+            d
+        };
+        let a = clone("a");
+        std::fs::create_dir_all(a.join("porting")).unwrap();
+        std::fs::write(a.join(".gitattributes"), attrs).unwrap();
+        std::fs::write(a.join("porting/batches.tsv"), "date\tagent\n").unwrap();
+        run(&a, &["add", "-A"]);
+        run(&a, &["commit", "-q", "-m", "base"]);
+        run(&a, &["push", "-q", "origin", "HEAD:main"]);
+        let b = clone("b");
+        let append = |dir: &Path, line: &str| {
+            let p = dir.join("porting/batches.tsv");
+            let mut t = std::fs::read_to_string(&p).unwrap();
+            t.push_str(line);
+            std::fs::write(&p, t).unwrap();
+            run(dir, &["commit", "-q", "-am", line.trim()]);
+        };
+        append(&a, "2026-12-09\tkernel\n");
+        run(&a, &["push", "-q", "origin", "HEAD:main"]);
+        append(&b, "2026-12-09\ttactics\n");
+        push_until_landed(&b, "origin", 3, &[], &|_| Ok(())).unwrap();
+        let t = std::fs::read_to_string(b.join("porting/batches.tsv")).unwrap();
+        assert!(t.contains("kernel") && t.contains("tactics"), "{t}");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+}
