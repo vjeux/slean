@@ -161,3 +161,4 @@ Lean.OriginalConstKind
 Lean.ProjFns
 Lean.HeadIndex
 Init.Util
+Lean.AuxRecursor

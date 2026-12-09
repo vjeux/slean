@@ -4,12 +4,10 @@
 //! swaps the compiled module out.
 #![allow(clippy::missing_safety_doc, non_upper_case_globals)]
 
-pub mod aux_recursor;
 pub mod deprecated_module;
 pub mod hygiene;
 pub mod internal_exception_id;
 pub mod load_dynlib;
-mod map_decl_ext;
 mod options;
 
 /// The entry points of every port, referenced from the binary so the linker keeps them.
@@ -17,7 +15,6 @@ pub fn entry_points() -> Vec<*const ()> {
     let mut v = internal_exception_id::entry_points().to_vec();
     v.extend(load_dynlib::entry_points());
     v.extend(hygiene::entry_points());
-    v.extend(aux_recursor::entry_points());
     v.extend(deprecated_module::entry_points());
     v
 }

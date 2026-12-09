@@ -4,6 +4,92 @@
 //! and its initializers, so the module swaps whole (spec 016).
 
 lean_obj::export! {
+    module lean_auxrecursor = "Lean.AuxRecursor";
+    initializers runtime_initialize_Lean_AuxRecursor, meta_initialize_Lean_AuxRecursor, initialize_Lean_AuxRecursor;
+    imports [
+        Lean_EnvExtension: runtime_initialize_Lean_EnvExtension, initialize_Lean_EnvExtension;
+        Init_Data_String_TakeDrop: runtime_initialize_Init_Data_String_TakeDrop, initialize_Init_Data_String_TakeDrop;
+    ];
+    phases runtime [runtime_initialize_Lean_EnvExtension, runtime_initialize_Init_Data_String_TakeDrop] meta [];
+    forward [
+        l_Lean_NoConfusionInfo_ctorElim(O, O, O, O, O) -> O; // Lean.NoConfusionInfo.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Lean_NoConfusionInfo_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.NoConfusionInfo.ctorElim (boxed)
+        l_Lean_NoConfusionInfo_ctorElim___redArg(O, O) -> O; // Lean.NoConfusionInfo.ctorElim._redArg def (Object, TObject) : TObject
+        l_Lean_NoConfusionInfo_perCtor_elim(O, O, O, O) -> O; // Lean.NoConfusionInfo.perCtor.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_NoConfusionInfo_perCtor_elim___redArg(O, O) -> O; // Lean.NoConfusionInfo.perCtor.elim._redArg def (Object, TObject) : TObject
+        l_Lean_NoConfusionInfo_regular_elim(O, O, O, O) -> O; // Lean.NoConfusionInfo.regular.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_NoConfusionInfo_regular_elim___redArg(O, O) -> O; // Lean.NoConfusionInfo.regular.elim._redArg def (Object, TObject) : TObject
+    ];
+    aliases [l_Lean_instInhabitedNoConfusionInfo, l_Lean_instInhabitedNoConfusionInfo_default];
+    globals [l_Lean_auxRecExt, l_Lean_noConfusionExt, l___private_Lean_AuxRecursor_0__Lean_sparseCasesOnExt];
+    scalar_globals [];
+    global l_Lean_casesOnSuffix = crate::aux_recursor::cases_on_suffix;
+    global l_Lean_recOnSuffix = crate::aux_recursor::rec_on_suffix;
+    global l_Lean_brecOnSuffix = crate::aux_recursor::brec_on_suffix;
+    global l_Lean_belowSuffix = crate::aux_recursor::below_suffix;
+    port "Lean.mkCasesOnName" = crate::aux_recursor::mk_cases_on_name {
+        fn l_Lean_mkCasesOnName(x0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.mkRecOnName" = crate::aux_recursor::mk_rec_on_name {
+        fn l_Lean_mkRecOnName(x0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.mkBRecOnName" = crate::aux_recursor::mk_b_rec_on_name {
+        fn l_Lean_mkBRecOnName(x0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.mkBelowName" = crate::aux_recursor::mk_below_name {
+        fn l_Lean_mkBelowName(x0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.markAuxRecursor" = crate::aux_recursor::mark_aux_recursor {
+        fn l_Lean_markAuxRecursor(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::lean::environment::LeanEnvironment;
+    }
+    port "Lean.isAuxRecursor" = crate::aux_recursor::is_aux_recursor {
+        fn l_Lean_isAuxRecursor(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_isAuxRecursor___boxed;
+    }
+    port "Lean.isAuxRecursorWithSuffix" = crate::aux_recursor::is_aux_recursor_with_suffix {
+        fn l_Lean_isAuxRecursorWithSuffix(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_obj::LString) -> bool;
+        boxed l_Lean_isAuxRecursorWithSuffix___boxed;
+    }
+    port "Lean.isCasesOnRecursor" = crate::aux_recursor::is_cases_on_recursor {
+        fn l_Lean_isCasesOnRecursor(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_isCasesOnRecursor___boxed;
+    }
+    port "Lean.isRecOnRecursor" = crate::aux_recursor::is_rec_on_recursor {
+        fn l_Lean_isRecOnRecursor(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_isRecOnRecursor___boxed;
+    }
+    port "Lean.isBRecOnRecursor" = crate::aux_recursor::is_b_rec_on_recursor {
+        fn l_Lean_isBRecOnRecursor(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_isBRecOnRecursor___boxed;
+    }
+    port "Lean.markSparseCasesOn" = crate::aux_recursor::mark_sparse_cases_on {
+        fn l_Lean_markSparseCasesOn(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::lean::environment::LeanEnvironment;
+    }
+    port "Lean.isSparseCasesOn" = crate::aux_recursor::is_sparse_cases_on {
+        fn l_Lean_isSparseCasesOn(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_isSparseCasesOn___boxed;
+    }
+    port "Lean.isCasesOnLike" = crate::aux_recursor::is_cases_on_like {
+        fn l_Lean_isCasesOnLike(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_isCasesOnLike___boxed;
+    }
+    port "Lean.NoConfusionInfo.arity" = crate::aux_recursor::arity {
+        fn l_Lean_NoConfusionInfo_arity(x0: &lean_types::lean::aux_recursor::NoConfusionInfo) -> lean_obj::Nat;
+        boxed l_Lean_NoConfusionInfo_arity___boxed;
+    }
+    port "Lean.markNoConfusion" = crate::aux_recursor::mark_no_confusion {
+        fn l_Lean_markNoConfusion(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_types::lean::aux_recursor::NoConfusionInfo) -> lean_types::lean::environment::LeanEnvironment;
+    }
+    port "Lean.isNoConfusion" = crate::aux_recursor::is_no_confusion {
+        fn l_Lean_isNoConfusion(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_isNoConfusion___boxed;
+    }
+    port "Lean.getNoConfusionInfo" = crate::aux_recursor::get_no_confusion_info {
+        fn l_Lean_getNoConfusionInfo(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::lean::aux_recursor::NoConfusionInfo;
+    }
+}
+
+lean_obj::export! {
     module lean_headindex = "Lean.HeadIndex";
     initializers runtime_initialize_Lean_HeadIndex, meta_initialize_Lean_HeadIndex, initialize_Lean_HeadIndex;
     imports [
@@ -265,5 +351,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_headindex, lean_modifiers, lean_originalconstkind, lean_privatename, lean_projfns, lean_runtime, lean_tolevel];
+    entry_points [lean_auxrecursor, lean_headindex, lean_modifiers, lean_originalconstkind, lean_privatename, lean_projfns, lean_runtime, lean_tolevel];
 }
