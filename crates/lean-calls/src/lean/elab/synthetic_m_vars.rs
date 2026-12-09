@@ -144,4 +144,6 @@ lean_obj::import! {
     pub fn get_delayed_mvar_root_at_run_pending_tactics_at(m: &mut lean_types::monad::TermM<'_>, mvar_id: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::lean::expr::MVarId, lean_types::lean::exception::Exception> = "l_Lean_getDelayedMVarRoot___at___00Lean_Elab_Term_runPendingTacticsAt_spec__0"(mvar_id, m..6);
     /// `Std.DTreeMap.Internal.Impl.erase._at_._private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.markAsResolved.spec_0._redArg` (calls-aux.txt)
     pub fn mvar_id_map_erase(k: &lean_types::lean::expr::MVarId, t: lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_erase___at___00__private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_markAsResolved_spec__0___redArg"(k, t);
+    /// `Lean.Meta.getDefaultInstancesPriorities._at_._private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeUsingDefaultPrio.synthesizeUsingDefault.spec_0` (calls-aux.txt)
+    pub fn get_default_instances_priorities_at_synthesize_using_default(m: &mut lean_types::monad::TermM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_getDefaultInstancesPriorities___at___00__private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_synthesizeUsingDefaultPrio_synthesizeUsingDefault_spec__0"(m..6);
 }

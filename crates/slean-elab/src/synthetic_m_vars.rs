@@ -189,3 +189,100 @@ pub fn run_pending_tactics_at(m: &mut TermM<'_>, e: Expr) -> TermResult<()> {
     }
     Ok(())
 }
+
+/// The keys of a `Std.TreeMap`/`TreeSet` tree (`inner size k v l r` or `leaf`), in its order.
+fn tree_keys(t: &Obj, out: &mut Vec<Obj>) {
+    if let Some(c) = t.ctor().filter(|c| c.tag() == 0) {
+        tree_keys(c.field(3), out);
+        out.push(c.field(1).clone());
+        tree_keys(c.field(4), out);
+    }
+}
+
+/// `getDefaultInstancesPriorities`, highest first.
+fn default_instances_priorities(m: &mut TermM<'_>) -> TermResult<Vec<lean_obj::Nat>> {
+    let set = lean_calls::lean::elab::synthetic_m_vars::get_default_instances_priorities_at_synthesize_using_default(m)?;
+    let mut keys = Vec::new();
+    tree_keys(&set, &mut keys);
+    Ok(keys.into_iter().map(lean_obj::Nat::from_obj).collect())
+}
+
+/// `synthesizeUsingDefaultPrio.synthesizeUsingDefault mvarId`: `mvarId` synthesized with a
+/// default instance, trying the priorities from the highest.
+pub fn synthesize_using_default_prio_synthesize_using_default(
+    m: &mut TermM<'_>,
+    mvar_id: MVarId,
+) -> TermResult<bool> {
+    for prio in default_instances_priorities(m)? {
+        if lean_calls::lean::elab::synthetic_m_vars::synthesize_using_default_prio(
+            m,
+            mvar_id.clone(),
+            prio,
+        )? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// `synthesizeSomeUsingDefaultPrio prio`: the first pending type class problem (in creation
+/// order) a default instance of priority `prio` solves, removed from the pending list.
+pub fn synthesize_some_using_default_prio(
+    m: &mut TermM<'_>,
+    prio: lean_obj::Nat,
+) -> TermResult<bool> {
+    let mut pending: Vec<MVarId> = m.with_state(|s| s.pending_m_vars().iter().cloned().collect());
+    pending.reverse();
+    let mut new: List<MVarId> = List::nil();
+    for (i, mvar_id) in pending.iter().enumerate() {
+        let decl = crate::term::term_elab_m::get_synthetic_mvar_decl_q(m, mvar_id)?;
+        if let Some(d) = decl.get().cloned() {
+            if matches!(d.kind().view(), SyntheticMVarKindView::TypeClass { .. }) {
+                let solved = crate::term::term_elab_m::with_ref(m, d.stx(), |m| {
+                    lean_calls::lean::elab::synthetic_m_vars::synthesize_using_default_prio(
+                        m,
+                        mvar_id.clone(),
+                        prio.clone(),
+                    )
+                })?;
+                if solved {
+                    // `pendingMVars.reverse ++ pendingMVarsNew`, `pendingMVars` the rest.
+                    let mut v: Vec<MVarId> = pending[i + 1..].iter().rev().cloned().collect();
+                    v.extend(new.iter().cloned());
+                    m.state()
+                        .update(|s| s.with_pending_m_vars(List::from_vec(v)));
+                    return Ok(true);
+                }
+            }
+        }
+        new = List::cons(mvar_id.clone(), new);
+    }
+    Ok(false)
+}
+
+/// `synthesizeUsingDefault`: some pending type class problem solved with a default instance,
+/// trying the priorities from the highest.
+pub fn synthesize_using_default(m: &mut TermM<'_>) -> TermResult<bool> {
+    for prio in default_instances_priorities(m)? {
+        if synthesize_some_using_default_prio(m, prio)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// `resumeElabTerm stx expectedType? errToSorry`: `stx` elaborated again (without catching
+/// postponement), turning errors into `sorry` only if both the context and `errToSorry` allow it.
+pub fn resume_elab_term(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: lean_types::Option<Expr>,
+    err_to_sorry: bool,
+) -> TermResult<Expr> {
+    let ctx = m.ctx().clone();
+    let e2s = ctx.err_to_sorry() && err_to_sorry;
+    let ctx = ctx.with_err_to_sorry(e2s);
+    m.with_ctx(&ctx, |m| {
+        lean_calls::lean::elab::term::term_elab_m::elab_term(m, stx, expected_type_q, false, true)
+    })
+}

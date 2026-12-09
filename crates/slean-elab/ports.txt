@@ -272,3 +272,7 @@ Lean.Elab.Term.mkTermInfo = term::term_elab_m::mk_term_info
 # pending (batch off until the landing gate): _private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.getSomeSyntheticMVarsRef = synthetic_m_vars::get_some_synthetic_mvars_ref
 # pending (batch off until the landing gate): _private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.markAsResolved = synthetic_m_vars::mark_as_resolved
 # pending (batch off until the landing gate): Lean.Elab.Term.runPendingTacticsAt = synthetic_m_vars::run_pending_tactics_at
+# pending (batch off until the landing gate): _private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeUsingDefaultPrio.synthesizeUsingDefault = synthetic_m_vars::synthesize_using_default_prio_synthesize_using_default
+# pending (batch off until the landing gate): _private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeSomeUsingDefaultPrio = synthetic_m_vars::synthesize_some_using_default_prio
+# pending (batch off until the landing gate): _private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeUsingDefault = synthetic_m_vars::synthesize_using_default
+# pending (batch off until the landing gate): _private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.resumeElabTerm = synthetic_m_vars::resume_elab_term
