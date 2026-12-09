@@ -315,3 +315,9 @@ Lean.PrettyPrinter.Delaborator.delabDIte = delab_builtins::entries12::delab_d_it
 Lean.PrettyPrinter.Delaborator.delabSigmaCore = delab_builtins::entries12::delab_sigma_core
 Lean.PrettyPrinter.Delaborator.delabSigma = delab_builtins::entries12::delab_sigma
 Lean.PrettyPrinter.Delaborator.delabPSigma = delab_builtins::entries12::delab_p_sigma
+# Delaborator: let/have, ∀, λ (batch switched on after its landing gate):
+Lean.PrettyPrinter.Delaborator.delabLetE = delab_builtins::entries13::delab_let_e
+_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.shouldGroupWithNext = delab_builtins::entries14::should_group_with_next
+Lean.PrettyPrinter.Delaborator.delabForall = delab_builtins::entries14::delab_forall
+_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabLamAux = delab_builtins::entries15::delab_lam_aux
+Lean.PrettyPrinter.Delaborator.delabLam = delab_builtins::entries15::delab_lam

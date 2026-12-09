@@ -1,6 +1,0 @@
-# Ported declarations waiting for their batch's landing gate (spec 004 FR3).
-Lean.PrettyPrinter.Delaborator.delabLetE = delab_builtins::entries13::delab_let_e
-_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.shouldGroupWithNext = delab_builtins::entries14::should_group_with_next
-Lean.PrettyPrinter.Delaborator.delabForall = delab_builtins::entries14::delab_forall
-_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabLamAux = delab_builtins::entries15::delab_lam_aux
-Lean.PrettyPrinter.Delaborator.delabLam = delab_builtins::entries15::delab_lam
