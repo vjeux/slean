@@ -501,3 +501,43 @@ fn with_ref<R>(m: &mut TermM<'_>, r: &Syntax, f: impl FnOnce(&mut TermM<'_>) -> 
         |m| f(m),
     )
 }
+
+/// `tryPostponeIfHasMVars? expectedType?`: the instantiated expected type, or `none` (after
+/// postponing when allowed) when it is missing or still has metavariables.
+pub fn try_postpone_if_has_mvars_q(
+    m: &mut TermM<'_>,
+    expected_type_q: LOption<Expr>,
+) -> TermResult<LOption<Expr>> {
+    use lean_types::expr_data::ExprDataApi as _;
+    try_postpone_if_none_or_mvar(m, expected_type_q.clone())?;
+    let Some(expected_type) = expected_type_q.get().cloned() else {
+        return Ok(LOption::none());
+    };
+    let expected_type =
+        lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, expected_type)?;
+    if expected_type.has_expr_mvar() {
+        try_postpone(m)?;
+        return Ok(LOption::none());
+    }
+    Ok(LOption::some(expected_type))
+}
+
+/// `withExpectedType expectedType? x`: `x` applied to the expected type, which must be known
+/// (postponing first when it is missing or a metavariable application).
+pub fn with_expected_type(
+    m: &mut TermM<'_>,
+    expected_type_q: LOption<Expr>,
+    x: Obj,
+) -> TermResult<Expr> {
+    use lean_calls::lean::elab::term::term_elab_m::term_throw_error;
+    use lean_calls::lean::message::string_to_message_data;
+    try_postpone_if_none_or_mvar(m, expected_type_q.clone())?;
+    let Some(expected_type) = expected_type_q.get().cloned() else {
+        let msg = string_to_message_data(LString::new("expected type must be known"));
+        return term_throw_error(m, msg).map(|_| unreachable!("throwError returns no value"));
+    };
+    let r = Closure::cast_ref(&x)
+        .call(m, vec![expected_type.into_obj()])
+        .map_err(Exception::from_obj)?;
+    Ok(Expr::from_obj(r))
+}
