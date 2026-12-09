@@ -30,8 +30,8 @@ pub enum Node {
     App(u32, u32),
     /// A lambda: its binder name, type and body.
     Lam(u32, u32, u32),
-    /// A function type: its binder info and body.
-    Pi(BinderInfo, u32),
+    /// A function type: its binder name, binder info, domain and body.
+    Pi(u32, BinderInfo, u32, u32),
     /// A `let`: its value and body.
     Let(u32, u32),
     Nat(String),
@@ -132,8 +132,8 @@ impl TermSink for Arena {
     fn expr_lam(&mut self, n: u32, _: BinderInfo, ty: u32, body: u32) -> u32 {
         self.push(Node::Lam(n, ty, body))
     }
-    fn expr_forall(&mut self, _: u32, bi: BinderInfo, _: u32, body: u32) -> u32 {
-        self.push(Node::Pi(bi, body))
+    fn expr_forall(&mut self, n: u32, bi: BinderInfo, dom: u32, body: u32) -> u32 {
+        self.push(Node::Pi(n, bi, dom, body))
     }
     fn expr_let(&mut self, _: u32, _: u32, val: u32, body: u32, _: bool) -> u32 {
         self.push(Node::Let(val, body))
@@ -165,6 +165,7 @@ pub enum GrammarKind {
 pub struct Grammar {
     pub name: String,
     pub kind: GrammarKind,
+    pub ty: u32,
     pub value: u32,
 }
 
@@ -178,7 +179,7 @@ pub struct Module {
 
 /// The result type of a (possibly dependent) function type.
 fn result_head(a: &Arena, mut ty: u32) -> Option<String> {
-    while let Node::Pi(_, body) = a.exprs[ty as usize] {
+    while let Node::Pi(_, _, _, body) = a.exprs[ty as usize] {
         ty = body;
     }
     let (h, _) = a.spine(ty);
@@ -218,7 +219,13 @@ pub fn read_module(lib: &Path, module: &str) -> Result<Module, String> {
             Some("Lean.PrettyPrinter.Parenthesizer") => GrammarKind::Parenthesizer,
             _ => continue,
         };
-        grammars.push(Grammar { name, kind, value });
+        let ty = c.cv().ty;
+        grammars.push(Grammar {
+            name,
+            kind,
+            ty,
+            value,
+        });
     }
     Ok(Module {
         arena,
@@ -305,7 +312,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             let index = Index::load(&lib, m)?;
             let (mut ok, mut code) = (0, Vec::new());
             for g in &md.grammars {
-                let (params, t) = translate(&md.arena, &index, g.value);
+                let (params, t) = translate(&md.arena, &index, g.ty, g.value);
                 let params: Vec<String> = params.into_iter().map(|(n, _)| n).collect();
                 if t.is_supported() {
                     ok += 1;
@@ -452,7 +459,7 @@ impl Index {
         };
         let mut out = Vec::new();
         let mut ty = c.cv().ty;
-        while let Node::Pi(bi, body) = arena.exprs[ty as usize] {
+        while let Node::Pi(_, bi, _, body) = arena.exprs[ty as usize] {
             out.push(bi);
             ty = body;
         }
@@ -506,18 +513,47 @@ impl Term {
 }
 
 /// Translates a grammar definition's value: its leading lambdas are the parameters (names).
-pub fn translate(a: &Arena, index: &Index, value: u32) -> (Vec<(String, String)>, Term) {
+pub fn translate(a: &Arena, index: &Index, ty: u32, value: u32) -> (Vec<(String, String)>, Term) {
+    let const_name = |t: u32| match a.exprs[t as usize] {
+        Node::Const(c) => a.name(c),
+        _ => "?".to_string(),
+    };
     let mut params = Vec::new();
     let mut e = value;
     while let Node::Lam(n, ty, body) = a.exprs[e as usize] {
-        let ty = match a.exprs[ty as usize] {
-            Node::Const(c) => a.name(c),
-            _ => "?".to_string(),
-        };
-        params.push((a.name(n), ty));
+        params.push((a.name(n), const_name(ty)));
         e = body;
     }
-    let t = term(a, index, e, params.len());
+    let lambdas = params.len();
+    let t = term(a, index, e, lambdas);
+    // A point-free definition (`def ppIndent : Parser → Parser := id`, `patternIgnore := node k`)
+    // takes its type's remaining explicit parameters: eta-expand it.
+    let mut ty = ty;
+    for _ in 0..lambdas {
+        let Node::Pi(_, _, _, body) = a.exprs[ty as usize] else {
+            break;
+        };
+        ty = body;
+    }
+    let mut extra = Vec::new();
+    while let Node::Pi(n, bi, dom, body) = a.exprs[ty as usize] {
+        if bi == BinderInfo::Default {
+            extra.push(Term::Param(params.len()));
+            params.push((a.name(n), const_name(dom)));
+        }
+        ty = body;
+    }
+    let t = match (t, extra.is_empty()) {
+        (t, true) => t,
+        (Term::Call(c, _), false) if c == "id" => extra.into_iter().next().expect("one argument"),
+        (Term::Call(c, mut args), false) => {
+            args.extend(extra);
+            Term::Call(c, args)
+        }
+        (Term::Ref(c), false) if c == "id" => extra.into_iter().next().expect("one argument"),
+        (Term::Ref(c), false) => Term::Call(c, extra),
+        (_, false) => Term::Unsupported("a point-free definition of another shape".into()),
+    };
     (params, t)
 }
 
@@ -910,7 +946,7 @@ pub fn emit_module(lib: &Path, module: &str) -> Result<Emitted, String> {
         .iter()
         .filter(|g| g.kind == GrammarKind::Parser)
         .map(|g| {
-            let (params, t) = translate(&md.arena, &index, g.value);
+            let (params, t) = translate(&md.arena, &index, g.ty, g.value);
             (g, params, t)
         })
         .collect();
@@ -930,7 +966,8 @@ pub fn emit_module(lib: &Path, module: &str) -> Result<Emitted, String> {
             }
             let names: Vec<String> = params
                 .iter()
-                .map(|(n, _)| lean_abi_gen::types::snake(n))
+                .enumerate()
+                .map(|(i, (n, _))| param_name(n, i))
                 .collect();
             let mut missing = BTreeSet::new();
             emit(t, &names, &calls, &local, &mut missing);
@@ -951,7 +988,8 @@ pub fn emit_module(lib: &Path, module: &str) -> Result<Emitted, String> {
     for (g, params, t) in &parsers {
         let names: Vec<String> = params
             .iter()
-            .map(|(n, _)| lean_abi_gen::types::snake(n))
+            .enumerate()
+            .map(|(i, (n, _))| param_name(n, i))
             .collect();
         let mut missing = BTreeSet::new();
         let body = emit(t, &names, &calls, &local, &mut missing);
@@ -979,7 +1017,21 @@ pub fn emit_module(lib: &Path, module: &str) -> Result<Emitted, String> {
             ));
         }
     }
+    // `Nat` is imported only when a definition uses it.
+    if !out.contains("Nat::") && !out.contains(": Nat") {
+        out = out.replacen("use lean_obj::{LString, Nat};", "use lean_obj::LString;", 1);
+    }
     Ok((out, left_out, emitted))
+}
+
+/// A Rust name for parameter `i` named `n`: snake case, or `p{i}` for a macro-generated name
+/// (`a._@.Lean.Parser._hyg.12`).
+fn param_name(n: &str, i: usize) -> String {
+    if n.contains('@') || n.contains("_hyg") {
+        format!("p{i}")
+    } else {
+        lean_abi_gen::types::snake(n)
+    }
 }
 
 /// An import of lean-calls: a function, or a global (`global!`).

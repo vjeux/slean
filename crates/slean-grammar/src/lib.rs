@@ -6,7 +6,16 @@
 
 #![forbid(unsafe_code)]
 
+pub mod attr;
+pub mod command;
+pub mod do_;
+pub mod extra;
 pub mod level;
+pub mod module_syntax;
+pub mod syntax;
+pub mod tactic;
+pub mod term;
+pub mod term_basic;
 
 #[path = "gen/exports.rs"]
 pub mod exports;
