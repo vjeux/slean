@@ -233,12 +233,9 @@ pub fn instantiate_value_level_params(
         .get()
         .cloned()
     else {
-        return crate::exports::lean_corem::originals::instantiate_value_level_params(
-            m,
-            c,
-            us,
-            allow_opaque,
-        );
+        // The original reports it. While this entry is pending (ports.txt) the compiled declaration is
+        // the original; switching the entry on again needs `originals::` here.
+        return lean_calls::lean::core_m::instantiate_value_level_params(m, c, us, allow_opaque);
     };
     let lps = slean_data::vocab::declaration::level_params(c);
     let r = instantiate_level_params(&v, lps, us.clone());

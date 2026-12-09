@@ -14,6 +14,7 @@ pub mod core_m_ops;
 pub mod deprecated_module;
 pub mod env_extension;
 pub mod environment;
+pub mod exception;
 pub mod hygiene;
 pub mod internal_exception_id;
 pub mod keyed_decls_attribute;

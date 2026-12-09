@@ -1,0 +1,251 @@
+//! The stream I/O of the JSON-RPC/LSP transport: Lean/Data/Json/Stream.lean (`readUTF8`,
+//! `readJson`, `writeJson`), Lean/Data/JsonRpc.lean (`readMessage`, `writeMessage`,
+//! `writeResponseError`) and Lean/Data/Lsp/Communication.lean (the `Content-Length` framing:
+//! `readHeaderFields`, `readLspHeader`, `readLspMessage`, `readLspMessageAsString`,
+//! `writeSerializedLspMessage`, `writeLspMessage`, `writeLspResponseError`). A stream is Lean's
+//! `IO.FS.Stream`, a structure of `IO` closures; the generic `…As` readers and writers stay
+//! compiled (they take `FromJson`/`ToJson` instances).
+
+use lean_obj::closure::{Closure, decode_est_out};
+use lean_obj::ffi::IntoBoxed;
+use lean_obj::{LByteArray as ByteArray, LString, Nat, Obj, Value};
+use lean_types::ProdApi;
+use lean_types::init::prelude::ExceptView;
+use lean_types::init::system::io::Stream;
+use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::data::json::basic::Json;
+use lean_types::lean::data::json_rpc::{Message, MessageApi, ResponseError, ResponseErrorApi};
+use lean_types::prelude::*;
+
+type IoResult<T> = Result<T, IoError>;
+
+fn field(s: &Stream, i: usize) -> &Closure {
+    Closure::cast_ref(
+        s.as_obj()
+            .ctor()
+            .expect("IO.FS.Stream: a structure")
+            .field(i),
+    )
+}
+fn io(r: Obj) -> IoResult<Obj> {
+    decode_est_out(r).map_err(IoError::from_obj)
+}
+fn user_error(msg: String) -> IoError {
+    IoError::user_error(LString::new(&msg))
+}
+fn err_string(e: &IoError) -> String {
+    lean_calls::init::system::io_error::to_string(e.clone())
+        .as_str()
+        .to_string()
+}
+/// `h.read (USize.ofNat nBytes)`.
+fn read(h: &Stream, n_bytes: &Nat) -> IoResult<ByteArray> {
+    // `USize.ofNat`: the value modulo 2^64 (the low limb of a big number).
+    let n = n_bytes.to_u64().unwrap_or_else(|| {
+        n_bytes
+            .limbs()
+            .and_then(|l| l.first().copied())
+            .unwrap_or(0)
+    }) as usize;
+    io(field(h, 1).apply2(n.into_boxed(), Obj::boxed(0))).map(ByteArray::from_obj)
+}
+/// `h.getLine`.
+fn get_line(h: &Stream) -> IoResult<LString> {
+    io(field(h, 3).apply1(Obj::boxed(0))).map(LString::from_obj)
+}
+/// `h.putStr s`.
+fn put_str(h: &Stream, s: LString) -> IoResult<()> {
+    io(field(h, 4).apply2(s.into_obj(), Obj::boxed(0))).map(drop)
+}
+/// `h.flush`.
+fn flush(h: &Stream) -> IoResult<()> {
+    io(field(h, 0).apply1(Obj::boxed(0))).map(drop)
+}
+fn utf8(bytes: &ByteArray) -> IoResult<LString> {
+    match std::str::from_utf8(bytes.as_slice()) {
+        Ok(s) => Ok(LString::new(s)),
+        Err(_) => Err(user_error("invalid UTF-8".to_string())),
+    }
+}
+
+/// `IO.FS.Stream.readUTF8 h nBytes`.
+pub fn read_utf8(h: Stream, n_bytes: &Nat) -> IoResult<LString> {
+    utf8(&read(&h, n_bytes)?)
+}
+/// `IO.FS.Stream.readJson h nBytes`: a parse error is `IO.ofExcept`'s user error.
+pub fn read_json(h: Stream, n_bytes: &Nat) -> IoResult<Json> {
+    read_json_u(&h, n_bytes)
+}
+fn read_json_u(h: &Stream, n_bytes: &Nat) -> IoResult<Json> {
+    let s = utf8(&read(h, n_bytes)?)?;
+    let parsed = crate::data::json_parse::parse(s);
+    match parsed.view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => Err(IoError::user_error(a0.clone())),
+    }
+}
+/// `IO.FS.Stream.writeJson h j`: the compressed text, then a flush.
+pub fn write_json(h: Stream, j: Json) -> IoResult<Obj> {
+    write_json_u(&h, j)
+}
+fn write_json_u(h: &Stream, j: Json) -> IoResult<Obj> {
+    put_str(h, crate::data::json::compress(j))?;
+    flush(h)?;
+    Ok(Obj::boxed(0))
+}
+fn from_json_message(j: &Json) -> Result<Message, LString> {
+    let inst = lean_calls::lean::data::json_rpc::INST_FROM_JSON_MESSAGE
+        .get()
+        .clone();
+    let r = Closure::from_obj(inst.into_obj()).apply1(j.clone().into_obj());
+    let r = lean_types::init::prelude::Except::<LString, Message>::from_obj(r);
+    match r.view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => Err(a0.clone()),
+    }
+}
+fn to_json_message(m: Message) -> Json {
+    let inst = lean_calls::lean::data::json_rpc::INST_TO_JSON_MESSAGE
+        .get()
+        .clone();
+    Json::from_obj(Closure::from_obj(inst.into_obj()).apply1(m.into_obj()))
+}
+/// `IO.FS.Stream.readMessage h nBytes`.
+pub fn read_message(h: Stream, n_bytes: &Nat) -> IoResult<Message> {
+    read_message_u(&h, n_bytes)
+}
+fn read_message_u(h: &Stream, n_bytes: &Nat) -> IoResult<Message> {
+    let j = read_json_u(h, n_bytes)?;
+    match from_json_message(&j) {
+        Ok(m) => Ok(m),
+        Err(inner) => Err(user_error(format!(
+            "JSON '{}' did not have the format of a JSON-RPC message.\n{}",
+            crate::data::json::compress(j).as_str(),
+            inner.as_str()
+        ))),
+    }
+}
+/// `IO.FS.Stream.writeMessage h m`.
+pub fn write_message(h: Stream, m: Message) -> IoResult<Obj> {
+    write_json_u(&h, to_json_message(m))
+}
+fn response_error_message(e: &ResponseError<Obj>) -> Message {
+    Message::response_error(
+        e.id().clone(),
+        e.code(),
+        e.message().clone(),
+        lean_types::Option::none(),
+    )
+}
+/// `IO.FS.Stream.writeResponseError h e`: `Message.responseError e.id e.code e.message none`.
+pub fn write_response_error(h: Stream, e: ResponseError<Obj>) -> IoResult<Obj> {
+    write_json_u(&h, to_json_message(response_error_message(&e)))
+}
+
+/// `readHeaderFields h`: header lines up to the empty line.
+fn read_header_fields(h: &Stream) -> IoResult<Vec<(LString, LString)>> {
+    let mut out = Vec::new();
+    loop {
+        let l = get_line(h)?;
+        if l.as_str().is_empty() {
+            return Err(user_error("Stream was closed".to_string()));
+        }
+        if l.as_str() == "\r\n" {
+            return Ok(out);
+        }
+        match crate::data::lsp::parse_header_field(l.clone()).get() {
+            Some(p) => out.push((p.fst().clone(), p.snd().clone())),
+            None => {
+                if crate::data::lsp::is_lean3_request(l.clone()) {
+                    return Err(user_error("A Lean 3 request was received. Please ensure that your editor has a Lean 4 compatible extension installed. For VSCode, this is\n\n    https://github.com/leanprover/vscode-lean4 ".to_string()));
+                }
+                let q = lean_calls::init::data::repr::string_quote(l);
+                return Err(user_error(format!("Invalid header field: {}", q.as_str())));
+            }
+        }
+    }
+}
+/// `readLspHeader h`: the `Content-Length`.
+fn read_lsp_header(h: &Stream) -> IoResult<Nat> {
+    let fields = read_header_fields(h)?;
+    match fields.iter().find(|(k, _)| k.as_str() == "Content-Length") {
+        Some((_, length)) => match string_to_nat_q(length.as_str()) {
+            Some(n) => Ok(n),
+            None => Err(user_error(format!(
+                "Content-Length header field value '{}' is not a Nat",
+                length.as_str()
+            ))),
+        },
+        None => {
+            let shown: Vec<String> = fields
+                .iter()
+                .map(|(k, v)| format!("({}, {})", k.as_str(), v.as_str()))
+                .collect();
+            Err(user_error(format!(
+                "No Content-Length field in header: [{}]",
+                shown.join(", ")
+            )))
+        }
+    }
+}
+/// `String.toNat? s` (v4.36: `_` separates digits, never leading, trailing or doubled).
+fn string_to_nat_q(s: &str) -> Option<Nat> {
+    let mut last_was_digit = false;
+    for c in s.chars() {
+        if c == '_' {
+            if !last_was_digit {
+                return None;
+            }
+            last_was_digit = false;
+        } else if c.is_ascii_digit() {
+            last_was_digit = true;
+        } else {
+            return None;
+        }
+    }
+    if !last_was_digit {
+        return None;
+    }
+    let ten = Nat::small(10);
+    Some(s.chars().filter(|c| *c != '_').fold(Nat::small(0), |n, c| {
+        n.mul(&ten).add(&Nat::small((c as u8 - b'0') as usize))
+    }))
+}
+/// `IO.FS.Stream.readLspMessage h`.
+pub fn read_lsp_message(h: Stream) -> IoResult<Message> {
+    let h = &h;
+    let r = read_lsp_header(h).and_then(|n| read_message_u(h, &n));
+    r.map_err(|e| user_error(format!("Cannot read LSP message: {}", err_string(&e))))
+}
+/// `IO.FS.Stream.readLspMessageAsString h`.
+pub fn read_lsp_message_as_string(h: Stream) -> IoResult<LString> {
+    let h = &h;
+    let r = read_lsp_header(h).and_then(|n| utf8(&read(h, &n)?));
+    r.map_err(|e| user_error(format!("Cannot read LSP message: {}", err_string(&e))))
+}
+/// `IO.FS.Stream.writeSerializedLspMessage h msg`: header and body in one `putStr`, then a flush.
+pub fn write_serialized_lsp_message(h: Stream, msg: &LString) -> IoResult<Obj> {
+    write_serialized_u(&h, msg)
+}
+fn write_serialized_u(h: &Stream, msg: &LString) -> IoResult<Obj> {
+    let s = msg.as_str();
+    put_str(
+        h,
+        LString::new(&format!("Content-Length: {}\r\n\r\n{s}", s.len())),
+    )?;
+    flush(h)?;
+    Ok(Obj::boxed(0))
+}
+/// `IO.FS.Stream.writeLspMessage h msg`.
+pub fn write_lsp_message(h: Stream, msg: Message) -> IoResult<Obj> {
+    let body = crate::data::json::compress(to_json_message(msg));
+    write_serialized_u(&h, &body)
+}
+/// `IO.FS.Stream.writeLspResponseError h e`.
+pub fn write_lsp_response_error(h: Stream, e: ResponseError<Obj>) -> IoResult<Obj> {
+    write_lsp_message(h, response_error_message(&e))
+}
+/// `readLspHeader h` (private, exported for its compiled callers).
+pub fn read_lsp_header_port(h: Stream) -> IoResult<Nat> {
+    read_lsp_header(&h)
+}

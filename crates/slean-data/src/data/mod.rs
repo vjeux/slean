@@ -29,4 +29,5 @@ pub mod rb_map;
 pub mod rb_tree;
 pub mod s_map;
 pub mod s_set;
+pub mod stream_io;
 pub mod trie;

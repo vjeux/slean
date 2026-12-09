@@ -170,3 +170,15 @@ pub fn to_lsp_range(r: DeclarationRange) -> LspRange {
         LspPosition::mk(r.end_pos().line().sub(&one), r.end_char_utf16().clone()),
     )
 }
+/// `FileMap.lspRangeOfStx? text stx canonicalOnly`: the syntax's range in LSP coordinates.
+pub fn lsp_range_of_stx_q(
+    text: FileMap,
+    stx: &lean_types::init::prelude::Syntax,
+    canonical_only: bool,
+) -> lean_types::Option<LspRange> {
+    use lean_types::prelude::*;
+    match crate::vocab::syntax::get_range_q(stx, canonical_only).get() {
+        Some(r) => lean_types::Option::some(utf8_range_to_lsp_range(text, r.clone())),
+        None => lean_types::Option::none(),
+    }
+}
