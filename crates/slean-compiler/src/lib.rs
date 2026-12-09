@@ -7,9 +7,12 @@
 #![forbid(unsafe_code)]
 
 pub mod lcnf {
+    pub mod alpha_eqv;
     pub mod basic;
     pub mod bind;
     pub mod compiler_m;
+    pub mod cse;
+    pub mod elim_dead;
     pub mod elim_dead_branches;
     pub mod float_let_in;
     pub mod fvar_util;
@@ -18,6 +21,8 @@ pub mod lcnf {
     pub mod pull_fun_decls;
     pub mod push_proj;
     pub mod reduce_arity;
+    pub mod reduce_jp_arity;
+    pub mod renaming;
     pub mod simp;
     pub mod struct_proj_cases;
 }

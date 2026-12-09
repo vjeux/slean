@@ -243,7 +243,11 @@ impl Reduce {
 
 /// `Lean.Compiler.LCNF.mkForallFVars` (InferType) over an empty `LocalContext`: the binder names
 /// and types come from the LCNF local context (`LCNF.getBinderName`, `LCNF.getType`).
-fn mk_forall_params(m: &mut CompilerM<'_>, params: &LArray<Param>, ty: Expr) -> Res<Expr> {
+pub(crate) fn mk_forall_params(
+    m: &mut CompilerM<'_>,
+    params: &LArray<Param>,
+    ty: Expr,
+) -> Res<Expr> {
     let xs: LArray<Expr> = params
         .iter()
         .map(|p| Expr::fvar(p.fvar_id().clone()))

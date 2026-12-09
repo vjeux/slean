@@ -499,6 +499,71 @@ pub(crate) fn code_update_return(c: &Code, fvar_id: FVarId) -> Code {
     }
 }
 
+/// `Code.updateCont!` (`updateContImp`): `c` itself when the continuation is the same object.
+pub(crate) fn code_update_cont(c: &Code, k2: Code) -> Code {
+    match c.view() {
+        CodeView::Let { k, .. }
+        | CodeView::Oset { k, .. }
+        | CodeView::Uset { k, .. }
+        | CodeView::Sset { k, .. }
+        | CodeView::SetTag { k, .. }
+        | CodeView::Inc { k, .. }
+        | CodeView::Dec { k, .. }
+        | CodeView::Del { k, .. }
+            if same(k, &k2) =>
+        {
+            c.clone()
+        }
+        CodeView::Let { decl, .. } => Code::r#let(decl.clone(), k2),
+        CodeView::Oset { fvar_id, i, y, .. } => {
+            Code::oset(fvar_id.clone(), i.clone(), y.clone(), k2)
+        }
+        CodeView::Uset { fvar_id, i, y, .. } => {
+            Code::uset(fvar_id.clone(), i.clone(), y.clone(), k2)
+        }
+        CodeView::Sset {
+            fvar_id,
+            i,
+            offset,
+            y,
+            ty,
+            ..
+        } => Code::sset(
+            fvar_id.clone(),
+            i.clone(),
+            offset.clone(),
+            y.clone(),
+            ty.clone(),
+            k2,
+        ),
+        CodeView::SetTag { fvar_id, cidx, .. } => Code::set_tag(fvar_id.clone(), cidx.clone(), k2),
+        CodeView::Inc {
+            fvar_id,
+            n,
+            check,
+            persistent,
+            ..
+        } => Code::inc(fvar_id.clone(), n.clone(), check, persistent, k2),
+        CodeView::Dec {
+            fvar_id,
+            n,
+            check,
+            persistent,
+            objs_q,
+            ..
+        } => Code::dec(
+            fvar_id.clone(),
+            n.clone(),
+            check,
+            persistent,
+            objs_q.clone(),
+            k2,
+        ),
+        CodeView::Del { fvar_id, .. } => Code::del(fvar_id.clone(), k2),
+        _ => unreachable!("Code.updateCont!: no continuation"),
+    }
+}
+
 /// `Code.updateUnreach!` (`updateUnreachImp`): `c` itself when the type is the same object.
 pub(crate) fn code_update_unreach(c: &Code, ty: Expr) -> Code {
     match c.view() {

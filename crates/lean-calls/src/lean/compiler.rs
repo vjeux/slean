@@ -8,3 +8,4 @@ pub mod ir;
 pub mod lcnf;
 pub mod mod_pkg_ext;
 pub mod name_mangling;
+pub mod never_extract_attr;

@@ -451,11 +451,7 @@ impl Simp {
                 continue;
             }
             if self.has_no_used_params(alt)
-                && lean_calls::lean::compiler::lcnf::alpha_eqv::alpha_eqv(
-                    PURE,
-                    alt_code(alt).clone(),
-                    alt_code(&root).clone(),
-                )
+                && crate::lcnf::alpha_eqv::code_alpha_eqv(alt_code(alt), alt_code(&root))
             {
                 eqv.push(alt.clone());
             } else {
@@ -1059,9 +1055,7 @@ fn decl_simp_step(m: &mut CompilerM<'_>, decl: &Decl, config: Config) -> Res<Opt
         add_trace(m, &c_step, slean_core::rt::message::of_format(fmt))?;
     }
     let code = s.simp(m, code)?;
-    let renaming = lean_obj::Value::as_obj(&s.binder_renaming).clone();
-    let code =
-        lean_calls::lean::compiler::lcnf::renaming::code_apply_renaming(m, PURE, code, &renaming)?;
+    let code = crate::lcnf::renaming::code_apply(m, Purity::Pure, &code, &s.binder_renaming)?;
     let c_new = cls(&["Compiler", "simp", "step", "new"]);
     if tracing(m, &c_new) {
         let fmt =
@@ -1095,9 +1089,9 @@ fn decl_simp_step(m: &mut CompilerM<'_>, decl: &Decl, config: Config) -> Res<Opt
             .cloned()
     {
         let decl = decl.clone().with_value(DeclValue::code(code));
-        return Ok(Some(
-            lean_calls::lean::compiler::lcnf::reduce_jp_arity::decl_reduce_jp_arity(m, decl)?,
-        ));
+        return Ok(Some(crate::lcnf::reduce_jp_arity::decl_reduce_jp_arity(
+            m, decl,
+        )?));
     }
     if s.simplified {
         return Ok(Some(decl.clone().with_value(DeclValue::code(code))));

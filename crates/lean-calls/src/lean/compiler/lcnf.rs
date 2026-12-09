@@ -16,4 +16,5 @@ pub mod reduce_jp_arity;
 pub mod renaming;
 pub mod simp;
 pub mod struct_proj_cases;
+pub mod to_expr;
 pub mod types;

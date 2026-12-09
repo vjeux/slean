@@ -22,6 +22,12 @@ Lean.Compiler.LCNF.Decl.reduceArity = lcnf::reduce_arity::decl_reduce_arity
 Lean.Compiler.LCNF.FloatLetIn.floatLetIn = lcnf::float_let_in::decl_float_let_in
 Lean.Compiler.LCNF.Decl.elimDeadBranches = lcnf::elim_dead_branches::decl_elim_dead_branches
 Lean.Compiler.LCNF.Decl.simp = lcnf::simp::decl_simp
+Lean.Compiler.LCNF.Code.alphaEqv = lcnf::alpha_eqv::code_alpha_eqv_entry
+Lean.Compiler.LCNF.Code.applyRenaming = lcnf::renaming::code_apply_renaming
+Lean.Compiler.LCNF.Decl.applyRenaming = lcnf::renaming::decl_apply_renaming
+Lean.Compiler.LCNF.Decl.reduceJpArity = lcnf::reduce_jp_arity::decl_reduce_jp_arity
+Lean.Compiler.LCNF.Decl.elimDeadVars = lcnf::elim_dead::decl_elim_dead_vars
+Lean.Compiler.LCNF.Decl.cse = lcnf::cse::decl_cse
 Lean.Compiler.LCNF.instInhabitedLitValue.default = lcnf::basic::inst_inhabited_lit_value_default
 # Lean.Compiler.LCNF.PhaseExt: keyed recording for build's B2 reuse (INCREMENTAL.md 11). Every
 # entry that reaches a lookup or a save is ported (the original's internal calls stay internal).
