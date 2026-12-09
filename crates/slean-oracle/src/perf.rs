@@ -183,6 +183,13 @@ pub struct PerfItem {
     pub mode: Mode,
     pub reference: Option<Best>,
     pub slean: Option<Best>,
+    /// The fewest instructions over every completed run of each side, faulted runs included
+    /// (page faults cost time, not instructions): set even when every run read from disk and
+    /// `reference`/`slean` (times) are not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference_instructions: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slean_instructions: Option<u64>,
     /// Why a side was not measured, or why a measured run was dropped.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<String>,
@@ -365,6 +372,8 @@ pub fn measure_sides(
             mode: item.mode(),
             reference: None,
             slean: None,
+            reference_instructions: None,
+            slean_instructions: None,
             notes,
         });
         measured.push([reference, slean]);
@@ -437,6 +446,14 @@ pub fn measure_sides(
     for (k, item) in out.iter_mut().enumerate() {
         item.reference = Best::of(&usages[k][0]);
         item.slean = Best::of(&usages[k][1]);
+        let fewest = |u: &[Usage]| {
+            u.iter()
+                .filter_map(|u| u.instructions)
+                .filter(|n| *n > 0)
+                .min()
+        };
+        item.reference_instructions = fewest(&usages[k][0]);
+        item.slean_instructions = fewest(&usages[k][1]);
         for (s, side) in ["reference", "slean"].iter().enumerate() {
             if !usages[k][s].is_empty() && Best::of(&usages[k][s]).is_none() {
                 item.notes.push(format!(

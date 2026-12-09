@@ -343,7 +343,10 @@ pub fn read_instructions(path: &std::path::Path) -> std::collections::BTreeMap<S
         .into_iter()
         .flatten()
         .filter_map(|i| {
-            let n = i["slean"]["instructions"].as_u64()?;
+            // Times need runs without disk reads; instructions don't (`slean_instructions`).
+            let n = i["slean"]["instructions"]
+                .as_u64()
+                .or_else(|| i["slean_instructions"].as_u64())?;
             (n > 0).then(|| (i["id"].as_str().unwrap_or("?").to_string(), n))
         })
         .collect()
@@ -423,12 +426,17 @@ mod tests {
         let path = std::env::temp_dir().join(format!("slean-deltas-{}.json", std::process::id()));
         std::fs::write(
             &path,
-            r#"{"items":[{"id":"x","slean":{"instructions":42}},{"id":"y","slean":null}]}"#,
+            r#"{"items":[{"id":"x","slean":{"instructions":42}},{"id":"y","slean":null},{"id":"z","slean":null,"slean_instructions":9}]}"#,
         )
         .unwrap();
         let m = read_instructions(&path);
         assert_eq!(m.get("x"), Some(&42));
-        assert_eq!(m.len(), 1);
+        assert_eq!(
+            m.get("z"),
+            Some(&9),
+            "a run that read from disk still counts its instructions"
+        );
+        assert_eq!(m.len(), 2);
         let _ = std::fs::remove_file(&path);
     }
 }
