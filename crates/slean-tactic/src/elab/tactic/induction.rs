@@ -1380,3 +1380,196 @@ pub mod exports {
         super::get_inductive_val_from_major(t, induction, &major)
     }
 }
+
+/// `withTacticInfoContext stx x` with a Rust `x`.
+fn with_tactic_info_context_rs(
+    t: &mut TacticM<'_>,
+    stx: Syntax,
+    x: impl FnOnce(&mut TacticM<'_>) -> TacticResult<()> + 'static,
+) -> TacticResult<()> {
+    use lean_obj::closure::Closure;
+    use lean_obj::{Obj, Value};
+    let x = std::cell::RefCell::new(Some(x));
+    let act = Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(0, move |t, _| {
+        let x = x.borrow_mut().take().expect("run once");
+        x(t).map(|()| Obj::boxed(0)).map_err(|e| e.into_obj())
+    });
+    lean_calls::lean::elab::tactic::basic::with_tactic_info_context::<Obj>(t, stx, act.into_obj())
+        .map(drop)
+}
+
+fn null_node(args: Vec<Syntax>) -> Syntax {
+    use lean_types::init::prelude::{SourceInfo, SourceInfoApi, SyntaxApi};
+    Syntax::node(
+        SourceInfo::none(),
+        syntax::null_kind().clone(),
+        LArray::from_vec(args),
+    )
+}
+
+/// `evalAlt mvarId alt addInfo`: the alternative's right-hand side on its goal (a hole or `?_`
+/// elaborated as a term with holes, a tactic block run to completion), the other goals put back
+/// after.
+pub fn eval_alt(
+    t: &mut TacticM<'_>,
+    mvar_id: &MVarId,
+    alt: &Syntax,
+    add_info: lean_obj::Obj,
+) -> TacticResult<()> {
+    use crate::runtime::TacticOps;
+    use lean_obj::closure::Closure;
+    use lean_obj::{Obj, Value};
+    if !has_alt_rhs(alt) {
+        let msg = calls::string_to_message_data("(internal error) RHS was not expanded");
+        return calls::throw_error_at(t.inner_mut().inner_mut(), alt, msg);
+    }
+    let rhs = get_alt_rhs(alt);
+    // `withCaseRef (getAltDArrow alt) rhs`.
+    let case_ref = null_node(vec![get_alt_d_arrow(alt), rhs.clone()]);
+    let (mvar_id, alt) = (mvar_id.clone(), alt.clone());
+    t.with_ref_tactic(&case_ref, move |t| {
+        let goals = t.get_goals();
+        let body = (|| -> TacticResult<()> {
+            t.set_goals(List::cons(mvar_id.clone(), List::nil()));
+            let info_stx = null_node(vec![get_alt_lhses(&alt), get_alt_d_arrow(&alt)]);
+            if is_hole_rhs(&rhs) {
+                let (mvar_id, rhs, add_info) = (mvar_id.clone(), rhs.clone(), add_info.clone());
+                with_tactic_info_context_rs(t, info_stx, move |t| {
+                    Closure::from_obj(add_info)
+                        .call(t.inner_mut(), vec![])
+                        .map_err(lean_types::lean::exception::Exception::from_obj)?;
+                    let mv = mvar_id.clone();
+                    t.with_mvar_context_tactic(&mv, |t| {
+                        let decl = t.inner_mut().inner_mut().get_mvar_decl(&mvar_id)?;
+                        let (val, gs) = crate::elab::tactic::elab_term::elab_term_with_holes(
+                            t,
+                            &rhs,
+                            Some(
+                                lean_types::lean::metavar_context::MetavarDeclApi::r#type(&decl)
+                                    .clone(),
+                            ),
+                            NAME_INDUCTION.get(),
+                            true,
+                            Some(
+                                lean_types::lean::metavar_context::MetavarDeclApi::user_name(&decl)
+                                    .clone(),
+                            ),
+                        )?;
+                        calls::assign(t.inner_mut().inner_mut(), &mvar_id, val);
+                        t.set_goals(gs);
+                        Ok(())
+                    })
+                })
+            } else {
+                let (rhs, add_info) = (rhs.clone(), add_info.clone());
+                let tac =
+                    Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(0, move |t, _| {
+                        let (rhs, add_info) = (rhs.clone(), add_info.clone());
+                        with_tactic_info_context_rs(t, info_stx.clone(), move |t| {
+                            Closure::from_obj(add_info)
+                                .call(t.inner_mut(), vec![])
+                                .map_err(lean_types::lean::exception::Exception::from_obj)?;
+                            crate::elab::tactic::basic::eval_tactic(t, rhs)
+                        })
+                        .map(|()| Obj::boxed(0))
+                        .map_err(|e| e.into_obj())
+                    });
+                lean_calls::lean::elab::tactic::basic::close_using_or_admit(t, tac.into_obj())
+                    .map(drop)
+            }
+        })();
+        crate::elab::tactic::basic::push_goals(t, &goals);
+        body
+    })
+}
+
+/// `ElimApp.checkAltNames alts altsSyntax`: the wildcard last, no duplicate names, and every name
+/// one of the eliminator's alternatives.
+pub fn check_alt_names(
+    t: &mut TacticM<'_>,
+    alts: &[Alt],
+    alts_syntax: &[Syntax],
+) -> TacticResult<()> {
+    let mut seen: Vec<Name> = Vec::new();
+    let mut invalid: Vec<(Syntax, Name)> = Vec::new();
+    for (i, alt_stx) in alts_syntax.iter().enumerate() {
+        if is_alt_wildcard(alt_stx) && i != alts_syntax.len() - 1 {
+            let msg = calls::string_to_message_data(
+                "Invalid occurrence of the wildcard alternative `| _ => ...`: It must be the last alternative",
+            );
+            return calls::throw_error_at(t.inner_mut().inner_mut(), alt_stx, msg);
+        }
+        match get_alt_name_q(alt_stx) {
+            Some(alt_name) => {
+                if !calls::name_beq(&alt_name, NAME_UNDERSCORE.get()) {
+                    if seen.iter().any(|n| calls::name_beq(n, &alt_name)) {
+                        let msg = m!("Duplicate alternative name `", alt_name.clone(), "`");
+                        lean_calls::lean::elab::tactic::basic::throw_or_log_error_at(
+                            t, alt_stx, msg,
+                        )?;
+                    } else {
+                        seen.push(alt_name.clone());
+                        if !alts.iter().any(|a| calls::name_beq(a.name(), &alt_name)) {
+                            invalid.push((alt_stx.clone(), alt_name));
+                        }
+                    }
+                }
+            }
+            None => invalid.push((alt_stx.clone(), names::anonymous())),
+        }
+    }
+    if invalid.is_empty() {
+        return Ok(());
+    }
+    let unhandled: Vec<lean_types::lean::message::MessageData> = alts
+        .iter()
+        .filter(|a| !seen.iter().any(|n| calls::name_beq(n, a.name())))
+        .map(|a| m!("`", a.name().clone(), "`"))
+        .collect();
+    let msg = if unhandled.is_empty() {
+        calls::string_to_message_data("There are no unhandled alternatives")
+    } else {
+        m!(
+            "Expected ",
+            lean_calls::lean::message::or_list(List::from_vec(unhandled))
+        )
+    };
+    for (alt_stx, alt_name) in invalid {
+        let m2 = if calls::name_beq(&alt_name, &names::anonymous()) {
+            m!("Missing alternative name: ", msg.clone())
+        } else {
+            m!("Invalid alternative name `", alt_name, "`: ", msg.clone())
+        };
+        lean_calls::lean::elab::tactic::basic::throw_or_log_error_at(t, &alt_stx, m2)?;
+    }
+    Ok(())
+}
+
+/// `getUserGeneralizingFVarIds stx`: the variables of `generalizing x y`.
+pub fn get_user_generalizing_fvar_ids(
+    t: &mut TacticM<'_>,
+    stx: &Syntax,
+) -> TacticResult<Vec<FVarId>> {
+    t.with_ref_tactic(stx, |t| {
+        let k = syntax::kind(stx);
+        let gen_stx = if calls::name_beq(&k, KIND_INDUCTION.get()) {
+            syntax::arg(stx, 3)
+        } else if calls::name_beq(&k, KIND_FUN_INDUCTION.get()) {
+            syntax::arg(stx, 2)
+        } else {
+            panic!("getUserGeneralizingFVarIds: Unexpected syntax kind {k:?}");
+        };
+        if syntax::is_none(&gen_stx) {
+            return Ok(Vec::new());
+        }
+        let g2 = gen_stx.clone();
+        trace(t.inner_mut().inner_mut(), TRACE_INDUCTION.get(), || {
+            lean_calls::lean::message::of_syntax(g2)
+        })?;
+        let vars: Vec<Syntax> = syntax::args(&syntax::arg(&gen_stx, 1))
+            .iter()
+            .cloned()
+            .collect();
+        crate::elab::tactic::elab_term::get_fvar_ids(t, &vars)
+    })
+}
