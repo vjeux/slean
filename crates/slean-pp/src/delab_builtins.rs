@@ -197,3 +197,143 @@ pub mod entries {
         super::maybe_add_block_implicit(m, ident_like)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Literals and projections
+
+use lean_types::lean::expr::{Expr, Literal, LiteralView};
+use lean_types::lean::pretty_printer::delaborator::basic::ContextApi as DelabContextApi;
+use lean_types::lean::sub_expr::{SubExpr, SubExprApi};
+
+fn none_info() -> SourceInfo {
+    use lean_types::init::prelude::SourceInfoApi;
+    SourceInfo::none()
+}
+
+/// `failure`: the delaborator does not apply.
+fn failure(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
+    lean_calls::lean::pretty_printer::delaborator::basic::failure(m)
+}
+
+/// `quote n` at `Nat`: a numeric literal.
+fn quote_nat(n: &Nat) -> Syntax {
+    lean_calls::init::meta::defs::mk_num_lit(LString::new(&n.to_string()), none_info())
+        .raw()
+        .clone()
+}
+
+/// `delabLit`: `n`, `nat_lit n` under `pp.natLit` or `pp.explicit`, or `"s"`.
+pub fn delab_lit(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
+    let l: Literal = match get_expr(m).view() {
+        ExprView::Lit { a0 } => a0.clone(),
+        _ => return delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabLit", 1108, 29),
+    };
+    match l.view() {
+        LiteralView::NatVal { val } => {
+            let opts = crate::delab_basic::get_options_at_curr_pos(m)?;
+            let raw = crate::delab_options::get_pp_nat_lit(&opts) || {
+                let opts = crate::delab_basic::get_options_at_curr_pos(m)?;
+                crate::delab_options::get_pp_explicit(&opts)
+            };
+            if raw {
+                let info = ref_info(m);
+                Ok(TSyntax::mk(node(
+                    &info,
+                    term_kind("rawNatLit"),
+                    vec![atom(&info, "nat_lit"), quote_nat(val)],
+                )))
+            } else {
+                Ok(TSyntax::mk(quote_nat(val)))
+            }
+        }
+        LiteralView::StrVal { val } => Ok(lean_calls::init::meta::defs::mk_str_lit(
+            val.clone(),
+            none_info(),
+        )),
+    }
+}
+
+/// `Char.ofNat n`: the character, or `'\0'` when `n` is not a scalar value.
+fn char_of_nat(n: &Nat) -> u32 {
+    match n.to_u64() {
+        Some(v) if v < 0xd800 || (0xdfff < v && v < 0x110000) => v as u32,
+        _ => 0,
+    }
+}
+
+/// `delabChar`: `Char.ofNat n` as a character literal.
+pub fn delab_char(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
+    let e = get_expr(m);
+    if lean_calls::lean::expr::get_app_num_args(&e) != Nat::small(1) {
+        return failure(m);
+    }
+    let arg = lean_calls::lean::expr::app_arg_bang(&e);
+    match arg.view() {
+        ExprView::Lit { a0 } => match a0.view() {
+            LiteralView::NatVal { val } => Ok(lean_calls::init::meta::defs::mk_char_lit(
+                char_of_nat(val),
+                none_info(),
+            )),
+            _ => failure(m),
+        },
+        _ => failure(m),
+    }
+}
+
+/// `SubExpr.Pos.push p c`.
+fn pos_push(p: &Nat, c: usize) -> Nat {
+    p.mul(&Nat::small(4)).add(&Nat::small(c))
+}
+
+/// `descend child childIdx x`: runs `x` on a child of the current subexpression.
+fn descend<T>(
+    m: &mut DelabM<'_>,
+    child: Expr,
+    idx: usize,
+    x: impl FnOnce(&mut DelabM<'_>) -> Result<T, Exception>,
+) -> Result<T, Exception> {
+    let ctx = m.ctx().clone();
+    let pos = pos_push(ctx.sub_expr().pos(), idx);
+    let ctx2 = ctx.with_sub_expr(SubExpr::mk(child, pos));
+    m.with_ctx(&ctx2, |m| x(m))
+}
+
+/// `delabProj`: `e.i`.
+pub fn delab_proj(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
+    let (idx, s) = match get_expr(m).view() {
+        ExprView::Proj { idx, r#struct, .. } => (idx.clone(), r#struct.clone()),
+        _ => return delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabProj", 1216, 36),
+    };
+    let e = descend(m, s, 0, |m| {
+        lean_calls::lean::pretty_printer::delaborator::basic::delaborator_delab(m)
+    })?;
+    let field = lean_calls::init::meta::defs::mk_lit(
+        name(&["fieldIdx"]),
+        LString::new(&idx.add(&Nat::small(1)).to_string()),
+        none_info(),
+    );
+    let info = ref_info(m);
+    Ok(TSyntax::mk(node(
+        &info,
+        term_kind("proj"),
+        vec![e.raw().clone(), atom(&info, "."), field.raw().clone()],
+    )))
+}
+
+/// Port entries of the literal and projection delaborators.
+pub mod entries2 {
+    use super::*;
+
+    /// `delabLit`.
+    pub fn delab_lit(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
+        super::delab_lit(m)
+    }
+    /// `delabChar`.
+    pub fn delab_char(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
+        super::delab_char(m)
+    }
+    /// `delabProj`.
+    pub fn delab_proj(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
+        super::delab_proj(m)
+    }
+}

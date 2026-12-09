@@ -10,3 +10,6 @@ Lean.PrettyPrinter.Delaborator.getDelayedMVarIdPending = delab_mvar::entries::ge
 Lean.PrettyPrinter.Delaborator.mkDescribeMVar = delab_mvar::entries::mk_describe_mvar
 _private.Lean.PrettyPrinter.Delaborator.Metavariable.0.Lean.PrettyPrinter.Delaborator.delabMVarAsStr = delab_mvar::entries::delab_mvar_as_str
 _private.Lean.PrettyPrinter.Delaborator.Metavariable.0.Lean.PrettyPrinter.Delaborator.describeMVar = delab_mvar::entries::describe_mvar
+Lean.PrettyPrinter.Delaborator.delabLit = delab_builtins::entries2::delab_lit
+Lean.PrettyPrinter.Delaborator.delabChar = delab_builtins::entries2::delab_char
+Lean.PrettyPrinter.Delaborator.delabProj = delab_builtins::entries2::delab_proj
