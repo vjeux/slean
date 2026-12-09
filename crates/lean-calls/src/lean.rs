@@ -29,6 +29,7 @@ pub mod private_name;
 pub mod proj_fns;
 pub mod reducibility_attrs;
 pub mod reserved_name_action;
+pub mod resolve_name;
 pub mod runtime;
 pub mod scoped_env_extension;
 pub mod structure;

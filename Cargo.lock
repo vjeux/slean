@@ -1238,6 +1238,11 @@ dependencies = [
 [[package]]
 name = "slean-linter"
 version = "0.0.0"
+dependencies = [
+ "lean-calls",
+ "lean-obj",
+ "lean-types",
+]
 
 [[package]]
 name = "slean-meta"

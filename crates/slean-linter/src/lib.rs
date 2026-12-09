@@ -2,3 +2,5 @@
 //! owner: runtime). One Rust file per Lean file.
 
 #![forbid(unsafe_code)]
+
+pub mod init;

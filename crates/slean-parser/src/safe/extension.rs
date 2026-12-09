@@ -429,3 +429,499 @@ pub fn get_parser_priority(args: &lean_types::init::prelude::Syntax) -> Except<L
         _ => error("Invalid parser attribute: No argument or numeral expected".into()),
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Part 2: `open` and `set_option` inside parsers, parser-name resolution and `parserOfStackFn`
+// (lines 605-800)
+
+use lean_obj::closure::Closure;
+use lean_types::init::prelude::{NameApi, Syntax, SyntaxView};
+use lean_types::lean::data::kv_map::{DataValue, DataValueApi};
+use lean_types::lean::data::open_decl::{OpenDecl, OpenDeclApi};
+use lean_types::lean::environment::LeanEnvironment as Env;
+use lean_types::lean::parser::extension::{ParserResolution, ParserResolutionApi};
+
+lean_obj::import! {
+    /// `evalParserConst declName evalFallback?` (implemented by `evalParserConstUnsafe`).
+    fn eval_parser_const_unsafe(decl: Name, fallback: LOption<Closure>, c: ParserContext, s: ParserState) -> ParserState = "l_Lean_Parser_evalParserConstUnsafe";
+}
+
+fn module_ctx(c: &ParserContextCore) -> &ParserModuleContext {
+    c.to_parser_module_context()
+}
+
+/// `adaptUncacheableContextFn f p c s` with a Rust context update.
+fn adapt_uncacheable(
+    f: impl FnOnce(ParserContextCore) -> ParserContextCore,
+    p: &Closure,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    super::types::with_reset_cache_fn(
+        |c, s| {
+            let core = f(c.to_parser_context_core().clone());
+            super::types::run(p, &ParserContext::mk(core), s)
+        },
+        c,
+        s,
+    )
+}
+
+fn kind_is(stx: &Syntax, parts: &[&str]) -> bool {
+    lean_calls::init::prelude::get_kind(stx.clone()) == b::name(parts)
+}
+
+fn arg(stx: &Syntax, i: usize) -> Syntax {
+    lean_calls::init::prelude::get_arg(stx, &Nat::small(i))
+}
+
+/// `withNamespaces ids addOpenSimple p` (private): the namespaces opened, their scoped parser
+/// entries activated and the token table refreshed.
+fn with_namespaces(
+    ids: &[Name],
+    add_open_simple: bool,
+    p: &Closure,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    adapt_uncacheable(
+        |core| {
+            let mut core = core;
+            for id in ids {
+                let m = module_ctx(&core).clone();
+                let nss = lean_calls::lean::resolve_name::resolve_name_resolve_namespace(
+                    m.env().clone(),
+                    m.curr_namespace().clone(),
+                    m.open_decls().clone(),
+                    id.clone(),
+                );
+                let (mut env, mut open_decls) = (m.env().clone(), m.open_decls().clone());
+                for ns in nss.iter() {
+                    if add_open_simple {
+                        open_decls =
+                            List::cons(OpenDecl::simple(ns.clone(), List::nil()), open_decls);
+                    }
+                    let ext = lean_calls::lean::parser::extension::PARSER_EXTENSION
+                        .get()
+                        .clone();
+                    env = lean_calls::lean::scoped_env_extension::scoped_env_extension_activate_scoped(ext, env, ns.clone());
+                }
+                let m = m.with_env(env).with_open_decls(open_decls);
+                core = core.with_to_parser_module_context(m);
+            }
+            let tokens = get_token_table(module_ctx(&core).env());
+            core.with_tokens(tokens)
+        },
+        p,
+        c,
+        s,
+    )
+}
+
+fn ids_of(stx: &Syntax) -> Vec<Name> {
+    lean_calls::init::prelude::get_args(stx)
+        .iter()
+        .map(lean_calls::init::prelude::get_id)
+        .collect()
+}
+
+/// `withOpenDeclFnCore openDeclStx p`.
+pub fn with_open_decl_fn_core(
+    open_decl: &Syntax,
+    p: &Closure,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    if kind_is(open_decl, &["Lean", "Parser", "Command", "openSimple"]) {
+        with_namespaces(&ids_of(&arg(open_decl, 0)), true, p, c, s)
+    } else if kind_is(open_decl, &["Lean", "Parser", "Command", "openScoped"]) {
+        with_namespaces(&ids_of(&arg(open_decl, 1)), false, p, c, s)
+    } else {
+        super::types::run(p, c, s)
+    }
+}
+
+/// `withOpenFn p`: after an `open` command, `p` sees its namespaces.
+pub fn with_open_fn(p: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
+    if super::types::state_stack_size(&s) > 0 {
+        let stx = super::types::stack_back(s.stx_stack());
+        if kind_is(&stx, &["Lean", "Parser", "Command", "open"]) {
+            return with_open_decl_fn_core(&arg(&stx, 1), p, c, s);
+        }
+    }
+    super::types::run(p, c, s)
+}
+
+/// `withOpenDeclFn p`.
+pub fn with_open_decl_fn(p: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
+    if super::types::state_stack_size(&s) > 0 {
+        let stx = super::types::stack_back(s.stx_stack());
+        with_open_decl_fn_core(&stx, p, c, s)
+    } else {
+        super::types::run(p, c, s)
+    }
+}
+
+/// `optionValueToDataValue? val` (private).
+pub fn option_value_to_data_value(val: &Syntax) -> Option<DataValue> {
+    if let Some(s) = lean_calls::init::meta::defs::is_str_lit_q(val).get() {
+        return Some(DataValue::of_string(s.clone()));
+    }
+    if let Some(n) = lean_calls::init::meta::defs::is_nat_lit_q(val).get() {
+        return Some(DataValue::of_nat(n.clone()));
+    }
+    match val.view() {
+        SyntaxView::Atom { val: v, .. } if v.as_str() == "true" => Some(DataValue::of_bool(true)),
+        SyntaxView::Atom { val: v, .. } if v.as_str() == "false" => Some(DataValue::of_bool(false)),
+        _ => None,
+    }
+}
+
+/// `withSetOptionValueFnCore nameStx valStx p` (private).
+fn with_set_option_value_fn_core(
+    name_stx: &Syntax,
+    val_stx: &Syntax,
+    p: &Closure,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    match option_value_to_data_value(val_stx) {
+        Some(v) => {
+            let key = lean_calls::init::prelude::erase_macro_scopes(
+                &lean_calls::init::prelude::get_id(name_stx),
+            );
+            adapt_uncacheable(
+                |core| {
+                    let m = module_ctx(&core).clone();
+                    let opts = lean_calls::lean::data::options::insert(m.options().clone(), key, v);
+                    core.with_to_parser_module_context(m.with_options(opts))
+                },
+                p,
+                c,
+                s,
+            )
+        }
+        None => super::types::run(p, c, s),
+    }
+}
+
+/// `withSetOptionFn p`: after a `set_option` command, `p` sees the option.
+pub fn with_set_option_fn(p: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
+    if super::types::state_stack_size(&s) > 0 {
+        let stx = super::types::stack_back(s.stx_stack());
+        if kind_is(&stx, &["Lean", "Parser", "Command", "set_option"]) {
+            return with_set_option_value_fn_core(&arg(&stx, 1), &arg(&stx, 3), p, c, s);
+        }
+    }
+    super::types::run(p, c, s)
+}
+
+/// `withSetOptionValueFn p`: the option named three entries down the stack, valued by the top.
+pub fn with_set_option_value_fn(p: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
+    let sz = super::types::state_stack_size(&s);
+    if sz >= 3 {
+        let name_stx = super::types::stack_get(s.stx_stack(), sz - 3);
+        let val_stx = super::types::stack_back(s.stx_stack());
+        with_set_option_value_fn_core(&name_stx, &val_stx, p, c, s)
+    } else {
+        super::types::run(p, c, s)
+    }
+}
+
+/// `resolveParserNameCore.isParser name`: whether a constant is a parser (`some false`) or a parser
+/// descriptor (`some true`).
+fn is_parser(env: &Env, n: &Name) -> Option<bool> {
+    use lean_types::lean::expr::ExprView;
+    let ci = lean_calls::lean::environment::environment_find_q_(env.clone(), n.clone(), false);
+    let ci = ci.get()?;
+    let ty = lean_calls::lean::declaration::r_type(ci);
+    match ty.view() {
+        ExprView::Const { decl_name, .. } => {
+            if *decl_name == b::name(&["Lean", "Parser", "Parser"])
+                || *decl_name == b::name(&["Lean", "Parser", "TrailingParser"])
+            {
+                Some(false)
+            } else if *decl_name == b::name(&["Lean", "ParserDescr"])
+                || *decl_name == b::name(&["Lean", "TrailingParserDescr"])
+            {
+                Some(true)
+            } else {
+                None
+            }
+        }
+        _ => None,
+    }
+}
+
+/// `resolveParserNameCore env opts currNamespace openDecls ident` (private).
+pub fn resolve_parser_name_core(
+    env: &Env,
+    opts: &lean_types::lean::data::options::Options,
+    curr_ns: &Name,
+    open_decls: &List<OpenDecl>,
+    ident: &Syntax,
+) -> Vec<ParserResolution> {
+    use lean_types::init::prelude::PreresolvedView;
+    let SyntaxView::Ident {
+        val, preresolved, ..
+    } = ident.view()
+    else {
+        return Vec::new();
+    };
+    for pre in preresolved.iter() {
+        if let PreresolvedView::Decl { n, fields } = pre.view() {
+            if fields.is_nil() {
+                if let Some(is_descr) = is_parser(env, n) {
+                    return vec![ParserResolution::parser(n.clone(), is_descr)];
+                }
+            }
+        }
+    }
+    let erased = lean_calls::init::prelude::erase_macro_scopes(val);
+    if is_parser_category(env, &erased) {
+        return vec![ParserResolution::category(erased)];
+    }
+    let resolved: Vec<ParserResolution> =
+        lean_calls::lean::resolve_name::resolve_name_resolve_global_name(
+            env.clone(),
+            opts,
+            curr_ns.clone(),
+            open_decls.clone(),
+            val.clone(),
+        )
+        .iter()
+        .filter_map(|p| {
+            if p.snd().is_nil() {
+                is_parser(env, p.fst()).map(|d| ParserResolution::parser(p.fst().clone(), d))
+            } else {
+                None
+            }
+        })
+        .collect();
+    if !resolved.is_empty() {
+        return resolved;
+    }
+    use lean_types::lean::environment::EnvExtensionApi;
+    let ext = lean_calls::lean::parser::extension::ALIAS_EXTENSION.get();
+    let inhabited = lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0));
+    let aliases: Obj = lean_calls::lean::environment::get_state_unsafe(
+        &inhabited,
+        ext,
+        env.clone(),
+        ext.async_mode(),
+        Name::anonymous(),
+        false,
+    );
+    let found: LOption<Obj> = lean_calls::lean::data::name_map::basic::find_q(&aliases, &erased);
+    match found.get() {
+        Some(a) => vec![ParserResolution::alias(Value::from_obj(a.clone()))],
+        None => Vec::new(),
+    }
+}
+
+/// `ParserContext.resolveParserName ctx id unsetExporting`.
+pub fn resolve_parser_name(
+    ctx: &ParserContext,
+    id: &Syntax,
+    unset_exporting: bool,
+) -> Vec<ParserResolution> {
+    let m = module_ctx(ctx.to_parser_context_core());
+    let env = if unset_exporting {
+        lean_calls::lean::environment::set_exporting(m.env().clone(), false)
+    } else {
+        m.env().clone()
+    };
+    resolve_parser_name_core(&env, m.options(), m.curr_namespace(), m.open_decls(), id)
+}
+
+fn unexpected(s: ParserState, msg: &str) -> ParserState {
+    super::types::mk_unexpected_error(s, LString::new(msg), List::nil(), true)
+}
+
+/// `parserOfStackFn offset`: the parser named by the identifier `offset` entries down the stack.
+pub fn parser_of_stack_fn(offset: usize, ctx: &ParserContext, s: ParserState) -> ParserState {
+    use lean_types::lean::parser::extension::{AliasValueView, ParserResolutionView};
+    let size = super::types::state_stack_size(&s);
+    if size < offset + 1 {
+        return unexpected(
+            s,
+            "failed to determine parser using syntax stack, stack is too small",
+        );
+    }
+    let parser_name = super::types::stack_get(s.stx_stack(), size - offset - 1);
+    if !matches!(parser_name.view(), SyntaxView::Ident { .. }) {
+        return unexpected(
+            s,
+            "failed to determine parser using syntax stack, the specified element on the stack is not an identifier",
+        );
+    }
+    let ini_sz = super::types::state_stack_size(&s);
+    let show = || {
+        let f = lean_calls::init::data::format::syntax::format_stx(
+            parser_name.clone(),
+            LOption::none(),
+            false,
+        );
+        let w = lean_calls::init::data::format::basic::DEF_WIDTH.get();
+        lean_calls::init::data::format::basic::pretty(f, w, Nat::small(0), Nat::small(0))
+            .as_str()
+            .to_owned()
+    };
+    let rs = resolve_parser_name(ctx, &parser_name, true);
+    let s = match rs.as_slice() {
+        [r] => match r.view() {
+            ParserResolutionView::Category { cat } => b::category_parser_fn(cat, ctx, s),
+            ParserResolutionView::Parser { decl, .. } => {
+                let decl = decl.clone();
+                let opts = module_ctx(ctx.to_parser_context_core()).options().clone();
+                let prefer = !opt_bool(
+                    &opts,
+                    &b::name(&["internal", "parseQuotWithCurrentStage"]),
+                    false,
+                );
+                super::types::with_reset_cache_fn(
+                    |c, s| {
+                        let core = c.to_parser_context_core().clone();
+                        let m = module_ctx(&core).clone();
+                        let o = lean_calls::lean::data::options::set_bool(
+                            m.options().clone(),
+                            b::name(&["interpreter", "prefer_native"]),
+                            prefer,
+                        );
+                        let c2 = ParserContext::mk(
+                            core.with_to_parser_module_context(m.with_options(o)),
+                        );
+                        eval_parser_const_unsafe(decl, LOption::none(), c2, s)
+                    },
+                    ctx,
+                    s,
+                )
+            }
+            ParserResolutionView::Alias { p } => match p.view() {
+                AliasValueView::Const { p } => super::types::run(&b::pfn(p), ctx, s),
+                _ => {
+                    return unexpected(
+                        s,
+                        &format!("parser alias {}, must not take parameters", show()),
+                    );
+                }
+            },
+        },
+        [] => return unexpected(s, &format!("unknown parser {}", show())),
+        _ => return unexpected(s, &format!("ambiguous parser name {}", show())),
+    };
+    if !super::types::has_error(&s) && super::types::state_stack_size(&s) != ini_sz + 1 {
+        return unexpected(s, "expected parser to return exactly one syntax object");
+    }
+    s
+}
+
+/// `opt.get opts` at `Bool`: the option's Boolean value, else `def`.
+fn opt_bool(opts: &lean_types::lean::data::options::Options, n: &Name, def: bool) -> bool {
+    use lean_types::lean::data::kv_map::DataValueView;
+    match lean_calls::lean::data::options::find_q(opts, n).get() {
+        Some(v) => match v.view() {
+            DataValueView::OfBool { v } => v,
+            _ => def,
+        },
+        None => def,
+    }
+}
+
+/// Port entries of part 2, with abi-gen's signatures.
+pub mod ext_entries {
+    use super::*;
+    use lean_types::init::prelude::{TSyntax, TSyntaxApi};
+
+    fn cl(o: &Obj) -> Closure {
+        Closure::from_obj(o.clone())
+    }
+
+    fn list<T: Value>(v: Vec<T>) -> List<T> {
+        v.into_iter()
+            .rev()
+            .fold(List::nil(), |acc, x| List::cons(x, acc))
+    }
+
+    /// `withOpenDeclFnCore`.
+    pub fn with_open_decl_fn_core(
+        stx: Syntax,
+        p: Obj,
+        c: ParserContext,
+        s: ParserState,
+    ) -> ParserState {
+        super::with_open_decl_fn_core(&stx, &cl(&p), &c, s)
+    }
+    /// `withOpenFn`.
+    pub fn with_open_fn(p: Obj, c: ParserContext, s: ParserState) -> ParserState {
+        super::with_open_fn(&cl(&p), &c, s)
+    }
+    /// `withOpenDeclFn`.
+    pub fn with_open_decl_fn(p: Obj, c: ParserContext, s: ParserState) -> ParserState {
+        super::with_open_decl_fn(&cl(&p), &c, s)
+    }
+    /// `withSetOptionFn`.
+    pub fn with_set_option_fn(p: Obj, c: ParserContext, s: ParserState) -> ParserState {
+        super::with_set_option_fn(&cl(&p), &c, s)
+    }
+    /// `withSetOptionValueFn`.
+    pub fn with_set_option_value_fn(p: Obj, c: ParserContext, s: ParserState) -> ParserState {
+        super::with_set_option_value_fn(&cl(&p), &c, s)
+    }
+    /// `ParserContext.resolveParserName`.
+    pub fn resolve_parser_name(
+        c: ParserContext,
+        id: TSyntax,
+        unset_exporting: bool,
+    ) -> List<ParserResolution> {
+        list(super::resolve_parser_name(&c, id.raw(), unset_exporting))
+    }
+    /// `parserOfStackFn`.
+    pub fn parser_of_stack_fn(offset: &Nat, c: ParserContext, s: ParserState) -> ParserState {
+        super::parser_of_stack_fn(offset.to_u64().unwrap_or(u64::MAX) as usize, &c, s)
+    }
+    /// `optionValueToDataValue?` (private).
+    pub fn option_value_to_data_value(val: &Syntax) -> LOption<DataValue> {
+        match super::option_value_to_data_value(val) {
+            Some(v) => LOption::some(v),
+            None => LOption::none(),
+        }
+    }
+    /// `withSetOptionValueFnCore` (private).
+    pub fn with_set_option_value_fn_core(
+        n: Syntax,
+        v: &Syntax,
+        p: Obj,
+        c: ParserContext,
+        s: ParserState,
+    ) -> ParserState {
+        super::with_set_option_value_fn_core(&n, v, &cl(&p), &c, s)
+    }
+    /// `withNamespaces` (private).
+    pub fn with_namespaces(
+        ids: lean_obj::LArray<Name>,
+        add_open_simple: bool,
+        p: Obj,
+        c: ParserContext,
+        s: ParserState,
+    ) -> ParserState {
+        let ids: Vec<Name> = ids.iter().cloned().collect();
+        super::with_namespaces(&ids, add_open_simple, &cl(&p), &c, s)
+    }
+    /// `resolveParserNameCore` (private).
+    pub fn resolve_parser_name_core(
+        env: Env,
+        opts: &lean_types::lean::data::options::Options,
+        ns: Name,
+        open_decls: List<OpenDecl>,
+        id: TSyntax,
+    ) -> List<ParserResolution> {
+        list(super::resolve_parser_name_core(
+            &env,
+            opts,
+            &ns,
+            &open_decls,
+            id.raw(),
+        ))
+    }
+}
