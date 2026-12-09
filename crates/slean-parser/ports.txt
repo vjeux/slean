@@ -442,3 +442,6 @@ _private.Lean.DocString.Markdown.0.Lean.Doc.fenceFor = safe::markdown::entries::
 _private.Lean.DocString.Markdown.0.Lean.Doc.quoteCode = safe::markdown::entries::quote_code
 _private.Lean.DocString.Markdown.0.Lean.Doc.splitNewlines = safe::markdown::entries::split_newlines
 _private.Lean.DocString.Markdown.0.Lean.Doc.codeBlockLines = safe::markdown::entries::code_block_lines
+# Lean.DocString.Formatter (string helpers):
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.textString = safe::doc_formatter::entries::text_string
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.codeString = safe::doc_formatter::entries::code_string

@@ -4,6 +4,37 @@
 //! and its initializers, so the module swaps whole (spec 016).
 
 lean_obj::export! {
+    module lean_docstring_formatter = "Lean.DocString.Formatter";
+    initializers runtime_initialize_Lean_DocString_Formatter, meta_initialize_Lean_DocString_Formatter, initialize_Lean_DocString_Formatter;
+    imports [
+        Lean_PrettyPrinter_Formatter: runtime_initialize_Lean_PrettyPrinter_Formatter, initialize_Lean_PrettyPrinter_Formatter;
+        Lean_DocString_Syntax: runtime_initialize_Lean_DocString_Syntax, initialize_Lean_DocString_Syntax;
+        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
+        Init_Data_Range_Polymorphic_GetElemTactic: runtime_initialize_Init_Data_Range_Polymorphic_GetElemTactic, initialize_Init_Data_Range_Polymorphic_GetElemTactic;
+        Lean_DocString_View: runtime_initialize_Lean_DocString_View, initialize_Lean_DocString_View;
+    ];
+    phases runtime [runtime_initialize_Lean_PrettyPrinter_Formatter, runtime_initialize_Lean_DocString_Syntax, runtime_initialize_Init_Data_Range_Polymorphic_Iterators, runtime_initialize_Lean_DocString_View] meta [runtime_initialize_Init_Data_Range_Polymorphic_GetElemTactic];
+    forward [
+        l_Lean_Doc_Parser_document_formatter(O, O, O, O) -> O; // Lean.Doc.Parser.document.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_Parser_document_formatter___boxed(O, O, O, O, O) -> O; // Lean.Doc.Parser.document.formatter (boxed)
+        l_Lean_Doc_Parser_versoDocumentToString(O) -> O; // Lean.Doc.Parser.versoDocumentToString def (@& Object) : Object
+        l_Lean_Doc_Parser_versoDocumentToString___boxed(O) -> O; // Lean.Doc.Parser.versoDocumentToString (boxed)
+        l_Lean_Doc_Parser_versoSyntaxToString(O, u8) -> O; // Lean.Doc.Parser.versoSyntaxToString def (TObject, UInt8) : Object
+        l_Lean_Doc_Parser_versoSyntaxToString___boxed(O, O) -> O; // Lean.Doc.Parser.versoSyntaxToString (boxed)
+    ];
+    aliases [];
+    globals [l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_closerChar___closed__0___boxed__const__1, l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_closerChar___closed__1___boxed__const__1, l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_closerChar___closed__2___boxed__const__1, l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_closerChar_targetCloser___closed__0___boxed__const__1, l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_closerChar_targetCloser___closed__1___boxed__const__1, l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_openerChar___closed__0___boxed__const__1];
+    scalar_globals [];
+    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.textString" = crate::safe::doc_formatter::entries::text_string {
+        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_textString(x0: bool, x1: lean_obj::LString) -> lean_obj::LString;
+        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_textString___boxed;
+    }
+    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.codeString" = crate::safe::doc_formatter::entries::code_string {
+        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_codeString(x0: lean_obj::LString) -> lean_obj::LString;
+    }
+}
+
+lean_obj::export! {
     module lean_docstring_links = "Lean.DocString.Links";
     initializers runtime_initialize_Lean_DocString_Links, meta_initialize_Lean_DocString_Links, initialize_Lean_DocString_Links;
     imports [
@@ -2008,5 +2039,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_docstring_links, lean_docstring_markdown, lean_docstring_parser, lean_parser_basic, lean_parser_extension, lean_parser_module, lean_parser_strinterpolation, lean_parser_types];
+    entry_points [lean_docstring_formatter, lean_docstring_links, lean_docstring_markdown, lean_docstring_parser, lean_parser_basic, lean_parser_extension, lean_parser_module, lean_parser_strinterpolation, lean_parser_types];
 }
