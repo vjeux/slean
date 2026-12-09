@@ -1128,7 +1128,12 @@ fn original_info(
 }
 
 /// `rawAux startPos trailingWs c s`.
-fn raw_aux(start_pos: usize, trailing_ws: bool, c: &ParserContext, s: ParserState) -> ParserState {
+pub fn raw_aux(
+    start_pos: usize,
+    trailing_ws: bool,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
     let stop_pos = state_pos(&s);
     let val = cx(c).extract(start_pos, stop_pos);
     let s = if trailing_ws { whitespace(c, s) } else { s };
