@@ -60,18 +60,10 @@ fn head_const_satisfies(mut ty: &Expr, p: impl Fn(&Name) -> bool) -> bool {
     }
 }
 
-/// `Expr.containsFVar`.
+/// `Expr.containsFVar` (Lean's own: it traverses every subterm, including the unfolded type
+/// definitions LCNF types keep, which `Expr.forFVarM` does not).
 fn contains_fvar(e: &Expr, f: &lean_types::lean::expr::FVarId) -> bool {
-    let mut found = false;
-    let _ = crate::lcnf::fvar_util::expr_for_fvar::<()>(e, &mut |v| {
-        if lean_containers::key::Key::key_eq(v, f) {
-            found = true;
-            Err(())
-        } else {
-            Ok(())
-        }
-    });
-    found
+    lean_calls::lean::expr::contains_f_var(e, f)
 }
 
 /// `hasFwdDeps`.
@@ -200,6 +192,16 @@ pub(crate) fn compute_spec_entries_with(
                 {
                     infos[j] = Info::Other;
                 }
+            }
+            if infos.is_empty() {
+                // `Array.zipWith`'s accumulator: the module's `#[]` when nothing is pushed.
+                let empty = crate::closed!(LArray<SpecParamInfo>, LArray::new());
+                entries.push(SpecEntry::mk(
+                    decl.to_signature().name().clone(),
+                    empty,
+                    already(i),
+                ));
+                continue;
             }
             entries.push(mk_entry(decl, &infos, i));
         }
