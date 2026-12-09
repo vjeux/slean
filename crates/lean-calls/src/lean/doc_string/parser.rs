@@ -37,7 +37,7 @@ lean_obj::import! {
     /// `_private.Lean.DocString.Parser.0.Lean.Doc.Parser.recoverAtErrPos`
     pub fn recover_at_err_pos(p0: lean_obj::Obj, recover1: lean_obj::Obj, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_recoverAtErrPos";
     /// `Lean.Doc.Parser.metadataContents.formatter`
-    pub fn metadata_contents_formatter(a0: &lean_types::lean::pretty_printer::formatter::Context, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::formatter::FormatterState>, a2: &lean_types::lean::core_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Doc_Parser_metadataContents_formatter";
+    pub fn metadata_contents_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Doc_Parser_metadataContents_formatter"(m..4);
     /// `_private.Lean.DocString.Parser.0.Lean.Doc.Parser.blockSepFallback`
     pub fn block_sep_fallback(base0: &lean_obj::Nat, a1: lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_blockSepFallback";
     /// `Lean.Doc.Parser.instReprUnorderedListType.repr`
@@ -173,11 +173,11 @@ lean_obj::import! {
     /// `Lean.Doc.Parser.headerFn`
     pub fn header_fn(ctxt0: lean_types::lean::doc_string::parser::BlockCtxt, a1: lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Doc_Parser_headerFn";
     /// `Lean.Doc.Parser.ifVerso.parenthesizer`
-    pub fn if_verso_parenthesizer(p10: lean_obj::Obj, p21: lean_obj::Obj, a2: &lean_types::lean::pretty_printer::parenthesizer::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::parenthesizer::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Doc_Parser_ifVerso_parenthesizer";
+    pub fn if_verso_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, p10: lean_obj::Obj, p21: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Doc_Parser_ifVerso_parenthesizer"(p10, p21, m..4);
     /// `_private.Lean.DocString.Parser.0.Lean.Doc.Parser.argFn.flagName`
     pub fn flag_name(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_argFn_flagName";
     /// `Lean.Doc.Parser.ifVersoModuleDocs.formatter`
-    pub fn if_verso_module_docs_formatter(f10: lean_obj::Obj, f21: lean_obj::Obj, a2: &lean_types::lean::pretty_printer::formatter::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::formatter::FormatterState>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Doc_Parser_ifVersoModuleDocs_formatter";
+    pub fn if_verso_module_docs_formatter(m: &mut lean_types::monad::FormatterM<'_>, f10: lean_obj::Obj, f21: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Doc_Parser_ifVersoModuleDocs_formatter"(f10, f21, m..4);
     /// `_private.Lean.DocString.Parser.0.Lean.Doc.Parser.directiveFn.withDelimiter`
     pub fn with_delimiter(at_depth0: lean_obj::Nat, p1: lean_obj::Obj, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_directiveFn_withDelimiter";
     /// `_private.Lean.DocString.Parser.0.Lean.Doc.Parser.checkIndent`
@@ -259,7 +259,7 @@ lean_obj::import! {
     /// `_private.Lean.DocString.Parser.0.Lean.Doc.Parser.withTrailing`
     pub fn with_trailing(ws0: lean_obj::Obj, a1: lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_withTrailing";
     /// `Lean.Doc.Parser.metadataContents.parenthesizer`
-    pub fn metadata_contents_parenthesizer(a0: &lean_types::lean::pretty_printer::parenthesizer::Context, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::parenthesizer::State>, a2: &lean_types::lean::core_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Doc_Parser_metadataContents_parenthesizer";
+    pub fn metadata_contents_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Doc_Parser_metadataContents_parenthesizer"(m..4);
     /// `Lean.Doc.Parser.OrderedListType.numDot.elim`
     pub fn num_dot_elim<T0: lean_obj::Value>(t1: u8, num_dot3: &T0) -> T0 = "l_Lean_Doc_Parser_OrderedListType_numDot_elim"(_, t1, _, num_dot3);
     /// `_private.Lean.DocString.Parser.0.Lean.Doc.Parser.roleFn.nameAndArgs`
@@ -311,7 +311,7 @@ lean_obj::import! {
     /// `_private.Lean.DocString.Parser.0.Lean.Doc.Parser.extendTrailingAbove`
     pub fn extend_trailing_above(input0: lean_obj::LString, base1: &lean_obj::Nat, stop_pos2: lean_types::init::prelude::PosRaw, s3: lean_types::lean::parser::types::ParserState) -> lean_types::Prod<lean_types::lean::parser::types::ParserState, lean_types::Boxed<bool>> = "l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_extendTrailingAbove";
     /// `Lean.Doc.Parser.withoutVersoSyntax.formatter`
-    pub fn without_verso_syntax_formatter(p0: lean_obj::Obj, a1: &lean_types::lean::pretty_printer::formatter::Context, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::formatter::FormatterState>, a3: &lean_types::lean::core_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Doc_Parser_withoutVersoSyntax_formatter";
+    pub fn without_verso_syntax_formatter(m: &mut lean_types::monad::FormatterM<'_>, p0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Doc_Parser_withoutVersoSyntax_formatter"(p0, m..4);
     /// `_private.Lean.DocString.Parser.0.Lean.Doc.Parser.codeFn.orUnclosedAt`
     pub fn or_unclosed_at(open_pos0: lean_types::init::prelude::PosRaw, open_stop1: lean_types::init::prelude::PosRaw, count2: lean_obj::Nat, p3: lean_obj::Obj, a4: lean_types::lean::parser::types::ParserContext, a5: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_codeFn_orUnclosedAt";
     /// `Lean.Doc.Parser.blocks1Fn`
@@ -357,7 +357,7 @@ lean_obj::import! {
     /// `_private.Lean.DocString.Parser.0.Lean.Doc.Parser.blockFn.noTabs`
     pub fn no_tabs(a0: &lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_blockFn_noTabs";
     /// `Lean.Doc.Parser.withoutVersoSyntax.parenthesizer`
-    pub fn without_verso_syntax_parenthesizer(p0: lean_obj::Obj, a1: &lean_types::lean::pretty_printer::parenthesizer::Context, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::parenthesizer::State>, a3: &lean_types::lean::core_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Doc_Parser_withoutVersoSyntax_parenthesizer";
+    pub fn without_verso_syntax_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, p0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Doc_Parser_withoutVersoSyntax_parenthesizer"(p0, m..4);
     /// `_private.Lean.DocString.Parser.0.Lean.Doc.Parser.metadataBlockFn.atBaseColumn`
     pub fn metadata_block_fn_at_base_column(ctxt0: lean_types::lean::doc_string::parser::BlockCtxt, a1: lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_metadataBlockFn_atBaseColumn";
     /// `Lean.Doc.Parser.ifVersoModuleDocs`
@@ -423,7 +423,7 @@ lean_obj::import! {
     /// `_private.Lean.DocString.Parser.0.Lean.Doc.Parser.linkTargetFn.notUrlEnd`
     pub fn not_url_end(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_linkTargetFn_notUrlEnd";
     /// `Lean.Doc.Parser.ifVersoModuleDocs.parenthesizer`
-    pub fn if_verso_module_docs_parenthesizer(p10: lean_obj::Obj, p21: lean_obj::Obj, a2: &lean_types::lean::pretty_printer::parenthesizer::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::parenthesizer::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Doc_Parser_ifVersoModuleDocs_parenthesizer";
+    pub fn if_verso_module_docs_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, p10: lean_obj::Obj, p21: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Doc_Parser_ifVersoModuleDocs_parenthesizer"(p10, p21, m..4);
     /// `_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atLeastAux`
     pub fn at_least_aux(n0: lean_obj::Nat, p1: lean_obj::Obj, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_atLeastAux";
     /// `_private.Lean.DocString.Parser.0.Lean.Doc.Parser.unorderedMarkersFn`
@@ -449,7 +449,7 @@ lean_obj::import! {
     /// `Lean.Doc.Parser.directiveFn`
     pub fn directive_fn(ctxt0: lean_types::lean::doc_string::parser::BlockCtxt, a1: lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Doc_Parser_directiveFn";
     /// `Lean.Doc.Parser.ifVerso.formatter`
-    pub fn if_verso_formatter(f10: lean_obj::Obj, f21: lean_obj::Obj, a2: &lean_types::lean::pretty_printer::formatter::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::formatter::FormatterState>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Doc_Parser_ifVerso_formatter";
+    pub fn if_verso_formatter(m: &mut lean_types::monad::FormatterM<'_>, f10: lean_obj::Obj, f21: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Doc_Parser_ifVerso_formatter"(f10, f21, m..4);
     /// `_private.Lean.DocString.Parser.0.Lean.Doc.Parser.linkRefFn.atLineStart`
     pub fn link_ref_fn_at_line_start(c0: &lean_types::lean::doc_string::parser::BlockCtxt, a1: lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_linkRefFn_atLineStart";
     /// `_private.Lean.DocString.Parser.0.Lean.Doc.Parser.skipRestOfLine`

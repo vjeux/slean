@@ -1296,12 +1296,10 @@ version = "0.0.0"
 name = "slean-parser"
 version = "0.0.0"
 dependencies = [
- "lean-abi",
  "lean-calls",
  "lean-containers",
  "lean-obj",
  "lean-types",
- "slean-core",
  "slean-leanobj",
  "slean-record",
  "slean-rt",

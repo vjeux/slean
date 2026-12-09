@@ -37,9 +37,9 @@ lean_obj::import! {
     /// `_private.Lean.Parser.Level.0.Lean.Parser.Level.addLit._regBuiltin.Lean.Parser.Level.addLit.parenthesizer_11`
     pub fn add_lit_parenthesizer_11() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Level_0__Lean_Parser_Level_addLit___regBuiltin_Lean_Parser_Level_addLit_parenthesizer__11";
     /// `Lean.Parser.Level.paren.formatter`
-    pub fn paren_formatter(a0: &lean_types::lean::pretty_printer::formatter::Context, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::formatter::FormatterState>, a2: &lean_types::lean::core_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Level_paren_formatter";
+    pub fn paren_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Level_paren_formatter"(m..4);
     /// `Lean.Parser.Level.num.parenthesizer`
-    pub fn num_parenthesizer(a0: &lean_types::lean::pretty_printer::parenthesizer::Context, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::parenthesizer::State>, a2: &lean_types::lean::core_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Level_num_parenthesizer";
+    pub fn num_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Level_num_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Level.0.Lean.Parser.Level.hole._regBuiltin.Lean.Parser.Level.hole_1`
     pub fn hole_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Level_0__Lean_Parser_Level_hole___regBuiltin_Lean_Parser_Level_hole__1";
     /// `_private.Lean.Parser.Level.0.Lean.Parser.Level.paren._regBuiltin.Lean.Parser.Level.paren.formatter_9`
@@ -49,15 +49,15 @@ lean_obj::import! {
     /// `_private.Lean.Parser.Level.0.Lean.Parser.Level.addLit._regBuiltin.Lean.Parser.Level.addLit.declRange_3`
     pub fn add_lit_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Level_0__Lean_Parser_Level_addLit___regBuiltin_Lean_Parser_Level_addLit_declRange__3";
     /// `Lean.Parser.levelParser.formatter`
-    pub fn level_parser_formatter(_0: &lean_obj::Nat, a1: &lean_types::lean::pretty_printer::formatter::Context, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::formatter::FormatterState>, a3: &lean_types::lean::core_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_levelParser_formatter";
+    pub fn level_parser_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: &lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_levelParser_formatter"(_0, m..4);
     /// `_private.Lean.Parser.Level.0.Lean.Parser.Level.paren._regBuiltin.Lean.Parser.Level.paren.parenthesizer_15`
     pub fn parenthesizer_15() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Level_0__Lean_Parser_Level_paren___regBuiltin_Lean_Parser_Level_paren_parenthesizer__15";
     /// `Lean.Parser.Level.addLit.formatter`
-    pub fn add_lit_formatter(a0: &lean_types::lean::pretty_printer::formatter::Context, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::formatter::FormatterState>, a2: &lean_types::lean::core_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Level_addLit_formatter";
+    pub fn add_lit_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Level_addLit_formatter"(m..4);
     /// `_private.Lean.Parser.Level.0.Lean.Parser.Level.ident._regBuiltin.Lean.Parser.Level.ident_1`
     pub fn ident_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Level_0__Lean_Parser_Level_ident___regBuiltin_Lean_Parser_Level_ident__1";
     /// `Lean.Parser.Level.imax.parenthesizer`
-    pub fn imax_parenthesizer(a0: &lean_types::lean::pretty_printer::parenthesizer::Context, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::parenthesizer::State>, a2: &lean_types::lean::core_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Level_imax_parenthesizer";
+    pub fn imax_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Level_imax_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Level.0.Lean.Parser.Level.num._regBuiltin.Lean.Parser.Level.num.declRange_3`
     pub fn num_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Level_0__Lean_Parser_Level_num___regBuiltin_Lean_Parser_Level_num_declRange__3";
     /// `_private.Lean.Parser.Level.0.Lean.Parser.Level.hole._regBuiltin.Lean.Parser.Level.hole.declRange_3`
@@ -71,33 +71,33 @@ lean_obj::import! {
     /// `_private.Lean.Parser.Level.0.Lean.Parser.Level.imax._regBuiltin.Lean.Parser.Level.imax.parenthesizer_11`
     pub fn imax_parenthesizer_11() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Level_0__Lean_Parser_Level_imax___regBuiltin_Lean_Parser_Level_imax_parenthesizer__11";
     /// `Lean.Parser.Level.max.formatter`
-    pub fn max_formatter(a0: &lean_types::lean::pretty_printer::formatter::Context, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::formatter::FormatterState>, a2: &lean_types::lean::core_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Level_max_formatter";
+    pub fn max_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Level_max_formatter"(m..4);
     /// `Lean.Parser.Level.max.parenthesizer`
-    pub fn max_parenthesizer(a0: &lean_types::lean::pretty_printer::parenthesizer::Context, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::parenthesizer::State>, a2: &lean_types::lean::core_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Level_max_parenthesizer";
+    pub fn max_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Level_max_parenthesizer"(m..4);
     /// `Lean.Parser.Level.hole.parenthesizer`
-    pub fn hole_parenthesizer(a0: &lean_types::lean::pretty_printer::parenthesizer::Context, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::parenthesizer::State>, a2: &lean_types::lean::core_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Level_hole_parenthesizer";
+    pub fn hole_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Level_hole_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Level.0.Lean.Parser.Level.paren._regBuiltin.Lean.Parser.Level.paren_1`
     pub fn paren_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Level_0__Lean_Parser_Level_paren___regBuiltin_Lean_Parser_Level_paren__1";
     /// `Lean.Parser.Level.num.formatter`
-    pub fn num_formatter(a0: &lean_types::lean::pretty_printer::formatter::Context, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::formatter::FormatterState>, a2: &lean_types::lean::core_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Level_num_formatter";
+    pub fn num_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Level_num_formatter"(m..4);
     /// `_private.Lean.Parser.Level.0.Lean.Parser.Level.hole._regBuiltin.Lean.Parser.Level.hole.parenthesizer_11`
     pub fn hole_parenthesizer_11() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Level_0__Lean_Parser_Level_hole___regBuiltin_Lean_Parser_Level_hole_parenthesizer__11";
     /// `_private.Lean.Parser.Level.0.Lean.Parser.Level.imax._regBuiltin.Lean.Parser.Level.imax_1`
     pub fn imax_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Level_0__Lean_Parser_Level_imax___regBuiltin_Lean_Parser_Level_imax__1";
     /// `Lean.Parser.Level.ident.parenthesizer`
-    pub fn ident_parenthesizer(a0: &lean_types::lean::pretty_printer::parenthesizer::Context, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::parenthesizer::State>, a2: &lean_types::lean::core_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Level_ident_parenthesizer";
+    pub fn ident_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Level_ident_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Level.0.Lean.Parser.Level.max._regBuiltin.Lean.Parser.Level.max.parenthesizer_11`
     pub fn max_parenthesizer_11() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Level_0__Lean_Parser_Level_max___regBuiltin_Lean_Parser_Level_max_parenthesizer__11";
     /// `_private.Lean.Parser.Level.0.Lean.Parser.Level.hole._regBuiltin.Lean.Parser.Level.hole.formatter_7`
     pub fn hole_formatter_7() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Level_0__Lean_Parser_Level_hole___regBuiltin_Lean_Parser_Level_hole_formatter__7";
     /// `Lean.Parser.Level.ident.formatter`
-    pub fn ident_formatter(a0: &lean_types::lean::pretty_printer::formatter::Context, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::formatter::FormatterState>, a2: &lean_types::lean::core_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Level_ident_formatter";
+    pub fn ident_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Level_ident_formatter"(m..4);
     /// `Lean.Parser.levelParser`
     pub fn level_parser(rbp0: lean_obj::Nat) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_levelParser";
     /// `_private.Lean.Parser.Level.0.Lean.Parser.Level.max._regBuiltin.Lean.Parser.Level.max_1`
     pub fn max_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Level_0__Lean_Parser_Level_max___regBuiltin_Lean_Parser_Level_max__1";
     /// `Lean.Parser.levelParser.parenthesizer`
-    pub fn level_parser_parenthesizer(_0: lean_obj::Nat, a1: &lean_types::lean::pretty_printer::parenthesizer::Context, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::parenthesizer::State>, a3: &lean_types::lean::core_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_levelParser_parenthesizer";
+    pub fn level_parser_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_levelParser_parenthesizer"(_0, m..4);
     /// `_private.Lean.Parser.Level.0.Lean.Parser.Level.addLit._regBuiltin.Lean.Parser.Level.addLit.formatter_7`
     pub fn add_lit_formatter_7() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Level_0__Lean_Parser_Level_addLit___regBuiltin_Lean_Parser_Level_addLit_formatter__7";
     /// `_private.Lean.Parser.Level.0.Lean.Parser.Level.imax._regBuiltin.Lean.Parser.Level.imax.declRange_3`
@@ -105,15 +105,15 @@ lean_obj::import! {
     /// `_private.Lean.Parser.Level.0.Lean.Parser.Level.imax._regBuiltin.Lean.Parser.Level.imax.formatter_7`
     pub fn imax_formatter_7() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Level_0__Lean_Parser_Level_imax___regBuiltin_Lean_Parser_Level_imax_formatter__7";
     /// `Lean.Parser.Level.paren.parenthesizer`
-    pub fn paren_parenthesizer(a0: &lean_types::lean::pretty_printer::parenthesizer::Context, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::parenthesizer::State>, a2: &lean_types::lean::core_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Level_paren_parenthesizer";
+    pub fn paren_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Level_paren_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Level.0.Lean.Parser.Level.num._regBuiltin.Lean.Parser.Level.num_1`
     pub fn num_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Level_0__Lean_Parser_Level_num___regBuiltin_Lean_Parser_Level_num__1";
     /// `Lean.Parser.Level.hole.formatter`
-    pub fn hole_formatter(a0: &lean_types::lean::pretty_printer::formatter::Context, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::formatter::FormatterState>, a2: &lean_types::lean::core_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Level_hole_formatter";
+    pub fn hole_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Level_hole_formatter"(m..4);
     /// `Lean.Parser.Level.imax.formatter`
-    pub fn imax_formatter(a0: &lean_types::lean::pretty_printer::formatter::Context, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::formatter::FormatterState>, a2: &lean_types::lean::core_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Level_imax_formatter";
+    pub fn imax_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Level_imax_formatter"(m..4);
     /// `Lean.Parser.Level.addLit.parenthesizer`
-    pub fn add_lit_parenthesizer(a0: &lean_types::lean::pretty_printer::parenthesizer::Context, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::parenthesizer::State>, a2: &lean_types::lean::core_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Level_addLit_parenthesizer";
+    pub fn add_lit_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Level_addLit_parenthesizer"(m..4);
 }
 lean_obj::global! {
     /// `Lean.Parser.Level.hole`

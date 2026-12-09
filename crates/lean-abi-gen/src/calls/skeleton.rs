@@ -36,6 +36,16 @@ pub(crate) const HANDLES: &[(&str, &str, &[&str])] = &[
         &["ctx", "st", "core.ctx", "core.st"],
     ),
     (
+        "Lean.PrettyPrinter.FormatterM",
+        "crate::monad::FormatterM<'_>",
+        &["ctx", "st", "core.ctx", "core.st"],
+    ),
+    (
+        "Lean.PrettyPrinter.ParenthesizerM",
+        "crate::monad::ParenthesizerM<'_>",
+        &["ctx", "st", "core.ctx", "core.st"],
+    ),
+    (
         "Lean.Elab.Term.TermElabM",
         "crate::monad::TermM<'_>",
         &[
@@ -456,6 +466,13 @@ pub(crate) const IMPORT_HANDLES: &[(&str, &str, usize, &str)] = &[
     ("Lean.Elab.Term.TermElabM", "TermM", 6, "-c-c-c"),
     ("Lean.Elab.Tactic.TacticM", "TacticM", 8, "-c-c-c-c"),
     ("Lean.Compiler.LCNF.CompilerM", "CompilerM", 4, "-c-c"),
+    ("Lean.PrettyPrinter.FormatterM", "FormatterM", 4, "-c-c"),
+    (
+        "Lean.PrettyPrinter.ParenthesizerM",
+        "ParenthesizerM",
+        4,
+        "-c-c",
+    ),
     ("Lean.Meta.Sym.SymM", "SymM", 6, "-r-c-c"),
     ("Lean.Meta.Grind.GrindM", "GrindM", 9, "--r-r-c-c"),
     ("Lean.Meta.Grind.GoalM", "GoalM", 10, "r--r-r-c-c"),

@@ -7,10 +7,9 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-lean-abi = { path = "../lean-abi" }
-slean-core = { path = "../slean-core" }
-slean-leanobj = { path = "../slean-leanobj" }
 slean-rt = { path = "../slean-rt" }
+# export!'s module glue (module_init!).
+slean-leanobj = { path = "../slean-leanobj" }
 # Unrecorded environment changes in parser-adapted contexts (spec 030 FR9).
 slean-record = { path = "../slean-record" }
 # The safe port (src/safe): lean-obj handles, lean-types views, lean-calls imports, the safe runtime

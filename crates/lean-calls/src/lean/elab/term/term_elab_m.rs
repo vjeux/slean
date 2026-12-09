@@ -99,7 +99,7 @@ lean_obj::import! {
     /// `Lean.Elab.Term.mkAuxName`
     pub fn mk_aux_name(m: &mut lean_types::monad::TermM<'_>, suffix0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_mkAuxName"(suffix0, m..6);
     /// `Lean.Parser.Term.elabToSyntax.formatter`
-    pub fn formatter(a0: &lean_types::lean::pretty_printer::formatter::Context, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::formatter::FormatterState>, a2: &lean_types::lean::core_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_elabToSyntax_formatter";
+    pub fn formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_elabToSyntax_formatter"(m..4);
     /// `Lean.Elab.Term.resolveName`
     pub fn resolve_name(m: &mut lean_types::monad::TermM<'_>, stx0: lean_types::init::prelude::Syntax, n1: lean_types::init::prelude::Name, preresolved2: lean_types::List<lean_types::init::prelude::Preresolved>, explicit_levels3: lean_types::List<lean_types::lean::level::Level>, expected_type_4: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::List<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Prod<lean_types::List<lean_obj::LString>, lean_types::List<lean_types::lean::level::Level>>>>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_resolveName"(stx0, n1, preresolved2, explicit_levels3, expected_type_4, m..6);
     /// `Lean.Elab.Term.elabTermEnsuringType`
@@ -361,7 +361,7 @@ lean_obj::import! {
     /// `_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.isLambdaWithImplicit`
     pub fn is_lambda_with_implicit(stx0: lean_types::init::prelude::Syntax) -> bool = "l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_isLambdaWithImplicit";
     /// `Lean.Parser.Term.elabToSyntax.parenthesizer`
-    pub fn parenthesizer(a0: &lean_types::lean::pretty_printer::parenthesizer::Context, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::parenthesizer::State>, a2: &lean_types::lean::core_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_elabToSyntax_parenthesizer";
+    pub fn parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_elabToSyntax_parenthesizer"(m..4);
     /// `Lean.Elab.Term.registerLevelMVarErrorExprInfo`
     pub fn register_level_m_var_error_expr_info(m: &mut lean_types::monad::TermM<'_>, expr0: lean_types::lean::expr::Expr, r_ref1: lean_types::init::prelude::Syntax, msg_data_2: lean_types::Option<lean_types::lean::message::MessageData>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_registerLevelMVarErrorExprInfo"(expr0, r_ref1, msg_data_2, m..6);
     /// `Lean.Elab.Term.tryPostponeIfHasMVars`

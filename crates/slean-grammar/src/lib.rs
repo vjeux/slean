@@ -11,6 +11,7 @@ pub mod command;
 pub mod do_;
 pub mod extra;
 pub mod level;
+pub mod manual;
 pub mod module_syntax;
 pub mod syntax;
 pub mod tactic;

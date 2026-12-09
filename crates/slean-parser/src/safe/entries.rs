@@ -1569,19 +1569,3 @@ pub fn with_result_of_fn(x0: Obj, x1: Obj, x2: ParserContext, x3: ParserState) -
 pub fn with_result_of_info(x0: ParserInfo) -> ParserInfo {
     b::with_result_of_info(&x0)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// spec 024 FR4: the safe port's `SyntaxStack.toSubarray` clamps `drop` to the stack's size as
-    /// `Array.toSubarray` does.
-    #[test]
-    fn to_subarray_clamps_its_start() {
-        let st = SyntaxStack::mk(LArray::new(), Nat::small(3));
-        let sub = syntax_stack_to_subarray(st);
-        let c = sub.ctor().expect("a Subarray");
-        assert_eq!(c.field(1).unbox(), Some(0));
-        assert_eq!(c.field(2).unbox(), Some(0));
-    }
-}

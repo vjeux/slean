@@ -1,6 +1,4 @@
-# Ported Lean declarations waiting for their batch's landing gate (spec 004 FR3): Lean.Parser.Types and
-# Lean.Parser.Basic on the safe API (src/safe), switched on by moving these lines to ports.txt when
-# the unsafe port in src/parser is removed.
+# The parser's ported declarations (spec 016): Lean.Parser.Types and Lean.Parser.Basic on the safe API.
 Lean.Parser.adaptCacheableContext = safe::entries::adapt_cacheable_context
 Lean.Parser.adaptCacheableContextFn = safe::entries::adapt_cacheable_context_fn
 Lean.Parser.adaptUncacheableContextFn = safe::entries::adapt_uncacheable_context_fn
@@ -192,7 +190,7 @@ Lean.Parser.symbolNoAntiquot = safe::entries::symbol_no_antiquot
 Lean.Parser.SyntaxNodeKindSet.insert = safe::entries::syntax_node_kind_set_insert
 Lean.Parser.SyntaxStack.back = safe::entries::syntax_stack_back
 Lean.Parser.SyntaxStack.extract = safe::entries::syntax_stack_extract
-Lean.Parser.SyntaxStack.get! = safe::entries::syntax_stack_get!
+Lean.Parser.SyntaxStack.get! = safe::entries::syntax_stack_get
 Lean.Parser.SyntaxStack.isEmpty = safe::entries::syntax_stack_is_empty
 Lean.Parser.SyntaxStack.pop = safe::entries::syntax_stack_pop
 Lean.Parser.SyntaxStack.push = safe::entries::syntax_stack_push
@@ -239,3 +237,27 @@ Lean.Parser.withResetCacheFn = safe::entries::with_reset_cache_fn
 Lean.Parser.withResultOf = safe::entries::with_result_of
 Lean.Parser.withResultOfFn = safe::entries::with_result_of_fn
 Lean.Parser.withResultOfInfo = safe::entries::with_result_of_info
+# Lean.Parser.StrInterpolation, Lean.Parser.Module (parseCommand) and Lean.Parser.Extension (token tables,
+# categories, entries):
+Lean.Parser.isQuotableCharForStrInterpolant = safe::entries2::is_quotable_char_for_str_interpolant
+Lean.Parser.interpolatedStrFn = safe::entries2::interpolated_str_fn
+Lean.Parser.interpolatedStrNoAntiquot = safe::entries2::interpolated_str_no_antiquot
+Lean.Parser.interpolatedStr = safe::entries2::interpolated_str
+Lean.Parser.Module.updateTokens = safe::entries2::module_update_tokens
+Lean.Parser.isTerminalCommand = safe::entries2::is_terminal_command
+Lean.Parser.parseCommand = safe::entries2::parse_command
+Lean.Parser.addParserTokens = safe::entries2::add_parser_tokens
+Lean.Parser.addLeadingParser = safe::entries2::add_leading_parser
+Lean.Parser.addTrailingParser = safe::entries2::add_trailing_parser
+Lean.Parser.addParser = safe::entries2::add_parser
+Lean.Parser.ParserExtension.addEntryImpl = safe::entries2::parser_extension_add_entry_impl
+Lean.Parser.getParserCategory? = safe::entries2::get_parser_category
+Lean.Parser.isParserCategory = safe::entries2::is_parser_category
+Lean.Parser.leadingIdentBehavior = safe::entries2::leading_ident_behavior
+Lean.Parser.getSyntaxNodeKinds = safe::entries2::get_syntax_node_kinds
+Lean.Parser.addSyntaxNodeKind = safe::entries2::add_syntax_node_kind
+Lean.Parser.getTokenTable = safe::entries2::get_token_table
+Lean.Parser.mkParserState = safe::entries2::mk_parser_state
+Lean.Parser.mkCategoryAntiquotParser = safe::entries2::mk_category_antiquot_parser
+Lean.Parser.categoryParserFnImpl = safe::entries2::category_parser_fn_impl
+Lean.Parser.getParserPriority = safe::entries2::get_parser_priority

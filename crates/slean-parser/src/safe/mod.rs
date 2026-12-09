@@ -5,5 +5,9 @@
 
 pub mod basic;
 pub mod entries;
+pub mod entries2;
+pub mod extension;
 pub mod imports;
+pub mod module;
+pub mod str_interpolation;
 pub mod types;

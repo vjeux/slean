@@ -1,16 +1,15 @@
-//! Rust port of Lean v4.36.0's parser (`src/Lean/Parser`), its compiler of formatters and
-//! parenthesizers (`src/Lean/ParserCompiler`), the pretty printer's parser-driven half and the
-//! linters, one Rust module per Lean module (PORT-DESIGN.md). Parser state and tables keep Lean's
-//! layout (user parsers read and write them); the combinators are ported one by one so that the
-//! `Syntax` they produce is identical.
-#![allow(clippy::missing_safety_doc, non_upper_case_globals, non_snake_case)]
+//! Rust port of Lean v4.36.0's parser (`src/Lean/Parser`) on lean-obj's safe API (SAFETY.md tier
+//! 3): Lean.Parser.Types and Lean.Parser.Basic in `safe`, exported through abi-gen's glue
+//! (`gen/exports.rs`, from this crate's `ports.txt`, spec 016). Parser state and tables keep Lean's
+//! layout (user parsers read and write them), and the closures are the ones compiled Lean builds,
+//! so the `Syntax` they produce is identical.
+#![forbid(unsafe_code)]
 
-pub mod ext;
-pub mod hashmap;
-pub mod parser;
+#[path = "gen/exports.rs"]
+pub mod exports;
 pub mod safe;
 
 /// Every entry point of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
-    parser::entry_points()
+    exports::entry_points()
 }

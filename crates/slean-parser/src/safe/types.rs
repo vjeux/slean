@@ -586,9 +586,12 @@ pub fn adapt_uncacheable_context_fn(
 ) -> ParserState {
     with_reset_cache_fn(
         |c, s| {
-            let core = ParserContextCore::from_obj(
-                f.apply1(c.to_parser_context_core().clone().into_obj()),
-            );
+            // The adapted context's environment belongs to the parser (e.g. withNamespaces' scoped
+            // entries for `open … in` inside a term): its changes are no command's writes, so they
+            // are not recorded (spec 030 FR9).
+            let core = slean_record::unrecorded(|| {
+                ParserContextCore::from_obj(f.apply1(c.to_parser_context_core().clone().into_obj()))
+            });
             run(p, &ParserContext::mk(core), s)
         },
         c,

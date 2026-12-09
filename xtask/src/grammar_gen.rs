@@ -939,6 +939,22 @@ pub type Emitted = (String, Vec<String>, Vec<(String, String)>);
 /// See [`Emitted`].
 pub fn emit_module(lib: &Path, module: &str) -> Result<Emitted, String> {
     let md = read_module(lib, module)?;
+    // The parameters compiled Lean borrows (`@&`, from the module's IR): a port taking one gets
+    // an entry taking it by reference.
+    let borrowed: BTreeMap<String, Vec<bool>> =
+        match lean_abi_gen::calls::module_ir(&[lib.to_path_buf()], module) {
+            Ok(ir) => ir
+                .decls
+                .iter()
+                .filter_map(|d| match d {
+                    slean_ir::types::Decl::Fdecl { name, params, .. } => {
+                        Some((name.to_string(), params.iter().map(|p| p.borrow).collect()))
+                    }
+                    _ => None,
+                })
+                .collect(),
+            Err(_) => BTreeMap::new(),
+        };
     let index = Index::load(lib, module)?;
     let calls = lean_calls_paths(&crate::util::repo_root().join("crates/lean-calls/src"))?;
     let parsers: Vec<(&Grammar, Vec<(String, String)>, Term)> = md
@@ -1004,7 +1020,37 @@ pub fn emit_module(lib: &Path, module: &str) -> Result<Emitted, String> {
                 g.name,
                 ps.join(", ")
             ));
-            emitted.push((g.name.clone(), f.clone()));
+            match borrowed.get(&g.name).filter(|b| b.iter().any(|&b| b)) {
+                // An entry with compiled Lean's borrowed parameters by reference.
+                Some(b) => {
+                    let ps: Vec<String> = names
+                        .iter()
+                        .zip(params)
+                        .zip(b.iter().chain(std::iter::repeat(&false)))
+                        .map(|((n, (_, ty)), &b)| {
+                            let ty = param_type(ty).unwrap_or("?");
+                            if b {
+                                format!("{n}: &{ty}")
+                            } else {
+                                format!("{n}: {ty}")
+                            }
+                        })
+                        .collect();
+                    let args: Vec<String> = names
+                        .iter()
+                        .zip(b.iter().chain(std::iter::repeat(&false)))
+                        .map(|(n, &b)| if b { format!("{n}.clone()") } else { n.clone() })
+                        .collect();
+                    out.push_str(&format!(
+                        "\n/// `{}` with compiled Lean's borrowed parameters (its port entry).\npub fn {f}_entry({}) -> Parser {{\n    {f}({})\n}}\n",
+                        g.name,
+                        ps.join(", "),
+                        args.join(", ")
+                    ));
+                    emitted.push((g.name.clone(), format!("{f}_entry")));
+                }
+                None => emitted.push((g.name.clone(), f.clone())),
+            }
         } else {
             left_out.push(format!(
                 "{}: {}",

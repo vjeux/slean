@@ -259,7 +259,6 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
     ("slean-grind", 20),
     ("slean-lake", 362),
     ("slean-meta", 324),
-    ("slean-parser", 328),
     ("slean-sym", 67),
 ];
 
@@ -269,6 +268,7 @@ pub(crate) const FORBID: &[&str] = &[
     "slean-lean-core",
     "lean-types",
     "slean-grammar",
+    "slean-parser",
     "slean-rt-std",
     "slean-compiler",
     "slean-tactic",

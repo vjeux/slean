@@ -26,6 +26,23 @@ pub type CompilerM<'a> = Layer<
     CoreM<'a>,
 >;
 
+/// `FormatterM := ReaderT Formatter.Context (StateRefT Formatter.State CoreM)`
+/// (`Lean/PrettyPrinter/Formatter.lean`).
+pub type FormatterM<'a> = Layer<
+    'a,
+    crate::lean::pretty_printer::formatter::Context,
+    crate::lean::pretty_printer::formatter::FormatterState,
+    CoreM<'a>,
+>;
+/// `ParenthesizerM := ReaderT Parenthesizer.Context (StateRefT Parenthesizer.State CoreM)`
+/// (`Lean/PrettyPrinter/Parenthesizer.lean`).
+pub type ParenthesizerM<'a> = Layer<
+    'a,
+    crate::lean::pretty_printer::parenthesizer::Context,
+    crate::lean::pretty_printer::parenthesizer::State,
+    CoreM<'a>,
+>;
+
 /// The closure families (`lean_obj::closure::MonadFamily`) of the monads.
 pub struct CoreFamily;
 pub struct MetaFamily;
@@ -47,6 +64,17 @@ impl lean_obj::closure::MonadFamily for TacticFamily {
 }
 impl lean_obj::closure::MonadFamily for CommandFamily {
     type Handle<'a> = CommandM<'a>;
+}
+
+/// The closure families of the pretty printer's monads.
+pub struct FormatterFamily;
+pub struct ParenthesizerFamily;
+
+impl lean_obj::closure::MonadFamily for FormatterFamily {
+    type Handle<'a> = FormatterM<'a>;
+}
+impl lean_obj::closure::MonadFamily for ParenthesizerFamily {
+    type Handle<'a> = ParenthesizerM<'a>;
 }
 
 /// `SymM := ReaderT Sym.Context (StateRefT Sym.State MetaM)` (`Lean/Meta/Sym/SymM.lean`).

@@ -11,6 +11,7 @@ Lean.Message
 Lean.Data.Position
 Lean.Syntax
 Lean.Data.Trie
+Lean.ScopedEnvExtension
 Lean.Util.Trace
 Lean.Data.Options
 Lean.Meta.DiscrTree.Types

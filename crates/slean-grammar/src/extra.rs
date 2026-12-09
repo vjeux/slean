@@ -22,6 +22,11 @@ pub fn pp_real_fill(p0: Parser) -> Parser {
     p0.clone()
 }
 
+/// `Lean.Parser.ppRealFill` with compiled Lean's borrowed parameters (its port entry).
+pub fn pp_real_fill_entry(p0: &Parser) -> Parser {
+    pp_real_fill(p0.clone())
+}
+
 /// `Lean.Parser.ppLine`
 pub fn pp_line() -> Parser {
     lean_calls::lean::parser::basic::SKIP.get().clone()
@@ -30,6 +35,11 @@ pub fn pp_line() -> Parser {
 /// `Lean.Parser.ppGroup`
 pub fn pp_group(p: Parser) -> Parser {
     pp_real_fill(pp_indent(p.clone()))
+}
+
+/// `Lean.Parser.ppGroup` with compiled Lean's borrowed parameters (its port entry).
+pub fn pp_group_entry(p: &Parser) -> Parser {
+    pp_group(p.clone())
 }
 
 /// `Lean.Parser.ppAllowUngrouped`
@@ -61,6 +71,11 @@ pub fn pp_dedent_if_grouped(p0: Parser) -> Parser {
     p0.clone()
 }
 
+/// `Lean.Parser.ppDedentIfGrouped` with compiled Lean's borrowed parameters (its port entry).
+pub fn pp_dedent_if_grouped_entry(p0: &Parser) -> Parser {
+    pp_dedent_if_grouped(p0.clone())
+}
+
 /// `Lean.Parser.patternIgnore`
 pub fn pattern_ignore(p0: Parser) -> Parser {
     lean_calls::lean::parser::basic::node(name(&["patternIgnore"]), p0.clone())
@@ -89,6 +104,11 @@ pub fn char_lit() -> Parser {
 /// `Lean.Parser.ppRealGroup`
 pub fn pp_real_group(p0: Parser) -> Parser {
     p0.clone()
+}
+
+/// `Lean.Parser.ppRealGroup` with compiled Lean's borrowed parameters (its port entry).
+pub fn pp_real_group_entry(p0: &Parser) -> Parser {
+    pp_real_group(p0.clone())
 }
 
 /// `Lean.Parser.scientificLit`
@@ -131,6 +151,11 @@ pub fn optional(p: Parser) -> Parser {
 /// `Lean.Parser.ppDedent`
 pub fn pp_dedent(p0: Parser) -> Parser {
     p0.clone()
+}
+
+/// `Lean.Parser.ppDedent` with compiled Lean's borrowed parameters (its port entry).
+pub fn pp_dedent_entry(p0: &Parser) -> Parser {
+    pp_dedent(p0.clone())
 }
 
 /// `Lean.Parser.notSymbol`
@@ -264,6 +289,11 @@ pub fn pp_space() -> Parser {
 /// `Lean.Parser.ppIndent`
 pub fn pp_indent(p0: Parser) -> Parser {
     p0.clone()
+}
+
+/// `Lean.Parser.ppIndent` with compiled Lean's borrowed parameters (its port entry).
+pub fn pp_indent_entry(p0: &Parser) -> Parser {
+    pp_indent(p0.clone())
 }
 
 /// `Lean.Parser.rawIdent`

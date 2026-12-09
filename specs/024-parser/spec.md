@@ -19,7 +19,7 @@ Code and data are ported differently (PORT-DESIGN.md, SAFETY.md §4). The combin
 ## Requirements
 
 - **FR1 — Identical Syntax.** For every input, the ported parser MUST produce Lean's `Syntax`, parse errors, positions and token table. A file's elaboration output, messages included, MUST be Lean's.
-- **FR2 — Lean's layout.** The parser state, contexts, caches and token tables MUST keep Lean's object layout, through lean-abi's generated views, so compiled Lean code that reads them works unchanged.
+- **FR2 — Lean's layout.** The parser state, contexts, caches and token tables MUST keep Lean's object layout, through lean-types' generated views, so compiled Lean code that reads them works unchanged.
 - **FR3 — Combinators ported from source.** *(review)* Each combinator MUST be ported by hand from its Lean definition, naming its source file. No combinator may be generated from compiled code.
 - **FR4 — Grammars generated from definitions.** Built-in grammar modules MUST be generated from their definitions in the .olean files, as calls to the ported combinators in tier-3 code, and generated in Lean's initialization order. Formatters and parenthesizers are generated the same way. Until a module is generated this way it MUST stay compiled. The IR MUST NOT be the source of any generated grammar.
 - **FR5 — Extension entries in Lean's order.** Parser extension entries (tokens, kinds, categories, parsers) MUST be rebuilt at import in Lean's order, so token tables and category tables, and with them every longest-match and priority decision, are Lean's.
@@ -33,14 +33,14 @@ Code and data are ported differently (PORT-DESIGN.md, SAFETY.md §4). The combin
 | Req | Verification | Level |
 |---|---|---|
 | FR1 | `oracle lean-tests`; `oracle lean-bench` | integration |
-| FR2 | `review: parser state types come from lean_abi::lean::parser::types` | review |
+| FR2 | `review: parser state types come from lean_types::lean::parser::types` (slean-parser src/safe) | review |
 | FR3 | `review: each ported function's comment names its Lean source` | review |
-| FR4 | `cargo xtask grammar-gen` reads definitions from the .olean (Decoder, never the IR); `grammar_terms_become_safe_calls`, `signatures_and_names` (xtask); Lean.Parser.Level generated into slean-grammar (`#![forbid(unsafe_code)]`), its constants exported through export!'s `global` form and levelParser through a port entry: `oracle slean-tests` (tests/lean/parser/level_grammar.lean: the generated parsers' infos and the syntax each parses, read from outside the module); TODO: the module's own registrations reach the generated values (init!), formatters and parenthesizers generated (import!'s `pap`) | unit, integration |
+| FR4 | `cargo xtask grammar-gen` reads definitions from the .olean (Decoder, never the IR); `grammar_terms_become_safe_calls`, `signatures_and_names` (xtask); Lean.Parser.Level generated into slean-grammar (`#![forbid(unsafe_code)]`), its constants exported through export!'s `global` form and levelParser through a port entry: `oracle slean-tests` (tests/lean/parser/level_grammar.lean: the generated parsers' infos and the syntax each parses, read from outside the module); the built-in grammar modules Extra, Attr, Do, Syntax, Tactic and Module.Syntax generated the same way and switched on (point-free definitions eta-expanded from their types, compiled Lean's borrowed parameters taken by reference in `_entry` functions): `oracle lean-tests --landing-gate`; Term.Basic, Term and Command generated but off (ports.pending.txt) until the constants their initializers compute that no generated definition covers are ported, which init! would otherwise run in slean-ir's interpreter; TODO: the module's own registrations reach the generated values (init!), formatters and parenthesizers generated (import!'s `pap`) | unit, integration |
 | FR5 | `oracle slean-tests` (tests/lean/parser/token_and_category_tables.lean: the token table and every category's keys, parsers and priorities in order, after `import Lean`) | integration |
 | FR6 | `oracle lean-tests`; `oracle lean-tests-smoke --rust none`, `--rust all`, `--rust Lean.Parser.Types`, `--rust Lean.Parser.Basic` (each port alone) | integration |
-| FR7 | TODO: `xtask unsafe-report` with slean-parser on its forbid list | CI |
+| FR7 | `xtask unsafe-report`: slean-parser is on its forbid list (Lean.Parser.Types and Lean.Parser.Basic on lean-obj, lean-types and lean-calls; closures through import!'s `pap` form) | CI |
 | FR8 | `oracle slean-tests` (tests/lean/parser/input_context_auto_param.lean); `oracle lean-tests` | integration |
-| FR9 | `oracle lean-tests --affected Lean.Parser.Types --landing-gate`; TODO: Lean.Parser.Basic (its parser constructors build closures with other fixed arguments than Lean's, e.g. andthen's info) | integration |
+| FR9 | `oracle lean-tests --landing-gate --gate-check Lean.Parser.Types,Lean.Parser.Basic`: the safe port builds the closures compiled Lean builds (import!'s `pap` over the same functions and lambdas, with the same fixed arguments) | integration |
 
 ## Decision log
 
@@ -50,4 +50,4 @@ Combinators and the parser state are code, ported by hand one function at a time
 
 ### DEC-2 — A port sets the globals of every initializer phase
 
-A ported module's runtime and meta initializers set every global Lean's set, including the syntax of auto parameters (`by …` defaults), which only the meta initializer sets. Compiled code and the interpreter read globals by name, and structure instances that omit such a field make the elaborator evaluate it, so a global left unset reads as null and crashes slean. Rejected: running the original's initializer for those globals, which keeps compiled code in the port. Dec 8, 2026.
+A ported module's runtime and meta initializers set every global Lean's set, including the syntax of auto parameters (`by …` defaults), which only the meta initializer sets. Compiled code and the interpreter read globals by name, and structure instances that omit such a field make the elaborator evaluate it, so a global left unset reads as null and crashes slean. Rejected: running the original's initializer for those globals, which keeps compiled code in the port. Dec 8, 2026. Later on Dec 8, with export!'s module glue (spec 016; spec 002 DEC-8), a swapped module's own compiled initializers set the globals no port computes, and a port sets those it ports (export!'s `global` form).

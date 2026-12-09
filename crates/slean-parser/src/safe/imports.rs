@@ -86,6 +86,8 @@ lean_obj::import! {
     pub pap fn with_reset_cache_fn_lam_0_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_withResetCacheFn___lam__0" / 3;
     pub pap fn with_result_of_fn_pap(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_withResultOfFn" / 4;
     pub pap fn add_quot_depth_lam_0_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Parser_Basic_0__Lean_Parser_addQuotDepth___lam__0___boxed" / 2;
+    // Lean.Parser.StrInterpolation.
+    pub pap fn interpolated_str_fn_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_interpolatedStrFn" / 3;
     // Closures compiled Lean keeps as closed terms (static closures).
     pub pap fn many1_unbox_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Parser_many1Unbox___lam__0___boxed" / 1;
     pub pap fn whitespace_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Parser_whitespace___lam__0___boxed" / 1;
