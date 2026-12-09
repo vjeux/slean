@@ -228,7 +228,7 @@ fn part(path: &Path) -> &'static str {
 /// mapped files. Raising a budget is a reviewed change.
 pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     ("slean-kernel", 6),
-    ("slean-term", 38),
+    ("slean-term", 37),
     ("lean-obj", 120),
     // Development-only instrumentation (sanitizer-coverage callbacks), not linked into slean.
     ("slean-coverage", 7),

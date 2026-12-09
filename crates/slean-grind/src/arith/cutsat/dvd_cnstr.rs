@@ -349,3 +349,25 @@ pub fn propagate_dvd(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
         propagate_int_dvd(g, e)
     }
 }
+
+/// `DvdCnstr.applyEq`'s C entry signature (gen/exports.rs).
+pub fn entry_apply_eq(
+    g: &mut GoalM<'_>,
+    a: &Int,
+    x: Nat,
+    c1: EqCnstr,
+    b: &Int,
+    c2: DvdCnstr,
+) -> Res<DvdCnstr> {
+    apply_eq(g, a, &x, &c1, b, &c2)
+}
+
+/// `propagateIntDvd`'s C entry signature.
+pub fn entry_propagate_int_dvd(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    propagate_int_dvd(g, &e)
+}
+
+/// `propagateNatDvd`'s C entry signature.
+pub fn entry_propagate_nat_dvd(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    propagate_nat_dvd(g, &e)
+}
