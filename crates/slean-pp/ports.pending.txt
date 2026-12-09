@@ -4,3 +4,4 @@ Lean.PrettyPrinter.Delaborator.delabAppExplicitCore = delab_builtins::entries21:
 Lean.PrettyPrinter.Delaborator.delabAppImplicitCore = delab_builtins::entries21::delab_app_implicit_core
 Lean.PrettyPrinter.Delaborator.delabAppCore = delab_builtins::entries21::delab_app_core
 Lean.PrettyPrinter.Delaborator.delabApp = delab_builtins::entries21::delab_app
+Lean.PrettyPrinter.Delaborator.delabStructureInstance = delab_builtins::entries22::delab_structure_instance

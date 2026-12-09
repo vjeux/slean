@@ -845,13 +845,7 @@ fn body_uses_suggestion(
 
 /// `mkAnnotatedIdent n e`: an identifier at the next extra position, with its term information.
 pub fn mk_annotated_ident(m: &mut DelabM<'_>, n: Name, e: Expr) -> R<TSyntax> {
-    use lean_types::lean::pretty_printer::delaborator::sub_expr::{HoleIterator, HoleIteratorApi};
-    // `nextExtraPos`
-    let it = m.with_state(|s| s.hole_iter().clone());
-    let pos = it.curr().clone();
-    let (c, t) = hole_iterator_next(it.curr(), it.top());
-    m.state()
-        .update(|s| s.with_hole_iter(HoleIterator::mk(c, t)));
+    let pos = next_extra_pos(m);
     let stx = annotate_pos(&pos, lean_calls::init::meta::defs::lean_mk_ident(n).raw());
     add_term_info(m, pos, stx.clone(), e, false);
     Ok(TSyntax::mk(stx))
@@ -1283,4 +1277,15 @@ pub fn with_let_decl<T>(
         0,
     );
     with_new_decl(m, lctx, Expr::fvar(fvar_id), t, k)
+}
+
+/// `nextExtraPos`: the hole iterator's position, then the iterator advanced.
+pub fn next_extra_pos(m: &mut DelabM<'_>) -> Nat {
+    use lean_types::lean::pretty_printer::delaborator::sub_expr::{HoleIterator, HoleIteratorApi};
+    let it = m.with_state(|s| s.hole_iter().clone());
+    let pos = it.curr().clone();
+    let (c, t) = hole_iterator_next(it.curr(), it.top());
+    m.state()
+        .update(|s| s.with_hole_iter(HoleIterator::mk(c, t)));
+    pos
 }

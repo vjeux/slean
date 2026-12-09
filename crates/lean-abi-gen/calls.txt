@@ -426,6 +426,7 @@ Lean.PrettyPrinter.Delaborator.Builtins
 Lean.PrettyPrinter.Delaborator.Metavariable
 Lean.PrettyPrinter.Delaborator.SubExpr
 Lean.PrettyPrinter.Delaborator.FieldNotation
+Lean.PrettyPrinter.Delaborator.Attributes
 # olean/db: Lean.Namespace (namespacesExt) for the ResolveName port
 Lean.Namespace
 # olean/db: Lean.Data.Html (character references, rendering)

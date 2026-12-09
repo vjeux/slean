@@ -3568,3 +3568,364 @@ pub mod entries21 {
         super::delab_app(m)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Structure instances (Builtins.lean: collectStructFields, delabStructureInstance)
+
+lean_obj::import! {
+    /// `instantiateStructDefaultValueFn? defaultFn levels? params fieldVal?` at `DelabM`, the
+    /// specialization compiled code calls from `collectStructFields`.
+    fn instantiate_struct_default_value_fn_q(
+        m: &mut DelabM<'_>,
+        default_fn: Name,
+        levels: lean_types::Option<lean_types::List<Level>>,
+        params: &LArray<Expr>,
+        field_val: Obj,
+    ) -> Result<Obj, Exception> =
+        "l_Lean_Meta_instantiateStructDefaultValueFn_x3f___at___00__private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_collectStructFields_spec__2"(default_fn, levels, params, field_val, m..6);
+}
+
+/// `withNewMCtxDepth x` at `DelabM` (`withNewMCtxDepthImp false`): the metavariable context one
+/// depth deeper, restored afterwards.
+fn with_new_mctx_depth<T>(
+    m: &mut DelabM<'_>,
+    x: impl FnOnce(&mut DelabM<'_>) -> Result<T, Exception>,
+) -> Result<T, Exception> {
+    use lean_types::lean::meta::basic::StateApi as _;
+    let (saved_mctx, saved_postponed) = m
+        .inner()
+        .with_state(|s| (s.mctx().clone(), s.postponed().clone()));
+    m.inner_mut().state().update(|s| {
+        let mctx = s.mctx().clone();
+        s.with_mctx(slean_meta::imports::metavar_context_inc_depth(mctx, false))
+            .with_postponed(slean_core::rt::imports::persistent_array_empty())
+    });
+    let r = x(m);
+    m.inner_mut()
+        .state()
+        .update(|s| s.with_mctx(saved_mctx).with_postponed(saved_postponed));
+    r
+}
+
+fn field_value(values: &[(Name, Expr)], n: &Name) -> Option<Expr> {
+    values.iter().find(|(k, _)| k == n).map(|(_, v)| v.clone())
+}
+
+fn insert_field_value(values: &mut Vec<(Name, Expr)>, n: Name, v: Expr) {
+    match values.iter_mut().find(|(k, _)| *k == n) {
+        Some(slot) => slot.1 = v,
+        None => values.push((n, v)),
+    }
+}
+
+/// `$fieldId:ident := $value` (`Term.structInstField`).
+fn struct_inst_field(info: &SourceInfo, field_id: Syntax, value: Syntax) -> Syntax {
+    let empty = || null_node(info, vec![]);
+    node(
+        info,
+        term_kind("structInstField"),
+        vec![
+            node(info, term_kind("structInstLVal"), vec![field_id, empty()]),
+            null_node(
+                info,
+                vec![
+                    empty(),
+                    empty(),
+                    node(
+                        info,
+                        term_kind("structInstFieldDef"),
+                        vec![atom(info, ":="), empty(), value],
+                    ),
+                ],
+            ),
+        ],
+    )
+}
+
+/// `collectStructFields structName levels params fields fieldValues s`: the fields of the
+/// constructor application `s`, flattening subobjects and omitting fields at their default
+/// values, as `pp.structureInstances.flatten` and `pp.structureInstances.defaults` say.
+fn collect_struct_fields(
+    m: &mut DelabM<'_>,
+    struct_name: &Name,
+    levels: &lean_types::List<Level>,
+    params: &LArray<Expr>,
+    fields: Vec<Syntax>,
+    field_values: Vec<(Name, Expr)>,
+    s: &lean_types::lean::declaration::ConstructorVal,
+) -> Result<(Vec<(Name, Expr)>, Vec<Syntax>), Exception> {
+    use lean_types::lean::declaration::ConstructorValApi;
+    use lean_types::lean::structure::StructureFieldInfoApi;
+    use slean_meta::basic::MetaOps;
+    let env = crate::delab_basic::env(m);
+    let induct = s.induct().clone();
+    let field_names: Vec<Name> =
+        lean_calls::lean::structure::get_structure_fields(env.clone(), induct.clone())
+            .iter()
+            .cloned()
+            .collect();
+    let num_fields = s.num_fields().to_small().unwrap_or(usize::MAX);
+    let mut init = Some((0usize, field_values, fields));
+    let mut xf = |_: &mut DelabM<'_>| Ok(init.take().unwrap_or_default());
+    let mut xa = |m: &mut DelabM<'_>,
+                  (i, mut fv, mut fs): (usize, Vec<(Name, Expr)>, Vec<Syntax>)| {
+        let field_name = field_names.get(i).cloned().unwrap_or_else(Name::anonymous);
+        let env = crate::delab_basic::env(m);
+        let Some(field_info) = lean_calls::lean::structure::get_field_info_q(
+            env.clone(),
+            induct.clone(),
+            field_name.clone(),
+        )
+        .get()
+        .cloned() else {
+            return lean_calls::lean::pretty_printer::delaborator::basic::failure::<Obj>(m)
+                .map(|_| (i, fv, fs));
+        };
+        let e = get_expr(m);
+        insert_field_value(&mut fv, field_name.clone(), e.clone());
+        if let Some(parent) = field_info.subobject_q().get() {
+            if opt(m, crate::delab_options::get_pp_structure_instances_flatten)? {
+                if let Some(s2) = lean_calls::lean::meta::ctor_recognizer::is_constructor_app_q(
+                    m.inner_mut(),
+                    e.clone(),
+                )?
+                .get()
+                {
+                    if s2.induct() == parent {
+                        let s2 = s2.clone();
+                        let (fv2, fs2) =
+                            collect_struct_fields(m, struct_name, levels, params, fs, fv, &s2)?;
+                        return Ok((i + 1, fv2, fs2));
+                    }
+                }
+            }
+        }
+        let in_pattern = m.ctx().in_pattern();
+        if !(in_pattern || opt(m, crate::delab_options::get_pp_structure_instances_defaults)?) {
+            let def_fn = lean_calls::lean::structure::get_effective_default_fn_for_field_q(
+                env.clone(),
+                struct_name.clone(),
+                field_name.clone(),
+            );
+            if let Some(def_fn) = def_fn.get() {
+                let values = fv.clone();
+                let lookup = lean_obj::closure::Closure::from_monadic_fn::<
+                    lean_types::monad::DelabFamily,
+                >(1, move |_m, args| {
+                    let n = Name::from_obj(args[0].clone());
+                    let v = match field_value(&values, &n) {
+                        Some(v) => lean_types::Option::some(v),
+                        None => lean_types::Option::none(),
+                    };
+                    Ok(v.into_obj())
+                });
+                let r = with_new_mctx_depth(m, |m| {
+                    instantiate_struct_default_value_fn_q(
+                        m,
+                        def_fn.clone(),
+                        lean_types::Option::some(levels.clone()),
+                        params,
+                        lookup.into_obj(),
+                    )
+                })?;
+                // `some (_, defValue)`
+                let def_value = r
+                    .ctor()
+                    .map(|c| c.field(0).clone())
+                    .and_then(|p| p.ctor().map(|c| Expr::from_obj(c.field(1).clone())));
+                if let Some(def_value) = def_value {
+                    let cur = get_expr(m);
+                    let eq = m.inner_mut().with_reducible(|mm| {
+                        mm.with_new_mctx_depth(false, |mm| mm.is_def_eq(def_value, cur))
+                    })?;
+                    if eq {
+                        return Ok((i + 1, fv, fs));
+                    }
+                }
+            }
+        }
+        let value = if opt(m, crate::delab_options::get_pp_analysis_hole)? {
+            hole(m)
+        } else {
+            crate::delab_basic::delab(m)?.raw().clone()
+        };
+        let field_pos = crate::delab_basic::next_extra_pos(m);
+        let field_id = crate::delab_basic::annotate_pos(
+            &field_pos,
+            lean_calls::init::meta::defs::lean_mk_ident(field_name.clone()).raw(),
+        );
+        let cur = get_expr(m);
+        crate::delab_basic::add_field_info(
+            m,
+            field_pos,
+            field_info.proj_fn().clone(),
+            field_name,
+            field_id.clone(),
+            cur,
+        );
+        let info = ref_info(m);
+        fs.push(struct_inst_field(&info, field_id, value));
+        Ok((i + 1, fv, fs))
+    };
+    let (_, fv, fs) = with_bounded_app_fn_args(m, num_fields, &mut xf, &mut xa)?;
+    Ok((fv, fs))
+}
+
+/// `delabStructureInstance`: a structure constructor application as `{ x := a, … }`, or as
+/// `⟨a, …⟩` for a type with `@[pp_using_anonymous_constructor]`.
+pub fn delab_structure_instance(m: &mut DelabM<'_>) -> RS {
+    use crate::delab_basic::{delab, with_app_fn, with_type};
+    use lean_types::lean::declaration::{ConstantValApi, ConstructorValApi};
+    use slean_meta::basic::MetaOps;
+    let env = crate::delab_basic::env(m);
+    let e = get_expr(m);
+    let Some(s) =
+        lean_calls::lean::meta::ctor_recognizer::is_constructor_app_q(m.inner_mut(), e.clone())?
+            .get()
+            .cloned()
+    else {
+        return failure(m);
+    };
+    let induct = s.induct().clone();
+    if !lean_calls::lean::structure::is_structure(env.clone(), induct.clone()) {
+        return failure(m);
+    }
+    if !opt(m, crate::delab_options::get_pp_structure_instances)? {
+        return failure(m);
+    }
+    let attr = lean_calls::lean::pretty_printer::delaborator::basic::APP_UNEXPANDER_ATTRIBUTE.get();
+    let cval = s.to_constant_val().clone();
+    if !lean_types::ListApi::is_nil(&lean_calls::lean::keyed_decls_attribute::get_values(
+        attr,
+        env.clone(),
+        cval.name(),
+    )) {
+        return failure(m);
+    }
+    if !lean_types::ListApi::is_nil(cval.level_params())
+        && with_app_fn(m, |m| opt(m, crate::delab_options::get_pp_universes))?
+    {
+        return failure(m);
+    }
+    let explicit = opt(m, crate::delab_options::get_pp_explicit)?;
+    let num_params = s.num_params().to_small().unwrap_or(usize::MAX);
+    if explicit && num_params != 0 {
+        return failure(m);
+    }
+    {
+        let mut xf = |_: &mut DelabM<'_>| Ok(());
+        let mut xa = |m: &mut DelabM<'_>, (): ()| {
+            if opt(m, crate::delab_options::get_pp_analysis_named_arg)? {
+                return lean_calls::lean::pretty_printer::delaborator::basic::failure::<Obj>(m)
+                    .map(|_| ());
+            }
+            Ok(())
+        };
+        with_bounded_app_fn_args(m, usize::MAX, &mut xf, &mut xa)?;
+    }
+    let num_fields = s.num_fields().to_small().unwrap_or(usize::MAX);
+    if lean_calls::lean::pretty_printer::delaborator::attributes::has_pp_using_anonymous_constructor_attribute(env.clone(), induct.clone()) {
+        let ty = cval.r#type().clone();
+        let bis: Vec<BinderInfo> = m.inner_mut().forall_telescope(ty, false, |mm, xs, _| {
+            let mut v = Vec::with_capacity(xs.len());
+            for x in xs {
+                let id = lean_calls::lean::expr::fvar_id_bang(x);
+                v.push(BinderInfo::from_repr(lean_calls::lean::meta::basic::get_binder_info(mm, id)?));
+            }
+            Ok(v)
+        })?;
+        if explicit && !bis.iter().skip(num_params).all(|b| *b == BinderInfo::Default) {
+            return failure(m);
+        }
+        let mut xf = |_: &mut DelabM<'_>| Ok((0usize, Vec::<Syntax>::new()));
+        let mut xa = |m: &mut DelabM<'_>, (i, mut args): (usize, Vec<Syntax>)| {
+            if opt(m, crate::delab_options::get_pp_analysis_hole)? {
+                args.push(hole(m));
+            } else if bis.get(num_params + i).copied().unwrap_or(BinderInfo::Default) == BinderInfo::Default {
+                args.push(delab(m)?.raw().clone());
+            }
+            Ok((i + 1, args))
+        };
+        let (_, args) = with_bounded_app_fn_args(m, num_fields, &mut xf, &mut xa)?;
+        let cond = with_type(m, |m| opt(m, crate::delab_options::get_pp_structure_instance_type))?;
+        return with_type_ascription(
+            m,
+            move |m| {
+                with_fn_ref_when_tag_app_fns(m, move |m| {
+                    let info = ref_info(m);
+                    let sep = atom(&info, ",");
+                    let elems: Vec<Syntax> = lean_calls::init::meta::defs::mk_sep_array(&LArray::from_vec(args), sep).iter().cloned().collect();
+                    Ok(TSyntax::mk(node(&info, term_kind("anonymousCtor"), vec![atom(&info, "⟨"), null_node(&info, elems), atom(&info, "⟩")])))
+                })
+            },
+            cond,
+        );
+    }
+    let head = lean_calls::lean::expr::get_app_fn(&get_expr(m));
+    let ExprView::Const { us: levels, .. } = head.view() else {
+        return failure(m);
+    };
+    let levels = levels.clone();
+    let all_args = lean_calls::lean::expr::get_app_args(get_expr(m));
+    let params = LArray::from_vec(
+        all_args
+            .iter()
+            .take(num_params)
+            .cloned()
+            .collect::<Vec<Expr>>(),
+    );
+    let (_, fields) =
+        collect_struct_fields(m, &induct, &levels, &params, Vec::new(), Vec::new(), &s)?;
+    let ty_stx = with_type(m, |m| {
+        if opt(m, crate::delab_options::get_pp_structure_instance_type)? {
+            Ok(Some(delab(m)?))
+        } else {
+            Ok(None)
+        }
+    })?;
+    with_fn_ref_when_tag_app_fns(m, move |m| {
+        let info = ref_info(m);
+        let sep = lean_calls::init::meta::defs::sep_array_of_elems(
+            LString::new(","),
+            &LArray::from_vec(fields),
+        );
+        let elems: Vec<Syntax> = {
+            use lean_types::init::prelude::SepArrayApi;
+            sep.elems_and_seps().iter().cloned().collect()
+        };
+        let ty = match ty_stx {
+            Some(t) => vec![atom(&info, ":"), t.raw().clone()],
+            None => Vec::new(),
+        };
+        Ok(TSyntax::mk(node(
+            &info,
+            term_kind("structInst"),
+            vec![
+                atom(&info, "{"),
+                null_node(&info, vec![]),
+                node(
+                    &info,
+                    term_kind("structInstFields"),
+                    vec![null_node(&info, elems)],
+                ),
+                node(
+                    &info,
+                    term_kind("optEllipsis"),
+                    vec![null_node(&info, vec![])],
+                ),
+                null_node(&info, ty),
+                atom(&info, "}"),
+            ],
+        )))
+    })
+}
+
+/// Port entries of the structure instance delaborator.
+pub mod entries22 {
+    use super::*;
+
+    /// `delabStructureInstance`.
+    pub fn delab_structure_instance(m: &mut DelabM<'_>) -> RS {
+        super::delab_structure_instance(m)
+    }
+}
