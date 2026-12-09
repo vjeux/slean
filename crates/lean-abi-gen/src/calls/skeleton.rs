@@ -58,6 +58,18 @@ pub(crate) const HANDLES: &[(&str, &str, &[&str])] = &[
         ],
     ),
     (
+        "Lean.Compiler.LCNF.ToLCNF.M",
+        "crate::monad::ToLcnfM<'_>",
+        &[
+            "ctx",
+            "st",
+            "compiler.ctx",
+            "compiler.st",
+            "compiler.core.ctx",
+            "compiler.core.st",
+        ],
+    ),
+    (
         "Lean.Elab.Term.TermElabM",
         "crate::monad::TermM<'_>",
         &[
@@ -525,6 +537,8 @@ pub(crate) const IMPORT_HANDLES: &[(&str, &str, usize, &str)] = &[
         6,
         "-c-c-c",
     ),
+    // `ReaderT Context (StateRefT State CompilerM)` (the ToLCNF port).
+    ("Lean.Compiler.LCNF.ToLCNF.M", "ToLcnfM", 6, "-c-c-c"),
     (
         "Lean.PrettyPrinter.ParenthesizerM",
         "ParenthesizerM",

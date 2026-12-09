@@ -81,6 +81,21 @@ impl lean_obj::closure::MonadFamily for DelabFamily {
     type Handle<'a> = DelabM<'a>;
 }
 
+/// `ToLCNF.M := ReaderT ToLCNF.Context (StateRefT ToLCNF.State CompilerM)`
+/// (`Lean/Compiler/LCNF/ToLCNF.lean`).
+pub type ToLcnfM<'a> = Layer<
+    'a,
+    crate::lean::compiler::lcnf::to_lcnf::Context,
+    crate::lean::compiler::lcnf::to_lcnf::State,
+    CompilerM<'a>,
+>;
+
+/// [`ToLcnfM`]'s family.
+pub struct ToLcnfFamily;
+impl lean_obj::closure::MonadFamily for ToLcnfFamily {
+    type Handle<'a> = ToLcnfM<'a>;
+}
+
 /// `DelabM := ReaderT Delaborator.Context (StateRefT Delaborator.State MetaM)`
 /// (`Lean/PrettyPrinter/Delaborator/Basic.lean`); `Delab := DelabM Term` unfolds to it.
 pub type DelabM<'a> = Layer<

@@ -219,6 +219,7 @@ Lean.Compiler.Specialize
 Lean.Compiler.LCNF.FixedParams
 Lean.Compiler.LCNF.SpecInfo
 Lean.Compiler.LCNF.Specialize
+Lean.Compiler.LCNF.ToLCNF
 Lean.Compiler.ClosedTermCache
 Lean.Meta.Tactic.Grind.Arith.Linear.StructId
 Lean.ToExpr
