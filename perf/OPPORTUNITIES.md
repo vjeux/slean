@@ -15,6 +15,7 @@ Columns:
 | Inline `Array.push` and `ByteArray.push` fast paths (exclusive, spare capacity) | claimed: 30% of an LZ77 kernel, 15% of lean-zstd ([mizchi/lean4#1] §1.5, §7) | none | runtime, after the port |
 | Reference counting and freeing | measured: object freeing is 18% of typeclass-grh cycles; `lean_dec_ref_cold` is 20% of a decide-heavy proof | heartbeats (deferred, spec 001 FR5) | runtime and porters, optimization passes |
 | `lean_mark_persistent` push-time filter | measured: 2–3% of import on v4.35.0 (vjeux/lean4 `perf-master` de1fd18) | none | runtime, after the port |
+| `lean_containers::name::quick_cmp`/`quick_cmp_aux` (the `Name.quickCmp` of every `NameMap`/`NameSet` lookup): decide more without building `NameView`s or comparing strings | measured (perf, ports on vs `SLEAN_RUST=none`, same binary): core/simp 783 samples (2.4%) + 242 in `quick_cmp_aux`, core/grind 265; `phash_map::find_entry_obj` 475 (simp) and 69 (grind) | none (the same order as `Name.quickCmp`) | runtime, after the port |
 | PGO build of slean | measured: 9–11% wall/CPU on v4.35.0 for Lean's C++ (vjeux/lean4 c5d4014); fast kernel: −1 to −3.5% instructions, cycles flat | none | build, after the port |
 
 ## Overhead of ported code
