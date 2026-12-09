@@ -194,6 +194,51 @@ fn reader_and_state_layers_compose() {
     release([methods, goal_cell]);
 }
 
+/// The handle `StateLayer::run` builds over `Io`.
+type RunM<'a> = lean_obj::monad::StateLayer<'a, Obj, Io<'a>>;
+
+struct RunFamily;
+impl MonadFamily for RunFamily {
+    type Handle<'a> = RunM<'a>;
+}
+
+/// spec 021 FR11: `StateLayer::run` runs on a fresh cell holding the initial state: a Lean call
+/// through the handle (a closure applied by the runtime) reads and updates that cell, the final
+/// state comes back with the cell released (one owner left), and a panic inside the run releases
+/// the cell too.
+#[test]
+fn state_layer_run_owns_a_fresh_cell() {
+    use lean_obj::monad::StateLayer;
+    let f = Closure::from_monadic_fn::<RunFamily>(1, |m, args| {
+        let n = args[0].unbox().unwrap();
+        let before = m.with_state(field0);
+        m.state().set(state(before + n));
+        Ok(Obj::boxed(before))
+    });
+    // SAFETY: `Io` takes no argument.
+    let io: Io<'_> = unsafe { FromArgs::from_args(&[]) };
+    let (r, s) = StateLayer::run(state(1), io, |m| {
+        let r = f.call(m, vec![Obj::boxed(10)]).unwrap();
+        assert_eq!(m.with_state(field0), 11);
+        r
+    });
+    assert_eq!(r.unbox(), Some(1));
+    assert_eq!(field0(&s), 11);
+    assert!(
+        s.is_exclusive(),
+        "the cell was released: the final state has one owner"
+    );
+    let init = state(5);
+    let keep = init.clone();
+    let unwound = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        // SAFETY: as above.
+        let io: Io<'_> = unsafe { FromArgs::from_args(&[]) };
+        StateLayer::run(init, io, |_| -> Obj { panic!("unwinding inside the run") })
+    }));
+    assert!(unwound.is_err());
+    assert!(keep.is_exclusive(), "the cell was released on unwind");
+}
+
 /// spec 021 FR10: a lazily built constant (a name a port uses) is built outside the heartbeat
 /// budget, as Lean's closed terms are, and only once.
 #[test]

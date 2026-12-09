@@ -20,8 +20,8 @@
 
 use crate::obj::{Obj, Value};
 use slean_rt::lean::{
-    lean_dec, lean_is_st, lean_object, lean_ref_object, lean_st_ref_get, lean_st_ref_put,
-    lean_st_ref_take,
+    lean_dec, lean_is_st, lean_object, lean_ref_object, lean_st_mk_ref, lean_st_ref_get,
+    lean_st_ref_put, lean_st_ref_take,
 };
 use std::marker::PhantomData;
 use std::mem::ManuallyDrop;
@@ -523,6 +523,33 @@ impl<'a, S: Value, I: MonadHandle> StateLayer<'a, S, I> {
             st: self.st,
             inner: f(&mut self.inner),
         }
+    }
+
+    /// `StateRefT.run x init`, run from the inner monad (`GoalM.run goal x` from `GrindM`): a
+    /// fresh `ST.Ref` holding `init`, `f` run on a layer over it and `inner`, then `f`'s result
+    /// and the final state. The layer borrows the ref only for the duration of `f`; the ref
+    /// belongs to a local owner, released when `run` returns or `f` unwinds.
+    pub fn run<R>(
+        init: S,
+        inner: I,
+        f: impl for<'b> FnOnce(&mut StateLayer<'b, S, I>) -> R,
+    ) -> (R, S) {
+        let owner: Obj;
+        let cell: &StateCell<S>;
+        // SAFETY: `lean_st_mk_ref` takes `init`'s reference and returns a new single-threaded
+        // `ST.Ref` holding it, whose one reference `owner` takes. `StateCell` is
+        // `repr(transparent)` over `Obj`, so `owner` is borrowed as the cell it is; `owner` is
+        // neither moved nor dropped until after the last use of `cell` below.
+        unsafe {
+            owner = Obj::from_raw(lean_st_mk_ref(init.into_obj().into_raw()));
+            cell = &*(&owner as *const Obj as *const StateCell<S>);
+        }
+        let mut layer = StateLayer { st: cell, inner };
+        let r = f(&mut layer);
+        drop(layer);
+        let s = cell.get();
+        drop(owner);
+        (r, s)
     }
 }
 

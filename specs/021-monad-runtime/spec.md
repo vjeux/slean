@@ -25,6 +25,7 @@ Ported code runs in Lean's monads (`CoreM`, `MetaM`, `TermElabM`, `TacticM`) thr
 - **FR8 — Re-entrant closures.** A Rust closure given to Lean MUST be `Fn + 'static`, capture no handle, and get a handle built from the arguments Lean applies it to (spec 003 FR7).
 - **FR9 — `m!` and traces as Lean builds them.** `m!` MUST compose `MessageData` exactly as Lean's `m!` (left-associative, string literals as text chunks, empty ones skipped); `withTraceNode` MUST follow Lean's semantics (the `hasTrace` fast path, profiler thresholds, restoring traces when disabled, the node added under `withRef`); `addMessageContext` MUST capture the environment with dependency recording off (`(← getEnv).setRecordingDeps false`, as `addMessageContextFull`/`addMessageContextPartial` do), so a trace taken during a recording query holds the same environment as Lean's.
 - **FR10 — Heartbeats at the boundary.** Heartbeats MUST follow spec 001 FR5 (DEC-4). A result crossing the boundary reuses the incoming `EST.Out` cell when it is exclusive, as compiled Lean's reset/reuse does, and a constant that Rust code builds once (a trace class's or an option's name) is built outside the heartbeat budget (`lean_obj::LeanLazy`), as Lean builds its closed terms at initialization.
+- **FR11 — A state layer run from a value.** `StateRefT.run x init` from the inner monad (`GoalM.run goal x` from `GrindM`) MUST run `x` on a layer over a fresh `ST.Ref` holding `init` and return `x`'s result with the final state read from that cell; the layer's borrow of the cell MUST NOT outlive the run, and the cell MUST be released when the run returns or unwinds (`StateLayer::run`).
 
 ## Verification plan
 
@@ -40,6 +41,7 @@ Ported code runs in Lean's monads (`CoreM`, `MetaM`, `TermElabM`, `TacticM`) thr
 | FR8 | `closure_reentrant_application`; `ci check` (the Fn + 'static bound on Closure::from_fn) | unit, CI |
 | FR9 | `oracle tc-unifier-traces`; `oracle slean-tests` (tests/lean/tactic/messages_and_traces.lean); `oracle lean-tests --rust-check Lean.Meta.SynthInstance` (tests/elab/366.lean and 815b.lean trace during recording queries) | integration |
 | FR10 | `est_out_reuses_the_decoded_cell`; `lean_lazy_is_heartbeat_neutral` | unit |
+| FR11 | `state_layer_run_owns_a_fresh_cell` | unit |
 
 ## Decision log
 
