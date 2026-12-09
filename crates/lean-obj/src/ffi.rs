@@ -81,7 +81,7 @@ macro_rules! handle_abi {
         }
     )*};
 }
-handle_abi!(Obj; crate::LString; crate::Nat; crate::Int; crate::Lean<K>, K: crate::Kind; crate::LArray<T>, T: Value; crate::LScalarArray<E>, E: crate::sarray::ScalarElem);
+handle_abi!(Obj; crate::LString; crate::Nat; crate::Int; crate::Lean<K>, K: crate::Kind; crate::LArray<T>, T: Value; crate::LTask<T>, T: Value; crate::LScalarArray<E>, E: crate::sarray::ScalarElem);
 
 macro_rules! scalar_abi {
     ($($t:ty),*) => {$(

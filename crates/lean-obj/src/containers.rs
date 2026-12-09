@@ -470,3 +470,64 @@ impl std::fmt::Debug for LString {
         write!(f, "{:?}", self.as_str())
     }
 }
+
+/// A Lean `Task T`: a value computed by another thread, or already there (`Task.pure`).
+#[repr(transparent)]
+pub struct LTask<T> {
+    obj: Obj,
+    _t: PhantomData<fn() -> T>,
+}
+
+impl<T: Value> sealed::Sealed for LTask<T> {}
+impl<T: Value> Value for LTask<T> {
+    fn from_obj(o: Obj) -> Self {
+        LTask {
+            obj: o,
+            _t: PhantomData,
+        }
+    }
+    fn as_obj(&self) -> &Obj {
+        &self.obj
+    }
+    fn into_obj(self) -> Obj {
+        self.obj
+    }
+}
+
+impl<T: Value> Clone for LTask<T> {
+    fn clone(&self) -> Self {
+        LTask {
+            obj: self.obj.clone(),
+            _t: PhantomData,
+        }
+    }
+}
+
+impl<T: Value> LTask<T> {
+    /// `Task.pure v`: a finished task.
+    pub fn pure(v: T) -> Self {
+        // SAFETY: lean_task_pure consumes the value and returns an owned task object.
+        Self::from_obj(unsafe {
+            Obj::from_raw(slean_rt::lean::lean_task_pure(v.into_obj().into_raw()))
+        })
+    }
+
+    /// `t.get`: the task's value, borrowed from the task; blocks until the task has finished.
+    pub fn get(&self) -> &T {
+        let p = self.obj.as_raw();
+        assert!(
+            !self.obj.is_scalar() && self.obj.tag() == Some(slean_rt::lean::LeanTask as u8),
+            "not a task: {:?}",
+            self.obj
+        );
+        // SAFETY: a task object (checked); `lean_task_get` returns once its value is set, and a
+        // finished task's `m_value` slot is never written again while the task lives, which
+        // `&self` ensures. `AtomicPtr<lean_object>` has the layout of the pointer, which `T` is
+        // `repr(transparent)` over.
+        unsafe {
+            slean_rt::lean::lean_task_get(p);
+            let slot = std::ptr::addr_of!((*slean_rt::lean::lean_to_task(p)).m_value);
+            T::cast_ref(&*(slot as *const Obj))
+        }
+    }
+}

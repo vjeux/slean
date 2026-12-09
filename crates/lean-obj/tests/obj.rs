@@ -329,3 +329,22 @@ fn int_parts_round_trip() {
         Some((false, &[1u64 << 40][..]))
     );
 }
+
+/// spec 003 FR5: a task's value is read through a checked handle: `Task.pure` gives a finished
+/// task whose value `get` borrows; a non-task object panics instead of being read as one.
+#[test]
+fn tasks_pure_and_get() {
+    use lean_obj::LTask;
+    let t = LTask::pure(LString::new("done"));
+    assert_eq!(t.get().as_str(), "done");
+    let shared = t.clone();
+    assert_eq!(shared.get().as_str(), "done");
+}
+
+#[test]
+#[should_panic(expected = "not a task")]
+fn a_non_task_is_not_read_as_a_task() {
+    use lean_obj::LTask;
+    let t = LTask::<LString>::from_obj(LString::new("x").into_obj());
+    let _ = t.get();
+}

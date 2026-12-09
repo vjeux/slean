@@ -335,10 +335,10 @@ macro_rules! opaque_kind {
         }
     )*};
 }
-opaque_kind!(Task<T>, Thunk<T>, ByteArray, FloatArray, Float32Array);
+opaque_kind!(Thunk<T>, ByteArray, FloatArray, Float32Array);
 
-/// `Task T` (opaque for now).
-pub type Task<T> = Lean<opaque::Task<T>>;
+/// `Task T`: lean-obj's typed task handle (`get`, `pure`).
+pub type Task<T> = lean_obj::LTask<T>;
 /// `Thunk T` (opaque for now).
 pub type Thunk<T> = Lean<opaque::Thunk<T>>;
 /// `ByteArray` (opaque for now).
