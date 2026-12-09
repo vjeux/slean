@@ -174,7 +174,7 @@ pub fn std_ver_parse(s: LString) -> Except<LString, Obj> {
 }
 
 /// `StdVer.parse` of a string slice, as the version's object.
-fn parse_std_ver(s: &str) -> Result<Obj, String> {
+pub(crate) fn parse_std_ver(s: &str) -> Result<Obj, String> {
     let r = sem_ver_core_at(s, 0).and_then(|(core, p)| {
         let (descr, p) = special_descr_at(s, p)?;
         Ok(((core, descr), p))
@@ -194,7 +194,7 @@ fn std_fields(v: &Obj) -> (&Obj, &LString) {
     (c.field(0), LString::cast_ref(c.field(1)))
 }
 
-fn core_string(v: &Obj) -> String {
+pub(crate) fn core_string(v: &Obj) -> String {
     let [a, b, c] = core_fields(v);
     format!("{a}.{b}.{c}")
 }
@@ -216,7 +216,7 @@ pub fn std_ver_to_string(v: Obj) -> LString {
 }
 
 /// The derived `Ord` of `SemVerCore`: major, minor, then patch.
-fn core_cmp(a: &Obj, b: &Obj) -> Ordering {
+pub(crate) fn core_cmp(a: &Obj, b: &Obj) -> Ordering {
     let (a, b) = (core_fields(a), core_fields(b));
     a[0].cmp(b[0]).then(a[1].cmp(b[1])).then(a[2].cmp(b[2]))
 }
