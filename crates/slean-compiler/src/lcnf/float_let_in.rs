@@ -1,0 +1,377 @@
+//! Port of `Lean.Compiler.LCNF.FloatLetIn` (`src/Lean/Compiler/LCNF/FloatLetIn.lean`): moves each
+//! declaration of a basic block that only one arm of the block's `cases` uses into that arm.
+
+use crate::lcnf::basic::{FKey, alt_code, alt_update_code, attach, code_update_cases, map_mono_m};
+use crate::lcnf::compiler_m::CompilerTrace;
+use crate::lcnf::fvar_util::{alt_for_fvar, code_decl_for_fvar};
+use lean_calls::lean::compiler::lcnf::{compiler_m, float_let_in as lean_fli, types};
+use lean_containers::key::Key;
+use lean_obj::{LString, Nat};
+use lean_types::init::prelude::Name;
+use lean_types::lean::compiler::lcnf::basic::{
+    Alt, AltView, Arg, ArgView, Cases, Code, CodeDecl, CodeDeclView, CodeView, Decl, DeclValue,
+    DeclValueView, LetDecl, LetValue, LetValueView, Purity,
+};
+use lean_types::lean::compiler::lcnf::float_let_in::{Decision as LeanDecision, DecisionApi};
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::FVarId;
+use lean_types::monad::CompilerM;
+use lean_types::prelude::*;
+use rustc_hash::{FxHashMap, FxHashSet};
+use std::convert::Infallible;
+
+type Res<T> = Result<T, Exception>;
+
+const PURE: u8 = Purity::Pure as u8;
+
+/// `FloatLetIn.Decision` (`deriving BEq, Hashable`: an arm's name compares with `Name.beq`).
+#[derive(Clone)]
+enum Decision {
+    Arm(Name),
+    Default,
+    Dont,
+    Unknown,
+}
+
+impl PartialEq for Decision {
+    fn eq(&self, o: &Self) -> bool {
+        match (self, o) {
+            (Decision::Arm(a), Decision::Arm(b)) => a.key_eq(b),
+            (Decision::Default, Decision::Default)
+            | (Decision::Dont, Decision::Dont)
+            | (Decision::Unknown, Decision::Unknown) => true,
+            _ => false,
+        }
+    }
+}
+
+impl Eq for Decision {}
+
+impl std::hash::Hash for Decision {
+    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
+        match self {
+            Decision::Arm(n) => {
+                0u8.hash(h);
+                n.key_hash().hash(h);
+            }
+            Decision::Default => 1u8.hash(h),
+            Decision::Dont => 2u8.hash(h),
+            Decision::Unknown => 3u8.hash(h),
+        }
+    }
+}
+
+impl Decision {
+    /// `Decision.ofAlt`.
+    fn of_alt(alt: &Alt) -> Decision {
+        match alt.view() {
+            AltView::Alt { ctor_name, .. } => Decision::Arm(ctor_name.clone()),
+            AltView::Default { .. } => Decision::Default,
+            _ => unreachable!("Decision.ofAlt: an impure alternative"),
+        }
+    }
+
+    /// The Lean value, for its derived `Repr` in the trace.
+    fn to_lean(&self) -> LeanDecision {
+        match self {
+            Decision::Arm(n) => <LeanDecision as DecisionApi>::arm(n.clone()),
+            Decision::Default => <LeanDecision as DecisionApi>::default(),
+            Decision::Dont => <LeanDecision as DecisionApi>::dont(),
+            Decision::Unknown => <LeanDecision as DecisionApi>::unknown(),
+        }
+    }
+}
+
+/// `CodeDecl.fvarId`.
+fn code_decl_fvar_id(d: &CodeDecl) -> FVarId {
+    match d.view() {
+        CodeDeclView::Let { decl } => decl.fvar_id().clone(),
+        CodeDeclView::Fun { decl } | CodeDeclView::Jp { decl } => decl.fvar_id().clone(),
+        CodeDeclView::Uset { fvar_id, .. }
+        | CodeDeclView::Oset { fvar_id, .. }
+        | CodeDeclView::Sset { fvar_id, .. }
+        | CodeDeclView::Inc { fvar_id, .. }
+        | CodeDeclView::Dec { fvar_id, .. }
+        | CodeDeclView::Del { fvar_id }
+        | CodeDeclView::SetTag { fvar_id, .. } => fvar_id.clone(),
+    }
+}
+
+/// `FloatState`: `newArms`' lists are kept in reverse (Lean prepends; `toArray` reverses here).
+struct FloatState {
+    decision: FxHashMap<FKey, Decision>,
+    new_arms: FxHashMap<Decision, Vec<CodeDecl>>,
+}
+
+/// `ignore?`: a type class instance, or a projection out of one.
+fn ignore(m: &mut CompilerM<'_>, decl: &LetDecl) -> Res<bool> {
+    if types::is_arrow_class_q(m.inner_mut(), decl.r#type().clone())?
+        .get()
+        .is_some()
+    {
+        return Ok(true);
+    }
+    if let LetValueView::Proj {
+        r#struct: fvar_id, ..
+    } = decl.value().view()
+    {
+        let ty = compiler_m::get_type(m, fvar_id.clone())?;
+        return Ok(types::is_arrow_class_q(m.inner_mut(), ty)?.get().is_some());
+    }
+    Ok(false)
+}
+
+/// `initialDecisions.visitArg`.
+fn visit_arg(owned: &mut FxHashSet<FKey>, var: &Arg, borrowed: bool) -> bool {
+    let ArgView::Fvar { fvar_id } = var.view() else {
+        return false;
+    };
+    let k = FKey(fvar_id.clone());
+    let res = owned.contains(&k);
+    if !borrowed {
+        owned.insert(k);
+    }
+    res
+}
+
+/// `initialDecisions.visitLetValue`.
+fn visit_let_value(
+    m: &mut CompilerM<'_>,
+    owned: &mut FxHashSet<FKey>,
+    value: &LetValue,
+) -> Res<bool> {
+    Ok(match value.view() {
+        LetValueView::Proj { r#struct: x, .. } => visit_arg(owned, &Arg::fvar(x.clone()), true),
+        LetValueView::Const {
+            decl_name, args, ..
+        } => {
+            let sig =
+                crate::lcnf::phase_ext::get_impure_signature(m.inner_mut(), decl_name.clone())?;
+            match sig.get() {
+                None => args
+                    .iter()
+                    .fold(false, |b, arg| visit_arg(owned, arg, false) || b),
+                Some(sig) => {
+                    let params = sig.params();
+                    let mut res = false;
+                    for (i, arg) in args.iter().enumerate() {
+                        let borrowed = params.get(i).is_some_and(|p| p.borrow());
+                        if visit_arg(owned, arg, borrowed) {
+                            res = true;
+                        }
+                    }
+                    res
+                }
+            }
+        }
+        LetValueView::Fvar { fvar_id: x, args } => {
+            let init = visit_arg(owned, &Arg::fvar(x.clone()), false);
+            args.iter()
+                .fold(init, |b, arg| visit_arg(owned, arg, false) || b)
+        }
+        LetValueView::Erased | LetValueView::Lit { .. } => false,
+        _ => unreachable!("visitLetValue: an impure value in pure code"),
+    })
+}
+
+/// `initialDecisions.goFVar`.
+fn initial_go_fvar(map: &mut FxHashMap<FKey, Decision>, planned: &Decision, var: &FVarId) {
+    let k = FKey(var.clone());
+    if let Some(decision) = map.get(&k) {
+        if *decision == Decision::Unknown {
+            map.insert(k, planned.clone());
+        } else if decision != planned {
+            map.insert(k, Decision::Dont);
+        }
+    }
+}
+
+/// `initialDecisions`: `decls` in collection order (Lean's list is the reverse).
+fn initial_decisions(
+    m: &mut CompilerM<'_>,
+    decls: &[CodeDecl],
+    cs: &Cases,
+) -> Res<FxHashMap<FKey, Decision>> {
+    let mut map = FxHashMap::default();
+    let type_name = cs.type_name();
+    let is = |a: &str, b: &str| {
+        type_name.key_eq(&Name::str(
+            Name::str(Name::anonymous(), LString::new(a)),
+            LString::new(b),
+        ))
+    };
+    if is("EST", "Out") || is("ST", "Out") {
+        for d in decls.iter().rev() {
+            map.insert(FKey(code_decl_fvar_id(d)), Decision::Dont);
+        }
+        return Ok(map);
+    }
+    let mut owned = FxHashSet::default();
+    for val in decls.iter().rev() {
+        if let CodeDeclView::Let { decl } = val.view()
+            && ignore(m, decl)?
+        {
+            map.insert(FKey(decl.fvar_id().clone()), Decision::Dont);
+            continue;
+        }
+        let dont = match val.view() {
+            CodeDeclView::Let { decl } => visit_let_value(m, &mut owned, decl.value())?,
+            _ => false,
+        };
+        let d = if dont {
+            Decision::Dont
+        } else {
+            Decision::Unknown
+        };
+        map.insert(FKey(code_decl_fvar_id(val)), d);
+    }
+    let discr = FKey(cs.discr().clone());
+    if map.contains_key(&discr) {
+        map.insert(discr, Decision::Dont);
+    }
+    for alt in cs.alts().iter() {
+        let planned = Decision::of_alt(alt);
+        let _ = alt_for_fvar(alt, &mut |v| -> Result<(), Infallible> {
+            initial_go_fvar(&mut map, &planned, v);
+            Ok(())
+        });
+    }
+    Ok(map)
+}
+
+/// `initialNewArms`.
+fn initial_new_arms(cs: &Cases) -> FxHashMap<Decision, Vec<CodeDecl>> {
+    let mut map = FxHashMap::default();
+    map.insert(Decision::Dont, Vec::new());
+    for alt in cs.alts().iter() {
+        map.insert(Decision::of_alt(alt), Vec::new());
+    }
+    map
+}
+
+/// `dontFloat`.
+fn dont_float(st: &mut FloatState, decl: &CodeDecl) {
+    let _ = code_decl_for_fvar(decl, &mut |fvar| -> Result<(), Infallible> {
+        let k = FKey(fvar.clone());
+        if st.decision.contains_key(&k) {
+            st.decision.insert(k, Decision::Dont);
+        }
+        Ok(())
+    });
+    st.new_arms
+        .get_mut(&Decision::Dont)
+        .expect("newArms[.dont]")
+        .push(decl.clone());
+}
+
+/// `float`.
+fn float(st: &mut FloatState, decl: &CodeDecl) {
+    let arm = st.decision[&FKey(code_decl_fvar_id(decl))].clone();
+    let _ = code_decl_for_fvar(decl, &mut |fvar| -> Result<(), Infallible> {
+        let k = FKey(fvar.clone());
+        if let Some(decision) = st.decision.get(&k) {
+            if *decision == Decision::Unknown {
+                st.decision.insert(k, arm.clone());
+            } else if *decision != arm {
+                st.decision.insert(k, Decision::Dont);
+            }
+        }
+        Ok(())
+    });
+    st.new_arms
+        .get_mut(&arm)
+        .expect("newArms[arm]")
+        .push(decl.clone());
+}
+
+/// `floatLetIn.go`: `decls` is the basic block's declarations so far, in order (Lean keeps them
+/// reversed in a list). A candidate's continuation is the rest of the walk.
+fn go(m: &mut CompilerM<'_>, mut decls: Vec<CodeDecl>, code: &Code) -> Res<Code> {
+    let mut c = code.clone();
+    loop {
+        let next = match c.view() {
+            CodeView::Let { decl, k } => {
+                decls.push(CodeDecl::r#let(decl.clone()));
+                k.clone()
+            }
+            CodeView::Jp { decl, k } | CodeView::Fun { decl, k } => {
+                let value = go(m, Vec::new(), decl.value())?;
+                let decl2 = compiler_m::update_fun_decl_imp(
+                    m,
+                    PURE,
+                    decl.clone(),
+                    decl.r#type().clone(),
+                    decl.params().clone(),
+                    value,
+                )?;
+                decls.push(if matches!(c.view(), CodeView::Jp { .. }) {
+                    CodeDecl::jp(decl2)
+                } else {
+                    CodeDecl::fun(decl2)
+                });
+                k.clone()
+            }
+            CodeView::Cases { cases } => return go_cases(m, &decls, &c, cases),
+            CodeView::Jmp { .. } | CodeView::Return { .. } | CodeView::Unreach { .. } => {
+                return Ok(attach(&decls, c.clone()));
+            }
+            _ => unreachable!("floatLetIn.go: impure code"),
+        };
+        c = next;
+    }
+}
+
+/// `floatLetIn.go`'s `cases` case, with `goCases`.
+fn go_cases(m: &mut CompilerM<'_>, decls: &[CodeDecl], code: &Code, cs: &Cases) -> Res<Code> {
+    let decision = initial_decisions(m, decls, cs)?;
+    let mut st = FloatState {
+        decision,
+        new_arms: initial_new_arms(cs),
+    };
+    for decl in decls.iter().rev() {
+        let current = st.decision[&FKey(code_decl_fvar_id(decl))].clone();
+        if current == Decision::Unknown {
+            // Unused in its continuation: removed.
+            compiler_m::erase_code_decl(m, PURE, decl)?;
+        } else if current == Decision::Dont {
+            dont_float(&mut st, decl);
+        } else {
+            float(&mut st, decl);
+        }
+    }
+    let rev = |v: &Vec<CodeDecl>| -> Vec<CodeDecl> { v.iter().rev().cloned().collect() };
+    let remainders = rev(&st.new_arms[&Decision::Dont]);
+    let new_alts = map_mono_m(cs.alts(), |alt| {
+        let decision = Decision::of_alt(alt);
+        let new_code = rev(&st.new_arms[&decision]);
+        slean_core::rt::trace::trace(
+            &mut CompilerTrace(m),
+            &Name::str(
+                Name::str(Name::anonymous(), LString::new("Compiler")),
+                LString::new("floatLetIn"),
+            ),
+            || {
+                let repr = lean_fli::repr(decision.to_lean(), &Nat::from_u64(0));
+                slean_core::m!(
+                    "Size of code that was pushed into arm: ",
+                    slean_core::rt::message::of_format(repr),
+                    " ",
+                    new_code.len()
+                )
+            },
+        )?;
+        let fused = go(m, Vec::new(), &attach(&new_code, alt_code(alt).clone()))?;
+        Ok(alt_update_code(alt, fused))
+    })?;
+    let new_cases = code_update_cases(code, cs.result_type().clone(), cs.discr().clone(), new_alts);
+    Ok(attach(&remainders, new_cases))
+}
+
+/// `Lean.Compiler.LCNF.Decl.floatLetIn`: `{ decl with value := ← decl.value.mapCodeM go }`.
+pub fn decl_float_let_in(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
+    let value = match decl.value().view() {
+        DeclValueView::Code { code } => DeclValue::code(go(m, Vec::new(), code)?),
+        DeclValueView::Extern { .. } => decl.value().clone(),
+    };
+    Ok(decl.with_value(value))
+}

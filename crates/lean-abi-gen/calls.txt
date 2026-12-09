@@ -120,6 +120,7 @@ Lean.Compiler.LCNF.InferType
 Lean.Compiler.LCNF.StructProjCases
 Lean.Compiler.LCNF.LCtx
 Lean.Compiler.LCNF.FloatLetIn
+Lean.Compiler.LCNF.ElimDeadBranches
 Lean.Meta.Tactic.Grind.Arith.Linear.StructId
 Lean.ToExpr
 # Elaborator core's DiscrTree queries: isRecCore, getReducibilityStatusCore, Name.quickLt,
