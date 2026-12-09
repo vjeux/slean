@@ -2685,3 +2685,72 @@ pub mod entries17 {
         super::delab_do(m)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// PProd.mk / MProd.mk
+
+/// `delabPProdMkCore mkName`: `⟨a, b⟩`, flattening a nested `⟨…⟩` on the right.
+pub fn delab_p_prod_mk_core(m: &mut DelabM<'_>, mk_name: &Name) -> RS {
+    use crate::delab_basic::{delab, with_app_arg, with_app_fn};
+    if opt(m, crate::delab_options::get_pp_explicit)?
+        || !opt(m, crate::delab_options::get_pp_notation)?
+    {
+        return failure(m);
+    }
+    if !has_num_args(m, 4) {
+        return failure(m);
+    }
+    let a = with_app_fn(m, |m| with_app_arg(m, delab))?;
+    let b = with_app_arg(m, delab)?;
+    let ctor = term_kind("anonymousCtor");
+    let arg = lean_calls::lean::expr::app_arg_bang(&get_expr(m));
+    if lean_calls::lean::expr::is_app_of_arity(&arg, mk_name, Nat::small(4))
+        && is_kind(b.raw(), &ctor)
+    {
+        let xs = syntax_args(
+            &syntax_args(b.raw())
+                .get(1)
+                .cloned()
+                .unwrap_or_else(Syntax::missing),
+        );
+        let info = ref_info(m);
+        let mut elems = vec![a.raw().clone(), atom(&info, ",")];
+        elems.extend(xs);
+        return Ok(TSyntax::mk(node(
+            &info,
+            ctor,
+            vec![atom(&info, "⟨"), null_node(&info, elems), atom(&info, "⟩")],
+        )));
+    }
+    let info = ref_info(m);
+    Ok(TSyntax::mk(node(
+        &info,
+        ctor,
+        vec![
+            atom(&info, "⟨"),
+            null_node(
+                &info,
+                vec![a.raw().clone(), atom(&info, ","), b.raw().clone()],
+            ),
+            atom(&info, "⟩"),
+        ],
+    )))
+}
+
+/// Port entries of the `PProd.mk`/`MProd.mk` delaborators.
+pub mod entries18 {
+    use super::*;
+
+    /// `delabPProdMkCore`.
+    pub fn delab_p_prod_mk_core(m: &mut DelabM<'_>, mk_name: Name) -> RS {
+        super::delab_p_prod_mk_core(m, &mk_name)
+    }
+    /// `delabPProdMk`.
+    pub fn delab_p_prod_mk(m: &mut DelabM<'_>) -> RS {
+        super::delab_p_prod_mk_core(m, &name(&["PProd", "mk"]))
+    }
+    /// `delabMProdMk`.
+    pub fn delab_m_prod_mk(m: &mut DelabM<'_>) -> RS {
+        super::delab_p_prod_mk_core(m, &name(&["MProd", "mk"]))
+    }
+}
