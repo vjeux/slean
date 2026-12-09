@@ -24,13 +24,13 @@ lean_obj::import! {
     /// `Lean.Elab.Info.size?`
     pub fn size_q(i0: &lean_types::lean::elab::info_tree::types::Info) -> lean_types::Option<lean_types::init::prelude::PosRaw> = "l_Lean_Elab_Info_size_x3f";
     /// `_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.InfoTree.foldInfo.go`
-    pub fn fold_info_go<T0: lean_obj::Value>(f1: lean_obj::Obj, ctx_2: lean_types::Option<lean_types::lean::elab::info_tree::types::ContextInfo>, a3: T0, x4: lean_types::lean::elab::info_tree::types::InfoTree) -> T0 = "l___private_Lean_Elab_InfoTree_Util_0__Lean_Elab_InfoTree_foldInfo_go"(_, f1, ctx_2, a3, x4);
+    pub fn fold_info_go<T0: lean_obj::Value>(f1: lean_obj::Obj, ctx_q2: lean_types::Option<lean_types::lean::elab::info_tree::types::ContextInfo>, a3: T0, x4: lean_types::lean::elab::info_tree::types::InfoTree) -> T0 = "l___private_Lean_Elab_InfoTree_Util_0__Lean_Elab_InfoTree_foldInfo_go"(_, f1, ctx_q2, a3, x4);
     /// `Lean.Elab.InfoTree.collectTermInfoM`
     pub fn collect_term_info_m<T0: lean_obj::Value>(inst2: lean_types::init::prelude::Monad<T0>, t3: lean_types::lean::elab::info_tree::types::InfoTree, f4: lean_obj::Obj) -> T0 = "l_Lean_Elab_InfoTree_collectTermInfoM"(_, _, inst2, t3, f4);
     /// `Lean.Elab.InfoTree.smallestInfo?`
     pub fn smallest_info_q(p0: lean_obj::Obj, t1: lean_types::lean::elab::info_tree::types::InfoTree) -> lean_types::Option<lean_types::Prod<lean_types::lean::elab::info_tree::types::ContextInfo, lean_types::lean::elab::info_tree::types::Info>> = "l_Lean_Elab_InfoTree_smallestInfo_x3f";
     /// `Lean.Elab.InfoTree.visitM'`
-    pub fn visit_m_prime<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, pre_node2: lean_obj::Obj, post_node3: lean_obj::Obj, ctx_4: lean_types::Option<lean_types::lean::elab::info_tree::types::ContextInfo>, t5: lean_types::lean::elab::info_tree::types::InfoTree) -> T0 = "l_Lean_Elab_InfoTree_visitM_x27"(_, inst1, pre_node2, post_node3, ctx_4, t5);
+    pub fn visit_m_prime<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, pre_node2: lean_obj::Obj, post_node3: lean_obj::Obj, ctx_q4: lean_types::Option<lean_types::lean::elab::info_tree::types::ContextInfo>, t5: lean_types::lean::elab::info_tree::types::InfoTree) -> T0 = "l_Lean_Elab_InfoTree_visitM_x27"(_, inst1, pre_node2, post_node3, ctx_q4, t5);
     /// `Lean.Elab.Info.fmtHover?`
     pub fn fmt_hover_q(ci0: lean_types::lean::elab::info_tree::types::ContextInfo, i1: lean_types::lean::elab::info_tree::types::Info) -> core::result::Result<lean_types::Option<lean_types::lean::util::pp_ext::FormatWithInfos>, lean_types::init::system::io_error::Error> = "l_Lean_Elab_Info_fmtHover_x3f";
     /// `Lean.Elab.InfoTree.foldInfoM`
@@ -46,7 +46,7 @@ lean_obj::import! {
     /// `_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.Info.fmtHover?.fmtModule?`
     pub fn fmt_module_q(m: &mut lean_types::monad::MetaM<'_>, decl0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_types::init::data::format::basic::Format>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_InfoTree_Util_0__Lean_Elab_Info_fmtHover_x3f_fmtModule_x3f"(decl0, m..4);
     /// `Lean.Elab.InfoTree.visitM`
-    pub fn visit_m<T0: lean_obj::Value>(inst2: lean_types::init::prelude::Monad<T0>, pre_node3: lean_obj::Obj, post_node4: lean_obj::Obj, ctx_5: lean_types::Option<lean_types::lean::elab::info_tree::types::ContextInfo>, a6: lean_types::lean::elab::info_tree::types::InfoTree) -> T0 = "l_Lean_Elab_InfoTree_visitM"(_, _, inst2, pre_node3, post_node4, ctx_5, a6);
+    pub fn visit_m<T0: lean_obj::Value>(inst2: lean_types::init::prelude::Monad<T0>, pre_node3: lean_obj::Obj, post_node4: lean_obj::Obj, ctx_q5: lean_types::Option<lean_types::lean::elab::info_tree::types::ContextInfo>, a6: lean_types::lean::elab::info_tree::types::InfoTree) -> T0 = "l_Lean_Elab_InfoTree_visitM"(_, _, inst2, pre_node3, post_node4, ctx_q5, a6);
     /// `Lean.Elab.Info.docString?`
     pub fn doc_string_q(m: &mut lean_types::monad::MetaM<'_>, i0: lean_types::lean::elab::info_tree::types::Info) -> core::result::Result<lean_types::Option<lean_obj::LString>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Info_docString_x3f"(i0, m..4);
     /// `Lean.Elab.InfoTree.collectNodesBottomUp`
@@ -56,9 +56,9 @@ lean_obj::import! {
     /// `Lean.Elab.InfoTree.termGoalAt?`
     pub fn term_goal_at_q(t0: lean_types::lean::elab::info_tree::types::InfoTree, hover_pos1: lean_types::init::prelude::PosRaw) -> lean_types::Option<lean_types::lean::elab::info_tree::util::InfoWithCtx> = "l_Lean_Elab_InfoTree_termGoalAt_x3f";
     /// `_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.InfoTree.foldInfoTree.go`
-    pub fn fold_info_tree_go<T0: lean_obj::Value>(f1: lean_obj::Obj, ctx_2: lean_types::Option<lean_types::lean::elab::info_tree::types::ContextInfo>, a3: T0, x4: lean_types::lean::elab::info_tree::types::InfoTree) -> T0 = "l___private_Lean_Elab_InfoTree_Util_0__Lean_Elab_InfoTree_foldInfoTree_go"(_, f1, ctx_2, a3, x4);
+    pub fn fold_info_tree_go<T0: lean_obj::Value>(f1: lean_obj::Obj, ctx_q2: lean_types::Option<lean_types::lean::elab::info_tree::types::ContextInfo>, a3: T0, x4: lean_types::lean::elab::info_tree::types::InfoTree) -> T0 = "l___private_Lean_Elab_InfoTree_Util_0__Lean_Elab_InfoTree_foldInfoTree_go"(_, f1, ctx_q2, a3, x4);
     /// `_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.InfoTree.foldInfoM.go`
-    pub fn fold_info_m_go<T0: lean_obj::Value, T1: lean_obj::Value>(inst2: lean_types::init::prelude::Monad<T0>, f3: lean_obj::Obj, ctx_4: lean_types::Option<lean_types::lean::elab::info_tree::types::ContextInfo>, a5: T1, x6: lean_types::lean::elab::info_tree::types::InfoTree) -> T0 = "l___private_Lean_Elab_InfoTree_Util_0__Lean_Elab_InfoTree_foldInfoM_go"(_, _, inst2, f3, ctx_4, a5, x6);
+    pub fn fold_info_m_go<T0: lean_obj::Value, T1: lean_obj::Value>(inst2: lean_types::init::prelude::Monad<T0>, f3: lean_obj::Obj, ctx_q4: lean_types::Option<lean_types::lean::elab::info_tree::types::ContextInfo>, a5: T1, x6: lean_types::lean::elab::info_tree::types::InfoTree) -> T0 = "l___private_Lean_Elab_InfoTree_Util_0__Lean_Elab_InfoTree_foldInfoM_go"(_, _, inst2, f3, ctx_q4, a5, x6);
     /// `Lean.Elab.Info.range?`
     pub fn range_q(i0: &lean_types::lean::elab::info_tree::types::Info) -> lean_types::Option<lean_types::lean::syntax::Range> = "l_Lean_Elab_Info_range_x3f";
     /// `Lean.Elab.Info.isCompletion`

@@ -48,7 +48,7 @@ lean_obj::import! {
     /// `Lean.Syntax.ofRange`
     pub fn of_range(range0: lean_types::lean::syntax::Range, canonical1: bool) -> lean_types::init::prelude::Syntax = "l_Lean_Syntax_ofRange";
     /// `Lean.Syntax.identComponents`
-    pub fn ident_components(stx0: lean_types::init::prelude::Syntax, n_fields_1: &lean_types::Option<lean_obj::Nat>) -> lean_types::List<lean_types::init::prelude::Syntax> = "l_Lean_Syntax_identComponents";
+    pub fn ident_components(stx0: lean_types::init::prelude::Syntax, n_fields_q1: &lean_types::Option<lean_obj::Nat>) -> lean_types::List<lean_types::init::prelude::Syntax> = "l_Lean_Syntax_identComponents";
     /// `Lean.Syntax.getAntiquotSpliceContents`
     pub fn get_antiquot_splice_contents(stx0: &lean_types::init::prelude::Syntax) -> lean_obj::LArray<lean_types::init::prelude::Syntax> = "l_Lean_Syntax_getAntiquotSpliceContents";
     /// `Lean.Syntax.Traverser.left`
@@ -58,7 +58,7 @@ lean_obj::import! {
     /// `Lean.Syntax.isAntiquot`
     pub fn is_antiquot(a0: &lean_types::init::prelude::Syntax) -> bool = "l_Lean_Syntax_isAntiquot";
     /// `_private.Lean.Syntax.0.Lean.Syntax.identComponents?.nameComps`
-    pub fn ident_components_q_name_comps(n0: lean_types::init::prelude::Name, n_fields_1: &lean_types::Option<lean_obj::Nat>) -> lean_types::List<lean_types::init::prelude::Name> = "l___private_Lean_Syntax_0__Lean_Syntax_identComponents_x3f_nameComps";
+    pub fn ident_components_q_name_comps(n0: lean_types::init::prelude::Name, n_fields_q1: &lean_types::Option<lean_obj::Nat>) -> lean_types::List<lean_types::init::prelude::Name> = "l___private_Lean_Syntax_0__Lean_Syntax_identComponents_x3f_nameComps";
     /// `Lean.SourceInfo.nonCanonicalSynthetic`
     pub fn non_canonical_synthetic(a0: lean_types::init::prelude::SourceInfo) -> lean_types::init::prelude::SourceInfo = "l_Lean_SourceInfo_nonCanonicalSynthetic";
     /// `Lean.Syntax.eqWithInfoAndTraceReuse`
@@ -74,7 +74,7 @@ lean_obj::import! {
     /// `Lean.SyntaxNode.getIdAt`
     pub fn syntax_node_get_id_at(n0: &lean_types::init::prelude::Subtype<lean_types::init::prelude::Syntax, lean_obj::Obj>, i1: &lean_obj::Nat) -> lean_types::init::prelude::Name = "l_Lean_SyntaxNode_getIdAt";
     /// `_private.Lean.Syntax.0.Lean.Syntax.identComponents.nameComps`
-    pub fn ident_components_name_comps(n0: lean_types::init::prelude::Name, n_fields_1: &lean_types::Option<lean_obj::Nat>) -> lean_types::List<lean_types::init::prelude::Name> = "l___private_Lean_Syntax_0__Lean_Syntax_identComponents_nameComps";
+    pub fn ident_components_name_comps(n0: lean_types::init::prelude::Name, n_fields_q1: &lean_types::Option<lean_obj::Nat>) -> lean_types::List<lean_types::init::prelude::Name> = "l___private_Lean_Syntax_0__Lean_Syntax_identComponents_nameComps";
     /// `Lean.Syntax.instForInTopDownOfMonad.loop`
     pub fn r_loop<T0: lean_obj::Value, T2: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, f3: lean_obj::Obj, first_choice_only4: bool, stx5: lean_types::init::prelude::Syntax, b6: T2, inst7: &lean_types::init::prelude::Inhabited<T2>) -> T0 = "l_Lean_Syntax_instForInTopDownOfMonad_loop"(_, inst1, _, f3, first_choice_only4, stx5, b6, inst7);
     /// `Lean.Syntax.antiquotSuffixSplice?`
@@ -88,7 +88,7 @@ lean_obj::import! {
     /// `Lean.Syntax.Traverser.right`
     pub fn right(t0: lean_types::lean::syntax::Traverser) -> lean_types::lean::syntax::Traverser = "l_Lean_Syntax_Traverser_right";
     /// `Lean.Syntax.identComponents?`
-    pub fn ident_components_q(stx0: lean_types::init::prelude::Syntax, n_fields_1: &lean_types::Option<lean_obj::Nat>) -> lean_types::Option<lean_types::Prod<lean_types::List<lean_types::init::prelude::Syntax>, lean_types::List<lean_types::init::prelude::Syntax>>> = "l_Lean_Syntax_identComponents_x3f";
+    pub fn ident_components_q(stx0: lean_types::init::prelude::Syntax, n_fields_q1: &lean_types::Option<lean_obj::Nat>) -> lean_types::Option<lean_types::Prod<lean_types::List<lean_types::init::prelude::Syntax>, lean_types::List<lean_types::init::prelude::Syntax>>> = "l_Lean_Syntax_identComponents_x3f";
     /// `Lean.Syntax.rewriteBottomUpM`
     pub fn rewrite_bottom_up_m<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, r_fn2: lean_obj::Obj, a3: lean_types::init::prelude::Syntax) -> T0 = "l_Lean_Syntax_rewriteBottomUpM"(_, inst1, r_fn2, a3);
     /// `Lean.Syntax.Range.includes`

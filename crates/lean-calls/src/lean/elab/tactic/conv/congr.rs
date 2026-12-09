@@ -20,7 +20,7 @@ lean_obj::import! {
     /// `Lean.Elab.Tactic.Conv.evalCongr`
     pub fn eval_congr(m: &mut lean_types::monad::TacticM<'_>, a0: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Conv_evalCongr"(a0, m..8);
     /// `_private.Lean.Elab.Tactic.Conv.Congr.0.Lean.Elab.Tactic.Conv.ext`
-    pub fn ext(m: &mut lean_types::monad::TacticM<'_>, user_name_0: lean_types::Option<lean_types::init::prelude::Name>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_Conv_Congr_0__Lean_Elab_Tactic_Conv_ext"(user_name_0, m..8);
+    pub fn ext(m: &mut lean_types::monad::TacticM<'_>, user_name_q0: lean_types::Option<lean_types::init::prelude::Name>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_Conv_Congr_0__Lean_Elab_Tactic_Conv_ext"(user_name_q0, m..8);
     /// `_private.Lean.Elab.Tactic.Conv.Congr.0.Lean.Elab.Tactic.Conv.evalCongr._regBuiltin.Lean.Elab.Tactic.Conv.evalCongr_1`
     pub fn eval_congr_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Conv_Congr_0__Lean_Elab_Tactic_Conv_evalCongr___regBuiltin_Lean_Elab_Tactic_Conv_evalCongr__1";
     /// `_private.Lean.Elab.Tactic.Conv.Congr.0.Lean.Elab.Tactic.Conv.evalSkip._regBuiltin.Lean.Elab.Tactic.Conv.evalSkip.declRange_3`
@@ -40,7 +40,7 @@ lean_obj::import! {
     /// `_private.Lean.Elab.Tactic.Conv.Congr.0.Lean.Elab.Tactic.Conv.evalExt._regBuiltin.Lean.Elab.Tactic.Conv.evalExt_1`
     pub fn eval_ext_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Conv_Congr_0__Lean_Elab_Tactic_Conv_evalExt___regBuiltin_Lean_Elab_Tactic_Conv_evalExt__1";
     /// `_private.Lean.Elab.Tactic.Conv.Congr.0.Lean.Elab.Tactic.Conv.extCore`
-    pub fn ext_core(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, user_name_1: lean_types::Option<lean_types::init::prelude::Name>) -> core::result::Result<lean_types::lean::expr::MVarId, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_Conv_Congr_0__Lean_Elab_Tactic_Conv_extCore"(mvar_id0, user_name_1, m..4);
+    pub fn ext_core(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, user_name_q1: lean_types::Option<lean_types::init::prelude::Name>) -> core::result::Result<lean_types::lean::expr::MVarId, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_Conv_Congr_0__Lean_Elab_Tactic_Conv_extCore"(mvar_id0, user_name_q1, m..4);
     /// `_private.Lean.Elab.Tactic.Conv.Congr.0.Lean.Elab.Tactic.Conv.evalExt._regBuiltin.Lean.Elab.Tactic.Conv.evalExt.declRange_3`
     pub fn eval_ext_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Conv_Congr_0__Lean_Elab_Tactic_Conv_evalExt___regBuiltin_Lean_Elab_Tactic_Conv_evalExt_declRange__3";
     /// `Lean.Elab.Tactic.Conv.evalRhs`

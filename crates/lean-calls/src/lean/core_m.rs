@@ -171,7 +171,7 @@ lean_obj::import! {
     /// `Lean.Core.instantiateValueLevelParams`
     pub fn instantiate_value_level_params(m: &mut lean_types::monad::CoreM<'_>, c0: &lean_types::lean::declaration::ConstantInfo, us1: lean_types::List<lean_types::lean::level::Level>, allow_opaque2: bool) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Core_instantiateValueLevelParams"(c0, us1, allow_opaque2, m..2);
     /// `Lean.Core.wrapAsyncAsSnapshot`
-    pub fn wrap_async_as_snapshot(m: &mut lean_types::monad::CoreM<'_>, act1: lean_obj::Obj, cancel_tk_2: lean_types::Option<lean_types::init::system::cancel_token::CancelToken>, desc3: lean_obj::LString) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Core_wrapAsyncAsSnapshot"(_, act1, cancel_tk_2, desc3, m..2);
+    pub fn wrap_async_as_snapshot(m: &mut lean_types::monad::CoreM<'_>, act1: lean_obj::Obj, cancel_tk_q2: lean_types::Option<lean_types::init::system::cancel_token::CancelToken>, desc3: lean_obj::LString) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Core_wrapAsyncAsSnapshot"(_, act1, cancel_tk_q2, desc3, m..2);
     /// `_private.Lean.CoreM.0.Lean.Core.mkFreshNameImp`
     pub fn mk_fresh_name_imp(m: &mut lean_types::monad::CoreM<'_>, n0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l___private_Lean_CoreM_0__Lean_Core_mkFreshNameImp"(n0, m..2);
     /// `Lean.Core.tryCatchRuntimeEx`
@@ -279,7 +279,7 @@ lean_obj::import! {
     /// `Lean.DeclNameGenerator.mkUniqueName`
     pub fn mk_unique_name(env0: lean_types::lean::environment::LeanEnvironment, g1: lean_types::lean::core_m::DeclNameGenerator, infix2: lean_types::init::prelude::Name) -> lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean::core_m::DeclNameGenerator> = "l_Lean_DeclNameGenerator_mkUniqueName";
     /// `Lean.Core.withRestoreOrSaveFull`
-    pub fn with_restore_or_save_full<T0: lean_obj::Value>(m: &mut lean_types::monad::CoreM<'_>, reusable_result_1: lean_types::Option<lean_types::Prod<T0, lean_types::lean::core_m::SavedState>>, act2: lean_obj::Obj) -> core::result::Result<lean_types::Prod<T0, lean_types::lean::core_m::SavedState>, lean_types::lean::exception::Exception> = "l_Lean_Core_withRestoreOrSaveFull"(_, reusable_result_1, act2, m..2);
+    pub fn with_restore_or_save_full<T0: lean_obj::Value>(m: &mut lean_types::monad::CoreM<'_>, reusable_result_q1: lean_types::Option<lean_types::Prod<T0, lean_types::lean::core_m::SavedState>>, act2: lean_obj::Obj) -> core::result::Result<lean_types::Prod<T0, lean_types::lean::core_m::SavedState>, lean_types::lean::exception::Exception> = "l_Lean_Core_withRestoreOrSaveFull"(_, reusable_result_q1, act2, m..2);
     /// `Lean.ImportM.runCoreM`
     pub fn run_core_m<T0: lean_obj::Value>(x1: lean_obj::Obj, a2: &lean_types::lean::environment::Context) -> core::result::Result<T0, lean_types::init::system::io_error::Error> = "l_Lean_ImportM_runCoreM"(_, x1, a2);
     /// `Lean.DeclNameGenerator.next`
@@ -311,7 +311,7 @@ lean_obj::import! {
     /// `Lean.recordExtGenAccess`
     pub fn record_ext_gen_access<T0: lean_obj::Value>(m: &mut lean_types::monad::CoreM<'_>, ext1: lean_types::lean::environment::EnvExtension<T0>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_recordExtGenAccess"(_, ext1, m..2);
     /// `Lean.Core.wrapAsync`
-    pub fn wrap_async(m: &mut lean_types::monad::CoreM<'_>, act2: lean_obj::Obj, cancel_tk_3: lean_types::Option<lean_types::init::system::cancel_token::CancelToken>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Core_wrapAsync"(_, _, act2, cancel_tk_3, m..2);
+    pub fn wrap_async(m: &mut lean_types::monad::CoreM<'_>, act2: lean_obj::Obj, cancel_tk_q3: lean_types::Option<lean_types::init::system::cancel_token::CancelToken>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Core_wrapAsync"(_, _, act2, cancel_tk_q3, m..2);
 }
 lean_obj::global! {
     /// `Lean.Core.instMonadTraceCoreM`

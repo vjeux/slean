@@ -97,6 +97,11 @@ pub type GoalM<'a> = StateLayer<'a, meta::tactic::grind::types::Goal, GrindM<'a>
 /// `RingM := ReaderT RingM.Context GoalM` (`Lean/Meta/Tactic/Grind/Arith/CommRing/RingM.lean`).
 pub type RingM<'a> =
     ReaderLayer<'a, meta::tactic::grind::arith::comm_ring::ring_m::Context, GoalM<'a>>;
+/// `StructProjCases.M := StateRefT State CompilerM` (`Lean/Compiler/LCNF/StructProjCases.lean`).
+/// Its state is pass-internal: the Rust port keeps its own (spec 019 FR3), and the check restores
+/// Lean's cell instead of comparing it.
+pub type StructProjCasesM<'a> =
+    StateLayer<'a, crate::lean::compiler::lcnf::struct_proj_cases::State, CompilerM<'a>>;
 /// `Cutsat.SearchM := ReaderT Search.Kind (StateRefT Search.State GoalM)`
 /// (`Lean/Meta/Tactic/Grind/Arith/Cutsat/SearchM.lean`); the kind is an enumeration compiled
 /// unboxed (`u8`).

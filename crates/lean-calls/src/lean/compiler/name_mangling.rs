@@ -10,17 +10,17 @@ lean_obj::import! {
     /// `_private.Lean.Compiler.NameMangling.0.Lean.parseLowerHex?`
     pub fn parse_lower_hex_q(k0: lean_obj::Nat, s1: &lean_obj::LString, p2: lean_types::init::data::string::defs::StringPos, acc3: lean_obj::Nat) -> lean_types::Option<lean_types::Prod<lean_types::init::data::string::defs::StringPos, lean_obj::Nat>> = "l___private_Lean_Compiler_NameMangling_0__Lean_parseLowerHex_x3f";
     /// `Lean.mkModuleInitializationStem`
-    pub fn mk_module_initialization_stem(module_name0: lean_types::init::prelude::Name, pkg_1: &lean_types::Option<lean_obj::LString>) -> lean_obj::LString = "l_Lean_mkModuleInitializationStem";
+    pub fn mk_module_initialization_stem(module_name0: lean_types::init::prelude::Name, pkg_q1: &lean_types::Option<lean_obj::LString>) -> lean_obj::LString = "l_Lean_mkModuleInitializationStem";
     /// `Lean.mkMangledBoxedName`
     pub fn mk_mangled_boxed_name(s0: lean_obj::LString) -> lean_obj::LString = "lean_mk_mangled_boxed_name";
     /// `_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux`
     pub fn demangle_aux(s0: &lean_obj::LString, p01: lean_types::init::data::string::defs::StringPos, res2: lean_types::init::prelude::Name, acc3: lean_obj::LString, ucount4: lean_obj::Nat) -> lean_types::init::prelude::Name = "l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux";
     /// `Lean.mkModuleInitializationFunctionName`
-    pub fn mk_module_initialization_function_name(module_name0: lean_types::init::prelude::Name, pkg_1: &lean_types::Option<lean_obj::LString>, phases2: u8) -> lean_obj::LString = "l_Lean_mkModuleInitializationFunctionName";
+    pub fn mk_module_initialization_function_name(module_name0: lean_types::init::prelude::Name, pkg_q1: &lean_types::Option<lean_obj::LString>, phases2: u8) -> lean_obj::LString = "l_Lean_mkModuleInitializationFunctionName";
     /// `_private.Lean.Compiler.NameMangling.0.Lean.checkLowerHex`
     pub fn check_lower_hex(a0: lean_obj::Nat, s1: &lean_obj::LString, a2: lean_types::init::data::string::defs::StringPos) -> bool = "l___private_Lean_Compiler_NameMangling_0__Lean_checkLowerHex";
     /// `Lean.mkPackageSymbolPrefix`
-    pub fn mk_package_symbol_prefix(pkg_0: &lean_types::Option<lean_obj::LString>) -> lean_obj::LString = "l_Lean_mkPackageSymbolPrefix";
+    pub fn mk_package_symbol_prefix(pkg_q0: &lean_types::Option<lean_obj::LString>) -> lean_obj::LString = "l_Lean_mkPackageSymbolPrefix";
     /// `_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.decodeNum`
     pub fn decode_num(s0: &lean_obj::LString, p1: lean_types::init::data::string::defs::StringPos, res2: lean_types::init::prelude::Name, n3: lean_obj::Nat) -> lean_types::init::prelude::Name = "l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux_decodeNum";
     /// `_private.Lean.Compiler.NameMangling.0.Lean.checkDisambiguation`

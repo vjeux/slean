@@ -107,6 +107,14 @@ Lean.Util.MonadBacktrack
 Lean.Meta.Tactic.Repeat
 # IR's PhaseExt port: the extensions' globals (baseExt, monoExt, impureExt, impureSigExt).
 Lean.Compiler.LCNF.PhaseExt
+# IR's LCNF port (spec 019): what the ported modules call.
+Lean.Compiler.LCNF.Basic
+Lean.Compiler.LCNF.Types
+Lean.Compiler.LCNF.CompilerM
+Lean.Compiler.LCNF.Internalize
+Lean.Compiler.LCNF.MonoTypes
+Lean.Compiler.LCNF.InferType
+Lean.Compiler.LCNF.StructProjCases
 Lean.Meta.Tactic.Grind.Arith.Linear.StructId
 Lean.ToExpr
 # Elaborator core's DiscrTree queries: isRecCore, getReducibilityStatusCore, Name.quickLt,

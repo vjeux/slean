@@ -384,7 +384,7 @@ lean_obj::import! {
     /// `Lean.Meta.Grind.Solvers.mkActionCore`
     pub fn mk_action_core() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Meta_Grind_Solvers_mkActionCore";
     /// `Lean.Meta.Grind.Solvers.internalize`
-    pub fn solvers_internalize(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr, parent_1: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Solvers_internalize"(e0, parent_1, m..10);
+    pub fn solvers_internalize(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr, parent_q1: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Solvers_internalize"(e0, parent_q1, m..10);
     /// `Lean.Meta.Grind.updateLastTag`
     pub fn update_last_tag(m: &mut lean_types::monad::GoalM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_updateLastTag"(m..10);
     /// `Lean.Meta.Grind.ENode.isRoot`
@@ -602,7 +602,7 @@ lean_obj::import! {
     /// `_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.Solvers.mergeTerms.go.match_1.splitter`
     pub fn match_1_splitter_private<T0: lean_obj::Value>(x1: lean_types::Prod<lean_types::lean::meta::tactic::grind::types::SolverTerms, lean_types::lean::meta::tactic::grind::types::PendingSolverPropagationsData>, h_12: lean_obj::Obj) -> T0 = "l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_Solvers_mergeTerms_go_match__1_splitter"(_, x1, h_12);
     /// `Lean.Meta.Grind.internalize`
-    pub fn grind_internalize(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr, generation1: lean_obj::Nat, parent_2: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "lean_grind_internalize"(e0, generation1, parent_2, m..10 owned(0, 1, 2, 3, 4, 5, 6, 7, 8, 9));
+    pub fn grind_internalize(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr, generation1: lean_obj::Nat, parent_q2: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "lean_grind_internalize"(e0, generation1, parent_q2, m..10 owned(0, 1, 2, 3, 4, 5, 6, 7, 8, 9));
     /// `Lean.Meta.Grind.useFunCC`
     pub fn use_fun_cc(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_useFunCC"(e0, m..10);
     /// `Lean.Meta.Grind.SplitInfo.default.elim`

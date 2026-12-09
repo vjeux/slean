@@ -9,7 +9,27 @@
 pub mod lcnf {
     pub mod basic;
     pub mod phase_ext;
+    pub mod push_proj;
+    pub mod struct_proj_cases;
 }
 
 #[path = "gen/exports.rs"]
 pub mod exports;
+
+/// Lean's `panic!`/`unreachable!` in a pure function (`mkPanicMessageWithDecl`): prints
+/// `PANIC at {decl} {module}:{line}:{col}: {msg}` as Lean's runtime does, and returns `default`,
+/// the value of the result type's `Inhabited` instance.
+pub(crate) fn panic_at<T: lean_obj::Value>(
+    default: T,
+    decl: &str,
+    module: &str,
+    line: u32,
+    col: u32,
+    msg: &str,
+) -> T {
+    use lean_types::init::prelude::{Inhabited, InhabitedApi};
+    lean_calls::init::prelude::panic_core(
+        &Inhabited::mk(default),
+        lean_obj::LString::new(&format!("PANIC at {decl} {module}:{line}:{col}: {msg}")),
+    )
+}

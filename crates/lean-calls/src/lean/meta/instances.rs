@@ -152,7 +152,7 @@ lean_obj::import! {
     /// `Lean.Meta.Instances.eraseCore`
     pub fn erase_core(d0: lean_types::lean::meta::instances::Instances, decl_name1: lean_types::init::prelude::Name) -> lean_types::lean::meta::instances::Instances = "l_Lean_Meta_Instances_eraseCore";
     /// `_private.Lean.Meta.Instances.0.Lean.Meta.computeSynthOrder`
-    pub fn compute_synth_order(m: &mut lean_types::monad::MetaM<'_>, inst0: lean_types::lean::expr::Expr, proj_info_1: lean_types::Option<lean_types::lean::proj_fns::ProjectionFunctionInfo>) -> core::result::Result<lean_obj::LArray<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Instances_0__Lean_Meta_computeSynthOrder"(inst0, proj_info_1, m..4);
+    pub fn compute_synth_order(m: &mut lean_types::monad::MetaM<'_>, inst0: lean_types::lean::expr::Expr, proj_info_q1: lean_types::Option<lean_types::lean::proj_fns::ProjectionFunctionInfo>) -> core::result::Result<lean_obj::LArray<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Instances_0__Lean_Meta_computeSynthOrder"(inst0, proj_info_q1, m..4);
     /// `_private.Lean.Meta.Instances.0.Lean.Meta.mkInstanceKey`
     pub fn mk_instance_key(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::LArray<lean_types::lean::meta::discr_tree::types::Key>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Instances_0__Lean_Meta_mkInstanceKey"(e0, m..4);
     /// `Lean.Meta.isInstanceCore`

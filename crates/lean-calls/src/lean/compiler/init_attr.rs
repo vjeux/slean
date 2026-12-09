@@ -35,7 +35,7 @@ lean_obj::import! {
     /// `Lean.hasInitAttr`
     pub fn has_init_attr(env0: lean_types::lean::environment::LeanEnvironment, r_fn1: lean_types::init::prelude::Name) -> bool = "l_Lean_hasInitAttr";
     /// `_private.Lean.Compiler.InitAttr.0.Lean.runModInit`
-    pub fn run_mod_init(r_mod0: lean_types::init::prelude::Name, pkg_1: &lean_types::Option<lean_obj::LString>, phases2: u8) -> core::result::Result<bool, lean_types::init::system::io_error::Error> = "l___private_Lean_Compiler_InitAttr_0__Lean_runModInit";
+    pub fn run_mod_init(r_mod0: lean_types::init::prelude::Name, pkg_q1: &lean_types::Option<lean_obj::LString>, phases2: u8) -> core::result::Result<bool, lean_types::init::system::io_error::Error> = "l___private_Lean_Compiler_InitAttr_0__Lean_runModInit";
     /// `Lean.declareBuiltin`
     pub fn declare_builtin(m: &mut lean_types::monad::CoreM<'_>, for_decl0: lean_types::init::prelude::Name, value1: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_declareBuiltin"(for_decl0, value1, m..2);
     /// `Lean.getInitFnNameFor?`

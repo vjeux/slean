@@ -233,7 +233,7 @@ lean_obj::import! {
     /// `IO.getStderr`
     pub fn get_stderr() -> lean_types::init::system::io::Stream = "lean_get_stderr";
     /// `IO.Process.output`
-    pub fn output(args0: lean_types::init::system::io::SpawnArgs, input_1: &lean_types::Option<lean_obj::LString>) -> core::result::Result<lean_types::init::system::io::Output, lean_types::init::system::io_error::Error> = "l_IO_Process_output";
+    pub fn output(args0: lean_types::init::system::io::SpawnArgs, input_q1: &lean_types::Option<lean_obj::LString>) -> core::result::Result<lean_types::init::system::io::Output, lean_types::init::system::io_error::Error> = "l_IO_Process_output";
     /// `Runtime.markMultiThreaded`
     pub fn mark_multi_threaded<T0: lean_obj::Value>(a1: T0) -> T0 = "lean_runtime_mark_multi_threaded";
     /// `IO.FS.Stream.ofBuffer`
@@ -375,7 +375,7 @@ lean_obj::import! {
     /// `IO.bindTask`
     pub fn io_bind_task<T0: lean_obj::Value, T1: lean_obj::Value>(t2: lean_types::Task<T0>, f3: lean_obj::Obj, prio4: lean_obj::Nat, sync5: bool) -> lean_types::Task<lean_types::init::prelude::Except<lean_types::init::system::io_error::Error, T1>> = "l_IO_bindTask"(_, _, t2, f3, prio4, sync5);
     /// `IO.Process.run`
-    pub fn run(args0: lean_types::init::system::io::SpawnArgs, input_1: &lean_types::Option<lean_obj::LString>) -> core::result::Result<lean_obj::LString, lean_types::init::system::io_error::Error> = "l_IO_Process_run";
+    pub fn run(args0: lean_types::init::system::io::SpawnArgs, input_q1: &lean_types::Option<lean_obj::LString>) -> core::result::Result<lean_obj::LString, lean_types::init::system::io_error::Error> = "l_IO_Process_run";
     /// `IO.setAccessRights`
     pub fn io_set_access_rights(filename0: &lean_types::init::system::file_path::FilePath, mode1: &lean_types::init::system::io::FileRight) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_IO_setAccessRights";
     /// `IO.Process.Stdio.piped.elim`

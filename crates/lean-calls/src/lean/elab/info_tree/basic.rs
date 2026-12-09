@@ -17,7 +17,7 @@ lean_obj::import! {
     /// `Lean.Elab.Info.updateContext?`
     pub fn update_context_q(a0: lean_types::Option<lean_types::lean::elab::info_tree::types::ContextInfo>, a1: &lean_types::lean::elab::info_tree::types::Info) -> lean_types::Option<lean_types::lean::elab::info_tree::types::ContextInfo> = "l_Lean_Elab_Info_updateContext_x3f";
     /// `Lean.Elab.PartialContextInfo.mergeIntoOuter?`
-    pub fn merge_into_outer_q(inner0: lean_types::lean::elab::info_tree::types::PartialContextInfo, outer_1: lean_types::Option<lean_types::lean::elab::info_tree::types::ContextInfo>) -> lean_types::Option<lean_types::lean::elab::info_tree::types::ContextInfo> = "l_Lean_Elab_PartialContextInfo_mergeIntoOuter_x3f";
+    pub fn merge_into_outer_q(inner0: lean_types::lean::elab::info_tree::types::PartialContextInfo, outer_q1: lean_types::Option<lean_types::lean::elab::info_tree::types::ContextInfo>) -> lean_types::Option<lean_types::lean::elab::info_tree::types::ContextInfo> = "l_Lean_Elab_PartialContextInfo_mergeIntoOuter_x3f";
     /// `Lean.Elab.CompletionInfo.lctx`
     pub fn lctx(a0: &lean_types::lean::elab::info_tree::types::CompletionInfo) -> lean_types::lean::local_context::LocalContext = "l_Lean_Elab_CompletionInfo_lctx";
     /// `Lean.Elab.InfoState.substituteLazy`

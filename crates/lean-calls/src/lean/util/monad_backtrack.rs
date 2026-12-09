@@ -4,13 +4,13 @@ lean_obj::import! {
     /// `Lean.commitWhen`
     pub fn commit_when<T0: lean_obj::Value>(inst3: lean_types::init::prelude::Monad<T0>, inst4: lean_types::lean::util::monad_backtrack::MonadBacktrack<T0>, inst5: lean_types::init::prelude::MonadExcept<T0>, x6: T0) -> T0 = "l_Lean_commitWhen"(_, _, _, inst3, inst4, inst5, x6);
     /// `Lean.commitWhenSome?`
-    pub fn commit_when_some_q<T0: lean_obj::Value>(inst4: lean_types::init::prelude::Monad<T0>, inst5: lean_types::lean::util::monad_backtrack::MonadBacktrack<T0>, inst6: lean_types::init::prelude::MonadExcept<T0>, x_7: T0) -> T0 = "l_Lean_commitWhenSome_x3f"(_, _, _, _, inst4, inst5, inst6, x_7);
+    pub fn commit_when_some_q<T0: lean_obj::Value>(inst4: lean_types::init::prelude::Monad<T0>, inst5: lean_types::lean::util::monad_backtrack::MonadBacktrack<T0>, inst6: lean_types::init::prelude::MonadExcept<T0>, x_q7: T0) -> T0 = "l_Lean_commitWhenSome_x3f"(_, _, _, _, inst4, inst5, inst6, x_q7);
     /// `Lean.observing?`
     pub fn observing_q<T0: lean_obj::Value>(inst4: lean_types::init::prelude::Monad<T0>, inst5: lean_types::lean::util::monad_backtrack::MonadBacktrack<T0>, inst6: lean_types::init::prelude::MonadExcept<T0>, x7: T0) -> T0 = "l_Lean_observing_x3f"(_, _, _, _, inst4, inst5, inst6, x7);
     /// `Lean.commitIfNoEx`
     pub fn commit_if_no_ex<T0: lean_obj::Value>(inst4: lean_types::init::prelude::Monad<T0>, inst5: lean_types::lean::util::monad_backtrack::MonadBacktrack<T0>, inst6: lean_types::init::prelude::MonadExcept<T0>, x7: T0) -> T0 = "l_Lean_commitIfNoEx"(_, _, _, _, inst4, inst5, inst6, x7);
     /// `Lean.commitWhenSomeNoEx?`
-    pub fn commit_when_some_no_ex_q<T0: lean_obj::Value>(inst4: lean_types::init::prelude::Monad<T0>, inst5: lean_types::lean::util::monad_backtrack::MonadBacktrack<T0>, inst6: lean_types::init::prelude::MonadExcept<T0>, x_7: T0) -> T0 = "l_Lean_commitWhenSomeNoEx_x3f"(_, _, _, _, inst4, inst5, inst6, x_7);
+    pub fn commit_when_some_no_ex_q<T0: lean_obj::Value>(inst4: lean_types::init::prelude::Monad<T0>, inst5: lean_types::lean::util::monad_backtrack::MonadBacktrack<T0>, inst6: lean_types::init::prelude::MonadExcept<T0>, x_q7: T0) -> T0 = "l_Lean_commitWhenSomeNoEx_x3f"(_, _, _, _, inst4, inst5, inst6, x_q7);
     /// `Lean.withoutModifyingState`
     pub fn without_modifying_state<T0: lean_obj::Value>(inst3: lean_types::init::prelude::Monad<T0>, inst4: lean_types::init::control::except::MonadFinally<T0>, inst5: lean_types::lean::util::monad_backtrack::MonadBacktrack<T0>, x6: T0) -> T0 = "l_Lean_withoutModifyingState"(_, _, _, inst3, inst4, inst5, x6);
     /// `Lean.instMonadBacktrackExceptTOfMonad`

@@ -91,7 +91,7 @@ lean_obj::import! {
     /// `Lean.mkLevelSucc`
     pub fn mk_level_succ(u0: lean_types::lean::level::Level) -> lean_types::lean::level::Level = "l_Lean_mkLevelSucc";
     /// `Lean.Level.quote`
-    pub fn level_quote(u0: lean_types::lean::level::Level, prec1: &lean_obj::Nat, mvars2: bool, l_index_3: lean_obj::Obj) -> lean_types::init::prelude::TSyntax = "l_Lean_Level_quote";
+    pub fn level_quote(u0: lean_types::lean::level::Level, prec1: &lean_obj::Nat, mvars2: bool, l_index_q3: lean_obj::Obj) -> lean_types::init::prelude::TSyntax = "l_Lean_Level_quote";
     /// `Lean.Level.occurs`
     pub fn occurs(a0: &lean_types::lean::level::Level, a1: &lean_types::lean::level::Level) -> bool = "l_Lean_Level_occurs";
     /// `Lean.Level.succ.elim`
@@ -163,7 +163,7 @@ lean_obj::import! {
     /// `Lean.Level.isIMax`
     pub fn is_i_max(a0: &lean_types::lean::level::Level) -> bool = "l_Lean_Level_isIMax";
     /// `Lean.Level.format`
-    pub fn level_format(u0: lean_types::lean::level::Level, mvars1: bool, l_index_2: lean_obj::Obj) -> lean_types::init::data::format::basic::Format = "l_Lean_Level_format";
+    pub fn level_format(u0: lean_types::lean::level::Level, mvars1: bool, l_index_q2: lean_obj::Obj) -> lean_types::init::data::format::basic::Format = "l_Lean_Level_format";
     /// `_private.Lean.Level.0.Lean.Level.geq.go`
     pub fn geq_go(u0: &lean_types::lean::level::Level, v1: &lean_types::lean::level::Level) -> bool = "l___private_Lean_Level_0__Lean_Level_geq_go";
     /// `Lean.Level.PP.Result.leaf.elim`

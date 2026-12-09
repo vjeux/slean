@@ -2,9 +2,9 @@
 // `Lean.Util.ReplaceExpr`: 3 imports.
 lean_obj::import! {
     /// `Lean.Expr.replace`
-    pub fn replace(f_0: &lean_obj::Obj, e1: &lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = "l_Lean_Expr_replace";
+    pub fn replace(f_q0: &lean_obj::Obj, e1: &lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = "l_Lean_Expr_replace";
     /// `Lean.Expr.replaceNoCache`
-    pub fn replace_no_cache(f_0: lean_obj::Obj, e1: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = "l_Lean_Expr_replaceNoCache";
+    pub fn replace_no_cache(f_q0: lean_obj::Obj, e1: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = "l_Lean_Expr_replaceNoCache";
     /// `Lean.Expr.replaceImpl`
-    pub fn replace_impl(f_0: &lean_obj::Obj, e1: &lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = "lean_replace_expr";
+    pub fn replace_impl(f_q0: &lean_obj::Obj, e1: &lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = "lean_replace_expr";
 }

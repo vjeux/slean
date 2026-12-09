@@ -12,7 +12,7 @@ lean_obj::import! {
     /// `Lean.Elab.CommandInfo.format`
     pub fn command_info_format(ctx0: lean_types::lean::elab::info_tree::types::ContextInfo, info1: lean_types::lean::elab::info_tree::types::CommandInfo) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::init::system::io_error::Error> = "l_Lean_Elab_CommandInfo_format";
     /// `_private.Lean.Elab.InfoTree.Main.0.Lean.Elab.withSavedPartialInfoContext`
-    pub fn with_saved_partial_info_context<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::elab::info_tree::types::MonadInfoTree<T0>, inst4: lean_types::init::control::except::MonadFinally<T0>, x5: T0, ctx_6: T0) -> T0 = "l___private_Lean_Elab_InfoTree_Main_0__Lean_Elab_withSavedPartialInfoContext"(_, inst1, inst2, _, inst4, x5, ctx_6);
+    pub fn with_saved_partial_info_context<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::elab::info_tree::types::MonadInfoTree<T0>, inst4: lean_types::init::control::except::MonadFinally<T0>, x5: T0, ctx_q6: T0) -> T0 = "l___private_Lean_Elab_InfoTree_Main_0__Lean_Elab_withSavedPartialInfoContext"(_, inst1, inst2, _, inst4, x5, ctx_q6);
     /// `Lean.Elab.withInfoHole`
     pub fn with_info_hole<T0: lean_obj::Value>(inst2: lean_types::init::control::except::MonadFinally<T0>, inst3: lean_types::init::prelude::Monad<T0>, inst4: lean_types::lean::elab::info_tree::types::MonadInfoTree<T0>, mvar_id5: lean_types::lean::expr::MVarId, x6: T0) -> T0 = "l_Lean_Elab_withInfoHole"(_, _, inst2, inst3, inst4, mvar_id5, x6);
     /// `Lean.Elab.TermInfo.runMetaM`
@@ -28,7 +28,7 @@ lean_obj::import! {
     /// `Lean.Elab.withInfoContext`
     pub fn with_info_context<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::elab::info_tree::types::MonadInfoTree<T0>, inst4: lean_types::init::control::except::MonadFinally<T0>, x5: T0, mk_info6: T0) -> T0 = "l_Lean_Elab_withInfoContext"(_, inst1, inst2, _, inst4, x5, mk_info6);
     /// `Lean.Elab.InfoTree.format`
-    pub fn info_tree_format(tree0: lean_types::lean::elab::info_tree::types::InfoTree, ctx_1: lean_types::Option<lean_types::lean::elab::info_tree::types::ContextInfo>) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::init::system::io_error::Error> = "l_Lean_Elab_InfoTree_format";
+    pub fn info_tree_format(tree0: lean_types::lean::elab::info_tree::types::InfoTree, ctx_q1: lean_types::Option<lean_types::lean::elab::info_tree::types::ContextInfo>) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::init::system::io_error::Error> = "l_Lean_Elab_InfoTree_format";
     /// `_private.Lean.Elab.InfoTree.Main.0.Lean.Elab.formatElabInfo`
     pub fn format_elab_info(ctx0: lean_types::lean::elab::info_tree::types::ContextInfo, info1: lean_types::lean::elab::info_tree::types::ElabInfo) -> lean_types::init::data::format::basic::Format = "l___private_Lean_Elab_InfoTree_Main_0__Lean_Elab_formatElabInfo";
     /// `Lean.Elab.withEnableInfoTree`
@@ -56,7 +56,7 @@ lean_obj::import! {
     /// `Lean.Elab.addCompletionInfo`
     pub fn add_completion_info<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::elab::info_tree::types::MonadInfoTree<T0>, info3: lean_types::lean::elab::info_tree::types::CompletionInfo) -> T0 = "l_Lean_Elab_addCompletionInfo"(_, inst1, inst2, info3);
     /// `Lean.Elab.realizeGlobalConstNoOverloadWithInfo`
-    pub fn realize_global_const_no_overload_with_info(m: &mut lean_types::monad::CoreM<'_>, id0: lean_types::init::prelude::Syntax, expected_type_1: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_Elab_realizeGlobalConstNoOverloadWithInfo"(id0, expected_type_1, m..2);
+    pub fn realize_global_const_no_overload_with_info(m: &mut lean_types::monad::CoreM<'_>, id0: lean_types::init::prelude::Syntax, expected_type_q1: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_Elab_realizeGlobalConstNoOverloadWithInfo"(id0, expected_type_q1, m..2);
     /// `Lean.Elab.FVarAliasInfo.format`
     pub fn f_var_alias_info_format(info0: lean_types::lean::elab::info_tree::types::FVarAliasInfo) -> lean_types::init::data::format::basic::Format = "l_Lean_Elab_FVarAliasInfo_format";
     /// `Lean.Elab.DelabTermInfo.docString?`
@@ -72,7 +72,7 @@ lean_obj::import! {
     /// `Lean.Elab.getResetInfoTrees`
     pub fn get_reset_info_trees<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::elab::info_tree::types::MonadInfoTree<T0>) -> T0 = "l_Lean_Elab_getResetInfoTrees"(_, inst1, inst2);
     /// `Lean.Elab.realizeGlobalConstWithInfos`
-    pub fn realize_global_const_with_infos(m: &mut lean_types::monad::CoreM<'_>, id0: lean_types::init::prelude::Syntax, expected_type_1: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::List<lean_types::init::prelude::Name>, lean_types::lean::exception::Exception> = "l_Lean_Elab_realizeGlobalConstWithInfos"(id0, expected_type_1, m..2);
+    pub fn realize_global_const_with_infos(m: &mut lean_types::monad::CoreM<'_>, id0: lean_types::init::prelude::Syntax, expected_type_q1: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::List<lean_types::init::prelude::Name>, lean_types::lean::exception::Exception> = "l_Lean_Elab_realizeGlobalConstWithInfos"(id0, expected_type_q1, m..2);
     /// `Lean.Elab.getInfoHoleIdAssignment?`
     pub fn get_info_hole_id_assignment_q<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::elab::info_tree::types::MonadInfoTree<T0>, mvar_id3: lean_types::lean::expr::MVarId) -> T0 = "l_Lean_Elab_getInfoHoleIdAssignment_x3f"(_, inst1, inst2, mvar_id3);
     /// `Lean.Elab.assignInfoHoleId`
@@ -92,7 +92,7 @@ lean_obj::import! {
     /// `_private.Lean.Elab.InfoTree.Main.0.Lean.Elab.modifyInfoTrees`
     pub fn modify_info_trees<T0: lean_obj::Value>(inst1: lean_types::lean::elab::info_tree::types::MonadInfoTree<T0>, f2: lean_obj::Obj) -> T0 = "l___private_Lean_Elab_InfoTree_Main_0__Lean_Elab_modifyInfoTrees"(_, inst1, f2);
     /// `Lean.Elab.addConstInfo`
-    pub fn add_const_info<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::elab::info_tree::types::MonadInfoTree<T0>, inst3: lean_types::lean::environment::MonadEnv<T0>, inst4: lean_types::lean::exception::MonadError<T0>, stx5: lean_types::init::prelude::Syntax, n6: lean_types::init::prelude::Name, expected_type_7: lean_types::Option<lean_types::lean::expr::Expr>) -> T0 = "l_Lean_Elab_addConstInfo"(_, inst1, inst2, inst3, inst4, stx5, n6, expected_type_7);
+    pub fn add_const_info<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::elab::info_tree::types::MonadInfoTree<T0>, inst3: lean_types::lean::environment::MonadEnv<T0>, inst4: lean_types::lean::exception::MonadError<T0>, stx5: lean_types::init::prelude::Syntax, n6: lean_types::init::prelude::Name, expected_type_q7: lean_types::Option<lean_types::lean::expr::Expr>) -> T0 = "l_Lean_Elab_addConstInfo"(_, inst1, inst2, inst3, inst4, stx5, n6, expected_type_q7);
     /// `Lean.Elab.MacroExpansionInfo.format`
     pub fn macro_expansion_info_format(ctx0: &lean_types::lean::elab::info_tree::types::ContextInfo, info1: lean_types::lean::elab::info_tree::types::MacroExpansionInfo) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::init::system::io_error::Error> = "l_Lean_Elab_MacroExpansionInfo_format";
     /// `Lean.Elab.ContextInfo.ppGoals`

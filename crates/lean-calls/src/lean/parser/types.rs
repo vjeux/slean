@@ -52,7 +52,7 @@ lean_obj::import! {
     /// `Lean.Parser.ParserState.toErrorMsg`
     pub fn to_error_msg(ctx0: lean_types::lean::parser::types::InputContext, s1: lean_types::lean::parser::types::ParserState) -> lean_obj::LString = "l_Lean_Parser_ParserState_toErrorMsg";
     /// `Lean.Parser.ParserState.mkErrorAt`
-    pub fn mk_error_at(s0: lean_types::lean::parser::types::ParserState, msg1: lean_obj::LString, pos2: lean_types::init::prelude::PosRaw, init_stack_sz_3: &lean_types::Option<lean_obj::Nat>) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_ParserState_mkErrorAt";
+    pub fn mk_error_at(s0: lean_types::lean::parser::types::ParserState, msg1: lean_obj::LString, pos2: lean_types::init::prelude::PosRaw, init_stack_sz_q3: &lean_types::Option<lean_obj::Nat>) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_ParserState_mkErrorAt";
     /// `Lean.Parser.SyntaxStack.push`
     pub fn push(stack0: lean_types::lean::parser::types::SyntaxStack, a1: lean_types::init::prelude::Syntax) -> lean_types::lean::parser::types::SyntaxStack = "l_Lean_Parser_SyntaxStack_push";
     /// `Lean.Parser.ParserState.hasError`
@@ -152,7 +152,7 @@ lean_obj::import! {
     /// `Lean.Parser.FirstTokens.unknown.elim`
     pub fn unknown_elim<T0: lean_obj::Value>(t1: lean_types::lean::parser::types::FirstTokens, unknown3: T0) -> T0 = "l_Lean_Parser_FirstTokens_unknown_elim"(_, t1, _, unknown3);
     /// `Lean.Parser.ParserState.mkErrorsAt`
-    pub fn mk_errors_at(s0: lean_types::lean::parser::types::ParserState, ex1: lean_types::List<lean_obj::LString>, pos2: lean_types::init::prelude::PosRaw, init_stack_sz_3: &lean_types::Option<lean_obj::Nat>) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_ParserState_mkErrorsAt";
+    pub fn mk_errors_at(s0: lean_types::lean::parser::types::ParserState, ex1: lean_types::List<lean_obj::LString>, pos2: lean_types::init::prelude::PosRaw, init_stack_sz_q3: &lean_types::Option<lean_obj::Nat>) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_ParserState_mkErrorsAt";
     /// `Lean.Parser.FirstTokens.merge`
     pub fn first_tokens_merge(a0: lean_types::lean::parser::types::FirstTokens, a1: lean_types::lean::parser::types::FirstTokens) -> lean_types::lean::parser::types::FirstTokens = "l_Lean_Parser_FirstTokens_merge";
 }

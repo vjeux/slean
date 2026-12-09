@@ -97,7 +97,7 @@ lean_obj::import! {
     /// `Lean.Meta.mkFreshExprSyntheticOpaqueMVar`
     pub fn mk_fresh_expr_synthetic_opaque_m_var(m: &mut lean_types::monad::MetaM<'_>, r_type0: lean_types::lean::expr::Expr, tag1: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_mkFreshExprSyntheticOpaqueMVar"(r_type0, tag1, m..4);
     /// `Lean.Meta.throwTacticEx`
-    pub fn throw_tactic_ex<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, tactic_name1: lean_types::init::prelude::Name, mvar_id2: lean_types::lean::expr::MVarId, msg_3: lean_types::Option<lean_types::lean::message::MessageData>) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_throwTacticEx"(_, tactic_name1, mvar_id2, msg_3, m..4);
+    pub fn throw_tactic_ex<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, tactic_name1: lean_types::init::prelude::Name, mvar_id2: lean_types::lean::expr::MVarId, msg_q3: lean_types::Option<lean_types::lean::message::MessageData>) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_throwTacticEx"(_, tactic_name1, mvar_id2, msg_q3, m..4);
     /// `Lean.MVarId.inferInstance`
     pub fn infer_instance(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_MVarId_inferInstance"(mvar_id0, m..4);
 }

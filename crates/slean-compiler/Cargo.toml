@@ -10,6 +10,10 @@ repository.workspace = true
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
 lean-calls = { path = "../lean-calls" }
+# Lean's containers (Std.HashSet & co.) with Lean's algorithms, for results that escape.
+lean-containers = { path = "../lean-containers" }
+# Pass-internal maps (spec 019 FR3).
+rustc-hash = "2"
 # Keyed recording for incremental reuse (PhaseExt's lookups and saves).
 slean-record = { path = "../slean-record", features = ["keyed"] }
 # The swap and check machinery the generated export! entries call.

@@ -222,7 +222,9 @@ fn parent_name(n: &Name) -> Option<String> {
 pub(crate) fn param_name(binder: &str) -> String {
     let base = binder.split("._@").next().unwrap_or(binder);
     let last = base.rsplit('.').next().unwrap_or(base);
-    snake(if last.is_empty() { "x" } else { last })
+    // As the views name fields (`objs?` is `objs_q`): a bare `_` would double with the index.
+    let last = last.replace('?', "_q").replace('!', "_bang");
+    snake(if last.is_empty() { "x" } else { &last })
 }
 
 /// The type parameters `T<i>` a Rust type mentions.
@@ -490,6 +492,14 @@ pub(crate) const IMPORT_HANDLES: &[(&str, &str, usize, &str)] = &[
         "SearchM",
         12,
         "scr--r-r-c-c",
+    ),
+    // `StateRefT State CompilerM`: a pass-internal state the Rust port keeps itself (spec 019
+    // FR3), restored rather than compared.
+    (
+        "Lean.Compiler.LCNF.StructProjCases.M",
+        "StructProjCasesM",
+        5,
+        "r-c-c",
     ),
 ];
 

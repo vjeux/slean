@@ -143,7 +143,7 @@ lean_obj::import! {
     /// `Lean.Meta.mkOfEqFalse`
     pub fn mk_of_eq_false(m: &mut lean_types::monad::MetaM<'_>, h0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_mkOfEqFalse"(h0, m..4);
     /// `Lean.Meta.mkEqTrans?`
-    pub fn mk_eq_trans_q(m: &mut lean_types::monad::MetaM<'_>, h1_0: lean_types::Option<lean_types::lean::expr::Expr>, h2_1: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_mkEqTrans_x3f"(h1_0, h2_1, m..4);
+    pub fn mk_eq_trans_q(m: &mut lean_types::monad::MetaM<'_>, h1_q0: lean_types::Option<lean_types::lean::expr::Expr>, h2_q1: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_mkEqTrans_x3f"(h1_q0, h2_q1, m..4);
     /// `Lean.Meta.mkCongr`
     pub fn mk_congr(m: &mut lean_types::monad::MetaM<'_>, h10: lean_types::lean::expr::Expr, h21: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_mkCongr"(h10, h21, m..4);
     /// `Lean.Meta.mkImpCongr`

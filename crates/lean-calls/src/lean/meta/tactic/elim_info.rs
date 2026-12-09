@@ -91,11 +91,11 @@
 // skipped `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._closed_11._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.Meta.getElimInfo`
-    pub fn get_elim_info(m: &mut lean_types::monad::MetaM<'_>, elim_name0: lean_types::init::prelude::Name, base_decl_name_1: lean_types::Option<lean_types::init::prelude::Name>) -> core::result::Result<lean_types::lean::meta::tactic::elim_info::ElimInfo, lean_types::lean::exception::Exception> = "l_Lean_Meta_getElimInfo"(elim_name0, base_decl_name_1, m..4);
+    pub fn get_elim_info(m: &mut lean_types::monad::MetaM<'_>, elim_name0: lean_types::init::prelude::Name, base_decl_name_q1: lean_types::Option<lean_types::init::prelude::Name>) -> core::result::Result<lean_types::lean::meta::tactic::elim_info::ElimInfo, lean_types::lean::exception::Exception> = "l_Lean_Meta_getElimInfo"(elim_name0, base_decl_name_q1, m..4);
     /// `Lean.Meta.addCustomEliminatorEntry`
     pub fn add_custom_eliminator_entry(es0: lean_types::lean::meta::tactic::elim_info::CustomEliminators, e1: lean_types::lean::meta::tactic::elim_info::CustomEliminator) -> lean_types::lean::meta::tactic::elim_info::CustomEliminators = "l_Lean_Meta_addCustomEliminatorEntry";
     /// `Lean.Meta.getElimExprInfo`
-    pub fn get_elim_expr_info(m: &mut lean_types::monad::MetaM<'_>, elim_expr0: lean_types::lean::expr::Expr, base_decl_name_1: lean_types::Option<lean_types::init::prelude::Name>) -> core::result::Result<lean_types::lean::meta::tactic::elim_info::ElimInfo, lean_types::lean::exception::Exception> = "l_Lean_Meta_getElimExprInfo"(elim_expr0, base_decl_name_1, m..4);
+    pub fn get_elim_expr_info(m: &mut lean_types::monad::MetaM<'_>, elim_expr0: lean_types::lean::expr::Expr, base_decl_name_q1: lean_types::Option<lean_types::init::prelude::Name>) -> core::result::Result<lean_types::lean::meta::tactic::elim_info::ElimInfo, lean_types::lean::exception::Exception> = "l_Lean_Meta_getElimExprInfo"(elim_expr0, base_decl_name_q1, m..4);
     /// `Lean.Meta.instReprCustomEliminator.repr`
     pub fn inst_repr_custom_eliminator_repr(x0: lean_types::lean::meta::tactic::elim_info::CustomEliminator, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Meta_instReprCustomEliminator_repr";
     /// `Lean.Meta.altArity`

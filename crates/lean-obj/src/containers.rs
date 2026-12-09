@@ -226,6 +226,13 @@ impl<T: Value> Default for LArray<T> {
     }
 }
 
+/// `Array.map`-style construction: the elements pushed in order.
+impl<T: Value> FromIterator<T> for LArray<T> {
+    fn from_iter<I: IntoIterator<Item = T>>(it: I) -> Self {
+        it.into_iter().fold(Self::new(), |a, x| a.push(x))
+    }
+}
+
 /// A Lean `String`.
 #[repr(transparent)]
 #[derive(Clone)]

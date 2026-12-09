@@ -41,7 +41,7 @@ lean_obj::import! {
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Util.0.Lean.Meta.Grind.Arith.CollectDecVars.alreadyVisited.unsafe_1`
     pub fn unsafe_1<T0: lean_obj::Value>(c1: &T0) -> u64 = "l___private_Lean_Meta_Tactic_Grind_Arith_Util_0__Lean_Meta_Grind_Arith_CollectDecVars_alreadyVisited_unsafe__1"(_, c1);
     /// `Lean.Meta.Grind.Arith.isIntModuleVirtualParent`
-    pub fn is_int_module_virtual_parent(parent_0: &lean_types::Option<lean_types::lean::expr::Expr>) -> bool = "l_Lean_Meta_Grind_Arith_isIntModuleVirtualParent";
+    pub fn is_int_module_virtual_parent(parent_q0: &lean_types::Option<lean_types::lean::expr::Expr>) -> bool = "l_Lean_Meta_Grind_Arith_isIntModuleVirtualParent";
     /// `Lean.Meta.Grind.Arith.isNatAdd`
     pub fn is_nat_add(e0: lean_types::lean::expr::Expr) -> bool = "l_Lean_Meta_Grind_Arith_isNatAdd";
     /// `Lean.Meta.Grind.Arith.isNatNum?`

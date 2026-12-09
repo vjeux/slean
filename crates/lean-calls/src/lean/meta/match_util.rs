@@ -4,7 +4,7 @@ lean_obj::import! {
     /// `Lean.Meta.matchEqHEq?`
     pub fn match_eq_h_eq_q(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_matchEqHEq_x3f"(e0, m..4);
     /// `Lean.Meta.matchHelper?`
-    pub fn match_helper_q<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, e1: lean_types::lean::expr::Expr, p_2: lean_obj::Obj) -> core::result::Result<lean_types::Option<T0>, lean_types::lean::exception::Exception> = "l_Lean_Meta_matchHelper_x3f"(_, e1, p_2, m..4);
+    pub fn match_helper_q<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, e1: lean_types::lean::expr::Expr, p_q2: lean_obj::Obj) -> core::result::Result<lean_types::Option<T0>, lean_types::lean::exception::Exception> = "l_Lean_Meta_matchHelper_x3f"(_, e1, p_q2, m..4);
     /// `Lean.Meta.matchFalse`
     pub fn match_false(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_matchFalse"(e0, m..4);
     /// `Lean.Meta.matchEqHEqLHS?`

@@ -20,15 +20,15 @@ lean_obj::import! {
     /// `_private.Lean.Meta.FunInfo.0.Lean.Meta.updateHasFwdDeps`
     pub fn update_has_fwd_deps(pinfo0: lean_obj::LArray<lean_types::lean::meta::basic::ParamInfo>, back_deps1: &lean_obj::LArray<lean_obj::Nat>) -> lean_obj::LArray<lean_types::lean::meta::basic::ParamInfo> = "l___private_Lean_Meta_FunInfo_0__Lean_Meta_updateHasFwdDeps";
     /// `Lean.Meta.getFunInfo`
-    pub fn get_fun_info(m: &mut lean_types::monad::MetaM<'_>, r_fn0: lean_types::lean::expr::Expr, max_args_1: lean_types::Option<lean_obj::Nat>) -> core::result::Result<lean_types::lean::meta::basic::FunInfo, lean_types::lean::exception::Exception> = "l_Lean_Meta_getFunInfo"(r_fn0, max_args_1, m..4);
+    pub fn get_fun_info(m: &mut lean_types::monad::MetaM<'_>, r_fn0: lean_types::lean::expr::Expr, max_args_q1: lean_types::Option<lean_obj::Nat>) -> core::result::Result<lean_types::lean::meta::basic::FunInfo, lean_types::lean::exception::Exception> = "l_Lean_Meta_getFunInfo"(r_fn0, max_args_q1, m..4);
     /// `_private.Lean.Meta.FunInfo.0.Lean.Meta.checkFunInfoCache`
-    pub fn check_fun_info_cache(m: &mut lean_types::monad::MetaM<'_>, r_fn0: lean_types::lean::expr::Expr, max_args_1: lean_types::Option<lean_obj::Nat>, k2: lean_obj::Obj) -> core::result::Result<lean_types::lean::meta::basic::FunInfo, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_FunInfo_0__Lean_Meta_checkFunInfoCache"(r_fn0, max_args_1, k2, m..4);
+    pub fn check_fun_info_cache(m: &mut lean_types::monad::MetaM<'_>, r_fn0: lean_types::lean::expr::Expr, max_args_q1: lean_types::Option<lean_obj::Nat>, k2: lean_obj::Obj) -> core::result::Result<lean_types::lean::meta::basic::FunInfo, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_FunInfo_0__Lean_Meta_checkFunInfoCache"(r_fn0, max_args_q1, k2, m..4);
     /// `_private.Lean.Meta.FunInfo.0.Lean.Meta.collectDeps.visit`
     pub fn visit(fvars0: &lean_obj::LArray<lean_types::lean::expr::Expr>, e1: &lean_types::lean::expr::Expr, deps2: lean_obj::LArray<lean_obj::Nat>) -> lean_obj::LArray<lean_obj::Nat> = "l___private_Lean_Meta_FunInfo_0__Lean_Meta_collectDeps_visit";
     /// `_private.Lean.Meta.FunInfo.0.Lean.Meta.instHashableFunInfoEnvCacheKey.hash`
     pub fn hash(x0: &lean_types::lean::meta::fun_info::FunInfoEnvCacheKey) -> u64 = "l___private_Lean_Meta_FunInfo_0__Lean_Meta_instHashableFunInfoEnvCacheKey_hash";
     /// `_private.Lean.Meta.FunInfo.0.Lean.Meta.getFunInfoAux`
-    pub fn get_fun_info_aux(m: &mut lean_types::monad::MetaM<'_>, r_fn0: lean_types::lean::expr::Expr, max_args_1: lean_types::Option<lean_obj::Nat>) -> core::result::Result<lean_types::lean::meta::basic::FunInfo, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_FunInfo_0__Lean_Meta_getFunInfoAux"(r_fn0, max_args_1, m..4);
+    pub fn get_fun_info_aux(m: &mut lean_types::monad::MetaM<'_>, r_fn0: lean_types::lean::expr::Expr, max_args_q1: lean_types::Option<lean_obj::Nat>) -> core::result::Result<lean_types::lean::meta::basic::FunInfo, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_FunInfo_0__Lean_Meta_getFunInfoAux"(r_fn0, max_args_q1, m..4);
     /// `_private.Lean.Meta.FunInfo.0.Lean.Meta.whenHasVar`
     pub fn when_has_var<T0: lean_obj::Value>(e1: &lean_types::lean::expr::Expr, deps2: T0, k3: lean_obj::Obj) -> T0 = "l___private_Lean_Meta_FunInfo_0__Lean_Meta_whenHasVar"(_, e1, deps2, k3);
     /// `_private.Lean.Meta.FunInfo.0.Lean.Meta.instBEqFunInfoEnvCacheKey.beq`

@@ -148,7 +148,7 @@ lean_obj::import! {
     /// `Lean.Meta.getCongrSimpKindsForArgZero`
     pub fn get_congr_simp_kinds_for_arg_zero(m: &mut lean_types::monad::MetaM<'_>, info0: &lean_types::lean::meta::basic::FunInfo) -> core::result::Result<lean_obj::LArray<lean_types::Boxed<lean_types::lean::meta::congr_theorems::CongrArgKind>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_getCongrSimpKindsForArgZero"(info0, m..4);
     /// `Lean.Meta.mkCongrSimp?`
-    pub fn mk_congr_simp_q(m: &mut lean_types::monad::MetaM<'_>, f0: lean_types::lean::expr::Expr, subsingleton_inst_implicit_rhs1: bool, max_args_2: lean_types::Option<lean_obj::Nat>) -> core::result::Result<lean_types::Option<lean_types::lean::meta::congr_theorems::CongrTheorem>, lean_types::lean::exception::Exception> = "l_Lean_Meta_mkCongrSimp_x3f"(f0, subsingleton_inst_implicit_rhs1, max_args_2, m..4);
+    pub fn mk_congr_simp_q(m: &mut lean_types::monad::MetaM<'_>, f0: lean_types::lean::expr::Expr, subsingleton_inst_implicit_rhs1: bool, max_args_q2: lean_types::Option<lean_obj::Nat>) -> core::result::Result<lean_types::Option<lean_types::lean::meta::congr_theorems::CongrTheorem>, lean_types::lean::exception::Exception> = "l_Lean_Meta_mkCongrSimp_x3f"(f0, subsingleton_inst_implicit_rhs1, max_args_q2, m..4);
     /// `Lean.Meta.CongrArgKind.cast.elim`
     pub fn cast_elim<T0: lean_obj::Value>(t1: u8, cast3: &T0) -> T0 = "l_Lean_Meta_CongrArgKind_cast_elim"(_, t1, _, cast3);
     /// `_private.Lean.Meta.CongrTheorems.0.Lean.Meta.shouldUseSubsingletonInst`

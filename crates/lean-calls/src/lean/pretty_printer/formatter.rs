@@ -246,7 +246,7 @@ lean_obj::import! {
     /// `Lean.PrettyPrinter.Formatter.charLitNoAntiquot.formatter`
     pub fn char_lit_no_antiquot_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Formatter_charLitNoAntiquot_formatter"(m..4);
     /// `Lean.PrettyPrinter.Formatter.withMaybeTag`
-    pub fn with_maybe_tag(m: &mut lean_types::monad::FormatterM<'_>, pos_0: &lean_types::Option<lean_types::init::prelude::PosRaw>, x1: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Formatter_withMaybeTag"(pos_0, x1, m..4);
+    pub fn with_maybe_tag(m: &mut lean_types::monad::FormatterM<'_>, pos_q0: &lean_types::Option<lean_types::init::prelude::PosRaw>, x1: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Formatter_withMaybeTag"(pos_q0, x1, m..4);
     /// `Lean.PrettyPrinter.Formatter.trailingNode.formatter`
     pub fn trailing_node_formatter(m: &mut lean_types::monad::FormatterM<'_>, k0: lean_types::init::prelude::Name, x1: &lean_obj::Nat, x2: &lean_obj::Nat, p3: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Formatter_trailingNode_formatter"(k0, x1, x2, p3, m..4);
     /// `Lean.PrettyPrinter.Formatter.withoutInfo.formatter`

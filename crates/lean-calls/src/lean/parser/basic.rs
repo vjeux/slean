@@ -40,7 +40,7 @@ lean_obj::import! {
     /// `Lean.Parser.identFnAux`
     pub fn ident_fn_aux(start_pos0: lean_types::init::prelude::PosRaw, tk1: &lean_types::Option<lean_obj::LString>, r2: lean_types::init::prelude::Name, include_whitespace3: bool, a4: lean_types::lean::parser::types::ParserContext, a5: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_identFnAux";
     /// `Lean.Parser.runLongestMatchParser`
-    pub fn run_longest_match_parser(left_0: lean_types::Option<lean_types::init::prelude::Syntax>, start_lhs_prec1: lean_obj::Nat, p2: lean_obj::Obj, a3: lean_types::lean::parser::types::ParserContext, a4: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_runLongestMatchParser";
+    pub fn run_longest_match_parser(left_q0: lean_types::Option<lean_types::init::prelude::Syntax>, start_lhs_prec1: lean_obj::Nat, p2: lean_obj::Obj, a3: lean_types::lean::parser::types::ParserContext, a4: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_runLongestMatchParser";
     /// `Lean.Parser.decQuotDepth`
     pub fn dec_quot_depth(p0: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_decQuotDepth";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.mkResult`
@@ -132,7 +132,7 @@ lean_obj::import! {
     /// `Lean.Parser.isIdCont`
     pub fn is_id_cont(a0: &lean_types::lean::parser::types::ParserContext, a1: &lean_types::lean::parser::types::ParserState) -> bool = "l_Lean_Parser_isIdCont";
     /// `Lean.Parser.longestMatchStep`
-    pub fn longest_match_step(left_0: lean_types::Option<lean_types::init::prelude::Syntax>, start_size1: &lean_obj::Nat, start_lhs_prec2: lean_obj::Nat, start_pos3: lean_types::init::prelude::PosRaw, prev_prio4: lean_obj::Nat, prio5: lean_obj::Nat, p6: lean_obj::Obj, a7: lean_types::lean::parser::types::ParserContext, a8: lean_types::lean::parser::types::ParserState) -> lean_types::Prod<lean_types::lean::parser::types::ParserState, lean_obj::Nat> = "l_Lean_Parser_longestMatchStep";
+    pub fn longest_match_step(left_q0: lean_types::Option<lean_types::init::prelude::Syntax>, start_size1: &lean_obj::Nat, start_lhs_prec2: lean_obj::Nat, start_pos3: lean_types::init::prelude::PosRaw, prev_prio4: lean_obj::Nat, prio5: lean_obj::Nat, p6: lean_obj::Obj, a7: lean_types::lean::parser::types::ParserContext, a8: lean_types::lean::parser::types::ParserState) -> lean_types::Prod<lean_types::lean::parser::types::ParserState, lean_obj::Nat> = "l_Lean_Parser_longestMatchStep";
     /// `Lean.Parser.setExpected`
     pub fn set_expected(expected0: lean_types::List<lean_obj::LString>, a1: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_setExpected";
     /// `Lean.Parser.withoutInfo`
@@ -214,7 +214,7 @@ lean_obj::import! {
     /// `Lean.Parser.mergeOrElseErrors`
     pub fn merge_or_else_errors(s0: lean_types::lean::parser::types::ParserState, error11: lean_types::lean::parser::types::Error, ini_pos2: &lean_types::init::prelude::PosRaw, merge_errors3: bool) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_mergeOrElseErrors";
     /// `Lean.Parser.longestMatchFnAux`
-    pub fn longest_match_fn_aux(left_0: lean_types::Option<lean_types::init::prelude::Syntax>, start_size1: &lean_obj::Nat, start_lhs_prec2: lean_obj::Nat, start_pos3: lean_types::init::prelude::PosRaw, prev_prio4: lean_obj::Nat, ps5: lean_types::List<lean_types::Prod<lean_types::lean::parser::types::Parser, lean_obj::Nat>>, a6: lean_types::lean::parser::types::ParserContext, a7: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_longestMatchFnAux";
+    pub fn longest_match_fn_aux(left_q0: lean_types::Option<lean_types::init::prelude::Syntax>, start_size1: &lean_obj::Nat, start_lhs_prec2: lean_obj::Nat, start_pos3: lean_types::init::prelude::PosRaw, prev_prio4: lean_obj::Nat, ps5: lean_types::List<lean_types::Prod<lean_types::lean::parser::types::Parser, lean_obj::Nat>>, a6: lean_types::lean::parser::types::ParserContext, a7: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_longestMatchFnAux";
     /// `Lean.Parser.takeDigitsFn`
     pub fn take_digits_fn(is_digit0: lean_obj::Obj, expecting1: lean_obj::LString, need_digit2: bool, a3: &lean_types::lean::parser::types::ParserContext, a4: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_takeDigitsFn";
     /// `Lean.Parser.instBEqOrElseOnAntiquotBehavior.beq`
@@ -366,7 +366,7 @@ lean_obj::import! {
     /// `Lean.Parser.withAntiquotSpliceAndSuffix`
     pub fn with_antiquot_splice_and_suffix(kind0: lean_types::init::prelude::Name, p1: lean_types::lean::parser::types::Parser, suffix2: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_withAntiquotSpliceAndSuffix";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.longestMatchFnAux.parse`
-    pub fn longest_match_fn_aux_parse(left_0: lean_types::Option<lean_types::init::prelude::Syntax>, start_size1: &lean_obj::Nat, start_lhs_prec2: lean_obj::Nat, start_pos3: lean_types::init::prelude::PosRaw, prev_prio4: lean_obj::Nat, ps5: lean_types::List<lean_types::Prod<lean_types::lean::parser::types::Parser, lean_obj::Nat>>, a6: lean_types::lean::parser::types::ParserContext, a7: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_Parser_Basic_0__Lean_Parser_longestMatchFnAux_parse";
+    pub fn longest_match_fn_aux_parse(left_q0: lean_types::Option<lean_types::init::prelude::Syntax>, start_size1: &lean_obj::Nat, start_lhs_prec2: lean_obj::Nat, start_pos3: lean_types::init::prelude::PosRaw, prev_prio4: lean_obj::Nat, ps5: lean_types::List<lean_types::Prod<lean_types::lean::parser::types::Parser, lean_obj::Nat>>, a6: lean_types::lean::parser::types::ParserContext, a7: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_Parser_Basic_0__Lean_Parser_longestMatchFnAux_parse";
     /// `Lean.Parser.recoverFn`
     pub fn recover_fn(p0: lean_obj::Obj, recover1: lean_obj::Obj, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_recoverFn";
     /// `Lean.Parser.noFirstTokenInfo`
@@ -384,7 +384,7 @@ lean_obj::import! {
     /// `Lean.Parser.dbgTraceStateFn`
     pub fn dbg_trace_state_fn(label0: lean_obj::LString, p1: lean_obj::Obj, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_dbgTraceStateFn";
     /// `Lean.Parser.longestMatchFn`
-    pub fn longest_match_fn(left_0: lean_types::Option<lean_types::init::prelude::Syntax>, a1: lean_types::List<lean_types::Prod<lean_types::lean::parser::types::Parser, lean_obj::Nat>>, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_longestMatchFn";
+    pub fn longest_match_fn(left_q0: lean_types::Option<lean_types::init::prelude::Syntax>, a1: lean_types::List<lean_types::Prod<lean_types::lean::parser::types::Parser, lean_obj::Nat>>, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_longestMatchFn";
     /// `Lean.Parser.TokenMap.instForInProdNameListOfMonad`
     pub fn inst_for_in_prod_name_list_of_monad<T0: lean_obj::Value>(inst2: lean_types::init::prelude::Monad<T0>) -> lean_types::init::core::ForIn<T0, lean_obj::Obj> = "l_Lean_Parser_TokenMap_instForInProdNameListOfMonad"(_, _, inst2);
     /// `Lean.Parser.instBEqRecoveryContext.beq`

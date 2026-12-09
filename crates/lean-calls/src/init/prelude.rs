@@ -629,7 +629,7 @@ lean_obj::import! {
     /// `instMonadLiftTOfMonadLift`
     pub fn inst_monad_lift_t_of_monad_lift<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>(inst3: lean_types::init::prelude::MonadLift<T2>, inst4: lean_types::init::prelude::MonadLiftT<T0, T1>) -> lean_types::init::prelude::MonadLiftT<T0, T2> = "l_instMonadLiftTOfMonadLift"(_, _, _, inst3, inst4);
     /// `Lean.withRef?`
-    pub fn with_ref_q<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::init::prelude::MonadRef<T0>, ref_4: lean_types::Option<lean_types::init::prelude::Syntax>, x5: T0) -> T0 = "l_Lean_withRef_x3f"(_, inst1, inst2, _, ref_4, x5);
+    pub fn with_ref_q<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::init::prelude::MonadRef<T0>, ref_q4: lean_types::Option<lean_types::init::prelude::Syntax>, x5: T0) -> T0 = "l_Lean_withRef_x3f"(_, inst1, inst2, _, ref_q4, x5);
     /// `Decidable.isFalse`
     pub fn is_false() -> bool = "l_Decidable_isFalse"(_, _);
     /// `Array.mkArray4`

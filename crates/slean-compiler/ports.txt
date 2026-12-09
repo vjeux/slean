@@ -2,6 +2,18 @@
 # `cargo xtask abi-gen --exports --lean-build <dir>` generates src/gen/exports.rs from this list.
 Lean.Compiler.LCNF.Code.size = lcnf::basic::code_size
 Lean.Compiler.LCNF.Code.sizeLe = lcnf::basic::size_le
+Lean.Compiler.LCNF.Arg.toExpr = lcnf::basic::arg_to_expr
+Lean.Compiler.LCNF.FunDecl.collectUsed = lcnf::basic::fun_decl_collect_used
+Lean.Compiler.LCNF.Code.collectUsed = lcnf::basic::code_collect_used
+Lean.Compiler.LCNF.collectUsedAtExpr = lcnf::basic::collect_used_at_expr
+Lean.Compiler.LCNF.CodeDecl.collectUsed = lcnf::basic::code_decl_collect_used
+Lean.Compiler.LCNF.markRecDecls = lcnf::basic::mark_rec_decls
+Lean.Compiler.LCNF.instantiateRangeArgs = lcnf::basic::instantiate_range_args
+Lean.Compiler.LCNF.instantiateRevRangeArgs = lcnf::basic::instantiate_rev_range_args
+Lean.Compiler.LCNF.attachCodeDecls = lcnf::basic::attach_code_decls
+_private.Lean.Compiler.LCNF.PushProj.0.Lean.Compiler.LCNF.Cases.pushProjs = lcnf::push_proj::cases_push_projs
+_private.Lean.Compiler.LCNF.PushProj.0.Lean.Compiler.LCNF.Code.pushProj = lcnf::push_proj::code_push_proj
+_private.Lean.Compiler.LCNF.PushProj.0.Lean.Compiler.LCNF.Decl.pushProj = lcnf::push_proj::decl_push_proj
 Lean.Compiler.LCNF.instInhabitedLitValue.default = lcnf::basic::inst_inhabited_lit_value_default
 # Lean.Compiler.LCNF.PhaseExt: keyed recording for build's B2 reuse (INCREMENTAL.md 11). Every
 # entry that reaches a lookup or a save is ported (the original's internal calls stay internal).

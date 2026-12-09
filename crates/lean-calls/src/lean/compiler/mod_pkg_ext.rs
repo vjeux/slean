@@ -30,7 +30,7 @@ lean_obj::import! {
     /// `Lean.Environment.getModulePackage?`
     pub fn get_module_package_q(env0: lean_types::lean::environment::LeanEnvironment) -> lean_types::Option<lean_obj::LString> = "l_Lean_Environment_getModulePackage_x3f";
     /// `Lean.Environment.setModulePackage`
-    pub fn set_module_package(pkg_0: lean_types::Option<lean_obj::LString>, env1: lean_types::lean::environment::LeanEnvironment) -> lean_types::lean::environment::LeanEnvironment = "l_Lean_Environment_setModulePackage";
+    pub fn set_module_package(pkg_q0: lean_types::Option<lean_obj::LString>, env1: lean_types::lean::environment::LeanEnvironment) -> lean_types::lean::environment::LeanEnvironment = "l_Lean_Environment_setModulePackage";
     /// `Lean.Environment.getModulePackageByIdx?`
     pub fn get_module_package_by_idx_q(env0: &lean_types::lean::environment::LeanEnvironment, idx1: &lean_obj::Nat) -> lean_types::Option<lean_obj::LString> = "l_Lean_Environment_getModulePackageByIdx_x3f";
 }

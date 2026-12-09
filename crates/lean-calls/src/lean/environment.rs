@@ -93,17 +93,17 @@ lean_obj::import! {
     /// `Lean.readModuleData`
     pub fn read_module_data(fname0: &lean_types::init::system::file_path::FilePath) -> core::result::Result<lean_types::Prod<lean_types::lean::environment::ModuleData, lean_types::lean::compacted_region::CompactedRegion>, lean_types::init::system::io_error::Error> = "l_Lean_readModuleData";
     /// `Lean.mkModuleData`
-    pub fn mk_module_data(env0: lean_types::lean::environment::LeanEnvironment, level1: u8, ext_entries_2: &lean_types::Option<lean_types::lean::environment::OLeanEntries<lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_obj::LArray<lean_obj::Obj>>>>>) -> core::result::Result<lean_types::lean::environment::ModuleData, lean_types::init::system::io_error::Error> = "l_Lean_mkModuleData";
+    pub fn mk_module_data(env0: lean_types::lean::environment::LeanEnvironment, level1: u8, ext_entries_q2: &lean_types::Option<lean_types::lean::environment::OLeanEntries<lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_obj::LArray<lean_obj::Obj>>>>>) -> core::result::Result<lean_types::lean::environment::ModuleData, lean_types::init::system::io_error::Error> = "l_Lean_mkModuleData";
     /// `Lean.Environment.containsOnBranch`
     pub fn contains_on_branch(env0: &lean_types::lean::environment::LeanEnvironment, n1: &lean_types::init::prelude::Name) -> bool = "l_Lean_Environment_containsOnBranch";
     /// `Lean.Environment.ofKernelEnv`
     pub fn of_kernel_env(env0: lean_types::lean::environment::KernelEnvironment) -> lean_types::lean::environment::LeanEnvironment = "l_Lean_Environment_ofKernelEnv";
     /// `Lean.Environment.addConstAsync`
-    pub fn add_const_async(env0: lean_types::lean::environment::LeanEnvironment, const_name1: lean_types::init::prelude::Name, kind2: u8, exported_kind_3: lean_types::Option<lean_types::Boxed<lean_types::lean::environment::ConstantKind>>, report_exts4: bool, check_may_contain5: bool) -> core::result::Result<lean_types::lean::environment::AddConstAsyncResult, lean_types::init::system::io_error::Error> = "l_Lean_Environment_addConstAsync";
+    pub fn add_const_async(env0: lean_types::lean::environment::LeanEnvironment, const_name1: lean_types::init::prelude::Name, kind2: u8, exported_kind_q3: lean_types::Option<lean_types::Boxed<lean_types::lean::environment::ConstantKind>>, report_exts4: bool, check_may_contain5: bool) -> core::result::Result<lean_types::lean::environment::AddConstAsyncResult, lean_types::init::system::io_error::Error> = "l_Lean_Environment_addConstAsync";
     /// `Lean.instDecidableEqOLeanLevel`
     pub fn inst_decidable_eq_o_lean_level(a0: u8, b1: u8) -> bool = "l_Lean_instDecidableEqOLeanLevel";
     /// `Lean.Environment.addDeclCore`
-    pub fn environment_add_decl_core(env0: lean_types::lean::environment::LeanEnvironment, max_heartbeats1: usize, max_rec_depth2: usize, decl3: &lean_types::lean::declaration::Declaration, cancel_tk_4: &lean_types::Option<lean_types::init::system::cancel_token::CancelToken>, do_check5: bool) -> lean_types::init::prelude::Except<lean_types::lean::environment::Exception, lean_types::lean::environment::LeanEnvironment> = "l_Lean_Environment_addDeclCore";
+    pub fn environment_add_decl_core(env0: lean_types::lean::environment::LeanEnvironment, max_heartbeats1: usize, max_rec_depth2: usize, decl3: &lean_types::lean::declaration::Declaration, cancel_tk_q4: &lean_types::Option<lean_types::init::system::cancel_token::CancelToken>, do_check5: bool) -> lean_types::init::prelude::Except<lean_types::lean::environment::Exception, lean_types::lean::environment::LeanEnvironment> = "l_Lean_Environment_addDeclCore";
     /// `_private.Lean.Environment.0.Lean.EnvExtension.ensureExtensionsArraySize.loop`
     pub fn ensure_extensions_array_size_r_loop(i0: lean_obj::Nat, exts1: lean_obj::LArray<lean_obj::Obj>) -> core::result::Result<lean_obj::LArray<lean_obj::Obj>, lean_types::init::system::io_error::Error> = "l___private_Lean_Environment_0__Lean_EnvExtension_ensureExtensionsArraySize_loop";
     /// `Lean.ConstantVal.instantiateTypeLevelParams`
@@ -147,7 +147,7 @@ lean_obj::import! {
     /// `Lean.Environment.realizeValue`
     pub fn realize_value<T0: lean_obj::Value>(inst1: lean_types::init::prelude::BEq<T0>, inst2: lean_types::init::prelude::Hashable<T0>, inst3: lean_types::init::dynamic::TypeName<T0>, env4: lean_types::lean::environment::LeanEnvironment, for_const5: lean_types::init::prelude::Name, key6: T0, realize7: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Environment_realizeValue"(_, inst1, inst2, inst3, env4, for_const5, key6, realize7);
     /// `Lean.Kernel.Environment.addDeclCore`
-    pub fn environment_add_decl_core_(env0: lean_types::lean::environment::KernelEnvironment, max_heartbeats1: usize, max_rec_depth2: usize, decl3: &lean_types::lean::declaration::Declaration, cancel_tk_4: &lean_types::Option<lean_types::init::system::cancel_token::CancelToken>) -> lean_types::init::prelude::Except<lean_types::lean::environment::Exception, lean_types::lean::environment::KernelEnvironment> = "lean_add_decl";
+    pub fn environment_add_decl_core_(env0: lean_types::lean::environment::KernelEnvironment, max_heartbeats1: usize, max_rec_depth2: usize, decl3: &lean_types::lean::declaration::Declaration, cancel_tk_q4: &lean_types::Option<lean_types::init::system::cancel_token::CancelToken>) -> lean_types::init::prelude::Except<lean_types::lean::environment::Exception, lean_types::lean::environment::KernelEnvironment> = "lean_add_decl";
     /// `_private.Lean.Environment.0.Lean.setImportedEntries`
     pub fn set_imported_entries(states0: lean_obj::LArray<lean_obj::Obj>, mods1: lean_obj::LArray<lean_types::lean::environment::ModuleData>, starting_at2: lean_obj::Nat) -> core::result::Result<lean_obj::LArray<lean_obj::Obj>, lean_types::init::system::io_error::Error> = "l___private_Lean_Environment_0__Lean_setImportedEntries";
     /// `Lean.Environment.findConstVal?`
@@ -257,7 +257,7 @@ lean_obj::import! {
     /// `Lean.AsyncBranch.ctorElim`
     pub fn async_branch_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l_Lean_AsyncBranch_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.registerEnvExtension`
-    pub fn register_env_extension<T0: lean_obj::Value>(mk_initial1: lean_obj::Obj, replay_2: lean_types::Option<lean_obj::Obj>, async_mode3: lean_types::lean::environment::AsyncMode, name4: lean_types::init::prelude::Name, track_gen5: bool, log_writes6: bool) -> core::result::Result<lean_types::lean::environment::EnvExtension<T0>, lean_types::init::system::io_error::Error> = "l_Lean_registerEnvExtension"(_, mk_initial1, replay_2, async_mode3, name4, track_gen5, log_writes6);
+    pub fn register_env_extension<T0: lean_obj::Value>(mk_initial1: lean_obj::Obj, replay_q2: lean_types::Option<lean_obj::Obj>, async_mode3: lean_types::lean::environment::AsyncMode, name4: lean_types::init::prelude::Name, track_gen5: bool, log_writes6: bool) -> core::result::Result<lean_types::lean::environment::EnvExtension<T0>, lean_types::init::system::io_error::Error> = "l_Lean_registerEnvExtension"(_, mk_initial1, replay_q2, async_mode3, name4, track_gen5, log_writes6);
     /// `Lean.ConstantKind.quot.elim`
     pub fn quot_elim<T0: lean_obj::Value>(t1: u8, quot3: &T0) -> T0 = "l_Lean_ConstantKind_quot_elim"(_, t1, _, quot3);
     /// `_private.Lean.Environment.0.Lean.AsyncContext.descr`
@@ -407,7 +407,7 @@ lean_obj::import! {
     /// `Lean.Environment.contains`
     pub fn contains(env0: lean_types::lean::environment::LeanEnvironment, n1: lean_types::init::prelude::Name, skip_realize2: bool) -> bool = "l_Lean_Environment_contains";
     /// `Lean.Environment.AddConstAsyncResult.commitConst`
-    pub fn commit_const(res0: lean_types::lean::environment::AddConstAsyncResult, env1: lean_types::lean::environment::LeanEnvironment, info_2: lean_types::Option<lean_types::lean::declaration::ConstantInfo>, exported_info_3: lean_types::Option<lean_types::lean::declaration::ConstantInfo>) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Environment_AddConstAsyncResult_commitConst";
+    pub fn commit_const(res0: lean_types::lean::environment::AddConstAsyncResult, env1: lean_types::lean::environment::LeanEnvironment, info_q2: lean_types::Option<lean_types::lean::declaration::ConstantInfo>, exported_info_q3: lean_types::Option<lean_types::lean::declaration::ConstantInfo>) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Environment_AddConstAsyncResult_commitConst";
     /// `Lean.takeNewEntries`
     pub fn take_new_entries<T0: lean_obj::Value>(new_entries1: lean_types::List<T0>, old_entries2: &lean_types::List<T0>) -> lean_types::List<T0> = "l_Lean_takeNewEntries"(_, new_entries1, old_entries2);
     /// `_private.Lean.Environment.0.Lean.Environment.asyncConsts`
@@ -461,7 +461,7 @@ lean_obj::import! {
     /// `_private.Lean.Environment.0.Lean.Environment.lakeAdd`
     pub fn lake_add(env0: lean_types::lean::environment::LeanEnvironment, cinfo1: lean_types::lean::declaration::ConstantInfo) -> lean_types::lean::environment::LeanEnvironment = "lake_environment_add";
     /// `_private.Lean.Environment.0.Lean.Environment.addDeclCheck`
-    pub fn add_decl_check(env0: lean_types::lean::environment::LeanEnvironment, max_heartbeats1: usize, max_rec_depth2: usize, decl3: &lean_types::lean::declaration::Declaration, cancel_tk_4: &lean_types::Option<lean_types::init::system::cancel_token::CancelToken>) -> lean_types::init::prelude::Except<lean_types::lean::environment::Exception, lean_types::lean::environment::LeanEnvironment> = "lean_elab_add_decl";
+    pub fn add_decl_check(env0: lean_types::lean::environment::LeanEnvironment, max_heartbeats1: usize, max_rec_depth2: usize, decl3: &lean_types::lean::declaration::Declaration, cancel_tk_q4: &lean_types::Option<lean_types::init::system::cancel_token::CancelToken>) -> lean_types::init::prelude::Except<lean_types::lean::environment::Exception, lean_types::lean::environment::LeanEnvironment> = "lean_elab_add_decl";
     /// `Lean.OLeanLevel.private.elim`
     pub fn private_elim_<T0: lean_obj::Value>(t1: u8, private3: &T0) -> T0 = "l_Lean_OLeanLevel_private_elim"(_, t1, _, private3);
     /// `Lean.Environment.mainModule`
@@ -571,7 +571,7 @@ lean_obj::import! {
     /// `_private.Lean.Environment.0.Lean.readModuleDataPartsOfMod.unsafe_1`
     pub fn read_module_data_parts_of_mod_unsafe_1(m_file0: &lean_types::init::system::file_path::FilePath) -> core::result::Result<lean_types::Prod<lean_types::lean::environment::ModuleData, lean_types::lean::compacted_region::CompactedRegion>, lean_types::init::system::io_error::Error> = "l___private_Lean_Environment_0__Lean_readModuleDataPartsOfMod_unsafe__1";
     /// `_private.Lean.Environment.0.Lean.AsyncConsts.findRecAndParent?.go`
-    pub fn find_rec_and_parent_q_go(decl_name0: lean_types::init::prelude::Name, parent_1: lean_types::Option<lean_types::lean::environment::AsyncConst>, aconsts2: lean_types::lean::environment::AsyncConsts) -> lean_types::Option<lean_types::Prod<lean_types::lean::environment::AsyncConst, lean_types::Option<lean_types::lean::environment::AsyncConst>>> = "l___private_Lean_Environment_0__Lean_AsyncConsts_findRecAndParent_x3f_go";
+    pub fn find_rec_and_parent_q_go(decl_name0: lean_types::init::prelude::Name, parent_q1: lean_types::Option<lean_types::lean::environment::AsyncConst>, aconsts2: lean_types::lean::environment::AsyncConsts) -> lean_types::Option<lean_types::Prod<lean_types::lean::environment::AsyncConst, lean_types::Option<lean_types::lean::environment::AsyncConst>>> = "l___private_Lean_Environment_0__Lean_AsyncConsts_findRecAndParent_x3f_go";
     /// `Lean.ConstantKind.defn.elim`
     pub fn defn_elim<T0: lean_obj::Value>(t1: u8, defn3: &T0) -> T0 = "l_Lean_ConstantKind_defn_elim"(_, t1, _, defn3);
     /// `_private.Lean.Environment.0.Lean.getIRExtraConstNames`

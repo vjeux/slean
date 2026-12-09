@@ -346,7 +346,7 @@ lean_obj::import! {
     /// `Lean.Parser.parserOfStack`
     pub fn parser_of_stack(offset0: lean_obj::Nat, prec1: lean_obj::Nat) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_parserOfStack";
     /// `Lean.Parser.registerAlias`
-    pub fn register_alias(alias_name0: lean_types::init::prelude::Name, decl_name1: lean_types::init::prelude::Name, p2: lean_types::lean::parser::extension::AliasValue<lean_types::lean::parser::types::Parser>, kind_3: lean_types::Option<lean_types::init::prelude::Name>, info4: lean_types::lean::parser::extension::ParserAliasInfo) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Parser_registerAlias";
+    pub fn register_alias(alias_name0: lean_types::init::prelude::Name, decl_name1: lean_types::init::prelude::Name, p2: lean_types::lean::parser::extension::AliasValue<lean_types::lean::parser::types::Parser>, kind_q3: lean_types::Option<lean_types::init::prelude::Name>, info4: lean_types::lean::parser::extension::ParserAliasInfo) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Parser_registerAlias";
     /// `Lean.Parser.addBuiltinLeadingParser`
     pub fn add_builtin_leading_parser(cat_name0: lean_types::init::prelude::Name, decl_name1: lean_types::init::prelude::Name, p2: lean_types::lean::parser::types::Parser, prio3: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Parser_addBuiltinLeadingParser";
     /// `Lean.Parser.categoryParserFnImpl`
@@ -396,7 +396,7 @@ lean_obj::import! {
     /// `Lean.Parser.ensureUnaryParserAlias`
     pub fn ensure_unary_parser_alias(alias_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Parser_ensureUnaryParserAlias";
     /// `Lean.Parser.evalParserConstUnsafe`
-    pub fn eval_parser_const_unsafe(decl_name0: lean_types::init::prelude::Name, eval_fallback_1: lean_types::Option<lean_obj::Obj>, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_evalParserConstUnsafe";
+    pub fn eval_parser_const_unsafe(decl_name0: lean_types::init::prelude::Name, eval_fallback_q1: lean_types::Option<lean_obj::Obj>, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_evalParserConstUnsafe";
     /// `Lean.Parser.withSetOptionValue`
     pub fn with_set_option_value(a0: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_withSetOptionValue";
     /// `Lean.Parser.withOpen`

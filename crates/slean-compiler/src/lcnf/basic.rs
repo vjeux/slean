@@ -1,7 +1,16 @@
-//! Port of `Lean.Compiler.LCNF.Basic` (`src/Lean/Compiler/LCNF/Basic.lean`): code size measures.
+//! Port of `Lean.Compiler.LCNF.Basic` (`src/Lean/Compiler/LCNF/Basic.lean`): code size measures,
+//! used free variables, recursion marks and argument instantiation.
 
-use lean_obj::Nat;
-use lean_types::lean::compiler::lcnf::basic::{Alt, AltView, Code, CodeView, LitValue, Purity};
+use lean_calls::lean::compiler::lcnf::types::ERASED_EXPR;
+use lean_containers::hash_set::HashSetExt;
+use lean_containers::key::Key;
+use lean_obj::{LArray, Nat};
+use lean_types::lean::compiler::lcnf::basic::{
+    Alt, AltView, Arg, ArgView, Cases, Code, CodeDecl, CodeDeclView, CodeView, Decl, DeclValueView,
+    FunDecl, LetDecl, LetValue, LetValueView, LitValue, Param, Purity,
+};
+use lean_types::lean::expr::{Expr, ExprView, FVarId};
+use lean_types::lean_std::data::hash_set::basic::HashSet;
 use lean_types::prelude::*;
 
 /// `Lean.Compiler.LCNF.instInhabitedLitValue.default`: `deriving Inhabited` takes the first
@@ -11,12 +20,106 @@ pub fn inst_inhabited_lit_value_default() -> LitValue {
 }
 
 /// `Alt.getCode`.
-fn alt_code(alt: &Alt) -> &Code {
+pub(crate) fn alt_code(alt: &Alt) -> &Code {
     match alt.view() {
         AltView::Alt { code, .. } | AltView::CtorAlt { code, .. } | AltView::Default { code } => {
             code
         }
     }
+}
+
+/// `Alt.updateCode` (`updateAltCodeImp`): `alt` itself when `k` is its code.
+pub(crate) fn alt_update_code(alt: &Alt, k: Code) -> Alt {
+    match alt.view() {
+        AltView::Default { code } if !code.ptr_eq(&k) => Alt::default(k),
+        AltView::Alt {
+            ctor_name,
+            params,
+            code,
+        } if !code.ptr_eq(&k) => Alt::alt(ctor_name.clone(), params.clone(), k),
+        AltView::CtorAlt { info, code } if !code.ptr_eq(&k) => Alt::ctor_alt(info.clone(), k),
+        _ => alt.clone(),
+    }
+}
+
+/// `Array.mapMonoM`: the same array when `f` returns every element itself, else a new array.
+pub(crate) fn map_mono_m<T: lean_obj::Value, E>(
+    a: &LArray<T>,
+    mut f: impl FnMut(&T) -> Result<T, E>,
+) -> Result<LArray<T>, E> {
+    let mut out: Option<Vec<T>> = None;
+    for (i, x) in a.iter().enumerate() {
+        let y = f(x)?;
+        if out.is_none() && !y.as_obj().ptr_eq(x.as_obj()) {
+            out = Some(a.iter().take(i).cloned().collect());
+        }
+        if let Some(v) = &mut out {
+            v.push(y);
+        }
+    }
+    Ok(match out {
+        None => a.clone(),
+        Some(v) => LArray::from_vec(v),
+    })
+}
+
+/// `Lean.Compiler.LCNF.attachCodeDecls`: `code` under `decls`, the last one innermost.
+pub fn attach_code_decls(_pu: Purity, decls: &LArray<CodeDecl>, code: Code) -> Code {
+    let decls: Vec<CodeDecl> = decls.iter().cloned().collect();
+    attach(&decls, code)
+}
+
+/// `attachCodeDecls.go` over `decls` in order (the last one innermost).
+pub(crate) fn attach(decls: &[CodeDecl], code: Code) -> Code {
+    decls.iter().rev().fold(code, |code, d| match d.view() {
+        CodeDeclView::Let { decl } => Code::r#let(decl.clone(), code),
+        CodeDeclView::Fun { decl } => Code::fun(decl.clone(), code),
+        CodeDeclView::Jp { decl } => Code::jp(decl.clone(), code),
+        CodeDeclView::Oset { fvar_id, i, y } => {
+            Code::oset(fvar_id.clone(), i.clone(), y.clone(), code)
+        }
+        CodeDeclView::Uset { fvar_id, i, y } => {
+            Code::uset(fvar_id.clone(), i.clone(), y.clone(), code)
+        }
+        CodeDeclView::Sset {
+            fvar_id,
+            i,
+            offset,
+            y,
+            ty,
+        } => Code::sset(
+            fvar_id.clone(),
+            i.clone(),
+            offset.clone(),
+            y.clone(),
+            ty.clone(),
+            code,
+        ),
+        CodeDeclView::SetTag { fvar_id, cidx } => {
+            Code::set_tag(fvar_id.clone(), cidx.clone(), code)
+        }
+        CodeDeclView::Inc {
+            fvar_id,
+            n,
+            check,
+            persistent,
+        } => Code::inc(fvar_id.clone(), n.clone(), check, persistent, code),
+        CodeDeclView::Dec {
+            fvar_id,
+            n,
+            check,
+            persistent,
+            objs_q,
+        } => Code::dec(
+            fvar_id.clone(),
+            n.clone(),
+            check,
+            persistent,
+            objs_q.clone(),
+            code,
+        ),
+        CodeDeclView::Del { fvar_id } => Code::del(fvar_id.clone(), code),
+    })
 }
 
 /// `Code.size.go`: `n` plus the size of `c`. Lean's `go k (n + 1)` is a tail call, so the
@@ -101,4 +204,495 @@ pub fn size_le(_pu: Purity, c: &Code, n: &Nat) -> bool {
     let limit = n.to_u64().unwrap_or(u64::MAX);
     let mut count = 0;
     size_le_go(c, &mut count, limit).is_ok()
+}
+
+/// `Lean.FVarIdHashSet` (`Std.HashSet FVarId`).
+pub type FVarIdHashSet = HashSet<FVarId>;
+
+/// `ptrEq a b`.
+pub(crate) fn same<T: lean_obj::Value>(a: &T, b: &T) -> bool {
+    a.as_obj().ptr_eq(b.as_obj())
+}
+
+/// An `FVarId` as a key of pass-internal Rust maps (spec 019 FR3): hashed and compared with Lean's
+/// instances.
+#[derive(Clone)]
+pub(crate) struct FKey(pub(crate) FVarId);
+
+impl PartialEq for FKey {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.key_eq(&other.0)
+    }
+}
+
+impl Eq for FKey {}
+
+impl std::hash::Hash for FKey {
+    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
+        h.write_u64(self.0.key_hash());
+    }
+}
+
+/// `Arg.updateFVar!` (`Arg.updateFVarImp`): `arg` itself when the variable is equal.
+pub(crate) fn arg_update_fvar(arg: &Arg, fvar_id: FVarId) -> Arg {
+    match arg.view() {
+        ArgView::Fvar { fvar_id: old } if fvar_id.key_eq(old) => arg.clone(),
+        _ => Arg::fvar(fvar_id),
+    }
+}
+
+/// `LetValue.updateFVar!` (`LetValue.updateFVarImp`).
+pub(crate) fn let_value_update_fvar(e: &LetValue, fvar_id: FVarId, args: LArray<Arg>) -> LetValue {
+    match e.view() {
+        LetValueView::Fvar {
+            fvar_id: old,
+            args: old_args,
+        } if old.key_eq(&fvar_id) && same(old_args, &args) => e.clone(),
+        _ => LetValue::fvar(fvar_id, args),
+    }
+}
+
+/// `LetValue.updateArgs!` (`LetValue.updateArgsImp`).
+pub(crate) fn let_value_update_args(e: &LetValue, args: LArray<Arg>) -> LetValue {
+    match e.view() {
+        LetValueView::Const {
+            decl_name,
+            us,
+            args: old,
+        } => {
+            if same(old, &args) {
+                e.clone()
+            } else {
+                LetValue::r#const(decl_name.clone(), us.clone(), args)
+            }
+        }
+        LetValueView::Fvar { fvar_id, args: old } => {
+            if same(old, &args) {
+                e.clone()
+            } else {
+                LetValue::fvar(fvar_id.clone(), args)
+            }
+        }
+        LetValueView::Pap { r#fn, args: old } => {
+            if same(old, &args) {
+                e.clone()
+            } else {
+                LetValue::pap(r#fn.clone(), args)
+            }
+        }
+        LetValueView::Fap { r#fn, args: old } => {
+            if same(old, &args) {
+                e.clone()
+            } else {
+                LetValue::fap(r#fn.clone(), args)
+            }
+        }
+        LetValueView::Ctor { i, args: old } => {
+            if same(old, &args) {
+                e.clone()
+            } else {
+                LetValue::ctor(i.clone(), args)
+            }
+        }
+        LetValueView::Reuse {
+            var,
+            i,
+            update_header,
+            args: old,
+        } => {
+            if same(old, &args) {
+                e.clone()
+            } else {
+                LetValue::reuse(var.clone(), i.clone(), update_header, args)
+            }
+        }
+        _ => unreachable!("LetValue.updateArgs!: a value without arguments"),
+    }
+}
+
+/// `Code.updateLet!` (`updateLetImp`).
+pub(crate) fn code_update_let(c: &Code, decl: LetDecl, k: Code) -> Code {
+    match c.view() {
+        CodeView::Let {
+            decl: old,
+            k: old_k,
+        } if old_k.ptr_eq(&k) && old.ptr_eq(&decl) => c.clone(),
+        CodeView::Let { .. } => Code::r#let(decl, k),
+        _ => unreachable!("Code.updateLet!: not a `let`"),
+    }
+}
+
+/// `Code.updateFun!` (`updateFunImp`), for `fun` and `jp`.
+pub(crate) fn code_update_fun(c: &Code, decl: FunDecl, k: Code) -> Code {
+    match c.view() {
+        CodeView::Fun {
+            decl: old,
+            k: old_k,
+        }
+        | CodeView::Jp {
+            decl: old,
+            k: old_k,
+        } if old_k.ptr_eq(&k) && old.ptr_eq(&decl) => c.clone(),
+        CodeView::Fun { .. } => Code::fun(decl, k),
+        CodeView::Jp { .. } => Code::jp(decl, k),
+        _ => unreachable!("Code.updateFun!: not a `fun` or `jp`"),
+    }
+}
+
+/// `Code.updateJmp!` (`updateJmpImp`).
+pub(crate) fn code_update_jmp(c: &Code, fvar_id: FVarId, args: LArray<Arg>) -> Code {
+    match c.view() {
+        CodeView::Jmp {
+            fvar_id: old,
+            args: old_args,
+        } if old.key_eq(&fvar_id) && same(old_args, &args) => c.clone(),
+        CodeView::Jmp { .. } => Code::jmp(fvar_id, args),
+        _ => unreachable!("Code.updateJmp!: not a `jmp`"),
+    }
+}
+
+/// `Code.updateCases!` (`updateCasesImp`).
+pub(crate) fn code_update_cases(
+    c: &Code,
+    result_type: Expr,
+    discr: FVarId,
+    alts: LArray<Alt>,
+) -> Code {
+    match c.view() {
+        CodeView::Cases { cases } => {
+            if same(cases.alts(), &alts)
+                && cases.result_type().ptr_eq(&result_type)
+                && cases.discr().key_eq(&discr)
+            {
+                c.clone()
+            } else {
+                Code::cases(Cases::mk(
+                    cases.type_name().clone(),
+                    result_type,
+                    discr,
+                    alts,
+                ))
+            }
+        }
+        _ => unreachable!("Code.updateCases!: not a `cases`"),
+    }
+}
+
+/// `Code.updateReturn!` (`updateReturnImp`).
+pub(crate) fn code_update_return(c: &Code, fvar_id: FVarId) -> Code {
+    match c.view() {
+        CodeView::Return { fvar_id: old } if old.key_eq(&fvar_id) => c.clone(),
+        CodeView::Return { .. } => Code::r#return(fvar_id),
+        _ => unreachable!("Code.updateReturn!: not a `return`"),
+    }
+}
+
+/// `Code.updateAlts!` (`updateAltsImp`): a new `Cases.mk` unless `alts` is the array itself.
+pub(crate) fn code_update_alts(c: &Code, alts: LArray<Alt>) -> Code {
+    match c.view() {
+        CodeView::Cases { cases } if same(cases.alts(), &alts) => c.clone(),
+        CodeView::Cases { cases } => Code::cases(cases.clone().with_alts(alts)),
+        _ => unreachable!("Code.updateAlts!: not a `cases`"),
+    }
+}
+
+/// `Lean.Compiler.LCNF.Arg.toExpr`.
+pub fn arg_to_expr(_pu: Purity, arg: Arg) -> Expr {
+    arg_expr(&arg)
+}
+
+fn arg_expr(arg: &Arg) -> Expr {
+    match arg.view() {
+        ArgView::Erased => ERASED_EXPR.get().clone(),
+        ArgView::Fvar { fvar_id } => Expr::fvar(fvar_id.clone()),
+        ArgView::Type { expr } => expr.clone(),
+    }
+}
+
+const MODULE: &str = "Lean.Compiler.LCNF.Basic";
+
+/// `collectType` (private): adds the free variables of the LCNF type `e` to `s`. The last call of
+/// each branch is a tail call in Lean: the spine is a loop here.
+fn collect_type(mut e: &Expr, mut s: FVarIdHashSet) -> FVarIdHashSet {
+    loop {
+        if !e.has_fvar() {
+            return s;
+        }
+        match e.view() {
+            ExprView::ForallE {
+                binder_type, body, ..
+            }
+            | ExprView::Lam {
+                binder_type, body, ..
+            } => {
+                s = collect_type(binder_type, s);
+                e = body;
+            }
+            ExprView::App { r#fn, arg } => {
+                s = collect_type(arg, s);
+                e = r#fn;
+            }
+            ExprView::Fvar { fvar_id } => return s.insert(fvar_id.clone()),
+            ExprView::Mdata { expr, .. } => e = expr,
+            // `unreachable!` of type `FVarIdHashSet → FVarIdHashSet`, whose default is
+            // `fun _ => {}`.
+            ExprView::Proj { .. } | ExprView::LetE { .. } => {
+                return crate::panic_at(
+                    FVarIdHashSet::empty(),
+                    "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.collectType",
+                    MODULE,
+                    1126,
+                    29,
+                    "unreachable code has been reached",
+                );
+            }
+            _ => return s,
+        }
+    }
+}
+
+/// `collectArg` (private).
+fn collect_arg(arg: &Arg, s: FVarIdHashSet) -> FVarIdHashSet {
+    match arg.view() {
+        ArgView::Erased => s,
+        ArgView::Fvar { fvar_id } => s.insert(fvar_id.clone()),
+        ArgView::Type { expr } => collect_type(expr, s),
+    }
+}
+
+/// `collectArgs` (private).
+fn collect_args(args: &LArray<Arg>, s: FVarIdHashSet) -> FVarIdHashSet {
+    args.iter().fold(s, |s, a| collect_arg(a, s))
+}
+
+/// `collectLetValue` (private).
+fn collect_let_value(e: &LetValue, s: FVarIdHashSet) -> FVarIdHashSet {
+    match e.view() {
+        LetValueView::Fvar { fvar_id, args } => collect_args(args, s.insert(fvar_id.clone())),
+        LetValueView::Const { args, .. }
+        | LetValueView::Pap { args, .. }
+        | LetValueView::Fap { args, .. }
+        | LetValueView::Ctor { args, .. } => collect_args(args, s),
+        LetValueView::Proj {
+            r#struct: fvar_id, ..
+        }
+        | LetValueView::Sproj { var: fvar_id, .. }
+        | LetValueView::Uproj { var: fvar_id, .. }
+        | LetValueView::Oproj { var: fvar_id, .. }
+        | LetValueView::Reset { var: fvar_id, .. }
+        | LetValueView::Box { fvar_id, .. }
+        | LetValueView::Unbox { fvar_id }
+        | LetValueView::IsShared { fvar_id } => s.insert(fvar_id.clone()),
+        LetValueView::Lit { .. } | LetValueView::Erased => s,
+        LetValueView::Reuse { var, args, .. } => collect_args(args, s.insert(var.clone())),
+    }
+}
+
+/// `collectParams` (private).
+fn collect_params(ps: &LArray<Param>, s: FVarIdHashSet) -> FVarIdHashSet {
+    ps.iter().fold(s, |s, p| collect_type(p.r#type(), s))
+}
+
+pub(crate) fn fun_decl_used(decl: &FunDecl, s: FVarIdHashSet) -> FVarIdHashSet {
+    code_used(
+        decl.value(),
+        collect_params(decl.params(), collect_type(decl.r#type(), s)),
+    )
+}
+
+/// `Code.collectUsed`'s body: each case's last call is a tail call, so the continuation spine is
+/// a loop here.
+pub(crate) fn code_used(mut code: &Code, mut s: FVarIdHashSet) -> FVarIdHashSet {
+    loop {
+        match code.view() {
+            CodeView::Let { decl, k } => {
+                s = collect_let_value(decl.value(), collect_type(decl.r#type(), s));
+                code = k;
+            }
+            CodeView::Jp { decl, k } | CodeView::Fun { decl, k } => {
+                s = fun_decl_used(decl, s);
+                code = k;
+            }
+            CodeView::Cases { cases } => {
+                let s = s.insert(cases.discr().clone());
+                let s = collect_type(cases.result_type(), s);
+                return cases.alts().iter().fold(s, |s, alt| match alt.view() {
+                    AltView::Default { code: k } | AltView::CtorAlt { code: k, .. } => {
+                        code_used(k, s)
+                    }
+                    AltView::Alt {
+                        params, code: k, ..
+                    } => code_used(k, collect_params(params, s)),
+                });
+            }
+            CodeView::Return { fvar_id } => return s.insert(fvar_id.clone()),
+            CodeView::Unreach { r#type } => return collect_type(r#type, s),
+            CodeView::Jmp { fvar_id, args } => {
+                return collect_args(args, s.insert(fvar_id.clone()));
+            }
+            CodeView::Sset { fvar_id, y, k, .. } | CodeView::Uset { fvar_id, y, k, .. } => {
+                s = s.insert(fvar_id.clone()).insert(y.clone());
+                code = k;
+            }
+            CodeView::Oset { fvar_id, y, k, .. } => {
+                s = s.insert(fvar_id.clone());
+                if let ArgView::Fvar { fvar_id: y } = y.view() {
+                    s = s.insert(y.clone());
+                }
+                code = k;
+            }
+            CodeView::Inc { fvar_id, k, .. }
+            | CodeView::Dec { fvar_id, k, .. }
+            | CodeView::Del { fvar_id, k }
+            | CodeView::SetTag { fvar_id, k, .. } => {
+                s = s.insert(fvar_id.clone());
+                code = k;
+            }
+        }
+    }
+}
+
+/// `Lean.Compiler.LCNF.FunDecl.collectUsed`.
+pub fn fun_decl_collect_used(_pu: Purity, decl: FunDecl, s: FVarIdHashSet) -> FVarIdHashSet {
+    fun_decl_used(&decl, s)
+}
+
+/// `Lean.Compiler.LCNF.Code.collectUsed`.
+pub fn code_collect_used(_pu: Purity, code: Code, s: FVarIdHashSet) -> FVarIdHashSet {
+    code_used(&code, s)
+}
+
+/// `Lean.Compiler.LCNF.collectUsedAtExpr`.
+pub fn collect_used_at_expr(s: FVarIdHashSet, e: Expr) -> FVarIdHashSet {
+    collect_type(&e, s)
+}
+
+/// `Lean.Compiler.LCNF.CodeDecl.collectUsed`.
+pub fn code_decl_collect_used(_pu: Purity, code_decl: CodeDecl, s: FVarIdHashSet) -> FVarIdHashSet {
+    code_decl_used(&code_decl, s)
+}
+
+pub(crate) fn code_decl_used(code_decl: &CodeDecl, s: FVarIdHashSet) -> FVarIdHashSet {
+    match code_decl.view() {
+        CodeDeclView::Let { decl } => {
+            collect_let_value(decl.value(), collect_type(decl.r#type(), s))
+        }
+        CodeDeclView::Jp { decl } | CodeDeclView::Fun { decl } => fun_decl_used(decl, s),
+        CodeDeclView::Sset { fvar_id, y, .. } | CodeDeclView::Uset { fvar_id, y, .. } => {
+            s.insert(fvar_id.clone()).insert(y.clone())
+        }
+        CodeDeclView::Oset { fvar_id, y, .. } => {
+            let s = s.insert(fvar_id.clone());
+            if let ArgView::Fvar { fvar_id: y } = y.view() {
+                s.insert(y.clone())
+            } else {
+                s
+            }
+        }
+        CodeDeclView::Inc { fvar_id, .. }
+        | CodeDeclView::Dec { fvar_id, .. }
+        | CodeDeclView::SetTag { fvar_id, .. }
+        | CodeDeclView::Del { fvar_id } => s.insert(fvar_id.clone()),
+    }
+}
+
+/// `Lean.Compiler.LCNF.markRecDecls`: marks `recursive` the declarations of the block that an
+/// application in it names. Lean's `NameSet` is only queried for the block's own names, so it is
+/// one flag per declaration here (pass-internal state, spec 019 FR3).
+pub fn mark_rec_decls(_pu: Purity, decls: LArray<Decl>) -> LArray<Decl> {
+    let mut is_rec = vec![false; decls.len()];
+    // `visit`: the last call of each case is a tail call.
+    fn visit(decls: &LArray<Decl>, is_rec: &mut [bool], mut code: &Code) {
+        loop {
+            match code.view() {
+                CodeView::Jp { decl, k } | CodeView::Fun { decl, k } => {
+                    visit(decls, is_rec, decl.value());
+                    code = k;
+                }
+                CodeView::Cases { cases } => {
+                    for alt in cases.alts().iter() {
+                        visit(decls, is_rec, alt_code(alt));
+                    }
+                    return;
+                }
+                CodeView::Unreach { .. } | CodeView::Jmp { .. } | CodeView::Return { .. } => {
+                    return;
+                }
+                CodeView::Let { decl, k } => {
+                    if let LetValueView::Const { decl_name, .. }
+                    | LetValueView::Fap {
+                        r#fn: decl_name, ..
+                    }
+                    | LetValueView::Pap {
+                        r#fn: decl_name, ..
+                    } = decl.value().view()
+                    {
+                        // `isRec.insert declName`, queried later by name: every declaration of
+                        // the block with that name.
+                        for (i, d) in decls.iter().enumerate() {
+                            if d.to_signature().name().key_eq(decl_name) {
+                                is_rec[i] = true;
+                            }
+                        }
+                    }
+                    code = k;
+                }
+                CodeView::Oset { k, .. }
+                | CodeView::Uset { k, .. }
+                | CodeView::Sset { k, .. }
+                | CodeView::Inc { k, .. }
+                | CodeView::Dec { k, .. }
+                | CodeView::Del { k, .. }
+                | CodeView::SetTag { k, .. } => code = k,
+            }
+        }
+    }
+    for d in decls.iter() {
+        if let DeclValueView::Code { code } = d.value().view() {
+            visit(&decls, &mut is_rec, code);
+        }
+    }
+    decls
+        .iter()
+        .zip(is_rec)
+        .map(|(d, rec)| {
+            if rec {
+                d.clone().with_recursive(true)
+            } else {
+                d.clone()
+            }
+        })
+        .collect()
+}
+
+/// `Lean.Compiler.LCNF.instantiateRangeArgs`.
+pub fn instantiate_range_args(
+    _pu: Purity,
+    e: &Expr,
+    begin_idx: &Nat,
+    end_idx: &Nat,
+    args: LArray<Arg>,
+) -> Expr {
+    if e.loose_bvar_range() == 0 {
+        e.clone()
+    } else {
+        let subst: LArray<Expr> = args.iter().map(arg_expr).collect();
+        lean_calls::lean::expr::instantiate_range(e, begin_idx, end_idx, &subst)
+    }
+}
+
+/// `Lean.Compiler.LCNF.instantiateRevRangeArgs`.
+pub fn instantiate_rev_range_args(
+    _pu: Purity,
+    e: &Expr,
+    begin_idx: &Nat,
+    end_idx: &Nat,
+    args: LArray<Arg>,
+) -> Expr {
+    if e.loose_bvar_range() == 0 {
+        e.clone()
+    } else {
+        let subst: LArray<Expr> = args.iter().map(arg_expr).collect();
+        lean_calls::lean::expr::instantiate_rev_range(e, begin_idx, end_idx, &subst)
+    }
 }

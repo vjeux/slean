@@ -25,7 +25,7 @@ lean_obj::import! {
     /// `Lean.instInhabitedBaseMessage.default`
     pub fn inst_inhabited_base_message_default<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Inhabited<T0>) -> lean_types::lean::message::BaseMessage<T0> = "l_Lean_instInhabitedBaseMessage_default"(_, inst1);
     /// `Lean.MessageData.withExprHoverM`
-    pub fn with_expr_hover_m<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::local_context::MonadLCtx<T0>, fmt3: lean_types::init::data::format::basic::Format, expr4: lean_types::lean::expr::Expr, lctx_5: lean_types::Option<lean_types::lean::local_context::LocalContext>, location_6: lean_types::Option<lean_types::lean::data::declaration_range::DeclarationLocation>, doc_string_7: lean_types::Option<lean_obj::LString>, mk_doc_string_8: lean_types::Option<lean_obj::Obj>, explicit9: bool) -> T0 = "l_Lean_MessageData_withExprHoverM"(_, inst1, inst2, fmt3, expr4, lctx_5, location_6, doc_string_7, mk_doc_string_8, explicit9);
+    pub fn with_expr_hover_m<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::local_context::MonadLCtx<T0>, fmt3: lean_types::init::data::format::basic::Format, expr4: lean_types::lean::expr::Expr, lctx_q5: lean_types::Option<lean_types::lean::local_context::LocalContext>, location_q6: lean_types::Option<lean_types::lean::data::declaration_range::DeclarationLocation>, doc_string_q7: lean_types::Option<lean_obj::LString>, mk_doc_string_q8: lean_types::Option<lean_obj::Obj>, explicit9: bool) -> T0 = "l_Lean_MessageData_withExprHoverM"(_, inst1, inst2, fmt3, expr4, lctx_q5, location_q6, doc_string_q7, mk_doc_string_q8, explicit9);
     /// `Lean.MessageData.paren`
     pub fn paren(f0: lean_types::lean::message::MessageData) -> lean_types::lean::message::MessageData = "l_Lean_MessageData_paren";
     /// `Lean.MessageData.isTrace`
@@ -35,7 +35,7 @@ lean_obj::import! {
     /// `Lean.instToJsonBaseMessage.toJson`
     pub fn inst_to_json_base_message_to_json<T0: lean_obj::Value>(inst1: lean_types::lean::data::json::from_to_json::basic::ToJson<T0>, x2: lean_types::lean::message::BaseMessage<T0>) -> lean_types::lean::data::json::basic::Json = "l_Lean_instToJsonBaseMessage_toJson"(_, inst1, x2);
     /// `_private.Lean.Message.0.Lean.MessageData.hasSyntheticSorry.visit`
-    pub fn visit(mctx_0: lean_types::Option<lean_types::lean::metavar_context::MetavarContext>, a1: lean_types::lean::message::MessageData) -> bool = "l___private_Lean_Message_0__Lean_MessageData_hasSyntheticSorry_visit";
+    pub fn visit(mctx_q0: lean_types::Option<lean_types::lean::metavar_context::MetavarContext>, a1: lean_types::lean::message::MessageData) -> bool = "l___private_Lean_Message_0__Lean_MessageData_hasSyntheticSorry_visit";
     /// `Lean.MessageData.originatingSyntax?`
     pub fn originating_syntax_q(a0: lean_types::lean::message::MessageData) -> lean_types::Prod<lean_types::Option<lean_types::init::prelude::Syntax>, lean_types::lean::message::MessageData> = "l_Lean_MessageData_originatingSyntax_x3f";
     /// `Lean.SerialMessage.toMessage`
@@ -73,7 +73,7 @@ lean_obj::import! {
     /// `Lean.instToMessageDataOption`
     pub fn inst_to_message_data_option<T0: lean_obj::Value>(inst1: lean_types::lean::message::ToMessageData<T0>) -> lean_types::lean::message::ToMessageData<lean_types::Option<T0>> = "l_Lean_instToMessageDataOption"(_, inst1);
     /// `Lean.MessageData.withExprHover`
-    pub fn with_expr_hover(fmt0: lean_types::init::data::format::basic::Format, expr1: lean_types::lean::expr::Expr, lctx2: lean_types::lean::local_context::LocalContext, location_3: lean_types::Option<lean_types::lean::data::declaration_range::DeclarationLocation>, doc_string_4: lean_types::Option<lean_obj::LString>, mk_doc_string_5: lean_types::Option<lean_obj::Obj>, explicit6: bool) -> lean_types::lean::message::MessageData = "l_Lean_MessageData_withExprHover";
+    pub fn with_expr_hover(fmt0: lean_types::init::data::format::basic::Format, expr1: lean_types::lean::expr::Expr, lctx2: lean_types::lean::local_context::LocalContext, location_q3: lean_types::Option<lean_types::lean::data::declaration_range::DeclarationLocation>, doc_string_q4: lean_types::Option<lean_obj::LString>, mk_doc_string_q5: lean_types::Option<lean_obj::Obj>, explicit6: bool) -> lean_types::lean::message::MessageData = "l_Lean_MessageData_withExprHover";
     /// `Lean.stringToMessageData`
     pub fn string_to_message_data(str0: lean_obj::LString) -> lean_types::lean::message::MessageData = "l_Lean_stringToMessageData";
     /// `Lean.MessageData.note`
@@ -247,7 +247,7 @@ lean_obj::import! {
     /// `Lean.TraceResult.success.elim`
     pub fn success_elim<T0: lean_obj::Value>(t1: u8, success3: &T0) -> T0 = "l_Lean_TraceResult_success_elim"(_, t1, _, success3);
     /// `Lean.MessageData.format`
-    pub fn format(msg_data0: lean_types::lean::message::MessageData, ctx_1: lean_types::Option<lean_types::lean::message::MessageDataContext>) -> lean_types::init::data::format::basic::Format = "l_Lean_MessageData_format";
+    pub fn format(msg_data0: lean_types::lean::message::MessageData, ctx_q1: lean_types::Option<lean_types::lean::message::MessageDataContext>) -> lean_types::init::data::format::basic::Format = "l_Lean_MessageData_format";
     /// `Lean.MessageLog.add`
     pub fn add(msg0: lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>, log1: lean_types::lean::message::MessageLog) -> lean_types::lean::message::MessageLog = "l_Lean_MessageLog_add";
     /// `_private.Lean.Message.0.Lean.Kernel.Exception.mkCtx`

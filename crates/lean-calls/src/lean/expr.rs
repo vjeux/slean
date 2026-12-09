@@ -40,7 +40,7 @@ lean_obj::import! {
     /// `Lean.Expr.bindingName!`
     pub fn binding_name_bang(a0: &lean_types::lean::expr::Expr) -> lean_types::init::prelude::Name = "l_Lean_Expr_bindingName_x21";
     /// `Lean.Expr.updateBinderNames`
-    pub fn update_binder_names(e0: lean_types::lean::expr::Expr, binder_names_1: lean_types::List<lean_types::Option<lean_types::init::prelude::Name>>) -> lean_types::lean::expr::Expr = "l_Lean_Expr_updateBinderNames";
+    pub fn update_binder_names(e0: lean_types::lean::expr::Expr, binder_names_q1: lean_types::List<lean_types::Option<lean_types::init::prelude::Name>>) -> lean_types::lean::expr::Expr = "l_Lean_Expr_updateBinderNames";
     /// `Lean.Expr.fvarId?`
     pub fn fvar_id_q(a0: &lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::lean::expr::FVarId> = "l_Lean_Expr_fvarId_x3f";
     /// `Lean.Expr.getAppNumArgs'`
@@ -436,7 +436,7 @@ lean_obj::import! {
     /// `Lean.Expr.getOptParamDefault?`
     pub fn get_opt_param_default_q(e0: &lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::lean::expr::Expr> = "l_Lean_Expr_getOptParamDefault_x3f";
     /// `Lean.Expr.updateForallBinderInfos`
-    pub fn update_forall_binder_infos(e0: lean_types::lean::expr::Expr, binder_infos_1: &lean_types::List<lean_types::Option<lean_types::Boxed<lean_types::lean::expr::BinderInfo>>>) -> lean_types::lean::expr::Expr = "l_Lean_Expr_updateForallBinderInfos";
+    pub fn update_forall_binder_infos(e0: lean_types::lean::expr::Expr, binder_infos_q1: &lean_types::List<lean_types::Option<lean_types::Boxed<lean_types::lean::expr::BinderInfo>>>) -> lean_types::lean::expr::Expr = "l_Lean_Expr_updateForallBinderInfos";
     /// `Lean.mkIntNatCast`
     pub fn mk_int_nat_cast(a0: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = "l_Lean_mkIntNatCast";
     /// `Lean.Expr.hasAnyFVar`
