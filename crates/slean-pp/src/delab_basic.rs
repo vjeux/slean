@@ -88,8 +88,9 @@ pub fn get_options_at_curr_pos(m: &mut DelabM<'_>) -> Result<Options, Exception>
     let per_pos: &lean_types::lean_std::data::tree_map::basic::TreeMap<Nat, Options> =
         m.ctx().options_per_pos();
     if let Some(over) = per_pos.get(|a, b| a.cmp(b), &pos) {
-        // `for (k, v) in opts' do opts := opts.set k v`, in the map's key order
-        opts = lean_containers::tree_map::raw::foldl(over.as_obj(), opts, |o, k, v| {
+        // `for (k, v) in opts' do opts := opts.set k v`, over its name map in key order
+        use lean_types::lean::data::options::OptionsApi;
+        opts = lean_containers::tree_map::raw::foldl(over.map(), opts, |o, k, v| {
             lean_calls::lean::data::options::insert(
                 o,
                 Name::from_obj(k.clone()),
