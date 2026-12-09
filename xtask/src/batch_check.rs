@@ -300,12 +300,17 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 "20",
                 "--details",
                 "20",
+                "--strict",
             ])?;
-            summaries.push(format!(
-                "mathlib-modules: {}",
-                if mm.success() { "ok" } else { "FAILED" }
-            ));
-            failed |= !mm.success();
+            let (ok, line) = mathlib_line(
+                "mathlib-modules",
+                mm.success(),
+                &work_dir(None)
+                    .join("reports")
+                    .join("mathlib-modules-latest.json"),
+            );
+            summaries.push(line);
+            failed |= !ok;
             // `--jit`: the JIT on every module too (SLEAN_JIT=1; its log must show compiled
             // batches), against the default, before the JIT becomes the default (spec 015 FR3).
             if flag("--jit") {
@@ -502,9 +507,64 @@ pub fn instruction_deltas(
     out
 }
 
+/// The Mathlib step's verdict and summary line (spec 040 FR20): red unless the run succeeded
+/// under `--strict` and its report shows every item passing, with how many did not otherwise.
+fn mathlib_line(name: &str, success: bool, report: &std::path::Path) -> (bool, String) {
+    match (
+        success,
+        slean_oracle::report::Report::read(report).map(|r| r.strict_verdict()),
+    ) {
+        (true, Ok(Ok(()))) => (true, format!("{name}: ok")),
+        (_, Ok(Err(e))) => (false, format!("{name}: FAILED: {e}")),
+        (false, _) => (false, format!("{name}: FAILED")),
+        (true, Err(e)) => (false, format!("{name}: FAILED: no report ({e})")),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 040 FR20: one Mathlib module that does not pass makes the step red, whatever the
+    /// oracle's exit status (batch-check printed "mathlib-modules: ok" over 22 failing modules).
+    #[test]
+    fn a_failing_mathlib_item_makes_the_step_red() {
+        let dir = std::env::temp_dir().join(format!("bc-mathlib-line-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let report = dir.join("mathlib-modules-latest.json");
+        let write = |statuses: &[&str]| {
+            let results: Vec<serde_json::Value> = statuses
+                .iter()
+                .enumerate()
+                .map(|(i, s)| serde_json::json!({"id": format!("M{i}"), "mode": "elab", "status": s, "reference_ok": true}))
+                .collect();
+            let r = serde_json::json!({"corpus": "mathlib-modules", "started": 0, "wall_s": 0.0, "reference": "", "slean": null, "notes": [], "results": results});
+            std::fs::write(&report, r.to_string()).unwrap();
+        };
+        write(&["pass", "pass"]);
+        assert_eq!(
+            mathlib_line("mathlib-modules", true, &report),
+            (true, "mathlib-modules: ok".to_string())
+        );
+        write(&["pass", "fail"]);
+        let (ok, line) = mathlib_line("mathlib-modules", true, &report);
+        assert!(
+            !ok && line.starts_with(
+                "mathlib-modules: FAILED: 1 of 2 item(s) did not pass: M1 (elab): fail"
+            ),
+            "{line}"
+        );
+        write(&["pass", "pass"]);
+        assert!(
+            !mathlib_line("mathlib-modules", false, &report).0,
+            "a failed run is red"
+        );
+        assert!(
+            !mathlib_line("mathlib-modules", true, &dir.join("missing.json")).0,
+            "no report is red"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     /// spec 003 FR10: memcheck's and ASan's reports are recognized in an item's output.
     #[test]

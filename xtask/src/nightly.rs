@@ -28,7 +28,10 @@ pub const USAGE: &str = "  nightly [--skip STEP]... [--only STEP]... [--list] [-
 const STEPS: &[(&str, &[&str])] = &[
     ("lean-build", &["lean-build"]),
     ("slean", &["slean"]),
-    ("mathlib", &["oracle", "mathlib", "--slean", "{lean}"]),
+    (
+        "mathlib",
+        &["oracle", "mathlib", "--slean", "{lean}", "--strict"],
+    ),
     (
         "mathlib-modules",
         &[
@@ -38,6 +41,7 @@ const STEPS: &[(&str, &[&str])] = &[
             "{lean}",
             "-j",
             "{jobs}",
+            "--strict",
         ],
     ),
     (

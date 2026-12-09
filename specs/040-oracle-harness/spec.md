@@ -36,6 +36,7 @@ Every compatibility claim about slean goes through the oracle (`cargo xtask orac
 - **FR17 — Import images as users run them.** Images are slean's default, so correctness runs MUST test them: slean runs with images on and the oracle's own warm cache (`SLEAN_IMAGE_DIR` under the oracle's work directory, never the user's `~/.cache`), and every run's summary MUST report the cache's state before and after. The nightly run MUST add a cold pass (an empty cache: every image saved, then loaded) and an images-off pass (`--images`). Only timing A/B runs (`xtask perf`) turn images off (`SLEAN_IMAGES=0`) unless asked.
 - **FR18 — Instruction deltas per batch.** After each landed batch, `cargo xtask batch-check` MUST measure lean-bench's instructions with slean (`xtask perf --slean-only`, one run) and compare each program with the previous batch-check's measurement; a program more than 2% up MUST be measured twice more and keep its fewest instructions (parallel runs vary by a few percent), and if it is still more than 2% up it MUST be flagged, with the batches the run is the first to check, so their owners get it.
 - **FR19 — No stale toolchain.** `cargo xtask slean` MUST delete its toolchain's build stamp before building and write it last, naming the sources it built (the committed and uncommitted `crates/` other than the oracle's, `Cargo.toml`, `Cargo.lock`, `lean-patches/`), and the oracle MUST refuse a toolchain under the tree's `target/` with no stamp (its last build failed) or a stamp of other sources than the tree's, so that no run reuses a previous build's binary or results as the tree's.
+- **FR20 — Strict verdicts.** With `--strict`, the oracle MUST fail a run in which any item fails, declines, times out or errors, naming how many did not pass and the first of them; batch-check and the nightly MUST run Mathlib (`oracle mathlib`, `oracle mathlib-modules`) with it and MUST print a Mathlib step as passing only when the run succeeded and its report shows every item passing, so that a failing module turns the step red.
 
 ## Verification plan
 
@@ -60,6 +61,7 @@ Every compatibility claim about slean goes through the oracle (`cargo xtask orac
 | FR17 | `cache_keys_cover_the_environment_and_the_harness_version`; `image_misses_after_eviction_are_told_from_key_changes`; `oracle lean-tests` (with --images); `xtask nightly`; `nightly_keeps_the_summary_lines` | unit, integration |
 | FR18 | `instruction_deltas_flag_programs_over_two_percent`; `xtask batch-check` | unit, integration |
 | FR19 | `a_stale_or_failed_toolchain_is_refused`; `xtask oracle` | unit |
+| FR20 | `strict_mode_fails_on_any_item_that_does_not_pass`; `a_failing_mathlib_item_makes_the_step_red` | unit |
 
 ## Decision log
 

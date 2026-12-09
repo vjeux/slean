@@ -96,6 +96,11 @@ struct OracleArgs {
     /// port alone, compared with it (the per-module parity check).
     #[arg(long)]
     rust: Option<String>,
+    /// Every item must pass: one that fails, declines, times out or errors fails the run (spec
+    /// 040 FR20; batch-check and the nightly run Mathlib with it). Without it, only cross-check
+    /// mismatches and `--baseline` regressions do.
+    #[arg(long)]
+    strict: bool,
     /// Import images (lean-patches/0040): one run with images off, one saving every import's
     /// image to a fresh directory, one loading them from it; each compared with the reference
     /// and with the images-off run.
@@ -1118,6 +1123,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             return Err(format!("{} regression(s)", reg.len()));
         }
         println!("no regressions against {}", b.display());
+    }
+    if a.strict {
+        report.strict_verdict()?;
     }
     Ok(())
 }

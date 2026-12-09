@@ -218,8 +218,89 @@ impl Report {
             .map(|r| format!("{} ({}): now {}", r.id, r.mode.name(), r.status.name()))
             .collect()
     }
+
+    /// The items that did not pass (failed, declined, timed out or errored): what `--strict`
+    /// refuses (spec 040 FR20), as `id (mode): status`.
+    pub fn not_passing(&self) -> Vec<String> {
+        self.results
+            .iter()
+            .filter(|r| !matches!(r.status, Status::Pass | Status::NotRun))
+            .map(|r| format!("{} ({}): {}", r.id, r.mode.name(), r.status.name()))
+            .collect()
+    }
+
+    /// `--strict`'s verdict (spec 040 FR20): every item passes, else how many did not and the
+    /// first few of them.
+    pub fn strict_verdict(&self) -> Result<(), String> {
+        let bad = self.not_passing();
+        if bad.is_empty() {
+            return Ok(());
+        }
+        let shown: Vec<&str> = bad.iter().take(5).map(String::as_str).collect();
+        let more = if bad.len() > shown.len() {
+            format!(", … and {} more", bad.len() - shown.len())
+        } else {
+            String::new()
+        };
+        Err(format!(
+            "{} of {} item(s) did not pass: {}{more}",
+            bad.len(),
+            self.results.len(),
+            shown.join(", ")
+        ))
+    }
 }
 
 fn indent(s: &str) -> String {
     s.trim_end().replace('\n', "\n    ")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn item(id: &str, status: Status) -> ItemResult {
+        serde_json::from_value(serde_json::json!({
+            "id": id,
+            "mode": "elab",
+            "status": serde_json::to_value(status).unwrap(),
+            "reference_ok": true,
+        }))
+        .unwrap()
+    }
+
+    /// spec 040 FR20: under `--strict`, a single item that does not pass turns the run red (a
+    /// Mathlib run with 22 failing modules was reported "ok" by batch-check).
+    #[test]
+    fn strict_mode_fails_on_any_item_that_does_not_pass() {
+        let mut r = Report {
+            corpus: "mathlib-modules".into(),
+            started: 0,
+            wall_s: 0.0,
+            reference: String::new(),
+            slean: None,
+            cache: vec![],
+            notes: vec![],
+            results: vec![item("A", Status::Pass), item("B", Status::Pass)],
+        };
+        assert!(r.strict_verdict().is_ok());
+        for bad in [
+            Status::Fail,
+            Status::Declined,
+            Status::Timeout,
+            Status::Error,
+        ] {
+            r.results[1] = item("B", bad);
+            let e = r.strict_verdict().unwrap_err();
+            assert!(
+                e.starts_with("1 of 2 item(s) did not pass: B (elab)"),
+                "{e}"
+            );
+        }
+        r.results[1] = item("B", Status::NotRun);
+        assert!(
+            r.strict_verdict().is_ok(),
+            "a reference-only item is not slean's failure"
+        );
+    }
 }
