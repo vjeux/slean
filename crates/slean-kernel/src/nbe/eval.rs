@@ -10,14 +10,14 @@ use crate::tc::{R, reject};
 
 /// Entries of the direct-mapped memo of open evaluations. Lossy: a value is recomputed
 /// (into the same hash-consed value) when its entry was taken by another.
-pub(super) const EVAL_OPEN: usize = 1 << 15;
+pub(super) const EVAL_OPEN: usize = 1 << 14;
 
 /// Entries of the direct-mapped cache in front of the memo of closed evaluations (term
 /// ids are dense, so their low bits index it).
-pub(super) const EVAL_CLOSED: usize = 1 << 16;
+pub(super) const EVAL_CLOSED: usize = 1 << 15;
 
 /// Entries of the direct-mapped cache of closure instantiations ([`Vk::inst`]).
-pub(super) const INST_CACHE: usize = 1 << 14;
+pub(super) const INST_CACHE: usize = 1 << 13;
 
 #[inline(always)]
 fn open_slot(e: ExprId, env: EnvId, sub: Sub) -> usize {

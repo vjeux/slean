@@ -9,7 +9,7 @@ use super::value::*;
 use crate::tc::{R, reject};
 
 /// Entries of the direct-mapped cache in front of the memos of inference.
-pub(super) const INFER_CACHE: usize = 1 << 14;
+pub(super) const INFER_CACHE: usize = 1 << 13;
 
 /// An entry of the inference cache: term, environment, substitution, type, the
 /// universe parameters it is valid under (`LevelsId::EMPTY`: any), and whether the
@@ -43,7 +43,7 @@ fn infer_slot(e: ExprId, env: EnvId, sub: Sub) -> usize {
 
 /// Entries of the projected inference table ([`Vk::infer_slow`]): open applications by
 /// term and substitution, with the environment of their last inference.
-pub(super) const INFER_PROJ: usize = 1 << 16;
+pub(super) const INFER_PROJ: usize = 1 << 15;
 
 #[inline(always)]
 fn proj_slot(e: ExprId, sub: Sub) -> usize {

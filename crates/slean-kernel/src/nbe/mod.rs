@@ -148,11 +148,13 @@ impl Stats {
     }
 }
 
-/// Values a worker keeps before starting a new session. Small sessions are faster: past
-/// what fits the caches, the tables' misses cost more than the facts they keep save. At
-/// 2^19 against 2^20 (-j 4): LTS 249 G -> 235 G cycles, mathlib-kernel-grh 55.8 G ->
-/// 52.6 G cycles, for at most 2.5% more instructions; 2^18 starts to lose instructions.
-const SESSION_VALUES: usize = 1 << 19;
+/// Values a worker keeps before starting a new session. Small sessions are faster: a
+/// worker's tables (values, their memos, the hash-consing indexes, the memo maps) take
+/// about 100 bytes a value, and past what the caches hold their misses cost more than the
+/// facts they keep save. At 2^18 against 2^19 (-j 4, with the tables sized to the session):
+/// the arena Mathlib export 409 G -> 366 G cycles, LTS 204 G -> 173 G, for 4% more
+/// instructions; 2^17 gains on some exports and loses on others, for 2-4% more again.
+const SESSION_VALUES: usize = 1 << 18;
 
 /// [`SESSION_VALUES`], or `SLEAN_NBE_SESSION` (log2) for experiments.
 fn session_values() -> usize {
@@ -347,7 +349,7 @@ impl SupportsRef<'_> {
 }
 
 /// Entries of the direct-mapped cache of trimmed environments.
-const TRIM_CACHE: usize = 1 << 14;
+const TRIM_CACHE: usize = 1 << 13;
 
 /// The longest run of environment nodes over a frame: a longer one becomes a frame.
 const ENV_RUN: usize = 8;
@@ -519,11 +521,11 @@ impl<'a> Vk<'a> {
             spine: Vec::with_capacity(INITIAL_VALUES),
             big_nats: Vec::new(),
             big_index: HashTable::with_capacity(1 << 16),
-            val_index: HashTable::with_capacity(INITIAL_VALUES),
+            val_index: HashTable::with_capacity(session_values()),
             envs: Vec::with_capacity(INITIAL_VALUES / 2),
             frame_vals: Vec::with_capacity(INITIAL_VALUES),
             collapsed: FxHashMap::default(),
-            env_index: HashTable::with_capacity(INITIAL_VALUES / 2),
+            env_index: HashTable::with_capacity(session_values() / 2),
             subs: Vec::new(),
             sub_index: FxHashMap::default(),
             lctx: Vec::new(),
@@ -632,6 +634,15 @@ impl<'a> Vk<'a> {
         self.infer_memo[1].clear();
         self.deq_memo.clear();
         self.deq_fail.clear();
+        // Tables grown by a large session go back to the size of a normal one: a probe
+        // into a sparse table of many megabytes misses the caches however few its entries.
+        let keep = session_values();
+        self.val_index.shrink_to(keep, |&(_, k)| spread(k));
+        self.env_index.shrink_to(keep / 2, |&(_, k)| spread(k));
+        self.eval_memo.shrink_to(keep / 2);
+        self.deq_memo.shrink_to(keep / 2);
+        self.infer_memo[0].shrink_to(keep / 2);
+        self.infer_memo[1].shrink_to(keep / 2);
         for e in self.trim_cache.iter_mut() {
             e.0 = u32::MAX;
         }
