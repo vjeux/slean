@@ -2,4 +2,5 @@
 
 pub mod seq;
 pub mod to_expr;
+pub mod util;
 pub mod var_rename;

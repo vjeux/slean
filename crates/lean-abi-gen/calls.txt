@@ -344,3 +344,21 @@ Lean.Meta.Tactic.Grind.CasesMatch
 # olean/db: the environment batch (Lean.Environment's instantiate*LevelParams, Lean.CoreM, Lean.MonadEnv callees)
 Lean.Util.InstantiateLevelParams
 Lean.KeyedDeclsAttribute
+Lean.Meta.Tactic.Grind.Order.Types
+Lean.Meta.Tactic.Grind.Order.Util
+Lean.Meta.Tactic.Grind.Order.Proof
+Lean.Meta.Tactic.Grind.Order.Assert
+Lean.Meta.Tactic.Grind.Order.Internalize
+Lean.Meta.Tactic.Grind.Order.StructId
+Lean.Meta.Tactic.Grind.AC.Types
+Lean.Meta.Tactic.Grind.AC.Eq
+Lean.Meta.Tactic.Grind.AC.Internalize
+Lean.Meta.Tactic.Grind.AC.DenoteExpr
+Lean.Meta.Tactic.Grind.AC.ToExpr
+Lean.Meta.Tactic.Grind.AC.VarRename
+Lean.Meta.Tactic.Grind.AC.Inv
+Lean.Meta.Tactic.Grind.AC.PP
+Lean.Meta.Tactic.Grind.AC.Seq
+Lean.Meta.Tactic.Grind.AC.Var
+Lean.Meta.Tactic.Grind.AC.Action
+Lean.Meta.Tactic.Grind.Arith.CommRing.RingId

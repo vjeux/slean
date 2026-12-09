@@ -1,0 +1,857 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Order/Assert.lean` (Copyright Amazon.com,
+//! Inc. or its affiliates, Apache 2.0): the order solver's graph of weighted edges `u -(k)-> v`
+//! (`u ≤ v + k`, strict for `<`), its all-pairs shortest-path closure, unsatisfiable cycles, and
+//! the truth values and equalities it propagates to the core.
+//!
+//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! export!.
+
+use super::order_m::{
+    assoc_entries, assoc_insert, cnstr_get_weight, get_dist_q, get_expr, get_node_id, get_prime,
+    get_proof, get_struct, has_lt, is_int, is_linear_preorder, is_partial_order, is_ring,
+    modify_struct_with, run, sources, targets, weight_add, weight_is_neg, weight_is_zero,
+    weight_le, weight_lt,
+};
+use crate::handles::{Res, meta, trace};
+use lean_calls::lean::meta::app_builder::{mk_of_eq_false_core, mk_of_eq_true_core};
+use lean_calls::lean::meta::basic::infer_type;
+use lean_calls::lean::meta::dec_level::get_dec_level;
+use lean_calls::lean::meta::synth_instance::meta_synth_instance as synth_instance;
+use lean_calls::lean::meta::tactic::grind::order::proof::{
+    mk_eq_proof_of_le_of_le, mk_le_linear_prefix, mk_le_lt_linear_prefix, mk_le_preorder_prefix,
+    mk_linear_ord_ring_prefix, mk_ord_ring_prefix, mk_propagate_eq_false_proof,
+    mk_propagate_eq_true_proof, mk_propagate_self_eq_false_proof, mk_propagate_self_eq_true_proof,
+    mk_self_unsat_proof, mk_trans, mk_unsat_proof,
+};
+use lean_calls::lean::meta::tactic::grind::order::util::{cnstr_pp, to_propagate_pp};
+use lean_calls::lean::meta::tactic::grind::types::{
+    already_internalized, close_goal, is_eq_false, is_eq_true, is_eqv, is_inconsistent,
+    mk_eq_false_proof, mk_eq_true_proof, push_eq, push_eq_false, push_eq_true,
+};
+use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
+use lean_obj::{Int, Nat, Value};
+use lean_types::init::prelude::Name;
+use lean_types::lean::data::persistent_array::PersistentArray;
+use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::expr::Expr;
+use lean_types::lean::level::Level;
+use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::tactic::grind::order::types::{
+    Cnstr, CnstrKind, ProofInfo, Struct, TermMapEntry, ToPropagate, ToPropagateView, Weight,
+};
+use lean_types::monad::{GoalM, OrderM};
+use lean_types::prelude::*;
+use lean_types::{List, Option as LOption, Prod};
+use slean_core::m;
+use slean_core::rt::message::of_text;
+use slean_sym::name;
+
+name! {
+    EQ_TRANS_TRUE = "Lean.Grind.Order.eq_trans_true",
+    EQ_TRANS_FALSE = "Lean.Grind.Order.eq_trans_false",
+    EQ_TRANS_TRUE_P = "Lean.Grind.Order.eq_trans_true'",
+    EQ_TRANS_FALSE_P = "Lean.Grind.Order.eq_trans_false'",
+    NAT_EQ = "Lean.Grind.Order.nat_eq",
+    EQ_MP = "Lean.Grind.Order.eq_mp",
+    EQ_MP_NOT = "Lean.Grind.Order.eq_mp_not",
+    LE_OF_NOT_LT_K = "Lean.Grind.Order.le_of_not_lt_k",
+    LT_OF_NOT_LE_K = "Lean.Grind.Order.lt_of_not_le_k",
+    INT_LT = "Lean.Grind.Order.int_lt",
+    LE_OF_NOT_LT = "Lean.Grind.Order.le_of_not_lt",
+    LT_OF_NOT_LE = "Lean.Grind.Order.lt_of_not_le",
+    LE_OF_NOT_LE = "Lean.Grind.Order.le_of_not_le",
+    OF_NAT_EQ = "Lean.Grind.Order.of_nat_eq",
+    OF_NAT_CAST_EQ = "Lean.Grind.Order.of_natCast_eq",
+    NAT_CAST = "NatCast",
+    LE_OF_EQ_1_K = "Lean.Grind.Order.le_of_eq_1_k",
+    LE_OF_EQ_2_K = "Lean.Grind.Order.le_of_eq_2_k",
+    LE_OF_EQ_1 = "Lean.Grind.Order.le_of_eq_1",
+    LE_OF_EQ_2 = "Lean.Grind.Order.le_of_eq_2",
+    INT = "Int",
+    CLS_PROPAGATE = "grind.debug.order.propagate",
+    CLS_CHECK_EQ_TRUE = "grind.debug.order.check_eq_true",
+    CLS_CHECK_EQ_FALSE = "grind.debug.order.check_eq_false",
+    CLS_ADD_EDGE = "grind.debug.order.add_edge",
+    CLS_ASSERT = "grind.order.assert",
+}
+
+fn app_n(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
+    args.into_iter().fold(f, Expr::app)
+}
+
+fn konst(n: &Name) -> Expr {
+    Expr::r#const(n.clone(), List::nil())
+}
+
+/// `toString` of a weight: `k`, or `k-ε` when strict (`{k}` in a message).
+fn weight_msg(k: &Weight) -> lean_types::lean::message::MessageData {
+    let s = if k.strict() {
+        format!("{}-ε", k.k())
+    } else {
+        format!("{}", k.k())
+    };
+    of_text(&s)
+}
+
+fn term_map_inv(g: &mut GoalM<'_>) -> Res<PersistentHashMap<ExprPtr, Prod<Expr, Expr>>> {
+    let s = get_prime(g)?;
+    Ok(PersistentHashMap::cast_ref(s.term_map_inv()).clone())
+}
+
+fn term_map(g: &mut GoalM<'_>) -> Res<PersistentHashMap<ExprPtr, TermMapEntry>> {
+    let s = get_prime(g)?;
+    Ok(PersistentHashMap::cast_ref(s.term_map()).clone())
+}
+
+/// `(← get').termMapInv.find? { expr := e }`.
+fn find_term_map_inv(g: &mut GoalM<'_>, e: &Expr) -> Res<Option<(Expr, Expr)>> {
+    Ok(term_map_inv(g)?
+        .find(&ExprPtr::mk(e.clone()))
+        .map(|p| (p.fst().clone(), p.snd().clone())))
+}
+
+/// `mkProofForPath u v`: the proof of the shortest path from `u` to `v`, its last edges composed
+/// back to `u` with `mkTrans`.
+pub fn mk_proof_for_path(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<Expr> {
+    let p = get_proof(m, u, v)?;
+    mk_proof_for_path_go(m, u, v, p)
+}
+
+/// `mkProofForPath.go p`.
+pub fn mk_proof_for_path_go(m: &mut OrderM<'_>, u: &Nat, v: &Nat, p: ProofInfo) -> Res<Expr> {
+    let mut p = p;
+    loop {
+        if u == p.w() {
+            return Ok(p.proof().clone());
+        }
+        let w = p.w().clone();
+        let p2 = get_proof(m, u, &w)?;
+        p = mk_trans(m, p2, p, v)?;
+    }
+}
+
+/// `setUnsat u v kuv huv kvu`: closes the goal with the negative cycle `u → v → u`.
+pub fn set_unsat(
+    m: &mut OrderM<'_>,
+    u: &Nat,
+    v: &Nat,
+    kuv: &Weight,
+    huv: Expr,
+    kvu: &Weight,
+) -> Res<()> {
+    let hvu = mk_proof_for_path(m, v, u)?;
+    let eu = get_expr(m, u)?;
+    let ev = get_expr(m, v)?;
+    let h = mk_unsat_proof(m, eu, ev, kuv, huv, kvu, hvu)?;
+    close_goal(m.inner_mut(), h)?;
+    Ok(())
+}
+
+/// `PersistentArray.modify a i f`: unchanged when `i` is out of range.
+fn parr_modify<T: Value>(
+    a: &PersistentArray<T>,
+    i: &Nat,
+    f: impl FnOnce(T) -> T,
+) -> PersistentArray<T> {
+    match i.to_small().and_then(|i| a.get(i).cloned().map(|x| (i, x))) {
+        Some((_, x)) => lean_calls::lean::data::persistent_array::set(a.clone(), i, f(x)),
+        None => a.clone(),
+    }
+}
+
+/// `setDist u v k`.
+pub fn set_dist(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight) -> Res<()> {
+    modify_struct_with(m, |s: Struct| {
+        let t = parr_modify(targets(&s), &u, |es| assoc_insert(es, v.clone(), k.clone()));
+        let src = parr_modify(sources(&s), &v, |es| assoc_insert(es, u.clone(), k.clone()));
+        s.with_targets(t.into_obj()).with_sources(src.into_obj())
+    });
+    Ok(())
+}
+
+/// `setProof u v p`.
+pub fn set_proof(m: &mut OrderM<'_>, u: Nat, v: Nat, p: ProofInfo) -> Res<()> {
+    modify_struct_with(m, |s: Struct| {
+        let ps = parr_modify(super::order_m::proofs(&s), &u, |es| assoc_insert(es, v, p));
+        s.with_proofs(ps.into_obj())
+    });
+    Ok(())
+}
+
+/// The edges out of `u` (`(← getStruct).targets[u]!`), read once.
+fn targets_of(m: &mut OrderM<'_>, u: &Nat) -> Res<Vec<(Nat, Weight)>> {
+    let s = get_struct(m)?;
+    match u.to_small().and_then(|i| targets(&s).get(i).cloned()) {
+        Some(es) => Ok(assoc_entries(&es)),
+        None => {
+            crate::handles::panic_m("PANIC at outOfBounds Init.GetElem:18:2: index out of bounds")
+        }
+    }
+}
+
+/// The edges into `u` (`(← getStruct).sources[u]!`), read once.
+fn sources_of(m: &mut OrderM<'_>, u: &Nat) -> Res<Vec<(Nat, Weight)>> {
+    let s = get_struct(m)?;
+    match u.to_small().and_then(|i| sources(&s).get(i).cloned()) {
+        Some(es) => Ok(assoc_entries(&es)),
+        None => {
+            crate::handles::panic_m("PANIC at outOfBounds Init.GetElem:18:2: index out of bounds")
+        }
+    }
+}
+
+/// `isShorter u v k`: no known path from `u` to `v`, or a longer one.
+pub fn is_shorter(m: &mut OrderM<'_>, u: &Nat, v: &Nat, k: &Weight) -> Res<bool> {
+    Ok(match get_dist_q(m, u, v)?.get() {
+        Some(k2) => weight_lt(k, k2),
+        None => true,
+    })
+}
+
+/// `pushToPropagate p`.
+pub fn push_to_propagate(m: &mut OrderM<'_>, p: ToPropagate) -> Res<()> {
+    let p2 = p.clone();
+    trace_order(m, CLS_PROPAGATE.get(), |m| to_propagate_pp(m, p2.clone()))?;
+    modify_struct_with(m, |s: Struct| {
+        let l = List::cons(p, s.propagate().clone());
+        s.with_propagate(l)
+    });
+    Ok(())
+}
+
+/// `trace[cls] msg` from `OrderM` (the message built only when the class is enabled).
+fn trace_order(
+    m: &mut OrderM<'_>,
+    cls: &Name,
+    msg: impl FnOnce(&mut OrderM<'_>) -> Res<lean_types::lean::message::MessageData>,
+) -> Res<()> {
+    if !crate::handles::is_tracing_enabled(m.inner_mut(), cls) {
+        return Ok(());
+    }
+    let msg = msg(m)?;
+    trace(m.inner_mut(), cls, |_| Ok(msg))
+}
+
+/// The proof for a propagated truth value, through the constraint's normalization proof and the
+/// term map's original term: `(target, proof)`.
+fn adjust_proof(
+    m: &mut OrderM<'_>,
+    c: &Cnstr<Nat>,
+    e: &Expr,
+    h: Expr,
+    trans: &Name,
+) -> Res<(Expr, Expr)> {
+    let mut h = h;
+    if let Some(he) = c.h_q().get() {
+        h = app_n(konst(trans), [e.clone(), c.e().clone(), he.clone(), h]);
+    }
+    if let Some((e2, he)) = find_term_map_inv(m.inner_mut(), e)? {
+        h = app_n(konst(trans), [e2.clone(), e.clone(), he, h]);
+        return Ok((e2, h));
+    }
+    Ok((e.clone(), h))
+}
+
+/// `propagateEqTrue c e u v k k'`.
+pub fn propagate_eq_true(
+    m: &mut OrderM<'_>,
+    c: Cnstr<Nat>,
+    e: Expr,
+    u: &Nat,
+    v: &Nat,
+    k: &Weight,
+    k2: &Weight,
+) -> Res<()> {
+    let kuv = mk_proof_for_path(m, u, v)?;
+    let eu = get_expr(m, u)?;
+    let ev = get_expr(m, v)?;
+    let h = mk_propagate_eq_true_proof(m, eu, ev, k, kuv, k2)?;
+    let (t, h) = adjust_proof(m, &c, &e, h, EQ_TRANS_TRUE.get())?;
+    push_eq_true(m.inner_mut(), t, h)?;
+    Ok(())
+}
+
+/// `propagateSelfEqTrue c e`.
+pub fn propagate_self_eq_true(m: &mut OrderM<'_>, c: Cnstr<Nat>, e: Expr) -> Res<()> {
+    let u = get_expr(m, c.u())?;
+    let h = mk_propagate_self_eq_true_proof(m, u, &cnstr_get_weight(&c))?;
+    let (t, h) = adjust_proof(m, &c, &e, h, EQ_TRANS_TRUE.get())?;
+    push_eq_true(m.inner_mut(), t, h)?;
+    Ok(())
+}
+
+/// `propagateEqFalse c e u v k k'`.
+pub fn propagate_eq_false(
+    m: &mut OrderM<'_>,
+    c: Cnstr<Nat>,
+    e: Expr,
+    u: &Nat,
+    v: &Nat,
+    k: &Weight,
+    k2: &Weight,
+) -> Res<()> {
+    let kuv = mk_proof_for_path(m, u, v)?;
+    let eu = get_expr(m, u)?;
+    let ev = get_expr(m, v)?;
+    let h = mk_propagate_eq_false_proof(m, eu, ev, k, kuv, k2)?;
+    let (t, h) = adjust_proof(m, &c, &e, h, EQ_TRANS_FALSE.get())?;
+    push_eq_false(m.inner_mut(), t, h)?;
+    Ok(())
+}
+
+/// `propagateSelfEqFalse c e`.
+pub fn propagate_self_eq_false(m: &mut OrderM<'_>, c: Cnstr<Nat>, e: Expr) -> Res<()> {
+    let u = get_expr(m, c.u())?;
+    let h = mk_propagate_self_eq_false_proof(m, u, &cnstr_get_weight(&c))?;
+    let (t, h) = adjust_proof(m, &c, &e, h, EQ_TRANS_FALSE.get())?;
+    push_eq_false(m.inner_mut(), t, h)?;
+    Ok(())
+}
+
+fn internalized_both(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<bool> {
+    Ok(already_internalized(g, a)? && already_internalized(g, b)?)
+}
+
+/// `propagatePending`: the queued truth values and equalities, in queue order.
+pub fn propagate_pending(m: &mut OrderM<'_>) -> Res<()> {
+    let todo: Vec<ToPropagate> = get_struct(m)?.propagate().iter().cloned().collect();
+    modify_struct_with(m, |s: Struct| s.with_propagate(List::nil()));
+    for p in todo {
+        match p.view() {
+            ToPropagateView::EqTrue {
+                c,
+                e,
+                u,
+                v,
+                k,
+                k_prime,
+            } => {
+                propagate_eq_true(m, c.clone(), e.clone(), u, v, k, k_prime)?;
+            }
+            ToPropagateView::EqFalse {
+                c,
+                e,
+                u,
+                v,
+                k,
+                k_prime,
+            } => {
+                propagate_eq_false(m, c.clone(), e.clone(), u, v, k, k_prime)?;
+            }
+            ToPropagateView::Eq { u, v } => {
+                let (u, v) = (u.clone(), v.clone());
+                let ue = get_expr(m, &u)?;
+                let ve = get_expr(m, &v)?;
+                if internalized_both(m.inner_mut(), &ue, &ve)? && !is_eqv(m.inner_mut(), &ue, &ve)?
+                {
+                    let huv = mk_proof_for_path(m, &u, &v)?;
+                    let hvu = mk_proof_for_path(m, &v, &u)?;
+                    let h = mk_eq_proof_of_le_of_le(m, ue.clone(), ve.clone(), huv, hvu)?;
+                    push_eq(m.inner_mut(), ue.clone(), ve.clone(), h)?;
+                }
+                let Some((ue2, h1)) = find_term_map_inv(m.inner_mut(), &ue)? else {
+                    continue;
+                };
+                let Some((ve2, h2)) = find_term_map_inv(m.inner_mut(), &ve)? else {
+                    continue;
+                };
+                if internalized_both(m.inner_mut(), &ue2, &ve2)?
+                    && !is_eqv(m.inner_mut(), &ue2, &ve2)?
+                {
+                    let huv = mk_proof_for_path(m, &u, &v)?;
+                    let hvu = mk_proof_for_path(m, &v, &u)?;
+                    let h = mk_eq_proof_of_le_of_le(m, ue.clone(), ve.clone(), huv, hvu)?;
+                    let ty = infer_type(meta(m.inner_mut()), ue.clone())?;
+                    if lean_glue::instances::lean_expr_eqv(ty.obj(), konst(INT.get()).obj()) {
+                        let h = app_n(
+                            konst(NAT_EQ.get()),
+                            [ue2.clone(), ve2.clone(), ue, ve, h1, h2, h],
+                        );
+                        push_eq(m.inner_mut(), ue2, ve2, h)?;
+                    }
+                }
+            }
+            ToPropagateView::_Phantom(..) => {}
+        }
+    }
+    Ok(())
+}
+
+/// `isAlreadyTrue e` (through the term map's original term).
+pub fn is_already_true(m: &mut OrderM<'_>, e: Expr) -> Res<bool> {
+    let t = match find_term_map_inv(m.inner_mut(), &e)? {
+        Some((e2, _)) => e2,
+        None => e,
+    };
+    Ok(already_internalized(m.inner_mut(), &t)? && is_eq_true(m.inner_mut(), t)?)
+}
+
+/// `isAlreadyFalse e`.
+pub fn is_already_false(m: &mut OrderM<'_>, e: Expr) -> Res<bool> {
+    let t = match find_term_map_inv(m.inner_mut(), &e)? {
+        Some((e2, _)) => e2,
+        None => e,
+    };
+    Ok(already_internalized(m.inner_mut(), &t)? && is_eq_false(m.inner_mut(), t)?)
+}
+
+/// `checkEqTrue u v k c e`: a path `u -(k)-> v` no longer than `c`'s weight makes `c` true.
+pub fn check_eq_true(
+    m: &mut OrderM<'_>,
+    u: Nat,
+    v: Nat,
+    k: Weight,
+    c: Cnstr<Nat>,
+    e: Expr,
+) -> Res<()> {
+    if is_already_true(m, e.clone())? {
+        return Ok(());
+    }
+    let k2 = cnstr_get_weight(&c);
+    let (u2, v2, ka, kb, c2) = (u.clone(), v.clone(), k.clone(), k2.clone(), c.clone());
+    trace_order(m, CLS_CHECK_EQ_TRUE.get(), |m| {
+        let eu = get_expr(m, &u2)?;
+        let ev = get_expr(m, &v2)?;
+        let cp = cnstr_pp(m, &c2)?;
+        Ok(m!(
+            eu,
+            ", ",
+            ev,
+            ", ",
+            weight_msg(&ka),
+            ", ",
+            weight_msg(&kb),
+            ", ",
+            cp
+        ))
+    })?;
+    if weight_le(&k, &k2) {
+        push_to_propagate(m, ToPropagate::eq_true(c, e, u, v, k, k2))?;
+    }
+    Ok(())
+}
+
+/// `checkEqFalse u v k c e`: a path `u -(k)-> v` with `k + c`'s weight negative makes `c` (on
+/// `v`, `u`) false.
+pub fn check_eq_false(
+    m: &mut OrderM<'_>,
+    u: Nat,
+    v: Nat,
+    k: Weight,
+    c: Cnstr<Nat>,
+    e: Expr,
+) -> Res<()> {
+    if is_already_false(m, e.clone())? {
+        return Ok(());
+    }
+    let k2 = cnstr_get_weight(&c);
+    let (u2, v2, ka, kb, c2) = (u.clone(), v.clone(), k.clone(), k2.clone(), c.clone());
+    trace_order(m, CLS_CHECK_EQ_FALSE.get(), |m| {
+        let eu = get_expr(m, &u2)?;
+        let ev = get_expr(m, &v2)?;
+        let cp = cnstr_pp(m, &c2)?;
+        Ok(m!(
+            eu,
+            ", ",
+            ev,
+            ", ",
+            weight_msg(&ka),
+            ", ",
+            weight_msg(&kb),
+            " ",
+            cp
+        ))
+    })?;
+    if weight_is_neg(&weight_add(&k, &k2)) {
+        push_to_propagate(m, ToPropagate::eq_false(c, e, u, v, k, k2))?;
+    }
+    Ok(())
+}
+
+/// The constraints on `(u, v)` (`(← getStruct).cnstrsOf.find? (u, v)`), read once.
+fn cnstrs_of(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<Vec<(Cnstr<Nat>, Expr)>> {
+    let s = get_struct(m)?;
+    let map =
+        PersistentHashMap::<Prod<Nat, Nat>, List<Prod<Cnstr<Nat>, Expr>>>::cast_ref(s.cnstrs_of());
+    Ok(map
+        .find(&Prod::new(u.clone(), v.clone()))
+        .map(|cs| {
+            cs.iter()
+                .map(|p| (p.fst().clone(), p.snd().clone()))
+                .collect()
+        })
+        .unwrap_or_default())
+}
+
+/// `checkEq u v k`: in a partial order, zero-weight paths both ways make `u = v`.
+pub fn check_eq(m: &mut OrderM<'_>, u: Nat, v: Nat, k: &Weight) -> Res<()> {
+    if u == v {
+        return Ok(());
+    }
+    if !is_partial_order(m)? {
+        return Ok(());
+    }
+    if !weight_is_zero(k) {
+        return Ok(());
+    }
+    let Some(k2) = get_dist_q(m, &v, &u)?.get().cloned() else {
+        return Ok(());
+    };
+    if !weight_is_zero(&k2) {
+        return Ok(());
+    }
+    let ue = get_expr(m, &u)?;
+    let ve = get_expr(m, &v)?;
+    if internalized_both(m.inner_mut(), &ue, &ve)? {
+        if is_eqv(m.inner_mut(), &ue, &ve)? {
+            return Ok(());
+        }
+        return push_to_propagate(m, ToPropagate::eq(u, v));
+    }
+    // `checkEq.getOriginal?`: the auxiliary terms' originals.
+    let Some((ue, _)) = find_term_map_inv(m.inner_mut(), &ue)? else {
+        return Ok(());
+    };
+    let Some((ve, _)) = find_term_map_inv(m.inner_mut(), &ve)? else {
+        return Ok(());
+    };
+    if internalized_both(m.inner_mut(), &ue, &ve)? {
+        if is_eqv(m.inner_mut(), &ue, &ve)? {
+            return Ok(());
+        }
+        push_to_propagate(m, ToPropagate::eq(u, v))?;
+    }
+    Ok(())
+}
+
+/// `checkToPropagate u v k`.
+pub fn check_to_propagate(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight) -> Res<()> {
+    for (c, e) in cnstrs_of(m, &u, &v)? {
+        check_eq_true(m, u.clone(), v.clone(), k.clone(), c, e)?;
+    }
+    for (c, e) in cnstrs_of(m, &v, &u)? {
+        check_eq_false(m, u.clone(), v.clone(), k.clone(), c, e)?;
+    }
+    check_eq(m, u, v, &k)
+}
+
+/// `updateIfShorter u v k w`: records the path `u → … → w → v` of weight `k` when shorter.
+pub fn update_if_shorter(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight, w: &Nat) -> Res<()> {
+    if is_shorter(m, &u, &v, &k)? {
+        set_dist(m, u.clone(), v.clone(), k.clone())?;
+        let p = get_proof(m, w, &v)?;
+        set_proof(m, u.clone(), v.clone(), p)?;
+        check_to_propagate(m, u, v, k)?;
+    }
+    Ok(())
+}
+
+/// `addEdge.update`: the paths through the new edge `u -(k)-> v`.
+pub fn update(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight) -> Res<()> {
+    for (j, k2) in targets_of(m, &v)? {
+        update_if_shorter(m, u.clone(), j, weight_add(&k, &k2), &v)?;
+    }
+    for (i, k1) in sources_of(m, &u)? {
+        update_if_shorter(m, i.clone(), v.clone(), weight_add(&k1, &k), &u)?;
+        for (j, k2) in targets_of(m, &v)? {
+            update_if_shorter(m, i.clone(), j, weight_add(&weight_add(&k1, &k), &k2), &v)?;
+        }
+    }
+    Ok(())
+}
+
+/// `addEdge u v k h`: the edge `u -(k)-> v` justified by `h`.
+pub fn add_edge(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight, h: Expr) -> Res<()> {
+    if is_inconsistent(m.inner_mut())? {
+        return Ok(());
+    }
+    if u == v {
+        if weight_is_neg(&k) {
+            let eu = get_expr(m, &u)?;
+            let p = mk_self_unsat_proof(m, eu, &k, h)?;
+            close_goal(m.inner_mut(), p)?;
+        }
+        return Ok(());
+    }
+    let (u2, v2, k2) = (u.clone(), v.clone(), k.clone());
+    trace_order(m, CLS_ADD_EDGE.get(), |m| {
+        let eu = get_expr(m, &u2)?;
+        let ev = get_expr(m, &v2)?;
+        Ok(m!(eu, ", ", ev, ", ", weight_msg(&k2)))
+    })?;
+    if let Some(kvu) = get_dist_q(m, &v, &u)?.get().cloned()
+        && weight_is_neg(&weight_add(&k, &kvu))
+    {
+        return set_unsat(m, &u, &v, &k, h, &kvu);
+    }
+    if is_shorter(m, &u, &v, &k)? {
+        set_dist(m, u.clone(), v.clone(), k.clone())?;
+        set_proof(
+            m,
+            u.clone(),
+            v.clone(),
+            ProofInfo::mk(u.clone(), k.clone(), h),
+        )?;
+        check_to_propagate(m, u.clone(), v.clone(), k.clone())?;
+        update(m, u, v, k)?;
+        propagate_pending(m)?;
+    }
+    Ok(())
+}
+
+/// `assertIneqTrue c e he`.
+pub fn assert_ineq_true(m: &mut OrderM<'_>, c: Cnstr<Nat>, e: Expr, he: Expr) -> Res<()> {
+    let c2 = c.clone();
+    trace_order(m, CLS_ASSERT.get(), |m| cnstr_pp(m, &c2))?;
+    let h = match c.h_q().get() {
+        Some(h) => app_n(
+            konst(EQ_MP.get()),
+            [
+                e.clone(),
+                c.e().clone(),
+                h.clone(),
+                mk_of_eq_true_core(e.clone(), he),
+            ],
+        ),
+        None => mk_of_eq_true_core(e, he),
+    };
+    let k = Weight::mk(c.k().clone(), matches!(c.kind(), CnstrKind::Lt));
+    add_edge(m, c.u().clone(), c.v().clone(), k, h)
+}
+
+/// `assertIneqFalse c e he`: `¬ (u ≤ v + k)` (resp. `<`) in a linear preorder, as the reverse edge.
+pub fn assert_ineq_false(m: &mut OrderM<'_>, c: Cnstr<Nat>, e: Expr, he: Expr) -> Res<()> {
+    if !is_linear_preorder(m)? {
+        return Ok(());
+    }
+    let c2 = c.clone();
+    trace_order(m, CLS_ASSERT.get(), |m| {
+        let p = cnstr_pp(m, &c2)?;
+        Ok(m!("¬ ", p))
+    })?;
+    let h = match c.h_q().get() {
+        Some(h) => app_n(
+            konst(EQ_MP_NOT.get()),
+            [
+                e.clone(),
+                c.e().clone(),
+                h.clone(),
+                mk_of_eq_false_core(e.clone(), he),
+            ],
+        ),
+        None => mk_of_eq_false_core(e, he),
+    };
+    let is_lt = matches!(c.kind(), CnstrKind::Lt);
+    if is_ring(m)? {
+        let decl = if is_lt {
+            LE_OF_NOT_LT_K.get()
+        } else {
+            LT_OF_NOT_LE_K.get()
+        };
+        let h2 = mk_linear_ord_ring_prefix(m, decl.clone())?;
+        let mut k2 = c.k().neg();
+        let eu = get_expr(m, c.u())?;
+        let ev = get_expr(m, c.v())?;
+        let refl = lean_calls::lean::expr::EAGER_REFL_BOOL_TRUE.get().clone();
+        let mut h = app_n(
+            h2,
+            [
+                eu,
+                ev,
+                int_to_expr(c.k()),
+                int_to_expr(&k2),
+                refl.clone(),
+                h,
+            ],
+        );
+        let mut strict = !is_lt;
+        if is_int(m)? && strict {
+            let ev = get_expr(m, c.v())?;
+            let eu = get_expr(m, c.u())?;
+            let k3 = k2.sub(&Int::from_i64(1));
+            h = app_n(
+                konst(INT_LT.get()),
+                [ev, eu, int_to_expr(&k2), int_to_expr(&k3), refl, h],
+            );
+            k2 = k3;
+            strict = !strict;
+        }
+        return add_edge(m, c.v().clone(), c.u().clone(), Weight::mk(k2, strict), h);
+    }
+    if is_lt {
+        let h2 = mk_le_lt_linear_prefix(m, LE_OF_NOT_LT.get().clone())?;
+        let eu = get_expr(m, c.u())?;
+        let ev = get_expr(m, c.v())?;
+        let h = app_n(h2, [eu, ev, h]);
+        return add_edge(
+            m,
+            c.v().clone(),
+            c.u().clone(),
+            Weight::mk(Int::from_i64(0), false),
+            h,
+        );
+    }
+    if has_lt(m)? {
+        let h2 = mk_le_lt_linear_prefix(m, LT_OF_NOT_LE.get().clone())?;
+        let eu = get_expr(m, c.u())?;
+        let ev = get_expr(m, c.v())?;
+        let h = app_n(h2, [eu, ev, h]);
+        return add_edge(
+            m,
+            c.v().clone(),
+            c.u().clone(),
+            Weight::mk(Int::from_i64(0), true),
+            h,
+        );
+    }
+    let h2 = mk_le_linear_prefix(m, LE_OF_NOT_LE.get().clone())?;
+    let eu = get_expr(m, c.u())?;
+    let ev = get_expr(m, c.v())?;
+    let h = app_n(h2, [eu, ev, h]);
+    add_edge(
+        m,
+        c.v().clone(),
+        c.u().clone(),
+        Weight::mk(Int::from_i64(0), false),
+        h,
+    )
+}
+
+/// `toExpr (k : Int)`.
+fn int_to_expr(k: &Int) -> Expr {
+    slean_sym::arith::to_expr::int_to_expr(k)
+}
+
+/// `getStructIdOf? e`.
+pub fn get_struct_id_of_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOption<Nat>> {
+    let s = get_prime(g)?;
+    let map = PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.expr_to_struct_id());
+    Ok(LOption::from_option(
+        map.find(&ExprPtr::mk(e.clone())).cloned(),
+    ))
+}
+
+/// `propagateIneq e`: a decided inequality (or the original of an auxiliary one) asserted.
+pub fn propagate_ineq(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    match term_map(g)?.find(&ExprPtr::mk(e.clone())).cloned() {
+        Some(entry) => propagate_ineq_go(g, e, entry.e().clone(), LOption::some(entry.h().clone())),
+        None => propagate_ineq_go(g, e.clone(), e, LOption::none()),
+    }
+}
+
+/// `propagateIneq.go e' he?`.
+pub fn propagate_ineq_go(g: &mut GoalM<'_>, e: Expr, e2: Expr, he: LOption<Expr>) -> Res<()> {
+    let Some(struct_id) = get_struct_id_of_q(g, &e2)?.get().cloned() else {
+        return Ok(());
+    };
+    run(g, struct_id, |m| {
+        let Some(c) = super::order_m::get_cnstr_q(m, &e2)?.get().cloned() else {
+            return Ok(());
+        };
+        if is_eq_true(m.inner_mut(), e.clone())? {
+            let mut h = mk_eq_true_proof(m.inner_mut(), e.clone())?;
+            if let Some(he) = he.get() {
+                h = app_n(
+                    konst(EQ_TRANS_TRUE_P.get()),
+                    [e.clone(), e2.clone(), he.clone(), h],
+                );
+            }
+            assert_ineq_true(m, c, e2, h)
+        } else if is_eq_false(m.inner_mut(), e.clone())? {
+            let mut h = mk_eq_false_proof(m.inner_mut(), e.clone())?;
+            if let Some(he) = he.get() {
+                h = app_n(
+                    konst(EQ_TRANS_FALSE_P.get()),
+                    [e.clone(), e2.clone(), he.clone(), h],
+                );
+            }
+            assert_ineq_false(m, c, e2, h)
+        } else {
+            Ok(())
+        }
+    })
+}
+
+/// `processNewEq a b`: an equality between order terms (through their auxiliary terms), as two
+/// zero-weight edges.
+pub fn process_new_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
+    if a.ptr_eq(&b) {
+        return Ok(());
+    }
+    let h = crate::proof::mk_eq_proof(g, a.clone(), b.clone())?;
+    let tm = term_map(g)?;
+    let Some(ea) = tm.find(&ExprPtr::mk(a.clone())).cloned() else {
+        return process_new_eq_go(g, a, b, h);
+    };
+    let Some(eb) = term_map(g)?.find(&ExprPtr::mk(b.clone())).cloned() else {
+        return Ok(());
+    };
+    let (a2, h1, alpha) = (ea.e().clone(), ea.h().clone(), ea.u3b1().clone());
+    let (b2, h2) = (eb.e().clone(), eb.h().clone());
+    if lean_glue::instances::lean_expr_eqv(alpha.obj(), konst(INT.get()).obj()) {
+        let h = app_n(
+            konst(OF_NAT_EQ.get()),
+            [a, b, a2.clone(), b2.clone(), h1, h2, h],
+        );
+        return process_new_eq_go(g, a2, b2, h);
+    }
+    let u = get_dec_level(meta(g), alpha.clone())?;
+    let cls = Expr::app(
+        Expr::r#const(NAT_CAST.get().clone(), List::from_vec(vec![u.clone()])),
+        alpha.clone(),
+    );
+    let inst = synth_instance(meta(g), cls, LOption::none())?;
+    let h = app_n(
+        Expr::r#const(OF_NAT_CAST_EQ.get().clone(), List::from_vec(vec![u])),
+        [alpha, inst, a, b, a2.clone(), b2.clone(), h1, h2, h],
+    );
+    process_new_eq_go(g, a2, b2, h)
+}
+
+/// `processNewEq.go a b h`.
+pub fn process_new_eq_go(g: &mut GoalM<'_>, a: Expr, b: Expr, h: Expr) -> Res<()> {
+    let Some(id1) = get_struct_id_of_q(g, &a)?.get().cloned() else {
+        return Ok(());
+    };
+    let Some(id2) = get_struct_id_of_q(g, &b)?.get().cloned() else {
+        return Ok(());
+    };
+    if id1 != id2 {
+        return Ok(());
+    }
+    run(g, id1, |m| {
+        let (a2, b2) = (a.clone(), b.clone());
+        trace(m.inner_mut(), CLS_ASSERT.get(), |_| {
+            Ok(m!(a2.clone(), " = ", b2.clone()))
+        })?;
+        let u = get_node_id(m, a.clone())?;
+        let v = get_node_id(m, b.clone())?;
+        let zero = Weight::mk(Int::from_i64(0), false);
+        let (h1, h2) = if is_ring(m)? {
+            let p1 = mk_ord_ring_prefix(m, LE_OF_EQ_1_K.get().clone())?;
+            let h1 = app_n(p1, [a.clone(), b.clone(), h.clone()]);
+            let p2 = mk_ord_ring_prefix(m, LE_OF_EQ_2_K.get().clone())?;
+            (h1, app_n(p2, [a.clone(), b.clone(), h.clone()]))
+        } else {
+            let p1 = mk_le_preorder_prefix(m, LE_OF_EQ_1.get().clone())?;
+            let h1 = app_n(p1, [a.clone(), b.clone(), h.clone()]);
+            let p2 = mk_le_preorder_prefix(m, LE_OF_EQ_2.get().clone())?;
+            (h1, app_n(p2, [a.clone(), b.clone(), h.clone()]))
+        };
+        add_edge(m, u.clone(), v.clone(), zero.clone(), h1)?;
+        add_edge(m, v, u, zero, h2)
+    })
+}
+
+#[allow(dead_code)]
+fn _level(_: Level) {}
+
+/// `propagateLE` (`↓LE.le`): `propagateIneq`.
+pub fn propagate_le(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    propagate_ineq(g, e)
+}
+
+/// `propagateLT` (`↓LT.lt`): `propagateIneq`.
+pub fn propagate_lt(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    propagate_ineq(g, e)
+}

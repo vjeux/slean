@@ -168,3 +168,25 @@ impl HashEq for crate::containers::kinds::Prod<crate::lean::expr::Expr, crate::l
             && <expr_kinds::Expr as HashEq>::lean_beq(a.snd().obj(), b.snd().obj())
     }
 }
+
+/// The low 64 bits of a natural number (`UInt64.ofNat`, `instance : Hashable Nat`).
+fn nat_low_bits(n: &lean_obj::Nat) -> u64 {
+    match n.to_u64() {
+        Some(n) => n,
+        None => n.limbs().and_then(|l| l.first().copied()).unwrap_or(0),
+    }
+}
+
+/// `Nat × Nat` (grind order's `cnstrsOf : PHashMap (NodeId × NodeId) …`): `instHashableProd`
+/// (`mixHash (hash a) (hash b)`) over `Hashable Nat`, and the derived `BEq`.
+impl HashEq for crate::containers::kinds::Prod<lean_obj::Nat, lean_obj::Nat> {
+    fn lean_hash(o: &Obj) -> u64 {
+        let p = crate::Prod::<lean_obj::Nat, lean_obj::Nat>::cast_ref(o);
+        mix_hash(nat_low_bits(p.fst()), nat_low_bits(p.snd()))
+    }
+    fn lean_beq(a: &Obj, b: &Obj) -> bool {
+        let a = crate::Prod::<lean_obj::Nat, lean_obj::Nat>::cast_ref(a);
+        let b = crate::Prod::<lean_obj::Nat, lean_obj::Nat>::cast_ref(b);
+        a.fst() == b.fst() && a.snd() == b.snd()
+    }
+}

@@ -1,0 +1,388 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Order/OrderM.lean`, with `get'`/`modify'`
+//! from `Order/Types.lean` and the `Weight` operations of `Order/Util.lean` (Copyright Amazon.com,
+//! Inc. or its affiliates, Apache 2.0): the order solver's state, its per-structure graphs, and
+//! the `OrderM` reader (the structure id).
+//!
+//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! export!.
+
+use crate::handles::{Res, panic_m, sym, throw_error};
+use lean_calls::lean::meta::sym::arith::types::get_arith_state;
+use lean_calls::lean::meta::tactic::grind::order::types::{
+    INST_INHABITED_STRUCT_DEFAULT, ORDER_EXT,
+};
+use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
+use lean_obj::closure::Closure;
+use lean_obj::monad::MonadHandle;
+use lean_obj::{Int, LArray, Nat, Obj, Value};
+use lean_types::lean::data::assoc_list::{AssocList, AssocListView};
+use lean_types::lean::data::persistent_array::PersistentArray;
+use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::expr::Expr;
+use lean_types::lean::meta::sym::arith::types::Order;
+use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::tactic::grind::order::order_m::Context;
+use lean_types::lean::meta::tactic::grind::order::types::{
+    Cnstr, ProofInfo, State, Struct, Weight,
+};
+use lean_types::monad::{GoalM, OrderM};
+use lean_types::prelude::*;
+use lean_types::{List, Option as LOption};
+use slean_core::m;
+use slean_core::rt::message::indent_expr;
+
+/// `PersistentArray.get!`'s out-of-range panic (`outOfBounds`, Init.GetElem:18:2). Node ids are
+/// dense, so it is unreachable; Lean would continue with the default element.
+const OUT_OF_BOUNDS: &str = "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds";
+
+fn ext_id() -> usize {
+    ORDER_EXT.get().id().to_small().unwrap_or(usize::MAX)
+}
+
+/// `get'`: the order solver's state in the goal (`orderExt.getState`).
+pub fn get_prime(g: &mut GoalM<'_>) -> Res<State> {
+    let id = ext_id();
+    let s = g.with_state(|goal| goal.to_goal_state().sstates().get(id).cloned());
+    match s {
+        Some(s) => Ok(State::from_obj(s)),
+        None => panic_m(OUT_OF_BOUNDS),
+    }
+}
+
+/// `modify' f` (`orderExt.modifyState f`): the state taken out of the goal's solver states,
+/// updated, and put back.
+pub fn modify_with(g: &mut GoalM<'_>, f: impl FnOnce(State) -> State) {
+    let id = ext_id();
+    g.state().update(|goal| {
+        let gs = goal.to_goal_state().clone();
+        let mut states = gs.sstates().clone();
+        let gs = gs.with_sstates(LArray::new());
+        {
+            let mut m = states.make_mut();
+            let s = State::from_obj(m.take(id));
+            m.set(id, f(s).into_obj());
+        }
+        goal.with_to_goal_state(gs.with_sstates(states))
+    });
+}
+
+/// `modify' f` with a Lean closure `f`.
+pub fn modify_prime(g: &mut GoalM<'_>, f: Obj) -> Res<()> {
+    let f = Closure::from_obj(f);
+    modify_with(g, |s| State::from_obj(f.apply1(s.into_obj())));
+    Ok(())
+}
+
+/// `OrderM.run structId x`.
+pub fn run<R>(
+    g: &mut GoalM<'_>,
+    struct_id: Nat,
+    x: impl FnOnce(&mut OrderM<'_>) -> Res<R>,
+) -> Res<R> {
+    let ctx = Context::mk(struct_id);
+    let mut m = OrderM::new(&ctx, g.reborrow());
+    x(&mut m)
+}
+
+/// `getStructId`.
+pub fn get_struct_id(m: &mut OrderM<'_>) -> Res<Nat> {
+    Ok(m.ctx().struct_id().clone())
+}
+
+fn struct_idx(m: &OrderM<'_>) -> usize {
+    m.ctx().struct_id().to_small().unwrap_or(usize::MAX)
+}
+
+/// `getOrder`: the order structure's description in `Sym.Arith`'s state.
+pub fn get_order(m: &mut OrderM<'_>) -> Res<Order> {
+    let s = get_arith_state(sym(m.inner_mut()))?;
+    let i = struct_idx(m);
+    match s.orders().get(i) {
+        Some(o) => Ok(o.clone()),
+        None => throw_error(
+            m.inner_mut(),
+            m!("`grind` internal error, invalid order structure id"),
+        ),
+    }
+}
+
+/// `{ id := structId }`: an empty structure.
+fn empty_struct(id: Nat) -> Struct {
+    INST_INHABITED_STRUCT_DEFAULT.get().clone().with_id(id)
+}
+
+/// `getStruct`: the current structure (`structs.getD structId { id := structId }`).
+pub fn get_struct(m: &mut OrderM<'_>) -> Res<Struct> {
+    let i = struct_idx(m);
+    let id = m.ctx().struct_id().clone();
+    let s = get_prime(m.inner_mut())?;
+    Ok(s.structs()
+        .get(i)
+        .cloned()
+        .unwrap_or_else(|| empty_struct(id)))
+}
+
+/// `modifyStruct f`: `structs` padded with empty structures up to `structId`, then `f` applied.
+pub fn modify_struct_with(m: &mut OrderM<'_>, f: impl FnOnce(Struct) -> Struct) {
+    let i = struct_idx(m);
+    let id = m.ctx().struct_id().clone();
+    modify_with(m.inner_mut(), move |s| {
+        let mut structs: Vec<Struct> = s.structs().iter().cloned().collect();
+        let s = s.with_structs(LArray::new());
+        while structs.len() < i + 1 {
+            structs.push(empty_struct(id.clone()));
+        }
+        let cur = std::mem::replace(&mut structs[i], empty_struct(id));
+        structs[i] = f(cur);
+        s.with_structs(LArray::from_vec(structs))
+    });
+}
+
+/// `modifyStruct f` with a Lean closure `f`.
+pub fn modify_struct(m: &mut OrderM<'_>, f: Obj) -> Res<()> {
+    let f = Closure::from_obj(f);
+    modify_struct_with(m, |s| Struct::from_obj(f.apply1(s.into_obj())));
+    Ok(())
+}
+
+// ----- the structure's typed containers (generic objects in lean-types)
+
+pub fn nodes(s: &Struct) -> &PersistentArray<Expr> {
+    PersistentArray::cast_ref(s.nodes())
+}
+
+pub fn node_map(s: &Struct) -> &PersistentHashMap<ExprPtr, Nat> {
+    PersistentHashMap::cast_ref(s.node_map())
+}
+
+pub fn cnstrs(s: &Struct) -> &PersistentHashMap<ExprPtr, Cnstr<Nat>> {
+    PersistentHashMap::cast_ref(s.cnstrs())
+}
+
+pub fn targets(s: &Struct) -> &PersistentArray<AssocList<Nat, Weight>> {
+    PersistentArray::cast_ref(s.targets())
+}
+
+pub fn sources(s: &Struct) -> &PersistentArray<AssocList<Nat, Weight>> {
+    PersistentArray::cast_ref(s.sources())
+}
+
+pub fn proofs(s: &Struct) -> &PersistentArray<AssocList<Nat, ProofInfo>> {
+    PersistentArray::cast_ref(s.proofs())
+}
+
+fn idx(n: &Nat) -> usize {
+    n.to_small().unwrap_or(usize::MAX)
+}
+
+/// `AssocList.find? k l`.
+pub fn assoc_find<V: Value>(l: &AssocList<Nat, V>, k: &Nat) -> Option<V> {
+    let mut l = l;
+    loop {
+        match l.view() {
+            AssocListView::Nil => return None,
+            AssocListView::Cons { key, value, tail } => {
+                if key == k {
+                    return Some(value.clone());
+                }
+                l = tail;
+            }
+            AssocListView::_Phantom(..) => return None,
+        }
+    }
+}
+
+/// `AssocList.replace k v l`.
+fn assoc_replace<V: Value>(l: &AssocList<Nat, V>, k: &Nat, v: &V) -> AssocList<Nat, V> {
+    match l.view() {
+        AssocListView::Cons { key, value, tail } => {
+            if key == k {
+                AssocList::cons(k.clone(), v.clone(), tail.clone())
+            } else {
+                AssocList::cons(key.clone(), value.clone(), assoc_replace(tail, k, v))
+            }
+        }
+        _ => AssocList::nil(),
+    }
+}
+
+/// `AssocList.insert l k v`: replaced in place when `k` is present, else consed.
+pub fn assoc_insert<V: Value>(l: AssocList<Nat, V>, k: Nat, v: V) -> AssocList<Nat, V> {
+    if assoc_find(&l, &k).is_some() {
+        assoc_replace(&l, &k, &v)
+    } else {
+        AssocList::cons(k, v, l)
+    }
+}
+
+/// `AssocList.toList`, in order.
+pub fn assoc_entries<V: Value>(l: &AssocList<Nat, V>) -> Vec<(Nat, V)> {
+    let mut out = Vec::new();
+    let mut l = l;
+    while let AssocListView::Cons { key, value, tail } = l.view() {
+        out.push((key.clone(), value.clone()));
+        l = tail;
+    }
+    out
+}
+
+/// `getExpr u`: the term of node `u`.
+pub fn get_expr(m: &mut OrderM<'_>, u: &Nat) -> Res<Expr> {
+    let s = get_struct(m)?;
+    match nodes(&s).get(idx(u)) {
+        Some(e) => Ok(e.clone()),
+        None => panic_m(OUT_OF_BOUNDS),
+    }
+}
+
+/// `getDist? u v`: the weight of the shortest known path from `u` to `v`.
+pub fn get_dist_q(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<LOption<Weight>> {
+    let s = get_struct(m)?;
+    match targets(&s).get(idx(u)) {
+        Some(es) => Ok(LOption::from_option(assoc_find(es, v))),
+        None => panic_m(OUT_OF_BOUNDS),
+    }
+}
+
+/// `getProof? u v`.
+pub fn get_proof_q(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<LOption<ProofInfo>> {
+    let s = get_struct(m)?;
+    match proofs(&s).get(idx(u)) {
+        Some(es) => Ok(LOption::from_option(assoc_find(es, v))),
+        None => panic_m(OUT_OF_BOUNDS),
+    }
+}
+
+/// `getNodeId e`.
+pub fn get_node_id(m: &mut OrderM<'_>, e: Expr) -> Res<Nat> {
+    let s = get_struct(m)?;
+    if let Some(n) = node_map(&s).find(&ExprPtr::mk(e.clone())) {
+        return Ok(n.clone());
+    }
+    throw_error(
+        m.inner_mut(),
+        m!(
+            "internal `grind` error, term has not been internalized by order module",
+            indent_expr(&e)
+        ),
+    )
+}
+
+/// `getProof u v`.
+pub fn get_proof(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<ProofInfo> {
+    if let Some(p) = get_proof_q(m, u, v)?.get().cloned() {
+        return Ok(p);
+    }
+    let eu = get_expr(m, u)?;
+    let ev = get_expr(m, v)?;
+    throw_error(
+        m.inner_mut(),
+        m!(
+            "internal `grind` error, failed to construct proof for",
+            indent_expr(&eu),
+            "\nand",
+            indent_expr(&ev)
+        ),
+    )
+}
+
+/// `getCnstr? e`.
+pub fn get_cnstr_q(m: &mut OrderM<'_>, e: &Expr) -> Res<LOption<Cnstr<Nat>>> {
+    let s = get_struct(m)?;
+    Ok(LOption::from_option(
+        cnstrs(&s).find(&ExprPtr::mk(e.clone())).cloned(),
+    ))
+}
+
+/// `isRing`.
+pub fn is_ring(m: &mut OrderM<'_>) -> Res<bool> {
+    Ok(get_order(m)?.ring_id_q().get().is_some())
+}
+
+/// `isPartialOrder`.
+pub fn is_partial_order(m: &mut OrderM<'_>) -> Res<bool> {
+    Ok(get_order(m)?.is_partial_inst_q().get().is_some())
+}
+
+/// `isLinearPreorder`.
+pub fn is_linear_preorder(m: &mut OrderM<'_>) -> Res<bool> {
+    Ok(get_order(m)?.is_linear_pre_inst_q().get().is_some())
+}
+
+/// `hasLt`.
+pub fn has_lt(m: &mut OrderM<'_>) -> Res<bool> {
+    Ok(get_order(m)?.lawful_order_lt_inst_q().get().is_some())
+}
+
+/// `isInt`: the structure's type is (pointer-equal to) `Int`.
+pub fn is_int(m: &mut OrderM<'_>) -> Res<bool> {
+    let o = get_order(m)?;
+    let int = lean_calls::lean::meta::sym::sym_m::get_int_expr(sym(m.inner_mut()))?;
+    Ok(o.r#type().ptr_eq(&int))
+}
+
+// ----- `Weight` (Order/Util.lean)
+
+/// `Weight.compare a b`: by `k`, then a strict weight (`k - ε`) below a non-strict one.
+pub fn weight_compare(a: &Weight, b: &Weight) -> std::cmp::Ordering {
+    use std::cmp::Ordering::*;
+    if a.k() < b.k() {
+        Less
+    } else if a.k() > b.k() {
+        Greater
+    } else if a.strict() == b.strict() {
+        Equal
+    } else if a.strict() && !b.strict() {
+        Less
+    } else {
+        Greater
+    }
+}
+
+/// `a < b`.
+pub fn weight_lt(a: &Weight, b: &Weight) -> bool {
+    weight_compare(a, b) == std::cmp::Ordering::Less
+}
+
+/// `a ≤ b`.
+pub fn weight_le(a: &Weight, b: &Weight) -> bool {
+    weight_compare(a, b) != std::cmp::Ordering::Greater
+}
+
+/// `Weight.add a b`.
+pub fn weight_add(a: &Weight, b: &Weight) -> Weight {
+    Weight::mk(a.k().add(b.k()), a.strict() || b.strict())
+}
+
+/// `Weight.isNeg a`.
+pub fn weight_is_neg(a: &Weight) -> bool {
+    *a.k() < Int::from_i64(0) || (*a.k() == Int::from_i64(0) && a.strict())
+}
+
+/// `Weight.isZero a`.
+pub fn weight_is_zero(a: &Weight) -> bool {
+    *a.k() == Int::from_i64(0) && !a.strict()
+}
+
+/// `Cnstr.getWeight c`.
+pub fn cnstr_get_weight(c: &Cnstr<Nat>) -> Weight {
+    use lean_types::lean::meta::tactic::grind::order::types::CnstrKind;
+    Weight::mk(c.k().clone(), matches!(c.kind(), CnstrKind::Lt))
+}
+
+#[allow(dead_code)]
+fn _list(_: List<Nat>) {}
+
+/// `Weight.compare`'s C entry signature (`Ordering` as its byte: lt 0, eq 1, gt 2).
+pub fn entry_weight_compare(a: &Weight, b: &Weight) -> u8 {
+    match weight_compare(a, b) {
+        std::cmp::Ordering::Less => 0,
+        std::cmp::Ordering::Equal => 1,
+        std::cmp::Ordering::Greater => 2,
+    }
+}
+
+/// `Weight.add`'s C entry signature (`b` owned).
+pub fn entry_weight_add(a: &Weight, b: Weight) -> Weight {
+    weight_add(a, &b)
+}

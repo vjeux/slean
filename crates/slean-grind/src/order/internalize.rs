@@ -1,0 +1,576 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Order/Internalize.lean` (Copyright
+//! Amazon.com, Inc. or its affiliates, Apache 2.0): the order solver's internalization of
+//! inequalities (as normalized constraints `u ≤ v + k`) and offset terms (`e = a + k`), with
+//! `Nat` terms adapted to `Int`. The ring normalizations (`mkCommRingCnstr?`,
+//! `mkNonCommRingCnstr?`, `toOffsetTermCommRing?`, `toOffsetTermNonCommRing?`) stay Lean's and
+//! are reached through `RingM.run`/`NonCommRingM.run`.
+//!
+//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! export!.
+
+use super::assert::{
+    add_edge, propagate_eq_false, propagate_eq_true, propagate_self_eq_false,
+    propagate_self_eq_true,
+};
+use super::order_m::{
+    cnstr_get_weight, get_dist_q, get_order, get_prime, get_struct, get_struct_id, has_lt,
+    modify_struct_with, modify_with, node_map, nodes, run, weight_add, weight_is_neg, weight_le,
+};
+use crate::handles::{Res, grind, grind_ctx, meta, sym, trace};
+use lean_calls::lean::expr::{mk_int_le, mk_int_lt};
+use lean_calls::lean::meta::app_builder::mk_eq_refl;
+use lean_calls::lean::meta::check::meta_check;
+use lean_calls::lean::meta::tactic::grind::arith::cutsat::nat::nat_to_int;
+use lean_calls::lean::meta::tactic::grind::arith::util::{
+    is_arith_term, is_int_module_virtual_parent,
+};
+use lean_calls::lean::meta::tactic::grind::order::internalize::{
+    mk_comm_ring_cnstr_q, mk_non_comm_ring_cnstr_q, to_offset_term_comm_ring_q,
+    to_offset_term_non_comm_ring_q,
+};
+use lean_calls::lean::meta::tactic::grind::order::proof::mk_ord_ring_prefix;
+use lean_calls::lean::meta::tactic::grind::order::types::ORDER_EXT;
+use lean_calls::lean::meta::tactic::grind::types::{
+    already_internalized, is_debug_enabled, mark_term,
+};
+use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
+use lean_obj::monad::MonadHandle;
+use lean_obj::{Int, Nat, Value};
+use lean_types::init::grind::ring::comm_solver::{Poly, PolyView};
+use lean_types::init::prelude::Name;
+use lean_types::lean::data::assoc_list::AssocList;
+use lean_types::lean::data::persistent_array::PersistentArray;
+use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::expr::Expr;
+use lean_types::lean::meta::sym::arith::types::Order;
+use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::tactic::grind::arith::comm_ring::non_comm_ring_m::Context as NcContext;
+use lean_types::lean::meta::tactic::grind::arith::comm_ring::ring_m::Context as RingContext;
+use lean_types::lean::meta::tactic::grind::order::internalize::OffsetTermResult;
+use lean_types::lean::meta::tactic::grind::order::types::{
+    Cnstr, CnstrKind, ProofInfo, Struct, TermMapEntry, Weight,
+};
+use lean_types::monad::{GoalM, NonCommRingM, OrderM, RingM};
+use lean_types::prelude::*;
+use lean_types::{List, Option as LOption, Prod};
+use slean_core::m;
+use slean_sym::expr_match::safe::{app_of, spine};
+use slean_sym::name;
+
+name! {
+    EQ = "Eq",
+    LE = "LE.le",
+    LT = "LT.lt",
+    HADD = "HAdd.hAdd",
+    HSUB = "HSub.hSub",
+    OF_NAT = "OfNat.ofNat",
+    HSMUL = "HSMul.hSMul",
+    NAT_CAST_FN = "Nat.cast",
+    NAT_CAST = "NatCast.natCast",
+    TO_Q = "Lean.Grind.IntModule.OfNatModule.toQ",
+    LE_NORM0 = "Lean.Grind.CommRing.le_norm0",
+    LT_NORM0 = "Lean.Grind.CommRing.lt_norm0",
+    EQ_NORM0 = "Lean.Grind.CommRing.eq_norm0",
+    LE_OF_OFFSET_EQ_1_K = "Lean.Grind.Order.le_of_offset_eq_1_k",
+    LE_OF_OFFSET_EQ_2_K = "Lean.Grind.Order.le_of_offset_eq_2_k",
+    TOINT_LT_EQ = "Nat.ToInt.lt_eq",
+    TOINT_LE_EQ = "Nat.ToInt.le_eq",
+    NAT = "Nat",
+    CLS_TERM = "grind.order.internalize.term",
+    CLS_INTERNALIZE = "grind.order.internalize",
+}
+
+fn app_n(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
+    args.into_iter().fold(f, Expr::app)
+}
+
+fn konst(n: &Name, us: Vec<lean_types::lean::level::Level>) -> Expr {
+    Expr::r#const(n.clone(), List::from_vec(us))
+}
+
+/// `Option.get!` of an instance the order's classification guarantees (unreachable `none`).
+fn get_bang(o: &LOption<Expr>) -> Res<Expr> {
+    match o.get() {
+        Some(e) => Ok(e.clone()),
+        None => crate::handles::panic_m(
+            "PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none",
+        ),
+    }
+}
+
+/// `getType? e`: the carrier type of an order atom or constraint (equalities only between
+/// arithmetic terms).
+pub fn get_type_q(e: &Expr) -> Option<Expr> {
+    let (head, args) = spine(e);
+    if let Some([alpha, lhs, rhs]) = app_of(&head, &args, EQ.get(), 3) {
+        return if is_arith_term(lhs.clone()) || is_arith_term(rhs.clone()) {
+            Some(alpha.clone())
+        } else {
+            None
+        };
+    }
+    for (f, n) in [
+        (LE.get(), 4),
+        (LT.get(), 4),
+        (HADD.get(), 6),
+        (HSUB.get(), 6),
+        (OF_NAT.get(), 3),
+    ] {
+        if let Some(a) = app_of(&head, &args, f, n) {
+            return Some(a[0].clone());
+        }
+    }
+    None
+}
+
+/// `getType?`'s C entry signature.
+pub fn entry_get_type_q(e: Expr) -> LOption<Expr> {
+    LOption::from_option(get_type_q(&e))
+}
+
+/// `isForbiddenParent parent?`: linarith's virtual parent, an arithmetic parent other than an
+/// equality, or `•`/casts/`OfNatModule.toQ`.
+pub fn is_forbidden_parent(parent: LOption<Expr>) -> bool {
+    if is_int_module_virtual_parent(&parent) {
+        return true;
+    }
+    let Some(p) = parent.get() else {
+        return false;
+    };
+    let (head, args) = spine(p);
+    if app_of(&head, &args, EQ.get(), 3).is_some() {
+        return false;
+    }
+    get_type_q(p).is_some()
+        || app_of(&head, &args, HSMUL.get(), 6).is_some()
+        || app_of(&head, &args, NAT_CAST_FN.get(), 3).is_some()
+        || app_of(&head, &args, NAT_CAST.get(), 3).is_some()
+        || app_of(&head, &args, TO_Q.get(), 3).is_some()
+}
+
+/// `split p`: `p ≤ 0` as `lhs ≤ rhs + c` with the positive monomials on the left.
+pub fn split(p: Poly) -> Prod<Poly, Prod<Poly, Int>> {
+    let (l, r, c) = split_rec(&p);
+    Prod::new(l, Prod::new(r, c))
+}
+
+fn split_rec(p: &Poly) -> (Poly, Poly, Int) {
+    match p.view() {
+        PolyView::Add { k, v, p } => {
+            let (lhs, rhs, c) = split_rec(p);
+            if *k < Int::from_i64(0) {
+                (lhs, Poly::add(k.neg(), v.clone(), rhs), c)
+            } else {
+                (Poly::add(k.clone(), v.clone(), lhs), rhs, c)
+            }
+        }
+        PolyView::Num { k } => (
+            Poly::num(Int::from_i64(0)),
+            Poly::num(Int::from_i64(0)),
+            k.neg(),
+        ),
+        PolyView::_Phantom(..) => (
+            Poly::num(Int::from_i64(0)),
+            Poly::num(Int::from_i64(0)),
+            Int::from_i64(0),
+        ),
+    }
+}
+
+/// `mkRel s kind lhs rhs`.
+pub fn mk_rel(s: &Order, kind: CnstrKind, lhs: Expr, rhs: Expr) -> Res<Expr> {
+    let rel = match kind {
+        CnstrKind::Le => s.le_fn().clone(),
+        CnstrKind::Lt => get_bang(s.lt_fn_q())?,
+    };
+    Ok(app_n(rel, [lhs, rhs]))
+}
+
+/// `mkLeNorm0 s ringInst lhs rhs`.
+pub fn mk_le_norm0(s: &Order, ring_inst: Expr, lhs: Expr, rhs: Expr) -> Expr {
+    app_n(
+        konst(LE_NORM0.get(), vec![s.u().clone()]),
+        [s.r#type().clone(), ring_inst, s.le_inst().clone(), lhs, rhs],
+    )
+}
+
+/// `mkLtNorm0 s ringInst lhs rhs`.
+pub fn mk_lt_norm0(s: &Order, ring_inst: Expr, lhs: Expr, rhs: Expr) -> Res<Expr> {
+    let lt = get_bang(s.lt_inst_q())?;
+    Ok(app_n(
+        konst(LT_NORM0.get(), vec![s.u().clone()]),
+        [s.r#type().clone(), ring_inst, lt, lhs, rhs],
+    ))
+}
+
+/// `mkEqNorm0 s ringInst lhs rhs`.
+pub fn mk_eq_norm0(s: Order, ring_inst: Expr, lhs: Expr, rhs: Expr) -> Expr {
+    app_n(
+        konst(EQ_NORM0.get(), vec![s.u().clone()]),
+        [s.r#type().clone(), ring_inst, lhs, rhs],
+    )
+}
+
+/// `mkCnstr? e kind lhs rhs`: the normalized constraint (through the order's ring, if any).
+pub fn mk_cnstr_q(
+    m: &mut OrderM<'_>,
+    e: Expr,
+    kind: CnstrKind,
+    lhs: Expr,
+    rhs: Expr,
+) -> Res<LOption<Cnstr<Expr>>> {
+    let s = get_order(m)?;
+    if let Some(ring_id) = s.ring_id_q().get().cloned() {
+        let g = m.inner_mut();
+        if s.is_comm_ring() {
+            let ctx = RingContext::mk(ring_id, false);
+            let mut r = RingM::new(&ctx, g.reborrow());
+            return mk_comm_ring_cnstr_q(&mut r, s, kind as u8, lhs, rhs);
+        }
+        let ctx = NcContext::mk(ring_id);
+        let mut r = NonCommRingM::new(&ctx, g.reborrow());
+        return mk_non_comm_ring_cnstr_q(&mut r, s, kind as u8, lhs, rhs);
+    }
+    Ok(LOption::some(Cnstr::mk(
+        kind,
+        lhs,
+        rhs,
+        Int::from_i64(0),
+        e,
+        LOption::none(),
+    )))
+}
+
+/// `setStructId e`.
+pub fn set_struct_id(m: &mut OrderM<'_>, e: Expr) -> Res<()> {
+    let id = get_struct_id(m)?;
+    modify_with(m.inner_mut(), |s| {
+        let map = PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.expr_to_struct_id())
+            .clone()
+            .insert(ExprPtr::mk(e), id);
+        s.with_expr_to_struct_id(map.into_obj())
+    });
+    Ok(())
+}
+
+/// `updateTermMap e eNew h α`.
+pub fn update_term_map(g: &mut GoalM<'_>, e: Expr, e_new: Expr, h: Expr, alpha: Expr) -> Res<()> {
+    modify_with(g, |s| {
+        let tm = PersistentHashMap::<ExprPtr, TermMapEntry>::cast_ref(s.term_map())
+            .clone()
+            .insert(
+                ExprPtr::mk(e.clone()),
+                TermMapEntry::mk(e_new.clone(), h.clone(), alpha),
+            );
+        let tmi = PersistentHashMap::<ExprPtr, Prod<Expr, Expr>>::cast_ref(s.term_map_inv())
+            .clone()
+            .insert(ExprPtr::mk(e_new), Prod::new(e, h));
+        s.with_term_map(tm.into_obj())
+            .with_term_map_inv(tmi.into_obj())
+    });
+    Ok(())
+}
+
+/// `mkNode.getOriginal? e`: the original of an auxiliary term, recording a natural cast of an
+/// internalized term on the way.
+pub fn get_original_q(g: &mut GoalM<'_>, e: Expr) -> Res<LOption<Expr>> {
+    let s = get_prime(g)?;
+    if let Some(p) = PersistentHashMap::<ExprPtr, Prod<Expr, Expr>>::cast_ref(s.term_map_inv())
+        .find(&ExprPtr::mk(e.clone()))
+    {
+        return Ok(LOption::some(p.fst().clone()));
+    }
+    let (head, args) = spine(&e);
+    let Some([alpha, _, a]) = app_of(&head, &args, NAT_CAST.get(), 3) else {
+        return Ok(LOption::none());
+    };
+    let (alpha, a) = (alpha.clone(), a.clone());
+    if already_internalized(g, &a)? {
+        let h = mk_eq_refl(meta(g), e.clone())?;
+        update_term_map(g, a.clone(), e, h, alpha)?;
+        return Ok(LOption::some(a));
+    }
+    Ok(LOption::none())
+}
+
+/// `mkNode e`: `e`'s node, created (with empty edge lists) on first use.
+pub fn mk_node(m: &mut OrderM<'_>, e: Expr) -> Res<Nat> {
+    let s = get_struct(m)?;
+    if let Some(id) = node_map(&s).find(&ExprPtr::mk(e.clone())) {
+        return Ok(id.clone());
+    }
+    let node_id = Nat::small(PersistentArrayExt::size(nodes(&s)));
+    let (e2, id2) = (e.clone(), node_id.clone());
+    trace(m.inner_mut(), CLS_TERM.get(), |_| {
+        Ok(m!(
+            e2.clone(),
+            " ↦ #",
+            slean_core::rt::message::of_text(&id2.to_string())
+        ))
+    })?;
+    let (e3, id3) = (e.clone(), node_id.clone());
+    modify_struct_with(m, move |s: Struct| {
+        let ns = nodes(&s).clone().push(e3.clone());
+        let nm = node_map(&s).clone().insert(ExprPtr::mk(e3), id3);
+        let src = PersistentArray::<AssocList<Nat, Weight>>::cast_ref(s.sources())
+            .clone()
+            .push(AssocList::nil());
+        let tgt = PersistentArray::<AssocList<Nat, Weight>>::cast_ref(s.targets())
+            .clone()
+            .push(AssocList::nil());
+        let prf = PersistentArray::<AssocList<Nat, ProofInfo>>::cast_ref(s.proofs())
+            .clone()
+            .push(AssocList::nil());
+        s.with_nodes(ns.into_obj())
+            .with_node_map(nm.into_obj())
+            .with_sources(src.into_obj())
+            .with_targets(tgt.into_obj())
+            .with_proofs(prf.into_obj())
+    });
+    set_struct_id(m, e.clone())?;
+    if already_internalized(m.inner_mut(), &e)? {
+        mark_term(m.inner_mut(), ORDER_EXT.get().clone(), e.clone())?;
+    }
+    if let Some(e2) = get_original_q(m.inner_mut(), e)?.get().cloned() {
+        mark_term(m.inner_mut(), ORDER_EXT.get().clone(), e2)?;
+    }
+    Ok(node_id)
+}
+
+/// `internalizeCnstr e kind lhs rhs`: the constraint's nodes, then its truth value when the
+/// graph already decides it, else its registration for propagation.
+pub fn internalize_cnstr(
+    m: &mut OrderM<'_>,
+    e: Expr,
+    kind: CnstrKind,
+    lhs: Expr,
+    rhs: Expr,
+) -> Res<()> {
+    let Some(c) = mk_cnstr_q(m, e.clone(), kind, lhs, rhs)?.get().cloned() else {
+        return Ok(());
+    };
+    let c2 = c.clone();
+    trace(m.inner_mut(), CLS_INTERNALIZE.get(), |_| {
+        Ok(m!(
+            c2.u().clone(),
+            ", ",
+            c2.v().clone(),
+            ", ",
+            slean_core::rt::message::of_text(&c2.k().to_string())
+        ))
+    })?;
+    if is_debug_enabled(grind(m.inner_mut()))?
+        && let Some(h) = c.h_q().get()
+    {
+        // `check h` (`transparency := .all`, `TransparencyMode.all` = 0).
+        meta_check(meta(m.inner_mut()), h.clone(), 0)?;
+    }
+    let u = mk_node(m, c.u().clone())?;
+    let v = mk_node(m, c.v().clone())?;
+    let c: Cnstr<Nat> = Cnstr::mk(
+        c.kind(),
+        u.clone(),
+        v.clone(),
+        c.k().clone(),
+        c.e().clone(),
+        c.h_q().clone(),
+    );
+    let k2 = cnstr_get_weight(&c);
+    if u == v {
+        return if weight_is_neg(&k2) {
+            propagate_self_eq_false(m, c, e)
+        } else {
+            propagate_self_eq_true(m, c, e)
+        };
+    }
+    if let Some(k) = get_dist_q(m, &u, &v)?.get().cloned()
+        && weight_le(&k, &k2)
+    {
+        return propagate_eq_true(m, c, e, &u, &v, &k, &k2);
+    }
+    if let Some(k) = get_dist_q(m, &v, &u)?.get().cloned()
+        && weight_is_neg(&weight_add(&k, &k2))
+    {
+        return propagate_eq_false(m, c, e, &v, &u, &k, &k2);
+    }
+    set_struct_id(m, e.clone())?;
+    modify_struct_with(m, move |s: Struct| {
+        let cs = super::order_m::cnstrs(&s)
+            .clone()
+            .insert(ExprPtr::mk(e.clone()), c.clone());
+        let of = PersistentHashMap::<Prod<Nat, Nat>, List<Prod<Cnstr<Nat>, Expr>>>::cast_ref(
+            s.cnstrs_of(),
+        )
+        .clone();
+        let key = Prod::new(u, v);
+        let entry = Prod::new(c, e);
+        let l = match of.find(&key) {
+            Some(cs) => List::cons(entry, cs.clone()),
+            None => List::from_vec(vec![entry]),
+        };
+        let of = of.insert(key, l);
+        s.with_cnstrs(cs.into_obj()).with_cnstrs_of(of.into_obj())
+    });
+    Ok(())
+}
+
+/// `toOffsetTerm? e`: `e = a + k` through the order's ring (partial orders only).
+pub fn to_offset_term_q(m: &mut OrderM<'_>, e: Expr) -> Res<LOption<OffsetTermResult>> {
+    let s = get_order(m)?;
+    if s.is_partial_inst_q().get().is_none() {
+        return Ok(LOption::none());
+    }
+    let Some(ring_id) = s.ring_id_q().get().cloned() else {
+        return Ok(LOption::none());
+    };
+    let g = m.inner_mut();
+    if s.is_comm_ring() {
+        let ctx = RingContext::mk(ring_id, false);
+        let mut r = RingM::new(&ctx, g.reborrow());
+        return to_offset_term_comm_ring_q(&mut r, e);
+    }
+    let ctx = NcContext::mk(ring_id);
+    let mut r = NonCommRingM::new(&ctx, g.reborrow());
+    to_offset_term_non_comm_ring_q(&mut r, e)
+}
+
+/// `internalizeTerm e`: the offset term `e = a + k` as the edges `e -(k)-> a` and `a -(-k)-> e`.
+pub fn internalize_term(m: &mut OrderM<'_>, e: Expr) -> Res<()> {
+    let Some(r) = to_offset_term_q(m, e.clone())?.get().cloned() else {
+        return Ok(());
+    };
+    if lean_glue::instances::lean_expr_eqv(e.obj(), r.a().obj()) && *r.k() == Int::from_i64(0) {
+        return Ok(());
+    }
+    let x = mk_node(m, e.clone())?;
+    let y = mk_node(m, r.a().clone())?;
+    let k = slean_sym::arith::to_expr::int_to_expr(r.k());
+    let p1 = mk_ord_ring_prefix(m, LE_OF_OFFSET_EQ_1_K.get().clone())?;
+    let h1 = app_n(p1, [e.clone(), r.a().clone(), k.clone(), r.h().clone()]);
+    add_edge(
+        m,
+        x.clone(),
+        y.clone(),
+        Weight::mk(r.k().clone(), false),
+        h1,
+    )?;
+    let p2 = mk_ord_ring_prefix(m, LE_OF_OFFSET_EQ_2_K.get().clone())?;
+    let h2 = app_n(p2, [e, r.a().clone(), k, r.h().clone()]);
+    add_edge(m, y, x, Weight::mk(r.k().neg(), false), h2)
+}
+
+/// `adaptNat.adaptCnstr lhs rhs isLT`.
+pub fn adapt_cnstr(g: &mut GoalM<'_>, e: Expr, lhs: Expr, rhs: Expr, is_lt: bool) -> Res<Expr> {
+    let r1 = nat_to_int(g, lhs.clone())?;
+    let (lhs2, h1) = (r1.fst().clone(), r1.snd().clone());
+    let r2 = nat_to_int(g, rhs.clone())?;
+    let (rhs2, h2) = (r2.fst().clone(), r2.snd().clone());
+    let e_new = if is_lt {
+        mk_int_lt(lhs2.clone(), rhs2.clone())
+    } else {
+        mk_int_le(lhs2.clone(), rhs2.clone())
+    };
+    let thm = if is_lt {
+        TOINT_LT_EQ.get()
+    } else {
+        TOINT_LE_EQ.get()
+    };
+    let h = app_n(konst(thm, vec![]), [lhs, rhs, lhs2, rhs2, h1, h2]);
+    let int = lean_calls::lean::meta::sym::sym_m::get_int_expr(sym(g))?;
+    update_term_map(g, e, e_new.clone(), h, int)?;
+    Ok(e_new)
+}
+
+/// `adaptNat.adaptTerm`.
+pub fn adapt_term(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
+    let r = nat_to_int(g, e.clone())?;
+    let (e_new, h) = (r.fst().clone(), r.snd().clone());
+    let int = lean_calls::lean::meta::sym::sym_m::get_int_expr(sym(g))?;
+    update_term_map(g, e, e_new.clone(), h, int)?;
+    Ok(e_new)
+}
+
+/// `adaptNat e`: the `Int` version of a `Nat` atom or constraint (cached in the term map).
+pub fn adapt_nat(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
+    let s = get_prime(g)?;
+    if let Some(entry) = PersistentHashMap::<ExprPtr, TermMapEntry>::cast_ref(s.term_map())
+        .find(&ExprPtr::mk(e.clone()))
+    {
+        return Ok(entry.e().clone());
+    }
+    let (head, args) = spine(&e);
+    if let Some([_, _, lhs, rhs]) = app_of(&head, &args, LE.get(), 4) {
+        let (lhs, rhs) = (lhs.clone(), rhs.clone());
+        return adapt_cnstr(g, e, lhs, rhs, false);
+    }
+    if let Some([_, _, lhs, rhs]) = app_of(&head, &args, LT.get(), 4) {
+        let (lhs, rhs) = (lhs.clone(), rhs.clone());
+        return adapt_cnstr(g, e, lhs, rhs, true);
+    }
+    if app_of(&head, &args, HADD.get(), 6).is_some()
+        || app_of(&head, &args, HSUB.get(), 6).is_some()
+        || app_of(&head, &args, OF_NAT.get(), 3).is_some()
+    {
+        return adapt_term(g, e);
+    }
+    Ok(e)
+}
+
+/// `adapt α e`: `Nat` atoms and constraints moved to `Int`.
+pub fn adapt(g: &mut GoalM<'_>, alpha: Expr, e: Expr) -> Res<Prod<Expr, Expr>> {
+    if lean_glue::instances::lean_expr_eqv(alpha.obj(), konst(NAT.get(), vec![]).obj()) {
+        let e_new = adapt_nat(g, e)?;
+        let int = lean_calls::lean::meta::sym::sym_m::get_int_expr(sym(g))?;
+        return Ok(Prod::new(int, e_new));
+    }
+    Ok(Prod::new(alpha, e))
+}
+
+/// `alreadyInternalizedHere e`.
+pub fn already_internalized_here(m: &mut OrderM<'_>, e: &Expr) -> Res<bool> {
+    let s = get_struct(m)?;
+    let k = ExprPtr::mk(e.clone());
+    Ok(super::order_m::cnstrs(&s).contains(&k) || node_map(&s).contains(&k))
+}
+
+/// `internalize e parent?`: the order solver's internalization hook.
+pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()> {
+    if !grind_ctx(g).config().order() {
+        return Ok(());
+    }
+    let Some(alpha) = get_type_q(&e) else {
+        return Ok(());
+    };
+    let r = adapt(g, alpha, e)?;
+    let (alpha, e) = (r.fst().clone(), r.snd().clone());
+    if is_forbidden_parent(parent) {
+        return Ok(());
+    }
+    let Some(struct_id) = super::struct_id::get_struct_id(g, alpha)?.get().cloned() else {
+        return Ok(());
+    };
+    run(g, struct_id, |m| {
+        if already_internalized_here(m, &e)? {
+            return Ok(());
+        }
+        let (head, args) = spine(&e);
+        if let Some([_, _, lhs, rhs]) = app_of(&head, &args, LE.get(), 4) {
+            let (lhs, rhs) = (lhs.clone(), rhs.clone());
+            return internalize_cnstr(m, e.clone(), CnstrKind::Le, lhs, rhs);
+        }
+        if let Some([_, _, lhs, rhs]) = app_of(&head, &args, LT.get(), 4) {
+            let (lhs, rhs) = (lhs.clone(), rhs.clone());
+            if has_lt(m)? {
+                return internalize_cnstr(m, e.clone(), CnstrKind::Lt, lhs, rhs);
+            }
+            return Ok(());
+        }
+        if app_of(&head, &args, HADD.get(), 6).is_some()
+            || app_of(&head, &args, HSUB.get(), 6).is_some()
+            || app_of(&head, &args, OF_NAT.get(), 3).is_some()
+        {
+            return internalize_term(m, e.clone());
+        }
+        Ok(())
+    })
+}

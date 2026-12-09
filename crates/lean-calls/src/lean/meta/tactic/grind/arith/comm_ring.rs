@@ -3,5 +3,6 @@ pub mod non_comm_ring_m;
 pub mod non_comm_semiring_m;
 pub mod proof;
 pub mod reify;
+pub mod ring_id;
 pub mod ring_m;
 pub mod semiring_m;
