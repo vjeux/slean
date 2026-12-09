@@ -1,10 +1,12 @@
 //! Rust ports of Lean v4.36.0's `grind` tactic (`src/Lean/Meta/Tactic/Grind`, then
 //! `src/Lean/Elab/Tactic/Grind`), one Rust module per Lean module (PORTING.md, kernel track).
 //! Module paths mirror Lean's below `Lean.Meta.Tactic.Grind`: the port of
-//! `Lean.Meta.Tactic.Grind.Arith.Types` is [`arith::types`]. Each port defines every global
-//! symbol of its compiled module, so `cargo xtask slean` swaps the compiled module out;
-//! `SLEAN_RUST` switches a port off and `SLEAN_RUST_CHECK` cross-checks it against the original.
-#![allow(clippy::missing_safety_doc, non_upper_case_globals)]
+//! `Lean.Meta.Tactic.Grind.Arith.Types` is [`arith::types`]. Safe code on lean-types' handles; the
+//! entries replacing compiled functions come from export! (`ports.txt`), the rest of each module
+//! stays compiled. `SLEAN_RUST` switches a port off and `SLEAN_RUST_CHECK` cross-checks it
+//! against the original.
+#![forbid(unsafe_code)]
+#![allow(non_upper_case_globals)]
 
 pub mod ac;
 pub mod anchor;
@@ -16,7 +18,6 @@ pub mod ctor;
 pub mod ctor_idx;
 pub mod diseq;
 pub mod ematch_theorem_ptr;
-mod entry;
 pub mod eq_resolution;
 pub mod ext;
 pub mod filter;
@@ -41,10 +42,7 @@ pub mod exports;
 
 /// The entry points of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
-    let mut v = exports::entry_points();
-
-    v.extend(ac::seq::entry_points());
-    v
+    exports::entry_points()
 }
 
 /// The ports that still forward some entry points to the original: (module, real Rust entry

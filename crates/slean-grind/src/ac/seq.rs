@@ -3,39 +3,17 @@
 //! (`Lean.Grind.AC.Seq`): length, reversal, comparison, prefix/subsequence/subset tests,
 //! superposition, and membership queries.
 //!
-//! On lean-types' handles (SAFETY.md), calling compiled Lean through lean-calls; the entry points
-//! below still take raw pointers until IR's `export!`.
+//! On lean-types' handles (SAFETY.md), calling compiled Lean through lean-calls; entries from
+//! export!.
 
-use crate::entry::{boxed_obj, boxed_u8};
 use lean_calls::init::grind::ac::{concat, inst_b_eq_seq_beq};
 use lean_obj::Nat;
-use lean_obj::ffi::{borrow, from_raw, into_raw};
 use lean_types::containers::ListView;
 use lean_types::init::grind::ac::{Seq, SeqView};
 use lean_types::lean::meta::tactic::grind::ac::seq::{SubseqResult, SubsetResult};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
-use slean_leanobj::compiled::O;
-use slean_leanobj::statics::{StaticClosure, SyncPtr};
-use slean_rt::lean::*;
 use std::cmp::Ordering;
-use std::ffi::c_void;
-
-const MODULE: &str = "Lean.Meta.Tactic.Grind.AC.Seq";
-
-unsafe extern "C" {
-    // `Init.Grind.AC` (stays Lean): `instAppendSeq`'s function.
-    fn l_Lean_Grind_AC_Seq_concat(a: *mut lean_object, b: *mut lean_object) -> *mut lean_object;
-}
-
-// The module's private globals (`instInhabitedStartsWithResult`, `a`), which compiled code reads by
-// name: defined here and set by the port's initializer, as Lean's initializer sets them.
-#[unsafe(no_mangle)]
-pub static mut l___private_Lean_Meta_Tactic_Grind_AC_Seq_0__Lean_Grind_AC_instInhabitedStartsWithResult:
-    *mut lean_object = std::ptr::null_mut();
-#[unsafe(no_mangle)]
-pub static mut l___private_Lean_Meta_Tactic_Grind_AC_Seq_0__Lean_Grind_AC_a: *mut lean_object =
-    std::ptr::null_mut();
 
 /// `Seq.length`.
 pub fn length(mut s: &Seq) -> Nat {
@@ -478,202 +456,53 @@ fn ordering(o: Ordering) -> u8 {
     }
 }
 
-slean_leanobj::entry!(MODULE, "Lean.Grind.AC.Seq.length",
-    fn l_Lean_Grind_AC_Seq_length(s: O) -> O, owned [], into_raw(length(borrow(&s))));
-boxed_obj!(l_Lean_Grind_AC_Seq_length___boxed, l_Lean_Grind_AC_Seq_length, (s), dec: [s]);
-slean_leanobj::entry!(MODULE, "Lean.Grind.AC.Seq.isVar",
-    fn l_Lean_Grind_AC_Seq_isVar(s: O) -> u8, owned [], u8::from(is_var(borrow(&s))));
-boxed_u8!(l_Lean_Grind_AC_Seq_isVar___boxed, l_Lean_Grind_AC_Seq_isVar, (s), dec: [s]);
-slean_leanobj::entry!(MODULE, "Lean.Grind.AC.Seq.reverse",
-    fn l_Lean_Grind_AC_Seq_reverse(s: O) -> O, owned [s], into_raw(reverse(&from_raw(s))));
-slean_leanobj::entry!(MODULE, "Lean.Grind.AC.Seq.compare",
-    fn l_Lean_Grind_AC_Seq_compare(s1: O, s2: O) -> u8, owned [],
-    ordering(compare(borrow(&s1), borrow(&s2))));
-boxed_u8!(l_Lean_Grind_AC_Seq_compare___boxed, l_Lean_Grind_AC_Seq_compare, (s1, s2), dec: [s2, s1]);
-slean_leanobj::entry!(MODULE, "Lean.Grind.AC.instOfNatSeq_lean",
-    fn l_Lean_Grind_AC_instOfNatSeq__lean(n: O) -> O, owned [n], into_raw(Seq::var(from_raw(n))));
-slean_leanobj::entry!(MODULE, "Lean.Grind.AC.Seq.subseq",
-    fn l_Lean_Grind_AC_Seq_subseq(s1: O, s2: O) -> O, owned [s1, s2],
-    into_raw(subseq(&from_raw(s1), &from_raw(s2))));
-slean_leanobj::entry!(MODULE, "Lean.Grind.AC.Seq.subset",
-    fn l_Lean_Grind_AC_Seq_subset(s1: O, s2: O) -> O, owned [s1, s2],
-    into_raw(subset(&from_raw(s1), &from_raw(s2))));
-slean_leanobj::entry!(MODULE, "Lean.Grind.AC.Seq.isSorted",
-    fn l_Lean_Grind_AC_Seq_isSorted(s: O) -> u8, owned [], u8::from(is_sorted(borrow(&s))));
-boxed_u8!(l_Lean_Grind_AC_Seq_isSorted___boxed, l_Lean_Grind_AC_Seq_isSorted, (s), dec: [s]);
-slean_leanobj::entry!(MODULE, "Lean.Grind.AC.Seq.contains",
-    fn l_Lean_Grind_AC_Seq_contains(s: O, x: O) -> u8, owned [],
-    u8::from(contains(borrow(&s), borrow(&x))));
-boxed_u8!(l_Lean_Grind_AC_Seq_contains___boxed, l_Lean_Grind_AC_Seq_contains, (s, x), dec: [x, s]);
-slean_leanobj::entry!(MODULE, "Lean.Grind.AC.Seq.noAdjacentDuplicates",
-    fn l_Lean_Grind_AC_Seq_noAdjacentDuplicates(s: O) -> u8, owned [],
-    u8::from(no_adjacent_duplicates(borrow(&s))));
-boxed_u8!(
-    l_Lean_Grind_AC_Seq_noAdjacentDuplicates___boxed,
-    l_Lean_Grind_AC_Seq_noAdjacentDuplicates,
-    (s),
-    dec: [s]
-);
-slean_leanobj::entry!(MODULE, "Lean.Grind.AC.Seq.sharesVar",
-    fn l_Lean_Grind_AC_Seq_sharesVar(s1: O, s2: O) -> u8, owned [],
-    u8::from(shares_var(borrow(&s1), borrow(&s2))));
-boxed_u8!(l_Lean_Grind_AC_Seq_sharesVar___boxed, l_Lean_Grind_AC_Seq_sharesVar, (s1, s2), dec: [s2, s1]);
-slean_leanobj::entry!(MODULE, "Lean.Grind.AC.toSeq?",
-    fn l_Lean_Grind_AC_toSeq_x3f(xs: O) -> O, owned [xs],
-    into_raw(LOption::from_option(to_seq(&from_raw(xs)))));
-slean_leanobj::entry!(MODULE, "Lean.Grind.AC.Seq.superposeAC?",
-    fn l_Lean_Grind_AC_Seq_superposeAC_x3f(s1: O, s2: O) -> O, owned [s1, s2],
-    into_raw(LOption::from_option(superpose_ac(&from_raw(s1), &from_raw(s2)))));
-slean_leanobj::entry!(MODULE, "Lean.Grind.AC.Seq.superpose?",
-    fn l_Lean_Grind_AC_Seq_superpose_x3f(s1: O, s2: O) -> O, owned [s1],
-    into_raw(LOption::from_option(superpose(&from_raw(s1), borrow(&s2)))));
-boxed_obj!(l_Lean_Grind_AC_Seq_superpose_x3f___boxed, l_Lean_Grind_AC_Seq_superpose_x3f, (s1, s2), dec: [s2]);
-slean_leanobj::entry!(MODULE, "Lean.Grind.AC.Seq.firstVar",
-    fn l_Lean_Grind_AC_Seq_firstVar(s: O) -> O, owned [],
-    into_raw(first_var(borrow::<Seq>(&s)).clone()));
-boxed_obj!(l_Lean_Grind_AC_Seq_firstVar___boxed, l_Lean_Grind_AC_Seq_firstVar, (s), dec: [s]);
-slean_leanobj::entry!(MODULE, "Lean.Grind.AC.Seq.startsWithVar",
-    fn l_Lean_Grind_AC_Seq_startsWithVar(s: O, x: O) -> u8, owned [],
-    u8::from(borrow::<Nat>(&x) == first_var(borrow(&s))));
-boxed_u8!(l_Lean_Grind_AC_Seq_startsWithVar___boxed, l_Lean_Grind_AC_Seq_startsWithVar, (s, x), dec: [x, s]);
-slean_leanobj::entry!(MODULE, "Lean.Grind.AC.Seq.lastVar",
-    fn l_Lean_Grind_AC_Seq_lastVar(s: O) -> O, owned [],
-    into_raw(last_var(borrow::<Seq>(&s)).clone()));
-boxed_obj!(l_Lean_Grind_AC_Seq_lastVar___boxed, l_Lean_Grind_AC_Seq_lastVar, (s), dec: [s]);
-slean_leanobj::entry!(MODULE, "Lean.Grind.AC.Seq.endsWithVar",
-    fn l_Lean_Grind_AC_Seq_endsWithVar(s: O, x: O) -> u8, owned [],
-    u8::from(borrow::<Nat>(&x) == last_var(borrow(&s))));
-boxed_u8!(l_Lean_Grind_AC_Seq_endsWithVar___boxed, l_Lean_Grind_AC_Seq_endsWithVar, (s, x), dec: [x, s]);
+// C entry signatures (owned arguments by value, the `Ordering` as its byte, `Option` results).
 
-// The compiler-made eliminators of `SubseqResult` and `SubsetResult` (fields per constructor).
-slean_leanobj::ctor_elims! {
-    fields: [0, 0, 1, 1, 2];
-    ctor_idx: l_Lean_Grind_AC_SubseqResult_ctorIdx___impl, l_Lean_Grind_AC_SubseqResult_ctorIdx___impl___boxed;
-    ctor_elim: l_Lean_Grind_AC_SubseqResult_ctorElim___redArg, l_Lean_Grind_AC_SubseqResult_ctorElim, l_Lean_Grind_AC_SubseqResult_ctorElim___boxed;
-    elims: [
-        l_Lean_Grind_AC_SubseqResult_false_elim___redArg, l_Lean_Grind_AC_SubseqResult_false_elim;
-        l_Lean_Grind_AC_SubseqResult_exact_elim___redArg, l_Lean_Grind_AC_SubseqResult_exact_elim;
-        l_Lean_Grind_AC_SubseqResult_prefix_elim___redArg, l_Lean_Grind_AC_SubseqResult_prefix_elim;
-        l_Lean_Grind_AC_SubseqResult_suffix_elim___redArg, l_Lean_Grind_AC_SubseqResult_suffix_elim;
-        l_Lean_Grind_AC_SubseqResult_middle_elim___redArg, l_Lean_Grind_AC_SubseqResult_middle_elim;
-    ];
-}
-slean_leanobj::ctor_elims! {
-    fields: [0, 0, 1];
-    ctor_idx: l_Lean_Grind_AC_SubsetResult_ctorIdx___impl, l_Lean_Grind_AC_SubsetResult_ctorIdx___impl___boxed;
-    ctor_elim: l_Lean_Grind_AC_SubsetResult_ctorElim___redArg, l_Lean_Grind_AC_SubsetResult_ctorElim, l_Lean_Grind_AC_SubsetResult_ctorElim___boxed;
-    elims: [
-        l_Lean_Grind_AC_SubsetResult_false_elim___redArg, l_Lean_Grind_AC_SubsetResult_false_elim;
-        l_Lean_Grind_AC_SubsetResult_exact_elim___redArg, l_Lean_Grind_AC_SubsetResult_exact_elim;
-        l_Lean_Grind_AC_SubsetResult_strict_elim___redArg, l_Lean_Grind_AC_SubsetResult_strict_elim;
-    ];
+pub fn entry_reverse(s: Seq) -> Seq {
+    reverse(&s)
 }
 
-/// `instOrdSeq` and `instAppendSeq` (`compare := Seq.compare`, `append := Seq.concat`).
-static ORD: StaticClosure =
-    StaticClosure::new(l_Lean_Grind_AC_Seq_compare___boxed as *const c_void, 2);
-static APPEND: StaticClosure = StaticClosure::new(l_Lean_Grind_AC_Seq_concat as *const c_void, 2);
-
-#[unsafe(no_mangle)]
-pub static mut l_Lean_Grind_AC_instOrdSeq__lean: SyncPtr = SyncPtr::of(&ORD);
-#[unsafe(no_mangle)]
-pub static mut l_Lean_Grind_AC_instAppendSeq__lean: SyncPtr = SyncPtr::of(&APPEND);
-
-/// `instInhabitedStartsWithResult.default` (`.false`).
-#[unsafe(no_mangle)]
-pub static mut l_Lean_Grind_AC_instInhabitedStartsWithResult_default: *mut lean_object =
-    std::ptr::null_mut();
-
-slean_leanobj::module_init! {
-    module: MODULE,
-    names: runtime_initialize_Lean_Meta_Tactic_Grind_AC_Seq, meta_initialize_Lean_Meta_Tactic_Grind_AC_Seq, initialize_Lean_Meta_Tactic_Grind_AC_Seq;
-    imports: [
-        Init_Grind_AC: runtime_initialize_Init_Grind_AC, initialize_Init_Grind_AC,
-        Init_Data_Ord: runtime_initialize_Init_Data_Ord, initialize_Init_Data_Ord,
-        Init_Data_Nat_Internal_Linear: runtime_initialize_Init_Data_Nat_Internal_Linear, initialize_Init_Data_Nat_Internal_Linear,
-    ];
-    globals: [
-        l_Lean_Grind_AC_instInhabitedStartsWithResult_default,
-        l___private_Lean_Meta_Tactic_Grind_AC_Seq_0__Lean_Grind_AC_instInhabitedStartsWithResult,
-        l___private_Lean_Meta_Tactic_Grind_AC_Seq_0__Lean_Grind_AC_a,
-    ];
-    aliases: [l_Lean_Grind_AC_instOrdSeq__lean, l_Lean_Grind_AC_instAppendSeq__lean];
-    runtime: |_| {
-        unsafe {
-            l_Lean_Grind_AC_instInhabitedStartsWithResult_default = lean_box(0);
-            l___private_Lean_Meta_Tactic_Grind_AC_Seq_0__Lean_Grind_AC_instInhabitedStartsWithResult =
-                lean_box(0);
-            l___private_Lean_Meta_Tactic_Grind_AC_Seq_0__Lean_Grind_AC_a = lean_unsigned_to_nat(1);
-        }
-        None
-    };
-    meta: |_| None;
+pub fn entry_compare(s1: &Seq, s2: &Seq) -> u8 {
+    ordering(compare(s1, s2))
 }
 
-/// Every entry point, referenced from the binary so the linker keeps them.
-pub fn entry_points() -> Vec<*const ()> {
-    vec![
-        l_Lean_Grind_AC_Seq_length as *const (),
-        l_Lean_Grind_AC_Seq_length___boxed as *const (),
-        l_Lean_Grind_AC_Seq_isVar as *const (),
-        l_Lean_Grind_AC_Seq_isVar___boxed as *const (),
-        l_Lean_Grind_AC_Seq_reverse as *const (),
-        l_Lean_Grind_AC_Seq_compare as *const (),
-        l_Lean_Grind_AC_Seq_compare___boxed as *const (),
-        l_Lean_Grind_AC_instOfNatSeq__lean as *const (),
-        l_Lean_Grind_AC_Seq_subseq as *const (),
-        l_Lean_Grind_AC_Seq_subset as *const (),
-        l_Lean_Grind_AC_Seq_isSorted as *const (),
-        l_Lean_Grind_AC_Seq_isSorted___boxed as *const (),
-        l_Lean_Grind_AC_Seq_contains as *const (),
-        l_Lean_Grind_AC_Seq_contains___boxed as *const (),
-        l_Lean_Grind_AC_Seq_noAdjacentDuplicates as *const (),
-        l_Lean_Grind_AC_Seq_noAdjacentDuplicates___boxed as *const (),
-        l_Lean_Grind_AC_Seq_sharesVar as *const (),
-        l_Lean_Grind_AC_Seq_sharesVar___boxed as *const (),
-        l_Lean_Grind_AC_toSeq_x3f as *const (),
-        l_Lean_Grind_AC_Seq_superposeAC_x3f as *const (),
-        l_Lean_Grind_AC_Seq_superpose_x3f as *const (),
-        l_Lean_Grind_AC_Seq_superpose_x3f___boxed as *const (),
-        l_Lean_Grind_AC_Seq_firstVar as *const (),
-        l_Lean_Grind_AC_Seq_firstVar___boxed as *const (),
-        l_Lean_Grind_AC_Seq_startsWithVar as *const (),
-        l_Lean_Grind_AC_Seq_startsWithVar___boxed as *const (),
-        l_Lean_Grind_AC_Seq_lastVar as *const (),
-        l_Lean_Grind_AC_Seq_lastVar___boxed as *const (),
-        l_Lean_Grind_AC_Seq_endsWithVar as *const (),
-        l_Lean_Grind_AC_Seq_endsWithVar___boxed as *const (),
-        l_Lean_Grind_AC_SubseqResult_ctorIdx___impl as *const (),
-        l_Lean_Grind_AC_SubseqResult_ctorIdx___impl___boxed as *const (),
-        l_Lean_Grind_AC_SubseqResult_ctorElim___redArg as *const (),
-        l_Lean_Grind_AC_SubseqResult_false_elim___redArg as *const (),
-        l_Lean_Grind_AC_SubseqResult_exact_elim___redArg as *const (),
-        l_Lean_Grind_AC_SubseqResult_prefix_elim___redArg as *const (),
-        l_Lean_Grind_AC_SubseqResult_suffix_elim___redArg as *const (),
-        l_Lean_Grind_AC_SubseqResult_middle_elim___redArg as *const (),
-        l_Lean_Grind_AC_SubsetResult_ctorIdx___impl as *const (),
-        l_Lean_Grind_AC_SubsetResult_ctorIdx___impl___boxed as *const (),
-        l_Lean_Grind_AC_SubsetResult_ctorElim___redArg as *const (),
-        l_Lean_Grind_AC_SubsetResult_false_elim___redArg as *const (),
-        l_Lean_Grind_AC_SubsetResult_exact_elim___redArg as *const (),
-        l_Lean_Grind_AC_SubsetResult_strict_elim___redArg as *const (),
-        l_Lean_Grind_AC_SubseqResult_ctorElim as *const (),
-        l_Lean_Grind_AC_SubseqResult_ctorElim___boxed as *const (),
-        l_Lean_Grind_AC_SubseqResult_false_elim as *const (),
-        l_Lean_Grind_AC_SubseqResult_exact_elim as *const (),
-        l_Lean_Grind_AC_SubseqResult_prefix_elim as *const (),
-        l_Lean_Grind_AC_SubseqResult_suffix_elim as *const (),
-        l_Lean_Grind_AC_SubseqResult_middle_elim as *const (),
-        l_Lean_Grind_AC_SubsetResult_ctorElim as *const (),
-        l_Lean_Grind_AC_SubsetResult_ctorElim___boxed as *const (),
-        l_Lean_Grind_AC_SubsetResult_false_elim as *const (),
-        l_Lean_Grind_AC_SubsetResult_exact_elim as *const (),
-        l_Lean_Grind_AC_SubsetResult_strict_elim as *const (),
-        &raw const l_Lean_Grind_AC_instOrdSeq__lean as *const (),
-        &raw const l_Lean_Grind_AC_instAppendSeq__lean as *const (),
-        &raw const l_Lean_Grind_AC_instInhabitedStartsWithResult_default as *const (),
-        runtime_initialize_Lean_Meta_Tactic_Grind_AC_Seq as *const (),
-        meta_initialize_Lean_Meta_Tactic_Grind_AC_Seq as *const (),
-        initialize_Lean_Meta_Tactic_Grind_AC_Seq as *const (),
-    ]
+/// `instOfNatSeq_lean`: `n` as a one-variable sequence.
+pub fn inst_of_nat_seq(n: Nat) -> Seq {
+    Seq::var(n)
+}
+
+pub fn entry_subseq(s1: Seq, s2: Seq) -> SubseqResult {
+    subseq(&s1, &s2)
+}
+
+pub fn entry_subset(s1: Seq, s2: Seq) -> SubsetResult {
+    subset(&s1, &s2)
+}
+
+pub fn entry_to_seq(xs: List<Nat>) -> LOption<Seq> {
+    LOption::from_option(to_seq(&xs))
+}
+
+pub fn entry_superpose_ac(s1: Seq, s2: Seq) -> LOption<Triple> {
+    LOption::from_option(superpose_ac(&s1, &s2))
+}
+
+pub fn entry_superpose(s1: Seq, s2: &Seq) -> LOption<Triple> {
+    LOption::from_option(superpose(&s1, s2))
+}
+
+pub fn entry_first_var(s: &Seq) -> Nat {
+    first_var(s).clone()
+}
+
+pub fn entry_starts_with_var(s: &Seq, x: &Nat) -> bool {
+    x == first_var(s)
+}
+
+pub fn entry_last_var(s: &Seq) -> Nat {
+    last_var(s).clone()
+}
+
+pub fn entry_ends_with_var(s: &Seq, x: &Nat) -> bool {
+    x == last_var(s)
 }

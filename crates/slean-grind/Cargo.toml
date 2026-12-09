@@ -7,7 +7,6 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-lean-abi = { path = "../lean-abi" }
 lean-calls = { path = "../lean-calls" }
 lean-containers = { path = "../lean-containers" }
 lean-glue = { path = "../lean-glue" }

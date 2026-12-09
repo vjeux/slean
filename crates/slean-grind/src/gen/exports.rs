@@ -4,6 +4,110 @@
 //! and its initializers, so the module swaps whole (spec 016).
 
 lean_obj::export! {
+    module lean_meta_tactic_grind_ac_seq = "Lean.Meta.Tactic.Grind.AC.Seq";
+    initializers runtime_initialize_Lean_Meta_Tactic_Grind_AC_Seq, meta_initialize_Lean_Meta_Tactic_Grind_AC_Seq, initialize_Lean_Meta_Tactic_Grind_AC_Seq;
+    imports [
+        Init_Grind_AC: runtime_initialize_Init_Grind_AC, initialize_Init_Grind_AC;
+        Init_Data_Ord: runtime_initialize_Init_Data_Ord, initialize_Init_Data_Ord;
+        Init_Data_Nat_Internal_Linear: runtime_initialize_Init_Data_Nat_Internal_Linear, initialize_Init_Data_Nat_Internal_Linear;
+    ];
+    phases runtime [runtime_initialize_Init_Grind_AC, runtime_initialize_Init_Data_Ord, runtime_initialize_Init_Data_Nat_Internal_Linear] meta [];
+    forward [
+        l_Lean_Grind_AC_SubseqResult_ctorElim(O, O, O, O, O) -> O; // Lean.Grind.AC.SubseqResult.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Lean_Grind_AC_SubseqResult_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Grind.AC.SubseqResult.ctorElim (boxed)
+        l_Lean_Grind_AC_SubseqResult_ctorElim___redArg(O, O) -> O; // Lean.Grind.AC.SubseqResult.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Lean_Grind_AC_SubseqResult_exact_elim(O, O, O, O) -> O; // Lean.Grind.AC.SubseqResult.exact.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Grind_AC_SubseqResult_exact_elim___redArg(O, O) -> O; // Lean.Grind.AC.SubseqResult.exact.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Grind_AC_SubseqResult_false_elim(O, O, O, O) -> O; // Lean.Grind.AC.SubseqResult.false.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Grind_AC_SubseqResult_false_elim___redArg(O, O) -> O; // Lean.Grind.AC.SubseqResult.false.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Grind_AC_SubseqResult_middle_elim(O, O, O, O) -> O; // Lean.Grind.AC.SubseqResult.middle.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Grind_AC_SubseqResult_middle_elim___redArg(O, O) -> O; // Lean.Grind.AC.SubseqResult.middle.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Grind_AC_SubseqResult_prefix_elim(O, O, O, O) -> O; // Lean.Grind.AC.SubseqResult.prefix.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Grind_AC_SubseqResult_prefix_elim___redArg(O, O) -> O; // Lean.Grind.AC.SubseqResult.prefix.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Grind_AC_SubseqResult_suffix_elim(O, O, O, O) -> O; // Lean.Grind.AC.SubseqResult.suffix.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Grind_AC_SubseqResult_suffix_elim___redArg(O, O) -> O; // Lean.Grind.AC.SubseqResult.suffix.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Grind_AC_SubsetResult_ctorElim(O, O, O, O, O) -> O; // Lean.Grind.AC.SubsetResult.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Lean_Grind_AC_SubsetResult_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Grind.AC.SubsetResult.ctorElim (boxed)
+        l_Lean_Grind_AC_SubsetResult_ctorElim___redArg(O, O) -> O; // Lean.Grind.AC.SubsetResult.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Lean_Grind_AC_SubsetResult_exact_elim(O, O, O, O) -> O; // Lean.Grind.AC.SubsetResult.exact.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Grind_AC_SubsetResult_exact_elim___redArg(O, O) -> O; // Lean.Grind.AC.SubsetResult.exact.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Grind_AC_SubsetResult_false_elim(O, O, O, O) -> O; // Lean.Grind.AC.SubsetResult.false.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Grind_AC_SubsetResult_false_elim___redArg(O, O) -> O; // Lean.Grind.AC.SubsetResult.false.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Grind_AC_SubsetResult_strict_elim(O, O, O, O) -> O; // Lean.Grind.AC.SubsetResult.strict.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Grind_AC_SubsetResult_strict_elim___redArg(O, O) -> O; // Lean.Grind.AC.SubsetResult.strict.elim._redArg def (TObject, TObject) : TObject
+    ];
+    aliases [l_Lean_Grind_AC_instAppendSeq__lean, l_Lean_Grind_AC_instOrdSeq__lean];
+    globals [l_Lean_Grind_AC_instInhabitedStartsWithResult_default, l___private_Lean_Meta_Tactic_Grind_AC_Seq_0__Lean_Grind_AC_a, l___private_Lean_Meta_Tactic_Grind_AC_Seq_0__Lean_Grind_AC_instInhabitedStartsWithResult];
+    scalar_globals [];
+    port "Lean.Grind.AC.Seq.length" = crate::ac::seq::length {
+        fn l_Lean_Grind_AC_Seq_length(x0: &lean_types::init::grind::ac::Seq) -> lean_obj::Nat;
+        boxed l_Lean_Grind_AC_Seq_length___boxed;
+    }
+    port "Lean.Grind.AC.Seq.isVar" = crate::ac::seq::is_var {
+        fn l_Lean_Grind_AC_Seq_isVar(x0: &lean_types::init::grind::ac::Seq) -> bool;
+        boxed l_Lean_Grind_AC_Seq_isVar___boxed;
+    }
+    port "Lean.Grind.AC.Seq.reverse" = crate::ac::seq::entry_reverse {
+        fn l_Lean_Grind_AC_Seq_reverse(x0: lean_types::init::grind::ac::Seq) -> lean_types::init::grind::ac::Seq;
+    }
+    port "Lean.Grind.AC.Seq.compare" = crate::ac::seq::entry_compare {
+        fn l_Lean_Grind_AC_Seq_compare(x0: &lean_types::init::grind::ac::Seq, x1: &lean_types::init::grind::ac::Seq) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Lean_Grind_AC_Seq_compare___boxed;
+    }
+    port "Lean.Grind.AC.instOfNatSeq_lean" = crate::ac::seq::inst_of_nat_seq {
+        fn l_Lean_Grind_AC_instOfNatSeq__lean(x0: lean_obj::Nat) -> lean_types::init::prelude::OfNat<lean_types::init::grind::ac::Seq>;
+    }
+    port "Lean.Grind.AC.Seq.subseq" = crate::ac::seq::entry_subseq {
+        fn l_Lean_Grind_AC_Seq_subseq(x0: lean_types::init::grind::ac::Seq, x1: lean_types::init::grind::ac::Seq) -> lean_types::lean::meta::tactic::grind::ac::seq::SubseqResult;
+    }
+    port "Lean.Grind.AC.Seq.subset" = crate::ac::seq::entry_subset {
+        fn l_Lean_Grind_AC_Seq_subset(x0: lean_types::init::grind::ac::Seq, x1: lean_types::init::grind::ac::Seq) -> lean_types::lean::meta::tactic::grind::ac::seq::SubsetResult;
+    }
+    port "Lean.Grind.AC.Seq.isSorted" = crate::ac::seq::is_sorted {
+        fn l_Lean_Grind_AC_Seq_isSorted(x0: &lean_types::init::grind::ac::Seq) -> bool;
+        boxed l_Lean_Grind_AC_Seq_isSorted___boxed;
+    }
+    port "Lean.Grind.AC.Seq.contains" = crate::ac::seq::contains {
+        fn l_Lean_Grind_AC_Seq_contains(x0: &lean_types::init::grind::ac::Seq, x1: &lean_obj::Nat) -> bool;
+        boxed l_Lean_Grind_AC_Seq_contains___boxed;
+    }
+    port "Lean.Grind.AC.Seq.noAdjacentDuplicates" = crate::ac::seq::no_adjacent_duplicates {
+        fn l_Lean_Grind_AC_Seq_noAdjacentDuplicates(x0: &lean_types::init::grind::ac::Seq) -> bool;
+        boxed l_Lean_Grind_AC_Seq_noAdjacentDuplicates___boxed;
+    }
+    port "Lean.Grind.AC.Seq.sharesVar" = crate::ac::seq::shares_var {
+        fn l_Lean_Grind_AC_Seq_sharesVar(x0: &lean_types::init::grind::ac::Seq, x1: &lean_types::init::grind::ac::Seq) -> bool;
+        boxed l_Lean_Grind_AC_Seq_sharesVar___boxed;
+    }
+    port "Lean.Grind.AC.toSeq?" = crate::ac::seq::entry_to_seq {
+        fn l_Lean_Grind_AC_toSeq_x3f(x0: lean_types::List<lean_obj::Nat>) -> lean_types::Option<lean_types::init::grind::ac::Seq>;
+    }
+    port "Lean.Grind.AC.Seq.superposeAC?" = crate::ac::seq::entry_superpose_ac {
+        fn l_Lean_Grind_AC_Seq_superposeAC_x3f(x0: lean_types::init::grind::ac::Seq, x1: lean_types::init::grind::ac::Seq) -> lean_types::Option<lean_types::Prod<lean_types::init::grind::ac::Seq, lean_types::Prod<lean_types::init::grind::ac::Seq, lean_types::init::grind::ac::Seq>>>;
+    }
+    port "Lean.Grind.AC.Seq.superpose?" = crate::ac::seq::entry_superpose {
+        fn l_Lean_Grind_AC_Seq_superpose_x3f(x0: lean_types::init::grind::ac::Seq, x1: &lean_types::init::grind::ac::Seq) -> lean_types::Option<lean_types::Prod<lean_types::init::grind::ac::Seq, lean_types::Prod<lean_types::init::grind::ac::Seq, lean_types::init::grind::ac::Seq>>>;
+        boxed l_Lean_Grind_AC_Seq_superpose_x3f___boxed;
+    }
+    port "Lean.Grind.AC.Seq.firstVar" = crate::ac::seq::entry_first_var {
+        fn l_Lean_Grind_AC_Seq_firstVar(x0: &lean_types::init::grind::ac::Seq) -> lean_obj::Nat;
+        boxed l_Lean_Grind_AC_Seq_firstVar___boxed;
+    }
+    port "Lean.Grind.AC.Seq.startsWithVar" = crate::ac::seq::entry_starts_with_var {
+        fn l_Lean_Grind_AC_Seq_startsWithVar(x0: &lean_types::init::grind::ac::Seq, x1: &lean_obj::Nat) -> bool;
+        boxed l_Lean_Grind_AC_Seq_startsWithVar___boxed;
+    }
+    port "Lean.Grind.AC.Seq.lastVar" = crate::ac::seq::entry_last_var {
+        fn l_Lean_Grind_AC_Seq_lastVar(x0: &lean_types::init::grind::ac::Seq) -> lean_obj::Nat;
+        boxed l_Lean_Grind_AC_Seq_lastVar___boxed;
+    }
+    port "Lean.Grind.AC.Seq.endsWithVar" = crate::ac::seq::entry_ends_with_var {
+        fn l_Lean_Grind_AC_Seq_endsWithVar(x0: &lean_types::init::grind::ac::Seq, x1: &lean_obj::Nat) -> bool;
+        boxed l_Lean_Grind_AC_Seq_endsWithVar___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_meta_tactic_grind_ac_toexpr = "Lean.Meta.Tactic.Grind.AC.ToExpr";
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_AC_ToExpr, meta_initialize_Lean_Meta_Tactic_Grind_AC_ToExpr, initialize_Lean_Meta_Tactic_Grind_AC_ToExpr;
     imports [
@@ -2241,5 +2345,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_meta_tactic_grind_ac_toexpr, lean_meta_tactic_grind_ac_varrename, lean_meta_tactic_grind_anchor, lean_meta_tactic_grind_arith_commring_ringid, lean_meta_tactic_grind_arith_cutsat_dvdcnstr, lean_meta_tactic_grind_arith_cutsat_eqcnstr, lean_meta_tactic_grind_arith_cutsat_inv, lean_meta_tactic_grind_arith_cutsat_lecnstr, lean_meta_tactic_grind_arith_cutsat_nat, lean_meta_tactic_grind_arith_cutsat_norm, lean_meta_tactic_grind_arith_cutsat_proof, lean_meta_tactic_grind_arith_cutsat_reordervars, lean_meta_tactic_grind_arith_cutsat_search, lean_meta_tactic_grind_arith_cutsat_searchm, lean_meta_tactic_grind_arith_cutsat_util, lean_meta_tactic_grind_arith_cutsat_var, lean_meta_tactic_grind_arith_cutsat_varrename, lean_meta_tactic_grind_arith_isrelevant, lean_meta_tactic_grind_arith_linear_toexpr, lean_meta_tactic_grind_arith_linear_varrename, lean_meta_tactic_grind_arith_main, lean_meta_tactic_grind_arith_util, lean_meta_tactic_grind_beta, lean_meta_tactic_grind_castlike, lean_meta_tactic_grind_checkresult, lean_meta_tactic_grind_ctor, lean_meta_tactic_grind_ctoridx, lean_meta_tactic_grind_diseq, lean_meta_tactic_grind_ematchtheoremptr, lean_meta_tactic_grind_eqresolution, lean_meta_tactic_grind_ext, lean_meta_tactic_grind_filter, lean_meta_tactic_grind_foralland, lean_meta_tactic_grind_forallprop, lean_meta_tactic_grind_injection, lean_meta_tactic_grind_lawfuleqcmp, lean_meta_tactic_grind_markaccessible, lean_meta_tactic_grind_marknestedsubsingletons, lean_meta_tactic_grind_order_structid, lean_meta_tactic_grind_proj, lean_meta_tactic_grind_proof, lean_meta_tactic_grind_propagate, lean_meta_tactic_grind_reflcmp, lean_meta_tactic_grind_theorems, lean_meta_tactic_grind_util, lean_meta_tactic_grind_varrename];
+    entry_points [lean_meta_tactic_grind_ac_seq, lean_meta_tactic_grind_ac_toexpr, lean_meta_tactic_grind_ac_varrename, lean_meta_tactic_grind_anchor, lean_meta_tactic_grind_arith_commring_ringid, lean_meta_tactic_grind_arith_cutsat_dvdcnstr, lean_meta_tactic_grind_arith_cutsat_eqcnstr, lean_meta_tactic_grind_arith_cutsat_inv, lean_meta_tactic_grind_arith_cutsat_lecnstr, lean_meta_tactic_grind_arith_cutsat_nat, lean_meta_tactic_grind_arith_cutsat_norm, lean_meta_tactic_grind_arith_cutsat_proof, lean_meta_tactic_grind_arith_cutsat_reordervars, lean_meta_tactic_grind_arith_cutsat_search, lean_meta_tactic_grind_arith_cutsat_searchm, lean_meta_tactic_grind_arith_cutsat_util, lean_meta_tactic_grind_arith_cutsat_var, lean_meta_tactic_grind_arith_cutsat_varrename, lean_meta_tactic_grind_arith_isrelevant, lean_meta_tactic_grind_arith_linear_toexpr, lean_meta_tactic_grind_arith_linear_varrename, lean_meta_tactic_grind_arith_main, lean_meta_tactic_grind_arith_util, lean_meta_tactic_grind_beta, lean_meta_tactic_grind_castlike, lean_meta_tactic_grind_checkresult, lean_meta_tactic_grind_ctor, lean_meta_tactic_grind_ctoridx, lean_meta_tactic_grind_diseq, lean_meta_tactic_grind_ematchtheoremptr, lean_meta_tactic_grind_eqresolution, lean_meta_tactic_grind_ext, lean_meta_tactic_grind_filter, lean_meta_tactic_grind_foralland, lean_meta_tactic_grind_forallprop, lean_meta_tactic_grind_injection, lean_meta_tactic_grind_lawfuleqcmp, lean_meta_tactic_grind_markaccessible, lean_meta_tactic_grind_marknestedsubsingletons, lean_meta_tactic_grind_order_structid, lean_meta_tactic_grind_proj, lean_meta_tactic_grind_proof, lean_meta_tactic_grind_propagate, lean_meta_tactic_grind_reflcmp, lean_meta_tactic_grind_theorems, lean_meta_tactic_grind_util, lean_meta_tactic_grind_varrename];
 }

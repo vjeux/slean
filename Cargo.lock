@@ -1114,7 +1114,6 @@ dependencies = [
 name = "slean-grind"
 version = "0.0.0"
 dependencies = [
- "lean-abi",
  "lean-calls",
  "lean-containers",
  "lean-glue",
