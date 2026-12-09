@@ -160,3 +160,80 @@ bool_getters! {
     /// `getPPDeepTerms`.
     get_pp_deep_terms(x) = DEEP_TERMS, dv(o::DEEP_TERMS.get()) || get_pp_all(x);
 }
+
+// ---------------------------------------------------------------------------------------------
+// The analysis options of `Lean/PrettyPrinter/Delaborator/TopDownAnalyze.lean`
+
+use lean_calls::lean::pretty_printer::delaborator::top_down_analyze as tda;
+
+macro_rules! analyze_getters {
+    ($($(#[$doc:meta])* $name:ident = $opt:ident;)*) => {
+        $( $(#[$doc])* pub fn $name(x: &Options) -> bool { let o = tda::$opt.get(); b(o, x, dv(o)) } )*
+    };
+}
+
+analyze_getters! {
+    /// `getPPAnalyze`.
+    get_pp_analyze = PP_ANALYZE;
+    /// `getPPAnalyzeCheckInstances`.
+    get_pp_analyze_check_instances = CHECK_INSTANCES;
+    /// `getPPAnalyzeTypeAscriptions`.
+    get_pp_analyze_type_ascriptions = TYPE_ASCRIPTIONS;
+    /// `getPPAnalyzeTrustSubst`.
+    get_pp_analyze_trust_subst = TRUST_SUBST;
+    /// `getPPAnalyzeTrustOfNat`.
+    get_pp_analyze_trust_of_nat = TRUST_OF_NAT;
+    /// `getPPAnalyzeTrustOfScientific`.
+    get_pp_analyze_trust_of_scientific = TRUST_OF_SCIENTIFIC;
+    /// `getPPAnalyzeTrustId`.
+    get_pp_analyze_trust_id = TRUST_ID;
+    /// `getPPAnalyzeTrustSubtypeMk`.
+    get_pp_analyze_trust_subtype_mk = TRUST_SUBTYPE_MK;
+    /// `getPPAnalyzeTrustKnownFOType2TypeHOFuns`.
+    get_pp_analyze_trust_known_fo_type2_type_ho_funs = TRUST_KNOWN_FO_TYPE2_TYPE_HO_FUNS;
+    /// `getPPAnalyzeOmitMax`.
+    get_pp_analyze_omit_max = OMIT_MAX;
+    /// `getPPAnalyzeKnowsType`.
+    get_pp_analyze_knows_type = KNOWS_TYPE;
+    /// `getPPAnalyzeExplicitHoles`.
+    get_pp_analyze_explicit_holes = EXPLICIT_HOLES;
+}
+
+fn analysis(x: &Options, last: &str) -> bool {
+    use lean_types::init::prelude::NameApi;
+    let n = ["pp", "analysis", last]
+        .iter()
+        .fold(Name::anonymous(), |p, s| {
+            Name::str(p, lean_obj::LString::new(s))
+        });
+    get_bool(x, &n, false)
+}
+
+/// `getPPAnalysisSkip`.
+pub fn get_pp_analysis_skip(x: &Options) -> bool {
+    analysis(x, "skip")
+}
+/// `getPPAnalysisHole`.
+pub fn get_pp_analysis_hole(x: &Options) -> bool {
+    analysis(x, "hole")
+}
+/// `getPPAnalysisNamedArg`.
+pub fn get_pp_analysis_named_arg(x: &Options) -> bool {
+    analysis(x, "namedArg")
+}
+/// `getPPAnalysisLetVarType`.
+pub fn get_pp_analysis_let_var_type(x: &Options) -> bool {
+    analysis(x, "letVarType")
+}
+/// `getPPAnalysisNeedsType`.
+pub fn get_pp_analysis_needs_type(x: &Options) -> bool {
+    analysis(x, "needsType")
+}
+/// `getPPAnalysisBlockImplicit`.
+pub fn get_pp_analysis_block_implicit(x: &Options) -> bool {
+    analysis(x, "blockImplicit")
+}
+/// `getPPAnalysisNoDot`.
+pub fn get_pp_analysis_no_dot(x: &Options) -> bool {
+    analysis(x, "noDot")
+}
