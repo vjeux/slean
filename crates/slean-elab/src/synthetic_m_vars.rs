@@ -885,3 +885,12 @@ pub fn synthesize_synthetic_mvars_step(
     });
     Ok(items.len() != remaining_len)
 }
+
+/// `withSynthesize (postpone := postpone) k` for a Rust `k`.
+pub(crate) fn with_synthesize<T>(
+    m: &mut TermM<'_>,
+    k: impl FnOnce(&mut TermM<'_>) -> TermResult<T>,
+    postpone: u8,
+) -> TermResult<T> {
+    with_pending_saved(m, k, synthesize_after(postpone))
+}

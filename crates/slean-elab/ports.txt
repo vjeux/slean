@@ -524,3 +524,4 @@ _private.Lean.Elab.Binders.0.Lean.Elab.Term.FunBinders.propagateExpectedType = b
 _private.Lean.Elab.Binders.0.Lean.Elab.Term.FunBinders.elabFunBinderViews = binders::fun_binders_elab_fun_binder_views
 Lean.Elab.Term.FunBinders.elabFunBindersAux = binders::fun_binders_elab_fun_binders_aux
 Lean.Elab.Term.elabFunBinders = binders::elab_fun_binders
+Lean.Elab.Term.elabLetDeclAux = binders::elab_let_decl_aux

@@ -739,3 +739,400 @@ pub fn elab_fun_binders(
             .map_err(Exception::from_obj)
     })
 }
+
+static ELAB_LET_DECL: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Elab", "let", "decl"]));
+
+/// `withLCtx' lctx x` in `TermElabM`: `x` with the local context replaced (local instances kept).
+fn with_lctx_prime<T>(
+    m: &mut TermM<'_>,
+    lctx: lean_types::lean::local_context::LocalContext,
+    x: impl FnOnce(&mut TermM<'_>) -> TermResult<T>,
+) -> TermResult<T> {
+    use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
+    let ctx = MetaContextApi::with_lctx(m.inner().ctx().clone(), lctx);
+    crate::term::term_elab_m::with_meta_ctx(m, &ctx, x)
+}
+
+fn fvar_id_of_expr(e: &Expr) -> lean_types::lean::expr::FVarId {
+    match e.view() {
+        lean_types::lean::expr::ExprView::Fvar { fvar_id } => fvar_id.clone(),
+        _ => panic!("fvarId!: not a free variable"),
+    }
+}
+
+/// `elabLetDeclAux id binders typeStx valStx body expectedType? config`: `let`/`have` with its
+/// binders, type and value (in the order `config` asks for), then the body in its scope.
+#[allow(clippy::too_many_arguments)]
+pub fn elab_let_decl_aux(
+    m: &mut TermM<'_>,
+    id: Syntax,
+    binders: LArray<Syntax>,
+    type_stx: Syntax,
+    val_stx: Syntax,
+    body: Syntax,
+    expected_type_q: LOption<Expr>,
+    config: LetConfig,
+) -> TermResult<Expr> {
+    use lean_types::ProdApi;
+    if config.generalize() {
+        if config.postpone_value() {
+            return lean_calls::lean::elab::term::term_elab_m::term_throw_error(
+                m,
+                text("`+postponeValue` and `+generalize` are incompatible"),
+            )
+            .map(|_| unreachable!("throwError returns no value"));
+        }
+        crate::term::term_elab_m::try_postpone_if_none_or_mvar(m, expected_type_q.clone())?;
+    }
+    let (nondep, postpone_value) = (config.nondep(), config.postpone_value());
+    let (type_stx2, val_stx2) = (type_stx.clone(), val_stx.clone());
+    let k = Closure::from_monadic_fn::<TermFamily>(1, move |m, args| {
+        let xs = LArray::<lean_types::Prod<Syntax, Expr>>::cast_ref(&args[0]).clone();
+        let (type_stx, val_stx) = (type_stx2.clone(), val_stx2.clone());
+        (|| -> TermResult<Obj> {
+            let binders: LArray<Syntax> =
+                LArray::from_vec(xs.iter().map(|p| p.fst().clone()).collect());
+            let fvars: LArray<Expr> =
+                LArray::from_vec(xs.iter().map(|p| p.snd().clone()).collect());
+            let ts = type_stx.clone();
+            let r#type = crate::synthetic_m_vars::with_synthesize(
+                m,
+                move |m| elab_type(m, ts),
+                lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::Partial as u8,
+            )?;
+            let let_msg = if nondep { "have" } else { "let" };
+            register_custom_error_if_mvar(
+                m,
+                &r#type,
+                type_stx.clone(),
+                text(&format!("failed to infer `{let_msg}` declaration type")),
+            )?;
+            register_level_mvar_error_expr_info(
+                m,
+                r#type.clone(),
+                type_stx.clone(),
+                LOption::some(text(&format!(
+                    "failed to infer universe levels in `{let_msg}` declaration type"
+                ))),
+            )?;
+            let (r#type, val) = if postpone_value {
+                let t = lean_calls::lean::meta::basic::mk_forall_f_vars(
+                    m.inner_mut(),
+                    &fvars,
+                    r#type,
+                    false,
+                    true,
+                    true,
+                    1,
+                )?;
+                let v = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+                    m.inner_mut(),
+                    LOption::some(t.clone()),
+                    lean_types::lean::metavar_context::MetavarKind::Natural as u8,
+                    Name::anonymous(),
+                )?;
+                (t, v)
+            } else {
+                let mut lctx = m.inner().ctx().lctx().clone();
+                for fvar in fvars.iter() {
+                    let f = Closure::from_fn(1, |args| {
+                        let decl =
+                            lean_types::lean::local_context::LocalDecl::cast_ref(&args[0]).clone();
+                        let t = lean_calls::lean::expr::cleanup_annotations(
+                            lean_calls::lean::local_context::r_type(&decl),
+                        );
+                        lean_calls::lean::local_context::local_decl_set_type(decl, t).into_obj()
+                    });
+                    lctx = lean_calls::lean::local_context::modify_local_decl(
+                        lctx,
+                        fvar_id_of_expr(fvar),
+                        f.into_obj(),
+                    );
+                }
+                let (t2, fv2, vs) = (r#type.clone(), fvars.clone(), val_stx.clone());
+                let val = with_lctx_prime(m, lctx, move |m| {
+                    let val = crate::term::term_elab_m::elab_term_ensuring_type(
+                        m,
+                        vs,
+                        LOption::some(t2),
+                        true,
+                        true,
+                        LOption::none(),
+                    )?;
+                    lean_calls::lean::meta::basic::mk_lambda_f_vars(
+                        m.inner_mut(),
+                        &fv2,
+                        val,
+                        false,
+                        false,
+                        false,
+                        true,
+                        1,
+                    )
+                })?;
+                let t = lean_calls::lean::meta::basic::mk_forall_f_vars(
+                    m.inner_mut(),
+                    &fvars,
+                    r#type,
+                    false,
+                    true,
+                    true,
+                    1,
+                )?;
+                (t, val)
+            };
+            Ok(lean_types::Prod::new(r#type, lean_types::Prod::new(val, binders)).into_obj())
+        })()
+        .map_err(|e| e.into_obj())
+    });
+    let r = elab_binders_ex(m, binders, k.into_obj())?;
+    let r = lean_types::Prod::<Expr, lean_types::Prod<Expr, LArray<Syntax>>>::from_obj(r);
+    let (r#type, val, binders) = (
+        r.fst().clone(),
+        r.snd().fst().clone(),
+        r.snd().snd().clone(),
+    );
+    let id_name = lean_calls::init::prelude::get_id(&id);
+    let kind = lean_calls::lean::local_context::of_binder_name(&id_name);
+    let (n1, t1, v1) = (id_name.clone(), r#type.clone(), val.clone());
+    slean_core::rt::trace::trace(m, ELAB_LET_DECL.get(), move || {
+        MessageData::compose(
+            MessageData::compose(
+                MessageData::compose(
+                    MessageData::compose(of_name(n1), text(" : ")),
+                    lean_calls::lean::message::of_expr(t1),
+                ),
+                text(" := "),
+            ),
+            lean_calls::lean::message::of_expr(v1),
+        )
+    })?;
+    let (id2, val2, config2, body2, et2) = (
+        id.clone(),
+        val.clone(),
+        config.clone(),
+        body.clone(),
+        expected_type_q.clone(),
+    );
+    let cont = Closure::from_monadic_fn::<TermFamily>(1, move |m, args| {
+        let x = Expr::cast_ref(&args[0]).clone();
+        let_decl_body(m, &id2, &val2, &config2, &body2, &et2, x)
+            .map(|e| e.into_obj())
+            .map_err(|e| e.into_obj())
+    });
+    let result = Expr::from_obj(
+        lean_calls::lean::elab::binders::with_let_decl_at_elab_let_decl_aux(
+            m,
+            id_name,
+            r#type.clone(),
+            val.clone(),
+            cont.into_obj(),
+            nondep,
+            kind,
+        )?,
+    );
+    if postpone_value {
+        let (binders2, val_stx3, val3) = (binders.clone(), val_stx.clone(), val.clone());
+        let k = Closure::from_monadic_fn::<TermFamily>(2, move |m, args| {
+            let xs = LArray::<Expr>::cast_ref(&args[0]).clone();
+            let ty = Expr::cast_ref(&args[1]).clone();
+            (|| -> TermResult<Obj> {
+                for (b, x) in binders2.iter().zip(xs.iter()) {
+                    add_local_var_info(m, b.clone(), x.clone())?;
+                }
+                let v = crate::term::term_elab_m::elab_term_ensuring_type(
+                    m,
+                    val_stx3.clone(),
+                    LOption::some(ty),
+                    true,
+                    true,
+                    LOption::none(),
+                )?;
+                let v = lean_calls::lean::meta::basic::mk_lambda_f_vars(
+                    m.inner_mut(),
+                    &xs,
+                    v,
+                    false,
+                    false,
+                    false,
+                    true,
+                    1,
+                )?;
+                if !lean_calls::lean::meta::basic::is_expr_def_eq(m.inner_mut(), val3.clone(), v)? {
+                    return lean_calls::lean::elab::term::term_elab_m::term_throw_error(
+                        m,
+                        text("unexpected error when elaborating 'let'"),
+                    );
+                }
+                Ok(Obj::boxed(0))
+            })()
+            .map_err(|e| e.into_obj())
+        });
+        lean_calls::lean::elab::binders::forall_bounded_telescope_at_elab_let_decl_aux(
+            m,
+            r#type,
+            LOption::some(Nat::from_u64(binders.len() as u64)),
+            k.into_obj(),
+            true,
+            false,
+        )?;
+    }
+    Ok(result)
+}
+
+/// `elabLetDeclAux`'s `elabBody`: the body, its expected type generalized over the value with
+/// `+generalize`.
+fn let_elab_body(
+    m: &mut TermM<'_>,
+    val: &Expr,
+    config: &LetConfig,
+    body: &Syntax,
+    expected_type_q: &LOption<Expr>,
+    x: &Expr,
+) -> TermResult<Expr> {
+    let mut expected_type_q = expected_type_q.clone();
+    if config.generalize() {
+        let no_type =
+            || text("failed to elaborate with `+generalize`, expected type is not available");
+        let Some(expected_type) = expected_type_q.get().cloned() else {
+            return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, no_type())
+                .map(|_| unreachable!("throwError returns no value"));
+        };
+        let expected_type =
+            lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, expected_type)?;
+        if matches!(
+            lean_calls::lean::expr::get_app_fn(&expected_type).view(),
+            lean_types::lean::expr::ExprView::Mvar { .. }
+        ) {
+            return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, no_type())
+                .map(|_| unreachable!("throwError returns no value"));
+        }
+        let v = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, val.clone())?;
+        use lean_types::init::meta_types::{Occurrences, OccurrencesApi};
+        let motive_body = lean_calls::lean::meta::k_abstract::kabstract(
+            m.inner_mut(),
+            expected_type,
+            v,
+            Occurrences::all(),
+        )?;
+        let motive = lean_calls::lean::expr::instantiate1(&motive_body, x);
+        if config.nondep()
+            && !lean_calls::lean::meta::check::is_type_correct(m.inner_mut(), motive.clone())?
+        {
+            let msg = MessageData::compose(
+                text(
+                    "failed to elaborate with `+generalize`, generalized expected type is not type correct:",
+                ),
+                lean_calls::lean::message::indent_d(lean_calls::lean::message::of_expr(motive)),
+            );
+            return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+                .map(|_| unreachable!("throwError returns no value"));
+        }
+        expected_type_q = LOption::some(motive);
+    }
+    let e = crate::term::term_elab_m::elab_term_ensuring_type(
+        m,
+        body.clone(),
+        expected_type_q,
+        true,
+        true,
+        LOption::none(),
+    )?;
+    lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, e)
+}
+
+/// The body of `elabLetDeclAux`'s `withLetDecl`: the body elaborated (with the `eq?` hypothesis
+/// when asked), then the `let`/`have` built, or the value inlined with `+zeta`.
+fn let_decl_body(
+    m: &mut TermM<'_>,
+    id: &Syntax,
+    val: &Expr,
+    config: &LetConfig,
+    body: &Syntax,
+    expected_type_q: &LOption<Expr>,
+    x: Expr,
+) -> TermResult<Expr> {
+    add_local_var_info(m, id.clone(), x.clone())?;
+    let Some(h) = config.eq_q().get().cloned() else {
+        let body = let_elab_body(m, val, config, body, expected_type_q, &x)?;
+        return if config.zeta() {
+            let a = lean_calls::lean::meta::basic::abstract_m(
+                m.inner_mut(),
+                body,
+                &LArray::from_vec(vec![x]),
+            )?;
+            Ok(lean_calls::lean::expr::instantiate1(&a, val))
+        } else {
+            lean_calls::lean::meta::basic::mk_let_f_vars(
+                m.inner_mut(),
+                &LArray::from_vec(vec![x]),
+                body,
+                config.used_only(),
+                false,
+                1,
+            )
+        };
+    };
+    let h_ty = lean_calls::lean::meta::app_builder::mk_eq(m.inner_mut(), x.clone(), val.clone())?;
+    let refl = lean_calls::lean::meta::app_builder::mk_eq_refl(m.inner_mut(), x.clone())?;
+    let h_name = lean_calls::init::meta::defs::get_id(&h);
+    let (val2, config2, body2, et2) = (
+        val.clone(),
+        config.clone(),
+        body.clone(),
+        expected_type_q.clone(),
+    );
+    let cont = Closure::from_monadic_fn::<TermFamily>(1, move |m, args| {
+        let h_fvar = Expr::cast_ref(&args[0]).clone();
+        (|| -> TermResult<Obj> {
+            add_local_var_info(m, h.raw().clone(), h_fvar.clone())?;
+            let body = let_elab_body(m, &val2, &config2, &body2, &et2, &x)?;
+            let xs = LArray::from_vec(vec![x.clone(), h_fvar]);
+            let r = if config2.zeta() {
+                let a = lean_calls::lean::meta::basic::abstract_m(m.inner_mut(), body, &xs)?;
+                let refl_val =
+                    lean_calls::lean::meta::app_builder::mk_eq_refl(m.inner_mut(), val2.clone())?;
+                lean_calls::lean::expr::instantiate_rev(
+                    &a,
+                    &LArray::from_vec(vec![val2.clone(), refl_val]),
+                )
+            } else if config2.nondep() {
+                let f = lean_calls::lean::meta::basic::mk_lambda_f_vars(
+                    m.inner_mut(),
+                    &xs,
+                    body,
+                    false,
+                    true,
+                    false,
+                    true,
+                    1,
+                )?;
+                let refl_val =
+                    lean_calls::lean::meta::app_builder::mk_eq_refl(m.inner_mut(), val2.clone())?;
+                Expr::app(Expr::app(f, val2.clone()), refl_val)
+            } else {
+                lean_calls::lean::meta::basic::mk_let_f_vars(
+                    m.inner_mut(),
+                    &xs,
+                    body,
+                    config2.used_only(),
+                    false,
+                    1,
+                )?
+            };
+            Ok(r.into_obj())
+        })()
+        .map_err(|e| e.into_obj())
+    });
+    Ok(Expr::from_obj(
+        lean_calls::lean::elab::binders::with_let_decl_at_elab_let_decl_aux(
+            m,
+            h_name,
+            h_ty,
+            refl,
+            cont.into_obj(),
+            true,
+            0,
+        )?,
+    ))
+}
