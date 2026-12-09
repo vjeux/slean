@@ -3,6 +3,7 @@ pub mod binders;
 pub mod exception;
 pub mod import;
 pub mod info_tree;
+pub mod level;
 pub mod parse_imports_fast;
 pub mod synthetic_m_vars;
 pub mod tactic;

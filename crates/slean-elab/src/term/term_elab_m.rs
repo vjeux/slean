@@ -645,3 +645,73 @@ pub fn level_mvar_to_param(m: &mut TermM<'_>, e: Expr, except: Obj) -> TermResul
     m.inner_mut().state().update(|s| s.with_mctx(new_mctx));
     Ok(r.expr().clone())
 }
+
+/// Runs a `LevelElabM` action from `TermElabM` (`liftLevelM`): `run` gets the level context (the
+/// options, reference and whether auto-bound implicits are on) and state (name generator,
+/// metavariable context, level names); its final state is stored back.
+fn lift_level_m<A: lean_obj::Value>(
+    m: &mut TermM<'_>,
+    run: impl FnOnce(
+        lean_types::lean::elab::level::Context,
+        lean_types::lean::elab::level::State,
+    ) -> lean_types::init::prelude::Result<
+        Exception,
+        lean_types::lean::elab::level::State,
+        A,
+    >,
+) -> TermResult<A> {
+    use lean_types::init::prelude::ResultView;
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _, StateApi as CoreStateApi};
+    use lean_types::lean::elab::auto_bound::AutoBoundImplicitContextApi as _;
+    use lean_types::lean::elab::level::{Context, ContextApi as _, State, StateApi as _};
+    use lean_types::lean::meta::basic::StateApi as _;
+    let auto_bound = m
+        .ctx()
+        .auto_bound_implicit_context()
+        .get()
+        .is_some_and(|c| c.auto_implicit_enabled());
+    let core_ctx = m.inner().inner().ctx().clone();
+    let lvl_ctx = Context::mk(
+        core_ctx.to_cold().options().clone(),
+        core_ctx.r#ref().clone(),
+        auto_bound,
+    );
+    let mctx = m.inner().with_state(|s| s.mctx().clone());
+    let ngen = m.inner().inner().with_state(|s| s.ngen().clone());
+    let level_names = m.with_state(|s| s.level_names().clone());
+    let r = run(lvl_ctx, State::mk(ngen, mctx, level_names));
+    match r.view() {
+        ResultView::Ok { a0, a1 } => {
+            let (mctx, ngen, names) = (
+                a1.mctx().clone(),
+                a1.ngen().clone(),
+                a1.level_names().clone(),
+            );
+            m.inner_mut().state().update(|s| s.with_mctx(mctx));
+            m.inner_mut()
+                .inner_mut()
+                .state()
+                .update(|s| CoreStateApi::with_ngen(s, ngen));
+            set_level_names(m, names)?;
+            Ok(a0.clone())
+        }
+        ResultView::Error { a0, .. } => Err(a0.clone()),
+        _ => unreachable!(),
+    }
+}
+
+/// `liftLevelM x`: the `LevelElabM` action `x` run from `TermElabM`.
+pub fn lift_level_m_entry(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
+    lift_level_m(m, |c, s| {
+        lean_types::init::prelude::Result::from_obj(
+            Closure::cast_ref(&x).apply(vec![c.into_obj(), s.into_obj()]),
+        )
+    })
+}
+
+/// `elabLevel stx`: the universe level `stx` denotes.
+pub fn elab_level(m: &mut TermM<'_>, stx: Syntax) -> TermResult<lean_types::lean::level::Level> {
+    lift_level_m(m, |c, s| {
+        lean_calls::lean::elab::level::elab_level(stx, c, s)
+    })
+}

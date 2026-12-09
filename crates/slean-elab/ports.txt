@@ -245,3 +245,5 @@ Lean.Elab.Term.mkTermInfo = term::term_elab_m::mk_term_info
 # pending (batch off until the landing gate): Lean.Elab.Term.withPushMacroExpansionStack = term::term_elab_m::with_push_macro_expansion_stack
 # pending (batch off until the landing gate): Lean.Elab.Term.throwErrorIfErrors = term::term_elab_m::throw_error_if_errors
 # pending (batch off until the landing gate): Lean.Elab.Term.levelMVarToParam = term::term_elab_m::level_mvar_to_param
+# pending (batch off until the landing gate): Lean.Elab.Term.liftLevelM = term::term_elab_m::lift_level_m_entry
+# pending (batch off until the landing gate): Lean.Elab.Term.elabLevel = term::term_elab_m::elab_level
