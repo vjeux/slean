@@ -10,7 +10,7 @@ slean works directly on Lean's reference-counted objects. Rust keeps that memory
 
 ## Terms
 
-- **Tier 1 (core)**: the object API (`lean-obj`), the runtime's allocator, object headers and layouts, closure application, thunks, tasks and promises, libuv bindings, .olean region mapping, JIT/AOT execution, the container twins' internals and the cross-check's object walk.
+- **Tier 1 (core)**: the object API (`lean-obj`), the runtime's allocator, object headers and layouts, closure application, thunks, tasks and promises, libuv bindings, .olean region mapping, JIT/AOT execution, the IR interpreter's value and reference-count core (it executes the IR's own inc/dec and reset/reuse exactly), the container twins' internals and the cross-check's object walk.
 - **Tier 2 (glue)**: generated files that connect Rust to compiled Lean: exports, calls into compiled code, globals, closure trampolines.
 - **Tier 3**: every other crate, ported code and generated views included.
 
