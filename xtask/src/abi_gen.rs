@@ -674,6 +674,7 @@ fn write_exports(args: &[String]) -> Result<(), String> {
             let parts = crate::lean_patches::skeleton_parts(
                 module,
                 &ir,
+                &env,
                 &obj,
                 &referenced,
                 &skip,

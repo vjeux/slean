@@ -364,9 +364,10 @@ pub(crate) struct Port {
     handle: Option<Type>,
     boxed: Option<Ident>,
     red_arg: Option<RedArg>,
-    /// A hook (`hook fn ...`): the module whose switches it honors and its original's C symbol,
-    /// called directly (a module's port finds `MODULE` and its renamed original instead).
-    hook: Option<(LitStr, Ident)>,
+    /// A hook (`hook fn ...`): the module whose switches it honors, its original's C symbol,
+    /// called directly (a module's port finds `MODULE` and its renamed original instead), and
+    /// whether the original takes every object argument owned (an `@[export]` function).
+    hook: Option<(LitStr, Ident, bool)>,
 }
 
 fn kw(input: ParseStream, word: &str) -> syn::Result<()> {
@@ -454,10 +455,12 @@ impl Parse for Port {
     }
 }
 
-/// `hook fn sym(params) -> T [via H] = path original osym module "M" [boxed sym___boxed];`: a C
-/// entry that a lean-patch calls in place of a Lean definition (whose body the patch exports as
-/// `osym`). It runs the Rust function, honoring module `M`'s switches as a port does: the
-/// original with the module off, both compared under `SLEAN_RUST_CHECK`.
+/// `hook fn sym(params) -> T [via H] = path original osym [owned] module "M" [boxed sym___boxed];`:
+/// a C entry that a lean-patch calls in place of a Lean definition (whose body the patch exports
+/// as `osym`). It runs the Rust function, honoring module `M`'s switches as a port does: the
+/// original with the module off, both compared under `SLEAN_RUST_CHECK`. `owned`: the original
+/// takes every object argument owned (an `@[export]` function), so the entry's borrowed ones are
+/// retained for it.
 fn parse_hook(input: ParseStream) -> syn::Result<Port> {
     kw(input, "hook")?;
     input.parse::<Token![fn]>()?;
@@ -479,6 +482,12 @@ fn parse_hook(input: ParseStream) -> syn::Result<Port> {
     let rust: Path = input.parse()?;
     kw(input, "original")?;
     let original: Ident = input.parse()?;
+    let owned = if peek_kw(input, "owned") {
+        input.parse::<Ident>()?;
+        true
+    } else {
+        false
+    };
     kw(input, "module")?;
     let module: LitStr = input.parse()?;
     let boxed = if peek_kw(input, "boxed") {
@@ -499,7 +508,7 @@ fn parse_hook(input: ParseStream) -> syn::Result<Port> {
         handle,
         boxed,
         red_arg: None,
-        hook: Some((module, original)),
+        hook: Some((module, original, owned)),
     })
 }
 
@@ -962,18 +971,42 @@ fn entry(
     let sym = symbol.to_string();
     // The module whose switches the entry honors, and its original.
     let module = match &port.hook {
-        Some((m, _)) => quote!(#m),
+        Some((m, _, _)) => quote!(#m),
         None => quote!(MODULE),
     };
     let original = match &port.hook {
-        Some((_, o)) => quote! {
-            unsafe extern "C" {
-                fn #o(#(#decl),*) -> #c_ret_t;
+        Some((_, o, owned)) => {
+            // An `owned` original takes every object argument owned: the entry's borrowed ones
+            // are retained for it, as the lean-patch's own C default does.
+            let retain: Vec<Tokens> = if *owned {
+                port.params
+                    .iter()
+                    .filter(|p| {
+                        matches!(
+                            p.kind,
+                            Kind::Object { borrowed: true, .. } | Kind::Slot { owned: false, .. }
+                        )
+                    })
+                    .map(|p| {
+                        let n = &p.name;
+                        quote!(::slean_rt::lean::lean_inc(#n);)
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            quote! {
+                unsafe extern "C" {
+                    fn #o(#(#decl),*) -> #c_ret_t;
+                }
+                // SAFETY: the hook's original (the lean-patch's export of Lean's body) has this C
+                // signature, and takes the arguments with the ownership given above.
+                let lean = move || unsafe {
+                    #(#retain)*
+                    #o(#(#names),*)
+                };
             }
-            // SAFETY: the hook's original (the lean-patch's export of Lean's body) has this C
-            // signature.
-            let lean = move || unsafe { #o(#(#names),*) };
-        },
+        }
         // The full form: the compiled original through `slean_orig_<symbol>` (`original_fn`),
         // which goes to the `_redArg` body when there is one.
         None if symbol == &port.symbol => {

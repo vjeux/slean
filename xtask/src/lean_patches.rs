@@ -462,20 +462,29 @@ pub(crate) struct SkeletonParts {
 pub(crate) fn skeleton_parts(
     module: &str,
     ir: &slean_ir::load::ModuleIr,
+    env: &slean_ir::fileenv::FileEnv,
     obj: &Path,
     referenced: &BTreeSet<String>,
     skip: &BTreeSet<String>,
     import_order: &[(String, bool)],
 ) -> Result<SkeletonParts, String> {
+    use slean_ir::interp::Env as _;
     let o = obj.join(module.replace('.', "/")).with_extension("o");
     let data = crate::symbols::object_data_symbols(&o)?;
     let undefined = crate::symbols::object_undefined(&o)?;
     let init = module.replace('.', "_");
-    let decls: BTreeMap<String, &Decl> = ir
+    // Each declaration under its C name: the mangled `l_` one, and an `@[export]` definition's
+    // export name too (`lean_environment_find`), which other objects reference.
+    let mut decls: BTreeMap<String, &Decl> = ir
         .decls
         .iter()
         .map(|d| (d.name().mangle("l_"), d))
         .collect();
+    for d in &ir.decls {
+        if let Some(s) = env.export_name(d.name()) {
+            decls.insert(s, d);
+        }
+    }
     let (mut fns, mut aliases, mut globals, mut todo) = (vec![], vec![], vec![], vec![]);
     // Scalar globals (`uint8_t l_M_flag`, say) and their types.
     let mut scalars: Vec<(String, &str)> = vec![];
@@ -579,6 +588,7 @@ pub(crate) fn skeleton_parts(
 pub(crate) fn skeleton(
     module: &str,
     ir: &slean_ir::load::ModuleIr,
+    env: &slean_ir::fileenv::FileEnv,
     obj: &Path,
     referenced: &BTreeSet<String>,
     skip: &BTreeSet<String>,
@@ -594,7 +604,7 @@ pub(crate) fn skeleton(
         imports,
         phase_runtime,
         phase_meta,
-    } = skeleton_parts(module, ir, obj, referenced, skip, import_order)?;
+    } = skeleton_parts(module, ir, env, obj, referenced, skip, import_order)?;
     let init = module.replace('.', "_");
     let fns: Vec<String> = fns
         .iter()
@@ -754,6 +764,7 @@ pub fn port_sigs(args: impl Iterator<Item = String>) -> Result<(), String> {
                 skeleton(
                     m,
                     &ir,
+                    &env,
                     &obj,
                     referenced.as_ref().unwrap(),
                     &BTreeSet::new(),

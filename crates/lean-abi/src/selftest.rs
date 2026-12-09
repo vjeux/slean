@@ -433,6 +433,13 @@ lean_obj::export! {
     native fn l_SleanAbi_nativeHalf(x: f64) -> f64 = crate::selftest::native_half boxed l_SleanAbi_nativeHalf___boxed;
     native fn slean_abi_hook_original(e: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = crate::selftest::hook_original;
     hook fn l_SleanAbi_hookHeadBeta(e: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = crate::selftest::hook_head_beta original slean_abi_hook_original module "SleanAbi.Hook";
+    hook fn l_SleanAbi_hookHeadBetaB(e: &lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = crate::selftest::hook_head_beta_b original slean_abi_hook_original owned module "SleanAbi.Hook" boxed l_SleanAbi_hookHeadBetaB___boxed;
+}
+
+/// `SleanAbi.hookHeadBetaB`'s Rust side: a hook whose entry borrows its argument while its
+/// original (an `@[export]` function) takes it owned.
+pub fn hook_head_beta_b(e: &lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr {
+    lean_calls::lean::expr::head_beta(e.clone())
 }
 
 /// The original of the selftest's hook (a lean-patch would export Lean's body under this name):
@@ -499,6 +506,8 @@ pub fn entry_points() -> Vec<*const ()> {
         l_SleanAbi_nativeHalf___boxed as *const (),
         slean_abi_hook_original as *const (),
         l_SleanAbi_hookHeadBeta as *const (),
+        l_SleanAbi_hookHeadBetaB as *const (),
+        l_SleanAbi_hookHeadBetaB___boxed as *const (),
         l_SleanAbi_callsNatMkInstAdd as *const (),
         l_SleanAbi_callsInferType as *const (),
         l_SleanAbi_callsInferType___boxed as *const (),
