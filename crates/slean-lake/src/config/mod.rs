@@ -8,5 +8,6 @@ pub mod glob;
 pub mod install_path;
 pub mod kinds;
 pub mod lang;
+pub mod lean_config;
 pub mod out_format;
 pub mod pattern;
