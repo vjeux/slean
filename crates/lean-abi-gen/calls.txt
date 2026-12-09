@@ -157,3 +157,4 @@ Init.Data.Nat.Bitwise.Basic
 Init.Data.Repr
 Lean.EnvExtension
 Lean.Modifiers
+Lean.OriginalConstKind

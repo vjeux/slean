@@ -13,7 +13,6 @@ pub mod internal_exception_id;
 pub mod load_dynlib;
 mod map_decl_ext;
 mod options;
-pub mod original_const_kind;
 pub mod proj_fns;
 
 /// The entry points of every port, referenced from the binary so the linker keeps them.
@@ -22,7 +21,6 @@ pub fn entry_points() -> Vec<*const ()> {
     v.extend(load_dynlib::entry_points());
     v.extend(hygiene::entry_points());
     v.extend(head_index::entry_points());
-    v.extend(original_const_kind::entry_points());
     v.extend(aux_recursor::entry_points());
     v.extend(deprecated_module::entry_points());
     v.extend(proj_fns::entry_points());

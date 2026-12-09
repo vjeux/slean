@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 
 pub mod modifiers;
+pub mod original_const_kind;
 pub mod private_name;
 pub mod runtime;
 pub mod to_level;

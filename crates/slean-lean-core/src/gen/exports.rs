@@ -29,6 +29,32 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_originalconstkind = "Lean.OriginalConstKind";
+    initializers runtime_initialize_Lean_OriginalConstKind, meta_initialize_Lean_OriginalConstKind, initialize_Lean_OriginalConstKind;
+    imports [
+        Lean_Environment: runtime_initialize_Lean_Environment, initialize_Lean_Environment;
+        Lean_EnvExtension: runtime_initialize_Lean_EnvExtension, initialize_Lean_EnvExtension;
+    ];
+    phases runtime [runtime_initialize_Lean_Environment, runtime_initialize_Lean_EnvExtension] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [l___private_Lean_OriginalConstKind_0__Lean_privateConstKindsExt];
+    scalar_globals [];
+    port "Lean.getOriginalConstKind?" = crate::original_const_kind::get_original_const_kind_q {
+        fn l_Lean_getOriginalConstKind_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::Boxed<lean_types::lean::environment::ConstantKind>>;
+    }
+    port "Lean.wasOriginallyDefn" = crate::original_const_kind::was_originally_defn {
+        fn l_Lean_wasOriginallyDefn(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_wasOriginallyDefn___boxed;
+    }
+    port "Lean.wasOriginallyTheorem" = crate::original_const_kind::was_originally_theorem {
+        fn l_Lean_wasOriginallyTheorem(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_wasOriginallyTheorem___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_privatename = "Lean.PrivateName";
     initializers runtime_initialize_Lean_PrivateName, meta_initialize_Lean_PrivateName, initialize_Lean_PrivateName;
     imports [
@@ -131,5 +157,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_modifiers, lean_privatename, lean_runtime, lean_tolevel];
+    entry_points [lean_modifiers, lean_originalconstkind, lean_privatename, lean_runtime, lean_tolevel];
 }

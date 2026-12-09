@@ -25,3 +25,6 @@ Lean.ToLevel.imax = to_level::imax
 Lean.addProtected = modifiers::add_protected
 Lean.isProtected = modifiers::is_protected
 Lean.mkPrivateName = modifiers::mk_private_name
+Lean.getOriginalConstKind? = original_const_kind::get_original_const_kind_q
+Lean.wasOriginallyDefn = original_const_kind::was_originally_defn
+Lean.wasOriginallyTheorem = original_const_kind::was_originally_theorem

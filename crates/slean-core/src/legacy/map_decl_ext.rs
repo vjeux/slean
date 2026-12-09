@@ -16,8 +16,6 @@ unsafe extern "C" {
 /// How the inlined copy makes its empty arrays, which depends on how the compiler lifted them in
 /// that module.
 pub(crate) enum Empty {
-    /// `mkEmptyArrayWithCapacity zero` each time (`zero` is the closure's fixed `0`).
-    Fresh(O),
     /// The module's static `#[]` closed terms: one to collect the map's entries into, one for
     /// both filters.
     Static { entries: O, filtered: O },
@@ -73,7 +71,6 @@ pub(crate) fn filter_contained(env: O, entries: O, mut acc: O, exporting: bool) 
 pub(crate) fn default_export_entries(env: O, s: O, empty: Empty) -> O {
     unsafe {
         let mk = |which_entries: bool| match empty {
-            Empty::Fresh(zero) => lean_mk_empty_array_with_capacity(zero),
             Empty::Static { entries, filtered } => {
                 if which_entries {
                     entries

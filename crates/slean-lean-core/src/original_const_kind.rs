@@ -1,0 +1,51 @@
+//! Port of Lean v4.36.0's `src/Lean/OriginalConstKind.lean` (Copyright Microsoft Corporation,
+//! Apache 2.0): the kind of a declaration as originally declared, not as exported.
+
+use lean_calls::lean::env_extension::find_q;
+use lean_calls::lean::environment::{find_async_q, set_exporting};
+use lean_calls::lean::original_const_kind::PRIVATE_CONST_KINDS_EXT;
+use lean_types::init::prelude::{Inhabited, Name};
+use lean_types::lean::environment::{AsyncMode, ConstantKind, LeanEnvironment};
+use lean_types::prelude::*;
+use lean_types::{Boxed, Option as LOption};
+
+/// `OLeanLevel.exported`, `MapDeclarationExtension.find?`'s default level.
+const EXPORTED: u8 = 0;
+
+/// `getOriginalConstKind? env declName`: `privateConstKindsExt.find? (asyncMode := .local) env
+/// declName <|> (env.setExporting false |>.findAsync? declName).map (·.kind)`.
+pub fn get_original_const_kind_q(
+    env: LeanEnvironment,
+    decl_name: Name,
+) -> LOption<Boxed<ConstantKind>> {
+    let found = find_q(
+        Inhabited::mk(Boxed::new(ConstantKind::Defn)),
+        PRIVATE_CONST_KINDS_EXT.get(),
+        env.clone(),
+        decl_name.clone(),
+        &AsyncMode::local(),
+        EXPORTED,
+    );
+    if found.get().is_some() {
+        return found;
+    }
+    match find_async_q(set_exporting(env, false), decl_name, false).get() {
+        Some(c) => LOption::some(Boxed::new(c.kind())),
+        None => LOption::none(),
+    }
+}
+
+/// `wasOriginallyDefn env declName`: `getOriginalConstKind? env declName |>.map (· matches
+/// .defn) |>.getD false`.
+pub fn was_originally_defn(env: LeanEnvironment, decl_name: Name) -> bool {
+    get_original_const_kind_q(env, decl_name)
+        .get()
+        .is_some_and(|k| k.get() == ConstantKind::Defn)
+}
+
+/// `wasOriginallyTheorem env declName`: as [`was_originally_defn`], for `.thm`.
+pub fn was_originally_theorem(env: LeanEnvironment, decl_name: Name) -> bool {
+    get_original_const_kind_q(env, decl_name)
+        .get()
+        .is_some_and(|k| k.get() == ConstantKind::Thm)
+}
