@@ -134,7 +134,7 @@ pub fn selected<'a>(all: &'a [Generator], changed: &[&str]) -> Vec<&'a Generator
 
 /// The lean-calls generator's own data files: under the shared `crates/lean-abi-gen/` but read by
 /// `abi-gen --calls` alone.
-const CALLS_DATA: &[&str] = &[
+pub const CALLS_DATA: &[&str] = &[
     "crates/lean-abi-gen/calls.txt",
     "crates/lean-abi-gen/calls-aux.txt",
 ];

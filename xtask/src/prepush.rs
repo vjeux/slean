@@ -141,7 +141,13 @@ pub fn retry_build_reason(
             .cloned()
     };
     let crates = |files: &[&str]| -> Vec<String> {
-        let mut v: Vec<String> = files.iter().filter_map(|f| crate_of(f)).collect();
+        // The lean-calls generator's data files are no source of their crate (the generator check
+        // above covers them).
+        let mut v: Vec<String> = files
+            .iter()
+            .filter(|f| !crate::gen_check::CALLS_DATA.contains(f))
+            .filter_map(|f| crate_of(f))
+            .collect();
         v.sort();
         v.dedup();
         v
@@ -324,6 +330,8 @@ mod tests {
             ("crates/d", vec![]),
             ("crates/slean-meta", vec![]),
             ("crates/slean-lake", vec![]),
+            ("crates/lean-abi-gen", vec![]),
+            ("xtask", vec!["crates/lean-abi-gen"]),
         ]
         .into_iter()
         .map(|(k, v)| (k.to_string(), v.into_iter().map(String::from).collect()))
@@ -377,6 +385,13 @@ mod tests {
             .is_some(),
             "both regenerate lean-calls"
         );
+        // calls.txt is the lean-calls generator's data, no source of lean-abi-gen: an xtask push
+        // needs no build for it; a change to lean-abi-gen's code does.
+        assert_eq!(
+            why(&["crates/lean-abi-gen/calls.txt"], &["xtask/src/push.rs"]),
+            None
+        );
+        assert!(why(&["crates/lean-abi-gen/src/lib.rs"], &["xtask/src/push.rs"]).is_some());
     }
 
     /// spec 004 FR12: untracked Rust sources (built when a module names them, never pushed) are
