@@ -242,7 +242,7 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
     ("slean-ir", 178),
     ("slean-kernel-lean", 176),
     ("slean-olean-abi", 58),
-    ("slean-leanobj", 264),
+    ("slean-leanobj", 262),
     ("slean-hooks", 46),
     ("slean-record", 30),
     ("slean-olean", 16),

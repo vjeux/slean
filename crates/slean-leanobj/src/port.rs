@@ -59,6 +59,52 @@ pub fn enabled(module: &str) -> bool {
     }
 }
 
+/// Which run of a compared call a thread is in (see [`plan`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Side {
+    /// The port's run.
+    Port,
+    /// The original's run.
+    Lean,
+}
+
+thread_local! {
+    static SIDE: std::cell::Cell<Option<Side>> = const { std::cell::Cell::new(None) };
+}
+
+/// What a checked entry point does with a call.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Plan {
+    /// Run both and compare.
+    Compare,
+    /// Run one side only: the call is nested in a compared call's run of that side.
+    Only(Side),
+}
+
+/// The plan for a call of a checked entry point (spec 002 FR10): compared at the outermost
+/// level only. Nested in a compared call, the port's run uses the ports throughout and Lean's run
+/// the originals throughout, so each comparison is between the whole Rust path and the whole
+/// Lean path, and a call nested d deep costs two runs, not 2^d (parser combinators nest dozens
+/// deep).
+pub fn plan() -> Plan {
+    match SIDE.with(|s| s.get()) {
+        Some(side) => Plan::Only(side),
+        None => Plan::Compare,
+    }
+}
+
+/// Runs `f` as `side` of a compared call, restoring the previous side after (unwinding included).
+pub fn as_side<R>(side: Side, f: impl FnOnce() -> R) -> R {
+    struct Restore(Option<Side>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            SIDE.with(|s| s.set(self.0));
+        }
+    }
+    let _restore = Restore(SIDE.with(|s| s.replace(Some(side))));
+    f()
+}
+
 /// Whether calls of `module`'s entry points are cross-checked (`SLEAN_RUST_CHECK`).
 pub fn checked(module: &str) -> bool {
     static SET: OnceLock<Option<Set>> = OnceLock::new();
@@ -476,21 +522,28 @@ pub fn object(
     if !checked(module) {
         return rust();
     }
+    match plan() {
+        Plan::Only(Side::Port) => return rust(),
+        Plan::Only(Side::Lean) => return lean(),
+        Plan::Compare => {}
+    }
     let call = CALLS.fetch_add(1, Ordering::Relaxed);
     let h0 = heartbeats();
     take_refs(owned);
-    let (r, wrote) = silenced(&rust);
+    let (r, wrote) = as_side(Side::Port, || silenced(&rust));
     let h1 = heartbeats();
     // SAFETY: owned results.
     crate::crosscheck::begin_pair();
-    let shape_r = unsafe { shape.of(r) };
+    // Tasks each run made finish by timing: every task digests as running (spec 002 FR11).
+    let shape_r = crate::crosscheck::with_opaque_tasks(|| unsafe { shape.of(r) });
     unsafe { lean_dec(r) };
-    let h2 = heartbeats();
+    // Lean's run starts from the port's heartbeat count (see [`lean_from`]).
+    let h2 = lean_from(h0);
     take_refs(owned);
-    let l = lean();
+    let l = as_side(Side::Lean, lean);
     let h3 = heartbeats();
     crate::crosscheck::second_of_pair();
-    let shape_l = unsafe { shape.of(l) };
+    let shape_l = crate::crosscheck::with_opaque_tasks(|| unsafe { shape.of(l) });
     crate::crosscheck::end_pair();
     if !crate::crosscheck::same_result(&shape_l, &shape_r) {
         log_mismatch(module, function, call, &digest(&shape_l), &digest(&shape_r));
@@ -499,7 +552,7 @@ pub fn object(
         // Warm: the closed terms the first run initialized exist now.
         take_refs(owned);
         let h4 = heartbeats();
-        let (r2, wrote2) = silenced(&rust);
+        let (r2, wrote2) = as_side(Side::Port, || silenced(&rust));
         let h5 = heartbeats();
         unsafe { lean_dec(r2) };
         if h5 - h4 != h3 - h2 && !wrote2 {
@@ -529,34 +582,40 @@ pub fn scalar<T: PartialEq + std::fmt::Debug>(
     if !checked(module) {
         return rust();
     }
+    match plan() {
+        Plan::Only(Side::Port) => return rust(),
+        Plan::Only(Side::Lean) => return lean(),
+        Plan::Compare => {}
+    }
     let call = CALLS.fetch_add(1, Ordering::Relaxed);
     let h0 = heartbeats();
     take_refs(owned);
-    let (r, wrote) = silenced(&rust);
+    let (r, wrote) = as_side(Side::Port, || silenced(&rust));
     let h1 = heartbeats();
+    let hl = lean_from(h0);
     take_refs(owned);
-    let l = lean();
+    let l = as_side(Side::Lean, lean);
     let h2 = heartbeats();
     if l != r {
         log_mismatch(module, function, call, &format!("{l:?}"), &format!("{r:?}"));
     }
-    if h2 - h1 != h1 - h0 && !wrote && compares_heartbeats(module) {
+    if h2 - hl != h1 - h0 && !wrote && compares_heartbeats(module) {
         take_refs(owned);
         let h3 = heartbeats();
-        let (_, wrote2) = silenced(&rust);
+        let (_, wrote2) = as_side(Side::Port, || silenced(&rust));
         let h4 = heartbeats();
-        if h4 - h3 != h2 - h1 && !wrote2 {
+        if h4 - h3 != h2 - hl && !wrote2 {
             log_mismatch(
                 module,
                 function,
                 call,
-                &format!("{} heartbeats", h2 - h1),
+                &format!("{} heartbeats", h2 - hl),
                 &format!("{} heartbeats", h4 - h3),
             );
         }
     }
     release_refs(owned);
-    set_heartbeats(h0 + (h2 - h1));
+    set_heartbeats(h0 + (h2 - hl));
     l
 }
 
@@ -1208,4 +1267,51 @@ mod log_cap_tests {
             .count();
         assert!(logged < 130, "{logged} lines for a million mismatches");
     }
+}
+
+#[cfg(test)]
+mod plan_tests {
+    use super::{Plan, Side, as_side, plan};
+
+    /// A checked entry point nested `d` deep, structured as `object` is: compare at the outermost
+    /// level (one run of each side), run one side when nested. Returns the calls made.
+    fn nested(d: u32, calls: &mut u64) {
+        *calls += 1;
+        if d == 0 {
+            return;
+        }
+        match plan() {
+            Plan::Only(_) => nested(d - 1, calls),
+            Plan::Compare => {
+                as_side(Side::Port, || nested(d - 1, calls));
+                as_side(Side::Lean, || nested(d - 1, calls));
+            }
+        }
+    }
+
+    /// spec 002 FR10: nested checked calls run one side only, so checking costs two runs of the
+    /// outermost call, not 2^depth; the side is restored after each run, unwinding included.
+    #[test]
+    fn nested_checked_calls_run_one_side() {
+        let mut calls = 0;
+        nested(20, &mut calls);
+        assert_eq!(calls, 1 + 2 * 20);
+        assert_eq!(plan(), Plan::Compare);
+        as_side(Side::Port, || {
+            assert_eq!(plan(), Plan::Only(Side::Port));
+            as_side(Side::Lean, || assert_eq!(plan(), Plan::Only(Side::Lean)));
+            assert_eq!(plan(), Plan::Only(Side::Port));
+        });
+        let r = std::panic::catch_unwind(|| as_side(Side::Lean, || panic!("in a run")));
+        assert!(r.is_err());
+        assert_eq!(plan(), Plan::Compare);
+    }
+}
+
+/// spec 002 FR11: starts the original's run of a compared call at the port's starting heartbeat count `h0`, and
+/// returns it: both runs then see the same counter, so a result that records it (a write an
+/// environment logs, stamped with the count) does not differ by the port's run.
+fn lean_from(h0: u64) -> u64 {
+    set_heartbeats(h0);
+    h0
 }

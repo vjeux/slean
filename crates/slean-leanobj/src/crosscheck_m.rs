@@ -90,7 +90,7 @@ pub unsafe fn compare(
             lean_inc(o);
         }
         let start = heartbeats();
-        let r_port = port();
+        let r_port = port::as_side(port::Side::Port, &port);
         let h_port = heartbeats() - start;
         let words_port = serialize_value(r_port);
         let states_port = serialize_states(refs, &snapshot);
@@ -112,7 +112,7 @@ pub unsafe fn compare(
         for &o in owned {
             lean_inc(o);
         }
-        let r_lean = lean();
+        let r_lean = port::as_side(port::Side::Lean, lean);
         let h_lean = heartbeats() - start;
         let words_lean = serialize_value(r_lean);
         let states_lean = serialize_states(refs, &snapshot);
@@ -126,7 +126,9 @@ pub unsafe fn compare(
                 lean_dec(lean_st_ref_put(r, s));
             }
             set_heartbeats(start);
-            let warm = port::warm_heartbeats(owned, || lean_dec(port()));
+            let warm = port::as_side(port::Side::Port, || {
+                port::warm_heartbeats(owned, || lean_dec(port()))
+            });
             for (&r, s) in refs.iter().zip(after) {
                 lean_dec(lean_st_ref_put(r, s));
             }
@@ -238,6 +240,11 @@ pub unsafe fn monadic_unless(
     if !port::checked(module) {
         return port();
     }
+    match port::plan() {
+        port::Plan::Only(port::Side::Port) => return port(),
+        port::Plan::Only(port::Side::Lean) => return lean(),
+        port::Plan::Compare => {}
+    }
     let call = CALLS.fetch_add(1, Ordering::Relaxed);
     let c = unsafe { compare(refs, owned, port, lean) };
     if skip(c.result) {
@@ -255,12 +262,12 @@ pub unsafe fn monadic_unless(
     for m in &c.mismatches {
         let (expected, actual) = match m {
             Mismatch::Result { lean, port } => (
-                format!("result: {lean} words"),
-                format!("result: {port} words (differs)"),
+                format!("result: {}", size(*lean)),
+                format!("result: {} (differs)", size(*port)),
             ),
             Mismatch::State { index, lean, port } => (
-                format!("state {index}: {lean} words of changes"),
-                format!("state {index}: {port} words of changes (differs)"),
+                format!("state {index}: changes {}", size(*lean)),
+                format!("state {index}: changes {} (differs)", size(*port)),
             ),
             Mismatch::Heartbeats { .. } if !port::compares_heartbeats(module) => continue,
             Mismatch::Heartbeats { lean, port } => {
@@ -398,8 +405,13 @@ unsafe fn serialize_states(
                 let mut out = vec![crate::crosscheck::with_opaque_tasks(|| {
                     crate::crosscheck::structural(new, old, &mut FxHashMap::default())
                 })];
-                let mut ids = FxHashMap::default();
-                serialize_value_diff(new, old, &mut out, &mut ids);
+                // The serialization (sharing included) only when it is compared or logged: it
+                // costs the size of what changed, unbounded, while the digest above costs the
+                // change (spec 002 FR10).
+                if full_serialization() {
+                    let mut ids = FxHashMap::default();
+                    serialize_value_diff(new, old, &mut out, &mut ids);
+                }
                 lean_dec(new);
                 out
             })
@@ -414,12 +426,23 @@ unsafe fn serialize_states(
 pub unsafe fn serialize_value(o: *mut lean_object) -> Vec<u64> {
     // Word 0: the structural digest, which is all that is compared unless sharing is
     // (`crate::crosscheck::same_result`).
-    let mut out = vec![unsafe {
-        crate::crosscheck::structural(o, std::ptr::null_mut(), &mut FxHashMap::default())
-    }];
-    let mut ids = FxHashMap::default();
-    unsafe { serialize_value_diff(o, std::ptr::null_mut(), &mut out, &mut ids) };
-    out
+    unsafe {
+        // Tasks digest as running: a value can hold a task each run made (an environment's
+        // `checked`, through an error message's context), finished or not by timing (spec 002
+        // FR11).
+        crate::crosscheck::with_opaque_tasks(|| {
+            let mut out = vec![crate::crosscheck::structural(
+                o,
+                std::ptr::null_mut(),
+                &mut FxHashMap::default(),
+            )];
+            if full_serialization() {
+                let mut ids = FxHashMap::default();
+                serialize_value_diff(o, std::ptr::null_mut(), &mut out, &mut ids);
+            }
+            out
+        })
+    }
 }
 
 /// [`crate::crosscheck::serialize_diff`] (nodes written on first visit, back references after,
@@ -602,7 +625,9 @@ mod tests {
         }
     }
 
-    unsafe fn run(port_k: usize, port_extra: usize) -> (usize, Vec<Mismatch>) {
+    /// One compared call on a fresh state ref (the objects are the test's own, so it is safe to
+    /// call).
+    fn run(port_k: usize, port_extra: usize) -> (usize, Vec<Mismatch>) {
         unsafe {
             let r = lean_st_mk_ref(state(5, lean_box(0)));
             let c = compare(&[r], &[], || step(r, port_k, port_extra), || step(r, 1, 0));
@@ -619,14 +644,14 @@ mod tests {
 
     #[test]
     fn identical_runs_match() {
-        let (v, m) = unsafe { run(1, 0) };
+        let (v, m) = run(1, 0);
         assert_eq!(v, 5);
         assert_eq!(m, vec![]);
     }
 
     #[test]
     fn a_different_state_is_reported() {
-        let (_, m) = unsafe { run(2, 0) };
+        let (_, m) = run(2, 0);
         assert!(
             matches!(m.as_slice(), [Mismatch::State { index: 0, .. }]),
             "{m:?}"
@@ -636,7 +661,7 @@ mod tests {
     #[test]
     fn extra_allocations_are_reported() {
         let h = heartbeats();
-        let (_, m) = unsafe { run(1, 3) };
+        let (_, m) = run(1, 3);
         // Each step allocates a state, a list cell and the result, plus the port's 3 extra.
         assert_eq!(m, vec![Mismatch::Heartbeats { lean: 3, port: 6 }]);
         // The count continues from Lean's run alone: the ref and the initial state, then Lean's
@@ -707,4 +732,21 @@ fn first_difference(a: &[u64], b: &[u64]) -> (String, String) {
         )
     };
     (show(a), show(b))
+}
+
+/// Whether checks serialize values in full: when sharing is compared
+/// (`SLEAN_RUST_CHECK_SHARING`) or differences are logged word by word
+/// (`SLEAN_RUST_CHECK_VERBOSE`). Otherwise a value is its structural digest alone.
+fn full_serialization() -> bool {
+    crate::crosscheck::compares_sharing() || std::env::var_os("SLEAN_RUST_CHECK_VERBOSE").is_some()
+}
+
+/// How a compared value's size reads in a mismatch line: its serialization's length, or
+/// "by digest" when only the digest was computed.
+fn size(words: usize) -> String {
+    if words <= 1 {
+        "by digest".to_string()
+    } else {
+        format!("{words} words")
+    }
 }

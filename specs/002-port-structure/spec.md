@@ -25,6 +25,8 @@ Lean's implementation (about 210k lines of Lean: elaborator, Meta, tactics, comp
 - **FR7 — Ported from source.** *(review)* Ports MUST be written from the Lean source. No port or generator may transliterate Lean's compiled C or IR into Rust logic. Spec 003 FR1 and FR3 enforce the mechanical part: generated code is safe or macro-only glue.
 - **FR8 — Order and optimization.** *(review)* Subsystems SHOULD be ported in order of profile share (type classes and the unifier first, then `simp`, then the elaborator and tactics), each getting an optimization pass, measured on Mathlib, right after it passes the results bar.
 - **FR9 — Ports bind for every caller.** Every reference to a ported definition MUST bind to the Rust definition, the module's own compiled code included, except copies of the original that Lean's C compiler inlined, which MUST be reported.
+- **FR10 — Checks cost the change.** Check mode MUST compare a value by a structural digest whose cost is the size of what the call changed, not of the whole value: a state is digested against the version the call started from, persistent data (an imported environment) is digested once per process, and a value is serialized in full only when sharing is compared or differences are logged word by word, and a checked call nested in a compared call runs only the side it is nested in, so nesting costs two runs, not 2^depth.
+- **FR11 — Compared runs see the same heartbeat counter.** In check mode, the original's run of a compared call MUST start from the heartbeat count the port's run started from, and the caller MUST then see the original's count alone: a result that records the counter (an environment's logged extension write) otherwise differs by the port's run. Likewise what other threads change meanwhile MUST NOT make the results differ: a ref or thunk both results reach is digested once for both, and tasks digest as running (a task each run made finishes by timing).
 
 ## Verification plan
 
@@ -39,6 +41,8 @@ Lean's implementation (about 210k lines of Lean: elaborator, Meta, tactics, comp
 | FR7 | `review: no port or generator emits logic transliterated from compiled C or IR (raw reference counting, closure construction or compiled control flow outside spec 003's glue)` | review |
 | FR8 | `review: each subsystem's optimization pass lands with same-machine Mathlib numbers` | review |
 | FR9 | `xtask port-reach --check` (no reference to a ported original; lists inlined copies); `xtask record-added` (each def, theorem and structure command records the constants it adds, through registerConstAdded reached from addDeclCore inside Lean.Environment) | integration |
+| FR10 | `digests_cost_the_change`; `nested_checked_calls_run_one_side` | unit |
+| FR11 | `sharing_does_not_change_the_digest` (a pending and a finished task); `oracle lean-tests --landing-gate --gate-check Lean.AuxRecursor` (markAuxRecursor's results with compiler.postponeCompile off: tests/compile/arity_bug1.lean and 41 other items) | unit, integration |
 
 ## Decision log
 

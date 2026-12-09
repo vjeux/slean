@@ -313,7 +313,68 @@ pub unsafe fn structural(
     memo: &mut FxHashMap<(usize, usize), u64>,
 ) -> u64 {
     let mut budget = usize::MAX;
+    if memo.is_empty() {
+        IMPURE.with(|s| s.borrow_mut().clear());
+    }
     unsafe { digest(new, old, memo, &mut budget) }.unwrap_or(0)
+}
+
+thread_local! {
+    /// Content digests of persistent data (reference count 0: compacted-region objects and
+    /// objects marked persistent, such as an imported environment), by address. Such objects are
+    /// never mutated or freed, so their digests hold for the whole process: a check whose values
+    /// reach an environment digests its imported part once, not at every call (spec 002 FR10).
+    /// Cached: subgraphs of at least [`CACHED_MIN_NODES`] nodes rooted at pure data
+    /// (constructors, arrays, strings, numbers, scalar arrays) that reaches no thunk, task or
+    /// ref, whose contents change as they run, and closures (a persistent closure never
+    /// changes). Per thread: a lookup happens at every persistent node a walk visits, and a lock
+    /// there cost more than the walk itself.
+    static PERSISTENT_DIGESTS: std::cell::RefCell<FxHashMap<usize, u64>> =
+        std::cell::RefCell::new(FxHashMap::default());
+}
+
+/// At most this many cached persistent digests per thread (about 160 MB).
+const PERSISTENT_DIGESTS_MAX: usize = 1 << 23;
+
+/// The smallest subgraph whose digest is cached. An imported environment is some 50M nodes: caching
+/// every subgraph of 16 filled the cache a tenth of the way through, and every later digest walked
+/// the rest (128M visits per SynthInstance error, whose message holds the environment).
+const CACHED_MIN_NODES: u64 = 256;
+
+thread_local! {
+    /// Nodes [`digest`] visited on this thread (for the cost tests).
+    static VISITS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// Whether the subgraph being digested reaches a thunk, task or ref (see [`Taint`]).
+    static TAINT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// The nodes of the current walk found to reach a thunk, task or ref, for memo hits.
+    static IMPURE: std::cell::RefCell<crate::fx::FxHashSet<usize>> = std::cell::RefCell::new(Default::default());
+}
+
+/// Restores the enclosing node's taint when a node's digest ends (returned or abandoned):
+/// the enclosing node reaches what this one reaches.
+struct Taint {
+    outer: bool,
+}
+
+impl Drop for Taint {
+    fn drop(&mut self) {
+        TAINT.with(|t| t.set(t.get() || self.outer));
+    }
+}
+
+/// Nodes digested on this thread so far.
+pub fn digest_visits() -> u64 {
+    VISITS.with(|v| v.get())
+}
+
+/// Whether an object of kind `tag` is data whose content digest can be cached: a constructor,
+/// an array, a string, a big number or a scalar array.
+fn is_data(tag: u8) -> bool {
+    tag <= LeanMaxCtorTag
+        || tag == LeanArray
+        || tag == LeanString
+        || tag == LeanMPZ
+        || tag == LeanScalarArray
 }
 
 /// [`structural`] within a budget of nodes; `None` when it ran out.
@@ -327,6 +388,7 @@ unsafe fn digest(
         return None;
     }
     *budget -= 1;
+    VISITS.with(|v| v.set(v.get() + 1));
     if new == old {
         return Some(SAME_AS_OLD);
     }
@@ -337,8 +399,30 @@ unsafe fn digest(
     // compared with an old version (unfolding shared subterms made checks of calls that add
     // declarations take minutes).
     if let Some(h) = memo.get(&(new as usize, old as usize)) {
+        if IMPURE.with(|s| s.borrow().contains(&(new as usize))) {
+            TAINT.with(|t| t.set(true));
+        }
         return Some(*h);
     }
+    // Persistent data is digested once per process (see [`PERSISTENT_DIGESTS`]): only for
+    // content digests (no old version) of unbounded walks, so budgeted walks (the contents of
+    // closures, refs and thunks) cost what they always did.
+    let cacheable = old.is_null()
+        && *budget > usize::MAX / 2
+        && unsafe {
+            lean_is_persistent(new)
+                && (is_data(lean_ptr_tag(new)) || lean_ptr_tag(new) == LeanClosure)
+        };
+    if cacheable {
+        if let Some(h) = PERSISTENT_DIGESTS.with(|c| c.borrow().get(&(new as usize)).copied()) {
+            memo.insert((new as usize, 0), h);
+            return Some(h);
+        }
+    }
+    let visits0 = VISITS.with(|v| v.get());
+    let taint = Taint {
+        outer: TAINT.with(|t| t.replace(false)),
+    };
     let h = unsafe {
         let tag = lean_ptr_tag(new);
         let mut h = mix(2, tag as u64);
@@ -406,18 +490,25 @@ unsafe fn digest(
                 h = mix(h, u64::from_le_bytes(w));
             }
         } else if tag == LeanThunk {
-            let v = (*(new as *mut lean_thunk_object))
-                .m_value
-                .load(std::sync::atomic::Ordering::Acquire);
-            h = if v.is_null() {
-                mix(h, PENDING_TASK)
-            } else {
-                mix(h, contents_digest(v, memo, budget)?)
-            };
+            h = mix(
+                h,
+                shared_digest(new, || {
+                    let v = (*(new as *mut lean_thunk_object))
+                        .m_value
+                        .load(std::sync::atomic::Ordering::Acquire);
+                    if v.is_null() {
+                        Some(PENDING_TASK)
+                    } else {
+                        contents_digest(v, memo, budget)
+                    }
+                })?,
+            );
         } else if tag == LeanRef {
             h = mix(
                 h,
-                contents_digest((*(new as *mut lean_ref_object)).m_value, memo, budget)?,
+                shared_digest(new, || {
+                    contents_digest((*(new as *mut lean_ref_object)).m_value, memo, budget)
+                })?,
             );
         } else if tag == LeanClosure {
             let c = new as *mut lean_closure_object;
@@ -430,8 +521,31 @@ unsafe fn digest(
         } else {
             h = mix(h, new as u64);
         }
+        // A persistent closure never changes (its function and fixed arguments are fixed): what
+        // its arguments reach does not taint it.
+        let impure = if tag == LeanThunk || tag == LeanTask || tag == LeanRef {
+            true
+        } else if tag == LeanClosure {
+            false
+        } else {
+            TAINT.with(|t| t.get())
+        };
+        TAINT.with(|t| t.set(impure));
+        if impure {
+            IMPURE.with(|s| s.borrow_mut().insert(new as usize));
+        }
+        let cost = VISITS.with(|v| v.get()) - visits0;
+        if cacheable && !impure && cost >= CACHED_MIN_NODES {
+            PERSISTENT_DIGESTS.with(|c| {
+                let mut c = c.borrow_mut();
+                if c.len() < PERSISTENT_DIGESTS_MAX {
+                    c.insert(new as usize, h);
+                }
+            });
+        }
         h
     };
+    drop(taint);
     memo.insert((new as usize, old as usize), h);
     Some(h)
 }
@@ -731,6 +845,7 @@ thread_local! {
 /// Starts the first serialization of a compared pair (see [`TaskPass`]).
 pub fn begin_pair() {
     TASK_PASS.with(|t| *t.borrow_mut() = TaskPass::Record(FxHashMap::default()));
+    SHARED_PASS.with(|s| *s.borrow_mut() = SharedPass::Record(FxHashMap::default()));
 }
 
 /// Switches to the second serialization of the pair.
@@ -741,11 +856,18 @@ pub fn second_of_pair() {
             *t = TaskPass::Replay(m);
         }
     });
+    SHARED_PASS.with(|s| {
+        let mut s = s.borrow_mut();
+        if let SharedPass::Record(m) = std::mem::replace(&mut *s, SharedPass::Off) {
+            *s = SharedPass::Replay(m);
+        }
+    });
 }
 
 /// Ends the pair.
 pub fn end_pair() {
     TASK_PASS.with(|t| *t.borrow_mut() = TaskPass::Off);
+    SHARED_PASS.with(|s| *s.borrow_mut() = SharedPass::Off);
 }
 
 /// Runs `f` with every task digested as running (never by its value). A monadic call's states
@@ -781,6 +903,108 @@ unsafe fn task_finished_for_pair(t: *mut lean_object) -> bool {
 #[cfg(test)]
 mod structural_tests {
     use super::*;
+
+    /// A binary tree of constructors of depth `d` with leaves `box(leaf)`: 2^(d+1) - 1 nodes.
+    #[allow(unsafe_op_in_unsafe_fn)]
+    unsafe fn tree(d: u32, leaf: usize) -> *mut lean_object {
+        if d == 0 {
+            return ctor(1, &[lean_box(leaf)]);
+        }
+        ctor(0, &[tree(d - 1, leaf), tree(d - 1, leaf)])
+    }
+
+    /// `t` with its leftmost leaf replaced: new nodes on the path, the rest shared with `t`.
+    #[allow(unsafe_op_in_unsafe_fn)]
+    unsafe fn replace_leftmost(t: *mut lean_object, d: u32) -> *mut lean_object {
+        if d == 0 {
+            return ctor(1, &[lean_box(9)]);
+        }
+        let r = lean_ctor_get(t, 1);
+        lean_inc(r);
+        ctor(0, &[replace_leftmost(lean_ctor_get(t, 0), d - 1), r])
+    }
+
+    /// `t` with its leftmost leaf replaced by `leaf` (owned).
+    #[allow(unsafe_op_in_unsafe_fn)]
+    unsafe fn with_leftmost(
+        t: *mut lean_object,
+        d: u32,
+        leaf: *mut lean_object,
+    ) -> *mut lean_object {
+        if d == 0 {
+            return leaf;
+        }
+        let r = lean_ctor_get(t, 1);
+        lean_inc(r);
+        ctor(0, &[with_leftmost(lean_ctor_get(t, 0), d - 1, leaf), r])
+    }
+
+    /// spec 002 FR10: checks cost the change. A content digest of persistent data walks it once
+    /// per process (and equals the digest of equal heap data); a state's digest against the
+    /// version the call started from visits only the changed path.
+    #[test]
+    fn digests_cost_the_change() {
+        unsafe {
+            let fresh = || FxHashMap::default();
+            let p = tree(12, 5);
+            lean_mark_persistent(p);
+            let v0 = digest_visits();
+            let d1 = structural(p, std::ptr::null_mut(), &mut fresh());
+            let v1 = digest_visits();
+            let d2 = structural(p, std::ptr::null_mut(), &mut fresh());
+            let v2 = digest_visits();
+            assert_eq!(d1, d2);
+            assert!(
+                v1 - v0 >= 8191,
+                "the first walk visits every node ({})",
+                v1 - v0
+            );
+            assert_eq!(v2 - v1, 1, "the second is one lookup");
+            let h = tree(12, 5);
+            assert_eq!(
+                structural(h, std::ptr::null_mut(), &mut fresh()),
+                d1,
+                "persistence does not change the digest"
+            );
+            let new = replace_leftmost(h, 12);
+            let v3 = digest_visits();
+            let changed = structural(new, h, &mut fresh());
+            let v4 = digest_visits();
+            assert!(
+                v4 - v3 <= 2 * 13 + 2,
+                "the changed path only ({} nodes)",
+                v4 - v3
+            );
+            assert_ne!(changed, structural(h, h, &mut fresh()));
+            lean_dec(new);
+            lean_dec(h);
+            // Persistent data reaching a thunk, task or ref is walked at every digest (its contents
+            // can change), while the pure subgraphs beside it stay cached: the second digest visits
+            // the path to the task and its siblings (the small ones in full), not the tree.
+            let fresh = || FxHashMap::default();
+            let t = tree(12, 6);
+            let p = with_leftmost(t, 12, lean_task_pure(lean_box(7)));
+            lean_dec(t);
+            lean_mark_persistent(p);
+            let v0 = digest_visits();
+            let d1 = structural(p, std::ptr::null_mut(), &mut fresh());
+            let v1 = digest_visits();
+            let d2 = structural(p, std::ptr::null_mut(), &mut fresh());
+            let v2 = digest_visits();
+            assert_eq!(d1, d2);
+            assert!(
+                v1 - v0 >= 8191,
+                "the first walk visits every node ({})",
+                v1 - v0
+            );
+            assert!(v2 - v1 > 1, "the path to the task is walked again");
+            assert!(
+                v2 - v1 < 2 * CACHED_MIN_NODES + 2 * 13,
+                "only that path, its cached siblings and the small ones in full ({} nodes)",
+                v2 - v1
+            );
+        }
+    }
 
     unsafe fn ctor(tag: u32, fields: &[*mut lean_object]) -> *mut lean_object {
         unsafe {
@@ -832,6 +1056,52 @@ mod structural_tests {
             assert_eq!(with_opaque_tasks(|| d(s1)), with_opaque_tasks(|| d(s2)));
             lean_dec(s1);
             lean_dec(s2);
+            // spec 002 FR11: a pure call's results are digested the same way, so a task each run
+            // made (`env.checked.map`) compares equal whether it finished in time or not.
+            slean_rt::task::lean_init_task_manager();
+            let pending = slean_rt::task::lean_io_promise_new();
+            let pending_task = slean_rt::task::lean_io_promise_result_opt(pending);
+            let finished_task = slean_rt::task::lean_task_pure(lean_box(3));
+            let p1 = ctor(0, &[pending_task]);
+            let p2 = ctor(0, &[finished_task]);
+            assert_ne!(d(p1), d(p2), "a finished task is digested by its value");
+            assert_eq!(with_opaque_tasks(|| d(p1)), with_opaque_tasks(|| d(p2)));
+            lean_dec(p1);
+            lean_dec(p2);
+            lean_dec(pending);
         }
     }
+}
+
+/// How the two digests of a compared pair see refs and thunks: a ref or thunk the first digest
+/// reached is digested the same way by the second when it reaches the same object (both results
+/// share it, e.g. an environment's realization map, which other threads fill meanwhile); refs and
+/// thunks each run made itself are digested by their contents (spec 002 FR11).
+enum SharedPass {
+    Off,
+    Record(FxHashMap<usize, u64>),
+    Replay(FxHashMap<usize, u64>),
+}
+
+thread_local! {
+    static SHARED_PASS: std::cell::RefCell<SharedPass> =
+        const { std::cell::RefCell::new(SharedPass::Off) };
+}
+
+/// The digest of ref or thunk `o`'s contents (`compute`), as the pair's first digest saw it.
+fn shared_digest(o: *mut lean_object, compute: impl FnOnce() -> Option<u64>) -> Option<u64> {
+    let replayed = SHARED_PASS.with(|s| match &*s.borrow() {
+        SharedPass::Replay(m) => m.get(&(o as usize)).copied(),
+        _ => None,
+    });
+    if let Some(h) = replayed {
+        return Some(h);
+    }
+    let h = compute()?;
+    SHARED_PASS.with(|s| {
+        if let SharedPass::Record(m) = &mut *s.borrow_mut() {
+            m.insert(o as usize, h);
+        }
+    });
+    Some(h)
 }
