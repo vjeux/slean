@@ -4,6 +4,7 @@
 
 pub mod artifact;
 pub mod cache;
+pub mod config_decl;
 pub mod dependency;
 pub mod env;
 pub mod facet_config;
