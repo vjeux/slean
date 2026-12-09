@@ -10,7 +10,7 @@ Ten agents push to one branch. These gates keep `main` building and compatible, 
 
 ## Requirements
 
-- **FR1 — Main always builds.** Before every push, the author MUST rebase on `main` and pass formatting and a full workspace build of all targets. CI MUST run the same checks plus the tests on every push.
+- **FR1 — Main always builds.** Before every push, the author MUST rebase on `main` and pass formatting and a full workspace build of all targets, and the generated sources the pushed commits touch (inputs or outputs) MUST match their generators once regenerated (`cargo xtask gen-check`: lean-calls, the lean-abi views, the safe views and glue, the port exports, the grammar modules, the apply table), so that a clean checkout builds. CI MUST run the same checks plus the tests on every push, and a CI failure on main MUST reach the committer: `cargo xtask ci-watch` (run by `cargo xtask batch-check`) reports each place main went red with its failing tests and the commits since the last green run, whose owners fix forward or revert.
 - **FR2 — The landing gate is small.** A port MUST land only after Lean's tests pass with the port switched on (plain mode). Check mode is a debugging tool, not part of the gate. lean-bench, Mathlib, the memory-error runs and ASan run after landing (FR6, spec 003 FR10), and their failures are fixed forward or reverted by the owner.
 - **FR3 — Commit often, gate per batch.** Porters MAY commit and push as often as they like, with only FR1's checks. New ports stay switched off until their batch, thousands of Lean lines across whole groups of modules, passes FR2's gate once and is switched on. When the gate fails, they find the culprit by switching ported modules on one at a time (`SLEAN_RUST=<module>`).
 - **FR4 — Cache keys cover every input.** A cached oracle result MUST be reused only when the key covers the binary, every `SLEAN_*`, `LEAN_*` and `LAKE_*` environment variable, the harness version and the normalization version. Changing how items run MUST change the key.
@@ -21,14 +21,14 @@ Ten agents push to one branch. These gates keep `main` building and compatible, 
 - **FR9 — Regressions get tests.** *(review)* A bug fix MUST land with a test cited from a spec's Verification plan.
 - **FR10 — Specs are checked.** CI MUST run `cargo xtask spec-check`.
 - **FR11 — Heartbeat differences are reported (enforcement deferred).** The oracle MUST report, per file and in aggregate, the commands where slean charges more or less than the reference on reference-stable commands, and the share of exact commands. Until spec 001 FR5's heartbeat phase, these reports MUST NOT fail an item (spec 001 DEC-4). Commands that vary in the reference are compared with its observed range and reported. A test whose only difference from the reference is a heartbeat count MUST be listed in `crates/slean-oracle/data/deferred-heartbeat.txt` and reported as deferred, not failed; a listed test failing for another reason still fails.
-- **FR12 — Pushes are of committed work.** `cargo xtask pre-push` MUST refuse while any tracked file has uncommitted changes, staged or not, and MUST then build the rebased tree, so that a commit that took a pre-staged index along with it is refused before it reaches main.
+- **FR12 — Pushes are of committed work.** `cargo xtask pre-push` MUST refuse while any tracked file has uncommitted changes, staged or not, or an untracked Rust file exists (it is built when a module names it but never pushed), and MUST then build the rebased tree, so that a commit that took a pre-staged index along with it, or left a generated file behind, is refused before it reaches main.
 - **FR13 — Pushes are confirmed.** Every push to main MUST go through `cargo xtask push`: it rebases on origin/main, runs `cargo xtask pre-push`, pushes, fetches and confirms the commit is on origin/main (`git merge-base --is-ancestor HEAD origin/main`), rebasing and retrying when git rejects the push because main moved, and it MUST exit non-zero unless the commit landed, so a rejected push is never reported as landed.
 
 ## Verification plan
 
 | Req | Verification | Level |
 |---|---|---|
-| FR1 | `xtask pre-push`; `ci cargo build --workspace --all-targets`; `ci cargo fmt --all --check`; `ci cargo test --workspace` | CI |
+| FR1 | `xtask pre-push`; `generators_are_selected_by_the_paths_a_push_changes`; `grammar_modules_come_from_the_file_headers`; `xtask gen-check`; `ci_reports_where_main_went_red`; `xtask ci-watch`; `ci cargo build --workspace --all-targets`; `ci cargo fmt --all --check`; `ci cargo test --workspace` | unit, CI |
 | FR2 | `landing_gate_runs_plain_and_check_mode`; `a_deadline_stops_processes`; `oracle lean-tests` (with --landing-gate --gate-check); `mathlib_runs_every_few_batches_and_hours`; `xtask batch-check` | unit, integration |
 | FR3 | `oracle lean-tests-smoke`; `oracle coverage` | integration |
 | FR4 | `key_parts_are_length_prefixed`; `cache_keys_cover_the_environment_and_the_harness_version` | unit |
@@ -39,7 +39,7 @@ Ten agents push to one branch. These gates keep `main` building and compatible, 
 | FR9 | `review: each fix's commit names the spec requirement its test protects` | review |
 | FR10 | `ci cargo xtask spec-check`; `spec_check_parses_a_spec`; `spec_check_rejects_what_the_rules_forbid` | CI, unit |
 | FR11 | `a_one_heartbeat_overcharge_on_a_stable_command_is_reported`; `stable_commands_exact_varying_within_range`; `deferred_heartbeat_items_do_not_block`; `oracle heartbeats` | unit, integration |
-| FR12 | `pre_push_refuses_a_staged_index`; `xtask pre-push` | unit, CI |
+| FR12 | `pre_push_refuses_a_staged_index`; `pre_push_refuses_untracked_rust_sources`; `xtask pre-push` | unit, CI |
 | FR13 | `a_push_is_landed_only_when_on_origin_main`; `a_rejected_push_rebases_and_lands`; `xtask push` | unit |
 
 ## Decision log

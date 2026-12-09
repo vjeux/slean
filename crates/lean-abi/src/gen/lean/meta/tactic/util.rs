@@ -754,7 +754,7 @@ pub fn throw_tactic_ex<T0: crate::Handle>(
     m: crate::monad::MetaM<'_>,
     tactic_name1: crate::init::prelude::Name,
     mvar_id2: crate::lean::expr::MVarId,
-    msg_3: crate::Option<crate::lean::message::MessageData>,
+    msg_q3: crate::Option<crate::lean::message::MessageData>,
 ) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_throwTacticEx"]
@@ -774,7 +774,7 @@ pub fn throw_tactic_ex<T0: crate::Handle>(
             crate::Obj::boxed(0).into_raw(),
             crate::Handle::into_raw(tactic_name1),
             crate::Handle::into_raw(mvar_id2),
-            crate::Handle::into_raw(msg_3),
+            crate::Handle::into_raw(msg_q3),
             crate::Handle::as_raw(m.ctx),
             crate::Handle::as_raw(m.st),
             crate::Handle::as_raw(m.core.ctx),

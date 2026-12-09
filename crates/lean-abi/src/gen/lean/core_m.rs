@@ -2610,7 +2610,7 @@ pub fn inst_monad_rec_depth_core_m() -> crate::lean::exception::MonadRecDepth<cr
 pub fn wrap_async_as_snapshot(
     m: crate::monad::CoreM<'_>,
     act1: crate::Closure,
-    cancel_tk_2: crate::Option<crate::init::system::cancel_token::CancelToken>,
+    cancel_tk_q2: crate::Option<crate::init::system::cancel_token::CancelToken>,
     desc3: crate::Str,
 ) -> core::result::Result<crate::Closure, crate::lean::exception::Exception> {
     unsafe extern "C" {
@@ -2628,7 +2628,7 @@ pub fn wrap_async_as_snapshot(
         f(
             crate::Obj::boxed(0).into_raw(),
             crate::Handle::into_raw(act1),
-            crate::Handle::into_raw(cancel_tk_2),
+            crate::Handle::into_raw(cancel_tk_q2),
             crate::Handle::into_raw(desc3),
             crate::Handle::as_raw(m.ctx),
             crate::Handle::as_raw(m.st),
@@ -4191,7 +4191,7 @@ pub fn module_name_at_timeout() -> crate::lean::data::options::Option<crate::Box
 /// `Lean.Core.withRestoreOrSaveFull` (compiled: `l_Lean_Core_withRestoreOrSaveFull`)
 pub fn with_restore_or_save_full<T0: crate::Handle>(
     m: crate::monad::CoreM<'_>,
-    reusable_result_1: crate::Option<crate::Prod<T0, crate::lean::core_m::SavedState>>,
+    reusable_result_q1: crate::Option<crate::Prod<T0, crate::lean::core_m::SavedState>>,
     act2: crate::Obj,
 ) -> core::result::Result<
     crate::Prod<T0, crate::lean::core_m::SavedState>,
@@ -4210,7 +4210,7 @@ pub fn with_restore_or_save_full<T0: crate::Handle>(
     let r = unsafe {
         f(
             crate::Obj::boxed(0).into_raw(),
-            crate::Handle::into_raw(reusable_result_1),
+            crate::Handle::into_raw(reusable_result_q1),
             crate::Handle::into_raw(act2),
             crate::Handle::as_raw(m.ctx),
             crate::Handle::as_raw(m.st),
@@ -4554,7 +4554,7 @@ pub fn record_ext_gen_access<T0: crate::Handle>(
 pub fn wrap_async(
     m: crate::monad::CoreM<'_>,
     act2: crate::Closure,
-    cancel_tk_3: crate::Option<crate::init::system::cancel_token::CancelToken>,
+    cancel_tk_q3: crate::Option<crate::init::system::cancel_token::CancelToken>,
 ) -> core::result::Result<crate::Closure, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_wrapAsync"]
@@ -4572,7 +4572,7 @@ pub fn wrap_async(
             crate::Obj::boxed(0).into_raw(),
             crate::Obj::boxed(0).into_raw(),
             crate::Handle::into_raw(act2),
-            crate::Handle::into_raw(cancel_tk_3),
+            crate::Handle::into_raw(cancel_tk_q3),
             crate::Handle::as_raw(m.ctx),
             crate::Handle::as_raw(m.st),
         )

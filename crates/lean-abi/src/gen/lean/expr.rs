@@ -3503,7 +3503,7 @@ pub fn r_const__override(
 /// `Lean.Expr.updateBinderNames` (compiled: `l_Lean_Expr_updateBinderNames`)
 pub fn update_binder_names(
     e0: crate::lean::expr::Expr,
-    binder_names_1: crate::List<crate::Option<crate::init::prelude::Name>>,
+    binder_names_q1: crate::List<crate::Option<crate::init::prelude::Name>>,
 ) -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Expr_updateBinderNames"]
@@ -3512,7 +3512,7 @@ pub fn update_binder_names(
     let r = unsafe {
         f(
             crate::Handle::into_raw(e0),
-            crate::Handle::into_raw(binder_names_1),
+            crate::Handle::into_raw(binder_names_q1),
         )
     };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
@@ -7777,7 +7777,7 @@ pub fn get_opt_param_default_q(
 /// `Lean.Expr.updateForallBinderInfos` (compiled: `l_Lean_Expr_updateForallBinderInfos`)
 pub fn update_forall_binder_infos(
     e0: crate::lean::expr::Expr,
-    binder_infos_1: &crate::List<crate::Option<crate::Boxed<crate::lean::expr::BinderInfo>>>,
+    binder_infos_q1: &crate::List<crate::Option<crate::Boxed<crate::lean::expr::BinderInfo>>>,
 ) -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Expr_updateForallBinderInfos"]
@@ -7786,7 +7786,7 @@ pub fn update_forall_binder_infos(
     let r = unsafe {
         f(
             crate::Handle::into_raw(e0),
-            crate::Handle::as_raw(binder_infos_1),
+            crate::Handle::as_raw(binder_infos_q1),
         )
     };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }

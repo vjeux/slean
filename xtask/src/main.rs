@@ -5,11 +5,13 @@ mod batch_check;
 mod bench_summary;
 mod c_scan;
 mod callgrind;
+mod ci_watch;
 mod core_selftest;
 mod downstream;
 mod downstream_summary;
 mod elab_prof;
 mod externs;
+mod gen_check;
 mod grammar_gen;
 mod images_aot_check;
 mod interfaces;
@@ -63,8 +65,10 @@ fn usage() -> String {
         prepush::USAGE,
         push::USAGE,
         images_aot_check::USAGE,
+        gen_check::USAGE,
         grammar_gen::USAGE,
         batch_check::USAGE,
+        ci_watch::USAGE,
         nightly::USAGE,
         bench_summary::USAGE,
         scoreboard::USAGE,
@@ -121,8 +125,10 @@ fn main() {
         Some("pre-push") => prepush::run(args),
         Some("push") => push::run(args),
         Some("images-aot-check") => images_aot_check::run(args),
+        Some("gen-check") => gen_check::run(args),
         Some("grammar-gen") => grammar_gen::run(args),
         Some("batch-check") => batch_check::run(args),
+        Some("ci-watch") => ci_watch::run(args),
         Some("nightly") => nightly::run(args),
         Some("bench-summary") => bench_summary::run(args),
         Some("scoreboard") => scoreboard::run(args),

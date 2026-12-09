@@ -40,17 +40,17 @@ crate::handle! {
 
 impl ReferencedObject {
     /// `Lean.Server.ReferencedObject.mk`
-    pub fn mk(obj: crate::Obj, id: usize, rc: crate::Nat) -> Self {
+    pub fn mk(obj_: crate::Obj, id: usize, rc: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(obj), crate::obj::into_obj(rc)], 8);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(obj_), crate::obj::into_obj(rc)], 8);
         unsafe { o.set_scalar::<usize>(16, id as usize) };
         ReferencedObject(o)
     }
-    pub fn obj(&self) -> &crate::Obj {
+    pub fn obj_(&self) -> &crate::Obj {
         unsafe { self.0.field::<crate::Obj>(0) }
     }
     /// `{ self with obj := v }`
-    pub fn with_obj(self, v: crate::Obj) -> Self {
+    pub fn with_obj_(self, v: crate::Obj) -> Self {
         ReferencedObject(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 8) })
     }
     pub fn id(&self) -> usize {

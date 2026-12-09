@@ -8,9 +8,11 @@ use std::process::Command;
 
 pub const USAGE: &str = "  pre-push [--tests] [--no-fetch]
       The checks before every push to main, on the committed tree: fetches origin, requires
-      HEAD to contain origin/main (rebased) and no uncommitted changes to tracked files, then
-      `cargo fmt --all --check`, `cargo build --workspace --all-targets` and `cargo xtask
-      spec-check` and `cargo xtask unsafe-report --check` (what CI runs).
+      HEAD to contain origin/main (rebased), no uncommitted changes to tracked files and no
+      untracked Rust files, then `cargo fmt --all --check`, `cargo xtask gen-check` (the generated
+      sources the pushed commits touch, regenerated and compared), `cargo build --workspace
+      --all-targets`, `cargo xtask spec-check` and `cargo xtask unsafe-report --check` (what CI
+      runs).
       --tests also runs the tests of every crate the unpushed commits touch.
 ";
 
@@ -89,20 +91,21 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     clean_index(&git(&["status", "--porcelain", "--untracked-files=no"])?)?;
     let untracked = git(&["status", "--porcelain", "--untracked-files=all"])?;
-    let stray: Vec<&str> = untracked
-        .lines()
-        .filter_map(|l| l.strip_prefix("?? "))
-        .filter(|p| p.ends_with(".rs") || p.ends_with("Cargo.toml"))
-        .collect();
+    // spec 004 FR12: an untracked Rust file is built when a module names it, but not pushed: a
+    // clean checkout of the push would not build.
+    let stray = untracked_sources(&untracked);
     if !stray.is_empty() {
-        eprintln!(
-            "pre-push: warning: untracked Rust files are built if a module names them, but are not pushed: {}",
+        return Err(format!(
+            "untracked Rust files are built when a module names them but would not be pushed: {} (commit, delete or ignore them)",
             stray.join(", ")
-        );
+        ));
     }
     let ahead = git(&["rev-list", "--count", "origin/main..HEAD"])?;
     eprintln!("pre-push: HEAD {head}, {ahead} commit(s) on origin/main {main}");
     cargo(&["fmt", "--all", "--check"])?;
+    // spec 004 FR1: the generated sources the pushed commits touch (inputs or outputs) match
+    // their generators.
+    crate::gen_check::check("origin/main", false)?;
     cargo(&["build", "--workspace", "--all-targets"])?;
     // specs/README.md "The check" (a citation that doesn't resolve, an Active spec with an
     // open requirement): CI runs it too.
@@ -130,6 +133,16 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     Ok(())
 }
 
+/// The untracked Rust sources and manifests in `git status --porcelain --untracked-files=all`
+/// output: built when a module or the workspace names them, but not part of the push.
+fn untracked_sources(porcelain: &str) -> Vec<&str> {
+    porcelain
+        .lines()
+        .filter_map(|l| l.strip_prefix("?? "))
+        .filter(|p| p.ends_with(".rs") || p.ends_with("Cargo.toml"))
+        .collect()
+}
+
 /// Refuses uncommitted changes to tracked files, staged or not (`git status --porcelain` output):
 /// the build must be of what is pushed (spec 004 FR12: on Dec 8 a bare `git commit` took a
 /// pre-staged `git mv` along with an unrelated fix and broke main).
@@ -144,7 +157,20 @@ fn clean_index(porcelain: &str) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::clean_index;
+    use super::{clean_index, untracked_sources};
+
+    /// spec 004 FR12: untracked Rust sources (built when a module names them, never pushed) are
+    /// refused; other untracked files are not.
+    #[test]
+    fn pre_push_refuses_untracked_rust_sources() {
+        assert_eq!(
+            untracked_sources(
+                "?? crates/lean-calls/src/lean/data/name_map.rs\n?? notes.txt\n M x.rs\n"
+            ),
+            vec!["crates/lean-calls/src/lean/data/name_map.rs"]
+        );
+        assert!(untracked_sources("?? perf/out.json\n").is_empty());
+    }
 
     /// spec 004 FR12: staged-only and unstaged changes to tracked files are both refused.
     #[test]

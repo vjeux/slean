@@ -17,7 +17,8 @@ pub const USAGE: &str = "  batch-check [--force] [--asan] [--full] [--mathlib] [
       smoke, `oracle lean-bench` with the normal build and its instructions against the previous
       run (`xtask perf --slean-only`; over +2% is flagged), and `oracle mathlib-modules -j 20` every 3
       batches and 3 hours, whichever comes later (--mathlib: now). New batches are listed, so a
-      failure goes to its owners.
+      failure goes to its owners. Then `xtask ci-watch`: where CI on main went red since the last
+      report, with the failing tests and the commits since the last green run.
 ";
 
 fn xtask(args: &[&str]) -> Result<std::process::ExitStatus, String> {
@@ -284,6 +285,23 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 MATHLIB_EVERY_SECS / 3600
             ));
         }
+    }
+    // CI failures on main reach the committer (spec 004 FR1): where main went red since the
+    // last report, with the failing tests and the commits since the last green run.
+    let mut reported = crate::ci_watch::load_reported();
+    match crate::ci_watch::watch(100, &mut reported, false) {
+        Ok(w) => {
+            for l in &w.lines {
+                println!("{l}");
+            }
+            summaries.push(format!(
+                "CI on main: {} new red transition(s), main is {} now",
+                w.new_transitions,
+                if w.red_now { "RED" } else { "green" }
+            ));
+            crate::ci_watch::save_reported(&reported)?;
+        }
+        Err(e) => summaries.push(format!("CI on main: not checked ({e})")),
     }
     for s in &summaries[1..] {
         println!("batch-check: {s}");

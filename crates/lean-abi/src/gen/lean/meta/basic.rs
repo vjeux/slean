@@ -5273,7 +5273,7 @@ pub fn mk_fresh_expr_m_var_core(
 pub fn mk_info_cache_key(
     m: crate::monad::MetaM<'_>,
     expr0: crate::lean::expr::Expr,
-    nargs_1: crate::Option<crate::Nat>,
+    nargs_q1: crate::Option<crate::Nat>,
 ) -> core::result::Result<crate::lean::meta::basic::InfoCacheKey, crate::lean::exception::Exception>
 {
     unsafe extern "C" {
@@ -5290,7 +5290,7 @@ pub fn mk_info_cache_key(
     let r = unsafe {
         f(
             crate::Handle::into_raw(expr0),
-            crate::Handle::into_raw(nargs_1),
+            crate::Handle::into_raw(nargs_q1),
             crate::Handle::as_raw(m.ctx),
             crate::Handle::as_raw(m.st),
             crate::Handle::as_raw(m.core.ctx),
@@ -5690,7 +5690,7 @@ pub fn is_level_def_eq(
 pub fn lambda_meta_telescope(
     m: crate::monad::MetaM<'_>,
     e0: &crate::lean::expr::Expr,
-    max_m_vars_1: &crate::Option<crate::Nat>,
+    max_m_vars_q1: &crate::Option<crate::Nat>,
 ) -> core::result::Result<
     crate::Prod<
         crate::Array<crate::lean::expr::Expr>,
@@ -5715,7 +5715,7 @@ pub fn lambda_meta_telescope(
     let r = unsafe {
         f(
             crate::Handle::as_raw(e0),
-            crate::Handle::as_raw(max_m_vars_1),
+            crate::Handle::as_raw(max_m_vars_q1),
             crate::Handle::as_raw(m.ctx),
             crate::Handle::as_raw(m.st),
             crate::Handle::as_raw(m.core.ctx),
@@ -5984,7 +5984,7 @@ pub fn with_local_context_imp<T0: crate::Handle>(
 pub fn forall_telescope_reducing_aux_aux<T0: crate::Handle>(
     m: crate::monad::MetaM<'_>,
     reducing1: bool,
-    max_f_vars_2: crate::Option<crate::Nat>,
+    max_f_vars_q2: crate::Option<crate::Nat>,
     r_type3: crate::lean::expr::Expr,
     k4: crate::Closure,
     cleanup_annotations5: bool,
@@ -6010,7 +6010,7 @@ pub fn forall_telescope_reducing_aux_aux<T0: crate::Handle>(
         f(
             crate::Obj::boxed(0).into_raw(),
             reducing1 as u8,
-            crate::Handle::into_raw(max_f_vars_2),
+            crate::Handle::into_raw(max_f_vars_q2),
             crate::Handle::into_raw(r_type3),
             crate::Handle::into_raw(k4),
             cleanup_annotations5 as u8,
@@ -6127,7 +6127,7 @@ pub fn is_def_eq_d(
 /// `_private.Lean.Meta.Basic.0.Lean.Meta.lambdaMetaTelescope.process` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_lambdaMetaTelescope_process`)
 pub fn lambda_meta_telescope_process(
     m: crate::monad::MetaM<'_>,
-    max_m_vars_0: &crate::Option<crate::Nat>,
+    max_m_vars_q0: &crate::Option<crate::Nat>,
     mvars1: crate::Array<crate::lean::expr::Expr>,
     bis2: crate::Array<crate::Boxed<crate::lean::expr::BinderInfo>>,
     j3: &crate::Nat,
@@ -6158,7 +6158,7 @@ pub fn lambda_meta_telescope_process(
     }
     let r = unsafe {
         f(
-            crate::Handle::as_raw(max_m_vars_0),
+            crate::Handle::as_raw(max_m_vars_q0),
             crate::Handle::into_raw(mvars1),
             crate::Handle::into_raw(bis2),
             crate::Handle::as_raw(j3),
@@ -6917,7 +6917,7 @@ pub fn mk_fresh_level_m_vars(
 /// `Lean.Meta.withRestoreOrSaveFull` (compiled: `l_Lean_Meta_withRestoreOrSaveFull`)
 pub fn with_restore_or_save_full<T0: crate::Handle>(
     m: crate::monad::MetaM<'_>,
-    reusable_result_1: crate::Option<crate::Prod<T0, crate::lean::meta::basic::SavedState>>,
+    reusable_result_q1: crate::Option<crate::Prod<T0, crate::lean::meta::basic::SavedState>>,
     act2: crate::Obj,
 ) -> core::result::Result<
     crate::Prod<T0, crate::lean::meta::basic::SavedState>,
@@ -6938,7 +6938,7 @@ pub fn with_restore_or_save_full<T0: crate::Handle>(
     let r = unsafe {
         f(
             crate::Obj::boxed(0).into_raw(),
-            crate::Handle::into_raw(reusable_result_1),
+            crate::Handle::into_raw(reusable_result_q1),
             crate::Handle::into_raw(act2),
             crate::Handle::as_raw(m.ctx),
             crate::Handle::as_raw(m.st),
@@ -7414,7 +7414,7 @@ pub fn forall_meta_telescope_reducing_aux(
     m: crate::monad::MetaM<'_>,
     e0: crate::lean::expr::Expr,
     reducing1: bool,
-    max_m_vars_2: crate::Option<crate::Nat>,
+    max_m_vars_q2: crate::Option<crate::Nat>,
     kind3: crate::lean::metavar_context::MetavarKind,
 ) -> core::result::Result<
     crate::Prod<
@@ -7443,7 +7443,7 @@ pub fn forall_meta_telescope_reducing_aux(
         f(
             crate::Handle::into_raw(e0),
             reducing1 as u8,
-            crate::Handle::into_raw(max_m_vars_2),
+            crate::Handle::into_raw(max_m_vars_q2),
             kind3 as u8,
             crate::Handle::as_raw(m.ctx),
             crate::Handle::as_raw(m.st),
@@ -8496,7 +8496,7 @@ pub fn lambda_telescope_imp_process<T0: crate::Handle>(
     m: crate::monad::MetaM<'_>,
     preserve_nondep_let1: bool,
     nondep_let_only2: bool,
-    max_f_vars_3: &crate::Option<crate::Nat>,
+    max_f_vars_q3: &crate::Option<crate::Nat>,
     k4: crate::Closure,
     cleanup_annotations5: bool,
     consume_lambda6: bool,
@@ -8530,7 +8530,7 @@ pub fn lambda_telescope_imp_process<T0: crate::Handle>(
             crate::Obj::boxed(0).into_raw(),
             preserve_nondep_let1 as u8,
             nondep_let_only2 as u8,
-            crate::Handle::as_raw(max_f_vars_3),
+            crate::Handle::as_raw(max_f_vars_q3),
             crate::Handle::into_raw(k4),
             cleanup_annotations5 as u8,
             consume_lambda6 as u8,
@@ -8552,7 +8552,7 @@ pub fn let_bounded_telescope<T0: crate::Handle>(
     inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
     inst2: crate::init::prelude::Monad<T0>,
     e4: crate::lean::expr::Expr,
-    max_f_vars_5: crate::Option<crate::Nat>,
+    max_f_vars_q5: crate::Option<crate::Nat>,
     k6: crate::Closure,
     cleanup_annotations7: bool,
     preserve_nondep_let8: bool,
@@ -8580,7 +8580,7 @@ pub fn let_bounded_telescope<T0: crate::Handle>(
             crate::Handle::into_raw(inst2),
             crate::Obj::boxed(0).into_raw(),
             crate::Handle::into_raw(e4),
-            crate::Handle::into_raw(max_f_vars_5),
+            crate::Handle::into_raw(max_f_vars_q5),
             crate::Handle::into_raw(k6),
             cleanup_annotations7 as u8,
             preserve_nondep_let8 as u8,
@@ -8802,7 +8802,7 @@ pub fn lambda_telescope_imp<T0: crate::Handle>(
     consume_let3: bool,
     preserve_nondep_let4: bool,
     nondep_let_only5: bool,
-    max_f_vars_6: &crate::Option<crate::Nat>,
+    max_f_vars_q6: &crate::Option<crate::Nat>,
     k7: crate::Closure,
     cleanup_annotations8: bool,
 ) -> core::result::Result<T0, crate::lean::exception::Exception> {
@@ -8832,7 +8832,7 @@ pub fn lambda_telescope_imp<T0: crate::Handle>(
             consume_let3 as u8,
             preserve_nondep_let4 as u8,
             nondep_let_only5 as u8,
-            crate::Handle::as_raw(max_f_vars_6),
+            crate::Handle::as_raw(max_f_vars_q6),
             crate::Handle::into_raw(k7),
             cleanup_annotations8 as u8,
             crate::Handle::as_raw(m.ctx),
@@ -9129,7 +9129,7 @@ pub fn is_inst_implicit(p0: &crate::lean::meta::basic::ParamInfo) -> bool {
 /// `_private.Lean.Meta.Basic.0.Lean.Meta.mkFreshExprMVarImpl` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_mkFreshExprMVarImpl`)
 pub fn mk_fresh_expr_m_var_impl(
     m: crate::monad::MetaM<'_>,
-    type_0: crate::Option<crate::lean::expr::Expr>,
+    type_q0: crate::Option<crate::lean::expr::Expr>,
     kind1: crate::lean::metavar_context::MetavarKind,
     user_name2: crate::init::prelude::Name,
 ) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
@@ -9147,7 +9147,7 @@ pub fn mk_fresh_expr_m_var_impl(
     }
     let r = unsafe {
         f(
-            crate::Handle::into_raw(type_0),
+            crate::Handle::into_raw(type_q0),
             kind1 as u8,
             crate::Handle::into_raw(user_name2),
             crate::Handle::as_raw(m.ctx),
@@ -9770,7 +9770,7 @@ pub fn inst_inhabited_meta_m() -> crate::init::prelude::Inhabited<crate::Obj> {
 pub fn forall_telescope_reducing_aux_aux_process<T0: crate::Handle>(
     m: crate::monad::MetaM<'_>,
     reducing1: bool,
-    max_f_vars_2: crate::Option<crate::Nat>,
+    max_f_vars_q2: crate::Option<crate::Nat>,
     k3: crate::Closure,
     cleanup_annotations4: bool,
     whnf_type_if_reducing5: bool,
@@ -9802,7 +9802,7 @@ pub fn forall_telescope_reducing_aux_aux_process<T0: crate::Handle>(
         f(
             crate::Obj::boxed(0).into_raw(),
             reducing1 as u8,
-            crate::Handle::into_raw(max_f_vars_2),
+            crate::Handle::into_raw(max_f_vars_q2),
             crate::Handle::into_raw(k3),
             cleanup_annotations4 as u8,
             whnf_type_if_reducing5 as u8,
@@ -10323,7 +10323,7 @@ pub fn is_strict_implicit(p0: &crate::lean::meta::basic::ParamInfo) -> bool {
 /// `_private.Lean.Meta.Basic.0.Lean.Meta.fvarsSizeLtMaxFVars` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_fvarsSizeLtMaxFVars`)
 pub fn fvars_size_lt_max_f_vars(
     fvars0: &crate::Array<crate::lean::expr::Expr>,
-    max_f_vars_1: &crate::Option<crate::Nat>,
+    max_f_vars_q1: &crate::Option<crate::Nat>,
 ) -> bool {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_fvarsSizeLtMaxFVars"]
@@ -10332,7 +10332,7 @@ pub fn fvars_size_lt_max_f_vars(
     let r = unsafe {
         f(
             crate::Handle::as_raw(fvars0),
-            crate::Handle::as_raw(max_f_vars_1),
+            crate::Handle::as_raw(max_f_vars_q1),
         )
     };
     r != 0
@@ -10613,7 +10613,7 @@ pub fn full_approx_def_eq<T0: crate::Handle>(
 pub fn mk_fresh_expr_m_var_with_id(
     m: crate::monad::MetaM<'_>,
     mvar_id0: crate::lean::expr::MVarId,
-    type_1: crate::Option<crate::lean::expr::Expr>,
+    type_q1: crate::Option<crate::lean::expr::Expr>,
     kind2: crate::lean::metavar_context::MetavarKind,
     user_name3: crate::init::prelude::Name,
 ) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
@@ -10633,7 +10633,7 @@ pub fn mk_fresh_expr_m_var_with_id(
     let r = unsafe {
         f(
             crate::Handle::into_raw(mvar_id0),
-            crate::Handle::into_raw(type_1),
+            crate::Handle::into_raw(type_q1),
             kind2 as u8,
             crate::Handle::into_raw(user_name3),
             crate::Handle::as_raw(m.ctx),
@@ -10648,7 +10648,7 @@ pub fn mk_fresh_expr_m_var_with_id(
 /// `Lean.Meta.mkFreshExprMVar` (compiled: `l_Lean_Meta_mkFreshExprMVar`)
 pub fn mk_fresh_expr_m_var(
     m: crate::monad::MetaM<'_>,
-    type_0: crate::Option<crate::lean::expr::Expr>,
+    type_q0: crate::Option<crate::lean::expr::Expr>,
     kind1: crate::lean::metavar_context::MetavarKind,
     user_name2: crate::init::prelude::Name,
 ) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
@@ -10666,7 +10666,7 @@ pub fn mk_fresh_expr_m_var(
     }
     let r = unsafe {
         f(
-            crate::Handle::into_raw(type_0),
+            crate::Handle::into_raw(type_q0),
             kind1 as u8,
             crate::Handle::into_raw(user_name2),
             crate::Handle::as_raw(m.ctx),
@@ -11421,7 +11421,7 @@ pub fn with_can_unfold_pred<T0: crate::Handle>(
 pub fn forall_meta_telescope_reducing(
     m: crate::monad::MetaM<'_>,
     e0: crate::lean::expr::Expr,
-    max_m_vars_1: crate::Option<crate::Nat>,
+    max_m_vars_q1: crate::Option<crate::Nat>,
     kind2: crate::lean::metavar_context::MetavarKind,
 ) -> core::result::Result<
     crate::Prod<
@@ -11448,7 +11448,7 @@ pub fn forall_meta_telescope_reducing(
     let r = unsafe {
         f(
             crate::Handle::into_raw(e0),
-            crate::Handle::into_raw(max_m_vars_1),
+            crate::Handle::into_raw(max_m_vars_q1),
             kind2 as u8,
             crate::Handle::as_raw(m.ctx),
             crate::Handle::as_raw(m.st),
@@ -11872,7 +11872,7 @@ pub fn forall_bounded_telescope<T0: crate::Handle>(
     inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
     inst2: crate::init::prelude::Monad<T0>,
     r_type4: crate::lean::expr::Expr,
-    max_f_vars_5: crate::Option<crate::Nat>,
+    max_f_vars_q5: crate::Option<crate::Nat>,
     k6: crate::Closure,
     cleanup_annotations7: bool,
     whnf_type8: bool,
@@ -11898,7 +11898,7 @@ pub fn forall_bounded_telescope<T0: crate::Handle>(
             crate::Handle::into_raw(inst2),
             crate::Obj::boxed(0).into_raw(),
             crate::Handle::into_raw(r_type4),
-            crate::Handle::into_raw(max_f_vars_5),
+            crate::Handle::into_raw(max_f_vars_q5),
             crate::Handle::into_raw(k6),
             cleanup_annotations7 as u8,
             whnf_type8 as u8,
@@ -12006,7 +12006,7 @@ pub fn with_new_m_ctx_depth<T0: crate::Handle>(
 pub fn forall_telescope_reducing_aux<T0: crate::Handle>(
     m: crate::monad::MetaM<'_>,
     r_type1: crate::lean::expr::Expr,
-    max_f_vars_2: crate::Option<crate::Nat>,
+    max_f_vars_q2: crate::Option<crate::Nat>,
     k3: crate::Closure,
     cleanup_annotations4: bool,
     whnf_type5: bool,
@@ -12030,7 +12030,7 @@ pub fn forall_telescope_reducing_aux<T0: crate::Handle>(
         f(
             crate::Obj::boxed(0).into_raw(),
             crate::Handle::into_raw(r_type1),
-            crate::Handle::into_raw(max_f_vars_2),
+            crate::Handle::into_raw(max_f_vars_q2),
             crate::Handle::into_raw(k3),
             cleanup_annotations4 as u8,
             whnf_type5 as u8,
@@ -12219,7 +12219,7 @@ pub fn has_forward_deps(
 pub fn forall_meta_telescope_reducing_aux_process(
     m: crate::monad::MetaM<'_>,
     reducing0: bool,
-    max_m_vars_1: crate::Option<crate::Nat>,
+    max_m_vars_q1: crate::Option<crate::Nat>,
     kind2: crate::lean::metavar_context::MetavarKind,
     mvars3: crate::Array<crate::lean::expr::Expr>,
     bis4: crate::Array<crate::Boxed<crate::lean::expr::BinderInfo>>,
@@ -12254,7 +12254,7 @@ pub fn forall_meta_telescope_reducing_aux_process(
     let r = unsafe {
         f(
             reducing0 as u8,
-            crate::Handle::into_raw(max_m_vars_1),
+            crate::Handle::into_raw(max_m_vars_q1),
             kind2 as u8,
             crate::Handle::into_raw(mvars3),
             crate::Handle::into_raw(bis4),
@@ -13281,7 +13281,7 @@ pub fn to_key(c0: &crate::lean::meta::basic::Config) -> u64 {
 pub fn forall_bounded_telescope_imp<T0: crate::Handle>(
     m: crate::monad::MetaM<'_>,
     r_type1: crate::lean::expr::Expr,
-    max_f_vars_2: crate::Option<crate::Nat>,
+    max_f_vars_q2: crate::Option<crate::Nat>,
     k3: crate::Closure,
     cleanup_annotations4: bool,
     whnf_type5: bool,
@@ -13305,7 +13305,7 @@ pub fn forall_bounded_telescope_imp<T0: crate::Handle>(
         f(
             crate::Obj::boxed(0).into_raw(),
             crate::Handle::into_raw(r_type1),
-            crate::Handle::into_raw(max_f_vars_2),
+            crate::Handle::into_raw(max_f_vars_q2),
             crate::Handle::into_raw(k3),
             cleanup_annotations4 as u8,
             whnf_type5 as u8,

@@ -62,7 +62,7 @@ impl Json {
         Json(o)
     }
     /// `Lean.Json.obj`
-    pub fn obj(
+    pub fn obj_(
         kv_pairs: crate::lean_std::data::tree_map::raw::basic::Raw<
             crate::Str,
             crate::lean::data::json::basic::Json,
@@ -135,7 +135,7 @@ impl Structured {
         Structured(o)
     }
     /// `Lean.Json.Structured.obj`
-    pub fn obj(
+    pub fn obj_(
         kv_pairs: crate::lean_std::data::tree_map::raw::basic::Raw<
             crate::Str,
             crate::lean::data::json::basic::Json,

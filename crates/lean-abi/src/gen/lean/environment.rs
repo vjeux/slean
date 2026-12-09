@@ -4403,7 +4403,7 @@ pub fn read_module_data(
 pub fn mk_module_data(
     env0: crate::lean::environment::LeanEnvironment,
     level1: crate::lean::environment::OLeanLevel,
-    ext_entries_2: &crate::Option<
+    ext_entries_q2: &crate::Option<
         crate::lean::environment::OLeanEntries<
             crate::Array<crate::Prod<crate::init::prelude::Name, crate::Array<crate::Obj>>>,
         >,
@@ -4422,7 +4422,7 @@ pub fn mk_module_data(
         f(
             crate::Handle::into_raw(env0),
             level1 as u8,
-            crate::Handle::as_raw(ext_entries_2),
+            crate::Handle::as_raw(ext_entries_q2),
         )
     };
     unsafe {
@@ -4473,7 +4473,7 @@ pub fn add_const_async(
     env0: crate::lean::environment::LeanEnvironment,
     const_name1: crate::init::prelude::Name,
     kind2: crate::lean::environment::ConstantKind,
-    exported_kind_3: crate::Option<crate::Boxed<crate::lean::environment::ConstantKind>>,
+    exported_kind_q3: crate::Option<crate::Boxed<crate::lean::environment::ConstantKind>>,
     report_exts4: bool,
     check_may_contain5: bool,
 ) -> core::result::Result<
@@ -4496,7 +4496,7 @@ pub fn add_const_async(
             crate::Handle::into_raw(env0),
             crate::Handle::into_raw(const_name1),
             kind2 as u8,
-            crate::Handle::into_raw(exported_kind_3),
+            crate::Handle::into_raw(exported_kind_q3),
             report_exts4 as u8,
             check_may_contain5 as u8,
         )
@@ -4528,7 +4528,7 @@ pub fn environment_add_decl_core(
     max_heartbeats1: usize,
     max_rec_depth2: usize,
     decl3: &crate::lean::declaration::Declaration,
-    cancel_tk_4: &crate::Option<crate::init::system::cancel_token::CancelToken>,
+    cancel_tk_q4: &crate::Option<crate::init::system::cancel_token::CancelToken>,
     do_check5: bool,
 ) -> crate::init::prelude::Except<
     crate::lean::environment::Exception,
@@ -4551,7 +4551,7 @@ pub fn environment_add_decl_core(
             max_heartbeats1,
             max_rec_depth2,
             crate::Handle::as_raw(decl3),
-            crate::Handle::as_raw(cancel_tk_4),
+            crate::Handle::as_raw(cancel_tk_q4),
             do_check5 as u8,
         )
     };
@@ -5136,7 +5136,7 @@ pub fn environment_add_decl_core_(
     max_heartbeats1: usize,
     max_rec_depth2: usize,
     decl3: &crate::lean::declaration::Declaration,
-    cancel_tk_4: &crate::Option<crate::init::system::cancel_token::CancelToken>,
+    cancel_tk_q4: &crate::Option<crate::init::system::cancel_token::CancelToken>,
 ) -> crate::init::prelude::Except<
     crate::lean::environment::Exception,
     crate::lean::environment::KernelEnvironment,
@@ -5157,7 +5157,7 @@ pub fn environment_add_decl_core_(
             max_heartbeats1,
             max_rec_depth2,
             crate::Handle::as_raw(decl3),
-            crate::Handle::as_raw(cancel_tk_4),
+            crate::Handle::as_raw(cancel_tk_q4),
         )
     };
     unsafe {
@@ -6568,7 +6568,7 @@ pub fn async_branch_ctor_elim<T0: crate::Handle>(
 /// `Lean.registerEnvExtension` (compiled: `l_Lean_registerEnvExtension`)
 pub fn register_env_extension<T0: crate::Handle>(
     mk_initial1: crate::Obj,
-    replay_2: crate::Option<crate::Obj>,
+    replay_q2: crate::Option<crate::Obj>,
     async_mode3: crate::lean::environment::AsyncMode,
     name4: crate::init::prelude::Name,
     track_gen5: bool,
@@ -6593,7 +6593,7 @@ pub fn register_env_extension<T0: crate::Handle>(
         f(
             crate::Obj::boxed(0).into_raw(),
             crate::Handle::into_raw(mk_initial1),
-            crate::Handle::into_raw(replay_2),
+            crate::Handle::into_raw(replay_q2),
             crate::Handle::into_raw(async_mode3),
             crate::Handle::into_raw(name4),
             track_gen5 as u8,
@@ -8373,8 +8373,8 @@ pub fn inst_inhabited_decl_change_log()
 pub fn commit_const(
     res0: crate::lean::environment::AddConstAsyncResult,
     env1: crate::lean::environment::LeanEnvironment,
-    info_2: crate::Option<crate::lean::declaration::ConstantInfo>,
-    exported_info_3: crate::Option<crate::lean::declaration::ConstantInfo>,
+    info_q2: crate::Option<crate::lean::declaration::ConstantInfo>,
+    exported_info_q3: crate::Option<crate::lean::declaration::ConstantInfo>,
 ) -> core::result::Result<crate::Unit, crate::init::system::io_error::Error> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Environment_AddConstAsyncResult_commitConst"]
@@ -8389,8 +8389,8 @@ pub fn commit_const(
         f(
             crate::Handle::into_raw(res0),
             crate::Handle::into_raw(env1),
-            crate::Handle::into_raw(info_2),
-            crate::Handle::into_raw(exported_info_3),
+            crate::Handle::into_raw(info_q2),
+            crate::Handle::into_raw(exported_info_q3),
         )
     };
     unsafe { crate::monad::eio::<crate::Unit, crate::init::system::io_error::Error>(r) }
@@ -8952,7 +8952,7 @@ pub fn add_decl_check(
     max_heartbeats1: usize,
     max_rec_depth2: usize,
     decl3: &crate::lean::declaration::Declaration,
-    cancel_tk_4: &crate::Option<crate::init::system::cancel_token::CancelToken>,
+    cancel_tk_q4: &crate::Option<crate::init::system::cancel_token::CancelToken>,
 ) -> crate::init::prelude::Except<
     crate::lean::environment::Exception,
     crate::lean::environment::LeanEnvironment,
@@ -8973,7 +8973,7 @@ pub fn add_decl_check(
             max_heartbeats1,
             max_rec_depth2,
             crate::Handle::as_raw(decl3),
-            crate::Handle::as_raw(cancel_tk_4),
+            crate::Handle::as_raw(cancel_tk_q4),
         )
     };
     unsafe {
@@ -10297,7 +10297,7 @@ pub fn ctor_idx__impl_____(x0: crate::lean::environment::OLeanLevel) -> crate::N
 /// `_private.Lean.Environment.0.Lean.AsyncConsts.findRecAndParent?.go` (compiled: `l___private_Lean_Environment_0__Lean_AsyncConsts_findRecAndParent_x3f_go`)
 pub fn find_rec_and_parent_q_go(
     decl_name0: crate::init::prelude::Name,
-    parent_1: crate::Option<crate::lean::environment::AsyncConst>,
+    parent_q1: crate::Option<crate::lean::environment::AsyncConst>,
     aconsts2: crate::lean::environment::AsyncConsts,
 ) -> crate::Option<
     crate::Prod<
@@ -10316,7 +10316,7 @@ pub fn find_rec_and_parent_q_go(
     let r = unsafe {
         f(
             crate::Handle::into_raw(decl_name0),
-            crate::Handle::into_raw(parent_1),
+            crate::Handle::into_raw(parent_q1),
             crate::Handle::into_raw(aconsts2),
         )
     };

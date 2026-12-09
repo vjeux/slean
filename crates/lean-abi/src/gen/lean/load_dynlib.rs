@@ -61,7 +61,7 @@ pub fn run_as_init(
 /// `Lean.loadPlugin` (compiled: `lean_load_plugin`)
 pub fn load_plugin(
     path0: crate::init::system::file_path::FilePath,
-    init_fn_1: crate::Option<crate::Str>,
+    init_fn_q1: crate::Option<crate::Str>,
 ) -> core::result::Result<crate::Unit, crate::init::system::io_error::Error> {
     unsafe extern "C" {
         #[link_name = "lean_load_plugin"]
@@ -70,7 +70,7 @@ pub fn load_plugin(
     let r = unsafe {
         f(
             crate::Handle::into_raw(path0),
-            crate::Handle::into_raw(init_fn_1),
+            crate::Handle::into_raw(init_fn_q1),
         )
     };
     unsafe { crate::monad::eio::<crate::Unit, crate::init::system::io_error::Error>(r) }
