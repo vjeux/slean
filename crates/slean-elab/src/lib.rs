@@ -7,6 +7,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod arg;
 pub mod auto_bound;
 pub mod command {
     pub mod with_weak_namespace;

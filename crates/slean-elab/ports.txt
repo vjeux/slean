@@ -166,3 +166,6 @@ _private.Lean.Elab.Command.WithWeakNamespace.0.Lean.Elab.Command.resolveNamespac
 # pending (batch off until the landing gate): Lean.Elab.Structural.instBEqIndGroupInfo.beq = pre_definition::structural::ind_group_info::ind_group_info_beq
 # pending (batch off until the landing gate): Lean.Elab.Structural.IndGroupInst.toMessageData = pre_definition::structural::ind_group_info::ind_group_inst_to_message_data
 # pending (batch off until the landing gate): Lean.Elab.Structural.IndGroupInst.brecOn = pre_definition::structural::ind_group_info::ind_group_inst_brec_on
+# pending (batch off until the landing gate): Lean.Elab.Term.addNamedArg = arg::add_named_arg
+# pending (batch off until the landing gate): Lean.Elab.Term.expandArgs = arg::expand_args
+# pending (batch off until the landing gate): Lean.Elab.Term.expandApp = arg::expand_app
