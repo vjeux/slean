@@ -1,0 +1,3 @@
+# Ported declarations waiting for their batch's landing gate (spec 004 FR3).
+_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.reflectDataValue = delab_builtins::entries16::reflect_data_value
+Lean.PrettyPrinter.Delaborator.delabMData = delab_builtins::entries16::delab_m_data

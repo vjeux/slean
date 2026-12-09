@@ -2361,3 +2361,120 @@ pub mod entries15 {
         super::delab_lam(m)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// mdata
+
+/// `reflectDataValue t` (private, `Unhygienic.run`: no source information).
+pub fn reflect_data_value(t: &lean_types::lean::data::kv_map::DataValue) -> Syntax {
+    use lean_types::lean::data::kv_map::DataValueView;
+    let none = none_info();
+    let ident = |n: Name| lean_calls::init::meta::defs::lean_mk_ident(n).raw().clone();
+    match t.view() {
+        DataValueView::OfBool { v } => ident(name(&[if v { "true" } else { "false" }])),
+        DataValueView::OfNat { v } => quote_nat(v),
+        DataValueView::OfInt { v } => {
+            let s = v.to_string();
+            match s.strip_prefix('-') {
+                None => lean_calls::init::meta::defs::mk_num_lit(LString::new(&s), none.clone())
+                    .raw()
+                    .clone(),
+                Some(abs) => node(
+                    &none,
+                    name(&["term-_"]),
+                    vec![
+                        atom(&none, "-"),
+                        lean_calls::init::meta::defs::mk_num_lit(LString::new(abs), none.clone())
+                            .raw()
+                            .clone(),
+                    ],
+                ),
+            }
+        }
+        DataValueView::OfString { v } => lean_calls::init::meta::defs::mk_str_lit(v.clone(), none)
+            .raw()
+            .clone(),
+        DataValueView::OfName { v } => ident(v.clone()),
+        DataValueView::OfSyntax { .. } => node(&none, term_kind("hole"), vec![atom(&none, "_")]),
+    }
+}
+
+/// `delabMData`: the `[mdata k:v …] e` diagnostic under `pp.mdata`, `.(e)` for inaccessible
+/// patterns, the goal of an LHS marker, or the expression with its `pp.*` options.
+pub fn delab_m_data(m: &mut DelabM<'_>) -> RS {
+    use crate::delab_basic::{
+        delab, with_app_arg, with_app_fn, with_mdata_expr, with_mdata_options,
+    };
+    let e = get_expr(m);
+    if opt(m, crate::delab_options::get_pp_mdata)? {
+        let ExprView::Mdata { data_0: d, .. } = e.view() else {
+            return delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabMData", 880, 31);
+        };
+        use lean_types::ProdApi;
+        use lean_types::lean::data::kv_map::KVMapApi;
+        let entries: Vec<(Name, Syntax)> = d
+            .entries()
+            .iter()
+            .map(|kv| (kv.fst().clone(), reflect_data_value(kv.snd())))
+            .collect();
+        let inner = with_mdata_options(m, delab)?;
+        let info = ref_info(m);
+        let groups: Vec<Syntax> = entries
+            .into_iter()
+            .map(|(k, v)| {
+                let key = lean_calls::init::meta::defs::lean_mk_ident(k).raw().clone();
+                node(
+                    &info,
+                    name(&["group"]),
+                    vec![key, null_node(&info, vec![atom(&info, ":"), v])],
+                )
+            })
+            .collect();
+        let head = node(
+            &info,
+            name(&["group"]),
+            vec![
+                atom(&info, "["),
+                atom(&info, "mdata"),
+                null_node(&info, groups),
+                atom(&info, "]"),
+            ],
+        );
+        let stx = TSyntax::mk(node(
+            &info,
+            term_kind("mdataDiagnostic"),
+            vec![head, inner.raw().clone()],
+        ));
+        return crate::delab_basic::annotate_cur_pos(m, stx);
+    }
+    if lean_calls::lean::expr::inaccessible_q(&e).get().is_some() {
+        let s = with_mdata_expr(m, delab)?;
+        if m.ctx().in_pattern() {
+            let info = ref_info(m);
+            return Ok(TSyntax::mk(node(
+                &info,
+                term_kind("inaccessible"),
+                vec![atom(&info, ".("), s.raw().clone(), atom(&info, ")")],
+            )));
+        }
+        return Ok(s);
+    }
+    if lean_calls::lean::expr::is_lhs_goal_q(&e).get().is_some() {
+        return with_mdata_expr(m, |m| with_app_fn(m, |m| with_app_arg(m, delab)));
+    }
+    with_mdata_options(m, delab)
+}
+
+/// Port entries of the mdata delaborator.
+pub mod entries16 {
+    use super::*;
+
+    /// `reflectDataValue` (private).
+    pub fn reflect_data_value(t: lean_types::lean::data::kv_map::DataValue) -> TSyntax {
+        TSyntax::mk(super::reflect_data_value(&t))
+    }
+    /// `delabMData`.
+    pub fn delab_m_data(m: &mut DelabM<'_>) -> RS {
+        super::delab_m_data(m)
+    }
+}
