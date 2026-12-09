@@ -35,7 +35,6 @@ Lean.Compiler.LCNF.Decl.extendJoinPointContext = lcnf::join_points::decl_extend_
 Lean.Compiler.LCNF.Decl.commonJoinPointArgs = lcnf::join_points::decl_common_join_point_args
 Lean.Compiler.LCNF.toMonoType = lcnf::mono_types::to_mono_type_entry
 Lean.Compiler.LCNF.Decl.toMono = lcnf::to_mono::decl_to_mono
-Lean.Compiler.LCNF.computeSpecEntries = lcnf::spec_info::compute_spec_entries
 _private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.main = lcnf::specialize::specialize_main
 Lean.Compiler.LCNF.instInhabitedLitValue.default = lcnf::basic::inst_inhabited_lit_value_default
 # Lean.Compiler.LCNF.PhaseExt: keyed recording for build's B2 reuse (INCREMENTAL.md 11). Every
