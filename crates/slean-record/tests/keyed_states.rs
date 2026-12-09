@@ -1,0 +1,72 @@
+//! The typed recording of the safe API's extension writes (`slean_record::keyed`), on slean-rt
+//! alone.
+#![cfg(feature = "keyed")]
+
+use lean_obj::{LArray, LString, Obj, Value};
+use slean_record::{Read, keyed, recording};
+
+// Init is not linked: the runtime's panic path needs this symbol.
+#[unsafe(no_mangle)]
+pub extern "C" fn lean_io_eprintln(
+    _s: *mut slean_rt::lean::lean_object,
+) -> *mut slean_rt::lean::lean_object {
+    slean_rt::lean::lean_box(0)
+}
+
+/// The test environments are arrays of extension states.
+fn state_at(env: &Obj, idx: usize) -> Option<Obj> {
+    LArray::<Obj>::cast_ref(env).get(idx).cloned()
+}
+
+fn env_of(states: Vec<Obj>) -> Obj {
+    LArray::from_vec(states).into_obj()
+}
+
+/// spec 030 FR4: a command whose typed state writes leave the state structurally as it was (a
+/// scope pushed and popped) is a net no-op: its write is dropped. A changed state counts like an
+/// added entry, by content: the same change gives the same digest.
+#[test]
+fn typed_state_writes_version_by_content() {
+    keyed::set_state_fn(state_at);
+    let leaf = LString::new("leaf").into_obj();
+    let state = |n: usize| Obj::new_ctor(0, [leaf.clone(), Obj::boxed(n)], 0).finish();
+    let before = state(1);
+    // A rebuilt but structurally equal state (same children): no difference.
+    let ((), mut rec) = recording(|| {
+        keyed::write_state(40, 0, before.clone());
+        keyed::write_state(40, 0, before.clone());
+    });
+    assert_eq!(rec.writes, vec![Read::Ext { ext: 40 }]);
+    let same = env_of(vec![state(1)]);
+    assert_eq!(keyed::drop_noop_states(&mut rec, 1, &same), 1);
+    assert!(rec.writes.is_empty());
+    // A changed state: the write stays, versioned by the difference.
+    let digest = |after: usize| {
+        let ((), mut rec) = recording(|| keyed::write_state(41, 0, before.clone()));
+        let env = env_of(vec![state(after)]);
+        assert_eq!(keyed::drop_noop_states(&mut rec, 1, &env), 0);
+        assert_eq!(rec.writes, vec![Read::Ext { ext: 41 }]);
+        assert!(!rec.opaque.contains(&41));
+        rec.entries
+            .iter()
+            .find(|e| e.0 == 41)
+            .map(|e| e.1)
+            .expect("a content version")
+    };
+    assert_eq!(digest(2), digest(2));
+    assert_ne!(digest(2), digest(3));
+}
+
+/// spec 030 FR4: an entry written through the typed API versions its extension by the entry's
+/// structure, the same for equal entries.
+#[test]
+fn typed_entry_writes_version_by_content() {
+    let entry = |s: &str| Obj::new_ctor(0, [LString::new(s).into_obj(), Obj::boxed(3)], 0).finish();
+    let fp = |s: &str| {
+        let ((), rec) = recording(|| keyed::write_entry(42, &entry(s)));
+        assert_eq!(rec.writes, vec![Read::Ext { ext: 42 }]);
+        rec.entries[0]
+    };
+    assert_eq!(fp("a"), fp("a"));
+    assert_ne!(fp("a"), fp("b"));
+}

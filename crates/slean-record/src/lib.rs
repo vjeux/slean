@@ -229,6 +229,9 @@ struct FrameState {
     opaque: Vec<Fp>,
     key_writes: Vec<(Fp, Fp, Fp)>,
     whole: Vec<Fp>,
+    /// The thread that opened the frame.
+    #[cfg(feature = "keyed")]
+    thread: std::thread::ThreadId,
 }
 
 /// A recording frame. Cloning shares the frame, also across threads (for tasks spawned inside
@@ -253,6 +256,8 @@ impl Frame {
             opaque: Vec::new(),
             key_writes: Vec::new(),
             whole: Vec::new(),
+            #[cfg(feature = "keyed")]
+            thread: std::thread::current().id(),
         })))
     }
 
@@ -313,6 +318,45 @@ pub fn current_frame() -> Option<Frame> {
 pub fn push_frame() {
     RECORDING.store(true, std::sync::atomic::Ordering::Relaxed);
     CURRENT.with(|c| c.borrow_mut().push(Frame::new()));
+}
+
+/// The end-of-command check of the typed states (`keyed::drop_noop_states`), registered by
+/// `keyed::set_state_fn`.
+#[cfg(feature = "keyed")]
+type TypedNoopCheck = fn(&mut Recording, usize, &lean_obj::Obj) -> usize;
+
+#[cfg(feature = "keyed")]
+static TYPED_NOOP_CHECK: std::sync::OnceLock<TypedNoopCheck> = std::sync::OnceLock::new();
+
+#[cfg(feature = "keyed")]
+pub(crate) fn set_typed_noop_check(f: TypedNoopCheck) {
+    let _ = TYPED_NOOP_CHECK.set(f);
+}
+
+/// The number of frames open on this thread.
+#[cfg(feature = "keyed")]
+pub(crate) fn frame_depth() -> usize {
+    CURRENT.with(|c| c.borrow().len())
+}
+
+/// Whether the current frame was opened on this thread (its command runs here).
+#[cfg(feature = "keyed")]
+pub(crate) fn frame_is_local() -> bool {
+    CURRENT.with(|c| {
+        c.borrow()
+            .last()
+            .is_some_and(|f| f.0.lock().unwrap().thread == std::thread::current().id())
+    })
+}
+
+/// Whether the current frame already wrote extension `ext`.
+#[cfg(feature = "keyed")]
+pub(crate) fn frame_wrote(ext: Fp) -> bool {
+    CURRENT.with(|c| {
+        c.borrow()
+            .last()
+            .is_some_and(|f| f.0.lock().unwrap().written.contains_key(&Read::Ext { ext }))
+    })
 }
 
 /// Closes the innermost frame opened by [`push_frame`] and returns its reads.
@@ -1370,9 +1414,26 @@ pub unsafe extern "C" fn slean_record_command_end(
     {
         use std::io::Write;
         let syntax = COMMANDS.with(|c| c.borrow_mut().pop()).unwrap_or(0);
+        // The popped frame's depth, for the typed states it kept (`keyed::write_state`).
+        #[cfg(feature = "keyed")]
+        let depth = frame_depth() + 1;
         // `Command.State.env` is the state's first field.
         let env = unsafe { *((s as *const u8).add(8) as *const *mut std::ffi::c_void) };
-        let noop = unsafe { drop_noop_writes(&mut rec, env) };
+        // SAFETY: `env` is the command's final environment, alive for this call (`s` holds it).
+        let noop = unsafe {
+            let n = drop_noop_writes(&mut rec, env);
+            #[cfg(feature = "keyed")]
+            let n = n + TYPED_NOOP_CHECK.get().map_or(0, |check| {
+                check(
+                    &mut rec,
+                    depth,
+                    lean_obj::ffi::borrow::<lean_obj::Obj>(
+                        &(env as *mut lean_obj::ffi::lean_object),
+                    ),
+                )
+            });
+            n
+        };
         let input = finish(syntax, &rec);
         let _ = log
             .lock()

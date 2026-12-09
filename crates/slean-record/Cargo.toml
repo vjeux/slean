@@ -19,3 +19,5 @@ keyed = ["dep:lean-obj", "dep:lean-types"]
 [dev-dependencies]
 # The database's own name fingerprints, for `name_parts_fp`'s test.
 slean-db = { path = "../slean-db" }
+# Lean objects for the typed recording tests (slean-rt alone).
+slean-rt = { path = "../slean-rt", features = ["abi"] }

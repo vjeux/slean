@@ -35,7 +35,7 @@ After an edit, slean re-elaborates only the commands the edit can affect. Each c
 | FR1 | TODO: output fingerprints (added constants, messages) in `SLEAN_RECORD_LOG`, compared by `slean-record-report` for every reused command; TODO: the edit-replay oracle of INCREMENTAL.md 10 | integration, corpus |
 | FR2 | `records_in_order_without_duplicates_or_own_writes`; `extension_reads_see_versions_and_own_writes_are_not_reads`; `nested_frames_record_separately`; `tasks_record_into_the_spawning_frame`; `active_only_inside_a_frame` | unit |
 | FR3 | `keyed_reads_see_only_their_key` | unit |
-| FR4 | `entry_writes_version_by_content`; `state_diffs_see_only_what_changed`; `entry_fingerprints_are_structural`; `key_versions_follow_the_final_value` | unit |
+| FR4 | `entry_writes_version_by_content`; `state_diffs_see_only_what_changed`; `entry_fingerprints_are_structural`; `key_versions_follow_the_final_value`; `typed_state_writes_version_by_content`; `typed_entry_writes_version_by_content` | unit |
 | FR5 | `added_constants_get_fingerprints_from_their_command`; `local_constants_are_read_with_their_fingerprints` | unit |
 | FR6 | `volatile_results_are_not_cached` | unit |
 | FR7 | `verifying_traces_cut_off_on_unread_changes` | unit |
