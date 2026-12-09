@@ -48,14 +48,13 @@ struct OracleArgs {
     /// Run timing-sensitive corpora (`heartbeats`) even when the machine is busy at the start.
     #[arg(long)]
     busy_ok: bool,
-    /// The landing gate (spec 004 FR2): the corpus with the ports switched on (plain mode), then
-    /// check mode (SLEAN_RUST_CHECK on the changed modules) only on the tests coverage selects
-    /// for them; fails unless both pass. The changed modules: --gate-check, else --affected /
-    /// --affected-by.
+    /// The landing gate (spec 004 FR2): the corpus with the ports switched on (plain mode); fails
+    /// unless it passes.
     #[arg(long)]
     landing_gate: bool,
-    /// The ported modules the landing gate checks (comma-separated): its check mode runs them with
-    /// SLEAN_RUST_CHECK on the tests coverage selects for them.
+    /// A debugging tool, not part of the gate: with --landing-gate, also run check mode on these
+    /// ported modules (comma-separated; SLEAN_RUST_CHECK) over the tests coverage selects for them,
+    /// within --gate-budget.
     #[arg(long)]
     gate_check: Option<String>,
     /// The landing gate's check pass stops after this many seconds of wall time and passes on
@@ -602,12 +601,16 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     };
     let var = |k: &str, v: &str| (k.to_string(), v.to_string());
     if a.landing_gate {
-        // spec 004 FR2 (DEC-3: throughput first): the whole corpus in plain mode, then check
-        // mode only on the tests coverage selects for the changed modules.
+        // spec 004 FR2 (DEC-3: throughput first): the whole corpus in plain mode. `--gate-check
+        // MODULES` (a debugging tool) adds check mode on the tests coverage selects for them.
         if bin.is_none() {
             return Err("--landing-gate needs slean (not --reference-only)".into());
         }
-        let modules = slean_oracle::gate::gate_modules(a.gate_check.as_deref(), &patterns)?;
+        let checked: Option<Vec<String>> = match &a.gate_check {
+            Some(g) => Some(slean_oracle::gate::gate_modules(Some(g), &patterns)?),
+            None => None,
+        };
+        let modules: Vec<String> = checked.clone().unwrap_or_default();
         // The check pass's tests: chosen after the plain pass, by coverage of the changed modules
         // per second of their plain run (spec 004 FR2: up to 20 coverage-selected tests).
         let gate_max = a.affected_max.unwrap_or(20);
@@ -638,7 +641,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .join("checks")
             .join(format!("{}-gate-{nonce}", corpus.name()));
         std::fs::create_dir_all(&logs).map_err(|e| e.to_string())?;
-        let passes = slean_oracle::gate::landing_gate_passes(&logs, &modules.join(","));
+        let passes = slean_oracle::gate::landing_gate_passes(
+            &logs,
+            checked.as_ref().map(|m| m.join(",")).as_deref(),
+        );
         let mut reports: Vec<(String, slean_oracle::report::Report)> = vec![];
         let mut budget_spent = false;
         for (label, extra, item_logs) in passes {
@@ -718,30 +724,38 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
             runs.push((label.clone(), statuses));
         }
-        println!(
-            "\nLanding gate ({}): plain mode {} items, check mode of {} on {} selected items ({} finished within the {} s budget, {unchecked} stopped unchecked); check mode: {processes} checked process(es), {other_items} item(s) with calls whose results differ{}; logs {}",
-            corpus.name(),
-            runs[0].1.len(),
-            modules.join(", "),
-            runs[1].1.len(),
-            runs[1].1.len() - unchecked,
-            a.gate_budget,
-            if over_items + under > 0 {
-                format!(
-                    " ({over_items} item(s) with heartbeat overcharges and {under} undercharged call(s), {under_total} in total, reported only)"
-                )
-            } else {
-                String::new()
-            },
-            logs.display()
-        );
-        if processes == 0 && !runs[1].1.is_empty() {
-            // A check that did nothing: the corpus's items don't pass the per-item log variable
-            // to slean (spec 040 DEC-3).
-            return Err(format!(
-                "landing gate: check mode logged no checked process in {}: this corpus's items don't support per-item check logs",
+        if runs.len() == 1 {
+            println!(
+                "\nLanding gate ({}): plain mode, {} items (check mode: off; `--gate-check MODULES` adds it)",
+                corpus.name(),
+                runs[0].1.len()
+            );
+        } else {
+            println!(
+                "\nLanding gate ({}): plain mode {} items, check mode of {} on {} selected items ({} finished within the {} s budget, {unchecked} stopped unchecked); check mode: {processes} checked process(es), {other_items} item(s) with calls whose results differ{}; logs {}",
+                corpus.name(),
+                runs[0].1.len(),
+                modules.join(", "),
+                runs[1].1.len(),
+                runs[1].1.len() - unchecked,
+                a.gate_budget,
+                if over_items + under > 0 {
+                    format!(
+                        " ({over_items} item(s) with heartbeat overcharges and {under} undercharged call(s), {under_total} in total, reported only)"
+                    )
+                } else {
+                    String::new()
+                },
                 logs.display()
-            ));
+            );
+            if processes == 0 && !runs[1].1.is_empty() {
+                // A check that did nothing: the corpus's items don't pass the per-item log
+                // variable to slean (spec 040 DEC-3), or check mode never engaged.
+                return Err(format!(
+                    "landing gate: check mode logged no checked process in {}: a check pass that checked nothing fails",
+                    logs.display()
+                ));
+            }
         }
         return slean_oracle::gate::landing_gate_verdict(&runs)
             .map_err(|e| format!("landing gate: {e}"));

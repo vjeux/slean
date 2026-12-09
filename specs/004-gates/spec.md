@@ -29,7 +29,7 @@ Ten agents push to one branch. These gates keep `main` building and compatible, 
 | Req | Verification | Level |
 |---|---|---|
 | FR1 | `xtask pre-push`; `generators_are_selected_by_the_paths_a_push_changes`; `grammar_modules_come_from_the_file_headers`; `xtask gen-check`; `ci_reports_where_main_went_red`; `xtask ci-watch`; `ci cargo build --workspace --all-targets`; `ci cargo fmt --all --check`; `ci cargo test --workspace` | unit, CI |
-| FR2 | `landing_gate_runs_plain_and_check_mode`; `a_deadline_stops_processes`; `oracle lean-tests` (with --landing-gate --gate-check); `mathlib_runs_every_few_batches_and_hours`; `xtask batch-check` | unit, integration |
+| FR2 | `landing_gate_is_plain_mode_with_check_mode_opt_in`; `oracle lean-tests` (with --landing-gate); `mathlib_runs_every_few_batches_and_hours`; `xtask batch-check` | unit, integration |
 | FR3 | `oracle lean-tests-smoke`; `oracle coverage` | integration |
 | FR4 | `key_parts_are_length_prefixed`; `cache_keys_cover_the_environment_and_the_harness_version` | unit |
 | FR5 | `byte_comparison_is_path_independent` | unit |

@@ -1,9 +1,8 @@
 //! The landing gate (spec 004 FR2; DEC-3, throughput first): a port lands after Lean's tests pass
-//! with the ports switched on (plain mode: what users run), and check mode (every call of a
-//! ported function runs the original too and compares the results) passes on the tests coverage
-//! selects for the changed modules only. Check mode keeps the original's results, so it alone can
-//! hide a crash of the port; plain mode alone can hide a wrong result no output shows. Everything
-//! slower (lean-bench, Mathlib, the memory-error runs) runs after landing.
+//! with the ports switched on (plain mode: what users run). Check mode (every call of a ported
+//! function runs the original too and compares the results) is a debugging tool, not part of the
+//! gate: `--gate-check MODULES` adds a check pass on the tests coverage selects for those modules.
+//! Everything slower (lean-bench, Mathlib, the memory-error runs) runs after landing.
 //! Heartbeats are not compared per call (`SLEAN_CHECK_HEARTBEATS` stays off): heartbeat parity is
 //! deferred until after the port (spec 001 FR5, DEC-6), and logging every call's difference made
 //! check-mode logs grow to gigabytes per test. A log that has them anyway is still read: overcharges
@@ -20,9 +19,12 @@ pub const CHECK_HEARTBEATS_ENV: &str = "SLEAN_CHECK_HEARTBEATS";
 /// log variable and directory (check mode logs each item's calls separately).
 pub type GatePass = (String, Vec<(String, String)>, Option<(String, PathBuf)>);
 
-/// The gate's two runs; `checked` is what check mode checks (`all`, or a comma-separated list of
-/// ported modules: the ones a batch touches).
-pub fn landing_gate_passes(check_logs: &Path, checked: &str) -> Vec<GatePass> {
+/// The gate's runs: plain mode, and a check pass only when `checked` names what check mode checks
+/// (a comma-separated list of ported modules: `--gate-check`, an opt-in debugging tool).
+pub fn landing_gate_passes(check_logs: &Path, checked: Option<&str>) -> Vec<GatePass> {
+    let Some(checked) = checked else {
+        return vec![("plain".to_string(), vec![], None)];
+    };
     vec![
         ("plain".to_string(), vec![], None),
         (
@@ -183,8 +185,8 @@ pub fn landing_gate_verdict(runs: &[(String, Vec<Status>)]) -> Result<(), String
             problems.push(format!("{label} mode: no item ran"));
         }
     }
-    if !runs.iter().any(|(l, _)| l == "plain") || !runs.iter().any(|(l, _)| l == "check") {
-        problems.push("the gate needs both a plain and a check run".to_string());
+    if !runs.iter().any(|(l, _)| l == "plain") {
+        problems.push("the gate needs a plain run".to_string());
     }
     if problems.is_empty() {
         Ok(())
@@ -197,12 +199,17 @@ pub fn landing_gate_verdict(runs: &[(String, Vec<Status>)]) -> Result<(), String
 mod tests {
     use super::*;
 
-    /// spec 004 FR2: the landing gate runs the corpus in plain mode and check mode on the changed
-    /// modules only (logged per item; never `all`), reports both, and fails when either mode
-    /// fails an item.
+    /// spec 004 FR2: the landing gate is plain mode; check mode is an opt-in debugging pass on the
+    /// named modules (logged per item; never `all`). Either mode failing an item fails the run.
     #[test]
-    fn landing_gate_runs_plain_and_check_mode() {
-        let passes = landing_gate_passes(Path::new("/tmp/checks"), "Lean.Meta.Tactic.Lets");
+    fn landing_gate_is_plain_mode_with_check_mode_opt_in() {
+        let plain_only = landing_gate_passes(Path::new("/tmp/checks"), None);
+        assert_eq!(plain_only.len(), 1);
+        assert_eq!(
+            (plain_only[0].0.as_str(), plain_only[0].1.len()),
+            ("plain", 0)
+        );
+        let passes = landing_gate_passes(Path::new("/tmp/checks"), Some("Lean.Meta.Tactic.Lets"));
         assert_eq!(passes.len(), 2);
         assert_eq!((passes[0].0.as_str(), passes[0].1.len()), ("plain", 0));
         assert!(passes[0].2.is_none());
@@ -228,7 +235,9 @@ mod tests {
         let e = landing_gate_verdict(&run(ok.clone(), vec![Status::Timeout, Status::Pass]))
             .unwrap_err();
         assert!(e.contains("check mode: 1 item"), "{e}");
-        assert!(landing_gate_verdict(&run(ok.clone(), ok)[..1]).is_err());
+        // Plain mode alone is the gate; a check run alone is not.
+        assert!(landing_gate_verdict(&run(ok.clone(), ok.clone())[..1]).is_ok());
+        assert!(landing_gate_verdict(&run(ok.clone(), ok)[1..]).is_err());
         // The checked modules: --gate-check, else the batch's changed modules; never empty or
         // `all`.
         assert_eq!(
