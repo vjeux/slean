@@ -117,7 +117,7 @@ lean_obj::import! {
     /// `Lean.Elab.Tactic.focusAndDone`
     pub fn focus_and_done<T0: lean_obj::Value>(m: &mut lean_types::monad::TacticM<'_>, tactic1: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_focusAndDone"(_, tactic1, m..8);
     /// `Lean.Elab.Tactic.adaptExpander`
-    pub fn adapt_expander(exp0: lean_obj::Obj, a1: lean_types::init::prelude::Syntax, a2: &lean_types::lean::elab::tactic::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::elab::term::term_elab_m::TacticState>, a4: &lean_types::lean::elab::term::term_elab_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::elab::term::term_elab_m::TermState>, a6: &lean_types::lean::meta::basic::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a8: &lean_types::lean::core_m::Context, a9: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_adaptExpander";
+    pub fn adapt_expander(m: &mut lean_types::monad::TacticM<'_>, exp0: lean_obj::Obj, a1: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_adaptExpander"(exp0, a1, m..8);
     /// `Lean.Elab.Tactic.getMainTarget`
     pub fn get_main_target(m: &mut lean_types::monad::TacticM<'_>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_getMainTarget"(m..8);
     /// `Lean.Elab.Tactic.getMainDecl`

@@ -7,7 +7,7 @@ use proc_macro2::TokenStream as Tokens;
 use quote::{format_ident, quote};
 use syn::parse::{Parse, ParseStream};
 use syn::punctuated::Punctuated;
-use syn::{Ident, LitStr, Path, Token, Type, braced, bracketed, parenthesized};
+use syn::{Ident, LitInt, LitStr, Path, Token, Type, braced, bracketed, parenthesized};
 
 /// A C type of the ABI: `O` (an object pointer) or a scalar.
 #[derive(Clone, Copy, PartialEq)]
@@ -224,6 +224,8 @@ enum EioValue {
     Bool,
     /// A scalar other than `Bool` and `Char`, boxed as lean.h boxes it (`IntoBoxed`).
     Scalar,
+    /// An enumeration (`eio u8 as Enum`): its representation, boxed.
+    Enum(CTy),
     Object,
 }
 
@@ -267,6 +269,10 @@ impl RetKind {
                     EioValue::Unit => quote!(|_| ::lean_obj::Obj::boxed(0)),
                     EioValue::Bool => quote!(|b: bool| ::lean_obj::Obj::boxed(b as usize)),
                     EioValue::Scalar => quote!(::lean_obj::ffi::IntoBoxed::into_boxed),
+                    EioValue::Enum(c) => {
+                        let t = c.tokens();
+                        quote!(|e| <#t as ::lean_obj::ffi::IntoBoxed>::into_boxed(e as #t))
+                    }
                     EioValue::Object => quote!(::lean_obj::Value::into_obj),
                 };
                 quote!(::lean_obj::ffi::into_raw(::lean_obj::closure::est_out(
@@ -291,6 +297,12 @@ fn parse_ret(input: ParseStream) -> syn::Result<(RetKind, Type)> {
             EioValue::Unit
         } else {
             match scalar_type(&ty) {
+                // `eio u8 as Enum`: an enumeration, its representation boxed.
+                Some(Kind::Scalar(c)) if input.peek(Token![as]) => {
+                    input.parse::<Token![as]>()?;
+                    let _path: Type = input.parse()?;
+                    EioValue::Enum(c)
+                }
                 Some(Kind::Bool) => EioValue::Bool,
                 Some(Kind::Scalar(_)) => EioValue::Scalar,
                 Some(_) => {
@@ -696,11 +708,13 @@ pub(crate) enum InitStep {
         scalar: Option<CTy>,
     },
     /// An eager constant: its Rust value if it is a `global` port, else computed by the
-    /// interpreter from the declaration's IR (`scalar`: its C type, for a scalar constant).
+    /// interpreter from the declaration's IR (`scalar`: its C type, for a scalar constant), or
+    /// boxed natively from the integer literal its body boxes (`boxed`).
     Constant {
         sym: Ident,
         decl: LitStr,
         scalar: Option<CTy>,
+        boxed: Option<(CTy, LitInt)>,
     },
 }
 
@@ -732,12 +746,21 @@ fn init_step_list(input: ParseStream) -> syn::Result<Vec<InitStep>> {
             kw(&inner, "constant")?;
             let sym: Ident = inner.parse()?;
             let decl: LitStr = inner.parse()?;
-            let scalar = if inner.peek(Ident) {
-                Some(parse_cty(&inner)?)
-            } else {
-                None
-            };
-            out.push(InitStep::Constant { sym, decl, scalar });
+            let mut boxed = None;
+            let mut scalar = None;
+            if peek_kw(&inner, "box") {
+                inner.parse::<Ident>()?;
+                let t = parse_cty(&inner)?;
+                boxed = Some((t, inner.parse::<LitInt>()?));
+            } else if inner.peek(Ident) {
+                scalar = Some(parse_cty(&inner)?);
+            }
+            out.push(InitStep::Constant {
+                sym,
+                decl,
+                scalar,
+                boxed,
+            });
         }
         if inner.peek(Token![,]) {
             inner.parse::<Token![,]>()?;
@@ -1573,8 +1596,25 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                 }
                 InitStep::Constant {
                     sym,
+                    boxed: Some((c, n)),
+                    ..
+                } => {
+                    let sym_s = sym.to_string();
+                    let t = c.tokens();
+                    quote! {
+                        let v = ::lean_obj::ffi::into_raw(
+                            <#t as ::lean_obj::ffi::IntoBoxed>::into_boxed(#n as #t),
+                        );
+                        lean_mark_persistent(v);
+                        #sym = v;
+                        ::slean_leanobj::port::set_original_global(#sym_s, v);
+                    }
+                }
+                InitStep::Constant {
+                    sym,
                     decl,
                     scalar: Some(c),
+                    ..
                 } => {
                     let sym_s = sym.to_string();
                     let t = c.tokens();
@@ -1832,6 +1872,18 @@ mod tests {
         let p: Port = syn::parse_str(port).expect("a port item");
         let (t, _) = expand_port(&p).expect("expands");
         t.to_string()
+    }
+
+    /// spec 016 FR16: an enumeration in an `EST.Out` (`eio u8 as Enum`, grind's `satisfied`
+    /// functions) parses, and its representation is boxed.
+    #[test]
+    fn eio_enumerations_are_boxed_representations() {
+        let s = expanded(
+            r#"port "Lean.Meta.Grind.s" = crate::s {
+                fn l_s(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio u8 as lean_types::Lbool via lean_types::monad::CoreM<'_>;
+            }"#,
+        );
+        assert!(s.contains("into_boxed (e as u8)"), "{s}");
     }
 
     /// spec 016 FR5: a handle's compared state cells go to `monadic`, its contexts to neither.

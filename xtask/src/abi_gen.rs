@@ -591,6 +591,35 @@ fn c_init_calls(text: &str, fname: &str) -> Option<Vec<String>> {
 /// the module swaps whole. The required symbols come from the compiled objects (`--obj`, default
 /// `target/slean/obj`, from `cargo xtask slean`) and Lean's build (`--lean-build`, the directory
 /// with `lib/temp/libleanshell.a`).
+/// A computed constant whose IR body boxes an integer literal (`let x : T := n; let y := box x;
+/// ret y`, the boxing pass's `_boxed_const_` constants): its Rust type and the literal, which
+/// `init!` boxes natively instead of interpreting the body (spec 016 FR22).
+fn boxed_literal(d: &slean_ir::types::Decl) -> Option<(&'static str, u64)> {
+    use slean_ir::types::{Arg, Decl, Expr, Instr, IrType, LitVal, Nat, Terminal};
+    let Decl::Fdecl { params, body, .. } = d else {
+        return None;
+    };
+    let [
+        Instr::Vdecl(x, t, Expr::Lit(LitVal::Num(Nat::Small(n)), _)),
+        Instr::Vdecl(y, _, Expr::Box(_, bx)),
+    ] = body.instrs.as_slice()
+    else {
+        return None;
+    };
+    if !params.is_empty() || bx != x || body.term != Terminal::Ret(Arg::Var(*y)) {
+        return None;
+    }
+    let t = match t {
+        IrType::UInt8 => "u8",
+        IrType::UInt16 => "u16",
+        IrType::UInt32 => "u32",
+        IrType::UInt64 => "u64",
+        IrType::USize => "usize",
+        _ => return None,
+    };
+    Some((t, *n))
+}
+
 fn write_exports(args: &[String]) -> Result<(), String> {
     use std::collections::{BTreeMap, BTreeSet};
     use std::fmt::Write as _;
@@ -770,12 +799,12 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                                 }
                                 Step::Constant { name, .. } => {
                                     let sym = c(name);
-                                    let scalar = ir
-                                        .decls
-                                        .iter()
-                                        .find(|d| d.name() == name)
-                                        .is_some_and(|d| d.result_type().is_scalar());
-                                    if scalar {
+                                    let decl = ir.decls.iter().find(|d| d.name() == name);
+                                    let scalar =
+                                        decl.is_some_and(|d| d.result_type().is_scalar());
+                                    if let Some((t, n)) = decl.and_then(boxed_literal) {
+                                        format!("constant {sym} \"{name}\" box {t} {n}")
+                                    } else if scalar {
                                         let Some((_, t)) =
                                             parts.scalars.iter().find(|(g, _)| *g == sym)
                                         else {

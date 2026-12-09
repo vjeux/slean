@@ -78,6 +78,7 @@ pub unsafe fn compare(
     lean: impl FnOnce() -> *mut lean_object,
 ) -> Checked {
     unsafe {
+        let refs = &live_refs!(refs);
         let snapshot: Vec<*mut lean_object> = refs.iter().map(|&r| lean_st_ref_get(r)).collect();
         for &o in owned {
             lean_inc(o);
@@ -285,10 +286,17 @@ pub unsafe fn monadic_cells(
     if !port::checked(module) {
         return port();
     }
-    // SAFETY: `restored` are live references (the caller's contract). Each snapshot is an owned
-    // reference to a state, put back before Lean's run and released at the end; Lean's final
-    // states are owned references stored back after the comparison.
+    // SAFETY: `restored` are live references (the caller's contract) or placeholders, which
+    // `live_refs` drops. Each restored cell is held by a reference of ours until its final state is
+    // stored back: an owned slot's cell would otherwise be freed when `compare` releases the
+    // caller's references, before that store. Each snapshot is an owned reference to a state, put
+    // back before Lean's run and released at the end; Lean's final states are owned references
+    // stored back after the comparison.
     unsafe {
+        let restored = &live_refs!(restored);
+        for &r in restored {
+            lean_inc(r);
+        }
         let snapshot: Vec<*mut lean_object> =
             restored.iter().map(|&r| lean_st_ref_get(r)).collect();
         let lean_final = std::cell::RefCell::new(Vec::new());
@@ -316,9 +324,30 @@ pub unsafe fn monadic_cells(
         for s in snapshot {
             lean_dec(s);
         }
+        for &r in restored {
+            lean_dec(r);
+        }
         res
     }
 }
+
+/// lean.h's `LeanRef`: the tag of an `ST.Ref` object.
+const LEAN_REF: u8 = 253;
+
+/// The slot values among `$cells` that are `ST.Ref` objects, as a `Vec`. Compiled callers pass a
+/// placeholder for a state slot the callee does not use (`box(0)`, or a static object), which is
+/// neither snapshotted, compared nor restored. Expands inside the caller's `unsafe` block: each
+/// non-scalar value must be a live or static object, whose header is readable.
+macro_rules! live_refs {
+    ($cells:expr) => {
+        $cells
+            .iter()
+            .copied()
+            .filter(|&r| !r.is_null() && !lean_is_scalar(r) && lean_ptr_tag(r) == LEAN_REF)
+            .collect::<Vec<*mut lean_object>>()
+    };
+}
+use live_refs;
 
 unsafe extern "C" {
     static l_Lean_interruptExceptionId: *mut lean_object;

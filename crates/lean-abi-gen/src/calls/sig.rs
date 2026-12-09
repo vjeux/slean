@@ -147,6 +147,32 @@ fn unfold_step(tdb: &crate::types::TypeDb, st: &mut Local, e: ExprId) -> Option<
     Some(out)
 }
 
+/// Whether the constant `n` is a monad (one with a handle) or a monad's building block, whose
+/// unfolding's binders are the monad's (context, state cell, world), not a function's own.
+fn is_monad(n: &str) -> bool {
+    super::skeleton::HANDLES.iter().any(|(m, _, _)| *m == n)
+        || super::skeleton::IMPORT_HANDLES
+            .iter()
+            .any(|(m, _, _, _)| *m == n)
+        || matches!(
+            n,
+            "ReaderT"
+                | "StateT"
+                | "StateRefT'"
+                | "EStateM"
+                | "EIO"
+                | "IO"
+                | "BaseIO"
+                | "ST"
+                | "EST"
+                | "StateM"
+                | "ReaderM"
+                | "StateCpsT"
+                | "ExceptCpsT"
+                | "Id"
+        )
+}
+
 /// The signature of a compiled function of type `ty` (a term of `st`) whose IR takes `arity`
 /// parameters: the type's binders, then those its codomain unfolds to, until there are `arity`.
 /// `None` when the codomain stops unfolding before (an opaque or ill-typed signature).
@@ -174,8 +200,30 @@ pub fn signature(
             ExprView::MData(_, x) => e = x,
             _ => {
                 if !unfolded {
-                    monad = crate::calls::head_const(st, e);
+                    let h = crate::calls::head_const(st, e);
+                    let name = h.map(|n| tdb.name(n));
+                    // A transformer adding no binders (`OptionT m α := m (Option α)`,
+                    // `ExceptT ε m α := m (Except ε α)`): the monad is the one it transforms, so
+                    // that its handle applies, with the transformed result.
+                    if matches!(name.as_deref(), Some("OptionT" | "ExceptT")) {
+                        e = unfold_step(tdb, st, e)?;
+                        continue;
+                    }
+                    // An abbreviation of a function type (`Tactic := Syntax → TacticM Unit`,
+                    // `TermElab`, `CommandElab`): its binders are the declaration's own, and the
+                    // monad comes after them. A known monad, or a monad's building block, is not
+                    // one (`ReaderT ρ m α` unfolds to a function type too).
+                    if let Some(n) = name.as_deref()
+                        && !is_monad(n)
+                        && let Some(next) = unfold_step(tdb, st, e)
+                        && matches!(st.expr_view(next), ExprView::Pi(..))
+                    {
+                        e = next;
+                        continue;
+                    }
+                    monad = h;
                     unfolded = true;
+                    continue;
                 }
                 e = unfold_step(tdb, st, e)?;
             }

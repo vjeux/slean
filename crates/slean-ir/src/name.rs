@@ -41,6 +41,34 @@ impl Name {
         Name::from_comps(s.split('.').map(|c| Comp::Str(c.into())).collect())
     }
 
+    /// The name that [`Display`](fmt::Display) printed as `s` (Lean's `Name.toString`): a `«…»`
+    /// component is a string component taken verbatim, any other all-digit component a numeric
+    /// one (`_private.M.0.f`).
+    pub fn parse_escaped(s: &str) -> Name {
+        let mut comps = Vec::new();
+        let mut rest = s;
+        while !rest.is_empty() {
+            let (comp, after) = if let Some(r) = rest.strip_prefix('«') {
+                let end = r.find('»').unwrap_or(r.len());
+                (
+                    Comp::Str(r[..end].into()),
+                    r.get(end + '»'.len_utf8()..).unwrap_or(""),
+                )
+            } else {
+                let end = rest.find('.').unwrap_or(rest.len());
+                let c = &rest[..end];
+                let comp = match c.parse::<u64>() {
+                    Ok(i) if c.bytes().all(|b| b.is_ascii_digit()) => Comp::Num(i),
+                    _ => Comp::Str(c.into()),
+                };
+                (comp, &rest[end..])
+            };
+            comps.push(comp);
+            rest = after.strip_prefix('.').unwrap_or(after);
+        }
+        Name::from_comps(comps)
+    }
+
     pub fn comps(&self) -> &[Comp] {
         &self.0
     }
@@ -352,6 +380,20 @@ pub fn module_init_fn_name(module: &Name, pkg: Option<&str>, phases: IrPhases) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 016 FR22: `init!` names a computed constant by its printed name; a private one has a
+    /// numeric component, and an escaped component holds dots.
+    #[test]
+    fn printed_names_parse_back() {
+        let private = Name::from_dotted("_private.Lean.Parser.Term.Basic")
+            .num(0)
+            .str("Lean")
+            .str("Parser")
+            .str("binderDefaultM");
+        assert_eq!(Name::parse_escaped(&private.to_string()), private);
+        let escaped = Name::from_dotted("a").str("0").str("b.c").num(3);
+        assert_eq!(Name::parse_escaped(&escaped.to_string()), escaped);
+    }
 
     fn n(s: &str) -> Name {
         Name::from_dotted(s)

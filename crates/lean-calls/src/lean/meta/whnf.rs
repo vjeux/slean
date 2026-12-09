@@ -54,7 +54,7 @@ lean_obj::import! {
     /// `Lean.Meta.reduceRecMatcher?`
     pub fn reduce_rec_matcher_q(m: &mut lean_types::monad::MetaM<'_>, e0: &lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_reduceRecMatcher_x3f"(e0, m..4);
     /// `_private.Lean.Meta.WHNF.0.Lean.Meta.smartUnfoldingReduce?.go`
-    pub fn smart_unfolding_reduce_q_go(e0: lean_types::lean::expr::Expr, a1: &lean_types::lean::meta::basic::Context, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a3: &lean_types::lean::core_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_WHNF_0__Lean_Meta_smartUnfoldingReduce_x3f_go";
+    pub fn smart_unfolding_reduce_q_go(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_WHNF_0__Lean_Meta_smartUnfoldingReduce_x3f_go"(e0, m..4);
     /// `_private.Lean.Meta.WHNF.0.Lean.Meta.cleanupNatOffsetMajor`
     pub fn cleanup_nat_offset_major(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_WHNF_0__Lean_Meta_cleanupNatOffsetMajor"(e0, m..4);
     /// `Lean.Meta.unfoldDefinition`
@@ -130,7 +130,7 @@ lean_obj::import! {
     /// `Lean.Meta.mkSmartUnfoldingNameFor`
     pub fn mk_smart_unfolding_name_for(decl_name0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name = "l_Lean_Meta_mkSmartUnfoldingNameFor";
     /// `_private.Lean.Meta.WHNF.0.Lean.Meta.smartUnfoldingReduce?.goMatch`
-    pub fn go_match(e0: &lean_types::lean::expr::Expr, a1: &lean_types::lean::meta::basic::Context, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a3: &lean_types::lean::core_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_WHNF_0__Lean_Meta_smartUnfoldingReduce_x3f_goMatch";
+    pub fn go_match(m: &mut lean_types::monad::MetaM<'_>, e0: &lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_WHNF_0__Lean_Meta_smartUnfoldingReduce_x3f_goMatch"(e0, m..4);
     /// `_private.Lean.Meta.WHNF.0.Lean.Meta.isQuotRecStuck?`
     pub fn is_quot_rec_stuck_q(m: &mut lean_types::monad::MetaM<'_>, rec_val0: &lean_types::lean::declaration::QuotVal, rec_args1: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::Option<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_WHNF_0__Lean_Meta_isQuotRecStuck_x3f"(rec_val0, rec_args1, m..4);
     /// `Lean.Expr.toCtorIfLit`

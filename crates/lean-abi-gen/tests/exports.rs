@@ -69,3 +69,36 @@ fn extern_declarations_become_native_entries() {
         exported.code
     );
 }
+
+/// spec 016 FR24: a monad transformer adding no binders over a known monad (`OptionT MetaM`), and
+/// an abbreviation of a function type into one (`Tactic := Syntax → TacticM Unit`), get that
+/// monad's handle form, with the transformed result.
+#[test]
+fn transformers_and_abbreviations_get_handles() {
+    let sysroot =
+        std::env::var_os("LEAN_SYSROOT").expect("LEAN_SYSROOT names the Lean v4.36.0 toolchain");
+    let search = vec![std::path::Path::new(&sysroot).join("lib").join("lean")];
+    let mut tdb = TypeDb::load(&search[0]).expect("the toolchain's .olean files load");
+    let _ = tdb.emit_views(&|m: &str| !m.starts_with("Lake"));
+    let env = slean_ir::fileenv::FileEnv::open_modules(
+        &["Init", "Std", "Lean"].map(slean_ir::name::Name::from_dotted),
+        &search,
+    )
+    .expect("the environment opens");
+    let mut st = slean_term::Local::new(tdb.db.terms());
+    let inline = Default::default();
+    let imports = |m: &str, st: &mut slean_term::Local| {
+        let ir = lean_abi_gen::calls::module_ir(&search, m).expect("its IR loads");
+        lean_abi_gen::calls::skeleton::module_imports(&tdb, &env, st, &ir.decls, &inline).code
+    };
+    let offset = imports("Lean.Meta.Offset", &mut st);
+    assert!(
+        offset.contains("pub fn eval_nat(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_obj::Nat>, lean_types::lean::exception::Exception> = \"l_Lean_Meta_evalNat\"(e0, m..4);"),
+        "{offset}"
+    );
+    let tactic = imports("Lean.Elab.Tactic.Basic", &mut st);
+    assert!(
+        tactic.contains("pub fn eval_tactic(m: &mut lean_types::monad::TacticM<'_>, stx0: lean_types::init::prelude::Syntax)"),
+        "{tactic}"
+    );
+}

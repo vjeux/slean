@@ -1278,7 +1278,7 @@ pub fn eval_constant_for_init(module: &str, decl: &str) -> Result<usize, String>
         }
     };
     let interp = Interp::new(env);
-    let f = intern(&Name::from_dotted(decl));
+    let f = intern(&Name::parse_escaped(decl));
     let v = interp.catch(|| interp.eval_body(f))?;
     Ok(v as usize)
 }
