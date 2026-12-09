@@ -94,6 +94,9 @@ pub type GrindM<'a> = ReaderLayer<
 >;
 /// `GoalM := StateRefT Goal GrindM`.
 pub type GoalM<'a> = StateLayer<'a, meta::tactic::grind::types::Goal, GrindM<'a>>;
+/// `RingM := ReaderT RingM.Context GoalM` (`Lean/Meta/Tactic/Grind/Arith/CommRing/RingM.lean`).
+pub type RingM<'a> =
+    ReaderLayer<'a, meta::tactic::grind::arith::comm_ring::ring_m::Context, GoalM<'a>>;
 
 pub struct SymFamily;
 pub struct GrindFamily;

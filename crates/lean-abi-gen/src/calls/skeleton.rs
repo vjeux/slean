@@ -476,6 +476,13 @@ pub(crate) const IMPORT_HANDLES: &[(&str, &str, usize, &str)] = &[
     ("Lean.Meta.Sym.SymM", "SymM", 6, "-r-c-c"),
     ("Lean.Meta.Grind.GrindM", "GrindM", 9, "--r-r-c-c"),
     ("Lean.Meta.Grind.GoalM", "GoalM", 10, "r--r-r-c-c"),
+    // `ReaderT RingM.Context GoalM`.
+    (
+        "Lean.Meta.Grind.Arith.CommRing.RingM",
+        "RingM",
+        11,
+        "-r--r-r-c-c",
+    ),
 ];
 
 /// A type for lean-calls: lean-types' spelling (`safe_views`), from outside lean-types.
