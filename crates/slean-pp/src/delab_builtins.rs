@@ -1259,3 +1259,150 @@ pub mod entries8 {
         super::delab_lazy_binop(m, 6, "term_*>_", "*>")
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Ranges
+
+fn notation_and_not_explicit(m: &mut DelabM<'_>) -> Result<bool, Exception> {
+    Ok(opt(m, crate::delab_options::get_pp_notation)?
+        && !opt(m, crate::delab_options::get_pp_explicit)?)
+}
+
+fn has_num_args(m: &DelabM<'_>, n: usize) -> bool {
+    lean_calls::lean::expr::get_app_num_args(&get_expr(m)) == Nat::small(n)
+}
+
+/// The two-bound range notations (`a...=b`, `a...b`, `a<...=b`, `a<...b`): `Std.«kind»`.
+fn delab_range2(m: &mut DelabM<'_>, kind: &str, op: &str) -> RS {
+    use crate::delab_basic::{delab, with_app_arg, with_app_fn};
+    if !notation_and_not_explicit(m)? || !has_num_args(m, 3) {
+        return failure(m);
+    }
+    let a = with_app_fn(m, |m| with_app_arg(m, delab))?;
+    let b = with_app_arg(m, delab)?;
+    let info = ref_info(m);
+    Ok(TSyntax::mk(node(
+        &info,
+        name(&["Std", kind]),
+        vec![a.raw().clone(), atom(&info, op), b.raw().clone()],
+    )))
+}
+
+/// The one-bound range notations: `b...*`, `b<...*` (lower) and `*...=b`, `*...b` (upper).
+fn delab_range1(m: &mut DelabM<'_>, kind: &str, op: &str, lower: bool) -> RS {
+    if !notation_and_not_explicit(m)? || !has_num_args(m, 2) {
+        return failure(m);
+    }
+    let b = crate::delab_basic::with_app_arg(m, crate::delab_basic::delab)?;
+    let info = ref_info(m);
+    let args = if lower {
+        vec![b.raw().clone(), atom(&info, op)]
+    } else {
+        vec![atom(&info, op), b.raw().clone()]
+    };
+    Ok(TSyntax::mk(node(&info, name(&["Std", kind]), args)))
+}
+
+/// `delabRii`: `*...*`.
+pub fn delab_rii(m: &mut DelabM<'_>) -> RS {
+    if !notation_and_not_explicit(m)? || !has_num_args(m, 1) {
+        return failure(m);
+    }
+    let info = ref_info(m);
+    Ok(TSyntax::mk(node(
+        &info,
+        name(&["Std", "term*...*"]),
+        vec![atom(&info, "*...*")],
+    )))
+}
+
+/// `delabRange`: `[start : stop : step]`, omitting a `0` start and a `1` step.
+pub fn delab_range(m: &mut DelabM<'_>) -> RS {
+    use crate::delab_basic::{delab, with_nary_arg};
+    if !opt(m, crate::delab_options::get_pp_notation)? || !has_num_args(m, 4) {
+        return failure(m);
+    }
+    let is = |m: &DelabM<'_>, v: usize| {
+        lean_calls::lean::expr::nat_q(get_expr(m)).get() == Some(&Nat::small(v))
+    };
+    let start = with_nary_arg(m, 0, |m| {
+        if is(m, 0) {
+            Ok(None)
+        } else {
+            delab(m).map(Some)
+        }
+    })?;
+    let stop = with_nary_arg(m, 1, delab)?;
+    let step = with_nary_arg(m, 2, |m| {
+        if is(m, 1) {
+            Ok(None)
+        } else {
+            delab(m).map(Some)
+        }
+    })?;
+    let info = ref_info(m);
+    let k = |s: &str| name(&["Std", "Legacy", "Range", s]);
+    let (l, c, r) = (atom(&info, "["), atom(&info, ":"), atom(&info, "]"));
+    let stop = stop.raw().clone();
+    let stx = match (start, step) {
+        (Some(a), Some(s)) => node(
+            &info,
+            k("term[_:_:_]"),
+            vec![l, a.raw().clone(), c.clone(), stop, c, s.raw().clone(), r],
+        ),
+        (Some(a), None) => node(&info, k("term[_:_]"), vec![l, a.raw().clone(), c, stop, r]),
+        (None, Some(s)) => node(
+            &info,
+            k("term[:_:_]"),
+            vec![l, c.clone(), stop, c, s.raw().clone(), r],
+        ),
+        (None, None) => node(&info, k("term[:_]"), vec![l, c, stop, r]),
+    };
+    Ok(TSyntax::mk(stx))
+}
+
+/// Port entries of the range delaborators.
+pub mod entries9 {
+    use super::*;
+
+    /// `delabRcc`.
+    pub fn delab_rcc(m: &mut DelabM<'_>) -> RS {
+        super::delab_range2(m, "term_...=_", "...=")
+    }
+    /// `delabRco`.
+    pub fn delab_rco(m: &mut DelabM<'_>) -> RS {
+        super::delab_range2(m, "term_..._", "...")
+    }
+    /// `delabRoc`.
+    pub fn delab_roc(m: &mut DelabM<'_>) -> RS {
+        super::delab_range2(m, "term_<...=_", "<...=")
+    }
+    /// `delabRoo`.
+    pub fn delab_roo(m: &mut DelabM<'_>) -> RS {
+        super::delab_range2(m, "term_<..._", "<...")
+    }
+    /// `delabRci`.
+    pub fn delab_rci(m: &mut DelabM<'_>) -> RS {
+        super::delab_range1(m, "term_...*", "...*", true)
+    }
+    /// `delabRoi`.
+    pub fn delab_roi(m: &mut DelabM<'_>) -> RS {
+        super::delab_range1(m, "term_<...*", "<...*", true)
+    }
+    /// `delabRic`.
+    pub fn delab_ric(m: &mut DelabM<'_>) -> RS {
+        super::delab_range1(m, "term*...=_", "*...=", false)
+    }
+    /// `delabRio`.
+    pub fn delab_rio(m: &mut DelabM<'_>) -> RS {
+        super::delab_range1(m, "term*..._", "*...", false)
+    }
+    /// `delabRii`.
+    pub fn delab_rii(m: &mut DelabM<'_>) -> RS {
+        super::delab_rii(m)
+    }
+    /// `delabRange`.
+    pub fn delab_range(m: &mut DelabM<'_>) -> RS {
+        super::delab_range(m)
+    }
+}

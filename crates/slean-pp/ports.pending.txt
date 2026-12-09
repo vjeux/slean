@@ -1,0 +1,11 @@
+# Ported declarations waiting for their batch's landing gate (spec 004 FR3).
+Lean.PrettyPrinter.Delaborator.delabRcc = delab_builtins::entries9::delab_rcc
+Lean.PrettyPrinter.Delaborator.delabRco = delab_builtins::entries9::delab_rco
+Lean.PrettyPrinter.Delaborator.delabRoc = delab_builtins::entries9::delab_roc
+Lean.PrettyPrinter.Delaborator.delabRoo = delab_builtins::entries9::delab_roo
+Lean.PrettyPrinter.Delaborator.delabRci = delab_builtins::entries9::delab_rci
+Lean.PrettyPrinter.Delaborator.delabRoi = delab_builtins::entries9::delab_roi
+Lean.PrettyPrinter.Delaborator.delabRic = delab_builtins::entries9::delab_ric
+Lean.PrettyPrinter.Delaborator.delabRio = delab_builtins::entries9::delab_rio
+Lean.PrettyPrinter.Delaborator.delabRii = delab_builtins::entries9::delab_rii
+Lean.PrettyPrinter.Delaborator.delabRange = delab_builtins::entries9::delab_range
