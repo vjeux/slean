@@ -65,7 +65,7 @@ fn get_env(s: &SymM<'_>) -> lean_types::lean::environment::LeanEnvironment {
 }
 
 /// `throwError msg` in `SymM`: an error at the current reference, with the message context.
-fn throw_error<T>(s: &mut SymM<'_>, msg: MessageData) -> Res<T> {
+pub(crate) fn throw_error<T>(s: &mut SymM<'_>, msg: MessageData) -> Res<T> {
     let r = s.inner().inner().ref_();
     let msg = meta(s).add_message_context(msg)?;
     Err(Exception::error(r, msg))

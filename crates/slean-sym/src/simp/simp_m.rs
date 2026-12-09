@@ -1,0 +1,411 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Simp/SimpM.lean` (Copyright Amazon.com, Inc. or
+//! its affiliates, Apache 2.0): the structural simplifier's monad (lean-types' `SimpM`
+//! handle), its results, methods, configuration and caches, and the inner layers' context changes its ports
+//! need (`withIncRecDepth`, a new local context).
+//!
+//! `SimpM.run`, `SimpM.run'` and `Sym.simp` start a new `SimpM` state and stay Lean's.
+//! Safe code over lean-types handles; its C entries are generated (`ports.txt`,
+//! `gen/exports.rs`).
+
+use lean_obj::Value;
+use lean_obj::closure::Closure;
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::Expr;
+use lean_types::lean::message::MessageData;
+use lean_types::lean::meta::basic::Context as MetaContext;
+use lean_types::lean::meta::sym::simp::simp_m::{Config, Methods, Result as SResult, ResultView};
+use lean_types::monad::{CoreM, MetaM, SimpM, SymM};
+use lean_types::prelude::*;
+use slean_core::rt::core_m::CoreOps;
+use slean_core::rt::trace::TraceM;
+
+pub type Res<T> = Result<T, Exception>;
+
+/// The `SymM` layer of a `SimpM` handle.
+pub fn sym<'b, 'a>(d: &'b mut SimpM<'a>) -> &'b mut SymM<'a> {
+    d.inner_mut().inner_mut()
+}
+
+/// The `MetaM` layer of a `SimpM` handle.
+pub fn meta<'b, 'a>(d: &'b mut SimpM<'a>) -> &'b mut MetaM<'a> {
+    sym(d).inner_mut()
+}
+
+/// The `CoreM` layer of a `SimpM` handle.
+pub fn core<'b, 'a>(d: &'b mut SimpM<'a>) -> &'b mut CoreM<'a> {
+    meta(d).inner_mut()
+}
+
+/// Runs `k` with the `MetaM` context replaced by `ctx` (`withTheReader Meta.Context`), the
+/// other layers unchanged.
+pub fn with_meta_ctx<R>(
+    d: &mut SimpM<'_>,
+    ctx: &MetaContext,
+    k: impl FnOnce(&mut SimpM<'_>) -> R,
+) -> R {
+    let mut d2 = d.map_inner(|l| l.map_inner(|s| s.map_inner(|m| m.rebind(ctx))));
+    k(&mut d2)
+}
+
+/// Runs `k` with the `CoreM` context replaced by `ctx` (`withTheReader Core.Context`).
+pub fn with_core_ctx<R>(
+    d: &mut SimpM<'_>,
+    ctx: &lean_types::lean::core_m::Context,
+    k: impl FnOnce(&mut SimpM<'_>) -> R,
+) -> R {
+    let mut d2 = d.map_inner(|l| l.map_inner(|s| s.map_inner(|m| m.map_inner(|c| c.rebind(ctx)))));
+    k(&mut d2)
+}
+
+/// `withIncRecDepth x`: the maximal recursion depth error at the current reference when the
+/// depth is at a nonzero maximum, otherwise `x` one level deeper.
+pub fn with_inc_rec_depth<R>(
+    d: &mut SimpM<'_>,
+    x: impl FnOnce(&mut SimpM<'_>) -> Res<R>,
+) -> Res<R> {
+    let ctx = core(d).ctx();
+    let curr = ctx.curr_rec_depth().clone();
+    let max = ctx.to_cold().max_rec_depth();
+    if !max.is_zero() && curr == *max {
+        return Err(slean_core::rt::core_m::max_rec_depth_error(
+            ctx.r#ref().clone(),
+        ));
+    }
+    let deeper = ctx
+        .clone()
+        .with_curr_rec_depth(curr.add(&lean_obj::Nat::small(1)));
+    with_core_ctx(d, &deeper, x)
+}
+
+/// `throwError msg` in `SimpM`.
+pub fn throw_error<T>(d: &mut SimpM<'_>, msg: MessageData) -> Res<T> {
+    let r = core(d).ref_();
+    let msg = meta(d).add_message_context(msg)?;
+    Err(Exception::error(r, msg))
+}
+
+/// `getMethods`.
+pub fn get_methods(d: &mut SimpM<'_>) -> Res<Methods> {
+    Ok(d.ctx().clone())
+}
+
+/// `getConfig`.
+pub fn get_config(d: &mut SimpM<'_>) -> Res<Config> {
+    Ok(d.inner().ctx().config().clone())
+}
+
+/// A `Simproc` (a Lean closure `Expr → SimpM Result`) applied to `e`.
+pub fn call_simproc(d: &mut SimpM<'_>, f: &lean_obj::Obj, e: Expr) -> Res<SResult> {
+    match Closure::from_obj(f.clone()).call(d, vec![e.into_obj()]) {
+        Ok(r) => Ok(SResult::from_obj(r)),
+        Err(ex) => Err(Exception::from_obj(ex)),
+    }
+}
+
+/// `pre e`: the `pre` method on `e`.
+pub fn pre(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
+    let f = d.ctx().pre().clone();
+    call_simproc(d, &f, e)
+}
+
+/// `post e`: the `post` method on `e`.
+pub fn post(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
+    let f = d.ctx().post().clone();
+    call_simproc(d, &f, e)
+}
+
+/// `simp e` (the forward declaration `lean_sym_simp`).
+pub fn simp(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
+    // `simpImpl` is still Lean's: through the `lean_sym_simp` export.
+    lean_calls::lean::meta::sym::simp::simp_m::simp_simp(d, e)
+}
+
+/// `panic! msg` at a `SimpM` type: Lean's panic message, then `SimpM`'s `default`
+/// (`throwError "<default>"`).
+pub fn panic_default<T>(d: &mut SimpM<'_>, msg: &str) -> Res<T> {
+    crate::sym_m::lean_panic(msg);
+    throw_error(d, slean_core::m!("<default>"))
+}
+
+/// `withNewFVar fvar type k` (private in `Lean/Meta/Basic.lean`) on the extended context `d`:
+/// `k` with `fvar` as a new local instance when its type is a class.
+fn with_new_fvar<R>(
+    d: &mut SimpM<'_>,
+    fvar_id: lean_types::lean::expr::FVarId,
+    ty: Expr,
+    k: impl FnOnce(&mut SimpM<'_>, Expr) -> Res<R>,
+) -> Res<R> {
+    use slean_meta::basic::{LocalDeclExt, MetaOps};
+    let fvar = Expr::fvar(fvar_id.clone());
+    // `withLocalDeclS`' continuation: the variable registered in the share set.
+    let run = |d: &mut SimpM<'_>| -> Res<R> {
+        let x = crate::alpha_share_builder::mk_fvar_s(sym(d), fvar_id)?;
+        k(d, x)
+    };
+    match meta(d).is_class(ty)? {
+        None => run(d),
+        Some(class_name) => {
+            let decl = meta(d).get_fvar_local_decl(&fvar)?;
+            if decl.is_implementation_detail() {
+                return run(d);
+            }
+            let m = meta(d);
+            let insts = m.local_instances().clone().push(
+                lean_types::lean::metavar_context::LocalInstance::mk(class_name, fvar.clone()),
+            );
+            let ctx = m.ctx().clone().with_local_instances(insts);
+            with_meta_ctx(d, &ctx, run)
+        }
+    }
+}
+
+/// `withLocalDeclS n bi type k` (`Sym.withLocalDeclS`, `withLocalDecl`'s variable added to
+/// the share set) in `SimpM`.
+pub fn with_local_decl_s<R>(
+    d: &mut SimpM<'_>,
+    n: lean_types::init::prelude::Name,
+    bi: lean_types::lean::expr::BinderInfo,
+    ty: Expr,
+    k: impl FnOnce(&mut SimpM<'_>, Expr) -> Res<R>,
+) -> Res<R> {
+    use slean_meta::basic::MetaOps;
+    let m = meta(d);
+    let fvar_id = m.mk_fresh_fvar_id();
+    let lctx = lean_calls::lean::local_context::mk_local_decl(
+        m.lctx().clone(),
+        fvar_id.clone(),
+        n,
+        ty.clone(),
+        bi as u8,
+        0,
+    );
+    let ctx = m.ctx().clone().with_lctx(lctx);
+    with_meta_ctx(d, &ctx, |d| with_new_fvar(d, fvar_id, ty, k))
+}
+
+/// `withLetDeclS n type val k nondep` (`Sym.withLetDeclS`) in `SimpM`.
+pub fn with_let_decl_s<R>(
+    d: &mut SimpM<'_>,
+    n: lean_types::init::prelude::Name,
+    ty: Expr,
+    val: Expr,
+    nondep: bool,
+    k: impl FnOnce(&mut SimpM<'_>, Expr) -> Res<R>,
+) -> Res<R> {
+    use slean_meta::basic::MetaOps;
+    let m = meta(d);
+    let fvar_id = m.mk_fresh_fvar_id();
+    let lctx = lean_calls::lean::local_context::mk_let_decl(
+        m.lctx().clone(),
+        fvar_id.clone(),
+        n,
+        ty.clone(),
+        val,
+        nondep,
+        0,
+    );
+    let ctx = m.ctx().clone().with_lctx(lctx);
+    with_meta_ctx(d, &ctx, |d| with_new_fvar(d, fvar_id, ty, k))
+}
+
+/// `Simp.Cache`: results by the address of the simplified term.
+pub type Cache = lean_types::lean::data::persistent_hash_map::PersistentHashMap<
+    lean_types::lean::meta::sym::expr_ptr::ExprPtr,
+    SResult,
+>;
+
+/// `mkRflResult done contextDependent`.
+pub fn mk_rfl_result(done: bool, context_dependent: bool) -> SResult {
+    SResult::rfl(done, context_dependent)
+}
+
+/// `mkRflResultCD contextDependent`.
+pub fn mk_rfl_result_cd(context_dependent: bool) -> SResult {
+    SResult::rfl(false, context_dependent)
+}
+
+/// `r.isContextDependent`.
+pub fn result_is_context_dependent(r: &SResult) -> bool {
+    match r.view() {
+        ResultView::Rfl {
+            context_dependent, ..
+        }
+        | ResultView::Step {
+            context_dependent, ..
+        } => context_dependent,
+        ResultView::_Phantom(..) => unreachable!(),
+    }
+}
+
+/// `r.withContextDependent`.
+pub fn result_with_context_dependent(r: SResult) -> SResult {
+    match r.view() {
+        ResultView::Rfl { done, .. } => SResult::rfl(done, true),
+        ResultView::Step {
+            e_prime,
+            proof,
+            done,
+            ..
+        } => SResult::step(e_prime.clone(), proof.clone(), done, true),
+        ResultView::_Phantom(..) => unreachable!(),
+    }
+}
+
+/// `cacheResult e r`: `r` cached as `e`'s final result, in the transient cache when it is
+/// context-dependent.
+pub fn cache_result(d: &mut SimpM<'_>, e: &Expr, r: SResult) -> SResult {
+    use lean_containers::PersistentHashMapExt;
+    use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+    let key = ExprPtr::mk(e.clone());
+    let cd = result_is_context_dependent(&r);
+    d.inner_mut().state().update(|st| {
+        if cd {
+            let c = Cache::from_obj(st.transient_cache().clone()).insert(key, r.clone());
+            st.with_transient_cache(c.into_obj())
+        } else {
+            let c = Cache::from_obj(st.persistent_cache().clone()).insert(key, r.clone());
+            st.with_persistent_cache(c.into_obj())
+        }
+    });
+    r
+}
+
+/// `withoutModifyingCache k`: both caches and the funext cache restored after `k`.
+pub fn without_modifying_cache<R>(
+    d: &mut SimpM<'_>,
+    k: impl FnOnce(&mut SimpM<'_>) -> Res<R>,
+) -> Res<R> {
+    let (p, t, f) = d.inner().with_state(|st| {
+        (
+            st.persistent_cache().clone(),
+            st.transient_cache().clone(),
+            st.funext().clone(),
+        )
+    });
+    let r = k(d);
+    d.inner_mut().state().update(|st| {
+        st.with_persistent_cache(p)
+            .with_transient_cache(t)
+            .with_funext(f)
+    });
+    r
+}
+
+/// `withFreshTransientCache k`: the transient and funext caches restored after `k`.
+pub fn with_fresh_transient_cache<R>(
+    d: &mut SimpM<'_>,
+    k: impl FnOnce(&mut SimpM<'_>) -> Res<R>,
+) -> Res<R> {
+    let (t, f) = d
+        .inner()
+        .with_state(|st| (st.transient_cache().clone(), st.funext().clone()));
+    let r = k(d);
+    d.inner_mut()
+        .state()
+        .update(|st| st.with_transient_cache(t).with_funext(f));
+    r
+}
+
+/// `mkConst n us`.
+pub fn mk_const(
+    n: &lean_types::init::prelude::Name,
+    us: Vec<lean_types::lean::level::Level>,
+) -> Expr {
+    let mut l = lean_types::List::nil();
+    for u in us.into_iter().rev() {
+        l = lean_types::List::cons(u, l);
+    }
+    Expr::r#const(n.clone(), l)
+}
+
+/// `mkAppN f args`.
+pub fn mk_app_n(f: Expr, args: Vec<Expr>) -> Expr {
+    args.into_iter().fold(f, Expr::app)
+}
+
+/// `withNewLocalInstancesImp fvars i k` (private in `Lean/Meta/Basic.lean`) in `SimpM`: `k`
+/// with the class-typed `fvars[i:]` as new local instances.
+pub fn with_new_local_instances<R>(
+    d: &mut SimpM<'_>,
+    fvars: &[Expr],
+    i: usize,
+    k: impl FnOnce(&mut SimpM<'_>) -> Res<R>,
+) -> Res<R> {
+    use slean_meta::basic::{LocalDeclExt, MetaOps};
+    if i >= fvars.len() {
+        return k(d);
+    }
+    let fvar = &fvars[i];
+    let decl = meta(d).get_fvar_local_decl(fvar)?;
+    let class = match meta(d).is_class_quick(decl.type_())? {
+        slean_meta::basic::LOption::None => None,
+        slean_meta::basic::LOption::Undef => meta(d).is_class_expensive(decl.type_().clone())?,
+        slean_meta::basic::LOption::Some(c) => Some(c),
+    };
+    match class {
+        None => with_new_local_instances(d, fvars, i + 1, k),
+        Some(c) => {
+            // `withNewLocalInstance c fvar`.
+            let decl = meta(d).get_fvar_local_decl(fvar)?;
+            if decl.is_implementation_detail() {
+                return with_new_local_instances(d, fvars, i + 1, k);
+            }
+            let m = meta(d);
+            let insts = m.local_instances().clone().push(
+                lean_types::lean::metavar_context::LocalInstance::mk(c, fvar.clone()),
+            );
+            let ctx = m.ctx().clone().with_local_instances(insts);
+            with_meta_ctx(d, &ctx, |d| with_new_local_instances(d, fvars, i + 1, k))
+        }
+    }
+}
+
+/// `lambdaTelescope e k` in `SimpM`: `k` on the free variables of `e`'s leading lambdas and
+/// its instantiated body, in the extended local context.
+pub fn lambda_telescope<R>(
+    d: &mut SimpM<'_>,
+    e: &Expr,
+    k: impl FnOnce(&mut SimpM<'_>, Vec<Expr>, Expr) -> Res<R>,
+) -> Res<R> {
+    use lean_types::lean::expr::ExprView;
+    use slean_meta::basic::MetaOps;
+    let m = meta(d);
+    let mut lctx = m.lctx().clone();
+    let mut fvars: Vec<Expr> = Vec::new();
+    let mut cur = e.clone();
+    while let ExprView::Lam {
+        binder_name,
+        binder_type,
+        body,
+        binder_info,
+    } = cur.view()
+    {
+        let dom = lean_calls::lean::expr::instantiate_rev(
+            binder_type,
+            &lean_obj::LArray::from_vec(fvars.clone()),
+        );
+        let fvar_id = m.mk_fresh_fvar_id();
+        lctx = lean_calls::lean::local_context::mk_local_decl(
+            lctx,
+            fvar_id.clone(),
+            binder_name.clone(),
+            dom,
+            binder_info as u8,
+            0,
+        );
+        fvars.push(Expr::fvar(fvar_id));
+        let b = body.clone();
+        cur = b;
+    }
+    let body =
+        lean_calls::lean::expr::instantiate_rev(&cur, &lean_obj::LArray::from_vec(fvars.clone()));
+    let ctx = m.ctx().clone().with_lctx(lctx);
+    with_meta_ctx(d, &ctx, |d| {
+        with_new_local_instances(d, &fvars.clone(), 0, |d| k(d, fvars, body))
+    })
+}
+
+/// `cacheResult e r` (the compiled signature's argument forms).
+pub fn entry_cache_result(d: &mut SimpM<'_>, e: Expr, r: SResult) -> Res<SResult> {
+    Ok(cache_result(d, &e, r))
+}
