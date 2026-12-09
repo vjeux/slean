@@ -716,3 +716,76 @@ pub fn synthesize_synthetic_mvars(
     }
     Ok(())
 }
+
+/// `List.mergeSort xs le`: Lean's definition (stable; its tail-recursive implementation is proved
+/// equal for every `le`), including the split `splitAt ((n+1)/2)`.
+fn merge_sort<T: Clone>(xs: Vec<T>, le: &impl Fn(&T, &T) -> bool) -> Vec<T> {
+    if xs.len() <= 1 {
+        return xs;
+    }
+    let k = xs.len().div_ceil(2);
+    let r = merge_sort(xs[k..].to_vec(), le);
+    let l = merge_sort(xs[..k].to_vec(), le);
+    let mut out = Vec::with_capacity(l.len() + r.len());
+    let (mut i, mut j) = (0, 0);
+    while i < l.len() && j < r.len() {
+        if le(&l[i], &r[j]) {
+            out.push(l[i].clone());
+            i += 1;
+        } else {
+            out.push(r[j].clone());
+            j += 1;
+        }
+    }
+    out.extend_from_slice(&l[i..]);
+    out.extend_from_slice(&r[j..]);
+    out
+}
+
+/// `reportStuckSyntheticMVars ignoreStuckTC`: the stuck errors of the pending synthetic
+/// metavariables (which are cleared), non-instance problems first, then instance problems by
+/// increasing syntactic range.
+pub fn report_stuck_synthetic_mvars(m: &mut TermM<'_>, ignore_stuck_tc: bool) -> TermResult<()> {
+    use lean_types::lean::elab::term::term_elab_m::SyntheticMVarDecl;
+    let pending = m.with_state(|s| s.pending_m_vars().clone());
+    m.state().update(|s| s.with_pending_m_vars(List::nil()));
+    let mut with_decls: Vec<(MVarId, SyntheticMVarDecl)> = Vec::new();
+    for mvar_id in pending.iter() {
+        if let Some(d) = crate::term::term_elab_m::get_synthetic_mvar_decl_q(m, mvar_id)?
+            .get()
+            .cloned()
+        {
+            with_decls.push((mvar_id.clone(), d));
+        }
+    }
+    let range = |d: &SyntheticMVarDecl| {
+        lean_calls::lean::syntax::syntax_get_range_q(d.stx(), false)
+            .get()
+            .map(|r| (r.start().view().clone(), r.stop().view().clone()))
+    };
+    let is_tc =
+        |d: &SyntheticMVarDecl| matches!(d.kind().view(), SyntheticMVarKindView::TypeClass { .. });
+    let le = |a: &(MVarId, SyntheticMVarDecl), b: &(MVarId, SyntheticMVarDecl)| -> bool {
+        match (is_tc(&a.1), is_tc(&b.1)) {
+            (true, true) => match (range(&a.1), range(&b.1)) {
+                (Some((s1, e1)), Some((s2, e2))) => {
+                    let (b1, b2) = (e1.sub(&s1), e2.sub(&s2));
+                    if b1 != b2 { b1 <= b2 } else { s1 <= s2 }
+                }
+                (None, _) => false,
+                _ => true,
+            },
+            (true, false) => false,
+            _ => true,
+        }
+    };
+    for (mvar_id, decl) in merge_sort(with_decls, &le) {
+        lean_calls::lean::elab::synthetic_m_vars::report_stuck_synthetic_m_var(
+            m,
+            mvar_id,
+            decl,
+            ignore_stuck_tc,
+        )?;
+    }
+    Ok(())
+}
