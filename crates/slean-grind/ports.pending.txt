@@ -1,2 +1,30 @@
 # Ports written on the safe API and switched off until their batch's landing gate (spec 004 FR3):
 # they move to ports.txt in the commit that switches the batch on.
+Lean.Meta.Grind.isMarkedSubsingletonConst = mark_nested_subsingletons::is_marked_subsingleton_const
+Lean.Meta.Grind.isMarkedSubsingletonApp = mark_nested_subsingletons::is_marked_subsingleton_app
+Lean.Meta.Grind.markNestedSubsingletons = mark_nested_subsingletons::mark_nested_subsingletons
+Lean.Meta.Grind.markProof = mark_nested_subsingletons::mark_proof
+Lean.Meta.Grind.propagateAndUp = propagate::propagate_and_up
+Lean.Meta.Grind.propagateAndDown = propagate::propagate_and_down
+Lean.Meta.Grind.propagateOrUp = propagate::propagate_or_up
+Lean.Meta.Grind.propagateOrDown = propagate::propagate_or_down
+Lean.Meta.Grind.propagateNotUp = propagate::propagate_not_up
+Lean.Meta.Grind.propagateNotDown = propagate::propagate_not_down
+Lean.Meta.Grind.propagateEqUp = propagate::propagate_eq_up
+Lean.Meta.Grind.propagateEqDown = propagate::propagate_eq_down
+Lean.Meta.Grind.propagateBEqUp = propagate::propagate_beq_up
+Lean.Meta.Grind.propagateBEqDown = propagate::propagate_beq_down
+Lean.Meta.Grind.propagateEqMatchDown = propagate::propagate_eq_match_down
+Lean.Meta.Grind.propagateHEqDown = propagate::propagate_heq_down
+Lean.Meta.Grind.propagateHEqUp = propagate::propagate_heq_up
+Lean.Meta.Grind.propagateIte = propagate::propagate_ite
+Lean.Meta.Grind.propagateDIte = propagate::propagate_dite
+Lean.Meta.Grind.propagateDecideDown = propagate::propagate_decide_down
+Lean.Meta.Grind.propagateDecideUp = propagate::propagate_decide_up
+Lean.Meta.Grind.propagateBoolAndUp = propagate::propagate_bool_and_up
+Lean.Meta.Grind.propagateBoolAndDown = propagate::propagate_bool_and_down
+Lean.Meta.Grind.propagateBoolOrUp = propagate::propagate_bool_or_up
+Lean.Meta.Grind.propagateBoolOrDown = propagate::propagate_bool_or_down
+Lean.Meta.Grind.propagateBoolNotUp = propagate::propagate_bool_not_up
+Lean.Meta.Grind.propagateBoolNotDown = propagate::propagate_bool_not_down
+Lean.Meta.Grind.propagateBoolDiseq = propagate::propagate_bool_diseq

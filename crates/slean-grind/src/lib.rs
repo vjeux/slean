@@ -25,10 +25,12 @@ pub mod handles;
 pub mod injection;
 
 pub mod mark_accessible;
+pub mod mark_nested_subsingletons;
 pub mod monad;
 pub mod order;
 pub mod proj;
 pub mod proof;
+pub mod propagate;
 pub mod refl_cmp;
 pub mod theorems;
 pub mod util;

@@ -238,3 +238,4 @@ Lean.Meta.Tactic.Simp.Rewrite
 Lean.Meta.Tactic.Assumption
 Lean.Meta.HasNotBit
 Lean.Meta.Tactic.FVarSubst
+Lean.Meta.Sym.Util

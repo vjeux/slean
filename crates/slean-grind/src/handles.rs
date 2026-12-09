@@ -182,3 +182,30 @@ pub fn with_new_mctx_depth<R>(
         .update(|s| s.with_mctx(saved_mctx).with_postponed(saved_postponed));
     r
 }
+
+/// `x` with the meta context replaced by `ctx` (`withReader` at the `MetaM` layer).
+pub fn with_meta_ctx<R>(
+    g: &mut GoalM<'_>,
+    ctx: &lean_types::lean::meta::basic::Context,
+    x: impl FnOnce(&mut GoalM<'_>) -> R,
+) -> R {
+    let mut g2 = g.map_inner(|grind| {
+        grind.map_inner(|gctx| gctx.map_inner(|sym| sym.map_inner(|meta| meta.rebind(ctx))))
+    });
+    x(&mut g2)
+}
+
+/// `withLocalDecl n bi type k` from `GoalM`: the declaration is made by slean-meta's
+/// `withLocalDecl` (fresh free variable, local instance when `type` is a class), and `k` runs
+/// under the context it builds.
+pub fn with_local_decl_goal<R>(
+    g: &mut GoalM<'_>,
+    n: lean_types::init::prelude::Name,
+    bi: lean_types::lean::expr::BinderInfo,
+    ty: lean_types::lean::expr::Expr,
+    k: impl FnOnce(&mut GoalM<'_>, lean_types::lean::expr::Expr) -> Res<R>,
+) -> Res<R> {
+    use slean_meta::basic::MetaOps;
+    let (ctx, x) = meta(g).with_local_decl(n, bi, ty, |m, x| Ok((m.ctx().clone(), x)))?;
+    with_meta_ctx(g, &ctx, |g| k(g, x))
+}
