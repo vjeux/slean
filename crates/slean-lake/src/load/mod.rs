@@ -1,5 +1,9 @@
 //! Ports of Lake's `Lake.Load.*` (`src/lake/Lake/Load`), on the safe API.
 
+pub mod config;
+pub mod lean;
 pub mod manifest;
+pub mod materialize;
 pub mod package;
 pub mod resolve;
+pub mod workspace;

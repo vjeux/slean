@@ -212,3 +212,34 @@ pub fn load_config_file(cfg: Obj, log: Obj) -> Obj {
         load_toml_config(cfg, log)
     }
 }
+
+lean_obj::import! {
+    /// `Lake.resolveConfigFile` (LogIO), through its symbol (the port or the original)
+    fn resolve_config_file_sym(name: LString, cfg: Obj, log: Obj) -> Obj = "l_Lake_resolveConfigFile";
+    /// `Lake.loadConfigFile` (LogIO), through its symbol
+    fn load_config_file_sym(cfg: Obj, h: Obj, log: Obj) -> Obj = "l_Lake_loadConfigFile";
+    /// `Lake.mkPackage`, through its symbol
+    fn mk_package_sym(load_cfg: &Obj, file_cfg: Obj, ws_idx: Obj) -> Obj = "l_Lake_mkPackage";
+}
+
+/// `Lake.loadPackage cfg` (oracle's port): the package alone, without its dependencies, a
+/// `LogIO` computation (an `EResult`: 0 `ok a log`, 1 `error pos log`).
+pub fn load_package(cfg: Obj, log: Obj) -> Obj {
+    crate::load::workspace::set_search_path(&cfg);
+    let r = resolve_config_file_sym(LString::new("[root]"), cfg, log);
+    let Some((cfg, log)) = ok_parts(&r) else {
+        return r;
+    };
+    let r = load_config_file_sym(cfg.clone(), Obj::boxed(0), log);
+    let Some((file_cfg, log)) = ok_parts(&r) else {
+        return r;
+    };
+    let pkg = mk_package_sym(&cfg, file_cfg, Nat::from_u64(0).into_obj());
+    Obj::new_ctor(0, [pkg, log], 0).finish()
+}
+
+/// An `EResult`'s value and log when it is `ok`.
+fn ok_parts(r: &Obj) -> Option<(Obj, Obj)> {
+    let c = r.ctor()?;
+    (c.tag() == 0).then(|| (c.field(0).clone(), c.field(1).clone()))
+}

@@ -33,7 +33,7 @@ use crate::config::module::join;
 
 /// Lake's `/` on paths (`Lake.joinRelative`, the scoped `Div FilePath` instance every Lake
 /// module sees): either side `.` gives the other, else `FilePath.join`.
-fn join_rel(a: &str, b: &str) -> String {
+pub(crate) fn join_rel(a: &str, b: &str) -> String {
     if b == "." {
         a.to_string()
     } else if a == "." {
@@ -135,11 +135,11 @@ lean_obj::import! {
 
 // ----- Object access
 
-fn ctor(o: &Obj) -> lean_obj::Ctor<'_> {
+pub(crate) fn ctor(o: &Obj) -> lean_obj::Ctor<'_> {
     o.ctor().expect("a constructor object")
 }
 
-fn field(o: &Obj, i: usize) -> &Obj {
+pub(crate) fn field(o: &Obj, i: usize) -> &Obj {
     ctor(o).field(i)
 }
 
@@ -151,23 +151,23 @@ fn str_of(o: &Obj) -> &str {
     LString::cast_ref(o).as_str()
 }
 
-fn path_str(o: &Obj) -> String {
+pub(crate) fn path_str(o: &Obj) -> String {
     FilePath::cast_ref(o).to_string().as_str().to_string()
 }
 
-fn path(s: &str) -> FilePath {
+pub(crate) fn path(s: &str) -> FilePath {
     FilePath::mk(LString::new(s))
 }
 
-fn opt(o: &Obj) -> Option<&Obj> {
+pub(crate) fn opt(o: &Obj) -> Option<&Obj> {
     LOption::<Obj>::cast_ref(o).get()
 }
 
-fn some(v: Obj) -> Obj {
+pub(crate) fn some(v: Obj) -> Obj {
     LOption::<Obj>::some(v).into_obj()
 }
 
-fn none() -> Obj {
+pub(crate) fn none() -> Obj {
     LOption::<Obj>::none().into_obj()
 }
 
@@ -177,7 +177,7 @@ fn array(o: &Obj) -> &LArray<Obj> {
 
 /// `{o with field i := v}`: a copy of a constructor object with field `i` replaced (in place
 /// when exclusive).
-fn with_field(o: &Obj, i: usize, v: Obj) -> Obj {
+pub(crate) fn with_field(o: &Obj, i: usize, v: Obj) -> Obj {
     let mut o = o.clone();
     o.make_mut().expect("a constructor object").set(i, v);
     o
@@ -192,7 +192,7 @@ fn with_byte(o: &Obj, i: usize, v: bool) -> Obj {
     o
 }
 
-fn erased() -> Obj {
+pub(crate) fn erased() -> Obj {
     Obj::boxed(0)
 }
 
@@ -216,7 +216,7 @@ fn name_str_raw(n: &Obj) -> String {
     name_to_string(name(n).clone(), 0).as_str().to_string()
 }
 
-fn map_insert(m: Obj, k: &Obj, v: Obj) -> Obj {
+pub(crate) fn map_insert(m: Obj, k: &Obj, v: Obj) -> Obj {
     name_map_insert(erased(), m, name(k).clone(), v)
 }
 
@@ -266,7 +266,7 @@ fn ws_size(ws: &Obj) -> usize {
     ws_packages(ws).len()
 }
 
-fn ws_root(ws: &Obj) -> Obj {
+pub(crate) fn ws_root(ws: &Obj) -> Obj {
     ws_packages(ws)
         .get(0)
         .expect("a workspace has its root")
@@ -342,9 +342,9 @@ fn mat_fixed_toolchain(d: &Obj) -> bool {
 // ----- LoggerIO
 
 /// The logger of a running `LoggerIO` port; failures are `Err(())`, the error already logged.
-struct Logger<'a>(&'a Obj);
+pub(crate) struct Logger<'a>(pub(crate) &'a Obj);
 
-type Lio<T> = Result<T, ()>;
+pub(crate) type Lio<T> = Result<T, ()>;
 
 const TRACE: u8 = 0;
 const INFO: u8 = 1;
@@ -352,39 +352,39 @@ const WARNING: u8 = 2;
 const ERROR: u8 = 3;
 
 impl Logger<'_> {
-    fn entry(&self, entry: Obj) {
+    pub(crate) fn entry(&self, entry: Obj) {
         // `logEntry e : BaseIO PUnit`, applied to the world.
         let f = Closure::from_obj(self.0.clone());
         let _ = f.apply2(entry, Obj::boxed(0));
     }
 
-    fn log(&self, level: u8, msg: &str) {
+    pub(crate) fn log(&self, level: u8, msg: &str) {
         let entry = Obj::new_ctor(0, [LString::new(msg).into_obj()], 1)
             .u8(0, level)
             .finish();
         self.entry(entry);
     }
 
-    fn verbose(&self, msg: &str) {
+    pub(crate) fn verbose(&self, msg: &str) {
         self.log(TRACE, msg);
     }
 
-    fn info(&self, msg: &str) {
+    pub(crate) fn info(&self, msg: &str) {
         self.log(INFO, msg);
     }
 
-    fn warning(&self, msg: &str) {
+    pub(crate) fn warning(&self, msg: &str) {
         self.log(WARNING, msg);
     }
 
     /// `error msg`: `logError msg *> failure`.
-    fn error<T>(&self, msg: &str) -> Lio<T> {
+    pub(crate) fn error<T>(&self, msg: &str) -> Lio<T> {
         self.log(ERROR, msg);
         Err(())
     }
 
     /// An `IO` action lifted (`MonadError.runIO`): its error is `error (toString e)`.
-    fn io<T>(&self, r: Result<T, IoError>) -> Lio<T> {
+    pub(crate) fn io<T>(&self, r: Result<T, IoError>) -> Lio<T> {
         match r {
             Ok(v) => Ok(v),
             Err(e) => {
@@ -395,13 +395,13 @@ impl Logger<'_> {
     }
 
     /// A `LoggerIO` result of a compiled call.
-    fn ret<T>(&self, r: Result<T, Obj>) -> Lio<T> {
+    pub(crate) fn ret<T>(&self, r: Result<T, Obj>) -> Lio<T> {
         r.map_err(|_| ())
     }
 
     /// A `LogIO` result (`EResult`: 0 `ok a log`, 1 `error pos log`) lifted (`ELogT.replayLog`):
     /// its log's entries are replayed, then its value or the failure.
-    fn replay(&self, r: Obj) -> Lio<Obj> {
+    pub(crate) fn replay(&self, r: Obj) -> Lio<Obj> {
         let c = ctor(&r);
         for e in array(c.field(1)).iter() {
             self.entry(e.clone());
@@ -464,7 +464,7 @@ fn mk_dep_load_config(
 }
 
 /// `Lake.Workspace.addFacetDecls decls ws`.
-fn add_facet_decls(decls: &LArray<Obj>, ws: Obj) -> Obj {
+pub(crate) fn add_facet_decls(decls: &LArray<Obj>, ws: Obj) -> Obj {
     let mut ws = ws;
     for d in decls.iter() {
         ws = ws_add_facet_config(field(d, 0).clone(), field(d, 1).clone(), ws);
@@ -949,7 +949,7 @@ fn inherit() -> lean_types::init::system::io::Stdio {
 }
 
 /// `toJson opts` of a `NameMap String`, as `s!` prints it (`Json.compress`).
-fn opts_json(opts: &Obj) -> String {
+pub(crate) fn opts_json(opts: &Obj) -> String {
     let pairs = list_items(tree_map_to_list(
         erased(),
         erased(),
