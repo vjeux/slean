@@ -3,15 +3,17 @@
 //! registry. The rest of the module stays compiled for now.
 
 use lean_calls::init::prelude::{mk_atom, mk_node, mk_null_node};
-use lean_calls::lean::expr::get_app_fn;
+use lean_calls::lean::expr::{annotation_q, get_app_fn, mk_annotation};
 use lean_calls::lean::metavar_context::get_decl;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax, TSyntax, TSyntaxApi};
+use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
 use lean_types::lean::elab::term::term_elab_m::{
     Context as TermContext, ContextApi, LetRecToLift, LevelMVarErrorInfo, LevelMVarErrorInfoApi,
     MVarErrorInfo, MVarErrorInfoApi, MVarErrorKind, MVarErrorKindApi, TermStateApi,
 };
+use lean_types::lean::elab::term::term_elab_m::{SavedContext, SavedContextApi};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, MVarId};
 use lean_types::lean::message::MessageData;
@@ -196,4 +198,74 @@ pub fn with_level_names(m: &mut TermM<'_>, level_names: List<Name>, x: Obj) -> T
     let r = run(m, &x);
     set_level_names(m, saved)?;
     r
+}
+
+fn simple_name(s: &str) -> Name {
+    Name::str(Name::anonymous(), LString::new(s))
+}
+
+static SAVE_INFO: LeanLazy<Name> = LeanLazy::new(|| simple_name("save_info"));
+static NO_IMPLICIT_LAMBDA: LeanLazy<Name> = LeanLazy::new(|| simple_name("noImplicitLambda"));
+
+/// `mkSaveInfoAnnotation e`: a metavariable annotated `save_info` (anything else unchanged).
+pub fn mk_save_info_annotation(e: Expr) -> Expr {
+    if matches!(e.view(), ExprView::Mvar { .. }) {
+        mk_annotation(SAVE_INFO.get().clone(), e)
+    } else {
+        e
+    }
+}
+
+/// `isSaveInfoAnnotation? e`: the annotated expression of a `save_info` annotation.
+pub fn is_save_info_annotation_q(e: &Expr) -> LOption<Expr> {
+    annotation_q(SAVE_INFO.get(), e)
+}
+
+/// `removeSaveInfoAnnotation e`: `e` without its `save_info` annotations.
+pub fn remove_save_info_annotation(e: Expr) -> Expr {
+    let mut e = e;
+    while let Some(inner) = is_save_info_annotation_q(&e).get().cloned() {
+        e = inner;
+    }
+    e
+}
+
+/// `hasNoImplicitLambdaAnnotation type`.
+pub fn has_no_implicit_lambda_annotation(r#type: &Expr) -> bool {
+    annotation_q(NO_IMPLICIT_LAMBDA.get(), r#type)
+        .get()
+        .is_some()
+}
+
+/// `mkNoImplicitLambdaAnnotation type`: `type` annotated `noImplicitLambda`, once.
+pub fn mk_no_implicit_lambda_annotation(r#type: Expr) -> Expr {
+    if has_no_implicit_lambda_annotation(&r#type) {
+        r#type
+    } else {
+        mk_annotation(NO_IMPLICIT_LAMBDA.get().clone(), r#type)
+    }
+}
+
+/// `saveContext`: the parts of the context `withSavedContext` restores.
+pub fn save_context(m: &mut TermM<'_>) -> TermResult<SavedContext> {
+    let ctx = m.ctx().clone();
+    let cold = m.inner().inner().ctx().to_cold().clone();
+    let level_names = m.with_state(|s| s.level_names().clone());
+    Ok(SavedContext::mk(
+        ctx.decl_name_q().clone(),
+        cold.options().clone(),
+        cold.open_decls().clone(),
+        ctx.macro_stack().clone(),
+        ctx.err_to_sorry(),
+        level_names,
+        ctx.fixed_term_elabs().clone(),
+    ))
+}
+
+/// `tryPostpone`: throws `Exception.postpone` when the context allows postponing.
+pub fn try_postpone(m: &mut TermM<'_>) -> TermResult<()> {
+    if m.ctx().may_postpone() {
+        return Err(crate::exception::postpone_exception());
+    }
+    Ok(())
 }

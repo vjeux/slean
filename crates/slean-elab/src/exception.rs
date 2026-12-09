@@ -36,6 +36,11 @@ fn internal(id: &InternalExceptionId) -> Exception {
     Exception::internal(id.clone(), EMPTY.get().clone())
 }
 
+/// `Exception.internal postponeExceptionId`: what `throwPostpone` throws.
+pub fn postpone_exception() -> Exception {
+    internal(POSTPONE_EXCEPTION_ID.get())
+}
+
 /// `throwPostpone := throw $ Exception.internal postponeExceptionId`
 pub fn throw_postpone(inst: MonadExceptOf<Obj>) -> Obj {
     throw_with(inst.throw(), internal(POSTPONE_EXCEPTION_ID.get()))

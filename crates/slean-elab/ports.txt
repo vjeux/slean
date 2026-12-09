@@ -206,3 +206,10 @@ _private.Lean.Elab.Command.WithWeakNamespace.0.Lean.Elab.Command.resolveNamespac
 # pending (batch off until the landing gate): Lean.Elab.Term.withoutSavingRecAppSyntax = term::term_elab_m::without_saving_rec_app_syntax
 # pending (batch off until the landing gate): Lean.Elab.Term.withoutPostponing = term::term_elab_m::without_postponing
 # pending (batch off until the landing gate): Lean.Elab.Term.withLevelNames = term::term_elab_m::with_level_names
+# pending (batch off until the landing gate): Lean.Elab.Term.mkSaveInfoAnnotation = term::term_elab_m::mk_save_info_annotation
+# pending (batch off until the landing gate): Lean.Elab.Term.isSaveInfoAnnotation? = term::term_elab_m::is_save_info_annotation_q
+# pending (batch off until the landing gate): Lean.Elab.Term.removeSaveInfoAnnotation = term::term_elab_m::remove_save_info_annotation
+# pending (batch off until the landing gate): Lean.Elab.Term.hasNoImplicitLambdaAnnotation = term::term_elab_m::has_no_implicit_lambda_annotation
+# pending (batch off until the landing gate): Lean.Elab.Term.mkNoImplicitLambdaAnnotation = term::term_elab_m::mk_no_implicit_lambda_annotation
+# pending (batch off until the landing gate): Lean.Elab.Term.saveContext = term::term_elab_m::save_context
+# pending (batch off until the landing gate): Lean.Elab.Term.tryPostpone = term::term_elab_m::try_postpone
