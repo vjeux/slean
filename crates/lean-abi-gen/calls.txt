@@ -144,6 +144,8 @@ Lean.Meta.Tactic.Rewrite
 Lean.ResolveName
 Lean.Util.FindExpr
 Lean.Util.Heartbeats
+Lean.Meta.Tactic.Simp.Attr
+Lean.Meta.Tactic.Acyclic
 Lean.Meta.LetToHave
 Init.Meta.Defs
 Lean.Data.KVMap
@@ -251,7 +253,6 @@ Lean.HeadIndex
 Init.Util
 Lean.Meta.RecursorInfo
 Lean.Meta.Constructions.SparseCasesOn
-Lean.Meta.Tactic.Acyclic
 Lean.Meta.DecLevel
 Lean.Meta.Sym.SynthInstance
 Lean.Meta.Tactic.Grind.Util
