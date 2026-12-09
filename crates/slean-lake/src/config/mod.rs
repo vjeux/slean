@@ -5,6 +5,7 @@
 pub mod artifact;
 pub mod dependency;
 pub mod env;
+pub mod facet_config;
 pub mod glob;
 pub mod install_path;
 pub mod kinds;

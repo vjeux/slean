@@ -30,7 +30,7 @@ fn name(o: &Obj) -> &Name {
 }
 
 /// `Name.quickCmp` (`quickCmpImpl`): the same object, else the hashes, else `quickCmpAux`.
-fn name_quick_cmp(a: &Name, b: &Name) -> Ordering {
+pub(crate) fn name_quick_cmp(a: &Name, b: &Name) -> Ordering {
     if a.ptr_eq(b) {
         return Ordering::Equal;
     }
