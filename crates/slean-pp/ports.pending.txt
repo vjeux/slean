@@ -1,0 +1,9 @@
+# Ported declarations waiting for their batch's landing gate (spec 004 FR3).
+Lean.PrettyPrinter.Delaborator.getUnusedName = delab_basic::entries5::get_unused_name
+Lean.PrettyPrinter.Delaborator.mkAnnotatedIdent = delab_basic::entries5::mk_annotated_ident
+Lean.PrettyPrinter.Delaborator.withOptionAtCurrPos = delab_basic::entries5::with_option_at_curr_pos
+Lean.PrettyPrinter.Delaborator.getPPOption = delab_basic::entries5::get_pp_option
+Lean.PrettyPrinter.Delaborator.whenPPOption = delab_basic::entries5::when_pp_option
+Lean.PrettyPrinter.Delaborator.whenNotPPOption = delab_basic::entries5::when_not_pp_option
+Lean.PrettyPrinter.Delaborator.withIncDepth = delab_basic::entries5::with_inc_depth
+Lean.PrettyPrinter.Delaborator.delabLevel = delab_basic::entries5::delab_level

@@ -757,3 +757,206 @@ pub mod entries4 {
         super::should_omit_proof(m, &e)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Names, options and levels
+
+/// `getUnusedName suggestion body preserveName avoid`.
+pub fn get_unused_name(
+    m: &mut DelabM<'_>,
+    suggestion: &Name,
+    body: &Expr,
+    preserve_name: bool,
+    avoid: &lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
+) -> R<Name> {
+    let (has_scopes, suggestion) = if lean_calls::lean::data::name::is_anonymous(suggestion) {
+        (true, name(&["a"]))
+    } else {
+        (
+            lean_calls::init::prelude::has_macro_scopes(suggestion),
+            lean_calls::init::prelude::erase_macro_scopes(suggestion),
+        )
+    };
+    let l = lctx(m);
+    if !lean_calls::lean::local_context::uses_user_name(&l, &suggestion)
+        || (preserve_name && !has_scopes)
+    {
+        return Ok(suggestion);
+    }
+    if preserve_name {
+        // `withFreshMacroScope <| MonadQuotation.addMacroScope suggestion`
+        let core = m.inner_mut().inner_mut();
+        let fresh = core.with_state(|s| s.next_macro_scope().clone());
+        core.state().update(|s| {
+            let n = s.next_macro_scope().add(&Nat::small(1));
+            s.with_next_macro_scope(n)
+        });
+        let quot = core.ctx().to_cold().quot_context().clone();
+        return Ok(lean_calls::init::prelude::lean_add_macro_scope(
+            quot, suggestion, fresh,
+        ));
+    }
+    let opts = get_options_at_curr_pos(m)?;
+    if crate::delab_options::get_pp_safe_shadowing(&opts)
+        && !lean_calls::lean::data::name_map::basic::name_set_contains(avoid, &suggestion)
+        && !body_uses_suggestion(&l, body, &suggestion)
+    {
+        return Ok(suggestion);
+    }
+    Ok(lean_calls::lean::local_context::get_unused_name(
+        &l,
+        &suggestion,
+    ))
+}
+
+/// `getUnusedName.bodyUsesSuggestion lctx suggestion'`: a free variable of `body` has that name.
+fn body_uses_suggestion(
+    l: &lean_types::lean::local_context::LocalContext,
+    body: &Expr,
+    suggestion: &Name,
+) -> bool {
+    let l2 = l.clone();
+    let s2 = suggestion.clone();
+    let p = lean_obj::closure::Closure::from_fn(1, move |args| {
+        let e = Expr::from_obj(args[0].clone());
+        let hit = matches!(e.view(), ExprView::Fvar { .. })
+            && match lean_calls::lean::local_context::find_f_var_q(l2.clone(), &e).get() {
+                Some(d) => lean_calls::lean::local_context::user_name(d) == s2,
+                None => false,
+            };
+        Obj::boxed(usize::from(hit))
+    });
+    lean_calls::lean::util::find_expr::find_q(&p.into_obj(), body)
+        .get()
+        .is_some()
+}
+
+/// `mkAnnotatedIdent n e`: an identifier at the next extra position, with its term information.
+pub fn mk_annotated_ident(m: &mut DelabM<'_>, n: Name, e: Expr) -> R<TSyntax> {
+    use lean_types::lean::pretty_printer::delaborator::sub_expr::{HoleIterator, HoleIteratorApi};
+    // `nextExtraPos`
+    let it = m.with_state(|s| s.hole_iter().clone());
+    let pos = it.curr().clone();
+    let (c, t) = hole_iterator_next(it.curr(), it.top());
+    m.state()
+        .update(|s| s.with_hole_iter(HoleIterator::mk(c, t)));
+    let stx = annotate_pos(&pos, lean_calls::init::meta::defs::lean_mk_ident(n).raw());
+    add_term_info(m, pos, stx.clone(), e, false);
+    Ok(TSyntax::mk(stx))
+}
+
+fn run_closure(m: &mut DelabM<'_>, x: &Obj) -> R<Obj> {
+    lean_obj::closure::Closure::from_obj(x.clone())
+        .call(m, Vec::new())
+        .map_err(Exception::from_obj)
+}
+
+/// `withOptionAtCurrPos k v x`.
+pub fn with_option_at_curr_pos(
+    m: &mut DelabM<'_>,
+    k: Name,
+    v: lean_types::lean::data::kv_map::DataValue,
+    x: impl FnOnce(&mut DelabM<'_>) -> R<Obj>,
+) -> R<Obj> {
+    let pos = get_pos(m);
+    let ctx = m.ctx().clone();
+    let per_pos: TreeMap<Nat, Options> = ctx.options_per_pos().clone();
+    let cmp = |a: &Nat, b: &Nat| a.cmp(b);
+    let opts = per_pos
+        .get(cmp, &pos)
+        .cloned()
+        .unwrap_or_else(|| lean_calls::lean::data::options::EMPTY.get().clone());
+    let opts = lean_calls::lean::data::options::insert(opts, k, v);
+    let ctx2 = ctx.with_options_per_pos(per_pos.insert(cmp, pos, opts));
+    m.with_ctx(&ctx2, |m| x(m))
+}
+
+/// `delabLevel l prec` in `DelabM`.
+pub fn delab_level(
+    m: &mut DelabM<'_>,
+    l: lean_types::lean::level::Level,
+    prec: &Nat,
+) -> R<TSyntax> {
+    use lean_types::lean::meta::basic::StateApi as _;
+    let opts = get_options_at_curr_pos(m)?;
+    let mvars = crate::delab_options::get_pp_mvars_levels(&opts);
+    let mctx = m.inner().with_state(|s| s.mctx().clone());
+    let l_index = find_level_index_pap(mctx.into_obj());
+    Ok(lean_calls::lean::level::level_quote(
+        l,
+        prec,
+        mvars,
+        l_index.into_obj(),
+    ))
+}
+
+lean_obj::import! {
+    /// `mctx.findLevelIndex?`, as the closure compiled code builds.
+    pap fn find_level_index_pap(mctx: Obj) -> lean_obj::closure::Closure = "l_Lean_MetavarContext_findLevelIndex_x3f___boxed" / 2;
+}
+
+/// Port entries of the name, option and level functions.
+pub mod entries5 {
+    use super::*;
+
+    /// `getUnusedName`.
+    pub fn get_unused_name(
+        m: &mut DelabM<'_>,
+        suggestion: &Name,
+        body: &Expr,
+        preserve_name: bool,
+        avoid: &lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
+    ) -> R<Name> {
+        super::get_unused_name(m, suggestion, body, preserve_name, avoid)
+    }
+    /// `mkAnnotatedIdent`.
+    pub fn mk_annotated_ident(m: &mut DelabM<'_>, n: Name, e: Expr) -> R<TSyntax> {
+        super::mk_annotated_ident(m, n, e)
+    }
+    /// `withOptionAtCurrPos`.
+    pub fn with_option_at_curr_pos(
+        m: &mut DelabM<'_>,
+        k: Name,
+        v: lean_types::lean::data::kv_map::DataValue,
+        x: Obj,
+    ) -> R<Obj> {
+        super::with_option_at_curr_pos(m, k, v, |m| run_closure(m, &x))
+    }
+    /// `getPPOption`.
+    pub fn get_pp_option(m: &mut DelabM<'_>, opt: Obj) -> R<Obj> {
+        let opts = get_options_at_curr_pos(m)?;
+        Ok(lean_obj::closure::Closure::from_obj(opt).apply1(opts.into_obj()))
+    }
+    /// `whenPPOption`.
+    pub fn when_pp_option(m: &mut DelabM<'_>, opt: Obj, d: Obj) -> R<TSyntax> {
+        let opts = get_options_at_curr_pos(m)?;
+        let b = lean_obj::closure::Closure::from_obj(opt).apply1(opts.into_obj());
+        if b.unbox().unwrap_or(0) != 0 {
+            run_closure(m, &d).map(TSyntax::from_obj)
+        } else {
+            failure(m)
+        }
+    }
+    /// `whenNotPPOption`.
+    pub fn when_not_pp_option(m: &mut DelabM<'_>, opt: Obj, d: Obj) -> R<TSyntax> {
+        let opts = get_options_at_curr_pos(m)?;
+        let b = lean_obj::closure::Closure::from_obj(opt).apply1(opts.into_obj());
+        if b.unbox().unwrap_or(0) != 0 {
+            failure(m)
+        } else {
+            run_closure(m, &d).map(TSyntax::from_obj)
+        }
+    }
+    /// `withIncDepth`.
+    pub fn with_inc_depth(m: &mut DelabM<'_>, act: Obj) -> R<Obj> {
+        super::with_inc_depth(m, |m| run_closure(m, &act))
+    }
+    /// `delabLevel` (`DelabM`).
+    pub fn delab_level(
+        m: &mut DelabM<'_>,
+        l: lean_types::lean::level::Level,
+        prec: &Nat,
+    ) -> R<TSyntax> {
+        super::delab_level(m, l, prec)
+    }
+}
