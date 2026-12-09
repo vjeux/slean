@@ -18,7 +18,7 @@ pub const USAGE: &str = "  push [--tries N] [--tests]
       push takes the remote branch push-lock for the final step only (rebase, those fast checks,
       push, confirm; a minute or two), so pushers take turns without queueing behind each
       other's full checks. The lock has
-      a 20-minute lease, is released on exit or a signal, and SLEAN_PUSH_HOLDER names the
+      a 5-minute lease renewed every minute, is released on exit or a signal, and SLEAN_PUSH_HOLDER names the
       holder. Exits non-zero unless the commit landed.
 ";
 
@@ -281,6 +281,29 @@ pub fn push_until_landed(
         }
     }
     let _release = Release;
+    // The lease, renewed every minute while held (a holder killed without releasing frees the
+    // lock within LOCK_LEASE_SECS).
+    {
+        let holder = holder.clone();
+        std::thread::spawn(move || {
+            loop {
+                for _ in 0..LOCK_RENEW_SECS {
+                    std::thread::sleep(std::time::Duration::from_secs(1));
+                    if HELD.lock().map_or(true, |h| h.is_none()) {
+                        return;
+                    }
+                }
+                let Ok(mut h) = HELD.lock() else { return };
+                let Some((dir, remote, auth, sha)) = h.as_mut() else {
+                    return;
+                };
+                match renew(dir, remote, auth, &holder, sha, LOCK_LEASE_SECS, unix_now()) {
+                    Ok(new) => *sha = new,
+                    Err(e) => eprintln!("push: could not renew the push lock: {e}"),
+                }
+            }
+        });
+    }
     let held_since = std::time::Instant::now();
     for attempt in 1..=tries {
         let base = rebase(dir, remote)?;
@@ -531,8 +554,11 @@ mod tests {
 /// other's checks. Its value is an empty commit saying who holds it and until when (a lease: a
 /// holder that dies blocks nobody for longer).
 pub const LOCK_REF: &str = "refs/heads/push-lock";
-/// How long a lock is held at most (the full pre-push takes up to ~7 minutes with gen-check).
-pub const LOCK_LEASE_SECS: u64 = 20 * 60;
+/// A lock's lease: its holder renews it every [`LOCK_RENEW_SECS`] while it holds it, so a holder
+/// killed without releasing it (a timeout, SIGKILL) frees it within this time.
+pub const LOCK_LEASE_SECS: u64 = 5 * 60;
+/// How often a holder renews its lease.
+pub const LOCK_RENEW_SECS: u64 = 60;
 /// Git's empty tree, which every repository has.
 const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
@@ -626,6 +652,26 @@ pub fn try_acquire(
             None => Err(format!("push: cannot take the push lock ({LOCK_REF}): {e}")),
         },
     }
+}
+
+/// Renews a held lock (`ours`) for `lease` seconds from `now`: a new lock commit pushed over
+/// ours, its sha returned; an error when the lock is no longer ours.
+pub fn renew(
+    dir: &Path,
+    remote: &str,
+    auth: &[String],
+    holder: &str,
+    ours: &str,
+    lease: u64,
+    now: u64,
+) -> Result<String, String> {
+    let msg = format!("push-lock: {holder} until {}", now + lease);
+    let commit = git_out(dir, &["commit-tree", EMPTY_TREE, "-m", &msg])?;
+    let lease_arg = format!("--force-with-lease={LOCK_REF}:{ours}");
+    let refspec = format!("{commit}:{LOCK_REF}");
+    let mut a: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
+    a.extend(["push", "-q", &lease_arg, remote, &refspec]);
+    git_out(dir, &a).map(|_| commit)
 }
 
 /// Releases the push lock if it is still `ours` (a lock someone took over after our lease
@@ -781,6 +827,23 @@ mod lock_tests {
         // Every pusher reads the same holder.
         assert!(read_lock(&a, "origin", &[]).unwrap().is_some());
         assert!(taken.is_ok(), "{taken:?}");
+        // spec 004 FR13: the holder renews its lease; a stale lock commit renews nothing.
+        let ours = taken.unwrap();
+        let renewed = renew(&b, "origin", &[], "pusher b", &ours, 300, now + 60).unwrap();
+        let (who, until, _) = read_lock(&a, "origin", &[]).unwrap().unwrap();
+        assert_eq!((who.as_str(), until), ("pusher b", now + 360));
+        assert!(renew(&a, "origin", &[], "pusher a", &ours, 300, now + 60).is_err());
+        // Once the renewed lease ends, a waiter takes it over.
+        assert!(matches!(
+            try_acquire(&a, "origin", &[], "pusher a", 300, now + 200).unwrap(),
+            Err(_)
+        ));
+        assert!(
+            try_acquire(&a, "origin", &[], "pusher a", 300, now + 400)
+                .unwrap()
+                .is_ok()
+        );
+        let _ = renewed;
         assert_eq!(
             parse_lock_message("push-lock: frontend until 123\n", "x"),
             ("frontend".to_string(), 123, "x".to_string())
