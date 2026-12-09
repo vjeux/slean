@@ -6,3 +6,5 @@ Lean.PrettyPrinter.Delaborator.delabDo = delab_builtins::entries17::delab_do
 Lean.PrettyPrinter.Delaborator.delabPProdMkCore = delab_builtins::entries18::delab_p_prod_mk_core
 Lean.PrettyPrinter.Delaborator.delabPProdMk = delab_builtins::entries18::delab_p_prod_mk
 Lean.PrettyPrinter.Delaborator.delabMProdMk = delab_builtins::entries18::delab_m_prod_mk
+Lean.PrettyPrinter.Delaborator.delabConst = delab_builtins::entries19::delab_const
+Lean.PrettyPrinter.Delaborator.withFnRefWhenTagAppFns = delab_builtins::entries20::with_fn_ref_when_tag_app_fns

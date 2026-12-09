@@ -577,7 +577,7 @@ pub fn should_omit_proof(m: &mut DelabM<'_>, e: &Expr) -> R<bool> {
     ))
 }
 
-fn env(m: &DelabM<'_>) -> lean_types::lean::environment::LeanEnvironment {
+pub fn env(m: &DelabM<'_>) -> lean_types::lean::environment::LeanEnvironment {
     m.inner().inner().with_state(|s| s.env().clone())
 }
 

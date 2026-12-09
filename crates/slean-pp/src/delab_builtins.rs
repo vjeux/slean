@@ -2754,3 +2754,190 @@ pub mod entries18 {
         super::delab_p_prod_mk_core(m, &name(&["MProd", "mk"]))
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Constants (Builtins.lean: delabConst)
+
+lean_obj::import! {
+    /// `unresolveNameGlobalAvoidingLocals? n₀ (fullNames)` at `DelabM`, the specialization compiled
+    /// code calls from `delabConst` (`Lean.ResolveName`'s monadic front end stays compiled).
+    fn unresolve_name_global_avoiding_locals_q(
+        m: &mut DelabM<'_>,
+        n: Name,
+        full_names: bool,
+    ) -> Result<lean_types::Option<Name>, Exception> =
+        "l_Lean_unresolveNameGlobalAvoidingLocals_x3f___at___00Lean_PrettyPrinter_Delaborator_delabConst_spec__1"(n, full_names, m..6);
+}
+
+/// `Name.modifyBase n privateToUserName`.
+fn modify_base_private_to_user(n: &Name) -> Name {
+    use lean_types::init::prelude::MacroScopesViewApi;
+    if lean_calls::init::prelude::has_macro_scopes(n) {
+        let view = lean_calls::init::prelude::extract_macro_scopes(n.clone());
+        let base = lean_calls::lean::private_name::private_to_user_name(view.name().clone());
+        lean_calls::init::prelude::review(view.with_name(base))
+    } else {
+        lean_calls::lean::private_name::private_to_user_name(n.clone())
+    }
+}
+
+/// `reservedMacroScope`.
+fn reserved_macro_scope() -> Nat {
+    Nat::small(0)
+}
+
+/// `delabConst`: the shortest name that resolves to the constant (with a delaboration macro scope
+/// when none can), its universes under `pp.universes`.
+pub fn delab_const(m: &mut DelabM<'_>) -> RS {
+    let e = get_expr(m);
+    let ExprView::Const { decl_name, us } = e.view() else {
+        return delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabConst", 91, 35);
+    };
+    let (c0, ls) = (decl_name.clone(), us.clone());
+    let env = crate::delab_basic::env(m);
+    let is_private = lean_calls::lean::private_name::is_private_name(&c0);
+    let c = if is_private && opt(m, crate::delab_options::get_pp_private_names)? {
+        c0.clone()
+    } else {
+        let full = opt(m, crate::delab_options::get_pp_full_names)?;
+        match unresolve_name_global_avoiding_locals_q(m, c0.clone(), full)?.get() {
+            Some(c) => c.clone(),
+            None => {
+                if !lean_calls::lean::environment::contains(env.clone(), c0.clone(), true) {
+                    let erased = lean_calls::init::prelude::erase_macro_scopes(&c0);
+                    if is_private
+                        && lean_calls::lean::modifiers::mk_private_name(
+                            &env,
+                            lean_calls::lean::private_name::private_to_user_name(erased.clone()),
+                        ) == erased
+                    {
+                        modify_base_private_to_user(&c0)
+                    } else {
+                        c0.clone()
+                    }
+                } else {
+                    let erased = lean_calls::init::prelude::erase_macro_scopes(&c0);
+                    let c = match lean_calls::lean::private_name::private_prefix_q(&erased).get() {
+                        Some(p) => match p.view() {
+                            lean_types::init::prelude::NameView::Num { pre, i }
+                                if *i == Nat::small(0) =>
+                            {
+                                lean_calls::init::prelude::lean_add_macro_scope(
+                                    pre.clone(),
+                                    modify_base_private_to_user(&c0),
+                                    reserved_macro_scope(),
+                                )
+                            }
+                            _ => c0.clone(),
+                        },
+                        None => c0.clone(),
+                    };
+                    lean_calls::init::prelude::lean_add_macro_scope(
+                        name(&["_delabConst"]),
+                        c,
+                        reserved_macro_scope(),
+                    )
+                }
+            }
+        }
+    };
+    let stx =
+        if !lean_types::ListApi::is_nil(&ls) && opt(m, crate::delab_options::get_pp_universes)? {
+            let mut levels = Vec::new();
+            for l in ls.iter() {
+                levels.push(
+                    crate::delab_basic::delab_level(m, l.clone(), &Nat::small(0))?
+                        .raw()
+                        .clone(),
+                );
+            }
+            let info = ref_info(m);
+            let sep = lean_calls::init::meta::defs::sep_array_of_elems(
+                LString::new(","),
+                &LArray::from_vec(levels),
+            );
+            let elems: Vec<Syntax> = {
+                use lean_types::init::prelude::SepArrayApi;
+                sep.elems_and_seps().iter().cloned().collect()
+            };
+            node(
+                &info,
+                term_kind("explicitUniv"),
+                vec![
+                    lean_calls::init::meta::defs::lean_mk_ident(c).raw().clone(),
+                    atom(&info, ".{"),
+                    null_node(&info, elems),
+                    atom(&info, "}"),
+                ],
+            )
+        } else {
+            lean_calls::init::meta::defs::lean_mk_ident(c).raw().clone()
+        };
+    let stx = maybe_add_block_implicit(m, stx)?;
+    if opt(m, crate::delab_options::get_pp_tag_app_fns)? {
+        crate::delab_basic::annotate_term_info(m, TSyntax::mk(stx))
+    } else {
+        Ok(TSyntax::mk(stx))
+    }
+}
+
+/// Port entries of `delabConst`.
+pub mod entries19 {
+    use super::*;
+
+    /// `delabConst`.
+    pub fn delab_const(m: &mut DelabM<'_>) -> RS {
+        super::delab_const(m)
+    }
+}
+
+/// `withRef ref x` at `DelabM`: Core's `ref` replaced (`replaceRef`) while `x` runs.
+pub fn with_ref<T>(
+    m: &mut DelabM<'_>,
+    r: &Syntax,
+    x: impl FnOnce(&mut DelabM<'_>) -> Result<T, Exception>,
+) -> Result<T, Exception> {
+    let core_ctx = m.inner().inner().ctx();
+    let r2 = lean_calls::init::prelude::replace_ref(r, core_ctx.r#ref());
+    let core2 = slean_core::rt::core_m::copy_of(core_ctx).with_ref(r2);
+    m.with_inner(
+        |meta| meta.map_inner(|core| core.reborrow_with_ctx(&core2)),
+        x,
+    )
+}
+
+/// `withFnRefWhenTagAppFns d`: under `pp.tagAppFns`, `d` with the head constant's syntax as
+/// the ref.
+pub fn with_fn_ref_when_tag_app_fns(
+    m: &mut DelabM<'_>,
+    d: impl FnOnce(&mut DelabM<'_>) -> RS,
+) -> RS {
+    let e = get_expr(m);
+    if matches!(
+        lean_calls::lean::expr::get_app_fn(&e).view(),
+        ExprView::Const { .. }
+    ) && opt(m, crate::delab_options::get_pp_tag_app_fns)?
+    {
+        let head = crate::delab_basic::with_nary_fn(m, crate::delab_basic::delab)?;
+        with_ref(m, head.raw(), d)
+    } else {
+        d(m)
+    }
+}
+
+/// Port entries of `withFnRefWhenTagAppFns`.
+pub mod entries20 {
+    use super::*;
+
+    /// `withFnRefWhenTagAppFns` (`d` a compiled `Delab` closure).
+    pub fn with_fn_ref_when_tag_app_fns(m: &mut DelabM<'_>, d: Obj) -> RS {
+        super::with_fn_ref_when_tag_app_fns(m, move |m| match lean_obj::closure::Closure::from_obj(
+            d,
+        )
+        .call(m, Vec::new())
+        {
+            Ok(v) => Ok(TSyntax::from_obj(v)),
+            Err(e) => Err(Exception::from_obj(e)),
+        })
+    }
+}
