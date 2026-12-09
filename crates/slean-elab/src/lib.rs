@@ -9,6 +9,7 @@
 
 pub mod arg;
 pub mod auto_bound;
+pub mod binders;
 pub mod binders_util;
 pub mod builtin_notation;
 pub mod command;
