@@ -295,7 +295,7 @@ lean_obj::import! {
 }
 
 /// `getLCtx`.
-fn lctx(m: &DelabM<'_>) -> lean_types::lean::local_context::LocalContext {
+pub fn lctx(m: &DelabM<'_>) -> lean_types::lean::local_context::LocalContext {
     use lean_types::lean::meta::basic::ContextApi as _;
     m.inner().ctx().lctx().clone()
 }
@@ -1288,4 +1288,55 @@ pub fn next_extra_pos(m: &mut DelabM<'_>) -> Nat {
     m.state()
         .update(|s| s.with_hole_iter(HoleIterator::mk(c, t)));
     pos
+}
+
+/// `Meta.withLocalDecl n bi type k (kind)` for a DelabM continuation.
+pub fn with_local_decl_kind<T>(
+    m: &mut DelabM<'_>,
+    n: Name,
+    bi: lean_types::lean::expr::BinderInfo,
+    ty: Expr,
+    kind: u8,
+    k: impl FnOnce(&mut DelabM<'_>, Expr) -> R<T>,
+) -> R<T> {
+    use slean_meta::basic::MetaOps;
+    let fvar_id = m.inner_mut().mk_fresh_fvar_id();
+    let lctx = slean_meta::imports::local_context_mk_local_decl(
+        lctx(m),
+        fvar_id.clone(),
+        n,
+        ty.clone(),
+        bi,
+        kind,
+    );
+    with_new_decl(m, lctx, Expr::fvar(fvar_id), ty, k)
+}
+
+/// `forallTelescopeReducing type k` with a DelabM continuation: the telescope's local context
+/// and local instances, built by MetaM's `forallTelescopeReducing`, are the Meta context `k` runs
+/// in (the telescope does nothing after its continuation but restore the context).
+pub fn forall_telescope_reducing<T>(
+    m: &mut DelabM<'_>,
+    ty: Expr,
+    k: impl FnOnce(&mut DelabM<'_>, &[Expr], Expr) -> R<T>,
+) -> R<T> {
+    use lean_types::lean::meta::basic::ContextApi as _;
+    use slean_meta::basic::MetaOps;
+    let (lctx2, insts, xs, body) =
+        m.inner_mut()
+            .forall_telescope_reducing(ty, false, false, |mm, xs, body| {
+                Ok((
+                    mm.lctx().clone(),
+                    mm.local_instances().clone(),
+                    xs.to_vec(),
+                    body,
+                ))
+            })?;
+    let meta_ctx = slean_core::rt::core_m::copy_of(m.inner().ctx())
+        .with_lctx(lctx2)
+        .with_local_instances(insts);
+    m.with_inner(
+        |meta| meta.reborrow_with_ctx(&meta_ctx),
+        |m2| k(m2, &xs, body),
+    )
 }

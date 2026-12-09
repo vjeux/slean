@@ -4454,3 +4454,536 @@ pub mod entries23 {
         super::delab_const_with_signature(m, universes)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// match (Builtins.lean: skippingBinders, delabAppMatch)
+
+lean_obj::import! {
+    /// `getConstVal c` at `DelabM`, the specialization compiled code calls from `delabAppMatch`.
+    fn get_const_val_delab(m: &mut DelabM<'_>, c: Name) -> Result<lean_types::lean::declaration::ConstantVal, Exception> =
+        "l_Lean_getConstVal___at___00Lean_PrettyPrinter_Delaborator_delabAppMatch_spec__3"(c, m..6);
+    /// `lambdaTelescope e k cleanupAnnotations` at `DelabM` (`k` a compiled closure), the
+    /// specialization compiled code calls from `delabAppMatch`.
+    fn lambda_telescope_delab(m: &mut DelabM<'_>, e: Expr, k: Obj, cleanup: bool) -> Result<Obj, Exception> =
+        "l_Lean_Meta_lambdaTelescope___at___00Lean_PrettyPrinter_Delaborator_delabAppMatch_spec__0___redArg"(e, k, cleanup, m..6);
+}
+
+/// `AppMatchState`.
+#[derive(Clone)]
+struct AppMatchState {
+    matcher_ty: (Expr, Nat),
+    motive: Option<(TSyntax, Expr)>,
+    motive_named: bool,
+    discrs: Vec<TSyntax>,
+    h_names: Vec<Option<Name>>,
+    alts: Vec<(Expr, Nat)>,
+    var_names: Vec<Vec<Name>>,
+    rhss: Vec<TSyntax>,
+}
+
+/// Runs `x` with the current `SubExpr` replaced (`withTheReader SubExpr`).
+fn with_sub_expr<T>(
+    m: &mut DelabM<'_>,
+    e: Expr,
+    pos: Nat,
+    x: impl FnOnce(&mut DelabM<'_>) -> Result<T, Exception>,
+) -> Result<T, Exception> {
+    use lean_types::lean::sub_expr::{SubExpr, SubExprApi};
+    let ctx2 = m.ctx().clone().with_sub_expr(SubExpr::mk(e, pos));
+    m.with_ctx(&ctx2, x)
+}
+
+/// `skippingBinders numParams hNames x`: past `numParams` binders (eta-expanding a non-lambda),
+/// naming the pattern variables apart and the last ones by `hNames`.
+fn skipping_binders(
+    m: &mut DelabM<'_>,
+    num_params: usize,
+    h_names: &[Name],
+    i: usize,
+    var_names: Vec<Name>,
+    x: &mut dyn FnMut(&mut DelabM<'_>, Vec<Name>) -> RS,
+) -> RS {
+    use slean_meta::basic::MetaOps;
+    if i >= num_params {
+        return x(m, var_names);
+    }
+    let e = get_expr(m);
+    if matches!(e.view(), ExprView::Lam { .. }) {
+        return skipping_visit_lambda(m, num_params, h_names, i, var_names, x);
+    }
+    // eta expand `e`
+    let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e.clone())?;
+    let e2 = m
+        .inner_mut()
+        .forall_telescope_reducing(ty, false, false, |mm, xs, _| {
+            let xs_arr = LArray::from_vec(xs.to_vec());
+            let unit_thunk = xs.len() == 1 && {
+                let t = lean_calls::lean::meta::basic::infer_type(mm, xs[0].clone())?;
+                lean_calls::lean::expr::is_const_of(&t, &name(&["Unit"]))
+            };
+            let body = if unit_thunk {
+                Expr::app(
+                    e.clone(),
+                    Expr::r#const(name(&["Unit", "unit"]), lean_types::List::nil()),
+                )
+            } else {
+                lean_calls::lean::expr::mk_app_n(e.clone(), &xs_arr)
+            };
+            lean_calls::lean::meta::basic::mk_lambda_f_vars(
+                mm,
+                &xs_arr,
+                body,
+                false,
+                true,
+                false,
+                true,
+                BinderInfo::Implicit as u8,
+            )
+        })?;
+    let pos = crate::delab_basic::get_pos(m);
+    with_sub_expr(m, e2, pos, |m| {
+        skipping_visit_lambda(m, num_params, h_names, i, var_names, x)
+    })
+}
+
+/// `skippingBinders.loop.visitLambda`.
+fn skipping_visit_lambda(
+    m: &mut DelabM<'_>,
+    num_params: usize,
+    h_names: &[Name],
+    i: usize,
+    mut var_names: Vec<Name>,
+    x: &mut dyn FnMut(&mut DelabM<'_>, Vec<Name>) -> RS,
+) -> RS {
+    use crate::delab_basic::{with_binding_body, with_binding_body_unused_name};
+    let e = get_expr(m);
+    let var_name = lean_calls::init::prelude::erase_macro_scopes(
+        &lean_calls::lean::expr::binding_name_bang(&e),
+    );
+    if num_params.saturating_sub(h_names.len()) <= i {
+        // an `h :` annotation: the name already chosen
+        let v = h_names
+            .get(i + h_names.len() - num_params)
+            .cloned()
+            .unwrap_or_else(Name::anonymous);
+        var_names.push(v.clone());
+        return with_binding_body(m, v, move |m| {
+            skipping_binders(m, num_params, h_names, i + 1, var_names, x)
+        });
+    }
+    if var_names.contains(&var_name) {
+        let v = lean_calls::lean::local_context::get_unused_name(
+            &crate::delab_basic::lctx(m),
+            &var_name,
+        );
+        var_names.push(v.clone());
+        return with_binding_body(m, v, move |m| {
+            skipping_binders(m, num_params, h_names, i + 1, var_names, x)
+        });
+    }
+    with_binding_body_unused_name(m, false, &empty_name_set(), move |m, id| {
+        var_names.push(lean_calls::init::meta::defs::get_id(&id));
+        skipping_binders(m, num_params, h_names, i + 1, var_names, x)
+    })
+}
+
+/// `delabAppMatch.withDummyBinders hNames? body m acc`: local declarations reserving the `h :`
+/// names.
+fn with_dummy_binders(
+    m: &mut DelabM<'_>,
+    h_names: &[Option<Name>],
+    body: &Expr,
+    acc: Vec<Option<Name>>,
+    k: &mut dyn FnMut(&mut DelabM<'_>, Vec<Option<Name>>) -> Result<AppMatchState, Exception>,
+) -> Result<AppMatchState, Exception> {
+    let i = acc.len();
+    if i >= h_names.len() {
+        return k(m, acc);
+    }
+    match &h_names[i] {
+        Some(n) => {
+            let n2 = crate::delab_basic::get_unused_name(m, n, body, false, &empty_name_set())?;
+            let mut acc = acc;
+            acc.push(Some(n2.clone()));
+            // `kind := .implDetail`
+            crate::delab_basic::with_local_decl_kind(
+                m,
+                n2,
+                BinderInfo::Default,
+                Expr::sort(Level::zero()),
+                1,
+                move |m, _| with_dummy_binders(m, h_names, body, acc, k),
+            )
+        }
+        None => {
+            let mut acc = acc;
+            acc.push(None);
+            with_dummy_binders(m, h_names, body, acc, k)
+        }
+    }
+}
+
+/// `delabAppMatch.usingNames varNames x`.
+fn using_names<T>(
+    m: &mut DelabM<'_>,
+    var_names: &[Name],
+    x: impl FnOnce(&mut DelabM<'_>) -> Result<T, Exception>,
+) -> Result<T, Exception> {
+    match var_names.split_first() {
+        Some((n, rest)) => {
+            crate::delab_basic::with_binding_body(m, n.clone(), move |m| using_names(m, rest, x))
+        }
+        None => x(m),
+    }
+}
+
+/// `delabAppMatch`'s body under `withOverApp`.
+fn delab_app_match_core(
+    m: &mut DelabM<'_>,
+    c: &Name,
+    us: &lean_types::List<Level>,
+    info: &lean_types::lean::meta::r#match::matcher_info::MatcherInfo,
+) -> RS {
+    use crate::delab_basic::delab;
+    use lean_types::lean::meta::r#match::matcher_info::{
+        AltParamInfoApi, DiscrInfoApi, MatcherInfoApi,
+    };
+    use lean_types::lean::sub_expr::SubExprApi;
+    use slean_meta::basic::MetaOps;
+    let num_discrs = info.num_discrs().to_small().unwrap_or(usize::MAX);
+    let num_alts = info.alt_infos().len();
+    // first pass: the motive, the discriminants and the alternatives
+    let mut xf = |m: &mut DelabM<'_>| -> Result<AppMatchState, Exception> {
+        let e = get_expr(m);
+        let params = lean_calls::lean::expr::get_app_args(e.clone());
+        let cval = get_const_val_delab(m, c.clone())?;
+        let ty0 = lean_calls::lean::core_m::instantiate_type_level_params(
+            m.inner_mut().inner_mut(),
+            cval,
+            us.clone(),
+        )?;
+        let mty = lean_calls::lean::meta::basic::instantiate_forall(m.inner_mut(), ty0, &params)?;
+        let pos = crate::delab_basic::get_pos(m)
+            .mul(&Nat::small(4))
+            .add(&Nat::small(3));
+        let ety = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e)?;
+        if !m.inner_mut().is_def_eq(mty.clone(), ety)? {
+            return lean_calls::lean::pretty_printer::delaborator::basic::failure::<Obj>(m)
+                .map(|_| unreachable_state());
+        }
+        Ok(AppMatchState {
+            matcher_ty: (mty, pos),
+            motive: None,
+            motive_named: false,
+            discrs: Vec::new(),
+            h_names: Vec::new(),
+            alts: Vec::new(),
+            var_names: Vec::new(),
+            rhss: Vec::new(),
+        })
+    };
+    let mut xa = |m: &mut DelabM<'_>, mut st: AppMatchState| -> Result<AppMatchState, Exception> {
+        if st.motive.is_none() {
+            let lam_motive = get_expr(m);
+            let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::DelabFamily>(
+                2,
+                |m, args| {
+                    let xs: LArray<Expr> = LArray::from_obj(args[0].clone());
+                    let body = Expr::from_obj(args[1].clone());
+                    lean_calls::lean::meta::basic::mk_forall_f_vars(
+                        m.inner_mut(),
+                        &xs,
+                        body,
+                        false,
+                        true,
+                        true,
+                        BinderInfo::Implicit as u8,
+                    )
+                    .map(|e| e.into_obj())
+                    .map_err(|e| e.into_obj())
+                },
+            );
+            let pi_motive = Expr::from_obj(lambda_telescope_delab(
+                m,
+                lam_motive.clone(),
+                k.into_obj(),
+                false,
+            )?);
+            let pos = crate::delab_basic::get_pos(m);
+            let pi_stx = with_sub_expr(m, pi_motive, pos, delab)?;
+            let named = opt(m, crate::delab_options::get_pp_analysis_named_arg)?;
+            st.motive = Some((pi_stx, lam_motive));
+            st.motive_named = named;
+        } else if st.discrs.len() < num_discrs {
+            st.discrs.push(delab(m)?);
+        } else if st.alts.len() < num_alts {
+            let sub = m.ctx().sub_expr().clone();
+            st.alts.push((sub.expr().clone(), sub.pos().clone()));
+        } else {
+            return delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabAppMatch", 790, 10)
+                .map(|_| st);
+        }
+        Ok(st)
+    };
+    let st = with_bounded_app_fn_args(m, 1 + num_discrs + num_alts, &mut xf, &mut xa)?;
+    // second pass: names for the `h :` annotations, pattern variables, right-hand sides
+    let h_names_q: Vec<Option<Name>> = info
+        .discr_infos()
+        .iter()
+        .map(|d| d.h_name_q().get().cloned())
+        .collect();
+    let num_discr_eqs = h_names_q.iter().filter(|h| h.is_some()).count();
+    let alt_num_params: Vec<usize> = info
+        .alt_infos()
+        .iter()
+        .map(|a| {
+            a.num_fields().to_small().unwrap_or(0)
+                + a.num_overlaps().to_small().unwrap_or(0)
+                + usize::from(a.has_unit_thunk())
+                + num_discr_eqs
+        })
+        .collect();
+    let body = get_expr(m);
+    let mut st0 = Some(st);
+    let st = with_dummy_binders(m, &h_names_q, &body, Vec::new(), &mut |m, h_names_q2| {
+        let mut st = st0
+            .take()
+            .ok_or_else(|| Exception::from_obj(Obj::boxed(0)))?;
+        let h_names: Vec<Name> = h_names_q2.iter().filter_map(|h| h.clone()).collect();
+        st.h_names = h_names_q2;
+        for i in 0..st.alts.len() {
+            let (ae, ap) = st.alts[i].clone();
+            let np = alt_num_params.get(i).copied().unwrap_or(0);
+            let mut out: Option<(TSyntax, Vec<Name>)> = None;
+            with_sub_expr(m, ae, ap, |m| {
+                skipping_binders(m, np, &h_names, 0, Vec::new(), &mut |m, var_names| {
+                    let rhs = delab(m)?;
+                    out = Some((rhs.clone(), var_names));
+                    Ok(rhs)
+                })
+            })?;
+            if let Some((rhs, vars)) = out {
+                st.rhss.push(rhs);
+                st.var_names.push(vars);
+            }
+        }
+        Ok(st)
+    })?;
+    let info_src = ref_info(m);
+    let _ = info_src;
+    if st.rhss.is_empty() {
+        let info = ref_info(m);
+        let sep = lean_calls::init::meta::defs::sep_array_of_elems(
+            LString::new(","),
+            &LArray::from_vec(
+                st.discrs
+                    .iter()
+                    .map(|d| d.raw().clone())
+                    .collect::<Vec<Syntax>>(),
+            ),
+        );
+        let elems: Vec<Syntax> = {
+            use lean_types::init::prelude::SepArrayApi;
+            sep.elems_and_seps().iter().cloned().collect()
+        };
+        return Ok(TSyntax::mk(node(
+            &info,
+            term_kind("nomatch"),
+            vec![atom(&info, "nomatch"), null_node(&info, elems)],
+        )));
+    }
+    // third pass: the patterns, from the motive applications in the matcher type
+    let (mty, mpos) = st.matcher_ty.clone();
+    let n_discrs = st.discrs.len();
+    let var_names = st.var_names.clone();
+    let pats: Vec<Vec<Syntax>> = {
+        let ctx2 = {
+            use lean_types::lean::sub_expr::SubExpr;
+            m.ctx()
+                .clone()
+                .with_in_pattern(true)
+                .with_sub_expr(SubExpr::mk(mty.clone(), mpos.clone()))
+        };
+        m.with_ctx(&ctx2, |m| {
+            let e = get_expr(m);
+            crate::delab_basic::forall_telescope_reducing(m, e, |m, after_params, _| {
+                let mut all = Vec::new();
+                for (idx, alt) in after_params.iter().skip(1 + n_discrs).enumerate() {
+                    let alt_ty =
+                        lean_calls::lean::meta::basic::infer_type(m.inner_mut(), alt.clone())?;
+                    // `pos.pushNthBindingDomain (1 + discrs.size + idx)`
+                    let mut p = crate::delab_basic::get_pos(m);
+                    for _ in 0..(1 + n_discrs + idx) {
+                        p = p.mul(&Nat::small(4)).add(&Nat::small(1));
+                    }
+                    let p = p.mul(&Nat::small(4));
+                    let vars = var_names.get(idx).cloned().unwrap_or_default();
+                    let pats = with_sub_expr(m, alt_ty, p, |m| {
+                        using_names(m, &vars, |m| {
+                            let mut xf = |_: &mut DelabM<'_>| Ok(Vec::<Syntax>::new());
+                            let mut xa = |m: &mut DelabM<'_>, mut pats: Vec<Syntax>| {
+                                pats.push(delab(m)?.raw().clone());
+                                Ok(pats)
+                            };
+                            with_bounded_app_fn_args(m, usize::MAX, &mut xf, &mut xa)
+                        })
+                    })?;
+                    all.push(pats);
+                }
+                Ok(all)
+            })
+        })?
+    };
+    // assemble
+    let info = ref_info(m);
+    let discrs: Vec<Syntax> = st
+        .h_names
+        .iter()
+        .zip(st.discrs.iter())
+        .map(|(h, d)| match h {
+            None => node(
+                &info,
+                term_kind("matchDiscr"),
+                vec![null_node(&info, vec![]), d.raw().clone()],
+            ),
+            Some(h) => node(
+                &info,
+                term_kind("matchDiscr"),
+                vec![
+                    null_node(
+                        &info,
+                        vec![
+                            lean_calls::init::meta::defs::lean_mk_ident(h.clone())
+                                .raw()
+                                .clone(),
+                            atom(&info, ":"),
+                        ],
+                    ),
+                    d.raw().clone(),
+                ],
+            ),
+        })
+        .collect();
+    let Some((pi_stx, lam_motive)) = st.motive.clone() else {
+        return delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabAppMatch", 838, 33);
+    };
+    let opts = {
+        use lean_types::lean::core_m::ColdApi as _;
+        m.inner().inner().ctx().to_cold().options().clone()
+    };
+    let show_motive = st.motive_named || should_show_motive(m.inner_mut(), &lam_motive, &opts)?;
+    let info = ref_info(m);
+    let discr_elems: Vec<Syntax> = lean_calls::init::meta::defs::mk_sep_array(
+        &LArray::from_vec(discrs),
+        atom(&none_info(), ","),
+    )
+    .iter()
+    .cloned()
+    .collect();
+    let alts: Vec<Syntax> = pats
+        .into_iter()
+        .zip(st.rhss.iter())
+        .map(|(ps, rhs)| {
+            let sep = lean_calls::init::meta::defs::sep_array_of_elems(
+                LString::new(","),
+                &LArray::from_vec(ps),
+            );
+            let elems: Vec<Syntax> = {
+                use lean_types::init::prelude::SepArrayApi;
+                sep.elems_and_seps().iter().cloned().collect()
+            };
+            node(
+                &info,
+                term_kind("matchAlt"),
+                vec![
+                    atom(&info, "|"),
+                    null_node(&info, vec![null_node(&info, elems)]),
+                    atom(&info, "=>"),
+                    rhs.raw().clone(),
+                ],
+            )
+        })
+        .collect();
+    let motive = if show_motive {
+        null_node(
+            &info,
+            vec![node(
+                &info,
+                term_kind("motive"),
+                vec![
+                    atom(&info, "("),
+                    atom(&info, "motive"),
+                    atom(&info, ":="),
+                    pi_stx.raw().clone(),
+                    atom(&info, ")"),
+                ],
+            )],
+        )
+    } else {
+        null_node(&info, vec![])
+    };
+    Ok(TSyntax::mk(node(
+        &info,
+        term_kind("match"),
+        vec![
+            atom(&info, "match"),
+            null_node(&info, vec![]),
+            motive,
+            null_node(&info, discr_elems),
+            atom(&info, "with"),
+            node(&info, term_kind("matchAlts"), vec![null_node(&info, alts)]),
+        ],
+    )))
+}
+
+fn unreachable_state() -> AppMatchState {
+    AppMatchState {
+        matcher_ty: (Expr::sort(Level::zero()), Nat::small(0)),
+        motive: None,
+        motive_named: false,
+        discrs: Vec::new(),
+        h_names: Vec::new(),
+        alts: Vec::new(),
+        var_names: Vec::new(),
+        rhss: Vec::new(),
+    }
+}
+
+/// `delabAppMatch`: matcher applications as `match` (or `nomatch`) notation.
+pub fn delab_app_match(m: &mut DelabM<'_>) -> RS {
+    use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi;
+    if opt(m, crate::delab_options::get_pp_explicit)?
+        || !opt(m, crate::delab_options::get_pp_notation)?
+        || !opt(m, crate::delab_options::get_pp_match)?
+    {
+        return failure(m);
+    }
+    let head = lean_calls::lean::expr::get_app_fn(&get_expr(m));
+    let ExprView::Const { decl_name, us } = head.view() else {
+        return failure(m);
+    };
+    let (c, us) = (decl_name.clone(), us.clone());
+    let env = crate::delab_basic::env(m);
+    let Some(info) =
+        lean_calls::lean::meta::r#match::matcher_info::extension_get_matcher_info_q(env, c.clone())
+            .get()
+            .cloned()
+    else {
+        return failure(m);
+    };
+    let arity = info.num_params().to_small().unwrap_or(usize::MAX)
+        + 1
+        + info.num_discrs().to_small().unwrap_or(usize::MAX)
+        + info.alt_infos().len();
+    with_over_app_fn(m, arity, move |m| delab_app_match_core(m, &c, &us, &info))
+}
+
+/// Port entries of the `match` delaborator.
+pub mod entries24 {
+    use super::*;
+
+    /// `delabAppMatch`.
+    pub fn delab_app_match(m: &mut DelabM<'_>) -> RS {
+        super::delab_app_match(m)
+    }
+}

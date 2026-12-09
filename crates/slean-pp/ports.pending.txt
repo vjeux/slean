@@ -1,3 +1,4 @@
 # Ported declarations waiting for their batch's landing gate (spec 004 FR3).
 Lean.PrettyPrinter.Delaborator.delabForallWithSignature = delab_builtins::entries23::delab_forall_with_signature
 Lean.PrettyPrinter.Delaborator.delabConstWithSignature = delab_builtins::entries23::delab_const_with_signature
+Lean.PrettyPrinter.Delaborator.delabAppMatch = delab_builtins::entries24::delab_app_match
