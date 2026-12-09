@@ -37,6 +37,8 @@ lean-abi-gen's `calls` half and xtask's export generation connect ported Rust fu
 - **FR19 — Forwarders for exported definitions.** A generated module MUST forward every symbol of the original that other objects require, an `@[export]` definition's export name (`lean_environment_find`) included, typed from its declaration.
 - **FR20 — No imports without a symbol.** lean-calls MUST NOT import an extern whose C function lean.h defines `static inline` (`lean_get_max_ctor_tag`, say): compiled code inlines it, so there is no symbol to link.
 - **FR21 — Partial applications.** An `import!` `pap` item (`pub pap fn name(params) -> Closure = "symbol" / arity;`) MUST build the closure compiled Lean builds for `pap symbol params`: a Lean closure over the symbol's address (its boxed convention) of `arity` parameters, the item's parameters fixed, owned and boxed as a boxed call boxes them, so that Lean applies it as its own.
+- **FR22 — `init!`.** A swapped module with a `global` port among the constants its compiled initializer computes MUST initialize through `init!` steps in the compiled initializer's order (DEC-4): each init entry's function called (its result stored into its global), each computed constant stored into the Rust static and the original's storage (a ported constant's Rust value, the interpreter's evaluation of the declaration's IR otherwise), and every other `global` port stored too, so that registrations read the Rust values. With the module off, the original's initializer MUST run as before.
+- **FR23 — Registrations reach the ports.** A startup check MUST find, for every swapped module, the closures its registrations installed pointing at the exports (not at `slean_lean_` originals) and its registered constants equal to the Rust statics, reporting the two kinds separately.
 - **FR14 — Checked imports of untyped declarations.** A `calls-aux.txt` line (a specialization or `_redArg` form, which has no Lean type) MUST become an `import!` item only if its Rust signature fits the declaration's IR: the same number of arguments besides erased ones and the handle's slots, objects and scalars where the IR has them, a handle whose slot count the IR has, and the result's kind. Ownership MUST come from the IR's borrow flags. A line that does not fit MUST fail generation.
 
 ## Verification plan
@@ -63,13 +65,15 @@ lean-abi-gen's `calls` half and xtask's export generation connect ported Rust fu
 | FR18 | `xtask abi-selftest` (`hookHeadBeta`: a Rust side and an original, honoring module `SleanAbi.Hook`); positive control with the Rust side returning its argument: the check fails with ports on, passes with `SLEAN_RUST=none` and with `all,-SleanAbi.Hook`, and `SLEAN_RUST_CHECK=SleanAbi.Hook` logs the mismatch; `hookHeadBetaB`, a borrowed entry over an `owned` original, on fresh objects, with ports on, with `SLEAN_RUST=none` and in check mode (positive control: without `owned`, the `SLEAN_RUST=none` run fails) | integration |
 | FR19 | `xtask port-sigs --skeleton Lean.Environment`: forwarders for its 11 exported definitions (`lean_environment_find`, `lake_environment_add`, `lean_kernel_get_diag`, …) and no "no declaration" entry (before the fix: 11) | integration |
 | FR21 | `xtask abi-selftest` (`papNameAppend`: a closure over the compiled `Name.append` with one argument fixed, built in Rust and applied by Lean, with ports on and with `SLEAN_RUST=none`) | integration |
+| FR22 | `oracle lean-tests` plain with runtime's Lean.Parser.Level on `init!` (its seven ported parsers registered from Rust values, its init entries called natively) and, for the interpreter's path, Lean.Compiler.LCNF.Basic forced onto `init!` (34 computed constants, scalar ones included); `xtask abi-selftest` with ports on and with `SLEAN_RUST=none` (LCNF.Basic's static-data `global` port stored after the steps) | integration |
+| FR23 | TODO: a startup check over every swapped module, red first against a module whose compiled initializer is skipped without `init!` | integration |
 | FR20 | `lean_h_inline_functions_are_found`; `xtask abi-gen --calls`: lean-calls no longer has `lean_get_max_ctor_num_objs`, `lean_get_max_ctor_scalars_size`, `lean_get_max_ctor_tag` or `lean_get_usize_size` (before: imported, undefined at link) | unit, integration |
 
 ## Decision log
 
 ### DEC-1 — A swapped module's initializer runs the original's
 
-The generated initializer runs its imports (FR3), then the original's initializer, then copies the original's globals into the Rust ones. That is right for every module whose ported functions are not reached through builtin registration tables; registered closures run the originals. Under SAFETY.md, `init!` replaces it: the schedule's constants evaluated by slean-ir's interpreter at startup, registrations pointing at the exports. 2026-12-08.
+The generated initializer runs its imports (FR3), then the original's initializer, then copies the original's globals into the Rust ones. With weak originals (DEC-3) its registrations reach the exports: a registered closure over `l_f___boxed` is a closure over the Rust entry. The exception is a module with a ported constant that its compiled initializer computes (DEC-4). 2026-12-08.
 
 ### DEC-2 — Imports run in Lean's order, read from the header
 
@@ -78,6 +82,10 @@ Environment images key extension state by registration index, and the registrati
 ### DEC-3 — Calls inside a swapped module reach the ports
 
 The swap weakens the original definitions of Rust-defined symbols and keeps them under `slean_lean_<symbol>` aliases (spec 002 DEC-8, FR9). Original code that calls a ported function from within its own module, through any symbol form (`_redArg`, `___boxed`), therefore calls the Rust definition, and forwarders and typed originals reach the original through its alias. Copies of a ported function that Lean's C compiler inlined into the module's other functions still run the original; `xtask port-reach --check` lists them. 2026-12-08.
+
+### DEC-4 — `init!` for modules whose initializer computes a ported constant
+
+Lean's compiled initializer computes an eager constant (`l_X = _init_l_X()`) and registers it right away (`_regBuiltin`, reading `l_X`), before any copy after the initializer could store the Rust value: a ported constant's registration would keep the original's object. A patch to emit null-guarded constants cannot reach the C of Lean's own modules, which the stage0 compiler emits (spec 003 DEC-2). So such a module initializes through `init!` steps in the compiled order (FR22): init entries call their functions natively, a ported constant stores its Rust value, and any other eager constant is computed by slean-ir's interpreter (its `_init_l_X` is a `static` C function). Closed terms need nothing: in Lean v4.36 they are static data or lazily computed once cells, which the original's code fills itself. The interpreter loads the module's IR with its imports' (about 180 ms at startup for LCNF.Basic), so `init!` applies only where a ported constant is computed. 2026-12-08.
 
 ## Open questions
 

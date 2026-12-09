@@ -973,6 +973,7 @@ dependencies = [
  "slean-grind",
  "slean-ir",
  "slean-kernel",
+ "slean-leanobj",
  "slean-olean",
  "slean-olean-abi",
  "slean-panic",

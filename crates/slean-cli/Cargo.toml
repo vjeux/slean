@@ -24,8 +24,11 @@ slean-term = { path = "../slean-term" }
 # Only with `slean-runtime`; the other crates use its API, bound to whichever runtime is linked.
 slean-rt = { path = "../slean-rt", optional = true }
 # Only with `coverage` (`cargo xtask slean --coverage`, the oracle's test selection).
-# Only for `memcheck`: the interpreter's own reference counting checks.
-slean-ir = { path = "../slean-ir", optional = true }
+# The interpreter: `init!`'s constant evaluator, registered at startup (spec 016 FR22), and for
+# `memcheck`, the interpreter's own reference counting checks.
+slean-ir = { path = "../slean-ir" }
+# The swap machinery's startup hooks (`init!`'s constant evaluator).
+slean-leanobj = { path = "../slean-leanobj" }
 slean-coverage = { path = "../slean-coverage", optional = true }
 
 [features]
@@ -37,7 +40,7 @@ slean-runtime = ["dep:slean-rt", "slean-rt/lean-lib"]
 # --coverage`): the oracle maps tests to the code they reach.
 coverage = ["dep:slean-coverage"]
 # slean-rt's memory checking debug mode (`cargo xtask slean --memcheck`, slean-rt's src/memcheck.rs).
-memcheck = ["slean-runtime", "slean-rt/memcheck", "dep:slean-ir", "slean-ir/memcheck"]
+memcheck = ["slean-runtime", "slean-rt/memcheck", "slean-ir/memcheck"]
 # memcheck with AddressSanitizer (`cargo xtask slean --asan`): quarantined blocks are poisoned in ASan's
 # shadow memory too.
 asan = ["memcheck", "slean-rt/asan"]

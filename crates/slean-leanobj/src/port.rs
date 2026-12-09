@@ -78,15 +78,28 @@ unsafe extern "C" {
 /// # Safety
 /// `F` must be the `extern "C"` function pointer type of the symbol.
 pub unsafe fn original<F: Copy>(symbol: &str) -> F {
+    // SAFETY: the caller's contract.
+    unsafe { resolve(&format!("slean_lean_{symbol}")) }
+}
+
+/// The function `name` of the running executable, by its exact symbol. Aborts when the binary
+/// lacks it.
+///
+/// # Safety
+/// `F` must be the `extern "C"` function pointer type of the symbol.
+pub unsafe fn resolve<F: Copy>(name: &str) -> F {
     assert_eq!(size_of::<F>(), size_of::<*mut c_void>());
-    let name = CString::new(format!("slean_lean_{symbol}")).unwrap();
-    // SAFETY: RTLD_DEFAULT searches the executable, which is linked with -rdynamic.
-    let p = unsafe { dlsym(std::ptr::null_mut(), name.as_ptr()) };
-    if p.is_null() {
-        eprintln!("slean: the original of {symbol} (slean_lean_{symbol}) is not linked");
-        std::process::abort();
+    let c = CString::new(name).unwrap();
+    // SAFETY: RTLD_DEFAULT searches the executable, which is linked with -rdynamic; a found
+    // symbol is a function of type `F` (the caller's contract).
+    unsafe {
+        let p = dlsym(std::ptr::null_mut(), c.as_ptr());
+        if p.is_null() {
+            eprintln!("slean: {name} is not linked");
+            std::process::abort();
+        }
+        std::mem::transmute_copy::<*mut c_void, F>(&p)
     }
-    unsafe { std::mem::transmute_copy::<*mut c_void, F>(&p) }
 }
 
 /// The address of the compiled Lean original `slean_lean_<symbol>` (a function or a global).
@@ -889,6 +902,39 @@ pub fn set_original_global(symbol: &str, value: *mut lean_object) {
     }
     // SAFETY: the symbol is a `lean_object*` variable.
     unsafe { *(p as *mut *mut lean_object) = value };
+}
+
+/// The evaluator of a nullary declaration's IR body (slean-ir's interpreter), which a binary
+/// registers before Lean's initializers run: an `init!` step computes with it a constant of a
+/// module whose ported constants the compiled initializer would register (spec 016 FR22).
+static CONSTANT_EVALUATOR: OnceLock<fn(&str, &str) -> Result<usize, String>> = OnceLock::new();
+
+/// Registers the constant evaluator (the first registration wins).
+pub fn set_constant_evaluator(f: fn(&str, &str) -> Result<usize, String>) {
+    let _ = CONSTANT_EVALUATOR.set(f);
+}
+
+/// The value (owned) of the nullary declaration `decl` of `module`, computed from its IR by the
+/// registered evaluator (`init!`).
+pub fn eval_constant(module: &str, decl: &str) -> *mut lean_object {
+    eval_constant_bits(module, decl) as usize as *mut lean_object
+}
+
+/// As [`eval_constant`], for a declaration of a scalar type: its value's bits.
+pub fn eval_constant_bits(module: &str, decl: &str) -> u64 {
+    let Some(f) = CONSTANT_EVALUATOR.get() else {
+        eprintln!(
+            "slean: init! of {module} computes {decl} with the interpreter, which this binary did not register (port::set_constant_evaluator)"
+        );
+        std::process::abort();
+    };
+    match f(module, decl) {
+        Ok(p) => p as u64,
+        Err(e) => {
+            eprintln!("slean: init! of {module}: {decl}: {e}");
+            std::process::abort();
+        }
+    }
 }
 
 /// The local symbols of the running executable (its ELF `.symtab`), read once: the compiled

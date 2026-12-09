@@ -732,6 +732,74 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                     .collect::<Vec<_>>()
                     .join(", ")
             );
+            // init!: a module with a ported constant that its compiled initializer computes (and
+            // would register) initializes through `init!` steps instead (spec 016 FR22).
+            let ported: BTreeSet<&str> = items
+                .lines()
+                .filter_map(|l| l.trim().strip_prefix("global "))
+                .filter_map(|r| r.split(' ').next())
+                .collect();
+            if !ported.is_empty() {
+                use lean_abi_gen::calls::Step;
+                use slean_ir::interp::Env as _;
+                let schedule = lean_abi_gen::calls::init_schedule(&search, module)?;
+                let c = |n: &slean_ir::name::Name| {
+                    env.export_name(n).unwrap_or_else(|| env.symbol_stem(n))
+                };
+                let computed = schedule.iter().any(|s| {
+                    matches!(s, Step::Constant { name, .. } if ported.contains(c(name).as_str()))
+                });
+                if computed {
+                    let render = |meta: bool| -> Result<String, String> {
+                        let mut steps = Vec::new();
+                        for s in schedule.iter().filter(|s| s.meta() == meta) {
+                            steps.push(match s {
+                                Step::Init(e) => {
+                                    // Lean's own modules are compiled as builtin: every entry
+                                    // runs (LCNF/EmitC.lean's emitDeclInit).
+                                    match &e.init_fn {
+                                        Some(f) => {
+                                            let g = c(&e.decl);
+                                            match parts.scalars.iter().find(|(s, _)| *s == g) {
+                                                Some((_, t)) => format!("init {} -> {g} {t}", c(f)),
+                                                None => format!("init {} -> {g}", c(f)),
+                                            }
+                                        }
+                                        None => format!("init {}", c(&e.decl)),
+                                    }
+                                }
+                                Step::Constant { name, .. } => {
+                                    let sym = c(name);
+                                    let scalar = ir
+                                        .decls
+                                        .iter()
+                                        .find(|d| d.name() == name)
+                                        .is_some_and(|d| d.result_type().is_scalar());
+                                    if scalar {
+                                        let Some((_, t)) =
+                                            parts.scalars.iter().find(|(g, _)| *g == sym)
+                                        else {
+                                            return Err(format!(
+                                                "{module}: init!: the scalar constant {name} is not among the scalar globals"
+                                            ));
+                                        };
+                                        format!("constant {sym} \"{name}\" {t}")
+                                    } else {
+                                        format!("constant {sym} \"{name}\"")
+                                    }
+                                }
+                            });
+                        }
+                        Ok(steps.join(", "))
+                    };
+                    let _ = writeln!(
+                        out,
+                        "    init_steps runtime [{}] meta [{}];",
+                        render(false)?,
+                        render(true)?
+                    );
+                }
+            }
             out.push_str(&items);
             let _ = writeln!(out, "}}\n");
             entries += symbols.len();

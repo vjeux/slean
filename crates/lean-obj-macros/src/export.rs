@@ -11,7 +11,7 @@ use syn::{Ident, LitStr, Path, Token, Type, braced, bracketed, parenthesized};
 
 /// A C type of the ABI: `O` (an object pointer) or a scalar.
 #[derive(Clone, Copy, PartialEq)]
-enum CTy {
+pub(crate) enum CTy {
     O,
     U8,
     U16,
@@ -541,6 +541,8 @@ pub(crate) struct Module {
     /// Constants defined in Rust: `global sym = path;`, the value `path()` stored into the
     /// C-visible global after the original's initializer.
     global_ports: Vec<(Ident, Path)>,
+    /// `init!`: the runtime and meta initializers' steps, run instead of the original's.
+    init_steps: Option<(Vec<InitStep>, Vec<InitStep>)>,
 }
 
 fn idents(input: ParseStream) -> syn::Result<Vec<Ident>> {
@@ -637,6 +639,19 @@ impl Parse for Module {
             }
         }
         input.parse::<Token![;]>()?;
+        // `init_steps runtime [..] meta [..];`: the module initializes through `init!` steps
+        // instead of the original's initializer (spec 016 FR22).
+        let init_steps = if peek_kw(input, "init_steps") {
+            input.parse::<Ident>()?;
+            kw(input, "runtime")?;
+            let rt = init_step_list(input)?;
+            kw(input, "meta")?;
+            let meta = init_step_list(input)?;
+            input.parse::<Token![;]>()?;
+            Some((rt, meta))
+        } else {
+            None
+        };
         let mut ports = Vec::new();
         let mut global_ports = Vec::new();
         while !input.is_empty() {
@@ -664,8 +679,71 @@ impl Parse for Module {
             scalar_globals,
             ports,
             global_ports,
+            init_steps,
         })
     }
+}
+
+/// A step of a module's initializer run by `init!` (spec 016 FR22), in the compiled
+/// initializer's order (`init_schedule`; Lean's own modules are compiled as builtin, so every
+/// init entry runs).
+pub(crate) enum InitStep {
+    /// An init entry: `sym` (the init function, without arguments) called, its result stored
+    /// into `global` if any (unboxed as `scalar` for a scalar global).
+    Init {
+        sym: Ident,
+        global: Option<Ident>,
+        scalar: Option<CTy>,
+    },
+    /// An eager constant: its Rust value if it is a `global` port, else computed by the
+    /// interpreter from the declaration's IR (`scalar`: its C type, for a scalar constant).
+    Constant {
+        sym: Ident,
+        decl: LitStr,
+        scalar: Option<CTy>,
+    },
+}
+
+fn init_step_list(input: ParseStream) -> syn::Result<Vec<InitStep>> {
+    let inner;
+    bracketed!(inner in input);
+    let mut out = Vec::new();
+    while !inner.is_empty() {
+        if peek_kw(&inner, "init") {
+            inner.parse::<Ident>()?;
+            let sym: Ident = inner.parse()?;
+            let global = if inner.peek(Token![->]) {
+                inner.parse::<Token![->]>()?;
+                Some(inner.parse()?)
+            } else {
+                None
+            };
+            let scalar = if global.is_some() && inner.peek(Ident) {
+                Some(parse_cty(&inner)?)
+            } else {
+                None
+            };
+            out.push(InitStep::Init {
+                sym,
+                global,
+                scalar,
+            });
+        } else {
+            kw(&inner, "constant")?;
+            let sym: Ident = inner.parse()?;
+            let decl: LitStr = inner.parse()?;
+            let scalar = if inner.peek(Ident) {
+                Some(parse_cty(&inner)?)
+            } else {
+                None
+            };
+            out.push(InitStep::Constant { sym, decl, scalar });
+        }
+        if inner.peek(Token![,]) {
+            inner.parse::<Token![,]>()?;
+        }
+    }
+    Ok(out)
 }
 
 /// `native fn sym(params) -> T = path [boxed sym___boxed];`: a C entry with no original (a runtime
@@ -1423,6 +1501,153 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
             })*
         }
     };
+    // The initializer bodies: the original's initializer then the copies, or `init!`'s steps
+    // (spec 016 FR22), which the original's initializer does not run: each eager constant is
+    // the Rust value of a `global` port or the interpreter's evaluation of its IR, stored into
+    // the Rust static and the original's storage (so that registrations, interpreted or
+    // compiled, read it), and each init entry's function runs in order.
+    let original_body = |init: &str, what: &str| {
+        let safety = format!("SAFETY: the original's {what} initializer, linked renamed.");
+        quote! {
+            type Init = unsafe extern "C" fn(u8) -> O;
+            #[doc = #safety]
+            let res = ::slean_leanobj::port::original::<Init>(#init)(builtin);
+            if lean_io_result_is_error(res) {
+                return Some(res);
+            }
+            lean_dec_ref(res);
+            #copy
+            None
+        }
+    };
+    let steps_body = |steps: &[InitStep]| -> syn::Result<Tokens> {
+        let mut out = Tokens::new();
+        for s in steps {
+            out.extend(match s {
+                InitStep::Init {
+                    sym,
+                    global,
+                    scalar,
+                } => {
+                    let sym_s = sym.to_string();
+                    let store = global.as_ref().map(|g| {
+                        let g_s = g.to_string();
+                        match scalar {
+                            None => quote! {
+                                let v = lean_io_result_get_value(res);
+                                lean_mark_persistent(v);
+                                #g = v;
+                                ::slean_leanobj::port::set_original_global(#g_s, v);
+                            },
+                            Some(c) => {
+                                let t = c.tokens();
+                                let unbox = match c {
+                                    CTy::U64 => quote!(lean_unbox_uint64(b)),
+                                    CTy::Usize => quote!(lean_unbox_usize(b)),
+                                    CTy::F64 => quote!(lean_unbox_float(b)),
+                                    CTy::F32 => quote!(lean_unbox_float32(b)),
+                                    _ => quote!(lean_unbox(b) as #t),
+                                };
+                                quote! {
+                                    let b = lean_io_result_get_value(res);
+                                    let v: #t = #unbox;
+                                    #g = v;
+                                    *(::slean_leanobj::port::original_addr(#g_s) as *mut #t) = v;
+                                }
+                            }
+                        }
+                    });
+                    quote! {
+                        {
+                            type F = unsafe extern "C" fn() -> O;
+                            // The init entry's function (no arguments), by its C-visible symbol:
+                            // the original's, or a forwarder to it.
+                            let res = ::slean_leanobj::port::resolve::<F>(#sym_s)();
+                            if lean_io_result_is_error(res) {
+                                return Some(res);
+                            }
+                            #store
+                            lean_dec_ref(res);
+                        }
+                    }
+                }
+                InitStep::Constant {
+                    sym,
+                    decl,
+                    scalar: Some(c),
+                } => {
+                    let sym_s = sym.to_string();
+                    let t = c.tokens();
+                    let value = match c {
+                        CTy::F64 => quote!(f64::from_bits(bits)),
+                        CTy::F32 => quote!(f32::from_bits(bits as u32)),
+                        _ => quote!(bits as #t),
+                    };
+                    quote! {
+                        let bits = ::slean_leanobj::port::eval_constant_bits(MODULE, #decl);
+                        let v: #t = #value;
+                        #sym = v;
+                        *(::slean_leanobj::port::original_addr(#sym_s) as *mut #t) = v;
+                    }
+                }
+                InitStep::Constant { sym, decl, .. } => {
+                    let sym_s = sym.to_string();
+                    let value = match m.global_ports.iter().find(|(g, _)| g == sym) {
+                        Some((_, path)) => quote!(::lean_obj::ffi::into_raw(#path())),
+                        None => quote!(::slean_leanobj::port::eval_constant(MODULE, #decl)),
+                    };
+                    quote! {
+                        let v = #value;
+                        lean_mark_persistent(v);
+                        #sym = v;
+                        ::slean_leanobj::port::set_original_global(#sym_s, v);
+                    }
+                }
+            });
+        }
+        out.extend(quote!(None));
+        Ok(out)
+    };
+    let (rt_body, meta_body) = match &m.init_steps {
+        None => (
+            original_body(&rt_s, "runtime"),
+            original_body(&mt_s, "comptime"),
+        ),
+        Some((rs, ms)) => {
+            // The `global` ports no step stores (constants the initializer does not compute:
+            // static data), stored after the runtime steps.
+            let stepped: Vec<&Ident> = rs
+                .iter()
+                .chain(ms)
+                .filter_map(|s| match s {
+                    InitStep::Constant { sym, .. } => Some(sym),
+                    InitStep::Init { .. } => None,
+                })
+                .collect();
+            let rest: Vec<(&Ident, &Path)> = m
+                .global_ports
+                .iter()
+                .filter(|(g, _)| !stepped.contains(&g))
+                .map(|(g, p)| (g, p))
+                .collect();
+            let rest_syms: Vec<&Ident> = rest.iter().map(|(g, _)| *g).collect();
+            let rest_names: Vec<String> = rest.iter().map(|(g, _)| g.to_string()).collect();
+            let rest_paths: Vec<&Path> = rest.iter().map(|(_, p)| *p).collect();
+            let rt_steps = steps_body(rs)?;
+            (
+                quote! {
+                    #({
+                        let v = ::lean_obj::ffi::into_raw(#rest_paths());
+                        lean_mark_persistent(v);
+                        #rest_syms = v;
+                        ::slean_leanobj::port::set_original_global(#rest_names, v);
+                    })*
+                    #rt_steps
+                },
+                steps_body(ms)?,
+            )
+        }
+    };
     Ok(quote! {
         #[doc = concat!("`", #name, "`.")]
         pub mod #ident {
@@ -1464,28 +1689,8 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                 scalar_globals: [#(#scalar_names: #scalar_types),*];
                 ported_globals: [#(#gp_syms),*];
                 aliases: [#(#aliases),*];
-                runtime: |builtin| unsafe {
-                    type Init = unsafe extern "C" fn(u8) -> O;
-                    // SAFETY: the original's runtime initializer, linked renamed.
-                    let res = ::slean_leanobj::port::original::<Init>(#rt_s)(builtin);
-                    if lean_io_result_is_error(res) {
-                        return Some(res);
-                    }
-                    lean_dec_ref(res);
-                    #copy
-                    None
-                };
-                meta: |builtin| unsafe {
-                    type Init = unsafe extern "C" fn(u8) -> O;
-                    // SAFETY: the original's comptime initializer, linked renamed.
-                    let res = ::slean_leanobj::port::original::<Init>(#mt_s)(builtin);
-                    if lean_io_result_is_error(res) {
-                        return Some(res);
-                    }
-                    lean_dec_ref(res);
-                    #copy
-                    None
-                };
+                runtime: |builtin| unsafe { #rt_body };
+                meta: |builtin| unsafe { #meta_body };
             }
 
             /// Every entry point of the module, referenced from the binary so the linker keeps them.

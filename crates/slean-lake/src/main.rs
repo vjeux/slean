@@ -55,6 +55,9 @@ use slean_coverage as _;
 
 fn main() {
     slean_panic::install_hook();
+    // `init!` steps compute some constants with the interpreter (spec 016 FR22); registered before
+    // any of Lean's initializers runs.
+    slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);
     use std::os::unix::ffi::OsStrExt;
     // The oracle's convention (as `slean`'s): with `SLEAN_TRACE` naming a file, every invocation
     // appends its arguments to it, so a test that ran slean's lake counts as exercising slean.

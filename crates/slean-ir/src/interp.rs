@@ -981,6 +981,14 @@ impl Interp {
         self.load(f, t)
     }
 
+    /// The value (owned) of the nullary function `f` computed from its IR body, whatever native
+    /// global it has: `init!` fills that global with it (spec 016 FR22).
+    pub fn eval_body(&self, f: FnId) -> u64 {
+        let (code, _) = self.slot(f);
+        let bp = self.st().stack.len();
+        self.invoke(code, bp)
+    }
+
     /// Whether `f` returns an object (rather than an unboxed scalar).
     pub fn returns_obj(&self, f: FnId) -> bool {
         !self.slot(f).0.ret.is_scalar()
@@ -1245,6 +1253,48 @@ impl Drop for Interp {
             }
         }
     }
+}
+
+/// `init!`'s constant evaluator (spec 016 FR22): the value (owned, as an address) of the nullary
+/// declaration `decl` of `module`, computed from its IR in the running toolchain's `.ir` files,
+/// for a module whose compiled initializer `init!` replaces. Binaries register it with
+/// `slean_leanobj::port::set_constant_evaluator` before Lean's initializers run.
+pub fn eval_constant_for_init(module: &str, decl: &str) -> Result<usize, String> {
+    // Lean's initializers run before anything else binds the interpreter to the runtime.
+    abi::load_process()?;
+    static ENVS: OnceLock<std::sync::Mutex<FxMap<String, Arc<dyn Env>>>> = OnceLock::new();
+    let env = {
+        let mut envs = ENVS.get_or_init(Default::default).lock().unwrap();
+        match envs.get(module) {
+            Some(e) => e.clone(),
+            None => {
+                let e: Arc<dyn Env> = Arc::new(crate::fileenv::FileEnv::open_modules(
+                    &[Name::from_dotted(module)],
+                    &[init_lib_dir()?],
+                )?);
+                envs.insert(module.to_string(), e.clone());
+                e
+            }
+        }
+    };
+    let interp = Interp::new(env);
+    let f = intern(&Name::from_dotted(decl));
+    let v = interp.catch(|| interp.eval_body(f))?;
+    Ok(v as usize)
+}
+
+/// The running toolchain's `lib/lean`: beside the executable (`<prefix>/bin/lean`), else
+/// `$LEAN_SYSROOT`'s (or the reference toolchain's).
+fn init_lib_dir() -> Result<std::path::PathBuf, String> {
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(prefix) = exe.parent().and_then(|b| b.parent())
+    {
+        let lib = prefix.join("lib").join("lean");
+        if lib.join("Init.olean").exists() {
+            return Ok(lib);
+        }
+    }
+    Ok(abi::toolchain_dir()?.join("lib").join("lean"))
 }
 
 /// Runs the initializer `init_decl` of `decl` and stores its value for global access
