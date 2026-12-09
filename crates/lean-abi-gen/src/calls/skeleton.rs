@@ -501,6 +501,14 @@ pub(crate) const IMPORT_HANDLES: &[(&str, &str, usize, &str)] = &[
         5,
         "r-c-c",
     ),
+    // Cutsat's private `ReaderT ProofM.Context (StateRefT ProofM.State GoalM)`: the state's cache
+    // is keyed by pointer, so it is restored rather than compared (spec 025 FR4).
+    (
+        "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.ProofM",
+        "CutsatProofM",
+        12,
+        "-rr--r-r-c-c",
+    ),
 ];
 
 /// A type for lean-calls: lean-types' spelling (`safe_views`), from outside lean-types.

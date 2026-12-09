@@ -109,6 +109,14 @@ pub type SearchM<'a> = lean_obj::monad::ScalarReaderLayer<
     u8,
     StateLayer<'a, meta::tactic::grind::arith::cutsat::search_m::State, GoalM<'a>>,
 >;
+/// Cutsat's private `ProofM := ReaderT ProofM.Context (StateRefT ProofM.State GoalM)`
+/// (`Lean/Meta/Tactic/Grind/Arith/Cutsat/Proof.lean`). Its state's cache is keyed by pointer, so
+/// the check restores the cell instead of comparing it (spec 025 FR4).
+pub type CutsatProofM<'a> = ReaderLayer<
+    'a,
+    meta::tactic::grind::arith::cutsat::proof::Context,
+    StateLayer<'a, meta::tactic::grind::arith::cutsat::proof::State, GoalM<'a>>,
+>;
 
 pub struct SymFamily;
 pub struct GrindFamily;
