@@ -181,10 +181,10 @@ pub fn with_trace_node<'a, M: TraceM<'a>, T>(
     collapsed: bool,
     tag: &str,
 ) -> CoreResult<T> {
-    let opts = m.trace_core().options().clone();
-    if !opts.has_trace() {
+    if !m.trace_core().options().has_trace() {
         return k(m);
     }
+    let opts = m.trace_core().options().clone();
     let cls_enabled = is_tracing_enabled_for(m.trace_core(), cls);
     let profiler = get_bool(&opts, TRACE_PROFILER.get(), false);
     if !(cls_enabled || profiler) {
@@ -242,10 +242,10 @@ pub fn with_trace_node_before<'a, M: TraceM<'a>, T>(
     collapsed: bool,
     tag: &str,
 ) -> CoreResult<T> {
-    let opts = m.trace_core().options().clone();
-    if !opts.has_trace() {
+    if !m.trace_core().options().has_trace() {
         return k(m);
     }
+    let opts = m.trace_core().options().clone();
     let cls_enabled = is_tracing_enabled_for(m.trace_core(), cls);
     let profiler = get_bool(&opts, TRACE_PROFILER.get(), false);
     if !(cls_enabled || profiler) {

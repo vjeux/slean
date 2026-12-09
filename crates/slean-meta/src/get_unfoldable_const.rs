@@ -116,7 +116,7 @@ pub fn can_unfold(m: &mut MetaM<'_>, info: &ConstantInfo) -> MetaResult<bool> {
         // A custom predicate is a Lean closure: Lean's own `canUnfold` applies it.
         return lc::meta::get_unfoldable_const::can_unfold(m, info.clone());
     }
-    let cfg = m.config();
+    let cfg = m.config_ref();
     Ok(if cfg.can_unfold_predicate_config() {
         can_unfold_at_matcher(m, &cfg, info)
     } else {
@@ -150,7 +150,7 @@ pub fn get_unfoldable_const_no_ex_q(
     m: &mut MetaM<'_>,
     n: &Name,
 ) -> MetaResult<Option<ConstantInfo>> {
-    let Some(info) = lean::environment_find_q(&m.env(), n) else {
+    let Some(info) = m.with_env_ref(|env| lean::environment_find_q(env, n)) else {
         return Ok(None);
     };
     match info.view() {

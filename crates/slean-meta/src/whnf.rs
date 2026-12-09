@@ -67,7 +67,7 @@ fn option_flags(m: &MetaM<'_>) -> u16 {
 }
 
 fn transparency(m: &MetaM<'_>) -> TransparencyMode {
-    m.config().transparency()
+    m.transparency()
 }
 
 fn with_transparency<R>(
@@ -110,7 +110,7 @@ fn const_name(e: &Expr) -> Option<&Name> {
 }
 
 fn find(m: &MetaM<'_>, n: &Name) -> Option<ConstantInfo> {
-    lean::environment_find_q(&m.env(), n)
+    m.with_env_ref(|env| lean::environment_find_q(env, n))
 }
 
 fn cval(c: &ConstantInfo) -> &lean_types::lean::declaration::ConstantVal {
@@ -691,7 +691,7 @@ pub fn whnf_easy_cases(
                         ..
                     } => {
                         let v = value.clone();
-                        let cfg = m.config().clone();
+                        let cfg = m.config_ref();
                         if !lc::local_context::is_implementation_detail(&decl)
                             && !cfg.zeta_delta()
                             && !lean::fvar_id_set_contains(m.context().zeta_delta_set(), &id)
@@ -948,7 +948,7 @@ fn whnf_core_hard(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
             nondep,
             ..
         } => {
-            let cfg = m.config().clone();
+            let cfg = m.config_ref();
             if cfg.zeta() && (!nondep || cfg.zeta_have()) {
                 let e2 = expand_let(body, vec![value.clone()], cfg.zeta_have());
                 whnf_core_go(m, e2)
@@ -960,7 +960,7 @@ fn whnf_core_hard(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
             }
         }
         ExprView::App { .. } => {
-            let cfg = m.config().clone();
+            let cfg = m.config_ref();
             let f = e.get_app_fn().clone();
             let f2 = whnf_core_go(m, f.clone())?;
             if is_lambda(&f2) && (cfg.beta() || !is_lambda(&f)) {
@@ -1041,7 +1041,7 @@ fn whnf_core_hard(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         ExprView::Proj { idx, r#struct, .. } => {
             let i = nat_usize(idx);
             let c = r#struct.clone();
-            let c = match m.config().proj() {
+            let c = match m.config_ref().proj() {
                 ProjReductionKind::No => return Ok(e),
                 ProjReductionKind::Yes => whnf_core_go(m, c)?,
                 ProjReductionKind::YesWithDelta => m.whnf(c)?,

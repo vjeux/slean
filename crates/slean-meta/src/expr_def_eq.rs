@@ -154,7 +154,7 @@ fn mvar_id(e: &Expr) -> Option<&MVarId> {
 }
 
 fn find(m: &MetaM<'_>, n: &Name) -> Option<ConstantInfo> {
-    lean::environment_find_q(&m.env(), n)
+    m.with_env_ref(|env| lean::environment_find_q(env, n))
 }
 
 fn info_name(c: &ConstantInfo) -> Name {
@@ -251,7 +251,7 @@ fn with_beta_iota_zeta_proj<R>(
     m: &mut MetaM<'_>,
     k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
 ) -> MetaResult<R> {
-    let cfg = m.config();
+    let cfg = m.config_ref();
     if cfg.beta()
         && cfg.iota()
         && cfg.zeta()
@@ -262,6 +262,7 @@ fn with_beta_iota_zeta_proj<R>(
         k(m)
     } else {
         let cfg = cfg
+            .clone()
             .with_beta(true)
             .with_iota(true)
             .with_zeta(true)
@@ -1183,7 +1184,7 @@ impl Checker<'_> {
             trace(m, C_READ_ONLY.get(), |_| Ok(info))?;
             return Err(CheckFail::Check);
         }
-        let cfg = m.config();
+        let cfg = m.config_ref();
         if !(cfg.ctx_approx()
             && lc::local_context::is_sub_prefix_of(
                 self.ctx.mvar_decl.lctx(),
@@ -1235,7 +1236,7 @@ impl Checker<'_> {
     fn check_app(&mut self, m: &mut MetaM<'_>, e: &Expr) -> CheckResult<Expr> {
         let f = e.get_app_fn().clone();
         let args = e.get_app_args();
-        let cfg = m.config();
+        let cfg = m.config_ref();
         if f.is_mvar()
             && cfg.ctx_approx()
             && args
@@ -1865,7 +1866,7 @@ fn process_assignment_fo_approx(
 ) -> MetaResult<bool> {
     let mut v = v.clone();
     loop {
-        if !m.config().fo_approx() {
+        if !m.config_ref().fo_approx() {
             return Ok(false);
         }
         trace(m, C_FO_APPROX.get(), |_| {
@@ -1949,7 +1950,7 @@ fn process_const_approx(
     trace(m, C_CONST_APPROX.get(), |_| {
         Ok(m!(mvar.clone(), " ", msg_exprs(args), " := ", v.clone()))
     })?;
-    let cfg = m.config();
+    let cfg = m.config_ref();
     let id = mvar_id(mvar).expect("a metavariable").clone();
     let mvar_decl = crate::meta_basic::mvar_id_get_decl(m, &id)?;
     let num_args = args.len();
@@ -2071,7 +2072,7 @@ fn process_assignment(m: &mut MetaM<'_>, mvar_app: &Expr, v: &Expr) -> MetaResul
                     || process_const_approx(m, &mvar, args, i, v)?)
             };
             loop {
-                let cfg = m.config();
+                let cfg = m.config_ref();
                 if i < args.len() {
                     let arg = simp_assignment_arg(m, &args[i])?;
                     args[i] = arg.clone();
@@ -2515,7 +2516,7 @@ fn expand_delayed_assigned_q(m: &mut MetaM<'_>, t: &Expr) -> MetaResult<Option<E
     if &t_new != t {
         return Ok(Some(t_new));
     }
-    if !m.config().assign_synthetic_opaque() {
+    if !m.config_ref().assign_synthetic_opaque() {
         return Ok(None);
     }
     let t_args = t.get_app_args();
@@ -2561,7 +2562,7 @@ fn with_proof_irrel_transparency<R>(
 
 /// `isDefEqProofIrrel t s`.
 fn is_def_eq_proof_irrel(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<LBool> {
-    if !m.config().proof_irrelevance() {
+    if !m.config_ref().proof_irrelevance() {
         return Ok(LBool::Undef);
     }
     match crate::infer_type::is_proof_quick(m, t)? {
@@ -2599,7 +2600,7 @@ fn is_def_eq_mvar_self(
     if !is_assignable(m, mvar)? {
         return Ok(false);
     }
-    let cfg = m.config();
+    let cfg = m.config_ref();
     let id = mvar_id(mvar).expect("a metavariable").clone();
     let mvar_decl = crate::meta_basic::mvar_id_get_decl(m, &id)?;
     if nat_usize(mvar_decl.num_scope_args()) == args1.len() || cfg.const_approx() {
@@ -2619,7 +2620,7 @@ fn is_def_eq_mvar_self(
 
 /// `consumeLetIfZeta e`.
 fn consume_let_if_zeta(m: &MetaM<'_>, e: &Expr) -> Expr {
-    let cfg = m.config();
+    let cfg = m.config_ref();
     if cfg.zeta() || cfg.zeta_unused() {
         crate::whnf::consume_unused_let(e, cfg.zeta_unused() || cfg.zeta_have())
     } else {
@@ -2726,7 +2727,7 @@ fn is_def_eq_quick_other(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<LB
             LBool::True => Ok(LBool::True),
             LBool::False => Ok(LBool::False),
             LBool::Undef => {
-                if m.config().is_def_eq_stuck_ex() {
+                if m.config_ref().is_def_eq_stuck_ex() {
                     trace(m, C_STUCK.get(), |_| Ok(m!(t.clone(), " =?= ", s.clone())))?;
                     lc::meta::basic::throw_is_def_eq_stuck::<lean_obj::Obj>(m).map(|_| LBool::False)
                 } else {
@@ -2789,7 +2790,7 @@ fn unstuck_mvar(
                 let e = m.instantiate_mvars(e.clone());
                 success_k(m, e)
             } else {
-                if m.config().is_def_eq_stuck_ex() {
+                if m.config_ref().is_def_eq_stuck_ex() {
                     let d = crate::meta_basic::mvar_id_get_decl(m, &id)?;
                     if m.with_mctx_ref(|mctx| d.depth() < mctx.depth()) {
                         return lc::meta::basic::throw_is_def_eq_stuck::<lean_obj::Obj>(m)

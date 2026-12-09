@@ -224,7 +224,7 @@ pub fn mvar_id_is_read_only_or_synthetic_opaque(
     if m.with_mctx_ref(|mctx| d.depth() != mctx.depth()) {
         return Ok(true);
     }
-    Ok(d.kind() as u8 == KIND_SYNTHETIC_OPAQUE && !m.config().assign_synthetic_opaque())
+    Ok(d.kind() as u8 == KIND_SYNTHETIC_OPAQUE && !m.config_ref().assign_synthetic_opaque())
 }
 
 /// `LMVarId.getLevel mvarId`.
@@ -276,7 +276,7 @@ pub fn whnf_at_most_i(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
 /// `useEtaStruct inductName`.
 pub fn use_eta_struct(m: &MetaM<'_>, induct_name: &Name) -> bool {
     use lean_types::init::meta_types::EtaStructMode;
-    match m.config().eta_struct() {
+    match m.config_ref().eta_struct() {
         EtaStructMode::None => false,
         EtaStructMode::All => true,
         EtaStructMode::NotClasses => !lc::class::is_class(m.env(), induct_name),
@@ -401,7 +401,7 @@ fn process_postponed_loop(
         if n2 < n {
             continue;
         }
-        if !may_postpone && m.config().univ_approx() && !m.context().univ_approx() {
+        if !may_postpone && m.config_ref().univ_approx() && !m.context().univ_approx() {
             let ctx = m.context().clone().with_univ_approx(true);
             return m.with_meta_ctx(&ctx, |m| {
                 process_postponed_loop(m, may_postpone, exception_on_failure)

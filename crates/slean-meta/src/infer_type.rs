@@ -449,7 +449,7 @@ pub fn with_infer_type_config<R>(
     k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
 ) -> MetaResult<R> {
     lean::with_at_least_transparency(m, TransparencyMode::Default, |m| {
-        let cfg = m.config().clone();
+        let cfg = m.config_ref();
         if cfg.beta()
             && cfg.iota()
             && cfg.zeta()
@@ -461,6 +461,7 @@ pub fn with_infer_type_config<R>(
             k(m)
         } else {
             let cfg = cfg
+                .clone()
                 .with_beta(true)
                 .with_iota(true)
                 .with_zeta(true)

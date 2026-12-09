@@ -67,12 +67,16 @@ pub trait MetaOps<'a> {
     fn core(&self) -> &CoreM<'a>;
     fn core_mut(&mut self) -> &mut CoreM<'a>;
     fn env(&self) -> Environment;
+    /// Reads the environment borrowed (no new reference: lookups are hot).
+    fn with_env_ref<R>(&self, f: impl FnOnce(&Environment) -> R) -> R;
     fn options(&self) -> &'a Options;
     fn lctx(&self) -> &'a LocalContext;
     /// `getLocalInstances`.
     fn local_instances(&self) -> &'a LArray<LocalInstance>;
     /// `(← getConfig)`.
     fn config(&self) -> MetaConfig;
+    /// `getConfig`, borrowed from the context (no new reference: the hot paths read flags).
+    fn config_ref(&self) -> &'a MetaConfig;
     /// `(← getConfig).transparency`.
     fn transparency(&self) -> TransparencyMode;
     /// `getMCtx` (a new reference: prefer [`MetaOps::with_mctx_ref`] to read).
@@ -257,6 +261,10 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
     fn env(&self) -> Environment {
         self.inner().env()
     }
+    fn with_env_ref<R>(&self, f: impl FnOnce(&Environment) -> R) -> R {
+        use slean_core::rt::core_m::CoreOps;
+        self.inner().with_env_ref(f)
+    }
     fn options(&self) -> &'a Options {
         self.inner().options()
     }
@@ -269,8 +277,11 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
     fn config(&self) -> MetaConfig {
         lean::context_config(self.ctx())
     }
+    fn config_ref(&self) -> &'a MetaConfig {
+        self.ctx().keyed_config().config()
+    }
     fn transparency(&self) -> TransparencyMode {
-        self.config().transparency()
+        self.config_ref().transparency()
     }
     fn mctx(&self) -> MetavarContext {
         self.with_state(|s| s.mctx().clone())
@@ -405,7 +416,13 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
         FVarId::mk(self.mk_fresh_id())
     }
     fn whnf(&mut self, e: Expr) -> MetaResult<Expr> {
-        lean::whnf(self, e)
+        // The port directly (no round trip through the exported C entry and its owned
+        // arguments), unless `SLEAN_RUST` switches the module off.
+        if slean_leanobj::port::enabled("Lean.Meta.WHNF") {
+            crate::whnf::whnf_imp(&mut self.reborrow(), e)
+        } else {
+            lean::whnf(self, e)
+        }
     }
     fn whnf_r(&mut self, e: Expr) -> MetaResult<Expr> {
         self.with_transparency(TRANSPARENCY_REDUCIBLE, |m| m.whnf(e))
@@ -414,7 +431,11 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
         self.with_transparency(TransparencyMode::Default, |m| m.whnf(e))
     }
     fn infer_type(&mut self, e: Expr) -> MetaResult<Expr> {
-        lean::infer_type(self, e)
+        if slean_leanobj::port::enabled("Lean.Meta.InferType") {
+            crate::infer_type::infer_type_imp(&mut self.reborrow(), e)
+        } else {
+            lean::infer_type(self, e)
+        }
     }
     fn is_def_eq(&mut self, a: Expr, b: Expr) -> MetaResult<bool> {
         crate::meta_basic::is_expr_def_eq(&mut self.reborrow(), a, b)

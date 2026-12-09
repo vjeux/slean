@@ -27,6 +27,8 @@ pub trait CoreOps<'a> {
     fn ref_(&self) -> Syntax;
     /// `getEnv` (a new reference to the environment).
     fn env(&self) -> Environment;
+    /// Reads the environment borrowed (no new reference: lookups are hot).
+    fn with_env_ref<R>(&self, f: impl FnOnce(&Environment) -> R) -> R;
     /// `isDiagnosticsEnabled` (the `diag` option flag).
     fn is_diagnostics_enabled(&self) -> bool;
     /// `modifyEnv f`: also resets `Core.State.cache`.
@@ -68,6 +70,10 @@ impl<'a> CoreOps<'a> for CoreM<'a> {
 
     fn env(&self) -> Environment {
         self.with_state(|s| s.env().clone())
+    }
+
+    fn with_env_ref<R>(&self, f: impl FnOnce(&Environment) -> R) -> R {
+        self.with_state(|s| f(s.env()))
     }
 
     fn is_diagnostics_enabled(&self) -> bool {

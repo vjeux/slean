@@ -67,12 +67,12 @@ fn ignore_arg(
         if info.is_instance() {
             Ok(true)
         } else if bi == BinderInfo::Implicit || bi == BinderInfo::StrictImplicit {
-            Ok(!lc::meta::infer_type::is_type(m, a.clone())?)
+            Ok(!is_type(m, a)?)
         } else {
-            lc::meta::infer_type::is_proof(m, a.clone())
+            is_proof(m, a)
         }
     } else {
-        lc::meta::infer_type::is_proof(m, a.clone())
+        is_proof(m, a)
     }
 }
 
@@ -179,12 +179,47 @@ fn is_offset(m: &mut MetaM<'_>, f_name: &Name, e: &Expr) -> MetaResult<bool> {
     }
 }
 
+// The Meta core's ports directly, unless `SLEAN_RUST` switches their module off.
+fn is_type(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
+    if slean_leanobj::port::enabled("Lean.Meta.InferType") {
+        crate::infer_type::is_type(m, e)
+    } else {
+        lc::meta::infer_type::is_type(m, e.clone())
+    }
+}
+
+fn is_proof(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
+    if slean_leanobj::port::enabled("Lean.Meta.InferType") {
+        crate::infer_type::is_proof(m, e)
+    } else {
+        lc::meta::infer_type::is_proof(m, e.clone())
+    }
+}
+
+fn whnf_core(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+    if slean_leanobj::port::enabled("Lean.Meta.WHNF") {
+        crate::whnf::whnf_core(m, e)
+    } else {
+        lc::meta::whnf::whnf_core(m, e)
+    }
+}
+
+fn unfold_definition_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
+    if slean_leanobj::port::enabled("Lean.Meta.WHNF") {
+        crate::whnf::unfold_definition_q(m, e, false)
+    } else {
+        Ok(lc::meta::whnf::unfold_definition_q(m, e.clone(), false)?
+            .get()
+            .cloned())
+    }
+}
+
 /// `reduce e`: weak head normal form with reducible unfolding and strict eta.
 pub fn reduce(m: &mut MetaM<'_>, mut e: Expr) -> MetaResult<Expr> {
     loop {
-        e = lc::meta::whnf::whnf_core(m, e)?;
-        if let Some(e2) = lc::meta::whnf::unfold_definition_q(m, e.clone(), false)?.get() {
-            e = e2.clone();
+        e = whnf_core(m, e)?;
+        if let Some(e2) = unfold_definition_q(m, &e)? {
+            e = e2;
             continue;
         }
         match lc::expr::eta_expanded_strict_q(e.clone()).get() {
@@ -211,9 +246,9 @@ fn reduce_until_bad_key(m: &mut MetaM<'_>, mut e: Expr) -> MetaResult<Expr> {
     loop {
         // `step`.
         loop {
-            e = lc::meta::whnf::whnf_core(m, e)?;
-            match lc::meta::whnf::unfold_definition_q(m, e.clone(), false)?.get() {
-                Some(e2) if !is_bad_key(e2.get_app_fn()) => e = e2.clone(),
+            e = whnf_core(m, e)?;
+            match unfold_definition_q(m, &e)? {
+                Some(e2) if !is_bad_key(e2.get_app_fn()) => e = e2,
                 _ => break,
             }
         }

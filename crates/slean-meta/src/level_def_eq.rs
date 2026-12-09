@@ -352,7 +352,7 @@ fn level_def_eq_body(m: &mut MetaM<'_>, lhs: &Level, rhs: &Level) -> MetaResult<
         return Ok(r == LBool::True);
     }
     if !(has_assignable_level_mvar(m, lhs) || has_assignable_level_mvar(m, rhs)) {
-        if m.config().is_def_eq_stuck_ex()
+        if m.config_ref().is_def_eq_stuck_ex()
             && (level_mvar_id(lhs).is_some() || level_mvar_id(rhs).is_some())
         {
             trace(m, C_STUCK.get(), || m!(lhs.clone(), " =?= ", rhs.clone()))?;

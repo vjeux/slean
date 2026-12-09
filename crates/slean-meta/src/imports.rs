@@ -26,27 +26,47 @@ pub type MetaResult<T> = Result<T, Exception>;
 
 /// `Lean.Meta.whnf e` (`@[extern "lean_whnf"]`).
 pub fn whnf(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-    lc::meta::basic::whnf(m, e)
+    if slean_leanobj::port::enabled("Lean.Meta.WHNF") {
+        crate::whnf::whnf_imp(m, e)
+    } else {
+        lc::meta::basic::whnf(m, e)
+    }
 }
 
 /// `Lean.Meta.whnfR e`.
 pub fn whnf_r(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-    lc::meta::basic::whnf_r(m, e)
+    if slean_leanobj::port::enabled("Lean.Meta.Basic") {
+        crate::meta_basic::exports::whnf_r(m, e)
+    } else {
+        lc::meta::basic::whnf_r(m, e)
+    }
 }
 
 /// `Lean.Meta.whnfD e`.
 pub fn whnf_d(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-    lc::meta::basic::whnf_d(m, e)
+    if slean_leanobj::port::enabled("Lean.Meta.Basic") {
+        crate::meta_basic::exports::whnf_d(m, e)
+    } else {
+        lc::meta::basic::whnf_d(m, e)
+    }
 }
 
 /// `Lean.Meta.inferType e` (`@[extern "lean_infer_type"]`).
 pub fn infer_type(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-    lc::meta::basic::infer_type(m, e)
+    if slean_leanobj::port::enabled("Lean.Meta.InferType") {
+        crate::infer_type::infer_type_imp(m, e)
+    } else {
+        lc::meta::basic::infer_type(m, e)
+    }
 }
 
 /// `Lean.Meta.isExprDefEq a b`.
 pub fn is_expr_def_eq(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<bool> {
-    lc::meta::basic::is_expr_def_eq(m, a, b)
+    if slean_leanobj::port::enabled("Lean.Meta.Basic") {
+        crate::meta_basic::is_expr_def_eq(m, a, b)
+    } else {
+        lc::meta::basic::is_expr_def_eq(m, a, b)
+    }
 }
 
 /// `Lean.Meta.mkFreshLevelMVar`.
@@ -641,7 +661,7 @@ pub fn with_at_least_transparency<R>(
     k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
 ) -> MetaResult<R> {
     use crate::basic::MetaOps;
-    if transparency_lt(m.config().transparency(), mode) {
+    if transparency_lt(m.transparency(), mode) {
         m.with_transparency(mode, k)
     } else {
         k(m)
