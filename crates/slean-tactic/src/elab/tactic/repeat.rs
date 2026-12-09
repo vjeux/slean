@@ -136,18 +136,18 @@ pub fn eval_repeat1_prime(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()>
 pub mod exports {
     use super::*;
 
-    pub fn eval_repeat(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    pub fn eval_repeat(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
-        super::eval_repeat(t, stx)
+        super::eval_repeat(t, &stx)
     }
 
-    pub fn eval_repeat_prime(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    pub fn eval_repeat_prime(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
-        super::eval_repeat_prime(t, stx)
+        super::eval_repeat_prime(t, &stx)
     }
 
-    pub fn eval_repeat1_prime(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    pub fn eval_repeat1_prime(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
-        super::eval_repeat1_prime(t, stx)
+        super::eval_repeat1_prime(t, &stx)
     }
 }

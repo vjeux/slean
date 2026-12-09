@@ -13,6 +13,7 @@ pub mod injection;
 pub mod lets;
 pub mod location;
 pub mod repeat;
+pub mod rewrite;
 pub mod rfl;
 pub mod show;
 pub mod symm;

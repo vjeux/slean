@@ -144,7 +144,7 @@ pub mod exports {
     pub fn false_or_by_contra(
         m: &mut MetaM<'_>,
         g: MVarId,
-        use_classical: LOption<Boxed<bool>>,
+        use_classical: &LOption<Boxed<bool>>,
     ) -> MetaResult<LOption<MVarId>> {
         crate::init_ports();
         let uc = use_classical.get().map(|b| b.get());
@@ -154,8 +154,8 @@ pub mod exports {
         })
     }
 
-    pub fn elab_false_or_by_contra(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    pub fn elab_false_or_by_contra(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
-        super::elab_false_or_by_contra(t, stx)
+        super::elab_false_or_by_contra(t, &stx)
     }
 }

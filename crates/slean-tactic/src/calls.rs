@@ -1265,3 +1265,11 @@ pub fn mvar_kind(m: &mut MetaM<'_>, g: &MVarId) -> MetaResult<MetavarKind> {
     let d = m.get_mvar_decl(g)?;
     Ok(d.kind())
 }
+
+/// `occursCheck mvarId e`: whether `e` is free of `mvarId` (through assignments).
+pub fn occurs_check(m: &mut MetaM<'_>, mvar_id: &MVarId, e: &Expr) -> MetaResult<bool> {
+    let (monad, mctx) = meta_instances();
+    let act: Obj =
+        lean_calls::lean::util::occurs_check::occurs_check(monad, mctx, mvar_id.clone(), e.clone());
+    Ok(run_meta::<Obj>(m, act)?.unbox() == Some(1))
+}

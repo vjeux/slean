@@ -39,8 +39,8 @@ pub fn eval_apply_rfl(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
-    pub fn eval_apply_rfl(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    pub fn eval_apply_rfl(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
-        super::eval_apply_rfl(t, stx)
+        super::eval_apply_rfl(t, &stx)
     }
 }

@@ -334,9 +334,9 @@ pub mod exports {
     use super::*;
     use lean_types::{Option as LOption, Prod};
 
-    pub fn alt_arity(motive: &Expr, n: Nat, t: Expr) -> Prod<Nat, lean_types::Boxed<bool>> {
+    pub fn alt_arity(motive: &Expr, n: Nat, t: &Expr) -> Prod<Nat, lean_types::Boxed<bool>> {
         crate::init_ports();
-        let (k, b) = super::alt_arity(motive, small(&n), &t);
+        let (k, b) = super::alt_arity(motive, small(&n), t);
         Prod::new(Nat::small(k), lean_types::Boxed::new(b))
     }
 
@@ -361,7 +361,7 @@ pub mod exports {
     pub fn add_implicit_targets(
         m: &mut MetaM<'_>,
         elim_info: ElimInfo,
-        targets: LArray<Expr>,
+        targets: &LArray<Expr>,
     ) -> MetaResult<LArray<Expr>> {
         crate::init_ports();
         let targets: Vec<Expr> = targets.iter().cloned().collect();

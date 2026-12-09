@@ -9,3 +9,4 @@ pub mod injection;
 pub mod lets;
 pub mod location;
 pub mod repeat;
+pub mod rewrite;

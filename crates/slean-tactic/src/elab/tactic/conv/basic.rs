@@ -387,6 +387,16 @@ pub mod exports {
         super::remark_as_conv_goal(t)
     }
 
+    pub fn eval_clear(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_clear(t, &stx)
+    }
+
+    pub fn eval_conv_conv_seq(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_conv_conv_seq(t, &stx)
+    }
+
     macro_rules! tactic_exports {
         ($($b:ident),* $(,)?) => {
             $(
@@ -402,8 +412,6 @@ pub mod exports {
         eval_whnf,
         eval_reduce,
         eval_zeta,
-        eval_clear,
-        eval_conv_conv_seq,
         eval_paren,
         eval_conv_seq,
         eval_conv_tactic,

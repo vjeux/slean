@@ -80,13 +80,13 @@ pub fn eval_symm_saturate(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()>
 pub mod exports {
     use super::*;
 
-    pub fn eval_symm(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    pub fn eval_symm(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
-        super::eval_symm(t, stx)
+        super::eval_symm(t, &stx)
     }
 
-    pub fn eval_symm_saturate(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    pub fn eval_symm_saturate(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
-        super::eval_symm_saturate(t, stx)
+        super::eval_symm_saturate(t, &stx)
     }
 }

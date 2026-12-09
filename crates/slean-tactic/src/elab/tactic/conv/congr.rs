@@ -35,6 +35,7 @@ static NAME_LET_BODY_CONGR: LeanStatic<Name> = LeanStatic::new();
 static NAME_FORALL_CONGR: LeanStatic<Name> = LeanStatic::new();
 static NAME_FUNEXT: LeanStatic<Name> = LeanStatic::new();
 static KIND_ARG: LeanStatic<Name> = LeanStatic::new();
+static KIND_ARG_ARG: LeanStatic<Name> = LeanStatic::new();
 static KIND_BINDER_IDENT: LeanStatic<Name> = LeanStatic::new();
 
 /// The module's closed terms, built once at initialization.
@@ -51,6 +52,7 @@ pub fn init() {
         })
     };
     KIND_ARG.set(dotted(&["Lean", "Parser", "Tactic", "Conv", "arg"]));
+    KIND_ARG_ARG.set(dotted(&["Lean", "Parser", "Tactic", "Conv", "argArg"]));
     KIND_BINDER_IDENT.set(dotted(&["Lean", "binderIdent"]));
 }
 
@@ -648,12 +650,15 @@ pub fn eval_arg(
 
 /// `elabArg`: `arg @? -? i`.
 pub fn elab_arg(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    if !syntax::is_node_of(stx, KIND_ARG.get(), 4) {
+    // `arg argArg`, `argArg := "@"? "-"? num`.
+    let a = syntax::arg(stx, 1);
+    if !syntax::is_node_of(stx, KIND_ARG.get(), 2) || !syntax::is_node_of(&a, KIND_ARG_ARG.get(), 3)
+    {
         return throw_unsupported_syntax();
     }
-    let tk = syntax::get_optional(&syntax::arg(stx, 1));
-    let neg = syntax::get_optional(&syntax::arg(stx, 2));
-    let n = calls::syntax_to_nat(&syntax::arg(stx, 3)) as i64;
+    let tk = syntax::get_optional(&syntax::arg(&a, 0));
+    let neg = syntax::get_optional(&syntax::arg(&a, 1));
+    let n = calls::syntax_to_nat(&syntax::arg(&a, 2)) as i64;
     let i = if neg.is_some() { -n } else { n };
     eval_arg(t, "arg", i, tk.is_some())
 }
@@ -870,7 +875,12 @@ pub mod exports {
         };
     }
 
-    tactic_exports!(eval_congr, elab_arg, eval_lhs, eval_rhs, eval_fun, eval_ext);
+    tactic_exports!(eval_congr, eval_lhs, eval_rhs, eval_fun, eval_ext);
+
+    pub fn elab_arg(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::elab_arg(t, &stx)
+    }
 
     pub fn congr_fun_n(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<MVarId> {
         crate::init_ports();

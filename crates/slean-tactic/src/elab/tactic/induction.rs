@@ -960,7 +960,7 @@ pub mod exports {
         }
     }
 
-    pub fn check_induction_targets(m: &mut MetaM<'_>, targets: LArray<Expr>) -> MetaResult<()> {
+    pub fn check_induction_targets(m: &mut MetaM<'_>, targets: &LArray<Expr>) -> MetaResult<()> {
         crate::init_ports();
         let targets: Vec<Expr> = targets.iter().cloned().collect();
         super::check_induction_targets(m, &targets)
@@ -977,13 +977,13 @@ pub mod exports {
 
     pub fn get_elim_name_info(
         t: &mut TacticM<'_>,
-        opt_elim_id: Syntax,
-        targets: LArray<Expr>,
+        opt_elim_id: &Syntax,
+        targets: &LArray<Expr>,
         induction: bool,
     ) -> TacticResult<ElimInfo> {
         crate::init_ports();
         let targets: Vec<Expr> = targets.iter().cloned().collect();
-        super::get_elim_name_info(t, &opt_elim_id, &targets, induction)
+        super::get_elim_name_info(t, opt_elim_id, &targets, induction)
     }
 
     pub fn elab_term_for_elim(t: &mut TermM<'_>, stx: Syntax) -> MetaResult<Expr> {

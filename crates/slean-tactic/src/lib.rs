@@ -67,6 +67,7 @@ pub fn init_ports() {
         elab::tactic::repeat::init();
         elab::tactic::conv::change::init();
         elab::tactic::conv::congr::init();
+        elab::tactic::rewrite::init();
     });
 }
 
