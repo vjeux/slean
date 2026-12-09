@@ -1382,6 +1382,20 @@ thread_local! {
     static COMMANDS: RefCell<Vec<Fp>> = const { RefCell::new(Vec::new()) };
 }
 
+/// Whether a command has begun elaborating in this process: the header's imports and the
+/// initializers are done (check mode compares only calls made after, spec 002 FR13).
+static COMMANDS_STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Whether a command has begun elaborating in this process.
+pub fn commands_started() -> bool {
+    COMMANDS_STARTED.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Notes that a command began (see [`commands_started`]).
+pub fn note_command_begin() {
+    COMMANDS_STARTED.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// lean-patches/0070's `sleanRecordCommandBegin (pos : @& Nat) (stx : Syntax) : Syntax`: a
 /// command starts (a new frame when recording); the identity on `stx`.
 ///
@@ -1392,6 +1406,7 @@ pub unsafe extern "C" fn slean_record_command_begin(
     _pos: *mut std::ffi::c_void,
     stx: *mut std::ffi::c_void,
 ) -> *mut std::ffi::c_void {
+    note_command_begin();
     if record_log().is_some() {
         COMMANDS.with(|c| c.borrow_mut().push(unsafe { syntax_fp(stx) }));
         push_frame();

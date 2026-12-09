@@ -28,6 +28,7 @@ Lean's implementation (about 210k lines of Lean: elaborator, Meta, tactics, comp
 - **FR10 — Checks cost the change.** Check mode MUST compare a value by a structural digest whose cost is the size of what the call changed, not of the whole value: a state is digested against the version the call started from, persistent data (an imported environment) is digested once per process, and a value is serialized in full only when sharing is compared or differences are logged word by word, and a checked call nested in a compared call runs only the side it is nested in, so nesting costs two runs, not 2^depth.
 - **FR11 — Compared runs see the same heartbeat counter.** In check mode, the original's run of a compared call MUST start from the heartbeat count the port's run started from, and the caller MUST then see the original's count alone: a result that records the counter (an environment's logged extension write) otherwise differs by the port's run. Likewise what other threads change meanwhile MUST NOT make the results differ: a ref or thunk both results reach is digested once for both, and tasks digest as running (a task each run made finishes by timing).
 - **FR12 — Check mode samples calls.** Check mode MUST compare a sample of each checked function's calls: by default the first 100, then every 100th (`SLEAN_RUST_CHECK_SAMPLE=first,every`, or `all` for every call). A call not sampled MUST run the original alone, nested ported calls included, since check mode returns the original's results anyway.
+- **FR13 — Check mode skips the imports.** Check mode MUST compare only calls made once a command has begun elaborating, not while the header's imports and the module initializers run (each test replays thousands of extension entries there), unless `SLEAN_RUST_CHECK_IMPORTS` is set (for a designated test).
 
 ## Verification plan
 
@@ -45,6 +46,7 @@ Lean's implementation (about 210k lines of Lean: elaborator, Meta, tactics, comp
 | FR10 | `digests_cost_the_change`; `nested_checked_calls_run_one_side` | unit |
 | FR11 | `sharing_does_not_change_the_digest` (a pending and a finished task); `oracle lean-tests --landing-gate --gate-check Lean.AuxRecursor` (markAuxRecursor's results with compiler.postponeCompile off: tests/compile/arity_bug1.lean and 41 other items) | unit, integration |
 | FR12 | `check_mode_samples_calls_per_function` | unit |
+| FR13 | `check_mode_skips_the_imports` | unit |
 
 ## Decision log
 

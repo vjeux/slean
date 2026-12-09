@@ -165,10 +165,20 @@ pub fn as_side<R>(side: Side, f: impl FnOnce() -> R) -> R {
 /// Whether calls of `module`'s entry points are cross-checked (`SLEAN_RUST_CHECK`).
 pub fn checked(module: &str) -> bool {
     static SET: OnceLock<Option<Set>> = OnceLock::new();
-    match SET.get_or_init(|| parse("SLEAN_RUST_CHECK")) {
+    let listed = match SET.get_or_init(|| parse("SLEAN_RUST_CHECK")) {
         None => false,
         Some(set) => contains(set, module),
-    }
+    };
+    listed && in_checked_phase()
+}
+
+/// Whether calls made now are compared (spec 002 FR13): once a command has begun elaborating, not
+/// while the header's imports and the initializers run (each test replays thousands of extension
+/// entries there), unless `SLEAN_RUST_CHECK_IMPORTS` is set.
+pub fn in_checked_phase() -> bool {
+    static IMPORTS: OnceLock<bool> = OnceLock::new();
+    *IMPORTS.get_or_init(|| std::env::var_os("SLEAN_RUST_CHECK_IMPORTS").is_some())
+        || slean_record::commands_started()
 }
 
 unsafe extern "C" {
@@ -1350,6 +1360,15 @@ mod plan_tests {
 
     /// spec 002 FR10: nested checked calls run one side only, so checking costs two runs of the
     /// outermost call, not 2^depth; the side is restored after each run, unwinding included.
+    /// spec 002 FR13: calls are compared once a command has begun, not while importing.
+    #[test]
+    fn check_mode_skips_the_imports() {
+        // The variable is unset in tests; no command has begun in this test binary yet.
+        assert!(!super::in_checked_phase());
+        slean_record::note_command_begin();
+        assert!(super::in_checked_phase());
+    }
+
     /// spec 002 FR12: a checked function's first calls are compared, then every `every`th; the
     /// count is per function, and the others run the original alone.
     #[test]
