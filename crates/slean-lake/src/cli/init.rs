@@ -1,8 +1,8 @@
 //! Port of Lake's `Lake.CLI.Init` (`src/lake/Lake/CLI/Init.lean`): the file templates of
 //! `lake new` and `lake init`, the template names, and the configuration file for a template.
-//! The constant files (the `.gitignore`, the basic and main sources, the CI workflows) and the
-//! package initialization itself (`initPkg`, `init`, `new`) are the original's. Lake code is not
-//! under a heartbeat budget.
+//! The constant files (the `.gitignore`, the basic and main sources, the CI workflows) stay the
+//! original's globals; the package initialization (`initPkg`, `init`, `new`, oracle's port) is in
+//! `initialize` below. Lake code is not under a heartbeat budget.
 //!
 //! `InitTemplate`: 0 `std`, 1 `exe`, 2 `lib`, 3 `mathLax`, 4 `math`; `ConfigLang`: 0 `lean`,
 //! 1 `toml`.
@@ -357,3 +357,378 @@ mod tests {
         );
     }
 }
+
+// ----- Package initialization (`initPkg`, `init`, `new`; oracle's port)
+
+mod initialize {
+    use crate::load::resolve::{Logger, join_rel, path, path_str};
+    use crate::util::elog::{Failed, Log};
+    use lean_calls::init::system::io::{mk as handle_mk, put_str as handle_put_str, real_path};
+    use lean_obj::{LArray, LString, Obj, Value};
+    use lean_types::Option as LOption;
+    use lean_types::containers::OptionApi;
+    use lean_types::init::system::file_path::FilePath;
+    use lean_types::init::system::io_error::Error as IoError;
+
+    lean_obj::import! {
+        /// `Lake.InitTemplate.configFileContents` (private)
+        fn config_file_contents(tmp: u8, lang: u8, name: Obj, root: Obj, lean_ver: Obj) -> LString = "l___private_Lake_CLI_Init_0__Lake_InitTemplate_configFileContents";
+        /// `Lake.mathLibRootFileContents` (private)
+        fn math_lib_root_file_contents(root: Obj) -> LString = "l___private_Lake_CLI_Init_0__Lake_mathLibRootFileContents";
+        /// `Lake.libRootFileContents` (private)
+        fn lib_root_file_contents(name: &LString, root: Obj) -> LString = "l___private_Lake_CLI_Init_0__Lake_libRootFileContents";
+        /// `Lake.mainFileContents` (private)
+        fn main_file_contents(root: Obj) -> LString = "l___private_Lake_CLI_Init_0__Lake_mainFileContents";
+        /// `Lake.readmeFileContents` (private)
+        fn readme_file_contents(name: &LString) -> LString = "l___private_Lake_CLI_Init_0__Lake_readmeFileContents";
+        /// `Lake.mathReadmeFileContents` (private)
+        fn math_readme_file_contents(name: &LString) -> LString = "l___private_Lake_CLI_Init_0__Lake_mathReadmeFileContents";
+        /// `Lake.dotlessName` (private)
+        fn dotless_name(name: Obj) -> LString = "l___private_Lake_CLI_Init_0__Lake_dotlessName";
+        /// `Lake.ConfigLang.fileExtension`
+        fn file_extension(lang: u8) -> LString = "l_Lake_ConfigLang_fileExtension";
+        /// `Lean.modToFilePath`
+        fn mod_to_file_path(dir: &FilePath, name: Obj, ext: &LString) -> FilePath = "l_Lean_modToFilePath";
+        /// `Lake.toUpperCamelCase`
+        fn to_upper_camel_case(name: Obj) -> Obj = "l_Lake_toUpperCamelCase";
+        /// `Lake.stringToLegalOrSimpleName`
+        fn string_to_legal_or_simple_name(s: LString) -> Obj = "l_Lake_stringToLegalOrSimpleName";
+        /// `Lake.ToolchainVer.ofString`
+        fn toolchain_of_string(s: LString) -> Obj = "l_Lake_ToolchainVer_ofString";
+        /// `Lake.GitRepo.insideWorkTree`
+        fn inside_work_tree(repo: FilePath) -> u8 = "l_Lake_GitRepo_insideWorkTree";
+        /// `Lake.GitRepo.quietInit` (LogIO)
+        fn quiet_init(repo: FilePath, log: Obj) -> Obj = "l_Lake_GitRepo_quietInit";
+        /// `Lake.updateManifest` (LoggerIO)
+        fn update_manifest(cfg: Obj, to_update: Obj, logger: &Obj) -> Result<Obj, Obj> = "l_Lake_updateManifest";
+        /// `System.FilePath.pathExists`
+        fn path_exists(p: &FilePath) -> u8 = "l_System_FilePath_pathExists";
+        /// `System.FilePath.withExtension`
+        fn with_extension(p: FilePath, ext: &LString) -> FilePath = "l_System_FilePath_withExtension";
+        /// `IO.FS.createDirAll`
+        fn create_dir_all(p: FilePath) -> Result<Obj, IoError> = "l_IO_FS_createDirAll";
+        /// `Lean.Name.toString`
+        fn name_to_string_sym(n: Obj, escape: u8) -> LString = "l_Lean_Name_toString";
+        /// `Lake.DNameMap.empty` (an empty name set)
+        fn empty_tree(e: Obj) -> Obj = "l_Lake_DNameMap_empty";
+    }
+
+    lean_obj::global! {
+        pub static GITIGNORE_CONTENTS: LString = "l___private_Lake_CLI_Init_0__Lake_gitignoreContents";
+        pub static OPTIONS_EMPTY: Obj = "l_Lean_Options_empty";
+        pub static BASIC_FILE_CONTENTS: LString = "l___private_Lake_CLI_Init_0__Lake_basicFileContents";
+        pub static MAIN_FILE_NAME: Obj = "l___private_Lake_CLI_Init_0__Lake_mainFileName";
+        pub static EXE_FILE_CONTENTS: LString = "l___private_Lake_CLI_Init_0__Lake_exeFileContents";
+        pub static LEAN_ACTION_WORKFLOW: LString = "l___private_Lake_CLI_Init_0__Lake_leanActionWorkflowContents";
+        pub static MATH_BUILD_ACTION_WORKFLOW: LString = "l___private_Lake_CLI_Init_0__Lake_mathBuildActionWorkflowContents";
+        pub static MATH_UPDATE_ACTION_WORKFLOW: LString = "l___private_Lake_CLI_Init_0__Lake_mathUpdateActionWorkflowContents";
+        pub static CREATE_RELEASE_ACTION_WORKFLOW: LString = "l___private_Lake_CLI_Init_0__Lake_createReleaseActionWorkflowContents";
+    }
+
+    const EXE: u8 = 1;
+    const MATH_LAX: u8 = 3;
+    const MATH: u8 = 4;
+    const STD: u8 = 0;
+    /// `IO.FS.Mode.append`.
+    const APPEND: u8 = 4;
+
+    fn write_file(p: &str, s: &LString) -> Result<(), IoError> {
+        lean_calls::init::system::io::write_file(&path(p), s).map(|_| ())
+    }
+
+    fn exists(p: &str) -> bool {
+        path_exists(&path(p)) != 0
+    }
+
+    /// `validatePkgName pkgName`, a `LogIO` step.
+    fn validate_pkg_name(log: &mut Log, name: &str) -> Result<(), Failed> {
+        if name.is_empty() || name.chars().all(|c| c == '.') || name.contains(['/', '\\']) {
+            return Err(log.error(&format!("illegal package name '{name}'")));
+        }
+        // `String.toLower` lowercases ASCII letters only.
+        if ["init", "lean", "lake", "main"].contains(&name.to_ascii_lowercase().as_str()) {
+            return Err(log.error("reserved package name"));
+        }
+        Ok(())
+    }
+
+    /// `createLeanActionWorkflow dir tmp`, a `LogIO` step.
+    fn create_lean_action_workflow(log: &mut Log, dir: &str, tmp: u8) -> Result<(), Failed> {
+        use crate::util::elog::TRACE;
+        log.push(TRACE, "creating lean-action CI workflow");
+        let workflow_dir = join_rel(&join_rel(dir, ".github"), "workflows");
+        log.io(create_dir_all(path(&workflow_dir)))?;
+        let file = join_rel(&workflow_dir, "lean_action_ci.yml");
+        if exists(&file) {
+            log.push(TRACE, "lean-action CI workflow already exists");
+            return Ok(());
+        }
+        let contents = if tmp == MATH {
+            MATH_BUILD_ACTION_WORKFLOW.get()
+        } else {
+            LEAN_ACTION_WORKFLOW.get()
+        };
+        log.io(write_file(&file, contents))?;
+        log.push(
+            TRACE,
+            &format!("created lean-action CI workflow at '{file}'"),
+        );
+        if tmp == MATH {
+            for (name, contents, what) in [
+                (
+                    "update.yml",
+                    MATH_UPDATE_ACTION_WORKFLOW.get(),
+                    "Mathlib update",
+                ),
+                (
+                    "create-release.yml",
+                    CREATE_RELEASE_ACTION_WORKFLOW.get(),
+                    "create-release",
+                ),
+            ] {
+                let file = join_rel(&workflow_dir, name);
+                if exists(&file) {
+                    log.push(TRACE, &format!("{what} CI workflow already exists"));
+                    return Ok(());
+                }
+                log.io(write_file(&file, contents))?;
+                log.push(TRACE, &format!("created {what} CI workflow at '{file}'"));
+            }
+        }
+        Ok(())
+    }
+
+    /// A `LogIO` step run in `LoggerIO` (its log replayed).
+    fn log_step<T>(lg: &Logger, f: impl FnOnce(&mut Log) -> Result<T, Failed>) -> Result<T, ()> {
+        let mut log = Log::of(LArray::<Obj>::new().into_obj());
+        let r = f(&mut log);
+        let res = log.finish(r.as_ref().map(|_| Obj::boxed(0)).map_err(|f| Failed(f.0)));
+        lg.replay(res)?;
+        r.map_err(|_| ())
+    }
+
+    /// `initPkg dir name tmp lang env offline`.
+    fn init_pkg(
+        lg: &Logger,
+        dir: &str,
+        name: Obj,
+        tmp: u8,
+        lang: u8,
+        env: &Obj,
+        offline: bool,
+    ) -> Result<(), ()> {
+        let config_file = join_rel(dir, &format!("lakefile.{}", file_extension(lang).as_str()));
+        if exists(&config_file) {
+            return lg.error("package already initialized");
+        }
+        log_step(lg, |log| create_lean_action_workflow(log, dir, tmp))?;
+        // The root module: the package's name, else its upper camel case (unless either's file
+        // already exists).
+        let lean = LString::new("lean");
+        let dir_p = path(dir);
+        let (root, root_file) = {
+            let root_file = mod_to_file_path(&dir_p, name.clone(), &lean);
+            if tmp == EXE || path_exists(&root_file) != 0 {
+                (name.clone(), None)
+            } else {
+                let root = to_upper_camel_case(name.clone());
+                let root_file = mod_to_file_path(&dir_p, root.clone(), &lean);
+                if path_exists(&root_file) != 0 {
+                    (root, None)
+                } else {
+                    (root, Some(root_file))
+                }
+            }
+        };
+        let toolchain = LString::cast_ref(ctor(env).field(19)).clone();
+        // `ToolchainVer.release ver` (its computed `toString` is the first field).
+        let tv = toolchain_of_string(toolchain.clone());
+        let lean_ver = match tv.ctor() {
+            Some(c) if c.tag() == 0 => LOption::<Obj>::some(c.field(1).clone()).into_obj(),
+            _ => LOption::<Obj>::none().into_obj(),
+        };
+        let contents =
+            config_file_contents(tmp, lang, name.clone(), root.clone(), lean_ver.clone());
+        lg.io(write_file(&config_file, &contents))?;
+        if let Some(root_file) = root_file {
+            let lib_dir = with_extension(root_file.clone(), &LString::new(""));
+            let basic = join_rel(&path_str(lib_dir.as_obj()), "Basic.lean");
+            if !exists(&basic) {
+                lg.io(create_dir_all(lib_dir.clone()))?;
+                lg.io(write_file(&basic, BASIC_FILE_CONTENTS.get()))?;
+            }
+            let root_contents = if tmp == MATH {
+                math_lib_root_file_contents(root.clone())
+            } else {
+                let root_name = lean_calls_name_to_string(&root);
+                lib_root_file_contents(&root_name, root.clone())
+            };
+            lg.io(write_file(&path_str(root_file.as_obj()), &root_contents))?;
+        }
+        if tmp == STD || tmp == EXE {
+            let main_file = join_rel(dir, &path_str(MAIN_FILE_NAME.get()));
+            if !exists(&main_file) {
+                let c = if tmp == EXE {
+                    EXE_FILE_CONTENTS.get().clone()
+                } else {
+                    main_file_contents(root.clone())
+                };
+                lg.io(write_file(&main_file, &c))?;
+            }
+        }
+        let readme = join_rel(dir, "README.md");
+        if !exists(&readme) {
+            let dotless = dotless_name(name.clone());
+            let c = if tmp == MATH {
+                math_readme_file_contents(&dotless)
+            } else {
+                readme_file_contents(&dotless)
+            };
+            lg.io(write_file(&readme, &c))?;
+        }
+        // A Git repository unless already inside one (`upstreamBranch` is `master`, so no
+        // branch checkout).
+        if inside_work_tree(path(dir)) == 0 {
+            let r = quiet_init(path(dir), LArray::<Obj>::new().into_obj());
+            if lg.replay(r).is_err() {
+                lg.warning("failed to initialize git repository");
+            }
+        }
+        let h = lg.io(handle_mk(&path(&join_rel(dir, ".gitignore")), APPEND))?;
+        lg.io(handle_put_str(&h, GITIGNORE_CONTENTS.get()))?;
+        let toolchain_file = join_rel(dir, "lean-toolchain");
+        if toolchain.as_str().is_empty() {
+            let githash = LString::cast_ref(ctor(ctor(env).field(1)).field(1));
+            if !githash.as_str().is_empty() && !exists(&toolchain_file) {
+                lg.warning("could not create a `lean-toolchain` file for the new package; no known toolchain name for the current Elan/Lean/Lake");
+            }
+        } else {
+            lg.io(write_file(
+                &toolchain_file,
+                &LString::new(&format!("{}\n", toolchain.as_str())),
+            ))?;
+        }
+        if tmp == MATH_LAX || tmp == MATH {
+            if LOption::<Obj>::cast_ref(&lean_ver).get().is_none() {
+                lg.warning("creating a new math package with a non-release Lean toolchain; Mathlib may not work properly");
+            }
+            if !offline {
+                let cfg = load_config(env.clone(), dir);
+                lg.ret(update_manifest(cfg, empty_tree(Obj::boxed(0)), lg.0))?;
+            }
+        }
+        Ok(())
+    }
+
+    /// `n.toString` (escaped).
+    fn lean_calls_name_to_string(n: &Obj) -> LString {
+        name_to_string_sym(n.clone(), 1)
+    }
+
+    fn ctor(o: &Obj) -> lean_obj::Ctor<'_> {
+        o.ctor().expect("a constructor object")
+    }
+
+    /// `{ lakeEnv := env, wsDir := dir, updateToolchain := false }` (the `LoadConfig` defaults:
+    /// `relPkgDir := "."`, `pkgDir := wsDir`, `configFile := pkgDir / "lakefile"`, …).
+    fn load_config(env: Obj, dir: &str) -> Obj {
+        let none = || LOption::<Obj>::none().into_obj();
+        let fields = [
+            env,
+            none(),
+            path(dir).into_obj(),
+            lean_obj::Nat::from_u64(0).into_obj(),
+            Obj::boxed(0),
+            path(".").into_obj(),
+            path(&join_rel(dir, ".")).into_obj(),
+            path("lakefile").into_obj(),
+            path(&join_rel(&join_rel(dir, "."), "lakefile")).into_obj(),
+            none(),
+            path("lake-manifest.json").into_obj(),
+            LArray::<Obj>::new().into_obj(),
+            empty_tree(Obj::boxed(0)),
+            OPTIONS_EMPTY.get().clone(),
+            LString::new("").into_obj(),
+            LString::new("").into_obj(),
+        ];
+        Obj::new_ctor(0, fields, 3)
+            .u8(0, 0)
+            .u8(1, 0)
+            .u8(2, 0)
+            .finish()
+    }
+
+    /// `Lake.init name tmp lang env cwd offline`: a new package in `cwd` (named after it for
+    /// `.`).
+    pub fn init(
+        name: LString,
+        tmp: u8,
+        lang: u8,
+        env: Obj,
+        cwd: FilePath,
+        offline: bool,
+        logger: &Obj,
+    ) -> Result<Obj, Obj> {
+        let lg = Logger(logger);
+        let r = (|| -> Result<(), ()> {
+            let name = if name.as_str() == "." {
+                let p = lg.io(real_path(cwd.clone()))?;
+                match crate::config::module::file_name(&path_str(p.as_obj())) {
+                    Some(d) => d.to_string(),
+                    None => {
+                        return lg.error(&format!(
+                            "illegal package name: could not derive one from '{}'",
+                            path_str(p.as_obj())
+                        ));
+                    }
+                }
+            } else {
+                name.as_str().to_string()
+            };
+            let name = trim_ascii(&name);
+            log_step(&lg, |log| validate_pkg_name(log, &name))?;
+            lg.io(create_dir_all(cwd.clone()))?;
+            let dir = path_str(cwd.as_obj());
+            init_pkg(
+                &lg,
+                &dir,
+                string_to_legal_or_simple_name(LString::new(&name)),
+                tmp,
+                lang,
+                &env,
+                offline,
+            )
+        })();
+        r.map(|()| Obj::boxed(0)).map_err(|()| Obj::boxed(0))
+    }
+
+    /// `Lake.new name tmp lang env cwd offline`: a new package in `cwd/<name without dots>`.
+    pub fn new(
+        name: LString,
+        tmp: u8,
+        lang: u8,
+        env: Obj,
+        cwd: FilePath,
+        offline: bool,
+        logger: &Obj,
+    ) -> Result<Obj, Obj> {
+        let lg = Logger(logger);
+        let r = (|| -> Result<(), ()> {
+            let name = trim_ascii(name.as_str());
+            log_step(&lg, |log| validate_pkg_name(log, &name))?;
+            let name = string_to_legal_or_simple_name(LString::new(&name));
+            let dir_name = dotless_name(name.clone());
+            let dir = join_rel(&path_str(cwd.as_obj()), dir_name.as_str());
+            lg.io(create_dir_all(path(&dir)))?;
+            init_pkg(&lg, &dir, name, tmp, lang, &env, offline)
+        })();
+        r.map(|()| Obj::boxed(0)).map_err(|()| Obj::boxed(0))
+    }
+
+    /// `String.trimAscii` (`Char.isWhitespace`: space, tab, CR, LF) off both ends.
+    fn trim_ascii(s: &str) -> String {
+        s.trim_matches([' ', '\t', '\r', '\n']).to_string()
+    }
+}
+
+pub use initialize::{init, new};

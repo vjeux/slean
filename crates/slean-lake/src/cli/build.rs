@@ -1,0 +1,271 @@
+//! Port of Lake's `Lake.CLI.Build` (`src/lake/Lake/CLI/Build.lean`), its parsing of build
+//! target specifiers (`[@]pkg/target:facet`, `+Module`, a source path): parsePackageSpec,
+//! parseExeTargetSpec, parseTargetSpec, parseTargetSpecs and the resolution in between. The
+//! build specs themselves (`mkBuildSpec`, `mkConfigBuildSpec`: format closures from type class
+//! instances) come from the original's private resolvers. Lake code is not under a heartbeat
+//! budget.
+//!
+//! Layouts: an `Except CliError α` is 0 `error e`, 1 `ok a`; `EIO CliError` results are
+//! `Result<_, CliError>`. The `CliError`s built here: 11 `unknownModule (mod : Name)`, 12
+//! `unknownModulePath (path : String)`, 13 `unknownPackage (spec : String)`, 15 `unknownTarget
+//! (target : Name)`, 19 `invalidTargetSpec (spec : String) (tooMany : Char)` (the char a scalar
+//! `u32`), 21 `unknownExe (spec : String)`. `Workspace.findTargetDecl?` returns a `Σ pkg, decl`
+//! pair.
+
+#![forbid(unsafe_code)]
+
+use lean_obj::{LArray, LString, Obj, Value};
+use lean_types::Option as LOption;
+use lean_types::containers::{ListApi, OptionApi};
+use lean_types::init::system::file_path::{FilePath, FilePathApi};
+
+lean_obj::import! {
+    /// `Lake.stringToLegalOrSimpleName`
+    fn string_to_legal_or_simple_name(s: LString) -> Obj = "l_Lake_stringToLegalOrSimpleName";
+    /// `String.toName`
+    fn string_to_name(s: LString) -> Obj = "l_String_toName";
+    /// `Lake.Workspace.findPackageByName?`
+    fn ws_find_package(name: Obj, ws: Obj) -> Obj = "l_Lake_Workspace_findPackageByName_x3f";
+    /// `Lake.Workspace.findTargetModule?`
+    fn ws_find_module(name: Obj, ws: &Obj) -> Obj = "l_Lake_Workspace_findTargetModule_x3f";
+    /// `Lake.Workspace.findTargetDecl?`
+    fn ws_find_decl(name: &Obj, ws: &Obj) -> Obj = "l_Lake_Workspace_findTargetDecl_x3f";
+    /// `Lake.Workspace.findLeanExe?`
+    fn ws_find_exe(name: &Obj, ws: &Obj) -> Obj = "l_Lake_Workspace_findLeanExe_x3f";
+    /// `Lake.Workspace.findModuleBySrc?`
+    fn ws_find_module_by_src(path: FilePath, ws: &Obj) -> Obj = "l_Lake_Workspace_findModuleBySrc_x3f";
+    /// `Lake.Package.findLeanExe?`
+    fn pkg_find_exe(name: &Obj, pkg: Obj) -> Obj = "l_Lake_Package_findLeanExe_x3f";
+    /// `Lake.Package.findTargetModule?`
+    fn pkg_find_module(name: Obj, pkg: Obj) -> Obj = "l_Lake_Package_findTargetModule_x3f";
+    /// `Lake.resolvePath?`
+    fn resolve_path(p: FilePath) -> Obj = "l_Lake_resolvePath_x3f";
+    /// `System.FilePath.isDir`
+    fn is_dir(p: &FilePath) -> u8 = "l_System_FilePath_isDir";
+    /// `Lake.resolveModuleTarget` (private)
+    fn resolve_module_target(ws: &Obj, module: Obj, facet: Obj) -> Obj = "l___private_Lake_CLI_Build_0__Lake_resolveModuleTarget";
+    /// `Lake.resolveConfigDeclTarget` (private)
+    fn resolve_config_decl_target(ws: &Obj, pkg: Obj, target: Obj, decl: Obj, facet: Obj) -> Obj = "l___private_Lake_CLI_Build_0__Lake_resolveConfigDeclTarget";
+    /// `Lake.resolvePackageTarget` (private)
+    fn resolve_package_target(ws: &Obj, pkg: Obj, facet: Obj) -> Obj = "l___private_Lake_CLI_Build_0__Lake_resolvePackageTarget";
+    /// `Lake.resolveDefaultPackageTarget` (private)
+    fn resolve_default_package_target(ws: &Obj, pkg: Obj) -> Obj = "l___private_Lake_CLI_Build_0__Lake_resolveDefaultPackageTarget";
+    /// `Lake.resolveTargetInPackage` (private)
+    fn resolve_target_in_package(ws: &Obj, pkg: Obj, target: Obj, facet: Obj) -> Obj = "l___private_Lake_CLI_Build_0__Lake_resolveTargetInPackage";
+}
+
+type Cli<T> = Result<T, Obj>;
+
+fn opt(o: &Obj) -> Option<&Obj> {
+    LOption::<Obj>::cast_ref(o).get()
+}
+
+fn field(o: &Obj, i: usize) -> &Obj {
+    o.ctor().expect("a constructor object").field(i)
+}
+
+/// An `Except CliError α`.
+fn except(e: Obj) -> Cli<Obj> {
+    let c = e.ctor().expect("an Except");
+    if c.tag() == 1 {
+        Ok(c.field(0).clone())
+    } else {
+        Err(c.field(0).clone())
+    }
+}
+
+fn to_except(r: Cli<Obj>) -> Obj {
+    match r {
+        Ok(v) => Obj::new_ctor(1, [v], 0).finish(),
+        Err(e) => Obj::new_ctor(0, [e], 0).finish(),
+    }
+}
+
+fn cli_error(tag: u8, fields: Vec<Obj>) -> Obj {
+    match fields.len() {
+        1 => Obj::new_ctor(tag, [fields[0].clone()], 0).finish(),
+        _ => Obj::new_ctor(tag, [fields[0].clone(), fields[1].clone()], 0).finish(),
+    }
+}
+
+/// `CliError.invalidTargetSpec spec tooMany`.
+fn invalid_target_spec(spec: &str, too_many: char) -> Obj {
+    Obj::new_ctor(19, [LString::new(spec).into_obj()], 4)
+        .u32(0, too_many as u32)
+        .finish()
+}
+
+fn lstr(s: &str) -> LString {
+    LString::new(s)
+}
+
+fn ws_root(ws: &Obj) -> Obj {
+    LArray::<Obj>::cast_ref(field(ws, 4))
+        .get(0)
+        .expect("a workspace has its root")
+        .clone()
+}
+
+fn singleton(v: Obj) -> Obj {
+    LArray::from_vec(vec![v]).into_obj()
+}
+
+/// `Lake.parsePackageSpec ws spec`: the root for an empty spec, else the package of that name.
+pub fn parse_package_spec(ws: &Obj, spec: LString) -> Obj {
+    to_except(package_spec(ws, spec.as_str()))
+}
+
+fn package_spec(ws: &Obj, spec: &str) -> Cli<Obj> {
+    if spec.is_empty() {
+        return Ok(ws_root(ws));
+    }
+    let name = string_to_legal_or_simple_name(lstr(spec));
+    match opt(&ws_find_package(name, ws.clone())) {
+        Some(pkg) => Ok(pkg.clone()),
+        None => Err(cli_error(13, vec![lstr(spec).into_obj()])),
+    }
+}
+
+/// `resolveTargetInWorkspace ws target facet`: a target declaration, a package or a module of
+/// that name.
+fn resolve_target_in_workspace(ws: &Obj, target: Obj, facet: &Obj) -> Cli<Obj> {
+    if let Some(pair) = opt(&ws_find_decl(&target, ws)) {
+        let (pkg, decl) = (field(pair, 0).clone(), field(pair, 1).clone());
+        return except(resolve_config_decl_target(
+            ws,
+            pkg,
+            target,
+            decl,
+            facet.clone(),
+        ));
+    }
+    if let Some(pkg) = opt(&ws_find_package(target.clone(), ws.clone())) {
+        return except(resolve_package_target(ws, pkg.clone(), facet.clone()));
+    }
+    if let Some(module) = opt(&ws_find_module(target.clone(), ws)) {
+        return except(resolve_module_target(ws, module.clone(), facet.clone())).map(singleton);
+    }
+    Err(cli_error(15, vec![target]))
+}
+
+/// `resolveTargetLikeSpec ws spec facet isMaybePath explicit`: `pkg/target`, `pkg/+Module`, a
+/// package, or a target anywhere in the workspace.
+fn resolve_target_like_spec(
+    ws: &Obj,
+    spec: &str,
+    facet: &Obj,
+    is_maybe_path: bool,
+    explicit: bool,
+) -> Cli<Obj> {
+    let parts: Vec<&str> = spec.split('/').collect();
+    match parts.as_slice() {
+        [one] => {
+            if one.is_empty() {
+                except(resolve_package_target(ws, ws_root(ws), facet.clone()))
+            } else if explicit {
+                let pkg = package_spec(ws, one)?;
+                except(resolve_package_target(ws, pkg, facet.clone()))
+            } else {
+                resolve_target_in_workspace(ws, string_to_legal_or_simple_name(lstr(one)), facet)
+            }
+        }
+        [pkg_spec, target_spec] => {
+            let pkg = package_spec(ws, pkg_spec)?;
+            if target_spec.is_empty() {
+                except(resolve_package_target(ws, pkg, facet.clone()))
+            } else if let Some(rest) = target_spec.strip_prefix('+') {
+                let module = string_to_name(lstr(rest));
+                match opt(&pkg_find_module(module.clone(), pkg)) {
+                    Some(m) => {
+                        except(resolve_module_target(ws, m.clone(), facet.clone())).map(singleton)
+                    }
+                    None => Err(cli_error(11, vec![module])),
+                }
+            } else {
+                let target = string_to_legal_or_simple_name(lstr(target_spec));
+                except(resolve_target_in_package(ws, pkg, target, facet.clone()))
+            }
+        }
+        _ if is_maybe_path => Err(cli_error(12, vec![lstr(spec).into_obj()])),
+        _ => Err(invalid_target_spec(spec, '/')),
+    }
+}
+
+/// `resolveTargetBaseSpec ws spec facet`: `@pkg…`, `+Module`, a directory, a module's source
+/// file, or a target-like spec.
+fn resolve_target_base_spec(ws: &Obj, spec: &str, facet: &Obj) -> Cli<Obj> {
+    if let Some(rest) = spec.strip_prefix('@') {
+        return resolve_target_like_spec(ws, rest, facet, false, true);
+    }
+    if let Some(rest) = spec.strip_prefix('+') {
+        let module = string_to_name(lstr(rest));
+        return match opt(&ws_find_module(module.clone(), ws)) {
+            Some(m) => except(resolve_module_target(ws, m.clone(), facet.clone())).map(singleton),
+            None => Err(cli_error(11, vec![module])),
+        };
+    }
+    let resolved = resolve_path(FilePath::mk(lstr(spec)));
+    match opt(&resolved) {
+        Some(path) => {
+            let path = FilePath::cast_ref(path).clone();
+            if is_dir(&path) != 0 {
+                resolve_target_like_spec(ws, spec, facet, false, false)
+            } else if let Some(m) = opt(&ws_find_module_by_src(path, ws)) {
+                except(resolve_module_target(ws, m.clone(), facet.clone())).map(singleton)
+            } else {
+                resolve_target_like_spec(ws, spec, facet, true, false)
+            }
+        }
+        None => resolve_target_like_spec(ws, spec, facet, true, false),
+    }
+}
+
+/// `Lake.parseExeTargetSpec ws spec`: `exe` or `[@]pkg/exe`.
+pub fn parse_exe_target_spec(ws: &Obj, spec: LString) -> Obj {
+    let s = spec.as_str();
+    let unknown = || cli_error(21, vec![lstr(s).into_obj()]);
+    let r = (|| -> Cli<Obj> {
+        let parts: Vec<&str> = s.split('/').collect();
+        match parts.as_slice() {
+            [target_spec] => {
+                let name = string_to_legal_or_simple_name(lstr(target_spec));
+                opt(&ws_find_exe(&name, ws)).cloned().ok_or_else(unknown)
+            }
+            [pkg_spec, target_spec] => {
+                let pkg_spec = pkg_spec.strip_prefix('@').unwrap_or(pkg_spec);
+                let pkg = package_spec(ws, pkg_spec)?;
+                let name = string_to_legal_or_simple_name(lstr(target_spec));
+                opt(&pkg_find_exe(&name, pkg)).cloned().ok_or_else(unknown)
+            }
+            _ => Err(invalid_target_spec(s, '/')),
+        }
+    })();
+    to_except(r)
+}
+
+/// `Lake.parseTargetSpec ws spec`: the build specs of `spec[:facet]`.
+pub fn parse_target_spec(ws: &Obj, spec: LString) -> Result<Obj, Obj> {
+    target_spec(ws, spec.as_str())
+}
+
+fn target_spec(ws: &Obj, spec: &str) -> Cli<Obj> {
+    let parts: Vec<&str> = spec.split(':').collect();
+    match parts.as_slice() {
+        [one] => resolve_target_base_spec(ws, one, &Obj::boxed(0)),
+        [root, facet] => resolve_target_base_spec(ws, root, &string_to_name(lstr(facet))),
+        _ => Err(invalid_target_spec(spec, ':')),
+    }
+}
+
+/// `Lake.parseTargetSpecs ws specs`: every spec's build specs, else the root's default targets.
+pub fn parse_target_specs(ws: &Obj, specs: &lean_types::List<LString>) -> Result<Obj, Obj> {
+    let mut results: Vec<Obj> = vec![];
+    for spec in specs.iter() {
+        let specs = target_spec(ws, spec.as_str())?;
+        results.extend(LArray::<Obj>::cast_ref(&specs).iter().cloned());
+    }
+    if results.is_empty() {
+        return except(resolve_default_package_target(ws, ws_root(ws)));
+    }
+    Ok(LArray::from_vec(results).into_obj())
+}

@@ -1,6 +1,9 @@
 //! Ports of Lake's `Lake.CLI.*` (`src/lake/Lake/CLI`), on the safe API.
 
+pub mod actions;
+pub mod build;
 pub mod check;
 pub mod error;
 pub mod help;
 pub mod init;
+pub mod serve;
