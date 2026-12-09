@@ -1045,3 +1045,148 @@ pub mod entries4 {
         super::category_formatter_core(m, &cat)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Running a formatter (Formatter.lean: format)
+
+lean_obj::import! {
+    /// `throwError msg` at `CoreM`, the specialization compiled code calls in `format`.
+    fn throw_error_core(m: &mut lean_types::monad::CoreM<'_>, msg: MessageData) -> Result<Obj, Exception> =
+        "l_Lean_throwError___at___00__private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Parenthesizer_3524817857____hygCtx___hyg_2__spec__2___redArg"(msg, m..2);
+}
+
+fn backtrack_idx() -> usize {
+    lean_calls::lean::pretty_printer::basic::BACKTRACK_EXCEPTION_ID
+        .get()
+        .idx()
+        .to_small()
+        .unwrap_or(usize::MAX)
+}
+
+fn name_of(parts: &[&str]) -> Name {
+    let mut n = Name::anonymous();
+    for p in parts {
+        n = Name::str(n, LString::new(p));
+    }
+    n
+}
+
+/// `format formatter stx`: runs the formatter (a compiled `Formatter` closure, under `concat`) over
+/// `stx`; the result is filled, and cut to its first line under `pp.oneline`.
+pub fn format(
+    m: &mut lean_types::monad::CoreM<'_>,
+    formatter: &Obj,
+    stx: Syntax,
+) -> FResult<Format> {
+    use lean_types::lean::pretty_printer::formatter::{
+        Context, ContextApi, FormatterState, FormatterStateApi,
+    };
+    use slean_core::rt::core_m::CoreOps;
+    let cls = name_of(&["PrettyPrinter", "format", "input"]);
+    let s2 = stx.clone();
+    slean_core::rt::trace::trace(m, &cls, move || {
+        slean_core::rt::message::of_format(lean_calls::init::data::format::syntax::format_stx(
+            s2,
+            lean_types::Option::none(),
+            false,
+        ))
+    })?;
+    let options = lean_calls::lean::core_m::checked_options(m.ctx());
+    let table = lean_calls::lean::parser::extension::get_token_table(m.env());
+    let ctx = Context::mk(options.clone(), table);
+    let init = FormatterState::mk(
+        lean_calls::lean::syntax::from_syntax(stx),
+        LString::new(""),
+        false,
+        false,
+        true,
+        LArray::new(),
+    );
+    lean_obj::except::catch_internal_id(
+        m,
+        backtrack_idx(),
+        |m| {
+            use lean_obj::monad::MonadHandle;
+            let (r, st) = lean_obj::monad::Layer::run(&ctx, init, m.reborrow(), |fm| {
+                concat(&mut fm.reborrow(), formatter.clone())
+            });
+            r?;
+            let mut f = st
+                .stack()
+                .iter()
+                .next()
+                .cloned()
+                .unwrap_or_else(|| Format::nil());
+            if crate::delab_options::get_bool(&options, &name_of(&["pp", "oneline"]), false) {
+                let width =
+                    slean_core::rt::options::get_nat(&options, &name_of(&["format", "width"]), 120);
+                f = orig::pretty(f, &Nat::small(width));
+            }
+            Ok(lean_calls::init::data::format::basic::fill(f))
+        },
+        |m, _| {
+            let msg = lean_calls::lean::message::string_to_message_data(LString::new(
+                "format: uncaught backtrack exception",
+            ));
+            throw_error_core(m, msg).map(Format::from_obj)
+        },
+    )
+}
+
+/// Port entries of `format`.
+pub mod entries5 {
+    use super::*;
+
+    /// `format`.
+    pub fn format(
+        m: &mut lean_types::monad::CoreM<'_>,
+        formatter: Obj,
+        stx: Syntax,
+    ) -> FResult<Format> {
+        super::format(m, &formatter, stx)
+    }
+}
+
+mod format_paps {
+    lean_obj::import! {
+        /// `categoryFormatter cat`, as a `Formatter` closure.
+        pub pap fn category_formatter(cat: lean_obj::Obj) -> lean_obj::closure::Closure =
+            "l_Lean_PrettyPrinter_Formatter_categoryFormatter___boxed" / 6;
+    }
+}
+
+/// `formatCategory cat stx`.
+pub fn format_category(
+    m: &mut lean_types::monad::CoreM<'_>,
+    cat: Name,
+    stx: Syntax,
+) -> FResult<Format> {
+    let f = format_paps::category_formatter(cat.into_obj());
+    format(m, &f.into_obj(), stx)
+}
+
+/// Port entries of `formatCategory` and its instances.
+pub mod entries6 {
+    use super::*;
+
+    /// `formatCategory`.
+    pub fn format_category(
+        m: &mut lean_types::monad::CoreM<'_>,
+        cat: Name,
+        stx: Syntax,
+    ) -> FResult<Format> {
+        super::format_category(m, cat, stx)
+    }
+    /// `formatTerm`.
+    pub fn format_term(m: &mut lean_types::monad::CoreM<'_>, stx: Syntax) -> FResult<Format> {
+        super::format_category(m, name_of(&["term"]), stx)
+    }
+    /// `formatTactic`.
+    pub fn format_tactic(m: &mut lean_types::monad::CoreM<'_>, stx: Syntax) -> FResult<Format> {
+        super::format_category(m, name_of(&["tactic"]), stx)
+    }
+    /// `formatCommand`.
+    pub fn format_command(m: &mut lean_types::monad::CoreM<'_>, stx: Syntax) -> FResult<Format> {
+        super::format_category(m, name_of(&["command"]), stx)
+    }
+}

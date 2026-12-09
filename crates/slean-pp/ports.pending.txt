@@ -1,0 +1,11 @@
+# Ported declarations waiting for their batch's landing gate (spec 004 FR3).
+Lean.PrettyPrinter.parenthesize = parenthesizer::entries4::parenthesize
+Lean.PrettyPrinter.parenthesizeCategory = parenthesizer::entries5::parenthesize_category
+Lean.PrettyPrinter.parenthesizeTerm = parenthesizer::entries5::parenthesize_term
+Lean.PrettyPrinter.parenthesizeTactic = parenthesizer::entries5::parenthesize_tactic
+Lean.PrettyPrinter.parenthesizeCommand = parenthesizer::entries5::parenthesize_command
+Lean.PrettyPrinter.format = formatter::entries5::format
+Lean.PrettyPrinter.formatCategory = formatter::entries6::format_category
+Lean.PrettyPrinter.formatTerm = formatter::entries6::format_term
+Lean.PrettyPrinter.formatTactic = formatter::entries6::format_tactic
+Lean.PrettyPrinter.formatCommand = formatter::entries6::format_command

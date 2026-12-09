@@ -953,3 +953,144 @@ pub mod entries3 {
         super::unicode_symbol_no_antiquot_parenthesizer(m, sym, ascii_sym)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Running a parenthesizer (Parenthesizer.lean: parenthesize, parenthesizeCategory)
+
+lean_obj::import! {
+    /// `throwError msg` at `CoreM`, the specialization compiled code calls in `parenthesize`.
+    fn throw_error_core(m: &mut lean_types::monad::CoreM<'_>, msg: MessageData) -> Result<Obj, Exception> =
+        "l_Lean_throwError___at___00__private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Parenthesizer_3524817857____hygCtx___hyg_2__spec__2___redArg"(msg, m..2);
+}
+
+/// The backtrack exception's index.
+fn backtrack_idx() -> usize {
+    lean_calls::lean::pretty_printer::basic::BACKTRACK_EXCEPTION_ID
+        .get()
+        .idx()
+        .to_small()
+        .unwrap_or(usize::MAX)
+}
+
+fn name_of(parts: &[&str]) -> Name {
+    let mut n = Name::anonymous();
+    for p in parts {
+        n = Name::str(n, LString::new(p));
+    }
+    n
+}
+
+/// `parenthesize parenthesizer stx`: runs the parenthesizer (a compiled `Parenthesizer` closure)
+/// over `stx`, with `pp.parens` as `forceParens`.
+pub fn parenthesize(
+    m: &mut lean_types::monad::CoreM<'_>,
+    parenthesizer: &Obj,
+    stx: Syntax,
+) -> PResult<Syntax> {
+    use lean_types::lean::pretty_printer::parenthesizer::{Context, ContextApi, State, StateApi};
+    let cls = name_of(&["PrettyPrinter", "parenthesize", "input"]);
+    let s2 = stx.clone();
+    slean_core::rt::trace::trace(m, &cls, move || {
+        slean_core::rt::message::of_format(lean_calls::init::data::format::syntax::format_stx(
+            s2,
+            lean_types::Option::none(),
+            false,
+        ))
+    })?;
+    let opts = lean_calls::lean::core_m::checked_options(m.ctx());
+    let ctx = Context::mk(
+        Name::anonymous(),
+        lean_calls::lean::pretty_printer::delaborator::options::get_pp_parens(&opts),
+    );
+    let init = State::mk(
+        lean_calls::lean::syntax::from_syntax(stx),
+        lean_types::Option::none(),
+        Name::anonymous(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        Name::anonymous(),
+        false,
+    );
+    lean_obj::except::catch_internal_id(
+        m,
+        backtrack_idx(),
+        |m| {
+            use lean_obj::monad::MonadHandle;
+            let (r, st) = lean_obj::monad::Layer::run(&ctx, init, m.reborrow(), |pm| {
+                Closure::from_obj(parenthesizer.clone()).call(pm, Vec::new())
+            });
+            r.map_err(Exception::from_obj)?;
+            Ok(st.stx_trav().cur().clone())
+        },
+        |m, _| {
+            let msg = lean_calls::lean::message::string_to_message_data(LString::new(
+                "parenthesize: uncaught backtrack exception",
+            ));
+            throw_error_core(m, msg).map(Syntax::from_obj)
+        },
+    )
+}
+
+/// Port entries of `parenthesize`.
+pub mod entries4 {
+    use super::*;
+
+    /// `parenthesize`.
+    pub fn parenthesize(
+        m: &mut lean_types::monad::CoreM<'_>,
+        parenthesizer: Obj,
+        stx: Syntax,
+    ) -> PResult<Syntax> {
+        super::parenthesize(m, &parenthesizer, stx)
+    }
+}
+
+mod paren_paps {
+    lean_obj::import! {
+        /// `categoryParser.parenthesizer cat prec`, as a `Parenthesizer` closure.
+        pub pap fn category_parser_parenthesizer(cat: lean_obj::Obj, prec: lean_obj::Obj) -> lean_obj::closure::Closure =
+            "l_Lean_PrettyPrinter_Parenthesizer_categoryParser_parenthesizer___boxed" / 7;
+    }
+}
+
+/// `parenthesizeCategory cat stx`.
+pub fn parenthesize_category(
+    m: &mut lean_types::monad::CoreM<'_>,
+    cat: Name,
+    stx: Syntax,
+) -> PResult<Syntax> {
+    let p = paren_paps::category_parser_parenthesizer(cat.into_obj(), Nat::small(0).into_obj());
+    parenthesize(m, &p.into_obj(), stx)
+}
+
+/// Port entries of `parenthesizeCategory` and its instances.
+pub mod entries5 {
+    use super::*;
+
+    /// `parenthesizeCategory`.
+    pub fn parenthesize_category(
+        m: &mut lean_types::monad::CoreM<'_>,
+        cat: Name,
+        stx: Syntax,
+    ) -> PResult<Syntax> {
+        super::parenthesize_category(m, cat, stx)
+    }
+    /// `parenthesizeTerm`.
+    pub fn parenthesize_term(m: &mut lean_types::monad::CoreM<'_>, stx: Syntax) -> PResult<Syntax> {
+        super::parenthesize_category(m, name_of(&["term"]), stx)
+    }
+    /// `parenthesizeTactic`.
+    pub fn parenthesize_tactic(
+        m: &mut lean_types::monad::CoreM<'_>,
+        stx: Syntax,
+    ) -> PResult<Syntax> {
+        super::parenthesize_category(m, name_of(&["tactic"]), stx)
+    }
+    /// `parenthesizeCommand`.
+    pub fn parenthesize_command(
+        m: &mut lean_types::monad::CoreM<'_>,
+        stx: Syntax,
+    ) -> PResult<Syntax> {
+        super::parenthesize_category(m, name_of(&["command"]), stx)
+    }
+}
