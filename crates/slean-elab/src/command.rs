@@ -101,3 +101,17 @@ pub fn with_scope(m: &mut CommandM<'_>, f: Obj, x: Obj) -> CommandResult<Obj> {
 pub fn get_level_names(m: &mut CommandM<'_>) -> CommandResult<List<Name>> {
     Ok(get_scope(m)?.level_names().clone())
 }
+
+/// `logSnapshotTask task`: a snapshot task to report.
+pub fn log_snapshot_task(
+    m: &mut CommandM<'_>,
+    task: lean_types::lean::language::basic::SnapshotTask<
+        lean_types::lean::language::basic::SnapshotTree,
+    >,
+) -> CommandResult<()> {
+    m.state().update(|s| {
+        let tasks = s.snapshot_tasks().clone().push(task);
+        s.with_snapshot_tasks(tasks)
+    });
+    Ok(())
+}
