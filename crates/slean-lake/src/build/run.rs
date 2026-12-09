@@ -526,8 +526,7 @@ fn ansi_enabled(out: &Stream, mode: u8) -> bool {
 
 /// `BuildConfig.showProgress`: `(noBuild ∧ verbosity == verbose) ∨ verbosity != quiet`.
 fn show_progress(cfg: &Obj) -> bool {
-    let (no_build, verbosity) = (byte(cfg, 2) != 0, byte(cfg, 4));
-    (no_build && verbosity == 2) || verbosity != 0
+    crate::build::context::show_progress(cfg)
 }
 
 /// `_private.Lake.Build.Run.0.Lake.mkMonitorContext cfg jobs cancelTk?`.

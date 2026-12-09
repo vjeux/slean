@@ -17,6 +17,8 @@ path = "src/main.rs"
 slean-panic = { path = "../slean-panic" }
 slean-build = { path = "../slean-build" }
 slean-frontend = { path = "../slean-frontend" }
+# `CoreM`'s runtime operations (`withRef`), for the TOML elaborator.
+slean-core = { path = "../slean-core" }
 slean-leanobj = { path = "../slean-leanobj" }
 # Ports on the safe API (SAFETY.md tier 3): their generated entries are `lean_obj::export!`.
 lean-obj = { path = "../lean-obj" }
