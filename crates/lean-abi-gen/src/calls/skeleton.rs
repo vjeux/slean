@@ -46,6 +46,18 @@ pub(crate) const HANDLES: &[(&str, &str, &[&str])] = &[
         &["ctx", "st", "core.ctx", "core.st"],
     ),
     (
+        "Lean.PrettyPrinter.Delaborator.DelabM",
+        "crate::monad::DelabM<'_>",
+        &[
+            "ctx",
+            "st",
+            "meta.ctx",
+            "meta.st",
+            "meta.core.ctx",
+            "meta.core.st",
+        ],
+    ),
+    (
         "Lean.Elab.Term.TermElabM",
         "crate::monad::TermM<'_>",
         &[
@@ -470,6 +482,13 @@ pub(crate) const IMPORT_HANDLES: &[(&str, &str, usize, &str)] = &[
     ("Lean.Elab.Command.CommandElabM", "CommandM", 2, "-c"),
     ("Lean.Compiler.LCNF.CompilerM", "CompilerM", 4, "-c-c"),
     ("Lean.PrettyPrinter.FormatterM", "FormatterM", 4, "-c-c"),
+    // `ReaderT Context (StateRefT State MetaM)` (runtime's request).
+    (
+        "Lean.PrettyPrinter.Delaborator.DelabM",
+        "DelabM",
+        6,
+        "-c-c-c",
+    ),
     (
         "Lean.PrettyPrinter.ParenthesizerM",
         "ParenthesizerM",

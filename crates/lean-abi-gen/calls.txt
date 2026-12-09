@@ -306,3 +306,7 @@ Lean.Meta.Tactic.Grind.Arith.CommRing.Proof
 Lean.Meta.Tactic.Grind.AC.Util
 Lean.Meta.Tactic.Grind.AC.Proof
 Lean.Meta.Tactic.Grind.Order.OrderM
+# Build's Lake ports: Json.parse (Manifest.load/parse, the cache's JSON).
+Lean.Data.Json.Parser
+# Runtime's Delaborator port, in DelabM's handle form.
+Lean.PrettyPrinter.Delaborator.Basic

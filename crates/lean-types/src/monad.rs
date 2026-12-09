@@ -69,6 +69,7 @@ impl lean_obj::closure::MonadFamily for CommandFamily {
 /// The closure families of the pretty printer's monads.
 pub struct FormatterFamily;
 pub struct ParenthesizerFamily;
+pub struct DelabFamily;
 
 impl lean_obj::closure::MonadFamily for FormatterFamily {
     type Handle<'a> = FormatterM<'a>;
@@ -76,6 +77,18 @@ impl lean_obj::closure::MonadFamily for FormatterFamily {
 impl lean_obj::closure::MonadFamily for ParenthesizerFamily {
     type Handle<'a> = ParenthesizerM<'a>;
 }
+impl lean_obj::closure::MonadFamily for DelabFamily {
+    type Handle<'a> = DelabM<'a>;
+}
+
+/// `DelabM := ReaderT Delaborator.Context (StateRefT Delaborator.State MetaM)`
+/// (`Lean/PrettyPrinter/Delaborator/Basic.lean`); `Delab := DelabM Term` unfolds to it.
+pub type DelabM<'a> = Layer<
+    'a,
+    crate::lean::pretty_printer::delaborator::basic::Context,
+    crate::lean::pretty_printer::delaborator::basic::State,
+    MetaM<'a>,
+>;
 
 /// `Lean.Meta.Simp.SimpM := ReaderT MethodsRef $ ReaderT Simp.Context $ StateRefT Simp.State
 /// MetaM` (`Lean/Meta/Tactic/Simp/Types.lean`; `SimpM` here is Sym's). The `MethodsRef` is the `Methods` object itself
