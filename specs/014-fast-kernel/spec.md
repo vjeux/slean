@@ -50,6 +50,14 @@ Lean's `quick_is_def_eq` compares terms structurally with its equivalence manage
 
 The workers check declarations in namespace order: grouped by the first two components of their namespace, groups by first appearance, file order within a group (as gruszka). Each worker starts with a contiguous part of that order and takes half of the largest part left when it runs out. A worker keeps its values and caches from one declaration to the next, whatever their file order, because facts about a declaration's terms involve only the constants those terms name and earlier ones. It drops them only before a declaration that names a constant at or after its own position (FR4), which happens only in an invalid export. On the arena Mathlib export this order checks with about 10% fewer instructions and 15% fewer cycles than file order. Rejected: file order, which spreads a namespace's declarations over many modules and so over many sessions; and dropping the caches at every backward jump, which costs the small lean-bench exports 2-8% more instructions. Dec 8, 2026.
 
+### DEC-4 — Sessions of 2^19 values, huge pages for large blocks
+
+A worker starts a new session after 2^19 values. Past what fits in the caches, the session tables' misses cost more than the facts they keep save: against 2^20, LTS takes 6% fewer cycles and the Mathlib export 2.6% fewer, for at most 2.5% more instructions. The plain build's global allocator (`slean_kernel::alloc::HugePageAlloc`) asks for transparent huge pages on every block of at least 4 MB, because most random reads of terms, values and tables otherwise also miss the TLB: LTS takes 21% fewer cycles and mathlib-kernel-grh 12% fewer. Builds that link Lean's or slean's runtime keep their own allocators. Rejected: sessions of 2^21 or more values (fewer instructions, more cycles), and 2^18 (more instructions). Dec 8, 2026.
+
+### DEC-5 — The export read overlaps parsing, interning and building
+
+The reader parses chunks on the workers and interns names, levels and declarations in file order on one thread. Two fixers translate each chunk's expressions to store ids once the records before them are interned, and a builder computes the expressions' cached data in id order, so all of this happens while later chunks are still being parsed. The store's index is built at the end. On the arena Mathlib export the read takes 2.7 s instead of 4.8 s. Dec 8, 2026.
+
 ## Open questions
 
 - **OQ1 — `eta-struct-major-and-no-whnf`.** The one arena timeout: a structure-eta comparison whose major premise the kernel does not put in weak head normal form first. Decide whether to fix it or to keep it as a documented timeout.
