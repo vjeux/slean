@@ -11,8 +11,8 @@ Ten agents push to one branch. These gates keep `main` building and compatible, 
 ## Requirements
 
 - **FR1 — Main always builds.** Before every push, the author MUST rebase on `main` and pass formatting and a full workspace build of all targets. CI MUST run the same checks plus the tests on every push.
-- **FR2 — Ports land on both modes.** A port MUST land only after Lean's tests and lean-bench pass with the port switched on (plain mode) and in check mode. Check mode keeps the original's results, so it alone can hide a crash.
-- **FR3 — Smoke while writing, full before landing.** Porters SHOULD run the smoke corpus, or the tests coverage selects for the changed modules, while writing. Before landing they MUST run the full gate of FR2.
+- **FR2 — The landing gate is small.** A port MUST land only after Lean's tests pass with the port switched on (plain mode), and check mode passes on the tests that coverage selects for the changed modules. Check mode keeps the original's results, so it alone can hide a crash; plain mode alone can hide a wrong result that no output shows. lean-bench, Mathlib, the memory-error runs and ASan run after landing (FR6, spec 003 FR10), and their failures are fixed forward or reverted by the owner.
+- **FR3 — Smoke while writing.** Porters SHOULD run the smoke corpus, or the tests coverage selects for the changed modules, while writing, and land in batches of a few hundred Lean lines or more so the gate's fixed cost is shared.
 - **FR4 — Cache keys cover every input.** A cached oracle result MUST be reused only when the key covers the binary, every `SLEAN_*`, `LEAN_*` and `LAKE_*` environment variable, the harness version and the normalization version. Changing how items run MUST change the key.
 - **FR5 — Same paths on both sides.** The oracle MUST run the reference and slean at equal-length paths and substitute them before comparing bytes, since .olean files embed absolute paths.
 - **FR6 — Mathlib regularly.** The full Mathlib comparison MUST run at least daily, and after each landed batch once it fits in about an hour.
@@ -49,3 +49,7 @@ Each requirement answers a failure seen in practice: a commit made over a staged
 ### DEC-2 — Heartbeat differences are reported, not enforced
 
 Heartbeat parity is deferred until after the port (spec 001 DEC-4), so FR11 reports differences and never fails an item. A test whose only difference from the reference is a heartbeat count or a timeout is listed in `crates/slean-oracle/data/deferred-heartbeat.txt` and reported as declined, "deferred: heartbeat". A listed test that fails for another reason still fails, and one that passes is reported for removal from the list. Dec 8, 2026.
+
+### DEC-3 — Throughput first
+
+vjeux, Dec 8: "Please reduce the amount of checks you are doing. Prioritize throughput." The landing gate is FR2's: a full build, Lean's tests in plain mode, and check mode on the coverage-selected tests. Everything slower runs after landing on the oracle, and a failure there costs a fix-forward or a revert rather than every batch's time. Sabotage and positive controls are run when a new kind of check or harness is introduced, not for each port. Dec 8, 2026.
