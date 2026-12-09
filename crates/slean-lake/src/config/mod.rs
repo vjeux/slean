@@ -9,6 +9,7 @@ pub mod install_path;
 pub mod kinds;
 pub mod lang;
 pub mod lean_config;
+pub mod lean_exe;
 pub mod module;
 pub mod out_format;
 pub mod package;

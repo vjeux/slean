@@ -204,3 +204,7 @@ Lake.GitRev.withRemote = util::git::with_remote
 # pending (batch off until the landing gate): Lake.Workspace.lakeDir = config::workspace::lake_dir
 # pending (batch off until the landing gate): Lake.Workspace.manifestFile = config::workspace::manifest_file
 # pending (batch off until the landing gate): Lake.Workspace.pkgsDir = config::workspace::pkgs_dir
+# pending (batch off until the landing gate): Lake.LeanExe.fileName = config::lean_exe::file_name
+# pending (batch off until the landing gate): Lake.LeanExe.file = config::lean_exe::file
+# pending (batch off until the landing gate): Lake.LeanExe.exeOnlyLinkArgs = config::lean_exe::exe_only_link_args
+# pending (batch off until the landing gate): Lake.LeanExe.linkArgs = config::lean_exe::link_args

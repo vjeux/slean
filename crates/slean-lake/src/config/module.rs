@@ -49,7 +49,7 @@ fn is_absolute(p: &str) -> bool {
 }
 
 /// `FilePath.join`: `sub` itself when it is absolute.
-fn join(p: &str, sub: &str) -> String {
+pub(crate) fn join(p: &str, sub: &str) -> String {
     if is_absolute(sub) {
         sub.to_string()
     } else {
@@ -95,7 +95,7 @@ fn parent(p: &str) -> Option<String> {
 }
 
 /// `FilePath.addExtension p ext`.
-fn add_extension(p: &str, ext: &str) -> String {
+pub(crate) fn add_extension(p: &str, ext: &str) -> String {
     match file_name(p) {
         None => p.to_string(),
         Some(f) => {
