@@ -17,6 +17,9 @@ pub mod import;
 pub mod info_tree {
     pub mod main;
 }
+pub mod language {
+    pub mod basic;
+}
 pub mod parse_imports_fast;
 pub mod rec_app_syntax;
 pub mod where_finally;
