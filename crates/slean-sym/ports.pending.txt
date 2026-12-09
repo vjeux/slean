@@ -1,2 +1,23 @@
 # Ports written on the safe API and switched off until their batch's landing gate (spec 004 FR3):
 # they move to ports.txt in the commit that switches the batch on.
+# Batch B (kernel-perf): Lean.Meta.Sym.DSimp (DSimpM, Result, App, Lambda, Forall, Let, Main, Reduce).
+Lean.Meta.Sym.DSimp.getMethods = d_simp::d_simp_m::get_methods
+Lean.Meta.Sym.DSimp.getConfig = d_simp::d_simp_m::get_config
+Lean.Meta.Sym.DSimp.pre = d_simp::d_simp_m::pre (value-only)
+Lean.Meta.Sym.DSimp.post = d_simp::d_simp_m::post (value-only)
+Lean.Meta.Sym.DSimp.Result.markAsDone = d_simp::result::result_mark_as_done
+Lean.Meta.Sym.DSimp.Result.getResultExpr = d_simp::result::result_get_result_expr
+_private.Lean.Meta.Sym.DSimp.Main.0.Lean.Meta.Sym.DSimp.dsimpStep = d_simp::main::dsimp_step (value-only)
+_private.Lean.Meta.Sym.DSimp.Main.0.Lean.Meta.Sym.DSimp.dsimpImpl = d_simp::main::dsimp_impl (value-only)
+Lean.Meta.Sym.DSimp.dsimpAppArgs = d_simp::app::dsimp_app_args (value-only)
+Lean.Meta.Sym.DSimp.dsimpLambda = d_simp::lambda::dsimp_lambda (value-only)
+Lean.Meta.Sym.DSimp.dsimpForall = d_simp::forall::dsimp_forall (value-only)
+Lean.Meta.Sym.DSimp.dsimpLet = d_simp::r#let::dsimp_let (value-only)
+Lean.Meta.Sym.DSimp.beta = d_simp::reduce::beta (value-only)
+Lean.Meta.Sym.DSimp.zetaDelta = d_simp::reduce::zeta_delta (value-only)
+Lean.Meta.Sym.DSimp.zetaDeltaAll = d_simp::reduce::zeta_delta_all (value-only)
+Lean.Meta.Sym.DSimp.zeta = d_simp::reduce::zeta (value-only)
+Lean.Meta.Sym.DSimp.dsimpProj = d_simp::reduce::dsimp_proj (value-only)
+Lean.Meta.Sym.DSimp.dsimpMatch = d_simp::reduce::dsimp_match (value-only)
+Lean.Meta.Sym.DSimp.unfold = d_simp::reduce::unfold (value-only)
+_private.Lean.Meta.Sym.DSimp.Reduce.0.Lean.Meta.Sym.DSimp.ofReduce? = d_simp::reduce::of_reduce_q

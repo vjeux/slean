@@ -17,6 +17,7 @@ pub mod abstract_s;
 pub mod alpha_share_builder;
 pub mod alpha_share_common_safe;
 pub mod arith;
+pub mod d_simp;
 pub mod eta;
 pub mod expr_match;
 pub mod expr_ptr;

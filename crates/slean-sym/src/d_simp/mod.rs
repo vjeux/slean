@@ -1,0 +1,10 @@
+//! `Lean.Meta.Sym.DSimp.*`: the definitional simplifier.
+
+pub mod app;
+pub mod d_simp_m;
+pub mod forall;
+pub mod lambda;
+pub mod r#let;
+pub mod main;
+pub mod reduce;
+pub mod result;
