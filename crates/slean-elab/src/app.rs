@@ -2352,3 +2352,537 @@ pub fn elab_choice(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr
 pub fn elab_proj(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
     elab_atom(m, stx, expected_type_q)
 }
+
+// ---------------------------------------------------------------------------------------------
+// Field notation: `e.f`, `e.1`, ...
+
+use lean_types::lean::elab::app::{LValResolution, LValResolutionView};
+use lean_types::lean::elab::term::term_elab_m::LVal;
+
+static IDENT_PROJ_KIND: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "identProj"]));
+static SELF: LeanLazy<Name> = LeanLazy::new(|| name_of(&["self"]));
+
+/// `consumeImplicits stx e eType hasArgs`: `e` applied to fresh metavariables for its leading
+/// implicit (and, with arguments, strict implicit) and instance parameters, and to the defaults of
+/// its leading `optParam`s.
+pub fn consume_implicits(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    e: Expr,
+    e_type: Expr,
+    has_args: bool,
+) -> Result<lean_types::Prod<Expr, Expr>> {
+    use lean_types::ProdApi;
+    use lean_types::lean::expr::{BinderInfo, ExprView};
+    let (mut e, mut e_type) = (e, e_type);
+    loop {
+        e_type = lean_calls::lean::meta::whnf::whnf_core(m.inner_mut(), e_type)?;
+        let ExprView::ForallE {
+            binder_type: d,
+            body: b,
+            binder_info: bi,
+            ..
+        } = e_type.view()
+        else {
+            return Ok(lean_types::Prod::new(e, e_type));
+        };
+        let (d, b) = (d.clone(), b.clone());
+        if bi == BinderInfo::Implicit || (has_args && bi == BinderInfo::StrictImplicit) {
+            let mvar = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+                m.inner_mut(),
+                LOption::some(d),
+                lean_types::lean::metavar_context::MetavarKind::Natural as u8,
+                Name::anonymous(),
+            )?;
+            crate::term::term_elab_m::register_mvar_error_hole_info(
+                m,
+                mvar_id_of(&mvar),
+                stx.clone(),
+            )?;
+            e = lean_calls::lean::expr::mk_app(e, mvar.clone());
+            e_type = lean_calls::lean::expr::instantiate1(&b, &mvar);
+        } else if bi == BinderInfo::InstImplicit {
+            let mvar = crate::term::term_elab_m::mk_inst_mvar(m, d, LOption::none())?;
+            let r = lean_calls::lean::expr::mk_app(e, mvar.clone());
+            crate::term::term_elab_m::register_mvar_error_implicit_arg_info(
+                m,
+                mvar_id_of(&mvar),
+                stx.clone(),
+                r.clone(),
+            )?;
+            e = r;
+            e_type = lean_calls::lean::expr::instantiate1(&b, &mvar);
+        } else if let Some(def_val) = lean_calls::lean::expr::get_opt_param_default_q(&d)
+            .get()
+            .cloned()
+        {
+            e = lean_calls::lean::expr::mk_app(e, def_val.clone());
+            e_type = lean_calls::lean::expr::instantiate1(&b, &def_val);
+        } else {
+            return Ok(lean_types::Prod::new(e, e_type));
+        }
+    }
+}
+
+/// `resolveLValLoop lval e eType hasArgs`: the field resolved on `e`'s type, unfolding the type's
+/// head definition while resolution fails.
+pub fn resolve_lval_loop(
+    m: &mut TermM<'_>,
+    lval: LVal,
+    e: Expr,
+    e_type: Expr,
+    has_args: bool,
+) -> Result<lean_types::Prod<Expr, LValResolution>> {
+    use lean_types::ProdApi;
+    let (mut e, mut e_type) = (e, e_type);
+    loop {
+        let r = consume_implicits(
+            m,
+            crate::term::term_elab_m::lval_get_ref(&lval),
+            e,
+            e_type,
+            has_args,
+        )?;
+        let (e1, t1) = (r.fst().clone(), r.snd().clone());
+        crate::term::term_elab_m::try_postpone_if_mvar(m, t1.clone())?;
+        if lean_calls::lean::elab::term::term_elab_m::is_m_var_app(m, t1.clone())? {
+            crate::synthetic_m_vars::synthesize_synthetic_mvars_using_default(m)?;
+        }
+        let t1 = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, t1)?;
+        match lean_calls::lean::elab::app::resolve_l_val_aux(
+            m,
+            e1.clone(),
+            t1.clone(),
+            lval.clone(),
+        ) {
+            Ok(res) => return Ok(lean_types::Prod::new(e1, res)),
+            Err(ex) => {
+                // `try`/`catch` in `TermElabM` rethrows interrupts and runtime exceptions (`Core.tryCatch`).
+                if !matches!(ex.view(), ExceptionView::Error { .. })
+                    || lean_calls::lean::exception::is_interrupt(&ex)
+                    || lean_calls::lean::core_m::is_runtime(ex.clone())
+                {
+                    return Err(ex);
+                }
+                match lean_calls::lean::meta::whnf::unfold_definition_q(m.inner_mut(), t1, false)?
+                    .get()
+                    .cloned()
+                {
+                    Some(t) => {
+                        e = e1;
+                        e_type = t;
+                    }
+                    None => return Err(ex),
+                }
+            }
+        }
+    }
+}
+
+/// `resolveLVal e lval hasArgs`.
+pub fn resolve_lval(
+    m: &mut TermM<'_>,
+    e: Expr,
+    lval: LVal,
+    has_args: bool,
+) -> Result<lean_types::Prod<Expr, LValResolution>> {
+    let e_type = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e.clone())?;
+    resolve_lval_loop(m, lval, e, e_type, has_args)
+}
+
+/// `mkBaseProjections baseStructName structName e`: `e`'s projections to the parent structure
+/// `baseStructName`.
+pub fn mk_base_projections(
+    m: &mut TermM<'_>,
+    base_struct_name: &Name,
+    struct_name: Name,
+    e: Expr,
+) -> Result<Expr> {
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::expr::ExprView;
+    let env = m.inner().inner().with_state(|s| s.env().clone());
+    let Some(path) = lean_calls::lean::structure::get_path_to_base_structure_q(
+        env,
+        base_struct_name,
+        struct_name,
+    )
+    .get()
+    .cloned() else {
+        panic!("Internal error: Failed to access field in parent structure");
+    };
+    let mut e = e;
+    for proj_fn in path.iter() {
+        let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e.clone())?;
+        let ty = lean_calls::lean::meta::basic::whnf(m.inner_mut(), ty)?;
+        let head = lean_calls::lean::expr::get_app_fn(&ty);
+        let ExprView::Const { us, .. } = head.view() else {
+            panic!("Type of structure value cannot be reduced to a constant application");
+        };
+        let params = lean_calls::lean::expr::get_app_args(ty.clone());
+        let f =
+            lean_calls::lean::expr::mk_app_n(Expr::r#const(proj_fn.clone(), us.clone()), &params);
+        e = lean_calls::lean::expr::mk_app(f, e);
+    }
+    Ok(e)
+}
+
+/// `addProjTermInfo stx e expectedType? lctx? elaborator isBinder force isDisplayableTerm`: term
+/// info for a projection, on an `identProj` node around `stx`.
+#[allow(clippy::too_many_arguments)]
+pub fn add_proj_term_info(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    e: Expr,
+    expected_type_q: LOption<Expr>,
+    lctx_q: LOption<lean_types::lean::local_context::LocalContext>,
+    elaborator: Name,
+    is_binder: bool,
+    force: bool,
+    is_displayable_term: bool,
+) -> Result<Expr> {
+    use lean_types::init::prelude::{SourceInfo, SourceInfoApi, SyntaxApi};
+    let node = Syntax::node(
+        SourceInfo::none(),
+        IDENT_PROJ_KIND.get().clone(),
+        LArray::from_vec(vec![stx]),
+    );
+    crate::term::term_elab_m::add_term_info(
+        m,
+        node,
+        e,
+        expected_type_q,
+        lctx_q,
+        elaborator,
+        is_binder,
+        force,
+        is_displayable_term,
+    )
+}
+
+fn add_proj_term_info_default(m: &mut TermM<'_>, stx: Syntax, e: Expr) -> Result<Expr> {
+    add_proj_term_info(
+        m,
+        stx,
+        e,
+        LOption::none(),
+        LOption::none(),
+        Name::anonymous(),
+        false,
+        false,
+        false,
+    )
+}
+
+/// `elabAppLValsAux.loop namedArgs args expectedType? explicit ellipsis f lvals`: the field
+/// accesses applied one by one, then the arguments.
+#[allow(clippy::too_many_arguments)]
+pub fn elab_app_lvals_aux_loop(
+    m: &mut TermM<'_>,
+    named_args: LArray<NamedArg>,
+    args: LArray<Arg>,
+    expected_type_q: LOption<Expr>,
+    explicit: bool,
+    ellipsis: bool,
+    f: Expr,
+    lvals: List<LVal>,
+) -> Result<Expr> {
+    use lean_types::ProdApi;
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::elab::term::term_elab_m::LValView;
+    let (mut f, mut lvals) = (f, lvals);
+    loop {
+        let (lval, rest) = match lvals.view() {
+            lean_types::containers::ListView::Nil => {
+                return elab_app_args(
+                    m,
+                    f,
+                    named_args,
+                    args,
+                    expected_type_q,
+                    explicit,
+                    ellipsis,
+                    true,
+                );
+            }
+            lean_types::containers::ListView::Cons { head, tail } => (head.clone(), tail.clone()),
+        };
+        if let LValView::FieldName { r#ref, .. } = lval.view() {
+            crate::term::term_elab_m::add_dot_completion_info(
+                m,
+                r#ref.clone(),
+                f.clone(),
+                expected_type_q.clone(),
+            )?;
+        }
+        let has_args = named_args.len() != 0 || args.len() != 0;
+        let r = resolve_lval(m, f, lval.clone(), has_args)?;
+        let (f1, lval_res) = (r.fst().clone(), r.snd().clone());
+        let lref = crate::term::term_elab_m::lval_get_ref(&lval);
+        let last = rest.is_nil();
+        match lval_res.view() {
+            LValResolutionView::ProjIdx { struct_name, idx } => {
+                let p = mk_proj_and_check(m.inner_mut(), struct_name.clone(), idx.clone(), f1)?;
+                f = crate::term::term_elab_m::add_term_info(
+                    m,
+                    lref,
+                    p,
+                    LOption::none(),
+                    LOption::none(),
+                    Name::anonymous(),
+                    false,
+                    false,
+                    false,
+                )?;
+                lvals = rest;
+            }
+            LValResolutionView::ProjFn {
+                base_struct_name,
+                struct_name,
+                field_name,
+                levels,
+            } => {
+                let fb = mk_base_projections(m, base_struct_name, struct_name.clone(), f1)?;
+                let env = m.inner().inner().with_state(|s| s.env().clone());
+                let info = lean_calls::lean::structure::get_field_info_q(
+                    env,
+                    base_struct_name.clone(),
+                    field_name.clone(),
+                )
+                .get()
+                .cloned()
+                .expect("elabAppLValsAux: the field's info exists");
+                use lean_types::lean::structure::StructureFieldInfoApi;
+                let proj_fn_name = info.proj_fn().clone();
+                if lean_calls::lean::elab::app::is_inaccessible_private_name_at_elab_app_lvals_aux(
+                    m,
+                    proj_fn_name.clone(),
+                )? {
+                    let msg = MessageData::compose(
+                        MessageData::compose(
+                            MessageData::compose(
+                                MessageData::compose(
+                                    text("Field `"),
+                                    lean_calls::lean::message::of_name(field_name.clone()),
+                                ),
+                                text("` from structure `"),
+                            ),
+                            lean_calls::lean::message::of_name(struct_name.clone()),
+                        ),
+                        text("` is private"),
+                    );
+                    return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+                        .map(|_| unreachable!("throwError returns no value"));
+                }
+                let levels = levels.clone();
+                let proj_fn = crate::term::term_elab_m::with_ref(m, &lref, |m| {
+                    crate::term::term_elab_m::mk_const(m, proj_fn_name, levels)
+                })?;
+                let proj_fn = add_proj_term_info_default(m, lref, proj_fn)?;
+                let induct =
+                    lean_calls::lean::elab::app::get_const_info_induct_at_elab_app_lvals_aux(
+                        m,
+                        base_struct_name.clone(),
+                    )?;
+                use lean_types::lean::declaration::InductiveValApi;
+                let named_arg = NamedArg::mk(
+                    Syntax::missing(),
+                    SELF.get().clone(),
+                    Arg::expr(fb),
+                    induct.num_params().clone(),
+                );
+                if last {
+                    let named_args =
+                        crate::arg::add_named_arg(m.inner_mut(), named_args, named_arg)?;
+                    return elab_app_args(
+                        m,
+                        proj_fn,
+                        named_args,
+                        args,
+                        expected_type_q,
+                        explicit,
+                        ellipsis,
+                        true,
+                    );
+                }
+                f = elab_app_args(
+                    m,
+                    proj_fn,
+                    LArray::from_vec(vec![named_arg]),
+                    LArray::new(),
+                    LOption::none(),
+                    false,
+                    false,
+                    true,
+                )?;
+                lvals = rest;
+            }
+            LValResolutionView::Const {
+                base_struct_name,
+                struct_name,
+                const_name,
+                levels,
+            } => {
+                let fb = if !name_beq(base_struct_name, struct_name) {
+                    mk_base_projections(m, base_struct_name, struct_name.clone(), f1)?
+                } else {
+                    f1
+                };
+                let (cn, lv) = (const_name.clone(), levels.clone());
+                let proj_fn = crate::term::term_elab_m::with_ref(m, &lref, |m| {
+                    crate::term::term_elab_m::mk_const(m, cn, lv)
+                })?;
+                let proj_fn = add_proj_term_info_default(m, lref, proj_fn)?;
+                if last {
+                    let r = lean_calls::lean::elab::app::add_l_val_arg(
+                        m.inner_mut(),
+                        base_struct_name.clone(),
+                        fb,
+                        args.clone(),
+                        named_args.clone(),
+                        proj_fn.clone(),
+                        explicit,
+                    )?;
+                    return elab_app_args(
+                        m,
+                        proj_fn,
+                        r.snd().clone(),
+                        r.fst().clone(),
+                        expected_type_q,
+                        explicit,
+                        ellipsis,
+                        true,
+                    );
+                }
+                let r = lean_calls::lean::elab::app::add_l_val_arg(
+                    m.inner_mut(),
+                    base_struct_name.clone(),
+                    fb,
+                    LArray::new(),
+                    LArray::new(),
+                    proj_fn.clone(),
+                    false,
+                )?;
+                f = elab_app_args(
+                    m,
+                    proj_fn,
+                    r.snd().clone(),
+                    r.fst().clone(),
+                    LOption::none(),
+                    false,
+                    false,
+                    true,
+                )?;
+                lvals = rest;
+            }
+            LValResolutionView::LocalRec { base_name, fvar } => {
+                let fvar = add_proj_term_info_default(m, lref, fvar.clone())?;
+                if last {
+                    let r = lean_calls::lean::elab::app::add_l_val_arg(
+                        m.inner_mut(),
+                        base_name.clone(),
+                        f1,
+                        args.clone(),
+                        named_args.clone(),
+                        fvar.clone(),
+                        explicit,
+                    )?;
+                    return elab_app_args(
+                        m,
+                        fvar,
+                        r.snd().clone(),
+                        r.fst().clone(),
+                        expected_type_q,
+                        explicit,
+                        ellipsis,
+                        true,
+                    );
+                }
+                let r = lean_calls::lean::elab::app::add_l_val_arg(
+                    m.inner_mut(),
+                    base_name.clone(),
+                    f1,
+                    LArray::new(),
+                    LArray::new(),
+                    fvar.clone(),
+                    false,
+                )?;
+                f = elab_app_args(
+                    m,
+                    fvar,
+                    r.snd().clone(),
+                    r.fst().clone(),
+                    LOption::none(),
+                    false,
+                    false,
+                    true,
+                )?;
+                lvals = rest;
+            }
+            _ => unreachable!("LValResolution has four constructors"),
+        }
+    }
+}
+
+/// `elabAppLValsAux namedArgs args expectedType? explicit ellipsis f lvals`.
+#[allow(clippy::too_many_arguments)]
+pub fn elab_app_lvals_aux(
+    m: &mut TermM<'_>,
+    named_args: LArray<NamedArg>,
+    args: LArray<Arg>,
+    expected_type_q: LOption<Expr>,
+    explicit: bool,
+    ellipsis: bool,
+    f: Expr,
+    lvals: List<LVal>,
+) -> Result<Expr> {
+    elab_app_lvals_aux_loop(
+        m,
+        named_args,
+        args,
+        expected_type_q,
+        explicit,
+        ellipsis,
+        f,
+        lvals,
+    )
+}
+
+/// `elabAppLVals f lvals namedArgs args expectedType? explicit ellipsis`.
+#[allow(clippy::too_many_arguments)]
+pub fn elab_app_lvals(
+    m: &mut TermM<'_>,
+    f: Expr,
+    lvals: List<LVal>,
+    named_args: LArray<NamedArg>,
+    args: LArray<Arg>,
+    expected_type_q: LOption<Expr>,
+    explicit: bool,
+    ellipsis: bool,
+) -> Result<Expr> {
+    elab_app_lvals_aux_loop(
+        m,
+        named_args,
+        args,
+        expected_type_q,
+        explicit,
+        ellipsis,
+        f,
+        lvals,
+    )
+}
+
+/// `elabExplicitUnivs lvls`: the universe levels of `.{u, v}`.
+pub fn elab_explicit_univs(
+    m: &mut TermM<'_>,
+    lvls: &LArray<Syntax>,
+) -> Result<List<lean_types::lean::level::Level>> {
+    let items: Vec<Syntax> = lvls.iter().cloned().collect();
+    let mut out = Vec::with_capacity(items.len());
+    // `foldrM`: the last level is elaborated first.
+    for stx in items.into_iter().rev() {
+        out.push(crate::term::term_elab_m::elab_level(m, stx)?);
+    }
+    out.reverse();
+    Ok(List::from_vec(out))
+}

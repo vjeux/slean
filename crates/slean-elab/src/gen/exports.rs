@@ -32,8 +32,6 @@ lean_obj::export! {
         l_Lean_Elab_Term_LValResolution_projIdx_elim(O, O, O, O) -> O; // Lean.Elab.Term.LValResolution.projIdx.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Elab_Term_LValResolution_projIdx_elim___redArg(O, O) -> O; // Lean.Elab.Term.LValResolution.projIdx.elim._redArg def (Object, TObject) : TObject
         l_Lean_Elab_Term_elabExplicit(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabExplicit def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_elabExplicitUnivs(O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabExplicitUnivs def (@& Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_elabExplicitUnivs___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabExplicitUnivs (boxed)
         l_Lean_Elab_Term_elabExplicit___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabExplicit (boxed)
         l_Lean_Elab_Term_elabPipeProj(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabPipeProj def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Term_elabPipeProj___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabPipeProj (boxed)
@@ -334,6 +332,42 @@ lean_obj::export! {
     port "Lean.Elab.Term.elabProj" = crate::app::elab_proj {
         fn l_Lean_Elab_Term_elabProj(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
         boxed l_Lean_Elab_Term_elabProj___boxed;
+    }
+    port "_private.Lean.Elab.App.0.Lean.Elab.Term.consumeImplicits" = crate::app::consume_implicits {
+        fn l___private_Lean_Elab_App_0__Lean_Elab_Term_consumeImplicits(x0: lean_types::init::prelude::Syntax, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: bool, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr> via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_App_0__Lean_Elab_Term_consumeImplicits___boxed;
+    }
+    port "_private.Lean.Elab.App.0.Lean.Elab.Term.resolveLValLoop" = crate::app::resolve_lval_loop {
+        fn l___private_Lean_Elab_App_0__Lean_Elab_Term_resolveLValLoop(x0: lean_types::lean::elab::term::term_elab_m::LVal, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: bool, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::elab::app::LValResolution> via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_App_0__Lean_Elab_Term_resolveLValLoop___boxed;
+    }
+    port "_private.Lean.Elab.App.0.Lean.Elab.Term.resolveLVal" = crate::app::resolve_lval {
+        fn l___private_Lean_Elab_App_0__Lean_Elab_Term_resolveLVal(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::elab::term::term_elab_m::LVal, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::elab::app::LValResolution> via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_App_0__Lean_Elab_Term_resolveLVal___boxed;
+    }
+    port "_private.Lean.Elab.App.0.Lean.Elab.Term.mkBaseProjections" = crate::app::mk_base_projections {
+        fn l___private_Lean_Elab_App_0__Lean_Elab_Term_mkBaseProjections(x0: &lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_App_0__Lean_Elab_Term_mkBaseProjections___boxed;
+    }
+    port "_private.Lean.Elab.App.0.Lean.Elab.Term.addProjTermInfo" = crate::app::add_proj_term_info {
+        fn l___private_Lean_Elab_App_0__Lean_Elab_Term_addProjTermInfo(x0: lean_types::init::prelude::Syntax, x1: lean_types::lean::expr::Expr, x2: lean_types::Option<lean_types::lean::expr::Expr>, x3: lean_types::Option<lean_types::lean::local_context::LocalContext>, x4: lean_types::init::prelude::Name, x5: bool, x6: bool, x7: bool, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_App_0__Lean_Elab_Term_addProjTermInfo___boxed;
+    }
+    port "_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppLValsAux.loop" = crate::app::elab_app_lvals_aux_loop {
+        fn l___private_Lean_Elab_App_0__Lean_Elab_Term_elabAppLValsAux_loop(x0: lean_obj::LArray<lean_types::lean::elab::arg::NamedArg>, x1: lean_obj::LArray<lean_types::lean::elab::arg::Arg>, x2: lean_types::Option<lean_types::lean::expr::Expr>, x3: bool, x4: bool, x5: lean_types::lean::expr::Expr, x6: lean_types::List<lean_types::lean::elab::term::term_elab_m::LVal>, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_App_0__Lean_Elab_Term_elabAppLValsAux_loop___boxed;
+    }
+    port "_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppLValsAux" = crate::app::elab_app_lvals_aux {
+        fn l___private_Lean_Elab_App_0__Lean_Elab_Term_elabAppLValsAux(x0: lean_obj::LArray<lean_types::lean::elab::arg::NamedArg>, x1: lean_obj::LArray<lean_types::lean::elab::arg::Arg>, x2: lean_types::Option<lean_types::lean::expr::Expr>, x3: bool, x4: bool, x5: lean_types::lean::expr::Expr, x6: lean_types::List<lean_types::lean::elab::term::term_elab_m::LVal>, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_App_0__Lean_Elab_Term_elabAppLValsAux___boxed;
+    }
+    port "_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppLVals" = crate::app::elab_app_lvals {
+        fn l___private_Lean_Elab_App_0__Lean_Elab_Term_elabAppLVals(x0: lean_types::lean::expr::Expr, x1: lean_types::List<lean_types::lean::elab::term::term_elab_m::LVal>, x2: lean_obj::LArray<lean_types::lean::elab::arg::NamedArg>, x3: lean_obj::LArray<lean_types::lean::elab::arg::Arg>, x4: lean_types::Option<lean_types::lean::expr::Expr>, x5: bool, x6: bool, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_App_0__Lean_Elab_Term_elabAppLVals___boxed;
+    }
+    port "Lean.Elab.Term.elabExplicitUnivs" = crate::app::elab_explicit_univs {
+        fn l_Lean_Elab_Term_elabExplicitUnivs(x0: &lean_obj::LArray<lean_types::init::prelude::Syntax>, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::List<lean_types::lean::level::Level> via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_elabExplicitUnivs___boxed;
     }
 }
 
