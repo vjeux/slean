@@ -151,154 +151,229 @@
 // skipped `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_10._@.Lean.Elab.MutualDef.109142874._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.getAllUserLevelNames`
+    #[slot]
     pub fn get_all_user_level_names(headers0: &lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>) -> lean_types::List<lean_types::init::prelude::Name> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_getAllUserLevelNames";
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.checkKinds`
+    #[slot]
     pub fn check_kinds(m: &mut lean_types::monad::TermM<'_>, k10: u8, k21: u8) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_checkKinds"(k10, k21, m..6);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.MutualClosure.FixPoint.merge`
+    #[slot]
     pub fn merge(s10: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>, s21: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>, a2: &lean_obj::LArray<lean_types::lean::expr::FVarId>, a3: lean_types::lean::elab::mutual_def::State) -> lean_obj::Obj = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_MutualClosure_FixPoint_merge";
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.elabMutualDef.finishElab`
+    #[slot]
     pub fn finish_elab(m: &mut lean_types::monad::TermM<'_>, vars0: lean_obj::LArray<lean_types::lean::expr::Expr>, sc1: lean_types::lean::elab::command::scope::Scope, views2: lean_obj::LArray<lean_types::lean::elab::def_view::DefView>, headers3: lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_elabMutualDef_finishElab"(vars0, sc1, views2, headers3, m..6);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.fillHolesFromWhereFinally`
+    #[slot]
     pub fn fill_holes_from_where_finally(m: &mut lean_types::monad::TermM<'_>, name0: lean_types::init::prelude::Name, es1: lean_obj::LArray<lean_types::lean::elab::mutual_def::ExprWithHoles>, where_finally2: lean_types::lean::elab::where_finally::WhereFinallyView, attrs3: lean_obj::LArray<lean_types::lean::elab::attributes::Attribute>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_fillHolesFromWhereFinally"(name0, es1, where_finally2, attrs3, m..6);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.registerFailedToInferDefTypeInfo`
+    #[slot]
     pub fn register_failed_to_infer_def_type_info(m: &mut lean_types::monad::TermM<'_>, r_type0: &lean_types::lean::expr::Expr, view1: lean_types::lean::elab::def_view::DefView) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_registerFailedToInferDefTypeInfo"(r_type0, view1, m..6);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.withUsed`
+    #[slot]
     pub fn with_used<T0: lean_obj::Value>(m: &mut lean_types::monad::TermM<'_>, vars1: &lean_obj::LArray<lean_types::lean::expr::Expr>, headers2: &lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>, values3: &lean_obj::LArray<lean_types::lean::expr::Expr>, to_lift4: lean_types::List<lean_types::lean::elab::term::term_elab_m::LetRecToLift>, k5: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_withUsed"(_, vars1, headers2, values3, to_lift4, k5, m..6);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.MutualClosure.mkLetRecClosures`
+    #[slot]
     pub fn mk_let_rec_closures(m: &mut lean_types::monad::TermM<'_>, section_vars0: &lean_obj::LArray<lean_types::lean::expr::Expr>, main_f_var_ids1: &lean_obj::LArray<lean_types::lean::expr::FVarId>, rec_f_var_ids2: &lean_obj::LArray<lean_types::lean::expr::FVarId>, let_recs_to_lift3: lean_obj::LArray<lean_types::lean::elab::term::term_elab_m::LetRecToLift>) -> core::result::Result<lean_types::List<lean_types::lean::elab::mutual_def::LetRecClosure>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_MutualClosure_mkLetRecClosures"(section_vars0, main_f_var_ids1, rec_f_var_ids2, let_recs_to_lift3, m..6);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.declValToTerminationHint`
+    #[slot]
     pub fn decl_val_to_termination_hint(m: &mut lean_types::monad::TermM<'_>, decl_val0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::lean::elab::pre_definition::termination_hint::TerminationHints, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_declValToTerminationHint"(decl_val0, m..6);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.expandWhereStructInst`
+    #[slot]
     pub fn expand_where_struct_inst(a0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_expandWhereStructInst";
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.isExampleParams?`
+    #[slot]
     pub fn is_example_params_q(views0: &lean_obj::LArray<lean_types::lean::elab::def_view::DefView>) -> lean_types::Option<lean_types::List<lean_types::init::prelude::Name>> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_isExampleParams_x3f";
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.elabHeaders.getBodyTerm?`
+    #[slot]
     pub fn get_body_term_q(stx0: lean_types::init::prelude::Syntax) -> lean_types::Option<lean_types::init::prelude::Syntax> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_elabHeaders_getBodyTerm_x3f";
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.isExample`
+    #[slot]
     pub fn is_example(views0: &lean_obj::LArray<lean_types::lean::elab::def_view::DefView>) -> bool = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_isExample";
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.MutualClosure.pickMaxFVar?`
+    #[slot]
     pub fn pick_max_f_var_q(lctx0: lean_types::lean::local_context::LocalContext, fvar_ids1: &lean_obj::LArray<lean_types::lean::expr::FVarId>) -> lean_types::Option<lean_types::lean::expr::FVarId> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_MutualClosure_pickMaxFVar_x3f";
     /// `Lean.Elab.Term.elabMutualDef`
+    #[slot]
     pub fn term_elab_mutual_def(m: &mut lean_types::monad::TermM<'_>, vars0: lean_obj::LArray<lean_types::lean::expr::Expr>, sc1: lean_types::lean::elab::command::scope::Scope, views2: lean_obj::LArray<lean_types::lean::elab::def_view::DefView>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_elabMutualDef"(vars0, sc1, views2, m..6);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.getPendingMVarErrorMessage.interpretedAsParameters`
+    #[slot]
     pub fn interpreted_as_parameters(ids0: lean_types::List<lean_types::init::prelude::Name>) -> lean_types::lean::message::MessageData = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_getPendingMVarErrorMessage_interpretedAsParameters";
     /// `Lean.Elab.Term.MutualClosure.Replacement.apply`
+    #[slot]
     pub fn apply(r0: lean_obj::Obj, e1: &lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = "l_Lean_Elab_Term_MutualClosure_Replacement_apply";
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.check`
+    #[slot]
     pub fn check(m: &mut lean_types::monad::TermM<'_>, prev_headers0: &lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>, new_header1: &lean_types::lean::elab::mutual_def::DefViewElabHeader) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_check"(prev_headers0, new_header1, m..6);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.levelMVarToParamHeaders`
+    #[slot]
     pub fn level_m_var_to_param_headers(m: &mut lean_types::monad::TermM<'_>, views0: &lean_obj::LArray<lean_types::lean::elab::def_view::DefView>, headers1: lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>) -> core::result::Result<lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_levelMVarToParamHeaders"(views0, headers1, m..6);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.levelMVarToParamHeaders.process`
+    #[slot]
     pub fn process(views0: &lean_obj::LArray<lean_types::lean::elab::def_view::DefView>, headers1: lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Nat>, a3: &lean_types::lean::elab::term::term_elab_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::elab::term::term_elab_m::TermState>, a5: &lean_types::lean::meta::basic::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a7: &lean_types::lean::core_m::Context, a8: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_levelMVarToParamHeaders_process";
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.declValToTerm`
+    #[slot]
     pub fn decl_val_to_term(m: &mut lean_types::monad::TermM<'_>, decl_val0: lean_types::init::prelude::Syntax, expected_type1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_declValToTerm"(decl_val0, expected_type1, m..6);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.checkLetRecsToLiftTypes`
+    #[slot]
     pub fn check_let_recs_to_lift_types(m: &mut lean_types::monad::TermM<'_>, fun_vars0: lean_obj::LArray<lean_types::lean::expr::Expr>, let_recs_to_lift1: lean_types::List<lean_types::lean::elab::term::term_elab_m::LetRecToLift>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_checkLetRecsToLiftTypes"(fun_vars0, let_recs_to_lift1, m..6);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.removeUnusedVars`
+    #[slot]
     pub fn remove_unused_vars(m: &mut lean_types::monad::TermM<'_>, vars0: &lean_obj::LArray<lean_types::lean::expr::Expr>, headers1: &lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>, values2: &lean_obj::LArray<lean_types::lean::expr::Expr>, to_lift3: lean_types::List<lean_types::lean::elab::term::term_elab_m::LetRecToLift>) -> core::result::Result<lean_types::Prod<lean_types::lean::local_context::LocalContext, lean_types::Prod<lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>, lean_obj::LArray<lean_types::lean::expr::Expr>>>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_removeUnusedVars"(vars0, headers1, values2, to_lift3, m..6);
     /// `Lean.Elab.Term.MutualClosure.getModifiersForLetRecs`
+    #[slot]
     pub fn get_modifiers_for_let_recs(main_headers0: &lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>) -> lean_types::lean::elab::decl_modifiers::Modifiers = "l_Lean_Elab_Term_MutualClosure_getModifiersForLetRecs";
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.instantiateMVarsAtLetRecToLift`
+    #[slot]
     pub fn instantiate_m_vars_at_let_rec_to_lift(m: &mut lean_types::monad::TermM<'_>, to_lift0: lean_types::lean::elab::term::term_elab_m::LetRecToLift) -> core::result::Result<lean_types::lean::elab::term::term_elab_m::LetRecToLift, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_instantiateMVarsAtLetRecToLift"(to_lift0, m..6);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.MutualClosure.FixPoint.fixpoint`
+    #[slot]
     pub fn fixpoint(a0: lean_obj::Obj, a1: &lean_obj::LArray<lean_types::lean::expr::FVarId>, a2: lean_types::lean::elab::mutual_def::State) -> lean_obj::Obj = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_MutualClosure_FixPoint_fixpoint";
     /// `Lean.Elab.Term.MutualClosure.insertReplacementForLetRecs`
+    #[slot]
     pub fn insert_replacement_for_let_recs(r0: lean_obj::Obj, let_rec_closures1: lean_types::List<lean_types::lean::elab::mutual_def::LetRecClosure>) -> lean_obj::Obj = "l_Lean_Elab_Term_MutualClosure_insertReplacementForLetRecs";
     /// `Lean.Elab.Term.MutualClosure.main`
+    #[slot]
     pub fn main(m: &mut lean_types::monad::TermM<'_>, section_vars0: &lean_obj::LArray<lean_types::lean::expr::Expr>, main_headers1: lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>, main_f_vars2: lean_obj::LArray<lean_types::lean::expr::Expr>, main_vals3: lean_obj::LArray<lean_types::lean::expr::Expr>, let_recs_to_lift4: lean_types::List<lean_types::lean::elab::term::term_elab_m::LetRecToLift>) -> core::result::Result<lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_MutualClosure_main"(section_vars0, main_headers1, main_f_vars2, main_vals3, let_recs_to_lift4, m..6);
     /// `Lean.Elab.Term.MutualClosure.getKindForLetRecs`
+    #[slot]
     pub fn get_kind_for_let_recs(main_headers0: &lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>) -> u8 = "l_Lean_Elab_Term_MutualClosure_getKindForLetRecs";
     /// `Lean.Elab.Term.MutualClosure.isApplicable`
+    #[slot]
     pub fn is_applicable(r0: lean_obj::Obj, e1: &lean_types::lean::expr::Expr) -> bool = "l_Lean_Elab_Term_MutualClosure_isApplicable";
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.checkModifiers`
+    #[slot]
     pub fn check_modifiers(m: &mut lean_types::monad::TermM<'_>, m10: &lean_types::lean::elab::decl_modifiers::Modifiers, m21: &lean_types::lean::elab::decl_modifiers::Modifiers) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_checkModifiers"(m10, m21, m..6);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.ExprWithHoles.getHoles`
+    #[slot]
     pub fn get_holes(m: &mut lean_types::monad::TermM<'_>, e0: lean_types::lean::elab::mutual_def::ExprWithHoles) -> core::result::Result<lean_obj::LArray<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_ExprWithHoles_getHoles"(e0, m..6);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.withFunLocalDecls`
+    #[slot]
     pub fn with_fun_local_decls<T0: lean_obj::Value>(m: &mut lean_types::monad::TermM<'_>, headers1: lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>, k2: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_withFunLocalDecls"(_, headers1, k2, m..6);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.elabHeaders.mkTacTask`
+    #[slot]
     pub fn mk_tac_task(m: &mut lean_types::monad::TermM<'_>, body0: lean_types::init::prelude::Syntax, tac_promise1: &lean_types::init::system::promise::Promise<lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot>) -> core::result::Result<lean_types::Prod<lean_types::Option<lean_types::init::prelude::Syntax>, lean_types::Option<lean_types::lean::language::basic::SnapshotTask<lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot>>>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_elabHeaders_mkTacTask"(body0, tac_promise1, m..6);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.declValToWhereFinally`
+    #[slot]
     pub fn decl_val_to_where_finally(m: &mut lean_types::monad::TermM<'_>, decl_val0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::lean::elab::where_finally::WhereFinallyView, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_declValToWhereFinally"(decl_val0, m..6);
     /// `Lean.Elab.Term.MutualClosure.insertReplacementForMainFns`
+    #[slot]
     pub fn insert_replacement_for_main_fns(r0: lean_obj::Obj, section_vars1: &lean_obj::LArray<lean_types::lean::expr::Expr>, main_headers2: &lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>, main_f_vars3: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> lean_obj::Obj = "l_Lean_Elab_Term_MutualClosure_insertReplacementForMainFns";
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.MutualClosure.mkLetRecClosureFor`
+    #[slot]
     pub fn mk_let_rec_closure_for(m: &mut lean_types::monad::TermM<'_>, to_lift0: lean_types::lean::elab::term::term_elab_m::LetRecToLift, free_vars1: lean_obj::LArray<lean_types::lean::expr::FVarId>) -> core::result::Result<lean_types::lean::elab::mutual_def::LetRecClosure, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_MutualClosure_mkLetRecClosureFor"(to_lift0, free_vars1, m..6);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.MutualClosure.pushLocalDecl`
+    #[slot]
     pub fn push_local_decl(to_process0: lean_obj::LArray<lean_types::lean::expr::FVarId>, fvar_id1: lean_types::lean::expr::FVarId, user_name2: lean_types::init::prelude::Name, r_type3: lean_types::lean::expr::Expr, bi4: u8, kind5: u8, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::elab::mutual_def::ClosureState>, a7: &lean_types::lean::elab::term::term_elab_m::Context, a8: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::elab::term::term_elab_m::TermState>, a9: &lean_types::lean::meta::basic::Context, a10: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a11: &lean_types::lean::core_m::Context, a12: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::LArray<lean_types::lean::expr::FVarId>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_MutualClosure_pushLocalDecl";
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.useProofAsSorry`
+    #[slot]
     pub fn use_proof_as_sorry(m: &mut lean_types::monad::CoreM<'_>, k0: u8) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_useProofAsSorry"(k0, m..2);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.elabFunValues`
+    #[slot]
     pub fn elab_fun_values(m: &mut lean_types::monad::TermM<'_>, headers0: lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>, vars1: lean_obj::LArray<lean_types::lean::expr::Expr>, sc2: lean_types::lean::elab::command::scope::Scope) -> core::result::Result<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_elabFunValues"(headers0, vars1, sc2, m..6);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.MutualClosure.mkClosureFor`
+    #[slot]
     pub fn mk_closure_for(m: &mut lean_types::monad::TermM<'_>, free_vars0: lean_obj::LArray<lean_types::lean::expr::FVarId>, local_decls1: lean_obj::LArray<lean_types::lean::local_context::LocalDecl>) -> core::result::Result<lean_types::lean::elab::mutual_def::ClosureState, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_MutualClosure_mkClosureFor"(free_vars0, local_decls1, m..6);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.getFunName`
+    #[slot]
     pub fn get_fun_name(m: &mut lean_types::monad::TermM<'_>, fvar_id0: lean_types::lean::expr::FVarId, let_recs_to_lift1: &lean_types::List<lean_types::lean::elab::term::term_elab_m::LetRecToLift>) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_getFunName"(fvar_id0, let_recs_to_lift1, m..6);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.MutualClosure.preprocess`
+    #[slot]
     pub fn preprocess(m: &mut lean_types::monad::TermM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_MutualClosure_preprocess"(e0, m..6);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.logGoalsAccomplishedSnapshotTask`
+    #[slot]
     pub fn log_goals_accomplished_snapshot_task(m: &mut lean_types::monad::TermM<'_>, views0: lean_obj::LArray<lean_types::lean::elab::def_view::DefView>, defs_parsed_snap1: lean_types::lean::elab::def_view::DefsParsedSnapshot) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_logGoalsAccomplishedSnapshotTask"(views0, defs_parsed_snap1, m..6);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.withFunLocalDecls.loop`
+    #[slot]
     pub fn r_loop<T0: lean_obj::Value>(m: &mut lean_types::monad::TermM<'_>, headers1: lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>, k2: lean_obj::Obj, i3: lean_obj::Nat, fvars4: lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_withFunLocalDecls_loop"(_, headers1, k2, i3, fvars4, m..6);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.collectUsed`
+    #[slot]
     pub fn term_collect_used(headers0: &lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>, values1: &lean_obj::LArray<lean_types::lean::expr::Expr>, to_lift2: lean_types::List<lean_types::lean::elab::term::term_elab_m::LetRecToLift>, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::util::collect_f_vars::State>, a4: &lean_types::lean::meta::basic::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_collectUsed";
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.withHeaderSecVars.getFVars`
+    #[slot]
     pub fn get_f_vars(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::LArray<lean_types::lean::expr::FVarId>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_withHeaderSecVars_getFVars"(e0, m..4);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.cleanupOfNat`
+    #[slot]
     pub fn cleanup_of_nat(m: &mut lean_types::monad::MetaM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_cleanupOfNat"(r_type0, m..4);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.elabMutualDef.elabSync`
+    #[slot]
     pub fn elab_sync(m: &mut lean_types::monad::TermM<'_>, vars0: lean_obj::LArray<lean_types::lean::expr::Expr>, sc1: lean_types::lean::elab::command::scope::Scope, views2: lean_obj::LArray<lean_types::lean::elab::def_view::DefView>, headers3: lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_elabMutualDef_elabSync"(vars0, sc1, views2, headers3, m..6);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.MutualClosure.mkFreeVarMap`
+    #[slot]
     pub fn mk_free_var_map<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::metavar_context::MonadMCtx<T0>, section_vars3: lean_obj::LArray<lean_types::lean::expr::Expr>, main_f_var_ids4: lean_obj::LArray<lean_types::lean::expr::FVarId>, rec_f_var_ids5: lean_obj::LArray<lean_types::lean::expr::FVarId>, let_recs_to_lift6: lean_obj::LArray<lean_types::lean::elab::term::term_elab_m::LetRecToLift>) -> T0 = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_MutualClosure_mkFreeVarMap"(_, inst1, inst2, section_vars3, main_f_var_ids4, rec_f_var_ids5, let_recs_to_lift6);
     /// `Lean.Elab.Command.elabMutualDef`
+    #[slot]
     pub fn command_elab_mutual_def(m: &mut lean_types::monad::CommandM<'_>, ds0: lean_obj::LArray<lean_types::init::prelude::Syntax>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_elabMutualDef"(ds0, m..2);
     /// `Lean.Elab.Term.MutualClosure.pushLetRecs`
+    #[slot]
     pub fn push_let_recs(m: &mut lean_types::monad::MetaM<'_>, pre_defs0: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, let_rec_closures1: lean_types::List<lean_types::lean::elab::mutual_def::LetRecClosure>, kind2: u8, modifiers3: &lean_types::lean::elab::decl_modifiers::Modifiers) -> core::result::Result<lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_MutualClosure_pushLetRecs"(pre_defs0, let_rec_closures1, kind2, modifiers3, m..4);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.MutualClosure.mkClosureForAux`
+    #[slot]
     pub fn mk_closure_for_aux(to_process0: lean_obj::LArray<lean_types::lean::expr::FVarId>, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::elab::mutual_def::ClosureState>, a2: &lean_types::lean::elab::term::term_elab_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::elab::term::term_elab_m::TermState>, a4: &lean_types::lean::meta::basic::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_MutualClosure_mkClosureForAux";
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.isMultiConstant?`
+    #[slot]
     pub fn is_multi_constant_q(views0: &lean_obj::LArray<lean_types::lean::elab::def_view::DefView>) -> lean_types::Option<lean_types::List<lean_types::init::prelude::Name>> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_isMultiConstant_x3f";
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.MutualClosure.FixPoint.modifyUsedFVars`
+    #[slot]
     pub fn modify_used_f_vars(f0: lean_obj::Obj, a1: &lean_obj::LArray<lean_types::lean::expr::FVarId>, a2: lean_types::lean::elab::mutual_def::State) -> lean_obj::Obj = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_MutualClosure_FixPoint_modifyUsedFVars";
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.MutualClosure.FixPoint.markModified`
+    #[slot]
     pub fn mark_modified(a0: &lean_obj::LArray<lean_types::lean::expr::FVarId>, a1: lean_types::lean::elab::mutual_def::State) -> lean_obj::Obj = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_MutualClosure_FixPoint_markModified";
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.MutualClosure.pushNewVars`
+    #[slot]
     pub fn push_new_vars(to_process0: lean_obj::LArray<lean_types::lean::expr::FVarId>, s1: lean_types::lean::util::collect_f_vars::State) -> lean_obj::LArray<lean_types::lean::expr::FVarId> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_MutualClosure_pushNewVars";
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.withHeaderSecVars`
+    #[slot]
     pub fn with_header_sec_vars<T0: lean_obj::Value>(m: &mut lean_types::monad::TermM<'_>, vars1: &lean_obj::LArray<lean_types::lean::expr::Expr>, sc2: &lean_types::lean::elab::command::scope::Scope, headers3: &lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>, k4: lean_obj::Obj, check5: bool) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_withHeaderSecVars"(_, vars1, sc2, headers3, k4, check5, m..6);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.getPendingMVarErrorMessage`
+    #[slot]
     pub fn get_pending_m_var_error_message(views0: &lean_obj::LArray<lean_types::lean::elab::def_view::DefView>) -> lean_types::lean::message::MessageData = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_getPendingMVarErrorMessage";
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.isTheorem`
+    #[slot]
     pub fn is_theorem(views0: &lean_obj::LArray<lean_types::lean::elab::def_view::DefView>) -> bool = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_isTheorem";
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.withHeaderSecVars.collectUsed`
+    #[slot]
     pub fn with_header_sec_vars_collect_used(vars0: &lean_obj::LArray<lean_types::lean::expr::Expr>, sc1: &lean_types::lean::elab::command::scope::Scope, headers2: &lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>, check3: bool, rev_section_f_vars4: &lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::expr::FVarId, lean_types::init::prelude::Name>, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::util::collect_f_vars::State>, a6: &lean_types::lean::meta::basic::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a8: &lean_types::lean::core_m::Context, a9: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_withHeaderSecVars_collectUsed";
     /// `Lean.Elab.Term.MutualClosure.FixPoint.run`
+    #[slot]
     pub fn run(let_rec_f_var_ids0: &lean_obj::LArray<lean_types::lean::expr::FVarId>, used_f_vars_map1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Elab_Term_MutualClosure_FixPoint_run";
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.MutualClosure.FixPoint.getUsedFVarsMap`
+    #[slot]
     pub fn get_used_f_vars_map(a0: &lean_obj::LArray<lean_types::lean::expr::FVarId>, a1: lean_types::lean::elab::mutual_def::State) -> lean_obj::Obj = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_MutualClosure_FixPoint_getUsedFVarsMap";
     /// `Lean.Elab.Term.MutualClosure.pushMain`
+    #[slot]
     pub fn push_main(m: &mut lean_types::monad::TermM<'_>, pre_defs0: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, section_vars1: &lean_obj::LArray<lean_types::lean::expr::Expr>, main_headers2: &lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>, main_vals3: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_MutualClosure_pushMain"(pre_defs0, section_vars1, main_headers2, main_vals3, m..6);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.MutualClosure.FixPoint.updateUsedVarsOf`
+    #[slot]
     pub fn update_used_vars_of(fvar_id0: lean_types::lean::expr::FVarId, a1: &lean_obj::LArray<lean_types::lean::expr::FVarId>, a2: lean_types::lean::elab::mutual_def::State) -> lean_obj::Obj = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_MutualClosure_FixPoint_updateUsedVarsOf";
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.MutualClosure.FixPoint.resetModified`
+    #[slot]
     pub fn reset_modified(a0: &lean_obj::LArray<lean_types::lean::expr::FVarId>, a1: lean_types::lean::elab::mutual_def::State) -> lean_obj::Obj = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_MutualClosure_FixPoint_resetModified";
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.MutualClosure.mkInitialUsedFVarsMap`
+    #[slot]
     pub fn mk_initial_used_f_vars_map<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::metavar_context::MonadMCtx<T0>, section_vars3: lean_obj::LArray<lean_types::lean::expr::Expr>, main_f_var_ids4: lean_obj::LArray<lean_types::lean::expr::FVarId>, let_recs_to_lift5: lean_obj::LArray<lean_types::lean::elab::term::term_elab_m::LetRecToLift>) -> T0 = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_MutualClosure_mkInitialUsedFVarsMap"(_, inst1, inst2, section_vars3, main_f_var_ids4, let_recs_to_lift5);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.elabHeaders`
+    #[slot]
     pub fn elab_headers(m: &mut lean_types::monad::TermM<'_>, views0: lean_obj::LArray<lean_types::lean::elab::def_view::DefView>, expanded_decl_ids1: lean_obj::LArray<lean_types::lean::elab::decl_modifiers::ExpandDeclIdResult>, body_promises2: lean_obj::LArray<lean_types::init::system::promise::Promise<lean_types::Option<lean_types::lean::elab::def_view::BodyProcessedSnapshot>>>, tac_promises3: lean_obj::LArray<lean_types::init::system::promise::Promise<lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot>>) -> core::result::Result<lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_elabHeaders"(views0, expanded_decl_ids1, body_promises2, tac_promises3, m..6);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.elabMutualDef.elabAsync`
+    #[slot]
     pub fn elab_async(m: &mut lean_types::monad::TermM<'_>, vars0: lean_obj::LArray<lean_types::lean::expr::Expr>, sc1: lean_types::lean::elab::command::scope::Scope, views2: lean_obj::LArray<lean_types::lean::elab::def_view::DefView>, header3: lean_types::lean::elab::mutual_def::DefViewElabHeader, view4: lean_types::lean::elab::def_view::DefView, decl_id5: lean_types::lean::elab::decl_modifiers::ExpandDeclIdResult) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_elabMutualDef_elabAsync"(vars0, sc1, views2, header3, view4, decl_id5, m..6);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.checkAllDeclNamesDistinct`
+    #[slot]
     pub fn check_all_decl_names_distinct(m: &mut lean_types::monad::TermM<'_>, pre_defs0: &lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_checkAllDeclNamesDistinct"(pre_defs0, m..6);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.elabMutualDef.processDeriving`
+    #[slot]
     pub fn process_deriving(m: &mut lean_types::monad::TermM<'_>, views0: lean_obj::LArray<lean_types::lean::elab::def_view::DefView>, headers1: &lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_elabMutualDef_processDeriving"(views0, headers1, m..6);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.elabMutualDef.go`
+    #[slot]
     pub fn go(m: &mut lean_types::monad::TermM<'_>, vars0: lean_obj::LArray<lean_types::lean::expr::Expr>, sc1: lean_types::lean::elab::command::scope::Scope, views2: lean_obj::LArray<lean_types::lean::elab::def_view::DefView>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_elabMutualDef_go"(vars0, sc1, views2, m..6);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.MutualClosure.FixPoint.isModified`
+    #[slot]
     pub fn is_modified(a0: &lean_obj::LArray<lean_types::lean::expr::FVarId>, a1: lean_types::lean::elab::mutual_def::State) -> lean_obj::Obj = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_MutualClosure_FixPoint_isModified";
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.instantiateMVarsAtHeader`
+    #[slot]
     pub fn instantiate_m_vars_at_header(m: &mut lean_types::monad::TermM<'_>, header0: lean_types::lean::elab::mutual_def::DefViewElabHeader) -> core::result::Result<lean_types::lean::elab::mutual_def::DefViewElabHeader, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_instantiateMVarsAtHeader"(header0, m..6);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.typeHasRecFun`
+    #[slot]
     pub fn type_has_rec_fun(r_type0: &lean_types::lean::expr::Expr, fun_f_vars1: lean_obj::LArray<lean_types::lean::expr::Expr>, let_recs_to_lift2: lean_types::List<lean_types::lean::elab::term::term_elab_m::LetRecToLift>) -> lean_types::Option<lean_types::lean::expr::FVarId> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_typeHasRecFun";
 }
 lean_obj::global! {
