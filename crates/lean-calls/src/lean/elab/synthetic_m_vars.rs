@@ -156,4 +156,6 @@ lean_obj::import! {
     pub fn term_panic_at_synthesize_pending_inst_mvar(m: &mut lean_types::monad::TermM<'_>, msg: lean_obj::LString) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_panic___at___00__private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_synthesizePendingInstMVar_spec__0"(msg, m..6);
     /// `Lean.instantiateExprMVars._at_.Lean.Elab.Term.explainStuckTypeclassProblem.spec_1` (calls-aux.txt)
     pub fn instantiate_expr_mvars_at_explain_stuck_typeclass_problem(m: &mut lean_types::monad::TermM<'_>, e: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_instantiateExprMVars___at___00Lean_Elab_Term_explainStuckTypeclassProblem_spec__1"(e, m..6);
+    /// `Lean.throwMaxRecDepthAt._at_._private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeSyntheticMVars.loop.spec_0` (calls-aux.txt)
+    pub fn term_throw_max_rec_depth_at(m: &mut lean_types::monad::TermM<'_>, r: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwMaxRecDepthAt___at___00__private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_synthesizeSyntheticMVars_loop_spec__0"(_, r, m..6);
 }

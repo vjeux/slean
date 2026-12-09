@@ -630,3 +630,89 @@ pub fn explain_stuck_typeclass_problem(
     );
     Ok(lean_types::Option::some(c(note(body), hint_prime(hint))))
 }
+
+/// `withoutPostponing x` for a Rust action `x`.
+fn without_postponing_r<T>(
+    m: &mut TermM<'_>,
+    x: impl FnOnce(&mut TermM<'_>) -> TermResult<T>,
+) -> TermResult<T> {
+    let ctx = m.ctx().clone().with_may_postpone(false);
+    m.with_ctx(&ctx, x)
+}
+
+/// `processPostponedUniverseConstraints`: the postponed universe constraints solved, or Lean's
+/// "stuck" errors.
+pub fn process_postponed_universe_constraints(m: &mut TermM<'_>) -> TermResult<()> {
+    if !lean_calls::lean::meta::basic::process_postponed(m.inner_mut(), false, true)? {
+        lean_calls::lean::elab::synthetic_m_vars::throw_stuck_at_universe_cnstr(m)?;
+    }
+    Ok(())
+}
+
+/// `synthesizeSyntheticMVars.loop`: synthesis steps while they make progress, then (unless
+/// `postpone` is `.yes`) the fallbacks: no postponing, default instances, errors, tactic blocks,
+/// and finally the stuck errors when `postpone` is `.no`. Each round is one recursion level.
+pub fn synthesize_synthetic_mvars_loop(
+    m: &mut TermM<'_>,
+    postpone: PostponeBehavior,
+    ignore_stuck_tc: bool,
+) -> TermResult<()> {
+    use lean_calls::lean::elab::synthetic_m_vars::{
+        report_stuck_synthetic_m_vars, synthesize_synthetic_m_vars_step as step,
+    };
+    let r = get_some_synthetic_mvars_ref(m)?;
+    crate::term::term_elab_m::with_ref(m, &r, |m| {
+        crate::term::term_elab_m::with_inc_rec_depth(m, |m| {
+            if m.with_state(|s| s.pending_m_vars().is_nil()) {
+                return Ok(());
+            }
+            let again =
+                |m: &mut TermM<'_>| synthesize_synthetic_mvars_loop(m, postpone, ignore_stuck_tc);
+            if step(m, false, false)? {
+                return again(m);
+            }
+            if postpone != PostponeBehavior::Yes {
+                if without_postponing_r(m, |m| step(m, true, false))? {
+                    return again(m);
+                }
+                if synthesize_using_default(m)? {
+                    return again(m);
+                }
+                if without_postponing_r(m, |m| step(m, false, false))? {
+                    return again(m);
+                }
+                if step(m, false, true)? {
+                    return again(m);
+                }
+                if postpone == PostponeBehavior::No {
+                    report_stuck_synthetic_m_vars(m, ignore_stuck_tc)?;
+                }
+            }
+            Ok(())
+        })
+    })
+}
+
+/// `synthesizeSyntheticMVars.loop ()` as compiled code calls it.
+pub fn synthesize_synthetic_mvars_loop_entry(
+    m: &mut TermM<'_>,
+    postpone: PostponeBehavior,
+    ignore_stuck_tc: bool,
+    _unit: Obj,
+) -> TermResult<()> {
+    synthesize_synthetic_mvars_loop(m, postpone, ignore_stuck_tc)
+}
+
+/// `synthesizeSyntheticMVars postpone ignoreStuckTC`: the pending synthetic metavariables
+/// synthesized as far as `postpone` allows; with `.no`, the postponed universe constraints too.
+pub fn synthesize_synthetic_mvars(
+    m: &mut TermM<'_>,
+    postpone: PostponeBehavior,
+    ignore_stuck_tc: bool,
+) -> TermResult<()> {
+    synthesize_synthetic_mvars_loop(m, postpone, ignore_stuck_tc)?;
+    if postpone == PostponeBehavior::No {
+        process_postponed_universe_constraints(m)?;
+    }
+    Ok(())
+}
