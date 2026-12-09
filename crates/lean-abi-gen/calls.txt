@@ -457,3 +457,7 @@ Lean.Elab.PreDefinition.Structural.Preprocess
 # olean/db: Lean.Data.JsonRpc (instFromJsonMessage for parseMessageMetaData)
 Lean.Data.JsonRpc
 Lean.Elab.PreDefinition.Basic
+Lean.Elab.PreDefinition.Mutual
+Lean.Elab.PreDefinition.Main
+Lean.Util.ReplaceLevel
+Lean.Elab.PreDefinition.WF.FloatRecApp

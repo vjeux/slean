@@ -172,16 +172,6 @@ fn with_reader(
     m.with_ctx(&ctx, |m| run(m, x))
 }
 
-/// `withoutErrToSorryImp x`: `x` without turning errors into `sorry`.
-pub fn without_err_to_sorry_imp(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
-    with_reader(m, |c| c.with_err_to_sorry(false), &x)
-}
-
-/// `withoutHeedElabAsElimImp x`: `x` ignoring `elab_as_elim`.
-pub fn without_heed_elab_as_elim_imp(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
-    with_reader(m, |c| c.with_heed_elab_as_elim(false), &x)
-}
-
 /// `withoutSavingRecAppSyntax x`: `x` without storing syntax for recursive applications.
 pub fn without_saving_rec_app_syntax(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
     with_reader(m, |c| c.with_save_rec_app_syntax(false), &x)
@@ -2295,5 +2285,71 @@ pub fn level_mvar_error_info_log_error(
         let msg = MessageData::compose(msg, lean_calls::lean::message::indent_expr(e2));
         lean_calls::lean::elab::synthetic_m_vars::term_log_error_at(m, info.r#ref(), msg)?;
         Ok(())
+    })
+}
+
+/// `withoutErrToSorryImp x`: `x` without turning errors into `sorry`.
+pub fn without_err_to_sorry_imp(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
+    with_reader(m, |c| c.with_err_to_sorry(false), &x)
+}
+
+/// `withoutHeedElabAsElimImp x`: `x` ignoring `elab_as_elim`.
+pub fn without_heed_elab_as_elim_imp(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
+    with_reader(m, |c| c.with_heed_elab_as_elim(false), &x)
+}
+
+static PP_MACRO_STACK: LeanLazy<Name> =
+    LeanLazy::new(|| crate::options::name_of(&["pp", "macroStack"]));
+
+/// `withoutMacroStackAtErr x`: `x` with `pp.macroStack` off in its errors.
+pub fn without_macro_stack_at_err(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
+    let core_ctx = m.inner().inner().ctx().clone();
+    let opts = lean_calls::lean::data::options::set_bool(
+        core_ctx.to_cold().options().clone(),
+        PP_MACRO_STACK.get().clone(),
+        false,
+    );
+    let core_ctx = lean_calls::lean::core_m::set_options(core_ctx, opts);
+    with_core_ctx(m, &core_ctx, |m| run(m, &x))
+}
+
+/// `tryPostponeIfHasMVars expectedType? msg`: the instantiated expected type; when it still has
+/// metavariables, postpone, or (when postponing is not allowed) the error `msg`.
+pub fn try_postpone_if_has_mvars(
+    m: &mut TermM<'_>,
+    expected_type_q: LOption<Expr>,
+    msg: LString,
+) -> TermResult<Expr> {
+    use lean_calls::lean::message::{indent_d, of_expr, string_to_message_data};
+    match try_postpone_if_has_mvars_q(m, expected_type_q.clone())?.get() {
+        Some(t) => Ok(t.clone()),
+        None => {
+            // `ToMessageData (Option Expr)`.
+            let ty = match expected_type_q.get() {
+                Some(e) => of_expr(e.clone()),
+                None => string_to_message_data(LString::new("<not-available>")),
+            };
+            let m2 = MessageData::compose(
+                MessageData::compose(
+                    string_to_message_data(msg),
+                    string_to_message_data(LString::new(", expected type contains metavariables")),
+                ),
+                indent_d(ty),
+            );
+            lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, m2)
+                .map(|_| unreachable!("throwError returns no value"))
+        }
+    }
+}
+
+/// `isLocalIdent? stx`: the local variable an identifier names (with no field accesses).
+pub fn is_local_ident_q(m: &mut TermM<'_>, stx: Syntax) -> TermResult<LOption<Expr>> {
+    let lean_types::init::prelude::SyntaxView::Ident { val, .. } = stx.view() else {
+        return Ok(LOption::none());
+    };
+    let r = lean_calls::lean::elab::term::term_elab_m::term_resolve_local_name(m, val.clone())?;
+    Ok(match r.get() {
+        Some(p) if p.snd().is_nil() => LOption::some(p.fst().clone()),
+        _ => LOption::none(),
     })
 }

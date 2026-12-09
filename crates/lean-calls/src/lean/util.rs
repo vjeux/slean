@@ -11,6 +11,7 @@ pub mod profile;
 pub mod rec_depth;
 pub mod recognizers;
 pub mod replace_expr;
+pub mod replace_level;
 pub mod safe_exponentiation;
 pub mod sorry;
 pub mod trace;

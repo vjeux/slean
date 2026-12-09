@@ -39,12 +39,19 @@ pub mod language {
 pub mod parse_imports_fast;
 pub mod pre_definition {
     pub mod basic;
+    pub mod eqns_utils;
     pub mod fixed_params;
+    pub mod main;
+    pub mod mutual;
     pub mod termination_hint;
+    pub mod wf {
+        pub mod float_rec_app;
+    }
     pub mod structural {
         pub mod basic;
         pub mod find_rec_arg;
         pub mod ind_group_info;
+        pub mod ind_pred;
         pub mod preprocess;
     }
 }
