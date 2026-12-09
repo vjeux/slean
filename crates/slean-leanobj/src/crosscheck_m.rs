@@ -463,8 +463,11 @@ unsafe fn serialize_states(
                 // costs the size of what changed, unbounded, while the digest above costs the
                 // change (spec 002 FR10).
                 if full_serialization() {
-                    let mut ids = FxHashMap::default();
-                    serialize_value_diff(new, old, &mut out, &mut ids);
+                    // Tasks as running here too, so a logged difference is one the digest saw.
+                    crate::crosscheck::with_opaque_tasks(|| {
+                        let mut ids = FxHashMap::default();
+                        serialize_value_diff(new, old, &mut out, &mut ids);
+                    });
                 }
                 lean_dec(new);
                 lean_dec(old);
