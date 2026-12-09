@@ -1,9 +1,10 @@
 //! Port of Lean v4.36.0's `src/Lean/PrettyPrinter/Parenthesizer.lean` (Copyright Sebastian
 //! Ullrich, Apache 2.0) on lean-obj's safe API, in `ParenthesizerM` (lean-types' handle): the
 //! traversal primitives and the combinator parenthesizers. Parenthesizers are Lean closures
-//! (`Parenthesizer := ParenthesizerM Unit`), run with [`run`]. Functions that trace (`checkKind`,
-//! `maybeParenthesize`, `symbolNoAntiquot`, `parenthesize`) and the category parenthesizers stay
-//! compiled for now and are called through lean-calls.
+//! (`Parenthesizer := ParenthesizerM Unit`), run with [`run`]. Traces go through slean-core's
+//! TraceM on the CoreM underneath. `parenthesize` stays compiled (running a ParenthesizerM from
+//! CoreM needs a reader-and-state layer entry in lean-obj), as do `checkKind` and
+//! `symbolNoAntiquot`.
 
 #![forbid(unsafe_code)]
 
@@ -378,4 +379,471 @@ pub fn interpolated_str_parenthesizer(m: &mut ParenthesizerM<'_>, p: Obj) -> PRe
         }
         unit()
     })
+}
+
+// ---------------------------------------------------------------------------------------------
+// Precedence checks: `maybeParenthesize` and the category parenthesizers
+
+use lean_types::init::data::format::basic::{Format, FormatApi};
+use lean_types::init::prelude::{
+    SourceInfo, SourceInfoApi, SourceInfoView, SubstringRaw, SubstringRawApi,
+};
+use lean_types::lean::message::{MessageData, MessageDataApi};
+
+/// `Parser.maxPrec`.
+const MAX_PREC: usize = 1024;
+
+fn fmt(s: &str) -> Format {
+    Format::text(LString::new(s))
+}
+
+fn fmt_cat(parts: Vec<Format>) -> Format {
+    let mut it = parts.into_iter();
+    let first = it.next().unwrap_or_else(|| fmt(""));
+    it.fold(first, Format::append)
+}
+
+/// `format (o : Option Nat)`.
+fn fmt_opt_nat(o: &lean_types::Option<Nat>) -> Format {
+    match o.get() {
+        Some(n) => fmt_cat(vec![fmt("some "), fmt(&n.to_string())]),
+        None => fmt("none"),
+    }
+}
+
+/// `format (n : Name)`.
+fn fmt_name(n: &Name) -> Format {
+    Format::text(lean_calls::init::data::to_string::name::to_string(
+        n.clone(),
+        true,
+    ))
+}
+
+/// `format (a, b)`.
+fn fmt_pair(a: Format, b: Format) -> Format {
+    lean_calls::init::data::format::basic::paren(fmt_cat(vec![a, fmt(","), Format::line(), b]))
+}
+
+fn msg(f: Format) -> MessageData {
+    slean_core::rt::message::of_format(f)
+}
+
+fn msg_cat(parts: Vec<MessageData>) -> MessageData {
+    let mut it = parts.into_iter();
+    let first = it.next().unwrap_or_else(|| msg(fmt("")));
+    it.fold(first, MessageData::compose)
+}
+
+/// `format stx` (`ToFormat Syntax`).
+fn fmt_stx(stx: &Syntax) -> Format {
+    lean_calls::init::data::format::syntax::format_stx(
+        stx.clone(),
+        lean_types::Option::none(),
+        false,
+    )
+}
+
+fn trace_parenthesize(m: &mut ParenthesizerM<'_>, f: impl FnOnce() -> MessageData) -> PResult<()> {
+    let cls = name(&["PrettyPrinter", "parenthesize"]);
+    slean_core::rt::trace::trace(m.inner_mut(), &cls, f)
+}
+
+/// `getIdx`.
+fn get_idx(m: &ParenthesizerM<'_>) -> usize {
+    m.with_state(|st| {
+        st.stx_trav()
+            .idxs()
+            .iter()
+            .last()
+            .and_then(|n| n.to_small())
+            .unwrap_or(0)
+    })
+}
+
+/// `goRight`.
+fn go_right(m: &mut ParenthesizerM<'_>) {
+    let t = trav(m);
+    set_trav(m, lean_calls::lean::syntax::right(t));
+}
+
+/// `setCur stx`.
+fn set_cur(m: &mut ParenthesizerM<'_>, stx: Syntax) {
+    let t = trav(m);
+    set_trav(m, t.with_cur(stx));
+}
+
+fn empty_substring() -> SubstringRaw {
+    SubstringRaw::mk(
+        LString::new(""),
+        lean_types::init::prelude::PosRaw::mk(Nat::small(0)),
+        lean_types::init::prelude::PosRaw::mk(Nat::small(0)),
+    )
+}
+
+/// `maybeParenthesize cat canJuxtapose mkParen prec x`: runs `x`, then wraps the syntax it
+/// visited with `mkParen` when its precedences require it.
+pub fn maybe_parenthesize(
+    m: &mut ParenthesizerM<'_>,
+    cat: &Name,
+    can_juxtapose: bool,
+    mk_paren: impl FnOnce(Syntax) -> Syntax,
+    prec: &Nat,
+    x: impl FnOnce(&mut ParenthesizerM<'_>) -> PResult<Obj>,
+) -> PResult<Obj> {
+    let stx = get_cur(m);
+    let idx = get_idx(m);
+    let st = m.get_state();
+    m.state().update(|s| {
+        s.with_cont_prec(lean_types::Option::none())
+            .with_cont_cat(Name::anonymous())
+            .with_min_prec(lean_types::Option::none())
+            .with_trail_prec(lean_types::Option::none())
+            .with_trail_cat(Name::anonymous())
+            .with_visited_token(false)
+    });
+    trace_parenthesize(m, || {
+        msg_cat(vec![
+            msg(fmt("parenthesizing (cont := ")),
+            msg(fmt_pair(
+                fmt_opt_nat(st.cont_prec()),
+                fmt_name(st.cont_cat()),
+            )),
+            msg(fmt(")")),
+            MessageData::nest(
+                Nat::small(2),
+                msg_cat(vec![msg(Format::line()), msg(fmt_stx(&stx))]),
+            ),
+        ])
+    })?;
+    x(m)?;
+    let (min_prec, trail_prec, trail_cat) = m.with_state(|s| {
+        (
+            s.min_prec().get().cloned(),
+            s.trail_prec().clone(),
+            s.trail_cat().clone(),
+        )
+    });
+    let Some(min_prec) = min_prec else {
+        trace_parenthesize(m, || {
+            msg_cat(vec![
+                msg(fmt("visited a syntax tree without precedences?!")),
+                msg(fmt_cat(vec![Format::line(), fmt_stx(&stx)])),
+            ])
+        })?;
+        return unit();
+    };
+    trace_parenthesize(m, || {
+        let mut parts = vec![
+            msg(fmt("...precedences are ")),
+            msg(fmt(&prec.to_string())),
+            msg(fmt(" >? ")),
+            msg(fmt(&min_prec.to_string())),
+        ];
+        if can_juxtapose {
+            parts.push(msg(fmt(", ")));
+            parts.push(msg(fmt_pair(
+                fmt_opt_nat(&trail_prec),
+                fmt_name(&trail_cat),
+            )));
+            parts.push(msg(fmt(" <=? ")));
+            parts.push(msg(fmt_pair(
+                fmt_opt_nat(st.cont_prec()),
+                fmt_name(st.cont_cat()),
+            )));
+        } else {
+            parts.push(msg(fmt("")));
+        }
+        msg_cat(parts)
+    })?;
+    let force_parens = m.ctx().force_parens();
+    let parents_empty = st.stx_trav().parents().len() == 0;
+    let juxt = can_juxtapose
+        && match (trail_prec.get(), st.cont_prec().get()) {
+            (Some(tp), Some(cp)) => trail_cat == *st.cont_cat() && tp <= cp,
+            _ => false,
+        };
+    if (force_parens && !parents_empty && min_prec < Nat::small(MAX_PREC))
+        || *prec > min_prec
+        || juxt
+    {
+        if idx > 0 {
+            go_right(m);
+        }
+        let mut stx = get_cur(m);
+        if let SourceInfoView::Original {
+            pos,
+            trailing,
+            end_pos,
+            ..
+        } = lean_calls::init::prelude::get_head_info(&stx).view()
+        {
+            let info = SourceInfo::original(
+                empty_substring(),
+                pos.clone(),
+                trailing.clone(),
+                end_pos.clone(),
+            );
+            stx = lean_calls::init::meta::defs::set_head_info(stx.clone(), info);
+        }
+        if let SourceInfoView::Original {
+            leading,
+            pos,
+            end_pos,
+            ..
+        } = lean_calls::init::meta::defs::get_tail_info(&stx).view()
+        {
+            let info = SourceInfo::original(
+                leading.clone(),
+                pos.clone(),
+                empty_substring(),
+                end_pos.clone(),
+            );
+            stx = lean_calls::init::meta::defs::set_tail_info(stx.clone(), info);
+        }
+        let mut stx2 = mk_paren(stx.clone());
+        if let SourceInfoView::Original {
+            leading,
+            pos,
+            end_pos,
+            ..
+        } = lean_calls::init::prelude::get_head_info(&stx).view()
+        {
+            let info = SourceInfo::original(
+                leading.clone(),
+                pos.clone(),
+                empty_substring(),
+                end_pos.clone(),
+            );
+            stx2 = lean_calls::init::meta::defs::set_head_info(stx2.clone(), info);
+        }
+        if let SourceInfoView::Original {
+            pos,
+            trailing,
+            end_pos,
+            ..
+        } = lean_calls::init::meta::defs::get_tail_info(&stx).view()
+        {
+            let info = SourceInfo::original(
+                empty_substring(),
+                pos.clone(),
+                trailing.clone(),
+                end_pos.clone(),
+            );
+            stx2 = lean_calls::init::meta::defs::set_tail_info(stx2.clone(), info);
+        }
+        trace_parenthesize(m, || {
+            msg_cat(vec![msg(fmt("parenthesized: ")), msg(fmt_stx(&stx2))])
+        })?;
+        set_cur(m, stx2);
+        go_left(m);
+        let cat2 = cat.clone();
+        m.state().update(|s| {
+            s.with_cont_prec(lean_types::Option::some(Nat::small(MAX_PREC)))
+                .with_cont_cat(cat2)
+                .with_trail_prec(lean_types::Option::none())
+        });
+    }
+    let trail_prec = m.with_state(|s| s.trail_prec().get().cloned());
+    if st.visited_token() {
+        let (tp, tc) = (st.trail_prec().clone(), st.trail_cat().clone());
+        m.state()
+            .update(|s| s.with_trail_prec(tp).with_trail_cat(tc));
+    } else {
+        let tp = match trail_prec {
+            Some(t) => nat_min(t, prec.clone()),
+            None => prec.clone(),
+        };
+        let cat2 = cat.clone();
+        m.state().update(|s| {
+            s.with_trail_prec(lean_types::Option::some(tp))
+                .with_trail_cat(cat2)
+        });
+    }
+    let mp = st.min_prec().clone();
+    m.state().update(|s| s.with_min_prec(mp));
+    unit()
+}
+
+lean_obj::import! {
+    /// `mkAntiquot.parenthesizer' name kind anonymous isPseudoKind`, as the closure compiled code
+    /// builds.
+    pap fn mk_antiquot_parenthesizer_pap(name: Obj, kind: Obj, anonymous: Obj, is_pseudo_kind: Obj) -> Closure = "l_Lean_PrettyPrinter_Parenthesizer_mkAntiquot_parenthesizer_x27___boxed" / 9;
+    /// `parenthesizerForKind k`, as the closure compiled code builds.
+    pap fn parenthesizer_for_kind_pap(k: Obj) -> Closure = "l_Lean_PrettyPrinter_Parenthesizer_parenthesizerForKindUnsafe___boxed" / 6;
+}
+
+/// `parenthesizeCategoryCore cat _prec`.
+pub fn parenthesize_category_core(
+    m: &mut ParenthesizerM<'_>,
+    cat: &Name,
+    prec: &Nat,
+) -> PResult<Obj> {
+    let ctx = m.ctx().clone().with_cat(cat.clone());
+    m.with_ctx(&ctx, |m| {
+        let stx = get_cur(m);
+        if kind(&stx) == name(&["choice"]) {
+            let n = args_len(&stx);
+            visit_args_with(m, |m| {
+                for _ in 0..n {
+                    parenthesize_category_core(m, cat, prec)?;
+                }
+                unit()
+            })?;
+        } else if lean_calls::lean::syntax::is_antiquot(&stx)
+            || lean_calls::lean::syntax::is_antiquot_splice(&stx)
+        {
+            let s = lean_calls::init::data::to_string::name::to_string(cat.clone(), true);
+            let anti = mk_antiquot_parenthesizer_pap(
+                s.into_obj(),
+                cat.clone().into_obj(),
+                Obj::boxed(1),
+                Obj::boxed(1),
+            );
+            let p = parenthesizer_for_kind_pap(kind(&stx).into_obj());
+            orelse_parenthesizer(m, anti.into_obj(), p.into_obj())?;
+        } else {
+            orig::parenthesizer_for_kind_unsafe(m, kind(&stx))?;
+        }
+        let cat2 = cat.clone();
+        m.state().update(|s| s.with_cont_cat(cat2));
+        unit()
+    })
+}
+
+/// `categoryParser.parenthesizer cat prec`: the category's registered parenthesizer, or
+/// `parenthesizeCategoryCore`.
+pub fn category_parser_parenthesizer(
+    m: &mut ParenthesizerM<'_>,
+    cat: &Name,
+    prec: &Nat,
+) -> PResult<Obj> {
+    use lean_types::lean::core_m::StateApi as _;
+    let env = m.inner().with_state(|s| s.env().clone());
+    let vals = lean_calls::lean::keyed_decls_attribute::get_values(
+        orig::CATEGORY_PARENTHESIZER_ATTRIBUTE.get(),
+        env,
+        cat,
+    );
+    match vals.iter().next() {
+        Some(p) => closure(p)
+            .call(m, vec![prec.clone().into_obj()])
+            .map_err(Exception::from_obj),
+        None => parenthesize_category_core(m, cat, prec),
+    }
+}
+
+/// `term.parenthesizer prec`.
+pub fn term_parenthesizer(m: &mut ParenthesizerM<'_>, prec: &Nat) -> PResult<Obj> {
+    let cat = name(&["term"]);
+    maybe_parenthesize(m, &cat, true, orig::wrap_parens, prec, |m| {
+        parenthesize_category_core(m, &cat, prec)
+    })
+}
+
+fn paren_node(k: Name, stx: Syntax) -> Syntax {
+    let none = SourceInfo::none();
+    Syntax::node(
+        none.clone(),
+        k,
+        lean_obj::LArray::from_vec(vec![
+            Syntax::atom(none.clone(), LString::new("(")),
+            stx,
+            Syntax::atom(none, LString::new(")")),
+        ]),
+    )
+}
+
+/// `tactic.parenthesizer prec`.
+pub fn tactic_parenthesizer(m: &mut ParenthesizerM<'_>, prec: &Nat) -> PResult<Obj> {
+    let cat = name(&["tactic"]);
+    let k = name(&["Lean", "Parser", "Tactic", "paren"]);
+    maybe_parenthesize(
+        m,
+        &cat,
+        false,
+        |stx| paren_node(k, stx),
+        prec,
+        |m| parenthesize_category_core(m, &cat, prec),
+    )
+}
+
+/// `level.parenthesizer prec`.
+pub fn level_parenthesizer(m: &mut ParenthesizerM<'_>, prec: &Nat) -> PResult<Obj> {
+    let cat = name(&["level"]);
+    let k = name(&["Lean", "Parser", "Level", "paren"]);
+    maybe_parenthesize(
+        m,
+        &cat,
+        false,
+        |stx| paren_node(k, stx),
+        prec,
+        |m| parenthesize_category_core(m, &cat, prec),
+    )
+}
+
+/// `throwBacktrack`.
+pub fn throw_backtrack<T>() -> PResult<T> {
+    Err(Exception::internal(
+        lean_calls::lean::pretty_printer::basic::BACKTRACK_EXCEPTION_ID
+            .get()
+            .clone(),
+        lean_calls::lean::data::kv_map::EMPTY.get().clone(),
+    ))
+}
+
+/// Port entries of the precedence checks.
+pub mod entries2 {
+    use super::*;
+
+    /// `throwBacktrack`.
+    pub fn throw_backtrack(_m: &mut ParenthesizerM<'_>) -> PResult<Obj> {
+        super::throw_backtrack()
+    }
+    /// `maybeParenthesize`.
+    pub fn maybe_parenthesize(
+        m: &mut ParenthesizerM<'_>,
+        cat: Name,
+        can_juxtapose: bool,
+        mk_paren: Obj,
+        prec: Nat,
+        x: Obj,
+    ) -> PResult<Obj> {
+        let mk = closure(&mk_paren);
+        super::maybe_parenthesize(
+            m,
+            &cat,
+            can_juxtapose,
+            |stx| Syntax::from_obj(mk.apply(vec![stx.into_obj()])),
+            &prec,
+            |m| run(m, &closure(&x)),
+        )
+    }
+    /// `parenthesizeCategoryCore`.
+    pub fn parenthesize_category_core(
+        m: &mut ParenthesizerM<'_>,
+        cat: Name,
+        prec: Nat,
+    ) -> PResult<Obj> {
+        super::parenthesize_category_core(m, &cat, &prec)
+    }
+    /// `categoryParser.parenthesizer`.
+    pub fn category_parser_parenthesizer(
+        m: &mut ParenthesizerM<'_>,
+        cat: Name,
+        prec: Nat,
+    ) -> PResult<Obj> {
+        super::category_parser_parenthesizer(m, &cat, &prec)
+    }
+    /// `term.parenthesizer`.
+    pub fn term_parenthesizer(m: &mut ParenthesizerM<'_>, prec: Nat) -> PResult<Obj> {
+        super::term_parenthesizer(m, &prec)
+    }
+    /// `tactic.parenthesizer`.
+    pub fn tactic_parenthesizer(m: &mut ParenthesizerM<'_>, prec: Nat) -> PResult<Obj> {
+        super::tactic_parenthesizer(m, &prec)
+    }
+    /// `level.parenthesizer`.
+    pub fn level_parenthesizer(m: &mut ParenthesizerM<'_>, prec: Nat) -> PResult<Obj> {
+        super::level_parenthesizer(m, &prec)
+    }
 }
