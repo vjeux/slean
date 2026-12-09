@@ -239,7 +239,7 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
 /// FR1). A crate leaves this list for TIER1_BUDGETS once audited, or for FORBID once at zero.
 pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
     ("slean-rt-core", 944),
-    ("slean-ir", 148),
+    ("slean-ir", 91),
     ("slean-kernel-lean", 176),
     ("slean-olean-abi", 58),
     ("slean-leanobj", 262),

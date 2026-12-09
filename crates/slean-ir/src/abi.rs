@@ -344,42 +344,12 @@ pub fn lean_unbox(o: Obj) -> usize {
 }
 
 #[inline]
-pub unsafe fn lean_ptr_tag(o: Obj) -> u8 {
-    unsafe { (*o).m_tag }
+fn lean_align(v: usize, a: usize) -> usize {
+    v.div_ceil(a) * a
 }
 
-#[inline]
-pub unsafe fn lean_ptr_other(o: Obj) -> u8 {
-    unsafe { (*o).m_other }
-}
-
-#[inline]
-pub unsafe fn lean_obj_tag(o: Obj) -> usize {
-    if lean_is_scalar(o) {
-        lean_unbox(o)
-    } else {
-        unsafe { lean_ptr_tag(o) as usize }
-    }
-}
-
-#[inline]
-unsafe fn get_rc(o: Obj) -> i32 {
-    unsafe { rc_atomic(o).load(std::sync::atomic::Ordering::Relaxed) }
-}
-
-#[inline]
-pub unsafe fn lean_is_st(o: Obj) -> bool {
-    unsafe { get_rc(o) > 0 }
-}
-
-#[inline]
-pub unsafe fn lean_is_persistent(o: Obj) -> bool {
-    unsafe { get_rc(o) == 0 }
-}
-
-#[inline]
-unsafe fn rc_atomic(o: Obj) -> &'static std::sync::atomic::AtomicI32 {
-    unsafe { std::sync::atomic::AtomicI32::from_ptr(&raw mut (*o).m_rc) }
+pub fn lean_io_mk_world() -> Obj {
+    lean_box(0)
 }
 
 #[cfg(feature = "memcheck")]
@@ -387,22 +357,85 @@ unsafe extern "C" {
     fn slean_memcheck_bad(o: Obj, op: *const c_char) -> !;
 }
 
-/// With `memcheck`, aborts with slean-rt's report if `o` was freed (poisoned: slean-rt's
-/// `memcheck::POISON_RC` and tag 255).
-#[inline(always)]
-unsafe fn memcheck(o: Obj, op: &std::ffi::CStr) {
-    #[cfg(feature = "memcheck")]
-    unsafe {
-        if (*o).m_rc == 0x0DB0_DEAD && (*o).m_tag == 255 && (*o).m_other == 0xDB {
-            slean_memcheck_bad(o, op.as_ptr());
-        }
-    }
-    let _ = (o, op);
+/// `lean_closure_object`.
+#[repr(C)]
+pub struct lean_closure_object {
+    pub m_header: lean_object,
+    pub m_fun: *mut c_void,
+    pub m_arity: u16,
+    pub m_num_fixed: u16,
 }
 
-#[inline]
-pub unsafe fn lean_inc_ref_n(o: Obj, n: usize) {
-    unsafe {
+/// Defines lean.h's static-inline functions, ported with their names and semantics (release
+/// configuration: mimalloc, 64-bit) over the runtime functions bound above: one audited definition
+/// for all of them. Each body is a transliteration of the lean.h function of the same name, and
+/// its contract is lean.h's: the caller passes valid objects of the kinds the C signature names
+/// (owned or borrowed as there), with indices and offsets inside the object.
+macro_rules! lean_h {
+    ($(
+        $(#[$m:meta])*
+        $vis:vis fn $name:ident $(<$($lt:lifetime),*>)? ($($a:ident: $t:ty),* $(,)?) $(-> $r:ty)?
+        $body:block
+    )*) => {
+        $(
+            $(#[$m])*
+            #[inline]
+            #[allow(unused_unsafe)]
+            $vis unsafe fn $name $(<$($lt),*>)? ($($a: $t),*) $(-> $r)? {
+                // SAFETY: lean.h's function of this name, on arguments meeting its contract (the
+                // caller's).
+                unsafe { $body }
+            }
+        )*
+    };
+}
+
+lean_h! {
+    pub fn lean_ptr_tag(o: Obj) -> u8 {
+        (*o).m_tag
+    }
+
+    pub fn lean_ptr_other(o: Obj) -> u8 {
+        (*o).m_other
+    }
+
+    pub fn lean_obj_tag(o: Obj) -> usize {
+        if lean_is_scalar(o) {
+            lean_unbox(o)
+        } else {
+            lean_ptr_tag(o) as usize
+        }
+    }
+
+    fn rc_atomic(o: Obj) -> &'static std::sync::atomic::AtomicI32 {
+        std::sync::atomic::AtomicI32::from_ptr(&raw mut (*o).m_rc)
+    }
+
+    fn get_rc(o: Obj) -> i32 {
+        rc_atomic(o).load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    pub fn lean_is_st(o: Obj) -> bool {
+        get_rc(o) > 0
+    }
+
+    pub fn lean_is_persistent(o: Obj) -> bool {
+        get_rc(o) == 0
+    }
+
+    /// With `memcheck`, aborts with slean-rt's report if `o` was freed (poisoned: slean-rt's
+    /// `memcheck::POISON_RC` and tag 255).
+    fn memcheck(o: Obj, op: &std::ffi::CStr) {
+        #[cfg(feature = "memcheck")]
+        {
+            if (*o).m_rc == 0x0DB0_DEAD && (*o).m_tag == 255 && (*o).m_other == 0xDB {
+                slean_memcheck_bad(o, op.as_ptr());
+            }
+        }
+        let _ = (o, op);
+    }
+
+    pub fn lean_inc_ref_n(o: Obj, n: usize) {
         memcheck(o, c"inc");
         if n > LEAN_RC_INC_MAX {
             lean_inc_ref_huge_n(o, n);
@@ -415,16 +448,12 @@ pub unsafe fn lean_inc_ref_n(o: Obj, n: usize) {
             rc_atomic(o).fetch_sub(n as i32, std::sync::atomic::Ordering::Relaxed);
         }
     }
-}
 
-#[inline]
-pub unsafe fn lean_inc_ref(o: Obj) {
-    unsafe { lean_inc_ref_n(o, 1) }
-}
+    pub fn lean_inc_ref(o: Obj) {
+        lean_inc_ref_n(o, 1)
+    }
 
-#[inline]
-pub unsafe fn lean_dec_ref(o: Obj) {
-    unsafe {
+    pub fn lean_dec_ref(o: Obj) {
         memcheck(o, c"dec");
         let rc = get_rc(o);
         if rc > 1 {
@@ -433,50 +462,37 @@ pub unsafe fn lean_dec_ref(o: Obj) {
             lean_dec_ref_cold(o);
         }
     }
-}
 
-#[inline]
-pub unsafe fn lean_inc(o: Obj) {
-    if !lean_is_scalar(o) {
-        unsafe { lean_inc_ref(o) }
+    pub fn lean_inc(o: Obj) {
+        if !lean_is_scalar(o) {
+            lean_inc_ref(o)
+        }
     }
-}
 
-#[inline]
-pub unsafe fn lean_inc_n(o: Obj, n: usize) {
-    if !lean_is_scalar(o) {
-        unsafe { lean_inc_ref_n(o, n) }
+    pub fn lean_inc_n(o: Obj, n: usize) {
+        if !lean_is_scalar(o) {
+            lean_inc_ref_n(o, n)
+        }
     }
-}
 
-#[inline]
-pub unsafe fn lean_dec(o: Obj) {
-    if !lean_is_scalar(o) {
-        unsafe { lean_dec_ref(o) }
+    pub fn lean_dec(o: Obj) {
+        if !lean_is_scalar(o) {
+            lean_dec_ref(o)
+        }
     }
-}
 
-#[inline]
-pub unsafe fn lean_is_exclusive(o: Obj) -> bool {
-    unsafe { get_rc(o) == 1 }
-}
-
-#[inline]
-pub unsafe fn lean_del_object(o: Obj) {
-    if !lean_is_scalar(o) {
-        unsafe { lean_free_object(o) }
+    pub fn lean_is_exclusive(o: Obj) -> bool {
+        get_rc(o) == 1
     }
-}
 
-#[inline]
-fn lean_align(v: usize, a: usize) -> usize {
-    v.div_ceil(a) * a
-}
+    pub fn lean_del_object(o: Obj) {
+        if !lean_is_scalar(o) {
+            lean_free_object(o)
+        }
+    }
 
-#[inline]
-pub unsafe fn lean_alloc_small_object(sz: usize) -> Obj {
-    let sz = lean_align(sz, LEAN_OBJECT_SIZE_DELTA);
-    unsafe {
+    pub fn lean_alloc_small_object(sz: usize) -> Obj {
+        let sz = lean_align(sz, LEAN_OBJECT_SIZE_DELTA);
         if sz <= MI_SMALL_SIZE_MAX {
             return lean_alloc_small_object_core(sz as u32);
         }
@@ -486,95 +502,244 @@ pub unsafe fn lean_alloc_small_object(sz: usize) -> Obj {
         (*o).m_cs_sz = sz as u16;
         o
     }
-}
 
-#[inline]
-pub unsafe fn lean_alloc_ctor_memory(sz: usize) -> Obj {
-    let sz1 = lean_align(sz, LEAN_OBJECT_SIZE_DELTA);
-    unsafe {
+    pub fn lean_alloc_ctor_memory(sz: usize) -> Obj {
+        let sz1 = lean_align(sz, LEAN_OBJECT_SIZE_DELTA);
         let r = lean_alloc_small_object(sz);
         if sz1 > sz {
             *((r as *mut u8).add(sz1) as *mut usize).sub(1) = 0;
         }
         r
     }
-}
 
-#[inline]
-unsafe fn lean_set_st_header(o: Obj, tag: u8, other: u8) {
-    unsafe {
+    fn lean_set_st_header(o: Obj, tag: u8, other: u8) {
         (*o).m_rc = 1;
         (*o).m_tag = tag;
         (*o).m_other = other;
     }
-}
 
-#[inline]
-pub unsafe fn lean_alloc_ctor(tag: u32, num_objs: u32, scalar_sz: u32) -> Obj {
-    debug_assert!(tag <= LEAN_MAX_CTOR_TAG as u32 && num_objs <= 255 && scalar_sz <= 1023);
-    unsafe {
+    pub fn lean_alloc_ctor(tag: u32, num_objs: u32, scalar_sz: u32) -> Obj {
+        debug_assert!(tag <= LEAN_MAX_CTOR_TAG as u32 && num_objs <= 255 && scalar_sz <= 1023);
         let o = lean_alloc_ctor_memory(8 + 8 * num_objs as usize + scalar_sz as usize);
         lean_set_st_header(o, tag as u8, num_objs as u8);
         o
     }
-}
 
-#[inline]
-pub unsafe fn lean_ctor_num_objs(o: Obj) -> usize {
-    unsafe { lean_ptr_other(o) as usize }
-}
+    pub fn lean_ctor_num_objs(o: Obj) -> usize {
+        lean_ptr_other(o) as usize
+    }
 
-#[inline]
-pub unsafe fn lean_ctor_obj_cptr(o: Obj) -> *mut Obj {
-    unsafe { (o as *mut u8).add(8) as *mut Obj }
-}
+    pub fn lean_ctor_obj_cptr(o: Obj) -> *mut Obj {
+        (o as *mut u8).add(8) as *mut Obj
+    }
 
-#[inline]
-pub unsafe fn lean_ctor_get(o: Obj, i: usize) -> Obj {
-    unsafe { *lean_ctor_obj_cptr(o).add(i) }
-}
+    pub fn lean_ctor_get(o: Obj, i: usize) -> Obj {
+        *lean_ctor_obj_cptr(o).add(i)
+    }
 
-#[inline]
-pub unsafe fn lean_ctor_set(o: Obj, i: usize, v: Obj) {
-    unsafe { *lean_ctor_obj_cptr(o).add(i) = v }
-}
+    pub fn lean_ctor_set(o: Obj, i: usize, v: Obj) {
+        *lean_ctor_obj_cptr(o).add(i) = v
+    }
 
-#[inline]
-pub unsafe fn lean_ctor_set_tag(o: Obj, tag: u8) {
-    unsafe { (*o).m_tag = tag }
-}
+    pub fn lean_ctor_set_tag(o: Obj, tag: u8) {
+        (*o).m_tag = tag
+    }
 
-#[inline]
-pub unsafe fn lean_ctor_release(o: Obj, i: usize) {
-    unsafe {
+    pub fn lean_ctor_release(o: Obj, i: usize) {
         let p = lean_ctor_obj_cptr(o).add(i);
         lean_dec(*p);
         *p = lean_box(0);
     }
+
+    pub fn lean_ctor_get_usize(o: Obj, i: usize) -> usize {
+        *(lean_ctor_obj_cptr(o).add(i) as *const usize)
+    }
+
+    pub fn lean_ctor_set_usize(o: Obj, i: usize, v: usize) {
+        *(lean_ctor_obj_cptr(o).add(i) as *mut usize) = v
+    }
+
+    pub fn lean_alloc_closure(fun: *mut c_void, arity: u32, num_fixed: u32) -> Obj {
+        debug_assert!(arity > 0 && num_fixed < arity);
+        let o = lean_alloc_object(24 + 8 * num_fixed as usize);
+        lean_set_st_header(o, LEAN_CLOSURE, 0);
+        let c = o as *mut lean_closure_object;
+        (*c).m_fun = fun;
+        (*c).m_arity = arity as u16;
+        (*c).m_num_fixed = num_fixed as u16;
+        o
+    }
+
+    pub fn lean_closure_arg_cptr(o: Obj) -> *mut Obj {
+        (o as *mut u8).add(24) as *mut Obj
+    }
+
+    pub fn lean_closure_set(o: Obj, i: usize, a: Obj) {
+        *lean_closure_arg_cptr(o).add(i) = a
+    }
+
+    pub fn lean_closure_get(o: Obj, i: usize) -> Obj {
+        *lean_closure_arg_cptr(o).add(i)
+    }
+
+    pub fn lean_box_uint32(v: u32) -> Obj {
+        lean_box(v as usize)
+    }
+
+    pub fn lean_unbox_uint32(o: Obj) -> u32 {
+        lean_unbox(o) as u32
+    }
+
+    pub fn lean_box_uint64(v: u64) -> Obj {
+        let r = lean_alloc_ctor(0, 0, 8);
+        lean_ctor_set_uint64(r, 0, v);
+        r
+    }
+
+    pub fn lean_unbox_uint64(o: Obj) -> u64 {
+        lean_ctor_get_uint64(o, 0)
+    }
+
+    pub fn lean_box_usize(v: usize) -> Obj {
+        let r = lean_alloc_ctor(0, 0, 8);
+        lean_ctor_set_usize(r, 0, v);
+        r
+    }
+
+    pub fn lean_unbox_usize(o: Obj) -> usize {
+        lean_ctor_get_usize(o, 0)
+    }
+
+    pub fn lean_box_float(v: f64) -> Obj {
+        let r = lean_alloc_ctor(0, 0, 8);
+        lean_ctor_set_float(r, 0, v);
+        r
+    }
+
+    pub fn lean_unbox_float(o: Obj) -> f64 {
+        lean_ctor_get_float(o, 0)
+    }
+
+    pub fn lean_box_float32(v: f32) -> Obj {
+        let r = lean_alloc_ctor(0, 0, 4);
+        lean_ctor_set_float32(r, 0, v);
+        r
+    }
+
+    pub fn lean_unbox_float32(o: Obj) -> f32 {
+        lean_ctor_get_float32(o, 0)
+    }
+
+    /// `lean_string_object`: header, byte size including the NUL, capacity, UTF-8 length, bytes.
+    pub fn lean_string_size(o: Obj) -> usize {
+        *((o as *const u8).add(8) as *const usize)
+    }
+
+    pub fn lean_string_cstr(o: Obj) -> *const u8 {
+        (o as *const u8).add(32)
+    }
+
+    /// The bytes of a Lean string, without the NUL terminator.
+    pub fn lean_string_bytes<'a>(o: Obj) -> &'a [u8] {
+        std::slice::from_raw_parts(lean_string_cstr(o), lean_string_size(o) - 1)
+    }
+
+    /// A new Lean string with the given contents.
+    pub fn mk_string(s: &str) -> Obj {
+        lean_mk_string_unchecked(s.as_ptr() as *const c_char, s.len(), s.chars().count())
+    }
+
+    pub fn lean_array_size(o: Obj) -> usize {
+        *((o as *const u8).add(8) as *const usize)
+    }
+
+    pub fn lean_alloc_array(size: usize, capacity: usize) -> Obj {
+        let o = lean_alloc_object(24 + 8 * capacity);
+        lean_set_st_header(o, LEAN_ARRAY, 0);
+        *((o as *mut u8).add(8) as *mut usize) = size;
+        *((o as *mut u8).add(16) as *mut usize) = capacity;
+        o
+    }
+
+    pub fn lean_array_cptr(o: Obj) -> *mut Obj {
+        (o as *mut u8).add(24) as *mut Obj
+    }
+
+    pub fn lean_usize_to_nat(n: usize) -> Obj {
+        if n <= LEAN_MAX_SMALL_NAT {
+            lean_box(n)
+        } else {
+            lean_big_usize_to_nat(n)
+        }
+    }
+
+    pub fn lean_uint64_to_nat(n: u64) -> Obj {
+        if n as usize <= LEAN_MAX_SMALL_NAT {
+            lean_box(n as usize)
+        } else {
+            lean_big_uint64_to_nat(n)
+        }
+    }
+
+    pub fn lean_usize_of_nat(a: Obj) -> usize {
+        if lean_is_scalar(a) {
+            lean_unbox(a)
+        } else {
+            lean_usize_of_big_nat(a)
+        }
+    }
+
+    pub fn lean_uint64_of_nat(a: Obj) -> u64 {
+        if lean_is_scalar(a) {
+            lean_unbox(a) as u64
+        } else {
+            lean_uint64_of_big_nat(a)
+        }
+    }
+
+    /// The limbs of a GMP-backed `Nat` object (`mpz_object`: header, `_mp_alloc`, `_mp_size`,
+    /// `_mp_d`).
+    pub fn mpz_limbs<'a>(o: Obj) -> &'a [u64] {
+        let size = *((o as *const u8).add(12) as *const i32);
+        let d = *((o as *const u8).add(16) as *const *const u64);
+        std::slice::from_raw_parts(d, size.unsigned_abs() as usize)
+    }
+
+    pub fn lean_io_result_is_ok(r: Obj) -> bool {
+        lean_ptr_tag(r) == 0
+    }
+
+    pub fn lean_io_result_get_value(r: Obj) -> Obj {
+        lean_ctor_get(r, 0)
+    }
+
+    pub fn lean_io_result_mk_ok(a: Obj) -> Obj {
+        let r = lean_alloc_ctor(0, 1, 0);
+        lean_ctor_set(r, 0, a);
+        r
+    }
+
+    pub fn lean_io_result_mk_error(e: Obj) -> Obj {
+        let r = lean_alloc_ctor(1, 1, 0);
+        lean_ctor_set(r, 0, e);
+        r
+    }
 }
 
-#[inline]
-pub unsafe fn lean_ctor_get_usize(o: Obj, i: usize) -> usize {
-    unsafe { *(lean_ctor_obj_cptr(o).add(i) as *const usize) }
-}
-
-#[inline]
-pub unsafe fn lean_ctor_set_usize(o: Obj, i: usize, v: usize) {
-    unsafe { *(lean_ctor_obj_cptr(o).add(i) as *mut usize) = v }
-}
-
+/// The scalar field accessors of constructor objects, as `lean_h!` entries: `lean_ctor_get_*` and
+/// `lean_ctor_set_*` at a byte offset from the start of the object fields.
 macro_rules! scalar_accessors {
     ($($get:ident, $set:ident: $t:ty;)*) => {
-        $(
-            #[inline]
-            pub unsafe fn $get(o: Obj, offset: usize) -> $t {
-                unsafe { ((lean_ctor_obj_cptr(o) as *const u8).add(offset) as *const $t).read_unaligned() }
-            }
-            #[inline]
-            pub unsafe fn $set(o: Obj, offset: usize, v: $t) {
-                unsafe { ((lean_ctor_obj_cptr(o) as *mut u8).add(offset) as *mut $t).write_unaligned(v) }
-            }
-        )*
+        lean_h! {
+            $(
+                pub fn $get(o: Obj, offset: usize) -> $t {
+                    ((lean_ctor_obj_cptr(o) as *const u8).add(offset) as *const $t).read_unaligned()
+                }
+                pub fn $set(o: Obj, offset: usize, v: $t) {
+                    ((lean_ctor_obj_cptr(o) as *mut u8).add(offset) as *mut $t).write_unaligned(v)
+                }
+            )*
+        }
     };
 }
 
@@ -585,229 +750,4 @@ scalar_accessors! {
     lean_ctor_get_uint64, lean_ctor_set_uint64: u64;
     lean_ctor_get_float, lean_ctor_set_float: f64;
     lean_ctor_get_float32, lean_ctor_set_float32: f32;
-}
-
-/// `lean_closure_object`.
-#[repr(C)]
-pub struct lean_closure_object {
-    pub m_header: lean_object,
-    pub m_fun: *mut c_void,
-    pub m_arity: u16,
-    pub m_num_fixed: u16,
-}
-
-#[inline]
-pub unsafe fn lean_alloc_closure(fun: *mut c_void, arity: u32, num_fixed: u32) -> Obj {
-    debug_assert!(arity > 0 && num_fixed < arity);
-    unsafe {
-        let o = lean_alloc_object(24 + 8 * num_fixed as usize);
-        lean_set_st_header(o, LEAN_CLOSURE, 0);
-        let c = o as *mut lean_closure_object;
-        (*c).m_fun = fun;
-        (*c).m_arity = arity as u16;
-        (*c).m_num_fixed = num_fixed as u16;
-        o
-    }
-}
-
-#[inline]
-pub unsafe fn lean_closure_arg_cptr(o: Obj) -> *mut Obj {
-    unsafe { (o as *mut u8).add(24) as *mut Obj }
-}
-
-#[inline]
-pub unsafe fn lean_closure_set(o: Obj, i: usize, a: Obj) {
-    unsafe { *lean_closure_arg_cptr(o).add(i) = a }
-}
-
-#[inline]
-pub unsafe fn lean_closure_get(o: Obj, i: usize) -> Obj {
-    unsafe { *lean_closure_arg_cptr(o).add(i) }
-}
-
-#[inline]
-pub unsafe fn lean_box_uint32(v: u32) -> Obj {
-    lean_box(v as usize)
-}
-
-#[inline]
-pub unsafe fn lean_unbox_uint32(o: Obj) -> u32 {
-    lean_unbox(o) as u32
-}
-
-#[inline]
-pub unsafe fn lean_box_uint64(v: u64) -> Obj {
-    unsafe {
-        let r = lean_alloc_ctor(0, 0, 8);
-        lean_ctor_set_uint64(r, 0, v);
-        r
-    }
-}
-
-#[inline]
-pub unsafe fn lean_unbox_uint64(o: Obj) -> u64 {
-    unsafe { lean_ctor_get_uint64(o, 0) }
-}
-
-#[inline]
-pub unsafe fn lean_box_usize(v: usize) -> Obj {
-    unsafe {
-        let r = lean_alloc_ctor(0, 0, 8);
-        lean_ctor_set_usize(r, 0, v);
-        r
-    }
-}
-
-#[inline]
-pub unsafe fn lean_unbox_usize(o: Obj) -> usize {
-    unsafe { lean_ctor_get_usize(o, 0) }
-}
-
-#[inline]
-pub unsafe fn lean_box_float(v: f64) -> Obj {
-    unsafe {
-        let r = lean_alloc_ctor(0, 0, 8);
-        lean_ctor_set_float(r, 0, v);
-        r
-    }
-}
-
-#[inline]
-pub unsafe fn lean_unbox_float(o: Obj) -> f64 {
-    unsafe { lean_ctor_get_float(o, 0) }
-}
-
-#[inline]
-pub unsafe fn lean_box_float32(v: f32) -> Obj {
-    unsafe {
-        let r = lean_alloc_ctor(0, 0, 4);
-        lean_ctor_set_float32(r, 0, v);
-        r
-    }
-}
-
-#[inline]
-pub unsafe fn lean_unbox_float32(o: Obj) -> f32 {
-    unsafe { lean_ctor_get_float32(o, 0) }
-}
-
-/// `lean_string_object`: header, byte size including the NUL, capacity, UTF-8 length, bytes.
-#[inline]
-pub unsafe fn lean_string_size(o: Obj) -> usize {
-    unsafe { *((o as *const u8).add(8) as *const usize) }
-}
-
-#[inline]
-pub unsafe fn lean_string_cstr(o: Obj) -> *const u8 {
-    unsafe { (o as *const u8).add(32) }
-}
-
-/// The bytes of a Lean string, without the NUL terminator.
-#[inline]
-pub unsafe fn lean_string_bytes<'a>(o: Obj) -> &'a [u8] {
-    unsafe { std::slice::from_raw_parts(lean_string_cstr(o), lean_string_size(o) - 1) }
-}
-
-/// A new Lean string with the given contents.
-pub unsafe fn mk_string(s: &str) -> Obj {
-    unsafe { lean_mk_string_unchecked(s.as_ptr() as *const c_char, s.len(), s.chars().count()) }
-}
-
-#[inline]
-pub unsafe fn lean_array_size(o: Obj) -> usize {
-    unsafe { *((o as *const u8).add(8) as *const usize) }
-}
-
-#[inline]
-pub unsafe fn lean_alloc_array(size: usize, capacity: usize) -> Obj {
-    unsafe {
-        let o = lean_alloc_object(24 + 8 * capacity);
-        lean_set_st_header(o, LEAN_ARRAY, 0);
-        *((o as *mut u8).add(8) as *mut usize) = size;
-        *((o as *mut u8).add(16) as *mut usize) = capacity;
-        o
-    }
-}
-
-#[inline]
-pub unsafe fn lean_array_cptr(o: Obj) -> *mut Obj {
-    unsafe { (o as *mut u8).add(24) as *mut Obj }
-}
-
-#[inline]
-pub unsafe fn lean_usize_to_nat(n: usize) -> Obj {
-    if n <= LEAN_MAX_SMALL_NAT {
-        lean_box(n)
-    } else {
-        unsafe { lean_big_usize_to_nat(n) }
-    }
-}
-
-#[inline]
-pub unsafe fn lean_uint64_to_nat(n: u64) -> Obj {
-    if n as usize <= LEAN_MAX_SMALL_NAT {
-        lean_box(n as usize)
-    } else {
-        unsafe { lean_big_uint64_to_nat(n) }
-    }
-}
-
-#[inline]
-pub unsafe fn lean_usize_of_nat(a: Obj) -> usize {
-    if lean_is_scalar(a) {
-        lean_unbox(a)
-    } else {
-        unsafe { lean_usize_of_big_nat(a) }
-    }
-}
-
-#[inline]
-pub unsafe fn lean_uint64_of_nat(a: Obj) -> u64 {
-    if lean_is_scalar(a) {
-        lean_unbox(a) as u64
-    } else {
-        unsafe { lean_uint64_of_big_nat(a) }
-    }
-}
-
-/// The limbs of a GMP-backed `Nat` object (`mpz_object`: header, `_mp_alloc`, `_mp_size`, `_mp_d`).
-pub unsafe fn mpz_limbs<'a>(o: Obj) -> &'a [u64] {
-    unsafe {
-        let size = *((o as *const u8).add(12) as *const i32);
-        let d = *((o as *const u8).add(16) as *const *const u64);
-        std::slice::from_raw_parts(d, size.unsigned_abs() as usize)
-    }
-}
-
-#[inline]
-pub fn lean_io_mk_world() -> Obj {
-    lean_box(0)
-}
-
-#[inline]
-pub unsafe fn lean_io_result_is_ok(r: Obj) -> bool {
-    unsafe { lean_ptr_tag(r) == 0 }
-}
-
-#[inline]
-pub unsafe fn lean_io_result_get_value(r: Obj) -> Obj {
-    unsafe { lean_ctor_get(r, 0) }
-}
-
-#[inline]
-pub unsafe fn lean_io_result_mk_ok(a: Obj) -> Obj {
-    unsafe {
-        let r = lean_alloc_ctor(0, 1, 0);
-        lean_ctor_set(r, 0, a);
-        r
-    }
-}
-
-#[inline]
-pub unsafe fn lean_io_result_mk_error(e: Obj) -> Obj {
-    unsafe {
-        let r = lean_alloc_ctor(1, 1, 0);
-        lean_ctor_set(r, 0, e);
-        r
-    }
 }
