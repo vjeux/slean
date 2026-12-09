@@ -23,3 +23,5 @@ Lean.PrettyPrinter.Delaborator.delabOfNat = delab_builtins::entries6::delab_of_n
 Lean.PrettyPrinter.Delaborator.delabNeg = delab_builtins::entries6::delab_neg
 Lean.PrettyPrinter.Delaborator.delabHDiv = delab_builtins::entries6::delab_h_div
 Lean.PrettyPrinter.Delaborator.delabOfScientific = delab_builtins::entries6::delab_of_scientific
+Lean.PrettyPrinter.Delaborator.delabCond = delab_builtins::entries7::delab_cond
+Lean.PrettyPrinter.Delaborator.delabNamedPattern = delab_builtins::entries7::delab_named_pattern

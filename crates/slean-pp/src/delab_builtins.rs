@@ -1021,3 +1021,82 @@ pub mod entries6 {
         super::delab_of_scientific(m)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// `bif` and named patterns
+
+/// `delabCond`: `bif c then t else e`.
+pub fn delab_cond(m: &mut DelabM<'_>) -> RS {
+    if opt(m, crate::delab_options::get_pp_explicit)?
+        || !opt(m, crate::delab_options::get_pp_notation)?
+    {
+        return failure(m);
+    }
+    with_over_app_fn(m, 4, |m| {
+        use crate::delab_basic::{delab, with_app_arg, with_app_fn};
+        if lean_calls::lean::expr::get_app_num_args(&get_expr(m)) != Nat::small(4) {
+            return failure(m);
+        }
+        let c = with_app_fn(m, |m| with_app_fn(m, |m| with_app_arg(m, delab)))?;
+        let t = with_app_fn(m, |m| with_app_arg(m, delab))?;
+        let e = with_app_arg(m, delab)?;
+        let info = ref_info(m);
+        Ok(TSyntax::mk(node(
+            &info,
+            name(&["boolIfThenElse"]),
+            vec![
+                atom(&info, "bif"),
+                c.raw().clone(),
+                atom(&info, "then"),
+                t.raw().clone(),
+                atom(&info, "else"),
+                e.raw().clone(),
+            ],
+        )))
+    })
+}
+
+/// `delabNamedPattern`: `x@h:p` inside patterns.
+pub fn delab_named_pattern(m: &mut DelabM<'_>) -> RS {
+    use crate::delab_basic::{delab, with_app_arg, with_app_fn};
+    if !m.ctx().in_pattern() {
+        return failure(m);
+    }
+    if lean_calls::lean::expr::get_app_num_args(&get_expr(m)) != Nat::small(4) {
+        return failure(m);
+    }
+    let x = with_app_fn(m, |m| with_app_fn(m, |m| with_app_arg(m, delab)))?;
+    let p = with_app_fn(m, |m| with_app_arg(m, delab))?;
+    let h = with_app_arg(m, delab)?;
+    if !matches!(
+        x.raw().view(),
+        lean_types::init::prelude::SyntaxView::Ident { .. }
+    ) {
+        return failure(m);
+    }
+    let info = ref_info(m);
+    let hpart = node(
+        &info,
+        name(&["null"]),
+        vec![h.raw().clone(), atom(&info, ":")],
+    );
+    Ok(TSyntax::mk(node(
+        &info,
+        term_kind("namedPattern"),
+        vec![x.raw().clone(), atom(&info, "@"), hpart, p.raw().clone()],
+    )))
+}
+
+/// Port entries of `delabCond` and `delabNamedPattern`.
+pub mod entries7 {
+    use super::*;
+
+    /// `delabCond`.
+    pub fn delab_cond(m: &mut DelabM<'_>) -> RS {
+        super::delab_cond(m)
+    }
+    /// `delabNamedPattern`.
+    pub fn delab_named_pattern(m: &mut DelabM<'_>) -> RS {
+        super::delab_named_pattern(m)
+    }
+}
