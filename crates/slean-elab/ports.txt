@@ -520,3 +520,7 @@ _private.Lean.Elab.Binders.0.Lean.Elab.Term.elabBindersAux = binders::elab_binde
 Lean.Elab.Term.elabBindersEx = binders::elab_binders_ex
 Lean.Elab.Term.elabBinders = binders::elab_binders
 Lean.Elab.Term.elabBinder = binders::elab_binder
+_private.Lean.Elab.Binders.0.Lean.Elab.Term.FunBinders.propagateExpectedType = binders::fun_binders_propagate_expected_type
+_private.Lean.Elab.Binders.0.Lean.Elab.Term.FunBinders.elabFunBinderViews = binders::fun_binders_elab_fun_binder_views
+Lean.Elab.Term.FunBinders.elabFunBindersAux = binders::fun_binders_elab_fun_binders_aux
+Lean.Elab.Term.elabFunBinders = binders::elab_fun_binders

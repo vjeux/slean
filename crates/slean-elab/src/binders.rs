@@ -567,3 +567,175 @@ pub fn elab_binder(m: &mut TermM<'_>, binder: Syntax, x: Obj) -> TermResult<Obj>
     });
     elab_binders(m, LArray::from_vec(vec![binder]), k.into_obj())
 }
+
+// `FunBinders`: the binders of `fun`, elaborated into an explicit local context.
+
+use lean_types::lean::elab::binders::{State as FunBindersState, StateApi as FunBindersStateApi};
+
+/// `withLCtx lctx localInsts x` in `TermElabM`.
+fn with_lctx<T>(
+    m: &mut TermM<'_>,
+    lctx: lean_types::lean::local_context::LocalContext,
+    local_insts: LArray<lean_types::lean::metavar_context::LocalInstance>,
+    x: impl FnOnce(&mut TermM<'_>) -> TermResult<T>,
+) -> TermResult<T> {
+    use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
+    let ctx = MetaContextApi::with_local_instances(
+        MetaContextApi::with_lctx(m.inner().ctx().clone(), lctx),
+        local_insts,
+    );
+    crate::term::term_elab_m::with_meta_ctx(m, &ctx, x)
+}
+
+/// `FunBinders.propagateExpectedType fvar fvarType s`: the expected type moved past the binder
+/// (its domain unified with the binder's type) when it is a function type.
+pub fn fun_binders_propagate_expected_type(
+    m: &mut TermM<'_>,
+    fvar: &Expr,
+    fvar_type: Expr,
+    s: FunBindersState,
+) -> TermResult<FunBindersState> {
+    use lean_types::lean::expr::ExprView;
+    let Some(expected_type) = s.expected_type_q().get().cloned() else {
+        return Ok(s);
+    };
+    let expected_type = lean_calls::lean::meta::basic::whnf_forall(m.inner_mut(), expected_type)?;
+    match expected_type.view() {
+        ExprView::ForallE {
+            binder_type, body, ..
+        } => {
+            let d = lean_calls::lean::expr::cleanup_annotations(binder_type.clone());
+            lean_calls::lean::meta::basic::is_expr_def_eq(m.inner_mut(), fvar_type, d)?;
+            let b = lean_calls::lean::expr::instantiate1(body, fvar);
+            Ok(s.with_expected_type_q(LOption::some(b)))
+        }
+        _ => Ok(s.with_expected_type_q(LOption::none())),
+    }
+}
+
+/// `FunBinders.elabFunBinderViews binderViews i s`: binder views `i` on elaborated into `s`'s
+/// local context (each step inside the previous one's `withRef`/`withLCtx`, as Lean nests them).
+pub fn fun_binders_elab_fun_binder_views(
+    m: &mut TermM<'_>,
+    binder_views: LArray<BinderView>,
+    i: Nat,
+    s: FunBindersState,
+) -> TermResult<FunBindersState> {
+    use lean_types::lean::metavar_context::{LocalInstance, LocalInstanceApi};
+    let Some(binder_view) = i
+        .to_u64()
+        .and_then(|j| binder_views.get(j as usize))
+        .cloned()
+    else {
+        return Ok(s);
+    };
+    ensure_atomic_binder_name(m, &binder_view)?;
+    let (lctx0, insts0) = (s.lctx().clone(), s.local_insts().clone());
+    let type_ref = binder_view.r#type().clone();
+    crate::term::term_elab_m::with_ref(m, &type_ref, move |m| {
+        with_lctx(m, lctx0, insts0, move |m| {
+            let r#type = elab_type(m, binder_view.r#type().clone())?;
+            register_failed_to_infer_binder_type_info(m, r#type.clone(), binder_view.clone())?;
+            let fvar_id =
+                lean_calls::lean::elab::binders::mk_fresh_fvar_id_at_elab_fun_binder_views(m)?;
+            let fvar = lean_calls::lean::expr::mk_f_var(fvar_id.clone());
+            let fvars = s.fvars().clone().push(fvar.clone());
+            let s = s.with_fvars(fvars);
+            let id = lean_calls::init::prelude::get_id(binder_view.id());
+            let kind = lean_calls::lean::local_context::of_binder_name(&id);
+            let lctx = lean_calls::lean::local_context::mk_local_decl(
+                s.lctx().clone(),
+                fvar_id.clone(),
+                id,
+                r#type.clone(),
+                binder_view.bi() as u8,
+                kind,
+            );
+            crate::term::term_elab_m::add_term_info_prime(
+                m,
+                binder_view.r#ref().clone(),
+                fvar.clone(),
+                LOption::none(),
+                LOption::some(lctx.clone()),
+                Name::anonymous(),
+                true,
+                false,
+            )?;
+            let ty2 = r#type.clone();
+            let s = crate::term::term_elab_m::with_ref(m, binder_view.id(), |m| {
+                fun_binders_propagate_expected_type(m, &fvar, ty2, s)
+            })?;
+            let s = s.with_lctx(lctx);
+            let class_q = lean_calls::lean::meta::basic::is_class_q(m.inner_mut(), r#type)?;
+            let next = i.add(&Nat::from_u64(1));
+            match class_q.get() {
+                Some(class_name) if kind == 0 => {
+                    let insts = s.local_insts().clone().push(LocalInstance::mk(
+                        class_name.clone(),
+                        lean_calls::lean::expr::mk_f_var(fvar_id),
+                    ));
+                    fun_binders_elab_fun_binder_views(
+                        m,
+                        binder_views,
+                        next,
+                        s.with_local_insts(insts),
+                    )
+                }
+                _ => fun_binders_elab_fun_binder_views(m, binder_views, next, s),
+            }
+        })
+    })
+}
+
+/// `FunBinders.elabFunBindersAux binders i s`: binder syntax `i` on elaborated into `s`.
+pub fn fun_binders_elab_fun_binders_aux(
+    m: &mut TermM<'_>,
+    binders: &LArray<Syntax>,
+    i: Nat,
+    s: FunBindersState,
+) -> TermResult<FunBindersState> {
+    let mut s = s;
+    let mut i = i;
+    while let Some(b) = i.to_u64().and_then(|j| binders.get(j as usize)).cloned() {
+        let binder_views = to_binder_views(m, b)?;
+        s = fun_binders_elab_fun_binder_views(m, binder_views, Nat::from_u64(0), s)?;
+        i = i.add(&Nat::from_u64(1));
+    }
+    Ok(s)
+}
+
+/// `elabFunBinders binders expectedType? x`: `x` run on the binders' free variables (in their
+/// local context) and the expected type moved past them.
+pub fn elab_fun_binders(
+    m: &mut TermM<'_>,
+    binders: &LArray<Syntax>,
+    expected_type_q: LOption<Expr>,
+    x: Obj,
+) -> TermResult<Obj> {
+    use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
+    if binders.len() == 0 {
+        return lean_obj::closure::Closure::cast_ref(&x)
+            .call(
+                m,
+                vec![LArray::<Expr>::new().into_obj(), expected_type_q.into_obj()],
+            )
+            .map_err(Exception::from_obj);
+    }
+    let (lctx, local_insts) = {
+        let c = m.inner().ctx();
+        (c.lctx().clone(), c.local_instances().clone())
+    };
+    let s0 = FunBindersState::mk(LArray::new(), lctx, local_insts, expected_type_q);
+    let s = fun_binders_elab_fun_binders_aux(m, binders, Nat::from_u64(0), s0)?;
+    let (lctx, insts, fvars, et) = (
+        s.lctx().clone(),
+        s.local_insts().clone(),
+        s.fvars().clone(),
+        s.expected_type_q().clone(),
+    );
+    with_lctx(m, lctx, insts, move |m| {
+        lean_obj::closure::Closure::cast_ref(&x)
+            .call(m, vec![fvars.into_obj(), et.into_obj()])
+            .map_err(Exception::from_obj)
+    })
+}
