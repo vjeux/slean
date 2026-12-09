@@ -142,3 +142,63 @@ fn typed_entries_with_closures_version_by_contents() {
     assert_eq!(fp("a"), fp("a"));
     assert_ne!(fp("a"), fp("b"));
 }
+
+/// A thunk's code for the tests: the table `[1, 2, 3]` (the before-state's table with one entry
+/// more).
+extern "C" fn table3(_unit: *mut slean_rt::lean::lean_object) -> *mut slean_rt::lean::lean_object {
+    lean_obj::ffi::into_raw(table(&[1, 2, 3]))
+}
+
+/// A thunk's code for the tests: the table `[1, 2]`, equal to the before-state's.
+extern "C" fn table2(_unit: *mut slean_rt::lean::lean_object) -> *mut slean_rt::lean::lean_object {
+    lean_obj::ffi::into_raw(table(&[1, 2]))
+}
+
+fn table(xs: &[usize]) -> Obj {
+    LArray::from_vec(xs.iter().map(|&x| Obj::boxed(x)).collect()).into_obj()
+}
+
+/// An unevaluated thunk running `code`.
+fn lazy(
+    code: extern "C" fn(*mut slean_rt::lean::lean_object) -> *mut slean_rt::lean::lean_object,
+) -> Obj {
+    // SAFETY: `code` takes the unit argument and returns an owned object; the closure (arity 1,
+    // nothing captured) is owned by the new thunk.
+    unsafe {
+        let c = lean_obj::closure::Closure::pap(code as *const std::ffi::c_void, 1, vec![]);
+        lean_obj::ffi::from_raw::<Obj>(slean_rt::lean::lean_mk_thunk(lean_obj::ffi::into_raw(
+            c.into_obj(),
+        )))
+    }
+}
+
+/// spec 030 FR4: a state built lazily (Batteries' NameMapExtension: a `Thunk (NameMap α)` that
+/// each entry changes with `Thunk.map`) versions by its value: the after-state's thunk is
+/// computed and compared with the before-state's by content, a rebuilt equal value being a net
+/// no-op and a new entry a content diff, not an opaque write.
+#[test]
+fn typed_thunk_states_version_by_value() {
+    keyed::set_state_fn(state_at);
+    // SAFETY: `lean_thunk_pure` takes the value it holds.
+    let before = unsafe {
+        lean_obj::ffi::from_raw::<Obj>(slean_rt::lean::lean_thunk_pure(lean_obj::ffi::into_raw(
+            table(&[1, 2]),
+        )))
+    };
+    let ((), mut rec) = recording(|| keyed::write_state(46, 0, before.clone()));
+    assert_eq!(
+        keyed::drop_noop_states(&mut rec, 1, &env_of(vec![lazy(table2)])),
+        1
+    );
+    assert!(rec.writes.is_empty());
+    let ((), mut rec) = recording(|| keyed::write_state(47, 0, before.clone()));
+    assert_eq!(
+        keyed::drop_noop_states(&mut rec, 1, &env_of(vec![lazy(table3)])),
+        0
+    );
+    assert_eq!(rec.writes, vec![Read::Ext { ext: 47 }]);
+    assert!(
+        rec.entries.iter().any(|e| e.0 == 47),
+        "not versioned by content"
+    );
+}

@@ -165,6 +165,7 @@ pub fn add_entry(
         // Closures by contents: an attribute's entry holds its handler (`macro_rules`, `syntax`).
         let efp = lean_obj::graph::Walk::new(ENTRY_BUDGET)
             .closures()
+            .force_thunks()
             .fingerprint(&b);
         slean_record::write_ext_entry(fp, efp);
         if efp.is_some() {

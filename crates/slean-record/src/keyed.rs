@@ -56,6 +56,7 @@ pub fn write(ext: Fp, key: &Name, entry: &lean_obj::Obj) {
     if crate::recording_enabled() {
         match lean_obj::graph::Walk::new(ENTRY_BUDGET)
             .closures()
+            .force_thunks()
             .fingerprint(entry)
         {
             Some(v) => crate::write_ext_key(ext, name_fp(key), v),
@@ -79,6 +80,7 @@ pub fn write_entry(ext: Fp, entry: &lean_obj::Obj) {
             ext,
             lean_obj::graph::Walk::new(ENTRY_BUDGET)
                 .closures()
+                .force_thunks()
                 .fingerprint(entry),
         );
     }
@@ -142,6 +144,7 @@ pub fn drop_noop_states(rec: &mut crate::Recording, depth: usize, env: &lean_obj
         let diff = state_at(env, idx).and_then(|after| {
             lean_obj::graph::Walk::new(STATE_BUDGET)
                 .closures()
+                .force_thunks()
                 .diff(&after, &before)
         });
         match diff {

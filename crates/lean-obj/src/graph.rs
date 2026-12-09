@@ -14,7 +14,7 @@ use crate::obj::Obj;
 use slean_rt::lean::{
     LeanArray, LeanClosure, LeanMaxCtorTag, LeanRef, LeanScalarArray, LeanString, LeanThunk,
     lean_array_object, lean_closure_object, lean_ctor_obj_cptr, lean_ctor_scalar_cptr, lean_object,
-    lean_ref_object, lean_sarray_object, lean_string_object, lean_thunk_object,
+    lean_ref_object, lean_sarray_object, lean_string_object, lean_thunk_get, lean_thunk_object,
 };
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::Ordering;
@@ -48,8 +48,13 @@ enum Node<'a> {
 }
 
 /// Reads `o`'s layout by its tag (lean.h, v4.36.0, whose names the tag constants keep).
-#[allow(non_upper_case_globals)]
 fn node(o: &Obj) -> Node<'_> {
+    node_in(o, false)
+}
+
+/// [`node`]; with `force`, a thunk not computed yet is computed first ([`Walk::force_thunks`]).
+#[allow(non_upper_case_globals)]
+fn node_in(o: &Obj, force: bool) -> Node<'_> {
     let Some(tag) = o.tag() else {
         return Node::Scalar(o.addr());
     };
@@ -123,9 +128,13 @@ fn node(o: &Obj) -> Node<'_> {
         }
         LeanThunk => {
             // SAFETY: a thunk's `m_value` is null until computed, then a valid object it owns
-            // and never changes again.
+            // and never changes again; `lean_thunk_get` (the runtime's forcing: the closure runs
+            // once, concurrent forcers wait for it) borrows the live thunk and computes it.
             let value = unsafe {
                 let t = p as *const lean_thunk_object;
+                if force {
+                    lean_thunk_get(p);
+                }
                 let v = (*t).m_value.load(Ordering::Acquire);
                 (!v.is_null()).then(|| &*(std::ptr::addr_of!((*t).m_value) as *const Obj))
             };
@@ -165,6 +174,7 @@ pub struct Walk {
     budget: usize,
     contents: bool,
     closures: bool,
+    force_thunks: bool,
     /// The nodes of a diff's `before` met along the diffed paths (each node walked and its
     /// fields), by address: their path of field indices from `before`'s root.
     before_paths: HashMap<usize, Vec<u32>>,
@@ -180,6 +190,7 @@ impl Walk {
             budget,
             contents: false,
             closures: false,
+            force_thunks: false,
             before_paths: HashMap::new(),
             ref_memo: HashMap::new(),
         }
@@ -202,6 +213,15 @@ impl Walk {
         self
     }
 
+    /// Computes the thunks not computed yet (the runtime's own forcing: the value any reader gets)
+    /// and digests every thunk by its value, a diff comparing thunks by their values: an extension
+    /// state built lazily (a `Thunk (NameMap α)` changed by `Thunk.map`) versions by content.
+    /// For recording only: forcing runs the thunk's code earlier than a reader would.
+    pub fn force_thunks(mut self) -> Walk {
+        self.force_thunks = true;
+        self
+    }
+
     /// `o`'s structural digest; `None` past the budget, or for an object with an identity only.
     pub fn fingerprint(&mut self, o: &Obj) -> Option<u128> {
         self.fingerprint_in(o, false)
@@ -210,7 +230,7 @@ impl Walk {
     /// [`Walk::fingerprint`], or with `by_ref` a digest in which every node of the current diff's
     /// `before` met so far ([`Walk::before_paths`]) is the reference to its path.
     fn fingerprint_in(&mut self, o: &Obj, by_ref: bool) -> Option<u128> {
-        let n = node(o);
+        let n = node_in(o, self.force_thunks);
         if let Node::Scalar(raw) = n {
             return Some(scalar_digest(raw));
         }
@@ -279,7 +299,7 @@ impl Walk {
                     b.extend_from_slice(&self.fingerprint_in(f, by_ref)?.to_le_bytes());
                 }
             }
-            Node::Thunk(Some(v)) if self.contents => {
+            Node::Thunk(Some(v)) if self.contents || self.force_thunks => {
                 b.push(LeanThunk);
                 b.extend_from_slice(&self.fingerprint_in(v, by_ref)?.to_le_bytes());
             }
@@ -341,7 +361,11 @@ impl Walk {
                     return None;
                 }
                 self.budget -= 1;
-                let pairs: Vec<(Obj, Obj)> = match (node(&a), node(&b)) {
+                let force = self.force_thunks;
+                let pairs: Vec<(Obj, Obj)> = match (node_in(&a, force), node_in(&b, force)) {
+                    (Node::Thunk(Some(va)), Node::Thunk(Some(vb))) if force => {
+                        vec![(va.clone(), vb.clone())]
+                    }
                     (
                         Node::Ctor {
                             tag: ta,
@@ -385,8 +409,9 @@ impl Walk {
         if depth == 0 {
             return;
         }
-        let (fields, depth): (&[Obj], u8) = match node(o) {
+        let (fields, depth): (&[Obj], u8) = match node_in(o, self.force_thunks) {
             Node::Ctor { fields, .. } => (fields, depth - 1),
+            Node::Thunk(Some(v)) if self.force_thunks => (std::slice::from_ref(v), depth - 1),
             Node::Array(fields) => (fields, 0),
             _ => return,
         };
@@ -441,24 +466,34 @@ impl Walk {
             return None;
         }
         self.budget -= 1;
-        let (fields_a, fields_b, tag, scalars) = match (node(after), node(before)) {
-            (
-                Node::Ctor {
-                    tag: ta,
-                    fields: fa,
-                    scalars: sa,
-                },
-                Node::Ctor {
-                    tag: tb,
-                    fields: fb,
-                    scalars: sb,
-                },
-            ) if ta == tb && fa.len() == fb.len() && sa.len() == sb.len() => {
-                (fa, fb, ta, Some((sa, sb)))
-            }
-            (Node::Array(fa), Node::Array(fb)) if fa.len() == fb.len() => (fa, fb, LeanArray, None),
-            _ => return whole(self),
-        };
+        let force = self.force_thunks;
+        let (fields_a, fields_b, tag, scalars) =
+            match (node_in(after, force), node_in(before, force)) {
+                (Node::Thunk(Some(va)), Node::Thunk(Some(vb))) if force => (
+                    std::slice::from_ref(va),
+                    std::slice::from_ref(vb),
+                    LeanThunk,
+                    None,
+                ),
+                (
+                    Node::Ctor {
+                        tag: ta,
+                        fields: fa,
+                        scalars: sa,
+                    },
+                    Node::Ctor {
+                        tag: tb,
+                        fields: fb,
+                        scalars: sb,
+                    },
+                ) if ta == tb && fa.len() == fb.len() && sa.len() == sb.len() => {
+                    (fa, fb, ta, Some((sa, sb)))
+                }
+                (Node::Array(fa), Node::Array(fb)) if fa.len() == fb.len() => {
+                    (fa, fb, LeanArray, None)
+                }
+                _ => return whole(self),
+            };
         let mut buf: Vec<u8> = vec![3, tag];
         let mut changed = false;
         for (i, (fa, fb)) in fields_a.iter().zip(fields_b).enumerate() {
