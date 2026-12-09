@@ -11,3 +11,6 @@ _private.Lean.Meta.Tactic.Lets.0.Lean.Meta.extractLetsImp = meta::tactic::lets::
 Lean.Meta.repeat'Core = meta::tactic::repeat::repeat_core_export (unchecked)
 Lean.Meta.repeat' = meta::tactic::repeat::repeat_export (unchecked)
 Lean.Meta.repeat1' = meta::tactic::repeat::repeat1_export (unchecked)
+# Ported, switched off until their batch's landing gate (spec 004 FR3): the entries for
+# Lean.Meta.Tactic.Apply, Lean.Meta.Tactic.Constructor and Lean.Elab.Tactic.Basic are in
+# meta/tactic/{apply,constructor}.rs and elab/tactic/basic.rs (their `exports` modules).

@@ -1,4 +1,6 @@
 import Lean
+-- env: SLEAN_RUST=none
+-- env: SLEAN_RUST=all
 /-!
 Differential test of the safe ports of `Lean.Meta.Tactic.Apply` and `Lean.Meta.Tactic.Constructor`
 (crates/slean-tactic/src/meta/tactic/{apply,constructor}.rs). Each `SleanTactic` declaration is a

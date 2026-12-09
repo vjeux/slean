@@ -279,8 +279,7 @@ pub fn apply_n(
     approx: Nat,
 ) -> MetaResult<List<MVarId>> {
     crate::init_ports();
-    let n = n.to_small().expect("a small count");
-    apply_port::apply_n(m, &g, e, n, flag(&approx))
+    apply_port::apply_n(m, &g, e, &n, flag(&approx))
 }
 
 pub fn split_and(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<List<MVarId>> {
@@ -301,9 +300,7 @@ pub fn nth_constructor(
     g: MVarId,
 ) -> MetaResult<List<MVarId>> {
     crate::init_ports();
-    let idx = idx.to_small().expect("a small index");
-    let expected = expected.get().map(|n| n.to_small().expect("a small count"));
-    apply_port::nth_constructor(m, &name, idx, expected, &g)
+    apply_port::nth_constructor(m, &name, &idx, expected.get(), &g)
 }
 
 pub fn iff_of_eq(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<MVarId> {
@@ -355,6 +352,81 @@ lean_obj::export! {
     native fn l_SleanTactic_subsingletonElim(g: lean_types::lean::expr::MVarId, s0: slot, s1: slot, s2: slot, s3: slot, w: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_> = crate::selftest::subsingleton_elim boxed l_SleanTactic_subsingletonElim___boxed;
     native fn l_SleanTactic_constructorCore(g: lean_types::lean::expr::MVarId, cfg: lean_types::init::meta::defs::ApplyConfig, find_all: lean_obj::Nat, s0: slot, s1: slot, s2: slot, s3: slot, w: void) -> eio lean_types::Prod<lean_types::List<lean_types::lean::expr::MVarId>, lean_obj::LArray<lean_types::init::prelude::Name>> via lean_types::monad::MetaM<'_> = crate::selftest::constructor_core boxed l_SleanTactic_constructorCore___boxed;
     native fn l_SleanTactic_existsIntro(g: lean_types::lean::expr::MVarId, wit: lean_types::lean::expr::Expr, s0: slot, s1: slot, s2: slot, s3: slot, w: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_> = crate::selftest::exists_intro boxed l_SleanTactic_existsIntro___boxed;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Elab.Tactic.Basic (tests/lean/basic_ops.lean): the exported port functions themselves.
+
+use crate::elab::tactic::basic::exports as basic;
+
+pub fn tag_untagged_goals(
+    t: &mut TacticM<'_>,
+    parent: Name,
+    suffix: Name,
+    gs: List<MVarId>,
+) -> TacticResult<()> {
+    basic::tag_untagged_goals(t, parent, suffix, &gs)
+}
+
+pub fn close_main_goal(t: &mut TacticM<'_>, n: Name, val: Expr, check: Nat) -> TacticResult<()> {
+    basic::close_main_goal(t, n, val, flag(&check))
+}
+
+pub fn unit_of(t: TacticResult<()>) -> TacticResult<Obj> {
+    t.map(|()| unit())
+}
+
+pub fn done(t: &mut TacticM<'_>) -> TacticResult<Obj> {
+    unit_of(basic::done(t))
+}
+
+pub fn replace_main_goal(t: &mut TacticM<'_>, gs: List<MVarId>) -> TacticResult<Obj> {
+    unit_of(basic::replace_main_goal(t, gs))
+}
+
+pub fn push_goals(t: &mut TacticM<'_>, gs: List<MVarId>) -> TacticResult<Obj> {
+    unit_of(basic::push_goals(t, gs))
+}
+
+pub fn append_goals(t: &mut TacticM<'_>, gs: List<MVarId>) -> TacticResult<Obj> {
+    unit_of(basic::append_goals(t, gs))
+}
+
+pub fn tag_untagged_goals_probe(
+    t: &mut TacticM<'_>,
+    parent: Name,
+    suffix: Name,
+    gs: List<MVarId>,
+) -> TacticResult<Obj> {
+    unit_of(tag_untagged_goals(t, parent, suffix, gs))
+}
+
+pub fn close_main_goal_probe(
+    t: &mut TacticM<'_>,
+    n: Name,
+    val: Expr,
+    check: Nat,
+) -> TacticResult<Obj> {
+    unit_of(close_main_goal(t, n, val, check))
+}
+
+lean_obj::export! {
+    native fn l_SleanTactic_getMainGoal(s0: slot, s1: slot, s2: slot, s3: slot, s4: slot, s5: slot, s6: slot, s7: slot, w: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::TacticM<'_> = crate::elab::tactic::basic::exports::get_main_goal boxed l_SleanTactic_getMainGoal___boxed;
+    native fn l_SleanTactic_popMainGoal(s0: slot, s1: slot, s2: slot, s3: slot, s4: slot, s5: slot, s6: slot, s7: slot, w: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::TacticM<'_> = crate::elab::tactic::basic::exports::pop_main_goal boxed l_SleanTactic_popMainGoal___boxed;
+    native fn l_SleanTactic_getUnsolvedGoals(s0: slot, s1: slot, s2: slot, s3: slot, s4: slot, s5: slot, s6: slot, s7: slot, w: void) -> eio lean_types::List<lean_types::lean::expr::MVarId> via lean_types::monad::TacticM<'_> = crate::elab::tactic::basic::exports::get_unsolved_goals boxed l_SleanTactic_getUnsolvedGoals___boxed;
+    native fn l_SleanTactic_replaceMainGoal(gs: lean_types::List<lean_types::lean::expr::MVarId>, s0: slot, s1: slot, s2: slot, s3: slot, s4: slot, s5: slot, s6: slot, s7: slot, w: void) -> eio lean_obj::Obj via lean_types::monad::TacticM<'_> = crate::selftest::replace_main_goal boxed l_SleanTactic_replaceMainGoal___boxed;
+    native fn l_SleanTactic_pushGoals(gs: lean_types::List<lean_types::lean::expr::MVarId>, s0: slot, s1: slot, s2: slot, s3: slot, s4: slot, s5: slot, s6: slot, s7: slot, w: void) -> eio lean_obj::Obj via lean_types::monad::TacticM<'_> = crate::selftest::push_goals boxed l_SleanTactic_pushGoals___boxed;
+    native fn l_SleanTactic_appendGoals(gs: lean_types::List<lean_types::lean::expr::MVarId>, s0: slot, s1: slot, s2: slot, s3: slot, s4: slot, s5: slot, s6: slot, s7: slot, w: void) -> eio lean_obj::Obj via lean_types::monad::TacticM<'_> = crate::selftest::append_goals boxed l_SleanTactic_appendGoals___boxed;
+    native fn l_SleanTactic_getMainTag(s0: slot, s1: slot, s2: slot, s3: slot, s4: slot, s5: slot, s6: slot, s7: slot, w: void) -> eio lean_types::init::prelude::Name via lean_types::monad::TacticM<'_> = crate::elab::tactic::basic::exports::get_main_tag boxed l_SleanTactic_getMainTag___boxed;
+    native fn l_SleanTactic_getMainTarget(s0: slot, s1: slot, s2: slot, s3: slot, s4: slot, s5: slot, s6: slot, s7: slot, w: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TacticM<'_> = crate::elab::tactic::basic::exports::get_main_target boxed l_SleanTactic_getMainTarget___boxed;
+    native fn l_SleanTactic_done(s0: slot, s1: slot, s2: slot, s3: slot, s4: slot, s5: slot, s6: slot, s7: slot, w: void) -> eio lean_obj::Obj via lean_types::monad::TacticM<'_> = crate::selftest::done boxed l_SleanTactic_done___boxed;
+    native fn l_SleanTactic_focus(x: lean_obj::Obj, s0: slot, s1: slot, s2: slot, s3: slot, s4: slot, s5: slot, s6: slot, s7: slot, w: void) -> eio lean_obj::Obj via lean_types::monad::TacticM<'_> = crate::elab::tactic::basic::exports::focus boxed l_SleanTactic_focus___boxed;
+    native fn l_SleanTactic_focusAndDone(x: lean_obj::Obj, s0: slot, s1: slot, s2: slot, s3: slot, s4: slot, s5: slot, s6: slot, s7: slot, w: void) -> eio lean_obj::Obj via lean_types::monad::TacticM<'_> = crate::elab::tactic::basic::exports::focus_and_done boxed l_SleanTactic_focusAndDone___boxed;
+    native fn l_SleanTactic_withMainContext(x: lean_obj::Obj, s0: slot, s1: slot, s2: slot, s3: slot, s4: slot, s5: slot, s6: slot, s7: slot, w: void) -> eio lean_obj::Obj via lean_types::monad::TacticM<'_> = crate::elab::tactic::basic::exports::with_main_context boxed l_SleanTactic_withMainContext___boxed;
+    native fn l_SleanTactic_tryTactic(x: lean_obj::Obj, s0: slot, s1: slot, s2: slot, s3: slot, s4: slot, s5: slot, s6: slot, s7: slot, w: void) -> eio bool via lean_types::monad::TacticM<'_> = crate::elab::tactic::basic::exports::try_tactic boxed l_SleanTactic_tryTactic___boxed;
+    native fn l_SleanTactic_tagUntaggedGoals(parent: lean_types::init::prelude::Name, suffix: lean_types::init::prelude::Name, gs: lean_types::List<lean_types::lean::expr::MVarId>, s0: slot, s1: slot, s2: slot, s3: slot, s4: slot, s5: slot, s6: slot, s7: slot, w: void) -> eio lean_obj::Obj via lean_types::monad::TacticM<'_> = crate::selftest::tag_untagged_goals_probe boxed l_SleanTactic_tagUntaggedGoals___boxed;
+    native fn l_SleanTactic_closeMainGoal(n: lean_types::init::prelude::Name, val: lean_types::lean::expr::Expr, check: lean_obj::Nat, s0: slot, s1: slot, s2: slot, s3: slot, s4: slot, s5: slot, s6: slot, s7: slot, w: void) -> eio lean_obj::Obj via lean_types::monad::TacticM<'_> = crate::selftest::close_main_goal_probe boxed l_SleanTactic_closeMainGoal___boxed;
+    native fn l_SleanTactic_evalTacticAt(stx: lean_types::init::prelude::Syntax, g: lean_types::lean::expr::MVarId, s0: slot, s1: slot, s2: slot, s3: slot, s4: slot, s5: slot, s6: slot, s7: slot, w: void) -> eio lean_types::List<lean_types::lean::expr::MVarId> via lean_types::monad::TacticM<'_> = crate::elab::tactic::basic::exports::eval_tactic_at boxed l_SleanTactic_evalTacticAt___boxed;
 }
 
 /// The entries, referenced from the binary so the linker keeps them.
@@ -432,5 +504,37 @@ pub fn probes() -> Vec<*const ()> {
         l_SleanTactic_constructorCore___boxed as *const (),
         l_SleanTactic_existsIntro as *const (),
         l_SleanTactic_existsIntro___boxed as *const (),
+        l_SleanTactic_getMainGoal as *const (),
+        l_SleanTactic_getMainGoal___boxed as *const (),
+        l_SleanTactic_popMainGoal as *const (),
+        l_SleanTactic_popMainGoal___boxed as *const (),
+        l_SleanTactic_getUnsolvedGoals as *const (),
+        l_SleanTactic_getUnsolvedGoals___boxed as *const (),
+        l_SleanTactic_replaceMainGoal as *const (),
+        l_SleanTactic_replaceMainGoal___boxed as *const (),
+        l_SleanTactic_pushGoals as *const (),
+        l_SleanTactic_pushGoals___boxed as *const (),
+        l_SleanTactic_appendGoals as *const (),
+        l_SleanTactic_appendGoals___boxed as *const (),
+        l_SleanTactic_getMainTag as *const (),
+        l_SleanTactic_getMainTag___boxed as *const (),
+        l_SleanTactic_getMainTarget as *const (),
+        l_SleanTactic_getMainTarget___boxed as *const (),
+        l_SleanTactic_done as *const (),
+        l_SleanTactic_done___boxed as *const (),
+        l_SleanTactic_focus as *const (),
+        l_SleanTactic_focus___boxed as *const (),
+        l_SleanTactic_focusAndDone as *const (),
+        l_SleanTactic_focusAndDone___boxed as *const (),
+        l_SleanTactic_withMainContext as *const (),
+        l_SleanTactic_withMainContext___boxed as *const (),
+        l_SleanTactic_tryTactic as *const (),
+        l_SleanTactic_tryTactic___boxed as *const (),
+        l_SleanTactic_tagUntaggedGoals as *const (),
+        l_SleanTactic_tagUntaggedGoals___boxed as *const (),
+        l_SleanTactic_closeMainGoal as *const (),
+        l_SleanTactic_closeMainGoal___boxed as *const (),
+        l_SleanTactic_evalTacticAt as *const (),
+        l_SleanTactic_evalTacticAt___boxed as *const (),
     ]
 }

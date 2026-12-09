@@ -264,6 +264,20 @@ impl<'a, C: Value, S: Value, I: MonadHandle> Layer<'a, C, S, I> {
         f(&mut m)
     }
 
+    /// The value form of [`Layer::with_inner`]: this handle with its inner layer replaced by one
+    /// built from it (an inner context change seen from an outer layer, two layers up: `TacticM`
+    /// running with a new `MetaM` context).
+    pub fn map_inner<'b, J: MonadHandle>(
+        &'b mut self,
+        inner: impl FnOnce(&'b mut I) -> J,
+    ) -> Layer<'b, C, S, J> {
+        Layer {
+            ctx: self.ctx,
+            st: self.st,
+            inner: inner(&mut self.inner),
+        }
+    }
+
     /// The state, taken out of its cell until the guard drops (also during unwinding). The guard
     /// borrows the handle mutably, so nothing calls into Lean meanwhile.
     ///

@@ -26,7 +26,10 @@ use lean_types::lean::elab::term::term_elab_m::{
 };
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::MVarId;
+use lean_types::lean::meta::basic::{Context as MetaContext, ContextApi as MetaContextApi};
+use lean_types::lean::metavar_context::MetavarDeclApi;
 use lean_types::monad::TacticM;
+use slean_meta::basic::MetaOps;
 
 use slean_meta::term::TermOps;
 
@@ -89,6 +92,16 @@ pub trait TacticOps {
 
     /// Applies a `Tactic` closure (`Syntax → TacticM Unit`) to `stx` in this handle.
     fn call_tactic(&mut self, f: &Closure, stx: Syntax) -> TacticResult<()>;
+
+    /// `withReader (fun ctx => { ctx with ... })` on the `MetaM` context, seen from `TacticM`
+    /// (`withTheReader Meta.Context`).
+    fn with_meta_ctx<R>(&mut self, ctx: &MetaContext, f: impl FnOnce(&mut TacticM<'_>) -> R) -> R;
+    /// `mvarId.withContext x` at `TacticM`: `x` in the goal's local context and instances.
+    fn with_mvar_context_tactic<R>(
+        &mut self,
+        id: &MVarId,
+        f: impl FnOnce(&mut TacticM<'_>) -> TacticResult<R>,
+    ) -> TacticResult<R>;
 }
 
 impl<'a> TacticOps for TacticM<'a> {
@@ -181,5 +194,24 @@ impl<'a> TacticOps for TacticM<'a> {
         f.call(self, vec![stx.into_obj()])
             .map(drop)
             .map_err(Exception::from_obj)
+    }
+
+    fn with_meta_ctx<R>(&mut self, ctx: &MetaContext, f: impl FnOnce(&mut TacticM<'_>) -> R) -> R {
+        self.with_inner(|term| term.map_inner(|meta| meta.rebind(ctx)), f)
+    }
+
+    fn with_mvar_context_tactic<R>(
+        &mut self,
+        id: &MVarId,
+        f: impl FnOnce(&mut TacticM<'_>) -> TacticResult<R>,
+    ) -> TacticResult<R> {
+        let meta = self.inner_mut().inner_mut();
+        let d = meta.get_mvar_decl(id)?;
+        let ctx = meta
+            .ctx()
+            .clone()
+            .with_lctx(d.lctx().clone())
+            .with_local_instances(d.local_instances().clone());
+        self.with_meta_ctx(&ctx, f)
     }
 }

@@ -565,12 +565,12 @@ pub fn forall_meta_telescope_reducing(
 pub fn forall_meta_bounded_telescope(
     m: &mut MetaM<'_>,
     e: Expr,
-    max_mvars: usize,
+    max_mvars: Nat,
 ) -> MetaResult<(Vec<Expr>, Vec<BinderInfo>, Expr)> {
     Ok(telescope(meta_basic::forall_meta_bounded_telescope(
         m,
         e,
-        Nat::small(max_mvars),
+        max_mvars,
         MetavarKind::Natural as u8,
     )?))
 }
@@ -723,4 +723,35 @@ pub fn match_const_structure(
 /// `checkApp f a`.
 pub fn check_app(m: &mut MetaM<'_>, f: Expr, a: Expr) -> MetaResult<()> {
     check::check_app(m, f, a).map(|_| ())
+}
+
+/// `(← getMCtx).findDecl? mvarId`.
+pub fn find_mvar_decl(
+    m: &MetaM<'_>,
+    id: &MVarId,
+) -> Option<lean_types::lean::metavar_context::MetavarDecl> {
+    m.with_mctx_ref(|mctx| mctx_calls::find_decl_q(mctx, id).get().cloned())
+}
+
+/// `mvarId.checkedAssign val`: assigns unless the occurs check or the local context forbids it.
+pub fn checked_assign(m: &mut MetaM<'_>, id: &MVarId, val: Expr) -> MetaResult<bool> {
+    meta_basic::checked_assign(m, id.clone(), val)
+}
+
+/// `getMVars e`: the unassigned metavariables of `e`.
+pub fn get_mvars(m: &mut MetaM<'_>, e: Expr) -> MetaResult<LArray<MVarId>> {
+    lean_calls::lean::meta::collect_m_vars::get_m_vars(m, e)
+}
+
+/// `Term.logUnassignedUsingErrorInfos pendingMVarIds` (no extra message): whether any were
+/// logged.
+pub fn log_unassigned_using_error_infos(
+    t: &mut lean_types::monad::TermM<'_>,
+    pending: &LArray<MVarId>,
+) -> MetaResult<bool> {
+    lean_calls::lean::elab::term::term_elab_m::log_unassigned_using_error_infos(
+        t,
+        pending,
+        lean_types::Option::none(),
+    )
 }

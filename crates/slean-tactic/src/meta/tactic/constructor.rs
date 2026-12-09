@@ -128,3 +128,35 @@ pub fn exists_intro(m: &mut MetaM<'_>, mvar_id: &MVarId, w: Expr) -> MetaResult<
         }
     })
 }
+
+/// The generated entries' signatures (ports.txt, src/gen/exports.rs).
+pub mod exports {
+    use super::*;
+    use lean_obj::LArray;
+    use lean_types::Prod;
+
+    pub fn constructor_core(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        cfg: ApplyConfig,
+        find_all: bool,
+    ) -> MetaResult<Prod<List<MVarId>, LArray<Name>>> {
+        crate::init_ports();
+        let (gs, ctors) = super::constructor_core(m, &mvar_id, &cfg, find_all)?;
+        Ok(Prod::new(gs, LArray::from_vec(ctors)))
+    }
+
+    pub fn constructor(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        cfg: ApplyConfig,
+    ) -> MetaResult<List<MVarId>> {
+        crate::init_ports();
+        super::constructor(m, &mvar_id, &cfg)
+    }
+
+    pub fn exists_intro(m: &mut MetaM<'_>, mvar_id: MVarId, w: Expr) -> MetaResult<MVarId> {
+        crate::init_ports();
+        super::exists_intro(m, &mvar_id, w)
+    }
+}

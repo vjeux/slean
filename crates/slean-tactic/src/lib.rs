@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 pub mod calls;
+pub mod elab;
 pub mod expr_util;
 pub mod generic;
 pub mod meta;
@@ -37,6 +38,7 @@ pub fn init_ports() {
         meta::tactic::repeat::init();
         meta::tactic::apply::init();
         meta::tactic::constructor::init();
+        elab::tactic::basic::init();
     });
 }
 

@@ -14,7 +14,7 @@ use crate::meta::tactic::util::{
     mk_fresh_expr_synthetic_opaque_mvar, set_tag, throw_error, throw_tactic_ex,
 };
 use crate::names;
-use lean_obj::LeanStatic;
+use lean_obj::{LeanStatic, Nat};
 use lean_types::List;
 use lean_types::init::meta::defs::{ApplyConfig, ApplyConfigApi, ApplyNewGoals};
 use lean_types::init::prelude::Name;
@@ -393,18 +393,18 @@ pub fn apply_n(
     m: &mut MetaM<'_>,
     mvar_id: &MVarId,
     e: Expr,
-    n: usize,
+    n: &Nat,
     use_approx_def_eq: bool,
 ) -> MetaResult<List<MVarId>> {
     m.with_mvar_context(mvar_id, |m| {
         check_not_assigned(m, mvar_id, NAME_APPLY.get())?;
         let target = get_type(m, mvar_id)?;
         let e_type = m.infer_type(e.clone())?;
-        let (mvars, _, e_type) = calls::forall_meta_bounded_telescope(m, e_type, n)?;
-        if mvars.len() != n {
+        let (mvars, _, e_type) = calls::forall_meta_bounded_telescope(m, e_type, n.clone())?;
+        if n.to_small() != Some(mvars.len()) {
             let msg = m!(
                 "Applied type takes fewer than ",
-                n,
+                n.to_string(),
                 " arguments:\n",
                 indent_expr(&e_type)
             );
@@ -417,7 +417,7 @@ pub fn apply_n(
                 "\nbut applied expression has type",
                 indent_expr(&e_type),
                 "\nafter applying ",
-                n,
+                n.to_string(),
                 " arguments."
             );
             return throw_error(m, msg);
@@ -507,8 +507,8 @@ pub fn match_const_induct(
 pub fn nth_constructor(
     m: &mut MetaM<'_>,
     name: &Name,
-    idx: usize,
-    expected: Option<usize>,
+    idx: &Nat,
+    expected: Option<&Nat>,
     goal: &MVarId,
 ) -> MetaResult<List<MVarId>> {
     m.with_mvar_context(goal, |m| {
@@ -518,7 +518,7 @@ pub fn nth_constructor(
             return throw_tactic_ex(m, name, goal, Some(MSG_NOT_INDUCTIVE.get()));
         };
         if let Some(e) = expected {
-            if ctors.len() != e {
+            if e.to_small() != Some(ctors.len()) {
                 let msg = calls::string_to_message_data(&format!(
                     "{} tactic works for inductive types with exactly {e} constructors",
                     calls::name_to_string(name)
@@ -526,8 +526,8 @@ pub fn nth_constructor(
                 return throw_tactic_ex(m, name, goal, Some(&msg));
             }
         }
-        if idx < ctors.len() {
-            let c = Expr::r#const(ctors[idx].clone(), us);
+        if let Some(i) = idx.to_small().filter(|i| *i < ctors.len()) {
+            let c = Expr::r#const(ctors[i].clone(), us);
             apply(m, goal, c, &default_config(), None)
         } else {
             let msg = calls::string_to_message_data(&format!(
@@ -627,4 +627,162 @@ pub fn subsingleton_elim(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<bool
 /// `allowSynthFailures := false`, `approx := true`.
 pub fn default_config() -> ApplyConfig {
     ApplyConfig::mk(ApplyNewGoals::NonDependentFirst, true, false, true)
+}
+
+/// The generated entries' signatures (ports.txt, src/gen/exports.rs): Lean's types in, Lean's
+/// types out. Each builds the ports' closed terms first (the init hook is not wired yet).
+pub mod exports {
+    use super::*;
+    use lean_obj::LArray;
+    use lean_types::lean::expr::BinderInfo;
+    use lean_types::{Boxed, BoxedApi, Option as LOption, Prod};
+
+    fn infos(bis: &LArray<Boxed<BinderInfo>>) -> Vec<BinderInfo> {
+        bis.iter().map(|b| b.view()).collect()
+    }
+
+    fn exprs(es: &LArray<Expr>) -> Vec<Expr> {
+        es.iter().cloned().collect()
+    }
+
+    pub fn get_expected_num_args_aux(
+        m: &mut MetaM<'_>,
+        e: Expr,
+    ) -> MetaResult<Prod<Nat, Boxed<bool>>> {
+        crate::init_ports();
+        let (n, b) = super::get_expected_num_args_aux(m, e)?;
+        Ok(Prod::new(Nat::small(n), Boxed::new(b)))
+    }
+
+    pub fn get_expected_num_args(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Nat> {
+        crate::init_ports();
+        Ok(Nat::small(super::get_expected_num_args(m, e)?))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn synth_app_instances(
+        m: &mut MetaM<'_>,
+        tactic_name: Name,
+        mvar_id: MVarId,
+        mvars_new: &LArray<Expr>,
+        binder_infos: LArray<Boxed<BinderInfo>>,
+        synth_assigned_instances: bool,
+        allow_synth_failures: bool,
+    ) -> MetaResult<()> {
+        crate::init_ports();
+        super::synth_app_instances(
+            m,
+            &tactic_name,
+            &mvar_id,
+            &exprs(mvars_new),
+            &infos(&binder_infos),
+            synth_assigned_instances,
+            allow_synth_failures,
+        )
+    }
+
+    pub fn append_parent_tag(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        new_mvars: &LArray<Expr>,
+        binder_infos: &LArray<Boxed<BinderInfo>>,
+    ) -> MetaResult<()> {
+        crate::init_ports();
+        super::append_parent_tag(m, &mvar_id, &exprs(new_mvars), &infos(binder_infos))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn postprocess_app_mvars(
+        m: &mut MetaM<'_>,
+        tactic_name: Name,
+        mvar_id: MVarId,
+        new_mvars: &LArray<Expr>,
+        binder_infos: LArray<Boxed<BinderInfo>>,
+        synth_assigned_instances: bool,
+        allow_synth_failures: bool,
+    ) -> MetaResult<()> {
+        crate::init_ports();
+        super::postprocess_app_mvars(
+            m,
+            &tactic_name,
+            &mvar_id,
+            &exprs(new_mvars),
+            &infos(&binder_infos),
+            synth_assigned_instances,
+            allow_synth_failures,
+        )
+    }
+
+    pub fn apply(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        e: Expr,
+        cfg: ApplyConfig,
+        term: LOption<MessageData>,
+    ) -> MetaResult<List<MVarId>> {
+        crate::init_ports();
+        super::apply(m, &mvar_id, e, &cfg, term.get().cloned())
+    }
+
+    pub fn apply_const(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        c: Name,
+        cfg: ApplyConfig,
+    ) -> MetaResult<List<MVarId>> {
+        crate::init_ports();
+        super::apply_const(m, &mvar_id, &c, &cfg)
+    }
+
+    pub fn apply_n(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        e: Expr,
+        n: Nat,
+        use_approx_def_eq: bool,
+    ) -> MetaResult<List<MVarId>> {
+        crate::init_ports();
+        super::apply_n(m, &mvar_id, e, &n, use_approx_def_eq)
+    }
+
+    pub fn split_and_core(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<List<MVarId>> {
+        crate::init_ports();
+        super::split_and_core(m, &mvar_id)
+    }
+
+    pub fn exfalso(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
+        crate::init_ports();
+        super::exfalso(m, &mvar_id)
+    }
+
+    pub fn nth_constructor(
+        m: &mut MetaM<'_>,
+        name: Name,
+        idx: Nat,
+        expected: LOption<Nat>,
+        goal: MVarId,
+    ) -> MetaResult<List<MVarId>> {
+        crate::init_ports();
+        super::nth_constructor(m, &name, &idx, expected.get(), &goal)
+    }
+
+    pub fn iff_of_eq(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
+        crate::init_ports();
+        super::iff_of_eq(m, &mvar_id)
+    }
+
+    pub fn propext(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
+        crate::init_ports();
+        super::propext(m, &mvar_id)
+    }
+
+    pub fn proof_irrel_heq(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
+        crate::init_ports();
+        super::proof_irrel_heq(m, &mvar_id)
+    }
+
+    pub fn subsingleton_elim(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
+        crate::init_ports();
+        super::subsingleton_elim(m, &mvar_id)
+    }
 }
