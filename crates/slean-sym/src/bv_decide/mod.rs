@@ -4,4 +4,5 @@
 pub mod counterexample;
 pub mod external;
 pub mod lrat;
+pub mod normalize;
 pub mod prover;

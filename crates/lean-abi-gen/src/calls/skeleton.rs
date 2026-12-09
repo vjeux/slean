@@ -527,6 +527,13 @@ pub(crate) const IMPORT_HANDLES: &[(&str, &str, usize, &str)] = &[
         14,
         "-rr-r--r-r-c-c",
     ),
+    // `StateRefT OpCache Sym.Simp.SimpM` (a private abbrev).
+    (
+        "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.SimprocM",
+        "SimprocM",
+        10,
+        "r--r-r-c-c",
+    ),
     ("Lean.Meta.Grind.GrindM", "GrindM", 9, "--r-r-c-c"),
     ("Lean.Meta.Grind.GoalM", "GoalM", 10, "r--r-r-c-c"),
     // `ReaderT RingM.Context GoalM`.

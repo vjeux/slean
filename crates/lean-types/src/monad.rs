@@ -243,6 +243,11 @@ pub type CegarM<'a> = Layer<
     meta::tactic::bv_decide::prover::cegar::basic::State,
     LemmaM<'a>,
 >;
+/// `SimprocM := StateRefT OpCache Sym.Simp.SimpM`
+/// (`Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean`, kernel-perf track): bv_decide's
+/// rewrite rules over the shared-operator cache.
+pub type SimprocM<'a> =
+    StateLayer<'a, meta::tactic::bv_decide::normalize::simproc::OpCache, SimpM<'a>>;
 
 impl lean_obj::closure::MonadFamily for DSimpFamily {
     type Handle<'a> = DSimpM<'a>;
