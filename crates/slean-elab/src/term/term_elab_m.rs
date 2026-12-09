@@ -1,0 +1,151 @@
+//! Port of Lean v4.36.0's `src/Lean/Elab/Term/TermElabM.lean` (Copyright Microsoft Corporation,
+//! Apache 2.0): the term elaborator's monad, its state accessors and the metavariable error
+//! registry. The rest of the module stays compiled for now.
+
+use lean_calls::init::prelude::{mk_atom, mk_node, mk_null_node};
+use lean_calls::lean::expr::get_app_fn;
+use lean_calls::lean::metavar_context::get_decl;
+use lean_obj::{LArray, LString, LeanLazy};
+use lean_types::init::prelude::{Name, Syntax, TSyntax, TSyntaxApi};
+use lean_types::lean::elab::term::term_elab_m::{
+    ContextApi as _, LetRecToLift, LevelMVarErrorInfo, LevelMVarErrorInfoApi, MVarErrorInfo,
+    MVarErrorInfoApi, MVarErrorKind, MVarErrorKindApi, TermStateApi,
+};
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::{Expr, ExprView, MVarId};
+use lean_types::lean::message::MessageData;
+use lean_types::lean::meta::basic::{ContextApi as _, StateApi as _};
+use lean_types::lean::metavar_context::MetavarDecl;
+use lean_types::monad::TermM;
+use lean_types::prelude::*;
+use lean_types::{List, ListApi, Option as LOption};
+
+type TermResult<T> = Result<T, Exception>;
+
+/// `getLevelNames`: the universe level names the user provided.
+pub fn get_level_names(m: &mut TermM<'_>) -> TermResult<List<Name>> {
+    Ok(m.with_state(|s| s.level_names().clone()))
+}
+
+/// `getDeclName?`: the declaration being elaborated, if any.
+pub fn get_decl_name_q(m: &mut TermM<'_>) -> TermResult<LOption<Name>> {
+    Ok(m.ctx().decl_name_q().clone())
+}
+
+/// `getLetRecsToLift`: the nested `let rec` declarations to lift.
+pub fn get_let_recs_to_lift(m: &mut TermM<'_>) -> TermResult<List<LetRecToLift>> {
+    Ok(m.with_state(|s| s.let_recs_to_lift().clone()))
+}
+
+/// `getMVarDecl mvarId`: the metavariable's declaration (Lean's panic when it is unknown).
+pub fn get_mvar_decl(m: &mut TermM<'_>, mvar_id: MVarId) -> TermResult<MetavarDecl> {
+    Ok(m.inner().with_state(|s| get_decl(s.mctx(), mvar_id)))
+}
+
+/// `setLevelNames levelNames`.
+pub fn set_level_names(m: &mut TermM<'_>, level_names: List<Name>) -> TermResult<()> {
+    m.state().update(|s| s.with_level_names(level_names));
+    Ok(())
+}
+
+/// `registerMVarErrorInfo mvarErrorInfo`: pushed on the error infos.
+pub fn register_mvar_error_info(m: &mut TermM<'_>, info: MVarErrorInfo) -> TermResult<()> {
+    m.state().update(|s| {
+        let infos = List::cons(info, s.mvar_error_infos().clone());
+        s.with_mvar_error_infos(infos)
+    });
+    Ok(())
+}
+
+/// `registerMVarErrorHoleInfo mvarId ref`.
+pub fn register_mvar_error_hole_info(
+    m: &mut TermM<'_>,
+    mvar_id: MVarId,
+    r#ref: Syntax,
+) -> TermResult<()> {
+    register_mvar_error_info(m, MVarErrorInfo::mk(mvar_id, r#ref, MVarErrorKind::hole()))
+}
+
+/// `registerMVarErrorImplicitArgInfo mvarId ref app`: with the current local context.
+pub fn register_mvar_error_implicit_arg_info(
+    m: &mut TermM<'_>,
+    mvar_id: MVarId,
+    r#ref: Syntax,
+    app: Expr,
+) -> TermResult<()> {
+    let lctx = m.inner().ctx().lctx().clone();
+    let kind = MVarErrorKind::implicit_arg(lctx, app);
+    register_mvar_error_info(m, MVarErrorInfo::mk(mvar_id, r#ref, kind))
+}
+
+/// `registerMVarErrorCustomInfo mvarId ref msgData`.
+pub fn register_mvar_error_custom_info(
+    m: &mut TermM<'_>,
+    mvar_id: MVarId,
+    r#ref: Syntax,
+    msg_data: MessageData,
+) -> TermResult<()> {
+    let kind = MVarErrorKind::custom(msg_data);
+    register_mvar_error_info(m, MVarErrorInfo::mk(mvar_id, r#ref, kind))
+}
+
+/// `registerCustomErrorIfMVar e ref msgData`: when `e`'s head is a metavariable.
+pub fn register_custom_error_if_mvar(
+    m: &mut TermM<'_>,
+    e: &Expr,
+    r#ref: Syntax,
+    msg_data: MessageData,
+) -> TermResult<()> {
+    match get_app_fn(e).view() {
+        ExprView::Mvar { mvar_id } => {
+            register_mvar_error_custom_info(m, mvar_id.clone(), r#ref, msg_data)
+        }
+        _ => Ok(()),
+    }
+}
+
+/// `registerLevelMVarErrorInfo levelMVarErrorInfo`: pushed on the level error infos.
+pub fn register_level_mvar_error_info(
+    m: &mut TermM<'_>,
+    info: LevelMVarErrorInfo,
+) -> TermResult<()> {
+    m.state().update(|s| {
+        let infos = List::cons(info, s.level_m_var_error_infos().clone());
+        s.with_level_m_var_error_infos(infos)
+    });
+    Ok(())
+}
+
+/// `registerLevelMVarErrorExprInfo expr ref msgData?`: with the current local context.
+pub fn register_level_mvar_error_expr_info(
+    m: &mut TermM<'_>,
+    expr: Expr,
+    r#ref: Syntax,
+    msg_data_q: LOption<MessageData>,
+) -> TermResult<()> {
+    let lctx = m.inner().ctx().lctx().clone();
+    register_level_mvar_error_info(m, LevelMVarErrorInfo::mk(lctx, expr, r#ref, msg_data_q))
+}
+
+static EXPLICIT_BINDER: LeanLazy<Name> = LeanLazy::new(|| {
+    ["Lean", "Parser", "Term", "explicitBinder"]
+        .iter()
+        .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)))
+});
+
+/// `mkExplicitBinder ident type`: the syntax `(ident : type)`.
+pub fn mk_explicit_binder(ident: TSyntax, r#type: TSyntax) -> Syntax {
+    let args = vec![
+        mk_atom(LString::new("(")),
+        mk_null_node(LArray::from_vec(vec![ident.raw().clone()])),
+        mk_null_node(LArray::from_vec(vec![
+            mk_atom(LString::new(":")),
+            r#type.raw().clone(),
+        ])),
+        mk_null_node(LArray::new()),
+        mk_atom(LString::new(")")),
+    ];
+    mk_node(EXPLICIT_BINDER.get().clone(), LArray::from_vec(args))
+        .raw()
+        .clone()
+}

@@ -38,6 +38,9 @@ pub mod pre_definition {
     }
 }
 pub mod rec_app_syntax;
+pub mod term {
+    pub mod term_elab_m;
+}
 pub mod where_finally;
 
 #[path = "gen/exports.rs"]

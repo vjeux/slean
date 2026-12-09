@@ -188,3 +188,16 @@ _private.Lean.Elab.Command.WithWeakNamespace.0.Lean.Elab.Command.resolveNamespac
 # pending (batch off until the landing gate): Lean.Elab.Term.expandOptType = binders_util::expand_opt_type
 # pending (batch off until the landing gate): Lean.Elab.Term.getMatchAltsNumPatterns = binders_util::get_match_alts_num_patterns
 # pending (batch off until the landing gate): Lean.Elab.Term.expandMatchAlt = binders_util::expand_match_alt
+# pending (batch off until the landing gate): Lean.Elab.Term.getLevelNames = term::term_elab_m::get_level_names
+# pending (batch off until the landing gate): Lean.Elab.Term.getDeclName? = term::term_elab_m::get_decl_name_q
+# pending (batch off until the landing gate): Lean.Elab.Term.getLetRecsToLift = term::term_elab_m::get_let_recs_to_lift
+# pending (batch off until the landing gate): Lean.Elab.Term.getMVarDecl = term::term_elab_m::get_mvar_decl
+# pending (batch off until the landing gate): Lean.Elab.Term.setLevelNames = term::term_elab_m::set_level_names
+# pending (batch off until the landing gate): Lean.Elab.Term.registerMVarErrorInfo = term::term_elab_m::register_mvar_error_info
+# pending (batch off until the landing gate): Lean.Elab.Term.registerMVarErrorHoleInfo = term::term_elab_m::register_mvar_error_hole_info
+# pending (batch off until the landing gate): Lean.Elab.Term.registerMVarErrorImplicitArgInfo = term::term_elab_m::register_mvar_error_implicit_arg_info
+# pending (batch off until the landing gate): Lean.Elab.Term.registerMVarErrorCustomInfo = term::term_elab_m::register_mvar_error_custom_info
+# pending (batch off until the landing gate): Lean.Elab.Term.registerCustomErrorIfMVar = term::term_elab_m::register_custom_error_if_mvar
+# pending (batch off until the landing gate): Lean.Elab.Term.registerLevelMVarErrorInfo = term::term_elab_m::register_level_mvar_error_info
+# pending (batch off until the landing gate): Lean.Elab.Term.registerLevelMVarErrorExprInfo = term::term_elab_m::register_level_mvar_error_expr_info
+# pending (batch off until the landing gate): Lean.Elab.Term.mkExplicitBinder = term::term_elab_m::mk_explicit_binder
