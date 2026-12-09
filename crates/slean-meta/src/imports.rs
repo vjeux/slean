@@ -808,8 +808,13 @@ pub fn config_with_key_with_can_unfold_at_matcher_pred(
 
 /// `throwUnknownConstant constName`.
 pub fn throw_unknown_constant<T: Value>(m: &mut MetaM<'_>, c: Name) -> MetaResult<T> {
-    lc::elab::info_tree::main::throw_unknown_constant_at_add_const_info(m.inner_mut(), c)
-        .map(T::from_obj)
+    // MetaM's `getConstInfo c` for a constant the environment does not have: Lean's
+    // `throwUnknownConstant` in MetaM, whose message context is MetaM's (the metavariable and
+    // local contexts included), not CoreM's (spec 027 FR4).
+    match lc::meta::basic::get_const_info_at_mk_const_with_fresh_mvar_levels(m, c.clone()) {
+        Err(e) => Err(e),
+        Ok(_) => throw_error_meta(m, slean_core::m!("unknown constant '", c, "'")),
+    }
 }
 
 /// `e.instantiateLevelParams ps us`.
@@ -862,4 +867,39 @@ pub fn modify_meta_cache_field<T: Value>(m: &mut MetaM<'_>, i: usize, f: impl Fn
         }
         lean_types::lean::meta::basic::State::from_obj(o)
     });
+}
+
+/// `MetavarContext` field indices.
+pub const MCTX_L_ASSIGNMENT: usize = 7;
+
+/// `modifyMCtx fun mctx => { mctx with <field i> := f mctx.<field i> }`: each level moved out
+/// of its parent, so that exclusive objects are updated in place.
+pub fn modify_mctx_field<T: Value>(m: &mut MetaM<'_>, i: usize, f: impl FnOnce(T) -> T) {
+    m.state().update(|s| {
+        let mut o = s.into_obj();
+        {
+            let mut sm = o.make_mut().expect("Meta.State: a constructor");
+            let mut c = sm.take(0);
+            {
+                let mut cm = c.make_mut().expect("MetavarContext: a constructor");
+                let field = T::from_obj(cm.take(i));
+                cm.set(i, f(field).into_obj());
+            }
+            sm.set(0, c);
+        }
+        lean_types::lean::meta::basic::State::from_obj(o)
+    });
+}
+
+/// `assignLevelMVar mvarId val`.
+pub fn assign_level_mvar(m: &mut MetaM<'_>, id: lean_types::lean::level::LevelMVarId, val: Level) {
+    use lean_containers::PersistentHashMapExt;
+    modify_mctx_field(
+        m,
+        MCTX_L_ASSIGNMENT,
+        |la: lean_types::lean::data::persistent_hash_map::PersistentHashMap<
+            lean_types::lean::level::LevelMVarId,
+            Level,
+        >| { la.insert(id, val) },
+    );
 }

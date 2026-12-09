@@ -774,3 +774,8 @@ lean_obj::global! {
     /// `Lean.Meta.instInhabitedDefEqCacheKey.default`
     pub static INST_INHABITED_DEF_EQ_CACHE_KEY_DEFAULT: lean_types::lean::meta::basic::DefEqCacheKey = "l_Lean_Meta_instInhabitedDefEqCacheKey_default";
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.getConstInfo._at_.Lean.Meta.mkConstWithFreshMVarLevels.spec_0` (calls-aux.txt)
+    pub fn get_const_info_at_mk_const_with_fresh_mvar_levels(m: &mut lean_types::monad::MetaM<'_>, const_name: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::declaration::ConstantInfo, lean_types::lean::exception::Exception> = "l_Lean_getConstInfo___at___00Lean_Meta_mkConstWithFreshMVarLevels_spec__0"(const_name, m..4);
+}

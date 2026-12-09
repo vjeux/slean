@@ -231,6 +231,57 @@ pub fn with_trace_node<'a, M: TraceM<'a>, T>(
     res
 }
 
+/// `withTraceNodeBefore cls msg k collapsed tag`: as [`with_trace_node`], but the message is built
+/// (with its message context) before `k` runs, and an exception building it propagates.
+pub fn with_trace_node_before<'a, M: TraceM<'a>, T>(
+    m: &mut M,
+    cls: &Name,
+    result: impl FnOnce(&Result<T, Exception>) -> TraceResultKind,
+    msg: impl FnOnce(&mut M) -> CoreResult<MessageData>,
+    k: impl FnOnce(&mut M) -> CoreResult<T>,
+    collapsed: bool,
+    tag: &str,
+) -> CoreResult<T> {
+    let opts = m.trace_core().options().clone();
+    if !opts.has_trace() {
+        return k(m);
+    }
+    let cls_enabled = is_tracing_enabled_for(m.trace_core(), cls);
+    let profiler = get_bool(&opts, TRACE_PROFILER.get(), false);
+    if !(cls_enabled || profiler) {
+        return k(m);
+    }
+    // `getResetTraces`.
+    let old = traces(m.trace_core());
+    modify_traces(m.trace_core_mut(), |_| lean::persistent_array_empty());
+    let r = m.trace_core().ref_();
+    let message = msg(m)?;
+    let message = m.add_message_context(message)?;
+    let start = now(&opts);
+    let res = k(m);
+    let stop = now(&opts);
+    let above = profiler && stop - start > threshold(&opts);
+    if !(cls_enabled || above) {
+        modify_traces(m.trace_core_mut(), |t| {
+            lean::persistent_array_append(old, &t)
+        });
+        return res;
+    }
+    let times = if profiler { (start, stop) } else { (0.0, 0.0) };
+    let data = trace_data(cls, collapsed, tag, Some(result(&res)), times);
+    let children = lean::persistent_array_to_array(&traces(m.trace_core()));
+    let mut msgs = LArray::new();
+    for e in children.iter() {
+        msgs = msgs.push(e.msg().clone());
+    }
+    let node = m.add_message_context(MessageData::trace(data, message, msgs))?;
+    let r2 = lean::replace_ref(&r, m.trace_core().ctx().r#ref());
+    modify_traces(m.trace_core_mut(), |_| {
+        lean::persistent_array_push(old, TraceElem::mk(r2, node))
+    });
+    res
+}
+
 /// `withTraceNode' cls k`: `k` returns its value and the node's message.
 pub fn with_trace_node_prime<'a, M: TraceM<'a>, T>(
     m: &mut M,

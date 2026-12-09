@@ -444,7 +444,7 @@ fn check_infer_type_cache(
 }
 
 /// `withInferTypeConfig x`.
-fn with_infer_type_config<R>(
+pub fn with_infer_type_config<R>(
     m: &mut MetaM<'_>,
     k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
 ) -> MetaResult<R> {

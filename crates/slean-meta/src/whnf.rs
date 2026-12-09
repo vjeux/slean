@@ -323,7 +323,7 @@ fn to_ctor_when_k(m: &mut MetaM<'_>, rec_val: &RecursorVal, major: Expr) -> Meta
 }
 
 /// `mkProjFn ctorVal us params i major`.
-fn mk_proj_fn(
+pub fn mk_proj_fn(
     m: &MetaM<'_>,
     ctor_val: &ConstructorVal,
     us: &List<Level>,

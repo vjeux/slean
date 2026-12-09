@@ -967,6 +967,130 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_meta_exprdefeq = "Lean.Meta.ExprDefEq";
+    initializers runtime_initialize_Lean_Meta_ExprDefEq, meta_initialize_Lean_Meta_ExprDefEq, initialize_Lean_Meta_ExprDefEq;
+    imports [
+        Lean_Meta_UnificationHint: runtime_initialize_Lean_Meta_UnificationHint, initialize_Lean_Meta_UnificationHint;
+        Lean_Util_OccursCheck: runtime_initialize_Lean_Util_OccursCheck, initialize_Lean_Util_OccursCheck;
+        Lean_Meta_WHNF: runtime_initialize_Lean_Meta_WHNF, initialize_Lean_Meta_WHNF;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_UnificationHint, runtime_initialize_Lean_Util_OccursCheck, runtime_initialize_Lean_Meta_WHNF] meta [];
+    forward [
+        l_Lean_Meta_CheckAssignmentQuick_check(u8, O, O, O, O, O, O) -> u8; // Lean.Meta.CheckAssignmentQuick.check def (UInt8, @& Object, Object, @& Object, @& TObject, @& Object, Object) : UInt8
+        l_Lean_Meta_CheckAssignmentQuick_checkImpl(u8, O, O, O, O, O, O) -> u8; // Lean.Meta.CheckAssignmentQuick.checkImpl def (UInt8, @& Object, Object, @& Object, @& TObject, @& Object, Object) : UInt8
+        l_Lean_Meta_CheckAssignmentQuick_checkImpl___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.CheckAssignmentQuick.checkImpl (boxed)
+        l_Lean_Meta_CheckAssignmentQuick_check___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.CheckAssignmentQuick.check (boxed)
+        l_Lean_Meta_CheckAssignment_assignToConstFun(O, O, O, O, O, O, O) -> O; // Lean.Meta.CheckAssignment.assignToConstFun def (Object, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_CheckAssignment_assignToConstFun___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.CheckAssignment.assignToConstFun (boxed)
+        l_Lean_Meta_CheckAssignment_check(O, O, O, O, O, O, O) -> O; // Lean.Meta.CheckAssignment.check def (Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_CheckAssignment_checkApp(O, O, O, O, O, O, O) -> O; // Lean.Meta.CheckAssignment.checkApp def (Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_CheckAssignment_checkApp___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.CheckAssignment.checkApp (boxed)
+        l_Lean_Meta_CheckAssignment_checkAssignmentAux(O, O, u8, O, O, O, O, O) -> O; // Lean.Meta.CheckAssignment.checkAssignmentAux def (TObject, Object, UInt8, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_CheckAssignment_checkAssignmentAux___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.CheckAssignment.checkAssignmentAux (boxed)
+        l_Lean_Meta_CheckAssignment_checkFVar(O, O, O, O, O, O, O) -> O; // Lean.Meta.CheckAssignment.checkFVar def (Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_CheckAssignment_checkFVar___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.CheckAssignment.checkFVar (boxed)
+        l_Lean_Meta_CheckAssignment_checkMVar(O, O, O, O, O, O, O) -> O; // Lean.Meta.CheckAssignment.checkMVar def (Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_CheckAssignment_checkMVar___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.CheckAssignment.checkMVar (boxed)
+        l_Lean_Meta_CheckAssignment_check___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.CheckAssignment.check (boxed)
+        l_Lean_Meta_CheckAssignment_run(O, O, O, u8, O, O, O, O, O) -> O; // Lean.Meta.CheckAssignment.run def (Object, TObject, Object, UInt8, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_CheckAssignment_run___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.CheckAssignment.run (boxed)
+        l_Lean_Meta_CheckAssignment_throwCheckAssignmentFailure(O, O, O, O, O, O, O) -> O; // Lean.Meta.CheckAssignment.throwCheckAssignmentFailure def (Erased, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_CheckAssignment_throwCheckAssignmentFailure___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.CheckAssignment.throwCheckAssignmentFailure (boxed)
+        l_Lean_Meta_CheckAssignment_throwCheckAssignmentFailure___redArg() -> O; // Lean.Meta.CheckAssignment.throwCheckAssignmentFailure._redArg def (Void) : Object
+        l_Lean_Meta_CheckAssignment_throwCheckAssignmentFailure___redArg___boxed(O) -> O; // Lean.Meta.CheckAssignment.throwCheckAssignmentFailure._redArg (boxed)
+        l_Lean_Meta_CheckAssignment_throwOutOfScopeFVar(O, O, O, O, O, O, O) -> O; // Lean.Meta.CheckAssignment.throwOutOfScopeFVar def (Erased, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_CheckAssignment_throwOutOfScopeFVar___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.CheckAssignment.throwOutOfScopeFVar (boxed)
+        l_Lean_Meta_CheckAssignment_throwOutOfScopeFVar___redArg() -> O; // Lean.Meta.CheckAssignment.throwOutOfScopeFVar._redArg def (Void) : Object
+        l_Lean_Meta_CheckAssignment_throwOutOfScopeFVar___redArg___boxed(O) -> O; // Lean.Meta.CheckAssignment.throwOutOfScopeFVar._redArg (boxed)
+        l_Lean_Meta_DefEqArgsFirstPassResult_ctorElim(O, O, O, O, O) -> O; // Lean.Meta.DefEqArgsFirstPassResult.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Lean_Meta_DefEqArgsFirstPassResult_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.DefEqArgsFirstPassResult.ctorElim (boxed)
+        l_Lean_Meta_DefEqArgsFirstPassResult_ctorElim___redArg(O, O) -> O; // Lean.Meta.DefEqArgsFirstPassResult.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Lean_Meta_DefEqArgsFirstPassResult_failed_elim(O, O, O, O) -> O; // Lean.Meta.DefEqArgsFirstPassResult.failed.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Meta_DefEqArgsFirstPassResult_failed_elim___redArg(O, O) -> O; // Lean.Meta.DefEqArgsFirstPassResult.failed.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Meta_DefEqArgsFirstPassResult_ok_elim(O, O, O, O) -> O; // Lean.Meta.DefEqArgsFirstPassResult.ok.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Meta_DefEqArgsFirstPassResult_ok_elim___redArg(O, O) -> O; // Lean.Meta.DefEqArgsFirstPassResult.ok.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Meta_DefEqCacheKind_ctorElim(O, O, u8, O, O) -> O; // Lean.Meta.DefEqCacheKind.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Meta_DefEqCacheKind_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.DefEqCacheKind.ctorElim (boxed)
+        l_Lean_Meta_DefEqCacheKind_ctorElim___redArg(O) -> O; // Lean.Meta.DefEqCacheKind.ctorElim._redArg def (@& TObject) : TObject
+        l_Lean_Meta_DefEqCacheKind_ctorElim___redArg___boxed(O) -> O; // Lean.Meta.DefEqCacheKind.ctorElim._redArg (boxed)
+        l_Lean_Meta_DefEqCacheKind_permanent_elim(O, u8, O, O) -> O; // Lean.Meta.DefEqCacheKind.permanent.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Meta_DefEqCacheKind_permanent_elim___boxed(O, O, O, O) -> O; // Lean.Meta.DefEqCacheKind.permanent.elim (boxed)
+        l_Lean_Meta_DefEqCacheKind_permanent_elim___redArg(O) -> O; // Lean.Meta.DefEqCacheKind.permanent.elim._redArg def (@& TObject) : TObject
+        l_Lean_Meta_DefEqCacheKind_permanent_elim___redArg___boxed(O) -> O; // Lean.Meta.DefEqCacheKind.permanent.elim._redArg (boxed)
+        l_Lean_Meta_DefEqCacheKind_transient_elim(O, u8, O, O) -> O; // Lean.Meta.DefEqCacheKind.transient.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Meta_DefEqCacheKind_transient_elim___boxed(O, O, O, O) -> O; // Lean.Meta.DefEqCacheKind.transient.elim (boxed)
+        l_Lean_Meta_DefEqCacheKind_transient_elim___redArg(O) -> O; // Lean.Meta.DefEqCacheKind.transient.elim._redArg def (@& TObject) : TObject
+        l_Lean_Meta_DefEqCacheKind_transient_elim___redArg___boxed(O) -> O; // Lean.Meta.DefEqCacheKind.transient.elim._redArg (boxed)
+        l_Lean_Meta_DeltaStepResult_cont_elim(O, O, O, O) -> O; // Lean.Meta.DeltaStepResult.cont.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Meta_DeltaStepResult_cont_elim___redArg(O, O) -> O; // Lean.Meta.DeltaStepResult.cont.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Meta_DeltaStepResult_ctorElim(O, O, O, O, O) -> O; // Lean.Meta.DeltaStepResult.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Lean_Meta_DeltaStepResult_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.DeltaStepResult.ctorElim (boxed)
+        l_Lean_Meta_DeltaStepResult_ctorElim___redArg(O, O) -> O; // Lean.Meta.DeltaStepResult.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Lean_Meta_DeltaStepResult_diff_elim(O, O, O, O) -> O; // Lean.Meta.DeltaStepResult.diff.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Meta_DeltaStepResult_diff_elim___redArg(O, O) -> O; // Lean.Meta.DeltaStepResult.diff.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Meta_DeltaStepResult_eq_elim(O, O, O, O) -> O; // Lean.Meta.DeltaStepResult.eq.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Meta_DeltaStepResult_eq_elim___redArg(O, O) -> O; // Lean.Meta.DeltaStepResult.eq.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Meta_DeltaStepResult_unknown_elim(O, O, O, O) -> O; // Lean.Meta.DeltaStepResult.unknown.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Meta_DeltaStepResult_unknown_elim___redArg(O, O) -> O; // Lean.Meta.DeltaStepResult.unknown.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Meta_checkedAssignImpl___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.checkedAssignImpl (boxed)
+        l_Lean_Meta_isDefEqBindingDomain(O, O, O, O, O, O, O) -> O; // Lean.Meta.isDefEqBindingDomain def (Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_isDefEqBindingDomain___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.isDefEqBindingDomain (boxed)
+        l_Lean_Meta_isExprDefEqAuxImpl___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.isExprDefEqAuxImpl (boxed)
+        l_Lean_Meta_mkAuxMVar(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.mkAuxMVar def (Object, Object, Object, TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_mkAuxMVar___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.mkAuxMVar (boxed)
+        l_Lean_Meta_respectTransparencyAtTypes(O, O) -> O; // Lean.Meta.respectTransparencyAtTypes def (@& Object, @& TObject, Void) : Object
+        l_Lean_Meta_respectTransparencyAtTypes___boxed(O, O, O) -> O; // Lean.Meta.respectTransparencyAtTypes (boxed)
+        l_Lean_Meta_respectTransparencyAtTypes___redArg(O) -> O; // Lean.Meta.respectTransparencyAtTypes._redArg def (@& Object, Void) : Object
+        l_Lean_Meta_respectTransparencyAtTypes___redArg___boxed(O, O) -> O; // Lean.Meta.respectTransparencyAtTypes._redArg (boxed)
+        l_Lean_Meta_whenUndefDo(O, O, O, O, O, O) -> O; // Lean.Meta.whenUndefDo def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_whenUndefDo___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.whenUndefDo (boxed)
+        l_Lean_Meta_withExactInstancesConfig(O, O, O, O, O, O) -> O; // Lean.Meta.withExactInstancesConfig def (Erased, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_withExactInstancesConfig___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.withExactInstancesConfig (boxed)
+        l_Lean_Meta_withExactInstancesConfig___redArg(O, O, O, O, O) -> O; // Lean.Meta.withExactInstancesConfig._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_withExactInstancesConfig___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.withExactInstancesConfig._redArg (boxed)
+        l_Lean_Meta_withImplicitConfig(O, O, O, O, O, O) -> O; // Lean.Meta.withImplicitConfig def (Erased, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_withImplicitConfig___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.withImplicitConfig (boxed)
+        l_Lean_Meta_withImplicitConfig___redArg(O, O, O, O, O) -> O; // Lean.Meta.withImplicitConfig._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_withImplicitConfig___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.withImplicitConfig._redArg (boxed)
+    ];
+    aliases [l_Lean_Meta_CheckAssignment_instMonadCacheExprCheckAssignmentM];
+    globals [l_Lean_Meta_CheckAssignment_checkAssignmentExceptionId, l_Lean_Meta_CheckAssignment_outOfScopeExceptionId, l_Lean_Meta_backward_isDefEq_implicitBump, l_Lean_Meta_backward_isDefEq_lazyProjDelta, l_Lean_Meta_backward_isDefEq_lazyWhnfCore, l_Lean_Meta_backward_isDefEq_respectTransparency, l_Lean_Meta_backward_isDefEq_respectTransparency_instanceSearchTypes, l_Lean_Meta_backward_isDefEq_respectTransparency_types, l_Lean_Meta_backward_isDefEq_throwOnStuckAfterApp, l_Lean_Meta_trace_Meta_isDefEq_printTransparency];
+    scalar_globals [];
+    port "Lean.Meta.isExprDefEqAuxImpl" = crate::expr_def_eq::exports::is_expr_def_eq_aux_impl {
+        fn lean_is_expr_def_eq(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot owned, x3: slot owned cell, x4: slot owned, x5: slot owned cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed lean_is_expr_def_eq___boxed;
+    }
+    port "Lean.Meta.checkedAssignImpl" = crate::expr_def_eq::exports::checked_assign_impl {
+        fn lean_checked_assign(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::Expr, x2: slot owned, x3: slot owned cell, x4: slot owned, x5: slot owned cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed lean_checked_assign___boxed;
+    }
+    port "Lean.Meta.checkAssignment" = crate::expr_def_eq::exports::check_assignment {
+        fn l_Lean_Meta_checkAssignment(x0: lean_types::lean::expr::MVarId, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_checkAssignment___boxed;
+    }
+    port "Lean.Meta.isDefEqNat" = crate::expr_def_eq::exports::is_def_eq_nat {
+        fn l_Lean_Meta_isDefEqNat(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio u8 as lean_types::lean::data::l_bool::LBool via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_isDefEqNat___boxed;
+    }
+    port "Lean.Meta.isDefEqStringLit" = crate::expr_def_eq::exports::is_def_eq_string_lit {
+        fn l_Lean_Meta_isDefEqStringLit(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio u8 as lean_types::lean::data::l_bool::LBool via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_isDefEqStringLit___boxed;
+    }
+    port "Lean.Meta.isAbstractedUnassignedMVar" = crate::expr_def_eq::exports::is_abstracted_unassigned_mvar {
+        fn l_Lean_Meta_isAbstractedUnassignedMVar(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_isAbstractedUnassignedMVar___boxed;
+    }
+    port "Lean.Meta.isEtaUnassignedMVar" = crate::expr_def_eq::exports::is_eta_unassigned_mvar {
+        fn l_Lean_Meta_isEtaUnassignedMVar(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_isEtaUnassignedMVar___boxed;
+    }
+    port "Lean.Meta.spineMVarsAdmissible" = crate::expr_def_eq::exports::spine_mvars_admissible {
+        fn l_Lean_Meta_spineMVarsAdmissible(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_spineMVarsAdmissible___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_meta_getunfoldableconst = "Lean.Meta.GetUnfoldableConst";
     initializers runtime_initialize_Lean_Meta_GetUnfoldableConst, meta_initialize_Lean_Meta_GetUnfoldableConst, initialize_Lean_Meta_GetUnfoldableConst;
     imports [
@@ -1089,6 +1213,27 @@ lean_obj::export! {
     port "Lean.Meta.inferArgumentTypesN" = crate::infer_type::exports::infer_argument_types_n {
         fn l_Lean_Meta_inferArgumentTypesN(x0: lean_obj::Nat, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::LArray<lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_inferArgumentTypesN___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_leveldefeq = "Lean.Meta.LevelDefEq";
+    initializers runtime_initialize_Lean_Meta_LevelDefEq, meta_initialize_Lean_Meta_LevelDefEq, initialize_Lean_Meta_LevelDefEq;
+    imports [
+        Lean_Util_CollectMVars: runtime_initialize_Lean_Util_CollectMVars, initialize_Lean_Util_CollectMVars;
+        Lean_Meta_DecLevel: runtime_initialize_Lean_Meta_DecLevel, initialize_Lean_Meta_DecLevel;
+        Lean_Meta_HasAssignableMVar: runtime_initialize_Lean_Meta_HasAssignableMVar, initialize_Lean_Meta_HasAssignableMVar;
+    ];
+    phases runtime [runtime_initialize_Lean_Util_CollectMVars, runtime_initialize_Lean_Meta_DecLevel, runtime_initialize_Lean_Meta_HasAssignableMVar] meta [];
+    forward [
+        l_Lean_Meta_isLevelDefEqAuxImpl___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.isLevelDefEqAuxImpl (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Meta.isLevelDefEqAuxImpl" = crate::level_def_eq::exports::is_level_def_eq_aux_impl {
+        fn lean_is_level_def_eq(x0: lean_types::lean::level::Level, x1: lean_types::lean::level::Level, x2: slot owned, x3: slot owned cell, x4: slot owned, x5: slot owned cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed lean_is_level_def_eq___boxed;
     }
 }
 
@@ -1359,5 +1504,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_meta_basic, lean_meta_discrtree_basic, lean_meta_discrtree_main, lean_meta_discrtree_types, lean_meta_getunfoldableconst, lean_meta_infertype, lean_meta_synthinstance, lean_meta_whnf];
+    entry_points [lean_meta_basic, lean_meta_discrtree_basic, lean_meta_discrtree_main, lean_meta_discrtree_types, lean_meta_exprdefeq, lean_meta_getunfoldableconst, lean_meta_infertype, lean_meta_leveldefeq, lean_meta_synthinstance, lean_meta_whnf];
 }

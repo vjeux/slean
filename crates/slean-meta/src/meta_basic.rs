@@ -335,7 +335,7 @@ fn process_postponed_step(m: &mut MetaM<'_>, exception_on_failure: bool) -> Meta
             .clone();
         let ctx = m.context().clone().with_def_eq_ctx_q(p.ctx_q().clone());
         let ok = m.with_meta_ctx(&ctx, |m| {
-            lc::meta::basic::is_level_def_eq_aux(m, p.lhs().clone(), p.rhs().clone())
+            crate::level_def_eq::is_level_def_eq_aux_impl(m, p.lhs().clone(), p.rhs().clone())
         })?;
         if !ok {
             if exception_on_failure {
@@ -461,7 +461,9 @@ pub fn checkpoint_def_eq(
 
 /// `isLevelDefEq u v`.
 pub fn is_level_def_eq(m: &mut MetaM<'_>, u: Level, v: Level) -> MetaResult<bool> {
-    checkpoint_def_eq(m, true, |m| lc::meta::basic::is_level_def_eq_aux(m, u, v))
+    checkpoint_def_eq(m, true, |m| {
+        crate::level_def_eq::is_level_def_eq_aux_impl(m, u, v)
+    })
 }
 
 /// `isExprDefEq t s`.
@@ -485,7 +487,9 @@ pub fn is_expr_def_eq(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
                 lean_types::Boxed<bool>,
             >| { lean_containers::PersistentHashMapExt::empty() },
         );
-        checkpoint_def_eq(m, true, |m| lc::meta::basic::is_expr_def_eq_aux(m, t, s))
+        checkpoint_def_eq(m, true, |m| {
+            crate::expr_def_eq::is_expr_def_eq_aux_impl(m, t, s)
+        })
     })
 }
 

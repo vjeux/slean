@@ -1,0 +1,35 @@
+**ID**: `027-meta-core` · **Created**: 2026-12-08 · **Status**: Draft · **Decider**: vjeux · **Owner**: elaborator core · **Builds on**: spec 001, spec 002, spec 021
+
+# The Meta core
+
+> The key words **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY** are to be interpreted as described in RFC 2119 and RFC 8174 when, and only when, they appear in capitals.
+
+## Intent
+
+slean runs Lean's Meta core in Rust (crates/slean-meta): type inference (`Lean.Meta.InferType`), weak head normalization (`Lean.Meta.WHNF`, `Lean.Meta.GetUnfoldableConst`), the metavariable and declaration queries of `Lean.Meta.Basic`, and unification (`Lean.Meta.ExprDefEq`, `Lean.Meta.LevelDefEq`). Every elaborator, tactic and type class query goes through them. A user sees exactly what Lean v4.36.0 does: the same terms, the same assignments, the same errors and the same traces. Speed may differ; outcomes may not.
+
+## Terms
+
+- **Meta core function**: a function of the modules above that slean runs in Rust (listed in crates/slean-meta/ports.txt).
+
+## Requirements
+
+- **FR1 — Same results.** Every Meta core function MUST return Lean's result: the same expression or level, the same metavariable and universe assignments, the same postponed universe constraints, the same fresh names consumed, and the same exception (`isDefEqStuck` included) where Lean throws one.
+- **FR2 — Same caches.** The `inferType`, `whnf` and definitional equality caches MUST be read and written as Lean does: the same keys (the configuration key, assigned metavariables instantiated in transient keys), the transient and permanent tiers chosen by Lean's rule, and nothing cached when Lean caches nothing (a result computed while constraints were postponed).
+- **FR3 — Traces node for node.** With `trace.Meta.isDefEq` (and its sub-classes), `trace.Meta.isLevelDefEq`, `trace.Meta.debug` or the other Meta core trace classes, slean MUST print Lean's trace tree: the same nodes, nesting, messages (arrays printed as lists, `[a, b]`), and success markers (a `Bool` node is a success when it returns `true`, a failure when it returns `false`).
+- **FR4 — MetaM's message context.** An error a Meta core function throws MUST carry the message context MetaM's `addMessageContext` attaches (the environment, the metavariable context, the local context and the options), as Lean's MetaM code does, never a CoreM one with empty metavariable and local contexts. For example, `mkConstWithFreshMVarLevels` on a constant the environment does not have throws MetaM's unknown-constant error.
+
+## Verification plan
+
+| Req | Verification | Level |
+|---|---|---|
+| FR1 | `oracle lean-tests`; `oracle lean-tests --rust-check Lean.Meta.InferType,Lean.Meta.WHNF,Lean.Meta.GetUnfoldableConst,Lean.Meta.Basic,Lean.Meta.ExprDefEq,Lean.Meta.LevelDefEq` (the whnf, defeq, unification, tc, universe, matcher and projection tests) | integration |
+| FR2 | `oracle lean-tests --rust-check Lean.Meta.InferType,Lean.Meta.WHNF,Lean.Meta.Basic,Lean.Meta.ExprDefEq` (state digests, which include the caches' effects on later results) | integration |
+| FR3 | `oracle lean-tests` (etaReducedMvarAssignments, isDefEqCheckAssignmentBug and the other `trace.Meta.isDefEq` tests) | integration |
+| FR4 | `oracle slean-tests --rust-check Lean.Meta.Basic` (tests/lean/meta/unknown_constant_context.lean); `oracle lean-tests --rust-check Lean.Meta.Basic` (ppMVars) | integration |
+
+## Decision log
+
+### DEC-1 — Faithful first, in batches
+
+The Meta core is ported line for line and switched on in batches of thousands of Lean lines, each landing after one gate (spec 004 FR2/FR3): Lean's tests in plain mode, and check mode on the tests that reach the batch's modules. Algorithmic changes come in a separate pass, each held to FR1–FR4. 2026-12-08.
