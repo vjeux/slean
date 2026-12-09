@@ -28,6 +28,7 @@ pub mod instantiate_mvars_s;
 pub mod instantiate_s;
 pub mod intro;
 pub mod is_class;
+pub mod let_to_have;
 pub mod lift_let;
 pub mod lit_values;
 pub mod loose_bvars_s;

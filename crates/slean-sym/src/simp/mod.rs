@@ -1,11 +1,13 @@
 //! `Lean.Meta.Sym.Simp.*`.
 
 pub mod app;
+pub mod arith;
 pub mod congr_info;
 pub mod control_flow;
 pub mod discharger;
 pub mod discr_tree;
 pub mod forall;
+pub mod goal;
 pub mod have;
 pub mod lambda;
 pub mod main;

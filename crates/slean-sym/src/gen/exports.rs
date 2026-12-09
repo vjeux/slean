@@ -819,6 +819,42 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_meta_sym_dsimp_rewrite = "Lean.Meta.Sym.DSimp.Rewrite";
+    initializers runtime_initialize_Lean_Meta_Sym_DSimp_Rewrite, meta_initialize_Lean_Meta_Sym_DSimp_Rewrite, initialize_Lean_Meta_Sym_DSimp_Rewrite;
+    imports [
+        Lean_Meta_Sym_DSimp_DSimpM: runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, initialize_Lean_Meta_Sym_DSimp_DSimpM;
+        Lean_Meta_Sym_DSimp_DSimproc: runtime_initialize_Lean_Meta_Sym_DSimp_DSimproc, initialize_Lean_Meta_Sym_DSimp_DSimproc;
+        Lean_Meta_Sym_DSimp_Reduce: runtime_initialize_Lean_Meta_Sym_DSimp_Reduce, initialize_Lean_Meta_Sym_DSimp_Reduce;
+        Lean_Meta_Sym_Simp_Theorems: runtime_initialize_Lean_Meta_Sym_Simp_Theorems, initialize_Lean_Meta_Sym_Simp_Theorems;
+        Lean_Meta_ACLt: runtime_initialize_Lean_Meta_ACLt, initialize_Lean_Meta_ACLt;
+        Lean_Meta_Sym_InstantiateS: runtime_initialize_Lean_Meta_Sym_InstantiateS, initialize_Lean_Meta_Sym_InstantiateS;
+        Lean_Meta_Sym_InstantiateMVarsS: runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, initialize_Lean_Meta_Sym_InstantiateMVarsS;
+        Lean_Meta_Tactic_Simp_SimpTheorems: runtime_initialize_Lean_Meta_Tactic_Simp_SimpTheorems, initialize_Lean_Meta_Tactic_Simp_SimpTheorems;
+        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, runtime_initialize_Lean_Meta_Sym_DSimp_DSimproc, runtime_initialize_Lean_Meta_Sym_DSimp_Reduce, runtime_initialize_Lean_Meta_Sym_Simp_Theorems, runtime_initialize_Lean_Meta_ACLt, runtime_initialize_Lean_Meta_Sym_InstantiateS, runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, runtime_initialize_Lean_Meta_Tactic_Simp_SimpTheorems, runtime_initialize_Init_Data_Range_Polymorphic_Iterators] meta [];
+    forward [
+        l_Lean_Meta_Sym_DSimp_Decls_add(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.DSimp.Decls.add def (Object, TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Sym_DSimp_Decls_add___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.DSimp.Decls.add (boxed)
+        l_Lean_Meta_Sym_DSimp_Decls_ofNames(O, O, O, O, O) -> O; // Lean.Meta.Sym.DSimp.Decls.ofNames def (@& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Sym_DSimp_Decls_ofNames___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.DSimp.Decls.ofNames (boxed)
+        l_Lean_Meta_Sym_DSimp_Decls_toDSimproc(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.DSimp.Decls.toDSimproc def (@& Object, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Sym_DSimp_Decls_toDSimproc___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.DSimp.Decls.toDSimproc (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Meta.Sym.DSimp.rewriteWith" = crate::d_simp::rewrite::entry_rewrite_with value_only {
+        fn l_Lean_Meta_Sym_DSimp_rewriteWith(x0: lean_types::lean::meta::sym::simp::theorems::Theorem, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l_Lean_Meta_Sym_DSimp_rewriteWith___boxed;
+    }
+    port "Lean.Meta.Sym.DSimp.rewrite" = crate::d_simp::rewrite::rewrite value_only {
+        fn l_Lean_Meta_Sym_DSimp_rewrite(x0: &lean_types::lean::meta::sym::simp::theorems::Theorems, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l_Lean_Meta_Sym_DSimp_rewrite___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_meta_sym_eta = "Lean.Meta.Sym.Eta";
     initializers runtime_initialize_Lean_Meta_Sym_Eta, meta_initialize_Lean_Meta_Sym_Eta, initialize_Lean_Meta_Sym_Eta;
     imports [
@@ -1033,6 +1069,27 @@ lean_obj::export! {
     port "Lean.Meta.Sym.isClass?" = crate::is_class::is_class {
         fn l_Lean_Meta_Sym_isClass_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::init::prelude::Name>;
         boxed l_Lean_Meta_Sym_isClass_x3f___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_sym_lettohave = "Lean.Meta.Sym.LetToHave";
+    initializers runtime_initialize_Lean_Meta_Sym_LetToHave, meta_initialize_Lean_Meta_Sym_LetToHave, initialize_Lean_Meta_Sym_LetToHave;
+    imports [
+        Lean_Meta_Sym_SymM: runtime_initialize_Lean_Meta_Sym_SymM, initialize_Lean_Meta_Sym_SymM;
+        Lean_Meta_Sym_InferType: runtime_initialize_Lean_Meta_Sym_InferType, initialize_Lean_Meta_Sym_InferType;
+        Lean_Meta_Sym_ReplaceS: runtime_initialize_Lean_Meta_Sym_ReplaceS, initialize_Lean_Meta_Sym_ReplaceS;
+        Lean_Meta_Sym_AlphaShareBuilder: runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, initialize_Lean_Meta_Sym_AlphaShareBuilder;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_Sym_InferType, runtime_initialize_Lean_Meta_Sym_ReplaceS, runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Meta.Sym.letToHave" = crate::let_to_have::let_to_have value_only {
+        fn l_Lean_Meta_Sym_letToHave(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::SymM<'_>;
+        boxed l_Lean_Meta_Sym_letToHave___boxed;
     }
 }
 
@@ -1431,6 +1488,32 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_meta_sym_simp_arith = "Lean.Meta.Sym.Simp.Arith";
+    initializers runtime_initialize_Lean_Meta_Sym_Simp_Arith, meta_initialize_Lean_Meta_Sym_Simp_Arith, initialize_Lean_Meta_Sym_Simp_Arith;
+    imports [
+        Lean_Meta_Sym_Simp_SimpM: runtime_initialize_Lean_Meta_Sym_Simp_SimpM, initialize_Lean_Meta_Sym_Simp_SimpM;
+        Lean_Meta_Sym_Simp_Discharger: runtime_initialize_Lean_Meta_Sym_Simp_Discharger, initialize_Lean_Meta_Sym_Simp_Discharger;
+        Lean_Meta_Sym_Simp_Result: runtime_initialize_Lean_Meta_Sym_Simp_Result, initialize_Lean_Meta_Sym_Simp_Result;
+        Lean_Meta_Sym_Arith_Norm: runtime_initialize_Lean_Meta_Sym_Arith_Norm, initialize_Lean_Meta_Sym_Arith_Norm;
+        Lean_Meta_Sym_LitValues: runtime_initialize_Lean_Meta_Sym_LitValues, initialize_Lean_Meta_Sym_LitValues;
+        Init_Grind_Norm: runtime_initialize_Init_Grind_Norm, initialize_Init_Grind_Norm;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_Sym_Simp_Discharger, runtime_initialize_Lean_Meta_Sym_Simp_Result, runtime_initialize_Lean_Meta_Sym_Arith_Norm, runtime_initialize_Lean_Meta_Sym_LitValues, runtime_initialize_Init_Grind_Norm] meta [];
+    forward [
+        l_Lean_Meta_Sym_Simp_simpArith(O, u8, u8, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Simp.simpArith def (Object, UInt8, UInt8, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Sym_Simp_simpArith___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Simp.simpArith (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Meta.Sym.Simp.simpNatRel" = crate::simp::arith::simp_nat_rel value_only {
+        fn l_Lean_Meta_Sym_Simp_simpNatRel(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
+        boxed l_Lean_Meta_Sym_Simp_simpNatRel___boxed;
+        red_arg l_Lean_Meta_Sym_Simp_simpNatRel___redArg(x0, x4 borrowed, x7 borrowed, void) boxed l_Lean_Meta_Sym_Simp_simpNatRel___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_meta_sym_simp_congrinfo = "Lean.Meta.Sym.Simp.CongrInfo";
     initializers runtime_initialize_Lean_Meta_Sym_Simp_CongrInfo, meta_initialize_Lean_Meta_Sym_Simp_CongrInfo, initialize_Lean_Meta_Sym_Simp_CongrInfo;
     imports [
@@ -1622,6 +1705,47 @@ lean_obj::export! {
     port "Lean.Meta.Sym.Simp.simpForall" = crate::simp::forall::simp_forall value_only {
         fn l_Lean_Meta_Sym_Simp_simpForall(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
         boxed l_Lean_Meta_Sym_Simp_simpForall___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_sym_simp_goal = "Lean.Meta.Sym.Simp.Goal";
+    initializers runtime_initialize_Lean_Meta_Sym_Simp_Goal, meta_initialize_Lean_Meta_Sym_Simp_Goal, initialize_Lean_Meta_Sym_Simp_Goal;
+    imports [
+        Lean_Meta_Sym_Simp_SimpM: runtime_initialize_Lean_Meta_Sym_Simp_SimpM, initialize_Lean_Meta_Sym_Simp_SimpM;
+        Lean_Meta_Tactic_Util: runtime_initialize_Lean_Meta_Tactic_Util, initialize_Lean_Meta_Tactic_Util;
+        Lean_Meta_Sym_InferType: runtime_initialize_Lean_Meta_Sym_InferType, initialize_Lean_Meta_Sym_InferType;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_Tactic_Util, runtime_initialize_Lean_Meta_Sym_InferType] meta [];
+    forward [
+        l_Lean_Meta_Sym_SimpGoalResult_closed_elim(O, O, O, O) -> O; // Lean.Meta.Sym.SimpGoalResult.closed.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Meta_Sym_SimpGoalResult_closed_elim___redArg(O, O) -> O; // Lean.Meta.Sym.SimpGoalResult.closed.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Meta_Sym_SimpGoalResult_ctorElim(O, O, O, O, O) -> O; // Lean.Meta.Sym.SimpGoalResult.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Lean_Meta_Sym_SimpGoalResult_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.Sym.SimpGoalResult.ctorElim (boxed)
+        l_Lean_Meta_Sym_SimpGoalResult_ctorElim___redArg(O, O) -> O; // Lean.Meta.Sym.SimpGoalResult.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Lean_Meta_Sym_SimpGoalResult_goal_elim(O, O, O, O) -> O; // Lean.Meta.Sym.SimpGoalResult.goal.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Meta_Sym_SimpGoalResult_goal_elim___redArg(O, O) -> O; // Lean.Meta.Sym.SimpGoalResult.goal.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Meta_Sym_SimpGoalResult_noProgress_elim(O, O, O, O) -> O; // Lean.Meta.Sym.SimpGoalResult.noProgress.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Meta_Sym_SimpGoalResult_noProgress_elim___redArg(O, O) -> O; // Lean.Meta.Sym.SimpGoalResult.noProgress.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Meta_Sym_simpGoal(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.simpGoal def (TObject, Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Sym_simpGoalIgnoringNoProgress(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.simpGoalIgnoringNoProgress def (TObject, Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Sym_simpGoalIgnoringNoProgress___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.simpGoalIgnoringNoProgress (boxed)
+        l_Lean_Meta_Sym_simpGoal___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.simpGoal (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Meta.Sym.SimpGoalResult.toOption" = crate::simp::goal::entry_simp_goal_result_to_option {
+        fn l_Lean_Meta_Sym_SimpGoalResult_toOption(x0: lean_types::lean::meta::sym::simp::goal::SimpGoalResult, x1: slot, x2: slot cell, x3: void) -> eio lean_types::Option<lean_types::lean::expr::MVarId> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_Sym_SimpGoalResult_toOption___boxed;
+    }
+    port "Lean.Meta.Sym.SimpGoalResult.ignoreNoProgress" = crate::simp::goal::simp_goal_result_ignore_no_progress {
+        fn l_Lean_Meta_Sym_SimpGoalResult_ignoreNoProgress(x0: &lean_types::lean::meta::sym::simp::goal::SimpGoalResult, x1: lean_types::lean::expr::MVarId) -> lean_types::lean::meta::sym::simp::goal::SimpGoalResult;
+        boxed l_Lean_Meta_Sym_SimpGoalResult_ignoreNoProgress___boxed;
+    }
+    port "Lean.Meta.Sym.Simp.Result.toSimpGoalResult" = crate::simp::goal::entry_result_to_simp_goal_result value_only {
+        fn l_Lean_Meta_Sym_Simp_Result_toSimpGoalResult(x0: lean_types::lean::meta::sym::simp::simp_m::Result, x1: lean_types::lean::expr::MVarId, x2: slot, x3: slot restored, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::sym::simp::goal::SimpGoalResult via lean_types::monad::SymM<'_>;
+        boxed l_Lean_Meta_Sym_Simp_Result_toSimpGoalResult___boxed;
     }
 }
 
@@ -2211,5 +2335,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_meta_sym_abstracts, lean_meta_sym_alphasharebuilder, lean_meta_sym_alphasharecommon, lean_meta_sym_apply, lean_meta_sym_arith_evalnum, lean_meta_sym_arith_poly, lean_meta_sym_arith_toexpr, lean_meta_sym_arith_types, lean_meta_sym_arith_varrename, lean_meta_sym_canon, lean_meta_sym_dsimp_app, lean_meta_sym_dsimp_dsimpm, lean_meta_sym_dsimp_forall, lean_meta_sym_dsimp_lambda, lean_meta_sym_dsimp_let, lean_meta_sym_dsimp_main, lean_meta_sym_dsimp_reduce, lean_meta_sym_dsimp_result, lean_meta_sym_eta, lean_meta_sym_exprptr, lean_meta_sym_infertype, lean_meta_sym_instantiatemvarss, lean_meta_sym_instantiates, lean_meta_sym_intro, lean_meta_sym_isclass, lean_meta_sym_liftlet, lean_meta_sym_litvalues, lean_meta_sym_loosebvarss, lean_meta_sym_maxfvar, lean_meta_sym_offset, lean_meta_sym_pattern, lean_meta_sym_proofinstinfo, lean_meta_sym_reduce, lean_meta_sym_simp_app, lean_meta_sym_simp_congrinfo, lean_meta_sym_simp_controlflow, lean_meta_sym_simp_discharger, lean_meta_sym_simp_discrtree, lean_meta_sym_simp_forall, lean_meta_sym_simp_have, lean_meta_sym_simp_lambda, lean_meta_sym_simp_main, lean_meta_sym_simp_reduce, lean_meta_sym_simp_result, lean_meta_sym_simp_simpm, lean_meta_sym_simp_telescope, lean_meta_sym_symm, lean_meta_sym_synthinstance, lean_meta_sym_util];
+    entry_points [lean_meta_sym_abstracts, lean_meta_sym_alphasharebuilder, lean_meta_sym_alphasharecommon, lean_meta_sym_apply, lean_meta_sym_arith_evalnum, lean_meta_sym_arith_poly, lean_meta_sym_arith_toexpr, lean_meta_sym_arith_types, lean_meta_sym_arith_varrename, lean_meta_sym_canon, lean_meta_sym_dsimp_app, lean_meta_sym_dsimp_dsimpm, lean_meta_sym_dsimp_forall, lean_meta_sym_dsimp_lambda, lean_meta_sym_dsimp_let, lean_meta_sym_dsimp_main, lean_meta_sym_dsimp_reduce, lean_meta_sym_dsimp_result, lean_meta_sym_dsimp_rewrite, lean_meta_sym_eta, lean_meta_sym_exprptr, lean_meta_sym_infertype, lean_meta_sym_instantiatemvarss, lean_meta_sym_instantiates, lean_meta_sym_intro, lean_meta_sym_isclass, lean_meta_sym_lettohave, lean_meta_sym_liftlet, lean_meta_sym_litvalues, lean_meta_sym_loosebvarss, lean_meta_sym_maxfvar, lean_meta_sym_offset, lean_meta_sym_pattern, lean_meta_sym_proofinstinfo, lean_meta_sym_reduce, lean_meta_sym_simp_app, lean_meta_sym_simp_arith, lean_meta_sym_simp_congrinfo, lean_meta_sym_simp_controlflow, lean_meta_sym_simp_discharger, lean_meta_sym_simp_discrtree, lean_meta_sym_simp_forall, lean_meta_sym_simp_goal, lean_meta_sym_simp_have, lean_meta_sym_simp_lambda, lean_meta_sym_simp_main, lean_meta_sym_simp_reduce, lean_meta_sym_simp_result, lean_meta_sym_simp_simpm, lean_meta_sym_simp_telescope, lean_meta_sym_symm, lean_meta_sym_synthinstance, lean_meta_sym_util];
 }

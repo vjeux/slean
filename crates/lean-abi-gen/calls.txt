@@ -44,6 +44,7 @@ Lean.Meta.Sym.DSimp.DSimpM
 Lean.Meta.Sym.Simp.SimpM
 Lean.Meta.Sym.Canon
 Lean.Meta.HaveTelescope
+Lean.Meta.ACLt
 Lean.Meta.Tactic.Grind.Types
 Lean.Meta.Tactic.Grind.Simp
 Lean.Meta.Tactic.Grind.VarRename

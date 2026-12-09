@@ -8,3 +8,4 @@ pub mod r#let;
 pub mod main;
 pub mod reduce;
 pub mod result;
+pub mod rewrite;
