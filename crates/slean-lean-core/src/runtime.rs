@@ -1,0 +1,48 @@
+//! Port of Lean v4.36.0's `src/Lean/Runtime.lean` (Copyright Microsoft Corporation, Apache 2.0):
+//! the runtime's limits and library versions, as Lean constants. Each `…Fn`/`get…` is an
+//! `@[extern]` runtime function; the constants are their values. The `get…` ones are `static
+//! inline` in lean.h (no symbol to call), so their values are the runtime's own constants.
+
+use lean_calls::lean::runtime as rt;
+use lean_obj::{Nat, Obj};
+use slean_rt::lean::{LEAN_MAX_CTOR_NUM_OBJS, LEAN_MAX_CTOR_SCALARS_SIZE, LeanMaxCtorTag};
+
+/// `maxCtorNumObjs := getMaxCtorNumObjs ()` (`lean_get_max_ctor_num_objs`)
+pub fn max_ctor_num_objs() -> Nat {
+    Nat::from_u64(LEAN_MAX_CTOR_NUM_OBJS as u64)
+}
+
+/// `maxCtorScalarsSize := getMaxCtorScalarsSize ()` (`lean_get_max_ctor_scalars_size`)
+pub fn max_ctor_scalars_size() -> Nat {
+    Nat::from_u64(LEAN_MAX_CTOR_SCALARS_SIZE as u64)
+}
+
+/// `maxCtorTag := getMaxCtorTag ()` (`lean_get_max_ctor_tag`)
+pub fn max_ctor_tag() -> Nat {
+    Nat::from_u64(LeanMaxCtorTag as u64)
+}
+
+/// `usizeSize := getUSizeSize ()` (`lean_get_usize_size`: `sizeof(size_t)`)
+pub fn usize_size() -> Nat {
+    Nat::from_u64(std::mem::size_of::<usize>() as u64)
+}
+
+/// `closureMaxArgs := closureMaxArgsFn ()`
+pub fn closure_max_args() -> Nat {
+    rt::closure_max_args_fn(Obj::boxed(0))
+}
+
+/// `maxSmallNat := maxSmallNatFn ()`
+pub fn max_small_nat() -> Nat {
+    rt::max_small_nat_fn(Obj::boxed(0))
+}
+
+/// `libUVVersion := libUVVersionFn ()`
+pub fn lib_uv_version() -> Nat {
+    rt::lib_uv_version_fn(Obj::boxed(0))
+}
+
+/// `openSSLVersion := openSSLVersionFn ()`
+pub fn open_ssl_version() -> Nat {
+    rt::open_ssl_version_fn(Obj::boxed(0))
+}

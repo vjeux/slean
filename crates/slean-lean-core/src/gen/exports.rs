@@ -52,5 +52,35 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_privatename];
+    module lean_runtime = "Lean.Runtime";
+    initializers runtime_initialize_Lean_Runtime, meta_initialize_Lean_Runtime, initialize_Lean_Runtime;
+    imports [
+        Init_Prelude: runtime_initialize_Init_Prelude, initialize_Init_Prelude;
+    ];
+    phases runtime [runtime_initialize_Init_Prelude] meta [];
+    forward [
+        l_Lean_closureMaxArgsFn___boxed(O) -> O; // Lean.closureMaxArgsFn (boxed)
+        l_Lean_getMaxCtorNumObjs___boxed(O) -> O; // Lean.getMaxCtorNumObjs (boxed)
+        l_Lean_getMaxCtorScalarsSize___boxed(O) -> O; // Lean.getMaxCtorScalarsSize (boxed)
+        l_Lean_getMaxCtorTag___boxed(O) -> O; // Lean.getMaxCtorTag (boxed)
+        l_Lean_getUSizeSize___boxed(O) -> O; // Lean.getUSizeSize (boxed)
+        l_Lean_libUVVersionFn___boxed(O) -> O; // Lean.libUVVersionFn (boxed)
+        l_Lean_maxSmallNatFn___boxed(O) -> O; // Lean.maxSmallNatFn (boxed)
+        l_Lean_openSSLVersionFn___boxed(O) -> O; // Lean.openSSLVersionFn (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    global l_Lean_maxCtorNumObjs = crate::runtime::max_ctor_num_objs;
+    global l_Lean_maxCtorScalarsSize = crate::runtime::max_ctor_scalars_size;
+    global l_Lean_maxCtorTag = crate::runtime::max_ctor_tag;
+    global l_Lean_usizeSize = crate::runtime::usize_size;
+    global l_Lean_closureMaxArgs = crate::runtime::closure_max_args;
+    global l_Lean_maxSmallNat = crate::runtime::max_small_nat;
+    global l_Lean_libUVVersion = crate::runtime::lib_uv_version;
+    global l_Lean_openSSLVersion = crate::runtime::open_ssl_version;
+}
+
+lean_obj::export! {
+    entry_points [lean_privatename, lean_runtime];
 }

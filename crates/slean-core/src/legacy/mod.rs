@@ -16,13 +16,11 @@ pub mod modifiers;
 mod options;
 pub mod original_const_kind;
 pub mod proj_fns;
-pub mod runtime;
 pub mod to_level;
 
 /// The entry points of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
-    let mut v = runtime::entry_points().to_vec();
-    v.extend(internal_exception_id::entry_points());
+    let mut v = internal_exception_id::entry_points().to_vec();
     v.extend(load_dynlib::entry_points());
     v.extend(to_level::entry_points());
     v.extend(modifiers::entry_points());
