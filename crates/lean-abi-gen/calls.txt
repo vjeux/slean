@@ -102,3 +102,5 @@ Lean.Util.MonadBacktrack
 Lean.Meta.Tactic.Repeat
 # IR's PhaseExt port: the extensions' globals (baseExt, monoExt, impureExt, impureSigExt).
 Lean.Compiler.LCNF.PhaseExt
+Lean.Meta.Tactic.Grind.Arith.Linear.StructId
+Lean.ToExpr

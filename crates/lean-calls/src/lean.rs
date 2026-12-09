@@ -16,4 +16,5 @@ pub mod metavar_context;
 pub mod parser;
 pub mod pretty_printer;
 pub mod reserved_name_action;
+pub mod to_expr;
 pub mod util;

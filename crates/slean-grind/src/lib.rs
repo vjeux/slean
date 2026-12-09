@@ -12,6 +12,7 @@ pub mod cast_like;
 pub mod check_result;
 pub mod ematch_theorem_ptr;
 mod entry;
+pub mod handles;
 
 pub mod monad;
 pub mod order;
@@ -37,10 +38,7 @@ pub fn entry_points() -> Vec<*const ()> {
     v.extend(theorems::entry_points());
     v.extend(arith::util::entry_points());
     v.extend(ematch_theorem_ptr::entry_points());
-    v.extend(order::struct_id::entry_points());
-    v.extend(arith::is_relevant::entry_points());
     v.extend(arith::main::entry_points());
-    v.extend(arith::comm_ring::ring_id::entry_points());
     v
 }
 
