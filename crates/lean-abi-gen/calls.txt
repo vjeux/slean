@@ -367,3 +367,7 @@ Lean.Meta.Tactic.Grind.AC.Seq
 Lean.Meta.Tactic.Grind.AC.Var
 Lean.Meta.Tactic.Grind.AC.Action
 Lean.Meta.Tactic.Grind.Arith.CommRing.RingId
+Lean.PrettyPrinter.Delaborator.TopDownAnalyze
+Lean.PrettyPrinter.Delaborator.Builtins
+Lean.PrettyPrinter.Delaborator.Metavariable
+Lean.PrettyPrinter.Delaborator.SubExpr

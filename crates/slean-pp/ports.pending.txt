@@ -1,2 +1,6 @@
 # Ported declarations waiting for their batch's landing gate (spec 004 FR3).
 _private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.noContext = pretty_printer::entries::no_context
+Lean.PrettyPrinter.Delaborator.delabBVar = delab_builtins::entries::delab_bvar
+Lean.PrettyPrinter.Delaborator.delabFVar = delab_builtins::entries::delab_fvar
+Lean.PrettyPrinter.Delaborator.delabSort = delab_builtins::entries::delab_sort
+Lean.PrettyPrinter.Delaborator.maybeAddBlockImplicit = delab_builtins::entries::maybe_add_block_implicit
