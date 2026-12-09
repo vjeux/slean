@@ -32,6 +32,7 @@ pub mod order;
 pub mod proj;
 pub mod proof;
 pub mod propagate;
+pub mod prove_eq;
 pub mod refl_cmp;
 pub mod split;
 pub mod theorems;

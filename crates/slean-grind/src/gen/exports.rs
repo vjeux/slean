@@ -504,6 +504,74 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_meta_tactic_grind_arith_cutsat_mbtc = "Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC";
+    initializers runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC, meta_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC;
+    imports [
+        Lean_Meta_Tactic_Grind_Arith_Cutsat_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util;
+        Lean_Meta_Tactic_Grind_MBTC: runtime_initialize_Lean_Meta_Tactic_Grind_MBTC, initialize_Lean_Meta_Tactic_Grind_MBTC;
+        Lean_Meta_Tactic_Grind_Arith_ModelUtil: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_ModelUtil, initialize_Lean_Meta_Tactic_Grind_Arith_ModelUtil;
+        Lean_Meta_Tactic_Grind_Arith_Cutsat_Model: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Model, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Model;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util, runtime_initialize_Lean_Meta_Tactic_Grind_MBTC, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_ModelUtil, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Model] meta [];
+    forward [
+        l_Lean_Meta_Grind_Arith_Cutsat_mbtc(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.mbtc def (@& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Grind_Arith_Cutsat_mbtc___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.mbtc (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Meta.Grind.Arith.Cutsat.getModelValue?" = crate::arith::cutsat::model::get_model_value_q {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_getModelValue_x3f(x0: lean_types::lean::expr::Expr, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::Option<lean_obj::Int> via lean_types::monad::GoalM<'_>;
+        boxed l_Lean_Meta_Grind_Arith_Cutsat_getModelValue_x3f___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC.0.Lean.Meta.Grind.Arith.Cutsat.hasTheoryVar" = crate::arith::cutsat::model::has_theory_var {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC_0__Lean_Meta_Grind_Arith_Cutsat_hasTheoryVar(x0: lean_types::lean::expr::Expr, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio bool via lean_types::monad::GoalM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC_0__Lean_Meta_Grind_Arith_Cutsat_hasTheoryVar___boxed;
+        red_arg l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC_0__Lean_Meta_Grind_Arith_Cutsat_hasTheoryVar___redArg(x0, x1 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC_0__Lean_Meta_Grind_Arith_Cutsat_hasTheoryVar___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC.0.Lean.Meta.Grind.Arith.Cutsat.isInterpreted" = crate::arith::cutsat::model::is_interpreted {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC_0__Lean_Meta_Grind_Arith_Cutsat_isInterpreted(x0: lean_types::lean::expr::Expr, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio bool via lean_types::monad::GoalM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC_0__Lean_Meta_Grind_Arith_Cutsat_isInterpreted___boxed;
+        red_arg l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC_0__Lean_Meta_Grind_Arith_Cutsat_isInterpreted___redArg(x0, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC_0__Lean_Meta_Grind_Arith_Cutsat_isInterpreted___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC.0.Lean.Meta.Grind.Arith.Cutsat.eqAssignment" = crate::arith::cutsat::model::eq_assignment {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC_0__Lean_Meta_Grind_Arith_Cutsat_eqAssignment(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio bool via lean_types::monad::GoalM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC_0__Lean_Meta_Grind_Arith_Cutsat_eqAssignment___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_grind_arith_cutsat_model = "Lean.Meta.Tactic.Grind.Arith.Cutsat.Model";
+    initializers runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Model, meta_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Model, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Model;
+    imports [
+        Lean_Meta_Tactic_Grind_Arith_Cutsat_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types;
+        Lean_Meta_Tactic_Grind_Arith_ModelUtil: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_ModelUtil, initialize_Lean_Meta_Tactic_Grind_Arith_ModelUtil;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_ModelUtil] meta [];
+    forward [
+        l_Lean_Meta_Grind_Arith_Cutsat_mkModel(O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.mkModel def (@& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Grind_Arith_Cutsat_mkModel___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.mkModel (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Meta.Grind.Arith.Cutsat.embeddingArg?" = crate::arith::cutsat::model::embedding_arg_q {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_embeddingArg_x3f(x0: lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::lean::expr::Expr>;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Model.0.Lean.Meta.Grind.Arith.Cutsat.natCastToInt?" = crate::arith::cutsat::model::entry_nat_cast_to_int_q {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Model_0__Lean_Meta_Grind_Arith_Cutsat_natCastToInt_x3f(x0: lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::lean::expr::Expr>;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Model.0.Lean.Meta.Grind.Arith.Cutsat.isIntNatENode" = crate::arith::cutsat::model::is_int_nat_enode {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Model_0__Lean_Meta_Grind_Arith_Cutsat_isIntNatENode(x0: lean_types::lean::meta::tactic::grind::types::ENode, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Model_0__Lean_Meta_Grind_Arith_Cutsat_isIntNatENode___boxed;
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.getAssignment?" = crate::arith::cutsat::model::get_assignment_q {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_getAssignment_x3f(x0: &lean_types::lean::meta::tactic::grind::types::Goal, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::init::data::rat::basic::Rat> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Grind_Arith_Cutsat_getAssignment_x3f___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_meta_tactic_grind_arith_cutsat_nat = "Lean.Meta.Tactic.Grind.Arith.Cutsat.Nat";
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat, meta_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat;
     imports [
@@ -2089,6 +2157,30 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_meta_tactic_grind_proveeq = "Lean.Meta.Tactic.Grind.ProveEq";
+    initializers runtime_initialize_Lean_Meta_Tactic_Grind_ProveEq, meta_initialize_Lean_Meta_Tactic_Grind_ProveEq, initialize_Lean_Meta_Tactic_Grind_ProveEq;
+    imports [
+        Lean_Meta_Tactic_Grind_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Types, initialize_Lean_Meta_Tactic_Grind_Types;
+        Init_Grind_Util: runtime_initialize_Init_Grind_Util, initialize_Init_Grind_Util;
+        Lean_Meta_Tactic_Grind_Simp: runtime_initialize_Lean_Meta_Tactic_Grind_Simp, initialize_Lean_Meta_Tactic_Grind_Simp;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Init_Grind_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Simp] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Meta.Grind.proveEq?" = crate::prove_eq::prove_eq_q {
+        fn l_Lean_Meta_Grind_proveEq_x3f(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: bool, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::GoalM<'_>;
+        boxed l_Lean_Meta_Grind_proveEq_x3f___boxed;
+    }
+    port "Lean.Meta.Grind.proveHEq?" = crate::prove_eq::prove_heq_q {
+        fn l_Lean_Meta_Grind_proveHEq_x3f(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::GoalM<'_>;
+        boxed l_Lean_Meta_Grind_proveHEq_x3f___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_meta_tactic_grind_reflcmp = "Lean.Meta.Tactic.Grind.ReflCmp";
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_ReflCmp, meta_initialize_Lean_Meta_Tactic_Grind_ReflCmp, initialize_Lean_Meta_Tactic_Grind_ReflCmp;
     imports [
@@ -2110,6 +2202,78 @@ lean_obj::export! {
     port "Lean.Meta.Grind.propagateReflCmp" = crate::refl_cmp::propagate_refl_cmp {
         fn l_Lean_Meta_Grind_propagateReflCmp(x0: lean_types::lean::expr::Expr, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio () via lean_types::monad::GoalM<'_>;
         boxed l_Lean_Meta_Grind_propagateReflCmp___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_grind_split = "Lean.Meta.Tactic.Grind.Split";
+    initializers runtime_initialize_Lean_Meta_Tactic_Grind_Split, meta_initialize_Lean_Meta_Tactic_Grind_Split, initialize_Lean_Meta_Tactic_Grind_Split;
+    imports [
+        Lean_Meta_Tactic_Grind_Action: runtime_initialize_Lean_Meta_Tactic_Grind_Action, initialize_Lean_Meta_Tactic_Grind_Action;
+        Lean_Meta_Tactic_Grind_Anchor: runtime_initialize_Lean_Meta_Tactic_Grind_Anchor, initialize_Lean_Meta_Tactic_Grind_Anchor;
+        Lean_Meta_Tactic_Grind_Intro: runtime_initialize_Lean_Meta_Tactic_Grind_Intro, initialize_Lean_Meta_Tactic_Grind_Intro;
+        Lean_Meta_Tactic_Grind_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Util, initialize_Lean_Meta_Tactic_Grind_Util;
+        Lean_Meta_Tactic_Grind_CasesMatch: runtime_initialize_Lean_Meta_Tactic_Grind_CasesMatch, initialize_Lean_Meta_Tactic_Grind_CasesMatch;
+        Lean_Meta_Tactic_Grind_Internalize: runtime_initialize_Lean_Meta_Tactic_Grind_Internalize, initialize_Lean_Meta_Tactic_Grind_Internalize;
+        Init_Data_List_MapIdx: runtime_initialize_Init_Data_List_MapIdx, initialize_Init_Data_List_MapIdx;
+        Init_Grind_Util: runtime_initialize_Init_Grind_Util, initialize_Init_Grind_Util;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Action, runtime_initialize_Lean_Meta_Tactic_Grind_Anchor, runtime_initialize_Lean_Meta_Tactic_Grind_Intro, runtime_initialize_Lean_Meta_Tactic_Grind_Util, runtime_initialize_Lean_Meta_Tactic_Grind_CasesMatch, runtime_initialize_Lean_Meta_Tactic_Grind_Internalize, runtime_initialize_Init_Data_List_MapIdx, runtime_initialize_Init_Grind_Util, runtime_initialize_Init_Omega] meta [];
+    forward [
+        l_Lean_Meta_Grind_Action_isSorryAlt(O) -> u8; // Lean.Meta.Grind.Action.isSorryAlt def (TObject) : UInt8
+        l_Lean_Meta_Grind_Action_isSorryAlt___boxed(O) -> O; // Lean.Meta.Grind.Action.isSorryAlt (boxed)
+        l_Lean_Meta_Grind_Action_splitCore(O, O, u8, u8, u8, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Grind.Action.splitCore def (Object, TObject, UInt8, UInt8, UInt8, TObject, Object, @& Object, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Grind_Action_splitCore___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Grind.Action.splitCore (boxed)
+        l_Lean_Meta_Grind_Action_splitCore___redArg(O, O, u8, u8, u8, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Grind.Action.splitCore._redArg def (Object, TObject, UInt8, UInt8, UInt8, TObject, Object, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Grind_Action_splitCore___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Grind.Action.splitCore._redArg (boxed)
+        l_Lean_Meta_Grind_Action_splitNext(u8, u8, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Grind.Action.splitNext def (UInt8, UInt8, Object, Object, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Grind_Action_splitNext___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Grind.Action.splitNext (boxed)
+        l_Lean_Meta_Grind_SplitAnchorRefInfo_toSyntax(O, O, O) -> O; // Lean.Meta.Grind.SplitAnchorRefInfo.toSyntax def (@& Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Grind_SplitAnchorRefInfo_toSyntax___boxed(O, O, O, O) -> O; // Lean.Meta.Grind.SplitAnchorRefInfo.toSyntax (boxed)
+        l_Lean_Meta_Grind_SplitAnchorRefInfo_toSyntax___redArg(O, O) -> O; // Lean.Meta.Grind.SplitAnchorRefInfo.toSyntax._redArg def (@& Object, @& Object, Void) : Object
+        l_Lean_Meta_Grind_SplitAnchorRefInfo_toSyntax___redArg___boxed(O, O, O) -> O; // Lean.Meta.Grind.SplitAnchorRefInfo.toSyntax._redArg (boxed)
+        l_Lean_Meta_Grind_SplitStatus_ctorElim(O, O, O, O, O) -> O; // Lean.Meta.Grind.SplitStatus.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Lean_Meta_Grind_SplitStatus_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.Grind.SplitStatus.ctorElim (boxed)
+        l_Lean_Meta_Grind_SplitStatus_ctorElim___redArg(O, O) -> O; // Lean.Meta.Grind.SplitStatus.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Lean_Meta_Grind_SplitStatus_notReady_elim(O, O, O, O) -> O; // Lean.Meta.Grind.SplitStatus.notReady.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Meta_Grind_SplitStatus_notReady_elim___redArg(O, O) -> O; // Lean.Meta.Grind.SplitStatus.notReady.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Meta_Grind_SplitStatus_ready_elim(O, O, O, O) -> O; // Lean.Meta.Grind.SplitStatus.ready.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Meta_Grind_SplitStatus_ready_elim___redArg(O, O) -> O; // Lean.Meta.Grind.SplitStatus.ready.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Meta_Grind_SplitStatus_resolved_elim(O, O, O, O) -> O; // Lean.Meta.Grind.SplitStatus.resolved.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Meta_Grind_SplitStatus_resolved_elim___redArg(O, O) -> O; // Lean.Meta.Grind.SplitStatus.resolved.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Meta_Grind_getSplitCandidateAnchors(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Grind.getSplitCandidateAnchors def (Object, TObject, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Grind_getSplitCandidateAnchors___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Grind.getSplitCandidateAnchors (boxed)
+        l_Lean_Meta_Grind_instBEqSplitStatus_beq(O, O) -> u8; // Lean.Meta.Grind.instBEqSplitStatus.beq def (@& TObject, @& TObject) : UInt8
+        l_Lean_Meta_Grind_instBEqSplitStatus_beq___boxed(O, O) -> O; // Lean.Meta.Grind.instBEqSplitStatus.beq (boxed)
+        l_Lean_Meta_Grind_instReprSplitStatus_repr(O, O) -> O; // Lean.Meta.Grind.instReprSplitStatus.repr def (TObject, @& TObject) : TObject
+        l_Lean_Meta_Grind_instReprSplitStatus_repr___boxed(O, O) -> O; // Lean.Meta.Grind.instReprSplitStatus.repr (boxed)
+        l_Lean_Meta_Grind_mkSplitAnchorRefInfo(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Grind.mkSplitAnchorRefInfo def (@& Object, TObject, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Grind_mkSplitAnchorRefInfo___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Grind.mkSplitAnchorRefInfo (boxed)
+    ];
+    aliases [l_Lean_Meta_Grind_instBEqSplitStatus, l_Lean_Meta_Grind_instHasAnchorSplitCandidateWithAnchor, l_Lean_Meta_Grind_instReprSplitStatus];
+    globals [l_Lean_Meta_Grind_instInhabitedSplitStatus, l_Lean_Meta_Grind_instInhabitedSplitStatus_default];
+    scalar_globals [];
+    port "Lean.Meta.Grind.checkSplitInfoArgStatus" = crate::split::check_split_info_arg_status {
+        fn l_Lean_Meta_Grind_checkSplitInfoArgStatus(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::lean::meta::tactic::grind::split::SplitStatus via lean_types::monad::GoalM<'_>;
+        boxed l_Lean_Meta_Grind_checkSplitInfoArgStatus___boxed;
+    }
+    port "Lean.Meta.Grind.checkSplitStatus" = crate::split::entry_check_split_status {
+        fn l_Lean_Meta_Grind_checkSplitStatus(x0: lean_types::lean::meta::tactic::grind::types::SplitInfo, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::tactic::grind::split::SplitStatus via lean_types::monad::GoalM<'_>;
+        boxed l_Lean_Meta_Grind_checkSplitStatus___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Split.0.Lean.Meta.Grind.selectNextSplit?" = crate::split::select_next_split_q {
+        fn l___private_Lean_Meta_Tactic_Grind_Split_0__Lean_Meta_Grind_selectNextSplit_x3f(x0: slot restored, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::tactic::grind::split::SplitCandidate via lean_types::monad::GoalM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Grind_Split_0__Lean_Meta_Grind_selectNextSplit_x3f___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Split.0.Lean.Meta.Grind.mkCasesMajor" = crate::split::mk_cases_major {
+        fn l___private_Lean_Meta_Tactic_Grind_Split_0__Lean_Meta_Grind_mkCasesMajor(x0: lean_types::lean::expr::Expr, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::GoalM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Grind_Split_0__Lean_Meta_Grind_mkCasesMajor___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Split.0.Lean.Meta.Grind.casesWithTrace" = crate::split::cases_with_trace {
+        fn l___private_Lean_Meta_Tactic_Grind_Split_0__Lean_Meta_Grind_casesWithTrace(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::Expr, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::List<lean_types::lean::expr::MVarId> via lean_types::monad::GoalM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Grind_Split_0__Lean_Meta_Grind_casesWithTrace___boxed;
+        red_arg l___private_Lean_Meta_Tactic_Grind_Split_0__Lean_Meta_Grind_casesWithTrace___redArg(x0, x1, x4 borrowed, x5 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l___private_Lean_Meta_Tactic_Grind_Split_0__Lean_Meta_Grind_casesWithTrace___redArg___boxed;
     }
 }
 
@@ -2345,5 +2509,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_meta_tactic_grind_ac_seq, lean_meta_tactic_grind_ac_toexpr, lean_meta_tactic_grind_ac_varrename, lean_meta_tactic_grind_anchor, lean_meta_tactic_grind_arith_commring_ringid, lean_meta_tactic_grind_arith_cutsat_dvdcnstr, lean_meta_tactic_grind_arith_cutsat_eqcnstr, lean_meta_tactic_grind_arith_cutsat_inv, lean_meta_tactic_grind_arith_cutsat_lecnstr, lean_meta_tactic_grind_arith_cutsat_nat, lean_meta_tactic_grind_arith_cutsat_norm, lean_meta_tactic_grind_arith_cutsat_proof, lean_meta_tactic_grind_arith_cutsat_reordervars, lean_meta_tactic_grind_arith_cutsat_search, lean_meta_tactic_grind_arith_cutsat_searchm, lean_meta_tactic_grind_arith_cutsat_util, lean_meta_tactic_grind_arith_cutsat_var, lean_meta_tactic_grind_arith_cutsat_varrename, lean_meta_tactic_grind_arith_isrelevant, lean_meta_tactic_grind_arith_linear_toexpr, lean_meta_tactic_grind_arith_linear_varrename, lean_meta_tactic_grind_arith_main, lean_meta_tactic_grind_arith_util, lean_meta_tactic_grind_beta, lean_meta_tactic_grind_castlike, lean_meta_tactic_grind_checkresult, lean_meta_tactic_grind_ctor, lean_meta_tactic_grind_ctoridx, lean_meta_tactic_grind_diseq, lean_meta_tactic_grind_ematchtheoremptr, lean_meta_tactic_grind_eqresolution, lean_meta_tactic_grind_ext, lean_meta_tactic_grind_filter, lean_meta_tactic_grind_foralland, lean_meta_tactic_grind_forallprop, lean_meta_tactic_grind_injection, lean_meta_tactic_grind_lawfuleqcmp, lean_meta_tactic_grind_markaccessible, lean_meta_tactic_grind_marknestedsubsingletons, lean_meta_tactic_grind_order_structid, lean_meta_tactic_grind_proj, lean_meta_tactic_grind_proof, lean_meta_tactic_grind_propagate, lean_meta_tactic_grind_reflcmp, lean_meta_tactic_grind_theorems, lean_meta_tactic_grind_util, lean_meta_tactic_grind_varrename];
+    entry_points [lean_meta_tactic_grind_ac_seq, lean_meta_tactic_grind_ac_toexpr, lean_meta_tactic_grind_ac_varrename, lean_meta_tactic_grind_anchor, lean_meta_tactic_grind_arith_commring_ringid, lean_meta_tactic_grind_arith_cutsat_dvdcnstr, lean_meta_tactic_grind_arith_cutsat_eqcnstr, lean_meta_tactic_grind_arith_cutsat_inv, lean_meta_tactic_grind_arith_cutsat_lecnstr, lean_meta_tactic_grind_arith_cutsat_mbtc, lean_meta_tactic_grind_arith_cutsat_model, lean_meta_tactic_grind_arith_cutsat_nat, lean_meta_tactic_grind_arith_cutsat_norm, lean_meta_tactic_grind_arith_cutsat_proof, lean_meta_tactic_grind_arith_cutsat_reordervars, lean_meta_tactic_grind_arith_cutsat_search, lean_meta_tactic_grind_arith_cutsat_searchm, lean_meta_tactic_grind_arith_cutsat_util, lean_meta_tactic_grind_arith_cutsat_var, lean_meta_tactic_grind_arith_cutsat_varrename, lean_meta_tactic_grind_arith_isrelevant, lean_meta_tactic_grind_arith_linear_toexpr, lean_meta_tactic_grind_arith_linear_varrename, lean_meta_tactic_grind_arith_main, lean_meta_tactic_grind_arith_util, lean_meta_tactic_grind_beta, lean_meta_tactic_grind_castlike, lean_meta_tactic_grind_checkresult, lean_meta_tactic_grind_ctor, lean_meta_tactic_grind_ctoridx, lean_meta_tactic_grind_diseq, lean_meta_tactic_grind_ematchtheoremptr, lean_meta_tactic_grind_eqresolution, lean_meta_tactic_grind_ext, lean_meta_tactic_grind_filter, lean_meta_tactic_grind_foralland, lean_meta_tactic_grind_forallprop, lean_meta_tactic_grind_injection, lean_meta_tactic_grind_lawfuleqcmp, lean_meta_tactic_grind_markaccessible, lean_meta_tactic_grind_marknestedsubsingletons, lean_meta_tactic_grind_order_structid, lean_meta_tactic_grind_proj, lean_meta_tactic_grind_proof, lean_meta_tactic_grind_propagate, lean_meta_tactic_grind_proveeq, lean_meta_tactic_grind_reflcmp, lean_meta_tactic_grind_split, lean_meta_tactic_grind_theorems, lean_meta_tactic_grind_util, lean_meta_tactic_grind_varrename];
 }

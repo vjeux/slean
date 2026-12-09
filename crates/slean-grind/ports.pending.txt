@@ -1,15 +1,2 @@
 # Ports written on the safe API and switched off until their batch's landing gate (spec 004 FR3):
 # they move to ports.txt in the commit that switches the batch on.
-Lean.Meta.Grind.checkSplitInfoArgStatus = split::check_split_info_arg_status
-Lean.Meta.Grind.checkSplitStatus = split::entry_check_split_status
-_private.Lean.Meta.Tactic.Grind.Split.0.Lean.Meta.Grind.selectNextSplit? = split::select_next_split_q
-_private.Lean.Meta.Tactic.Grind.Split.0.Lean.Meta.Grind.mkCasesMajor = split::mk_cases_major
-_private.Lean.Meta.Tactic.Grind.Split.0.Lean.Meta.Grind.casesWithTrace = split::cases_with_trace
-Lean.Meta.Grind.Arith.Cutsat.embeddingArg? = arith::cutsat::model::embedding_arg_q
-_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Model.0.Lean.Meta.Grind.Arith.Cutsat.natCastToInt? = arith::cutsat::model::entry_nat_cast_to_int_q
-_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Model.0.Lean.Meta.Grind.Arith.Cutsat.isIntNatENode = arith::cutsat::model::is_int_nat_enode
-Lean.Meta.Grind.Arith.Cutsat.getAssignment? = arith::cutsat::model::get_assignment_q
-Lean.Meta.Grind.Arith.Cutsat.getModelValue? = arith::cutsat::model::get_model_value_q
-_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC.0.Lean.Meta.Grind.Arith.Cutsat.hasTheoryVar = arith::cutsat::model::has_theory_var
-_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC.0.Lean.Meta.Grind.Arith.Cutsat.isInterpreted = arith::cutsat::model::is_interpreted
-_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC.0.Lean.Meta.Grind.Arith.Cutsat.eqAssignment = arith::cutsat::model::eq_assignment
