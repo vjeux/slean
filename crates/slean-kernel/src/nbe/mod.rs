@@ -148,10 +148,11 @@ impl Stats {
     }
 }
 
-/// Values a worker keeps before starting a new session. Small sessions are faster: on
-/// Mathlib's oleans (39 threads), 2^20 checks in 13.2 s with 24 GB where 2^24 took 19.0 s
-/// with 59 GB.
-const SESSION_VALUES: usize = 1 << 20;
+/// Values a worker keeps before starting a new session. Small sessions are faster: past
+/// what fits the caches, the tables' misses cost more than the facts they keep save. At
+/// 2^19 against 2^20 (-j 4): LTS 249 G -> 235 G cycles, mathlib-kernel-grh 55.8 G ->
+/// 52.6 G cycles, for at most 2.5% more instructions; 2^18 starts to lose instructions.
+const SESSION_VALUES: usize = 1 << 19;
 
 /// [`SESSION_VALUES`], or `SLEAN_NBE_SESSION` (log2) for experiments.
 fn session_values() -> usize {
