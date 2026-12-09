@@ -14,7 +14,9 @@ pub const USAGE: &str = "  push [--tries N] [--tests]
       (`git merge-base --is-ancestor HEAD origin/main`); a rejection (main moved) rebases and
       retries, up to N times (default 6), rerunning only what the incoming commits can affect
       (`pre-push --retry-incoming`: fmt, the incremental build, spec-check, unsafe-report and the
-      generators both sides touch). Exits non-zero unless the commit landed.
+      generators both sides touch). Pushers take turns: each holds the remote branch push-lock
+      (a 20-minute lease; SLEAN_PUSH_HOLDER names the holder) from its first rebase to its
+      confirmed push, and others wait for it. Exits non-zero unless the commit landed.
 ";
 
 /// What one push attempt came to.
@@ -113,6 +115,23 @@ pub fn push_until_landed(
     // The origin/main the last full or partial check passed on: on a retry, only the checks
     // the commits since then can affect rerun.
     let mut checked_on: Option<String> = None;
+    // The push lock: held from the first rebase to the confirmed push (or the failure), so
+    // cooperating pushers wait instead of invalidating each other's checks.
+    let holder = std::env::var("SLEAN_PUSH_HOLDER").unwrap_or_else(|_| {
+        format!(
+            "pid {} at {}",
+            std::process::id(),
+            git_out(dir, &["rev-parse", "--short=12", "HEAD"]).unwrap_or_default()
+        )
+    });
+    let lock = acquire(dir, remote, auth, &holder, 45 * 60)?;
+    struct Release<'a>(&'a Path, &'a str, &'a [String], String);
+    impl Drop for Release<'_> {
+        fn drop(&mut self) {
+            release(self.0, self.1, self.2, &self.3);
+        }
+    }
+    let _release = Release(dir, remote, auth, lock);
     for attempt in 1..=tries {
         let (ok, out) = git(dir, &["pull", "--rebase", remote, "main"])?;
         if !ok {
@@ -293,6 +312,10 @@ mod tests {
         let range = calls[1].clone().expect("the retry names what came in");
         let (_, log) = git(&b, &["log", "--format=%s", &range]).unwrap();
         assert_eq!(log.trim(), "five");
+        assert!(
+            read_lock(&b, "origin", &[]).unwrap().is_none(),
+            "the push lock is released after the push"
+        );
         // A failing check pushes nothing.
         std::fs::write(b.join("i"), "4").unwrap();
         run(&b, &["add", "i"]);
@@ -300,6 +323,218 @@ mod tests {
         assert!(push_until_landed(&b, "origin", 3, &[], &|_| Err("no".into())).is_err());
         let (on, _) = git(&b, &["merge-base", "--is-ancestor", "HEAD", "origin/main"]).unwrap();
         assert!(!on);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+}
+
+/// The remote branch that serializes `cargo xtask push` (spec 004 FR13): a pusher holds it
+/// from its rebase to its confirmed push, so cooperating pushers don't keep invalidating each
+/// other's checks. Its value is an empty commit saying who holds it and until when (a lease: a
+/// holder that dies blocks nobody for longer).
+pub const LOCK_REF: &str = "refs/heads/push-lock";
+/// How long a lock is held at most (the full pre-push takes up to ~7 minutes with gen-check).
+pub const LOCK_LEASE_SECS: u64 = 20 * 60;
+/// Git's empty tree, which every repository has.
+const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+
+fn git_out(dir: &Path, args: &[&str]) -> Result<String, String> {
+    let o = Command::new("git")
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .map_err(|e| format!("git {}: {e}", args.join(" ")))?;
+    if !o.status.success() {
+        return Err(format!(
+            "git {}: {}",
+            args.join(" "),
+            String::from_utf8_lossy(&o.stderr).trim()
+        ));
+    }
+    Ok(String::from_utf8_lossy(&o.stdout).trim().to_string())
+}
+
+/// Who holds the push lock, when someone does: (holder, lease end in unix seconds, commit).
+pub fn read_lock(
+    dir: &Path,
+    remote: &str,
+    auth: &[String],
+) -> Result<Option<(String, u64, String)>, String> {
+    let mut a: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
+    a.extend(["ls-remote", remote, LOCK_REF]);
+    let out = git_out(dir, &a)?;
+    let Some(sha) = out.split_whitespace().next() else {
+        return Ok(None);
+    };
+    let mut f: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
+    f.extend(["fetch", "-q", remote, LOCK_REF]);
+    git_out(dir, &f)?;
+    let msg = git_out(dir, &["log", "-1", "--format=%B", sha])?;
+    Ok(Some(parse_lock_message(&msg, sha)))
+}
+
+/// The holder and lease end a lock commit's message names ("push-lock: <holder> until <unix>");
+/// an unreadable one counts as expired.
+pub fn parse_lock_message(msg: &str, sha: &str) -> (String, u64, String) {
+    let body = msg.trim().strip_prefix("push-lock: ").unwrap_or("");
+    match body.rsplit_once(" until ") {
+        Some((holder, until)) => (
+            holder.to_string(),
+            until.trim().parse().unwrap_or(0),
+            sha.to_string(),
+        ),
+        None => ("an unreadable lock".to_string(), 0, sha.to_string()),
+    }
+}
+
+/// Takes the push lock for `lease` seconds from `now` if it is free or its lease ended; returns
+/// the lock commit (to release), or who holds it.
+pub fn try_acquire(
+    dir: &Path,
+    remote: &str,
+    auth: &[String],
+    holder: &str,
+    lease: u64,
+    now: u64,
+) -> Result<Result<String, (String, u64)>, String> {
+    let expected = match read_lock(dir, remote, auth)? {
+        None => String::new(),
+        Some((_, until, sha)) if until < now => sha,
+        Some((who, until, _)) => return Ok(Err((who, until))),
+    };
+    let msg = format!("push-lock: {holder} until {}", now + lease);
+    let commit = git_out(dir, &["commit-tree", EMPTY_TREE, "-m", &msg])?;
+    let lease_arg = format!("--force-with-lease={LOCK_REF}:{expected}");
+    let refspec = format!("{commit}:{LOCK_REF}");
+    let mut a: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
+    a.extend(["push", "-q", &lease_arg, remote, &refspec]);
+    match git_out(dir, &a) {
+        Ok(_) => Ok(Ok(commit)),
+        // Someone else took it between the read and the push; a lock nobody holds that we
+        // still can't take is a refused push (permissions, a protected branch): an error, not a
+        // wait.
+        Err(e) => match read_lock(dir, remote, auth)? {
+            Some((w, u, _)) => Ok(Err((w, u))),
+            None => Err(format!("push: cannot take the push lock ({LOCK_REF}): {e}")),
+        },
+    }
+}
+
+/// Releases the push lock if it is still `ours` (a lock someone took over after our lease
+/// ended is theirs).
+pub fn release(dir: &Path, remote: &str, auth: &[String], ours: &str) {
+    let lease_arg = format!("--force-with-lease={LOCK_REF}:{ours}");
+    let refspec = format!(":{LOCK_REF}");
+    let mut a: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
+    a.extend(["push", "-q", &lease_arg, remote, &refspec]);
+    let _ = git_out(dir, &a);
+}
+
+fn unix_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+/// Waits (up to `max_wait` seconds, re-reading every 10 s) for the push lock and takes it.
+pub fn acquire(
+    dir: &Path,
+    remote: &str,
+    auth: &[String],
+    holder: &str,
+    max_wait: u64,
+) -> Result<String, String> {
+    let start = unix_now();
+    let mut last_holder = String::new();
+    loop {
+        let now = unix_now();
+        match try_acquire(dir, remote, auth, holder, LOCK_LEASE_SECS, now)? {
+            Ok(commit) => return Ok(commit),
+            Err((who, until)) => {
+                if who != last_holder {
+                    eprintln!(
+                        "push: waiting for the push lock ({who}, lease ends in {} s)",
+                        until.saturating_sub(now)
+                    );
+                    last_holder = who;
+                }
+                if now.saturating_sub(start) >= max_wait {
+                    return Err(format!(
+                        "push: the push lock stayed held ({last_holder}) for {max_wait} s; nothing pushed"
+                    ));
+                }
+                std::thread::sleep(std::time::Duration::from_secs(10));
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod lock_tests {
+    use super::*;
+
+    /// spec 004 FR13: the push lock is taken when free, refused while another pusher's lease
+    /// runs, taken over once it ended, and released only by its holder.
+    #[test]
+    fn the_push_lock_serializes_pushers() {
+        let base = std::env::temp_dir().join(format!("slean-lock-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let run = |dir: &Path, args: &[&str]| {
+            let (ok, out) = git(dir, args).unwrap();
+            assert!(ok, "git {args:?}: {out}");
+        };
+        let origin = base.join("origin.git");
+        run(
+            &base,
+            &[
+                "init",
+                "-q",
+                "--bare",
+                "-b",
+                "main",
+                origin.to_str().unwrap(),
+            ],
+        );
+        let clone = |name: &str| {
+            let d = base.join(name);
+            run(
+                &base,
+                &["clone", "-q", origin.to_str().unwrap(), d.to_str().unwrap()],
+            );
+            run(&d, &["config", "user.email", "t@example.com"]);
+            run(&d, &["config", "user.name", "t"]);
+            d
+        };
+        let (a, b) = (clone("a"), clone("b"));
+        let now = unix_now();
+        let held = try_acquire(&a, "origin", &[], "pusher a", 600, now)
+            .unwrap()
+            .expect("a free lock is taken");
+        assert_eq!(
+            try_acquire(&b, "origin", &[], "pusher b", 600, now).unwrap(),
+            Err(("pusher a".to_string(), now + 600))
+        );
+        // Only its holder releases it.
+        release(
+            &b,
+            "origin",
+            &[],
+            "0000000000000000000000000000000000000000",
+        );
+        assert!(read_lock(&b, "origin", &[]).unwrap().is_some());
+        release(&a, "origin", &[], &held);
+        assert!(read_lock(&b, "origin", &[]).unwrap().is_none());
+        // A lease that ended is taken over.
+        try_acquire(&a, "origin", &[], "pusher a", 0, now - 10)
+            .unwrap()
+            .unwrap();
+        let taken = try_acquire(&b, "origin", &[], "pusher b", 600, now).unwrap();
+        assert!(taken.is_ok(), "{taken:?}");
+        assert_eq!(
+            parse_lock_message("push-lock: frontend until 123\n", "x"),
+            ("frontend".to_string(), 123, "x".to_string())
+        );
         let _ = std::fs::remove_dir_all(&base);
     }
 }
