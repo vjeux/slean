@@ -248,6 +248,17 @@ pub type CegarM<'a> = Layer<
 /// rewrite rules over the shared-operator cache.
 pub type SimprocM<'a> =
     StateLayer<'a, meta::tactic::bv_decide::normalize::simproc::OpCache, SimpM<'a>>;
+/// `PreProcessM := ReaderT PreProcessContext (StateRefT PreProcessState GrindM)`
+/// (`Lean/Meta/Tactic/BVDecide/Normalize/Basic.lean`, kernel-perf track): bv_decide's normalizer.
+pub type PreProcessM<'a> = Layer<
+    'a,
+    meta::tactic::bv_decide::normalize::basic::PreProcessContext,
+    meta::tactic::bv_decide::normalize::basic::PreProcessState,
+    GrindM<'a>,
+>;
+/// `AnalysisM := ReaderT Context PreProcessM` (`Normalize/TypeAnalysis.lean`, a private abbrev):
+/// the context is a structure of one `Bool` (`restricted`), compiled unboxed (`u8`).
+pub type AnalysisM<'a> = lean_obj::monad::ScalarReaderLayer<u8, PreProcessM<'a>>;
 
 impl lean_obj::closure::MonadFamily for DSimpFamily {
     type Handle<'a> = DSimpM<'a>;
@@ -278,6 +289,10 @@ impl lean_obj::closure::MonadFamily for GoalFamily {
 /// (the reified terms' lazy proofs).
 pub struct ReifyFamily;
 pub struct LemmaFamily;
+pub struct PreProcessFamily;
+impl lean_obj::closure::MonadFamily for PreProcessFamily {
+    type Handle<'a> = PreProcessM<'a>;
+}
 impl lean_obj::closure::MonadFamily for ReifyFamily {
     type Handle<'a> = ReifyM<'a>;
 }

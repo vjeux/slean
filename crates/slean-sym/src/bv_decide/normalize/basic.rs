@@ -1,0 +1,629 @@
+//! Port of the first-order parts of Lean v4.36.0's
+//! `src/Lean/Meta/Tactic/BVDecide/Normalize/Basic.lean` (Copyright (c) 2024 Lean FRO, LLC,
+//! Apache 2.0): the normalizer's targets, modes, contexts, cache selectors, hypothesis rewriting
+//! (`Hyp.applySimpResult`/`applyDSimpResult`, `PreProcessM.simpHyp`/`dsimpHyp`,
+//! `mapSimpHyps`/`mapDSimpHyps`) and the pass loop (`Pass.fixpointPipeline`).
+//!
+//! The `@[inline]` accessors and the generic `mapIdxHyps`/`flatMapHyps` are inlined into their
+//! compiled callers and stay Lean's; `SimpM.run`/`DSimpM.run` (fresh state cells) are called
+//! compiled with the simp step as a Rust closure, and a pass's `run'` (a `PreProcessM Bool`
+//! closure) is applied with `Closure::call`.
+
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, Nat, Obj, Value};
+use lean_types::init::prelude::Name;
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::Expr;
+
+use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
+    DSimpCacheId, Hyp, HypApi, HypSource, HypSourceView, MatchKind, MatchKindView, Mode, ModeView,
+    PreProcessContext, PreProcessContextApi, PreProcessStateApi, SimpCacheId, Target, TargetView,
+};
+use lean_types::lean::meta::tactic::grind::bv_decide::types::{Caches, CachesApi};
+use lean_types::lean_std::tactic::bv_decide::syntax::{BVDecideConfig, BVDecideConfigApi};
+use lean_types::monad::{PreProcessM, SymM};
+use lean_types::prelude::*;
+use slean_core::rt::message::{MessageData, of_expr, of_str};
+
+type Res<T> = Result<T, Exception>;
+
+crate::name! {
+    EQ_MP = "Eq.mp",
+    META_TACTIC_BV = "Meta.Tactic.bv",
+}
+
+// ----- Target, MatchKind, HypSource, Mode, PreProcessContext
+
+/// `Target.mvarId target`.
+pub fn target_mvar_id(t: &Target) -> lean_types::lean::expr::MVarId {
+    match t.view() {
+        TargetView::MvarIdTarget { mvar } => mvar.clone(),
+        TargetView::GrindTarget { goal } => {
+            use lean_types::lean::meta::tactic::grind::types::GoalApi;
+            goal.mvar_id().clone()
+        }
+        TargetView::_Phantom(..) => unreachable!(),
+    }
+}
+
+/// `Target.isGrind target`.
+pub fn target_is_grind(t: &Target) -> bool {
+    matches!(t.view(), TargetView::GrindTarget { .. })
+}
+
+/// `Target.isMVar target`.
+pub fn target_is_mvar(t: &Target) -> bool {
+    matches!(t.view(), TargetView::MvarIdTarget { .. })
+}
+
+/// `MatchKind.getEnumInfo kind`.
+pub fn match_kind_get_enum_info(k: &MatchKind) -> lean_types::lean::declaration::InductiveVal {
+    match k.view() {
+        MatchKindView::SimpleEnum { info, .. } | MatchKindView::EnumWithDefault { info, .. } => {
+            info.clone()
+        }
+        MatchKindView::_Phantom(..) => unreachable!(),
+    }
+}
+
+/// `instToMessageDataHypSource.stripFlatten s`.
+pub fn hyp_source_strip_flatten(s: &HypSource) -> HypSource {
+    let mut s = s.clone();
+    loop {
+        let next = match s.view() {
+            HypSourceView::AndFlattened { s: inner } => inner.clone(),
+            _ => return s,
+        };
+        s = next;
+    }
+}
+
+/// `instToMessageDataHypSource.go s`.
+pub fn hyp_source_msg(s: &HypSource) -> MessageData {
+    let c = MessageData::compose;
+    match s.view() {
+        HypSourceView::Lctx { fvar } => {
+            c(of_str("assumption "), of_expr(&Expr::fvar(fvar.clone())))
+        }
+        HypSourceView::EnumDomain { n } => c(
+            of_str("enum domain size lemma for "),
+            lean_calls::lean::message::of_name(n.clone()),
+        ),
+        HypSourceView::StructureProjection { e } => {
+            c(of_str("structure lemma projection: "), of_expr(e))
+        }
+        HypSourceView::AndFlattened { s } => c(
+            of_str("and flattening from "),
+            hyp_source_msg(&hyp_source_strip_flatten(s)),
+        ),
+        HypSourceView::Grind => of_str("grind state"),
+        HypSourceView::Cegar => of_str("cegar refinement loop"),
+        HypSourceView::_Phantom(..) => unreachable!(),
+    }
+}
+
+/// `Mode.isPush mode`.
+pub fn mode_is_push(m: &Mode) -> bool {
+    matches!(m.view(), ModeView::Push)
+}
+
+/// `Mode.restrictedTypes mode`.
+pub fn mode_restricted_types(m: &Mode) -> lean_types::Option<LArray<Name>> {
+    match m.view() {
+        ModeView::Solve { restricted_types } => restricted_types.clone(),
+        _ => lean_types::Option::none(),
+    }
+}
+
+/// `Mode.adjustConfig mode config`: a push run's passes keep only context independent
+/// information.
+pub fn mode_adjust_config(m: &Mode, config: BVDecideConfig) -> BVDecideConfig {
+    if mode_is_push(m) {
+        config
+            .with_enums(false)
+            .with_fixed_int(false)
+            .with_structures(false)
+            .with_embedded_constraint_subst(false)
+            .with_and_flattening(false)
+    } else {
+        config
+    }
+}
+
+/// `PreProcessContext.new mode config keepCaches`.
+pub fn pre_process_context_new(
+    mode: &Mode,
+    config: &BVDecideConfig,
+    keep_caches: Option<bool>,
+) -> PreProcessContext {
+    let keep = keep_caches.unwrap_or_else(|| config.uf() || mode_is_push(mode));
+    PreProcessContext::mk(mode_adjust_config(mode, config.clone()), mode.clone(), keep)
+}
+
+/// `TacticContext.preProcessContext ctx`: a solve run restricted to the context's types.
+pub fn tactic_context_pre_process_context(
+    ctx: &lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext,
+) -> PreProcessContext {
+    use lean_types::lean::meta::tactic::bv_decide::normalize::basic::ModeApi;
+    use lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContextApi;
+    let mode = Mode::solve(ctx.restricted_types().clone());
+    pre_process_context_new(&mode, ctx.config(), None)
+}
+
+// ----- Cache selectors
+
+/// `SimpCacheId.get id caches`.
+pub fn simp_cache_get(id: SimpCacheId, caches: &Caches) -> Obj {
+    match id {
+        SimpCacheId::Rewrite => caches.rewrite_simp().clone(),
+        SimpCacheId::Ac => caches.ac().clone(),
+    }
+}
+
+/// `SimpCacheId.set id cache caches`.
+pub fn simp_cache_set(id: SimpCacheId, cache: Obj, caches: Caches) -> Caches {
+    match id {
+        SimpCacheId::Rewrite => caches.with_rewrite_simp(cache),
+        SimpCacheId::Ac => caches.with_ac(cache),
+    }
+}
+
+/// `DSimpCacheId.get id caches`.
+pub fn dsimp_cache_get(id: DSimpCacheId, caches: &Caches) -> Obj {
+    match id {
+        DSimpCacheId::Rewrite => caches.rewrite_d_simp().clone(),
+        DSimpCacheId::Reduction => caches.reduction().clone(),
+    }
+}
+
+/// `DSimpCacheId.set id cache caches`.
+pub fn dsimp_cache_set(id: DSimpCacheId, cache: Obj, caches: Caches) -> Caches {
+    match id {
+        DSimpCacheId::Rewrite => caches.with_rewrite_d_simp(cache),
+        DSimpCacheId::Reduction => caches.with_reduction(cache),
+    }
+}
+
+// ----- Hypotheses
+
+/// `Hyp.applySimpResult hyp result`: the hypothesis rewritten along `Eq.mp`.
+pub fn hyp_apply_simp_result(
+    s: &mut SymM<'_>,
+    hyp: &Hyp,
+    result: &lean_types::lean::meta::sym::simp::simp_m::Result,
+) -> Res<Hyp> {
+    use lean_types::lean::meta::sym::simp::simp_m::ResultView;
+    match result.view() {
+        ResultView::Rfl { .. } => Ok(hyp.clone()),
+        ResultView::Step { e_prime, proof, .. } => {
+            let u = crate::infer_type::get_level(s, hyp.r#type().clone())?;
+            let mp = Expr::r#const(
+                EQ_MP.get().clone(),
+                lean_types::List::cons(u, lean_types::List::nil()),
+            );
+            let proof2 = [hyp.r#type(), e_prime, proof, hyp.value()]
+                .iter()
+                .fold(mp, |f, a| Expr::app(f, (*a).clone()));
+            Ok(hyp.clone().with_type(e_prime.clone()).with_value(proof2))
+        }
+        ResultView::_Phantom(..) => unreachable!(),
+    }
+}
+
+/// `Hyp.applyDSimpResult hyp result`.
+pub fn hyp_apply_dsimp_result(
+    hyp: &Hyp,
+    result: &lean_types::lean::meta::sym::d_simp::d_simp_m::Result,
+) -> Hyp {
+    use lean_types::lean::meta::sym::d_simp::d_simp_m::ResultView;
+    // `Result.getResultExpr hyp.type result`.
+    let ty = match result.view() {
+        ResultView::Step { e_prime, .. } => e_prime.clone(),
+        _ => hyp.r#type().clone(),
+    };
+    hyp.clone().with_type(ty)
+}
+
+// ----- PreProcessM: simplifying hypotheses, the pass loop
+
+/// The `SymM` layer of a `PreProcessM` handle.
+fn sym<'b, 'a>(m: &'b mut PreProcessM<'a>) -> &'b mut SymM<'a> {
+    m.inner_mut().inner_mut().inner_mut()
+}
+
+fn empty_phash() -> Obj {
+    use lean_containers::phash_map::PersistentHashMapExt;
+    use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+    use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
+    // `{}`: the value type does not change the empty map.
+    <PersistentHashMap<ExprPtr, Expr> as PersistentHashMapExt<ExprPtr, Expr>>::empty().into_obj()
+}
+
+fn get_caches(m: &mut PreProcessM<'_>) -> Caches {
+    m.with_state(|s| s.caches().clone())
+}
+
+fn set_caches(m: &mut PreProcessM<'_>, c: Caches) {
+    m.state().update(|s| s.with_caches(c));
+}
+
+/// `SimpM.run (methods := methods) (config := config) (s := state) (Sym.Simp.simp ty)`, compiled
+/// with the simp step as a Rust closure: the result and the final state.
+fn run_simp(
+    m: &mut PreProcessM<'_>,
+    methods: &lean_types::lean::meta::sym::simp::simp_m::Methods,
+    config: &lean_types::lean::meta::sym::simp::simp_m::Config,
+    state: lean_types::lean::meta::sym::simp::simp_m::State,
+    ty: Expr,
+) -> Res<(
+    lean_types::lean::meta::sym::simp::simp_m::Result,
+    lean_types::lean::meta::sym::simp::simp_m::State,
+)> {
+    use lean_types::monad::SimpFamily;
+    let x =
+        Closure::from_monadic_fn::<SimpFamily>(0, move |d, _| {
+            match crate::simp::simp_m::simp(d, ty.clone()) {
+                Ok(r) => Ok(r.into_obj()),
+                Err(e) => Err(e.into_obj()),
+            }
+        });
+    let p = lean_calls::lean::meta::sym::simp::simp_m::run::<
+        lean_types::lean::meta::sym::simp::simp_m::Result,
+    >(sym(m), x.into_obj(), methods.clone(), config.clone(), state)?;
+    Ok((p.fst().clone(), p.snd().clone()))
+}
+
+/// `DSimpM.run (methods := methods) (config := config) (s := state) (Sym.DSimp.dsimp ty)`.
+fn run_dsimp(
+    m: &mut PreProcessM<'_>,
+    methods: &lean_types::lean::meta::sym::d_simp::d_simp_m::Methods,
+    config: &lean_types::lean::meta::sym::d_simp::d_simp_m::Config,
+    state: lean_types::lean::meta::sym::d_simp::d_simp_m::State,
+    ty: Expr,
+) -> Res<(
+    lean_types::lean::meta::sym::d_simp::d_simp_m::Result,
+    lean_types::lean::meta::sym::d_simp::d_simp_m::State,
+)> {
+    use lean_types::monad::DSimpFamily;
+    let x =
+        Closure::from_monadic_fn::<DSimpFamily>(
+            0,
+            move |d, _| match crate::d_simp::d_simp_m::dsimp(d, ty.clone()) {
+                Ok(r) => Ok(r.into_obj()),
+                Err(e) => Err(e.into_obj()),
+            },
+        );
+    let p = lean_calls::lean::meta::sym::d_simp::d_simp_m::run::<
+        lean_types::lean::meta::sym::d_simp::d_simp_m::Result,
+    >(sym(m), x.into_obj(), methods.clone(), config.clone(), state)?;
+    Ok((p.fst().clone(), p.snd().clone()))
+}
+
+/// `PreProcessM.simpHyp cacheId methods config hyp`: `hyp` simplified with the cache `cacheId`
+/// selects, the cache kept for the next call.
+pub fn simp_hyp(
+    m: &mut PreProcessM<'_>,
+    cache_id: SimpCacheId,
+    methods: &lean_types::lean::meta::sym::simp::simp_m::Methods,
+    config: &lean_types::lean::meta::sym::simp::simp_m::Config,
+    hyp: &Hyp,
+) -> Res<Hyp> {
+    use lean_types::lean::meta::sym::simp::simp_m::{State, StateApi};
+    let caches = get_caches(m);
+    let state = State::mk(
+        Nat::small(0),
+        simp_cache_get(cache_id, &caches),
+        empty_phash(),
+        empty_phash(),
+    );
+    set_caches(m, simp_cache_set(cache_id, empty_phash(), caches));
+    let (res, s) = run_simp(m, methods, config, state, hyp.r#type().clone())?;
+    let caches = get_caches(m);
+    set_caches(
+        m,
+        simp_cache_set(cache_id, s.persistent_cache().clone(), caches),
+    );
+    hyp_apply_simp_result(sym(m), hyp, &res)
+}
+
+/// `PreProcessM.dsimpHyp cacheId methods config hyp`.
+pub fn dsimp_hyp(
+    m: &mut PreProcessM<'_>,
+    cache_id: DSimpCacheId,
+    methods: &lean_types::lean::meta::sym::d_simp::d_simp_m::Methods,
+    config: &lean_types::lean::meta::sym::d_simp::d_simp_m::Config,
+    hyp: &Hyp,
+) -> Res<Hyp> {
+    use lean_types::lean::meta::sym::d_simp::d_simp_m::{State, StateApi};
+    let caches = get_caches(m);
+    let state = State::mk(Nat::small(0), dsimp_cache_get(cache_id, &caches));
+    set_caches(m, dsimp_cache_set(cache_id, empty_phash(), caches));
+    let (res, s) = run_dsimp(m, methods, config, state, hyp.r#type().clone())?;
+    let caches = get_caches(m);
+    set_caches(m, dsimp_cache_set(cache_id, s.cache().clone(), caches));
+    Ok(hyp_apply_dsimp_result(hyp, &res))
+}
+
+/// `PreProcessM.mapIdxHyps f` (inlined into its callers in compiled code): each hypothesis
+/// rewritten; a `False` one closes the target.
+fn map_hyps(
+    m: &mut PreProcessM<'_>,
+    mut f: impl FnMut(&mut PreProcessM<'_>, &Hyp) -> Res<Hyp>,
+) -> Res<bool> {
+    let hyps: LArray<Hyp> = m.with_state(|s| s.hypotheses().clone());
+    let mut new_hyps: Vec<Hyp> = Vec::with_capacity(hyps.len());
+    for hyp in hyps.iter() {
+        let new_hyp = f(m, hyp)?;
+        if lean_calls::lean::expr::is_false(new_hyp.r#type().clone()) {
+            lean_calls::lean::meta::tactic::bv_decide::normalize::basic::close_target(
+                m,
+                new_hyp.value().clone(),
+            )?;
+            return Ok(true);
+        }
+        if !lean_calls::lean::expr::eqv(hyp.r#type(), new_hyp.r#type()) {
+            let (a, b) = (hyp.r#type().clone(), new_hyp.r#type().clone());
+            slean_core::rt::trace::trace(m, META_TACTIC_BV.get(), || {
+                MessageData::compose(
+                    MessageData::compose(of_expr(&a), of_str("  ==>  ")),
+                    of_expr(&b),
+                )
+            })?;
+            m.state().update(|s| s.with_did_change(true));
+        }
+        new_hyps.push(new_hyp);
+    }
+    let arr = LArray::from_vec(new_hyps);
+    m.state().update(|s| s.with_hypotheses(arr));
+    Ok(false)
+}
+
+/// `PreProcessM.mapSimpHyps methods config`: every hypothesis simplified, one `Sym.Simp.Cache`
+/// threaded through them.
+pub fn map_simp_hyps(
+    m: &mut PreProcessM<'_>,
+    methods: &lean_types::lean::meta::sym::simp::simp_m::Methods,
+    config: &lean_types::lean::meta::sym::simp::simp_m::Config,
+) -> Res<bool> {
+    use lean_types::lean::meta::sym::simp::simp_m::{State, StateApi};
+    let mut cache = empty_phash();
+    map_hyps(m, |m, hyp| {
+        let state = State::mk(
+            Nat::small(0),
+            std::mem::replace(&mut cache, empty_phash()),
+            empty_phash(),
+            empty_phash(),
+        );
+        let (res, s) = run_simp(m, methods, config, state, hyp.r#type().clone())?;
+        cache = s.persistent_cache().clone();
+        hyp_apply_simp_result(sym(m), hyp, &res)
+    })
+}
+
+/// `PreProcessM.mapDSimpHyps methods config`.
+pub fn map_dsimp_hyps(
+    m: &mut PreProcessM<'_>,
+    methods: &lean_types::lean::meta::sym::d_simp::d_simp_m::Methods,
+    config: &lean_types::lean::meta::sym::d_simp::d_simp_m::Config,
+) -> Res<bool> {
+    use lean_types::lean::meta::sym::d_simp::d_simp_m::{State, StateApi};
+    let mut cache = empty_phash();
+    map_hyps(m, |m, hyp| {
+        let state = State::mk(Nat::small(0), std::mem::replace(&mut cache, empty_phash()));
+        let (res, s) = run_dsimp(m, methods, config, state, hyp.r#type().clone())?;
+        cache = s.cache().clone();
+        Ok(hyp_apply_dsimp_result(hyp, &res))
+    })
+}
+
+/// `Pass.fixpointPipeline passes`: the passes run until one closes the goal or none changes it.
+pub fn fixpoint_pipeline(
+    m: &mut PreProcessM<'_>,
+    passes: &lean_types::List<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Pass>,
+) -> Res<bool> {
+    let res = fixpoint_go(m, passes)?;
+    lean_calls::lean::meta::tactic::bv_decide::normalize::basic::drop_pass_caches(m)?;
+    Ok(res)
+}
+
+/// `Pass.fixpointPipeline.go`.
+fn fixpoint_go(
+    m: &mut PreProcessM<'_>,
+    passes: &lean_types::List<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Pass>,
+) -> Res<bool> {
+    use lean_types::lean::meta::tactic::bv_decide::normalize::basic::PassApi;
+    loop {
+        lean_calls::lean::core_m::check_system(
+            slean_core::rt::trace::MetaStack::meta_m_mut(m).inner_mut(),
+            lean_obj::LString::new("bv_decide"),
+        )?;
+        m.state().update(|s| s.with_did_change(false));
+        for pass in passes.iter() {
+            let name = pass.name().clone();
+            let run = pass.run_prime().clone();
+            let done = slean_core::rt::trace::with_trace_node(
+                m,
+                META_TACTIC_BV.get(),
+                // `withTraceNode` over a `Bool`: ✅️ when the pass closed the goal, ❌️ otherwise.
+                slean_core::rt::trace::bool_trace_result,
+                |_, _| {
+                    Ok(MessageData::compose(
+                        of_str("Running pass: "),
+                        lean_calls::lean::message::of_name(name.clone()),
+                    ))
+                },
+                |m| match Closure::from_obj(run.clone()).call(m, Vec::new()) {
+                    Ok(o) => Ok(lean_types::Boxed::<bool>::from_obj(o).view()),
+                    Err(e) => Err(Exception::from_obj(e)),
+                },
+                true,
+                "",
+            )?;
+            if done {
+                slean_core::rt::trace::trace(m, META_TACTIC_BV.get(), || {
+                    of_str("Fixpoint iteration solved the goal")
+                })?;
+                return Ok(true);
+            }
+        }
+        if m.with_state(|s| s.did_change()) {
+            slean_core::rt::trace::trace(m, META_TACTIC_BV.get(), || of_str("Rerunning pipeline"))?;
+            continue;
+        }
+        slean_core::rt::trace::trace(m, META_TACTIC_BV.get(), || {
+            of_str("Pipeline reached a fixpoint")
+        })?;
+        return Ok(false);
+    }
+}
+
+// ----- C entries (the compiled signatures' argument forms)
+
+/// `Target.mvarId target`.
+pub fn entry_target_mvar_id(t: &Target) -> lean_types::lean::expr::MVarId {
+    target_mvar_id(t)
+}
+
+/// `Target.isGrind target`.
+pub fn entry_target_is_grind(t: &Target) -> bool {
+    target_is_grind(t)
+}
+
+/// `Target.isMVar target`.
+pub fn entry_target_is_mvar(t: &Target) -> bool {
+    target_is_mvar(t)
+}
+
+/// `MatchKind.getEnumInfo kind`.
+pub fn entry_match_kind_get_enum_info(
+    k: &MatchKind,
+) -> lean_types::lean::declaration::InductiveVal {
+    match_kind_get_enum_info(k)
+}
+
+/// `instToMessageDataHypSource.go s`.
+pub fn entry_hyp_source_msg(s: HypSource) -> MessageData {
+    hyp_source_msg(&s)
+}
+
+/// `instToMessageDataHypSource.stripFlatten s`.
+pub fn entry_hyp_source_strip_flatten(s: &HypSource) -> HypSource {
+    hyp_source_strip_flatten(s)
+}
+
+/// `Mode.isPush mode`.
+pub fn entry_mode_is_push(m: &Mode) -> bool {
+    mode_is_push(m)
+}
+
+/// `Mode.restrictedTypes mode`.
+pub fn entry_mode_restricted_types(m: &Mode) -> lean_types::Option<LArray<Name>> {
+    mode_restricted_types(m)
+}
+
+/// `Mode.adjustConfig mode config`.
+pub fn entry_mode_adjust_config(m: &Mode, config: BVDecideConfig) -> BVDecideConfig {
+    mode_adjust_config(m, config)
+}
+
+/// `PreProcessContext.new mode config keepCaches`.
+pub fn entry_pre_process_context_new(
+    mode: Mode,
+    config: BVDecideConfig,
+    keep_caches: &lean_types::Option<lean_types::Boxed<bool>>,
+) -> PreProcessContext {
+    pre_process_context_new(&mode, &config, keep_caches.get().map(|b| b.view()))
+}
+
+/// `TacticContext.preProcessContext ctx`.
+pub fn entry_tactic_context_pre_process_context(
+    ctx: lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext,
+) -> PreProcessContext {
+    tactic_context_pre_process_context(&ctx)
+}
+
+/// `SimpCacheId.get id caches`.
+pub fn entry_simp_cache_get(id: SimpCacheId, caches: &Caches) -> Obj {
+    simp_cache_get(id, caches)
+}
+
+/// `SimpCacheId.set id cache caches`.
+pub fn entry_simp_cache_set(id: SimpCacheId, cache: Obj, caches: Caches) -> Caches {
+    simp_cache_set(id, cache, caches)
+}
+
+/// `DSimpCacheId.get id caches`.
+pub fn entry_dsimp_cache_get(id: DSimpCacheId, caches: &Caches) -> Obj {
+    dsimp_cache_get(id, caches)
+}
+
+/// `DSimpCacheId.set id cache caches`.
+pub fn entry_dsimp_cache_set(id: DSimpCacheId, cache: Obj, caches: Caches) -> Caches {
+    dsimp_cache_set(id, cache, caches)
+}
+
+/// `Hyp.applySimpResult hyp result`.
+pub fn entry_hyp_apply_simp_result(
+    s: &mut SymM<'_>,
+    hyp: Hyp,
+    result: lean_types::lean::meta::sym::simp::simp_m::Result,
+) -> Res<Hyp> {
+    hyp_apply_simp_result(s, &hyp, &result)
+}
+
+/// `Hyp.applyDSimpResult hyp result`.
+pub fn entry_hyp_apply_dsimp_result(
+    _s: &mut SymM<'_>,
+    hyp: Hyp,
+    result: &lean_types::lean::meta::sym::d_simp::d_simp_m::Result,
+) -> Res<Hyp> {
+    Ok(hyp_apply_dsimp_result(&hyp, result))
+}
+
+/// `PreProcessM.simpHyp cacheId methods config hyp`.
+pub fn entry_simp_hyp(
+    m: &mut PreProcessM<'_>,
+    cache_id: SimpCacheId,
+    methods: lean_types::lean::meta::sym::simp::simp_m::Methods,
+    config: lean_types::lean::meta::sym::simp::simp_m::Config,
+    hyp: Hyp,
+) -> Res<Hyp> {
+    simp_hyp(m, cache_id, &methods, &config, &hyp)
+}
+
+/// `PreProcessM.dsimpHyp cacheId methods config hyp`.
+pub fn entry_dsimp_hyp(
+    m: &mut PreProcessM<'_>,
+    cache_id: DSimpCacheId,
+    methods: lean_types::lean::meta::sym::d_simp::d_simp_m::Methods,
+    config: lean_types::lean::meta::sym::d_simp::d_simp_m::Config,
+    hyp: Hyp,
+) -> Res<Hyp> {
+    dsimp_hyp(m, cache_id, &methods, &config, &hyp)
+}
+
+/// `PreProcessM.mapSimpHyps methods config`.
+pub fn entry_map_simp_hyps(
+    m: &mut PreProcessM<'_>,
+    methods: lean_types::lean::meta::sym::simp::simp_m::Methods,
+    config: lean_types::lean::meta::sym::simp::simp_m::Config,
+) -> Res<bool> {
+    map_simp_hyps(m, &methods, &config)
+}
+
+/// `PreProcessM.mapDSimpHyps methods config`.
+pub fn entry_map_dsimp_hyps(
+    m: &mut PreProcessM<'_>,
+    methods: lean_types::lean::meta::sym::d_simp::d_simp_m::Methods,
+    config: lean_types::lean::meta::sym::d_simp::d_simp_m::Config,
+) -> Res<bool> {
+    map_dsimp_hyps(m, &methods, &config)
+}
+
+/// `Pass.fixpointPipeline passes`.
+pub fn entry_fixpoint_pipeline(
+    m: &mut PreProcessM<'_>,
+    passes: &lean_types::List<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Pass>,
+) -> Res<bool> {
+    fixpoint_pipeline(m, passes)
+}

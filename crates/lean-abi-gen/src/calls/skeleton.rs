@@ -527,6 +527,19 @@ pub(crate) const IMPORT_HANDLES: &[(&str, &str, usize, &str)] = &[
         14,
         "-rr-r--r-r-c-c",
     ),
+    (
+        "Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM",
+        "PreProcessM",
+        11,
+        "-r--r-r-c-c",
+    ),
+    // `ReaderT Context PreProcessM` (a private abbrev; `Context` is one unboxed `Bool`).
+    (
+        "_private.Lean.Meta.Tactic.BVDecide.Normalize.TypeAnalysis.0.Lean.Meta.Tactic.BVDecide.Normalize.AnalysisM",
+        "AnalysisM",
+        12,
+        "s-r--r-r-c-c",
+    ),
     // `StateRefT OpCache Sym.Simp.SimpM` (a private abbrev).
     (
         "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.SimprocM",

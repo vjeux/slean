@@ -2,6 +2,8 @@
 //! `src/Lean/Meta/Tactic/BVDecide/Normalize/`.
 
 pub mod ac;
+pub mod basic;
 pub mod enums;
 pub mod procs;
 pub mod simproc;
+pub mod type_analysis;
