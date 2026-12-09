@@ -1,0 +1,793 @@
+//! Port of Lean v4.36.0's `src/Lean/PrettyPrinter/Formatter.lean` (Copyright Sebastian Ullrich,
+//! Apache 2.0) on lean-obj's safe API, in `FormatterM` (lean-types' handle): the formatter's state
+//! operations and its combinator formatters. Formatters are Lean closures (`Formatter :=
+//! FormatterM Unit`), run with [`run`]. Functions that trace (`checkKind`, `symbolNoAntiquot`,
+//! `categoryFormatterCore`, `format`) and `parseToken` stay compiled for now and are called
+//! through lean-calls.
+
+#![forbid(unsafe_code)]
+
+use lean_calls::lean::pretty_printer::formatter as orig;
+use lean_obj::closure::Closure;
+use lean_obj::{Int, LArray, LString, Nat, Obj, Value};
+use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatApi, FormatView};
+use lean_types::init::prelude::{
+    Name, PosRaw, SourceInfo, SourceInfoView, SubstringRaw, Syntax, SyntaxView,
+};
+use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+use lean_types::lean::exception::{Exception, ExceptionView};
+use lean_types::lean::pretty_printer::formatter::{
+    ContextApi as _, FormatterState, FormatterStateApi,
+};
+use lean_types::lean::syntax::{Traverser, TraverserApi};
+use lean_types::monad::FormatterM;
+use lean_types::prelude::*;
+
+/// A formatter's result: Lean's `()`, or the exception it throws.
+pub type FResult<T> = Result<T, Exception>;
+
+fn unit() -> FResult<Obj> {
+    Ok(Obj::boxed(0))
+}
+
+/// Runs a `Formatter` closure.
+pub fn run(m: &mut FormatterM<'_>, f: &Closure) -> FResult<Obj> {
+    f.call(m, Vec::new()).map_err(Exception::from_obj)
+}
+
+fn closure(o: &Obj) -> Closure {
+    Closure::from_obj(o.clone())
+}
+
+// ---------------------------------------------------------------------------------------------
+// The syntax traverser (`Syntax.MonadTraverser FormatterM`)
+
+fn trav(m: &FormatterM<'_>) -> Traverser {
+    m.with_state(|st| st.stx_trav().clone())
+}
+
+fn set_trav(m: &mut FormatterM<'_>, t: Traverser) {
+    m.state().update(|st| st.with_stx_trav(t));
+}
+
+/// `getCur`.
+pub fn get_cur(m: &FormatterM<'_>) -> Syntax {
+    m.with_state(|st| st.stx_trav().cur().clone())
+}
+
+/// `goDown idx`.
+pub fn go_down(m: &mut FormatterM<'_>, idx: Nat) {
+    let t = trav(m);
+    set_trav(m, lean_calls::lean::syntax::down(t, idx));
+}
+
+/// `goUp`.
+pub fn go_up(m: &mut FormatterM<'_>) {
+    let t = trav(m);
+    set_trav(m, lean_calls::lean::syntax::up(t));
+}
+
+/// `goLeft`.
+pub fn go_left(m: &mut FormatterM<'_>) {
+    let t = trav(m);
+    set_trav(m, lean_calls::lean::syntax::left(t));
+}
+
+fn args_len(stx: &Syntax) -> usize {
+    match stx.view() {
+        SyntaxView::Node { args, .. } => args.len(),
+        _ => 0,
+    }
+}
+
+fn kind(stx: &Syntax) -> Name {
+    lean_calls::init::prelude::get_kind(stx.clone())
+}
+
+fn name(parts: &[&str]) -> Name {
+    parts
+        .iter()
+        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+}
+
+// ---------------------------------------------------------------------------------------------
+// The format stack
+
+/// `getStack`.
+pub fn get_stack(m: &FormatterM<'_>) -> LArray<Format> {
+    m.with_state(|st| st.stack().clone())
+}
+
+/// `getStackSize`.
+pub fn get_stack_size(m: &FormatterM<'_>) -> Nat {
+    Nat::small(m.with_state(|st| st.stack().len()))
+}
+
+/// `setStack stack`.
+pub fn set_stack(m: &mut FormatterM<'_>, stack: LArray<Format>) -> FResult<Obj> {
+    m.state().update(|st| st.with_stack(stack));
+    unit()
+}
+
+/// `push f`.
+pub fn push(m: &mut FormatterM<'_>, f: Format) -> FResult<Obj> {
+    m.state().update(|st| {
+        let stack = st.stack().clone().push(f);
+        st.with_stack(stack).with_is_ungrouped(false)
+    });
+    unit()
+}
+
+fn push_text(m: &mut FormatterM<'_>, s: LString) {
+    let _ = push(m, Format::text(s));
+}
+
+/// `resetLeadWord`: no automatic whitespace between the next tokens.
+pub fn reset_lead_word(m: &mut FormatterM<'_>) -> FResult<Obj> {
+    m.state().update(|st| {
+        st.with_lead_word(LString::new(""))
+            .with_lead_word_ident(false)
+    });
+    unit()
+}
+
+/// `pushWhitespace f`.
+pub fn push_whitespace(m: &mut FormatterM<'_>, f: Format) -> FResult<Obj> {
+    push(m, f)?;
+    m.state().update(|st| {
+        st.with_lead_word(LString::new(""))
+            .with_lead_word_ident(false)
+            .with_is_ungrouped(false)
+    });
+    unit()
+}
+
+/// `pushLine`.
+pub fn push_line(m: &mut FormatterM<'_>) -> FResult<Obj> {
+    push_whitespace(m, Format::line())
+}
+
+/// `pushAlign force`.
+pub fn push_align(m: &mut FormatterM<'_>, force: bool) -> FResult<Obj> {
+    push_whitespace(m, Format::align(force))
+}
+
+/// `visitArgs x`: runs `x` at the right-most child of the current node, then moves left.
+pub fn visit_args_with(
+    m: &mut FormatterM<'_>,
+    x: impl FnOnce(&mut FormatterM<'_>) -> FResult<Obj>,
+) -> FResult<Obj> {
+    let stx = get_cur(m);
+    // `stx.getArgs.size - 1` in Nat: 0 when there are no arguments
+    go_down(m, Nat::small(args_len(&stx).saturating_sub(1)));
+    x(m)?;
+    go_up(m);
+    go_left(m);
+    unit()
+}
+
+/// `visitArgs x`.
+pub fn visit_args(m: &mut FormatterM<'_>, x: Obj) -> FResult<Obj> {
+    visit_args_with(m, |m| run(m, &closure(&x)))
+}
+
+/// `fold fn x`: runs `x`, then replaces the formats it pushed with `fn` of them.
+fn fold_with(
+    m: &mut FormatterM<'_>,
+    f: impl FnOnce(&[Format]) -> Format,
+    x: impl FnOnce(&mut FormatterM<'_>) -> FResult<Obj>,
+) -> FResult<Obj> {
+    let sp = m.with_state(|st| st.stack().len());
+    x(m)?;
+    let stack = get_stack(m);
+    let all: Vec<Format> = stack.iter().cloned().collect();
+    let sp = sp.min(all.len());
+    let r = f(&all[sp..]);
+    let mut kept = all[..sp].to_vec();
+    kept.push(r);
+    set_stack(m, LArray::from_vec(kept))
+}
+
+/// `concat x`: the formats `x` pushed, concatenated (the stack is reversed: right to left).
+pub fn concat_with(
+    m: &mut FormatterM<'_>,
+    x: impl FnOnce(&mut FormatterM<'_>) -> FResult<Obj>,
+) -> FResult<Obj> {
+    fold_with(
+        m,
+        |fs| {
+            fs.iter().fold(Format::nil(), |acc, f| {
+                if is_nil(&acc) {
+                    f.clone()
+                } else {
+                    Format::append(f.clone(), acc)
+                }
+            })
+        },
+        x,
+    )
+}
+
+/// `concat x`.
+pub fn concat(m: &mut FormatterM<'_>, x: Obj) -> FResult<Obj> {
+    concat_with(m, |m| run(m, &closure(&x)))
+}
+
+fn is_nil(f: &Format) -> bool {
+    matches!(f.view(), FormatView::Nil)
+}
+
+/// Applies `f` to the format on top of the stack (`st.stack.modify (st.stack.size - 1) f`).
+fn modify_top(st: FormatterState, f: impl FnOnce(Format) -> Format) -> FormatterState {
+    let mut v: Vec<Format> = st.stack().iter().cloned().collect();
+    if let Some(top) = v.pop() {
+        v.push(f(top));
+    }
+    st.with_stack(LArray::from_vec(v))
+}
+
+/// `Std.Format.getIndent` of the formatter's options.
+fn ctx_indent(m: &FormatterM<'_>) -> Int {
+    Int::of_nat(&lean_calls::lean::data::format::get_indent(
+        m.ctx().options(),
+    ))
+}
+
+/// `indent x indent?`.
+pub fn indent_with(
+    m: &mut FormatterM<'_>,
+    x: impl FnOnce(&mut FormatterM<'_>) -> FResult<Obj>,
+    indent: Option<Int>,
+) -> FResult<Obj> {
+    concat_with(m, x)?;
+    let indent = indent.unwrap_or_else(|| ctx_indent(m));
+    m.state()
+        .update(|st| modify_top(st, |f| Format::nest(indent, f)));
+    unit()
+}
+
+/// `indent x indent?`.
+pub fn indent(m: &mut FormatterM<'_>, x: Obj, indent: lean_types::Option<Int>) -> FResult<Obj> {
+    let indent = indent.get().cloned();
+    indent_with(m, |m| run(m, &closure(&x)), indent)
+}
+
+/// `fill x`.
+pub fn fill(m: &mut FormatterM<'_>, x: Obj) -> FResult<Obj> {
+    concat(m, x)?;
+    m.state().update(|st| {
+        modify_top(st, |f| Format::group(f, FlattenBehavior::Fill)).with_is_ungrouped(false)
+    });
+    unit()
+}
+
+/// `group x`.
+pub fn group(m: &mut FormatterM<'_>, x: Obj) -> FResult<Obj> {
+    concat(m, x)?;
+    m.state().update(|st| {
+        modify_top(st, |f| Format::group(f, FlattenBehavior::AllOrNone)).with_is_ungrouped(false)
+    });
+    unit()
+}
+
+/// `withMaybeTag pos? x`: tags `x`'s output with the position, unless it is tagged already.
+pub fn with_maybe_tag_with(
+    m: &mut FormatterM<'_>,
+    pos: Option<PosRaw>,
+    x: impl FnOnce(&mut FormatterM<'_>) -> FResult<Obj>,
+) -> FResult<Obj> {
+    match pos {
+        Some(p) => {
+            concat_with(m, x)?;
+            m.state().update(|st| {
+                modify_top(st, |f| {
+                    if matches!(f.view(), FormatView::Tag { .. }) {
+                        f
+                    } else {
+                        Format::tag(p.byte_idx().clone(), f)
+                    }
+                })
+            });
+            unit()
+        }
+        None => x(m),
+    }
+}
+
+/// `withMaybeTag pos? x`.
+pub fn with_maybe_tag(
+    m: &mut FormatterM<'_>,
+    pos: &lean_types::Option<PosRaw>,
+    x: Obj,
+) -> FResult<Obj> {
+    with_maybe_tag_with(m, pos.get().cloned(), |m| run(m, &closure(&x)))
+}
+
+/// Whether `e` is the backtracking exception (`Exception.internal backtrackExceptionId`).
+fn is_backtrack(e: &Exception) -> bool {
+    match e.view() {
+        ExceptionView::Internal { id, .. } => {
+            id.idx()
+                == lean_calls::lean::pretty_printer::basic::BACKTRACK_EXCEPTION_ID
+                    .get()
+                    .idx()
+        }
+        _ => false,
+    }
+}
+
+/// `p₁ <|> p₂` (`FormatterM.orElse`): runs `p₂` from `p₁`'s initial state when `p₁` backtracks.
+fn or_else(
+    m: &mut FormatterM<'_>,
+    p1: impl FnOnce(&mut FormatterM<'_>) -> FResult<Obj>,
+    p2: impl FnOnce(&mut FormatterM<'_>) -> FResult<Obj>,
+) -> FResult<Obj> {
+    let s = m.get_state();
+    match p1(m) {
+        Err(e) if is_backtrack(&e) => {
+            m.state().set(s);
+            p2(m)
+        }
+        r => r,
+    }
+}
+
+/// `orelse.formatter p1 p2`.
+pub fn orelse_formatter(m: &mut FormatterM<'_>, p1: Obj, p2: Obj) -> FResult<Obj> {
+    let stx = get_cur(m);
+    if kind(&stx) == name(&["choice"]) {
+        visit_args_with(m, |m| orelse_formatter(m, p1, p2))
+    } else {
+        or_else(m, |m| run(m, &closure(&p1)), |m| run(m, &closure(&p2)))
+    }
+}
+
+/// `recover.formatter fmt`, `recover'.formatter fmt`, `withFn.formatter _ p`,
+/// `withForbiddens.formatter _ p _`, `withoutInfo.formatter p`: the formatter itself.
+pub fn id_formatter(m: &mut FormatterM<'_>, p: Obj) -> FResult<Obj> {
+    run(m, &closure(&p))
+}
+
+/// `getExprPos? stx`: the position of synthetic source info.
+pub fn get_expr_pos(stx: &Syntax) -> Option<PosRaw> {
+    let info = match stx.view() {
+        SyntaxView::Node { info, .. } => info.clone(),
+        SyntaxView::Atom { info, .. } => info.clone(),
+        SyntaxView::Ident { info, .. } => info.clone(),
+        SyntaxView::Missing => return None,
+    };
+    match info.view() {
+        SourceInfoView::Synthetic { pos, .. } => Some(pos.clone()),
+        _ => None,
+    }
+}
+
+/// `withAntiquot.formatter antiP p`: `orelse.formatter antiP p`.
+pub fn with_antiquot_formatter(m: &mut FormatterM<'_>, anti_p: Obj, p: Obj) -> FResult<Obj> {
+    orelse_formatter(m, anti_p, p)
+}
+
+/// `withAntiquotSuffixSplice.formatter _ p suffix`.
+pub fn with_antiquot_suffix_splice_formatter(
+    m: &mut FormatterM<'_>,
+    p: Obj,
+    suffix: Obj,
+) -> FResult<Obj> {
+    let stx = get_cur(m);
+    if lean_calls::lean::syntax::is_antiquot_suffix_splice(&stx) {
+        visit_args_with(m, |m| {
+            run(m, &closure(&suffix))?;
+            run(m, &closure(&p))
+        })
+    } else {
+        run(m, &closure(&p))
+    }
+}
+
+/// `tokenWithAntiquot.formatter p`.
+pub fn token_with_antiquot_formatter(m: &mut FormatterM<'_>, p: Obj) -> FResult<Obj> {
+    let stx = get_cur(m);
+    if lean_calls::lean::syntax::is_token_antiquot(stx) {
+        visit_args(m, p)
+    } else {
+        run(m, &closure(&p))
+    }
+}
+
+/// `categoryParser.formatter cat`.
+pub fn category_parser_formatter(m: &mut FormatterM<'_>, cat: Name) -> FResult<Obj> {
+    concat_with(m, |m| orig::category_formatter_core(m, cat))?;
+    let ungrouped = m.with_state(|st| st.is_ungrouped());
+    if !ungrouped {
+        let indent = ctx_indent(m);
+        m.state().update(|st| {
+            modify_top(st, |f| {
+                Format::group(Format::nest(indent, f), FlattenBehavior::Fill)
+            })
+        });
+    }
+    unit()
+}
+
+/// `categoryFormatter cat`: `fill <| indent <| categoryFormatterCore cat`.
+pub fn category_formatter(m: &mut FormatterM<'_>, cat: Name) -> FResult<Obj> {
+    concat_with(m, |m| {
+        indent_with(m, |m| orig::category_formatter_core(m, cat), None)
+    })?;
+    m.state().update(|st| {
+        modify_top(st, |f| Format::group(f, FlattenBehavior::Fill)).with_is_ungrouped(false)
+    });
+    unit()
+}
+
+/// `parserOfStack.formatter offset _prec`.
+pub fn parser_of_stack_formatter(m: &mut FormatterM<'_>, offset: &Nat) -> FResult<Obj> {
+    let t = trav(m);
+    let parent = t
+        .parents()
+        .iter()
+        .last()
+        .cloned()
+        .unwrap_or_else(Syntax::missing);
+    let idx = t
+        .idxs()
+        .iter()
+        .last()
+        .cloned()
+        .unwrap_or_else(|| Nat::small(0));
+    let i = idx
+        .to_small()
+        .unwrap_or(0)
+        .saturating_sub(offset.to_small().unwrap_or(usize::MAX));
+    let stx = lean_calls::init::prelude::get_arg(&parent, &Nat::small(i));
+    orig::formatter_for_kind_unsafe(m, kind(&stx))
+}
+
+/// The formatters that do nothing (`error.formatter`, `lookahead.formatter`, `checkPrec.formatter`,
+/// ...): `pure ()`.
+pub fn skip_formatter(_m: &mut FormatterM<'_>) -> FResult<Obj> {
+    unit()
+}
+
+/// `andthen.formatter p1 p2`: `p2 *> p1` (the traversal runs right to left).
+pub fn andthen_formatter(m: &mut FormatterM<'_>, p1: Obj, p2: Obj) -> FResult<Obj> {
+    run(m, &closure(&p2))?;
+    run(m, &closure(&p1))
+}
+
+/// `node.formatter k p`.
+pub fn node_formatter(m: &mut FormatterM<'_>, k: Name, p: Obj) -> FResult<Obj> {
+    orig::check_kind(m, k)?;
+    visit_args(m, p)
+}
+
+/// `trailingNode.formatter k _ _ p`.
+pub fn trailing_node_formatter(m: &mut FormatterM<'_>, k: Name, p: Obj) -> FResult<Obj> {
+    orig::check_kind(m, k)?;
+    visit_args_with(m, |m| {
+        run(m, &closure(&p))?;
+        category_parser_formatter(m, name(&["foo"]))
+    })
+}
+
+/// `pushNone.formatter`, `hygieneInfoNoAntiquot.formatter`: `goLeft`.
+pub fn go_left_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
+    go_left(m);
+    unit()
+}
+
+/// `checkWsBefore.formatter`: a line break when a word is pending.
+pub fn check_ws_before_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
+    if m.with_state(|st| st.lead_word().as_str() != "") {
+        push_line(m)?;
+    }
+    unit()
+}
+
+/// `manyNoAntiquot.formatter p`, `many1NoAntiquot.formatter p`.
+pub fn many_no_antiquot_formatter(m: &mut FormatterM<'_>, p: Obj) -> FResult<Obj> {
+    let n = args_len(&get_cur(m));
+    let p = closure(&p);
+    visit_args_with(m, |m| {
+        for _ in 0..n {
+            run(m, &p)?;
+        }
+        unit()
+    })
+}
+
+/// `optionalNoAntiquot.formatter p`.
+pub fn optional_no_antiquot_formatter(m: &mut FormatterM<'_>, p: Obj) -> FResult<Obj> {
+    let empty = args_len(&get_cur(m)) == 0;
+    visit_args_with(m, |m| if empty { unit() } else { run(m, &closure(&p)) })
+}
+
+/// `many1Unbox.formatter p`.
+pub fn many1_unbox_formatter(m: &mut FormatterM<'_>, p: Obj) -> FResult<Obj> {
+    if kind(&get_cur(m)) == name(&["null"]) {
+        many_no_antiquot_formatter(m, p)
+    } else {
+        run(m, &closure(&p))
+    }
+}
+
+/// `sepByNoAntiquot.formatter p pSep`, `sepBy1NoAntiquot.formatter`: from the last argument down.
+pub fn sep_by_no_antiquot_formatter(m: &mut FormatterM<'_>, p: Obj, p_sep: Obj) -> FResult<Obj> {
+    let n = args_len(&get_cur(m));
+    let (p, p_sep) = (closure(&p), closure(&p_sep));
+    visit_args_with(m, |m| {
+        for i in (0..n).rev() {
+            run(m, if i % 2 == 0 { &p } else { &p_sep })?;
+        }
+        unit()
+    })
+}
+
+/// `interpolatedStr.formatter p`: literal chunks as text, the others with `p`.
+pub fn interpolated_str_formatter(m: &mut FormatterM<'_>, p: Obj) -> FResult<Obj> {
+    let stx = get_cur(m);
+    let chunks: Vec<Syntax> = match stx.view() {
+        SyntaxView::Node { args, .. } => args.iter().cloned().collect(),
+        _ => Vec::new(),
+    };
+    let lit_kind = name(&["interpolatedStrLitKind"]);
+    let p = closure(&p);
+    visit_args_with(m, |m| {
+        for chunk in chunks.iter().rev() {
+            match lean_calls::init::meta::defs::is_lit_q(&lit_kind, chunk)
+                .get()
+                .cloned()
+            {
+                Some(s) => {
+                    push_text(m, s);
+                    go_left(m);
+                }
+                None => {
+                    run(m, &p)?;
+                }
+            }
+        }
+        unit()
+    })
+}
+
+// ---------------------------------------------------------------------------------------------
+// Tokens
+
+/// `Substring.Raw.trim`: without leading and trailing whitespace (`Char.isWhitespace`).
+fn trim(ss: &SubstringRaw) -> (LString, usize, usize) {
+    let s = ss.str().clone();
+    let (b, e) = (
+        ss.start_pos().byte_idx().to_small().unwrap_or(usize::MAX),
+        ss.stop_pos().byte_idx().to_small().unwrap_or(usize::MAX),
+    );
+    let text = s.as_str();
+    let sub = text.get(b..e).unwrap_or("");
+    let start = b + (sub.len() - sub.trim_start_matches(is_whitespace).len());
+    let stop = b + sub.trim_end_matches(is_whitespace).len();
+    (s, start, stop.max(start))
+}
+
+/// `Char.isWhitespace`.
+fn is_whitespace(c: char) -> bool {
+    matches!(c, ' ' | '\t' | '\r' | '\n')
+}
+
+/// Whether `s[b..e]` contains a newline (`Substring.Raw.contains _ '\n'`).
+fn has_newline(s: &LString, b: usize, e: usize) -> bool {
+    s.as_str().get(b..e).is_some_and(|t| t.contains('\n'))
+}
+
+/// `pushToken info tk ident`.
+pub fn push_token(
+    m: &mut FormatterM<'_>,
+    info: SourceInfo,
+    tk: LString,
+    ident: bool,
+) -> FResult<Obj> {
+    // trailing whitespace and comments of the token
+    if let SourceInfoView::Original { trailing, .. } = info.view() {
+        let (s, start, stop) = trim(trailing);
+        if start < stop {
+            let (b, e) = (
+                trailing
+                    .start_pos()
+                    .byte_idx()
+                    .to_small()
+                    .unwrap_or(usize::MAX),
+                trailing
+                    .stop_pos()
+                    .byte_idx()
+                    .to_small()
+                    .unwrap_or(usize::MAX),
+            );
+            let pre_nl = has_newline(&s, b, start);
+            let post_nl = has_newline(&s, stop, e);
+            if post_nl {
+                push_whitespace(m, Format::text(LString::new("\n")))?;
+            } else if m.with_state(|st| !st.lead_word().as_str().is_empty()) {
+                push_line(m)?;
+            }
+            push_text(m, LString::new(&s.as_str()[start..stop]));
+            if pre_nl {
+                push_whitespace(m, Format::text(LString::new("\n")))?;
+            } else {
+                push_line(m)?;
+            }
+        }
+    }
+    let (lead_word, lead_word_ident) =
+        m.with_state(|st| (st.lead_word().as_str().to_owned(), st.lead_word_ident()));
+    let t = tk.as_str().to_owned();
+    let no_trailing_ws = t.trim_end_matches(is_ascii_ws).len() == t.len();
+    let no_leading_ws = t.trim_start_matches(is_ascii_ws).len() == t.len();
+    if !lead_word.is_empty() && no_trailing_ws {
+        let insert_space = if ident && lead_word_ident {
+            true
+        } else {
+            let tk2 = t.trim_start_matches(is_ascii_ws).to_owned();
+            let st = orig::parse_token(m, LString::new(&format!("{tk2}{lead_word}")))?;
+            st.pos().byte_idx().to_small().unwrap_or(usize::MAX) > tk2.len()
+        };
+        if !insert_space {
+            push_text(m, tk.clone());
+            let lw = if no_leading_ws {
+                format!("{t}{lead_word}")
+            } else {
+                String::new()
+            };
+            m.state().update(|st| {
+                st.with_lead_word(LString::new(&lw))
+                    .with_lead_word_ident(ident)
+            });
+        } else {
+            push_line(m)?;
+            push_text(m, tk.clone());
+            let lw = if no_leading_ws {
+                t.clone()
+            } else {
+                String::new()
+            };
+            m.state().update(|st| {
+                st.with_lead_word(LString::new(&lw))
+                    .with_lead_word_ident(ident)
+            });
+        }
+    } else {
+        if lead_word.is_empty() {
+            push_text(m, LString::new(t.trim_end_matches(is_ascii_ws)));
+        } else if t.ends_with(' ') {
+            push_line(m)?;
+            push_text(m, LString::new(t.trim_end_matches(is_ascii_ws)));
+        } else {
+            // preserve special whitespace for tokens like ":=\n"
+            push_text(m, tk.clone());
+        }
+        let lw = if no_leading_ws {
+            t.clone()
+        } else {
+            String::new()
+        };
+        m.state().update(|st| {
+            st.with_lead_word(LString::new(&lw))
+                .with_lead_word_ident(ident)
+        });
+    }
+    // leading whitespace and comments of the token
+    if let SourceInfoView::Original { leading, .. } = info.view() {
+        let (s, start, stop) = trim(leading);
+        if start < stop {
+            let (b, e) = (
+                leading
+                    .start_pos()
+                    .byte_idx()
+                    .to_small()
+                    .unwrap_or(usize::MAX),
+                leading
+                    .stop_pos()
+                    .byte_idx()
+                    .to_small()
+                    .unwrap_or(usize::MAX),
+            );
+            let pre_nl = has_newline(&s, b, start);
+            let post_nl = has_newline(&s, stop, e);
+            let opts_indent = Int::of_nat(&lean_calls::lean::data::format::get_indent(
+                m.inner().ctx().to_cold().options(),
+            ));
+            let neg = opts_indent.neg();
+            let text = s.as_str()[start..stop].to_owned();
+            indent_with(
+                m,
+                |m| {
+                    if post_nl {
+                        push_whitespace(m, Format::text(LString::new("\n")))?;
+                    } else {
+                        push_line(m)?;
+                    }
+                    push_whitespace(m, Format::text(LString::new(&text)))?;
+                    if pre_nl {
+                        push_whitespace(m, Format::text(LString::new("\n")))?;
+                    } else {
+                        let ctk: String = text.chars().take_while(|c| !is_whitespace(*c)).collect();
+                        m.state().update(|st| st.with_lead_word(LString::new(&ctk)));
+                    }
+                    unit()
+                },
+                Some(neg),
+            )?;
+        }
+    }
+    unit()
+}
+
+/// The whitespace `String.trimAscii*` removes.
+fn is_ascii_ws(c: char) -> bool {
+    c.is_ascii_whitespace()
+}
+
+/// `identNoAntiquot.formatter`.
+pub fn ident_no_antiquot_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
+    orig::check_kind(m, name(&["ident"]))?;
+    let stx = get_cur(m);
+    let SyntaxView::Ident { info, val, .. } = stx.view() else {
+        return orig::ident_no_antiquot_formatter(m);
+    };
+    let (info, id) = (
+        info.clone(),
+        lean_calls::init::prelude::simp_macro_scopes(val.clone()),
+    );
+    let table = m.ctx().table().clone();
+    let is_token = token_table_contains_closure(table.into_obj());
+    let s = lean_calls::init::data::to_string::name::to_string_with_token(id, true, is_token);
+    with_maybe_tag_with(m, get_expr_pos(&stx), |m| push_token(m, info, s, true))?;
+    go_left(m);
+    unit()
+}
+
+/// `fun s => (table.find? s).isSome`, the closure compiled Lean builds in its specialization of
+/// `Name.toStringWithToken` for this call.
+fn token_table_contains_closure(table: Obj) -> Obj {
+    paps::ident_is_token(table).into_obj()
+}
+
+mod paps {
+    lean_obj::import! {
+        pub pap fn ident_is_token(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Name_toStringWithToken___at___00Lean_PrettyPrinter_Formatter_identNoAntiquot_formatter_spec__0___lam__0___boxed" / 2;
+    }
+}
+
+/// `rawIdentNoAntiquot.formatter`, `identEq.formatter _`.
+pub fn raw_ident_no_antiquot_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
+    orig::check_kind(m, name(&["ident"]))?;
+    let stx = get_cur(m);
+    let SyntaxView::Ident { info, val, .. } = stx.view() else {
+        return orig::raw_ident_no_antiquot_formatter(m);
+    };
+    let (info, s) = (
+        info.clone(),
+        lean_calls::init::data::to_string::name::to_string(val.clone(), true),
+    );
+    with_maybe_tag_with(m, get_expr_pos(&stx), |m| push_token(m, info, s, true))?;
+    go_left(m);
+    unit()
+}
+
+/// `visitAtom k`.
+pub fn visit_atom(m: &mut FormatterM<'_>, k: Name) -> FResult<Obj> {
+    let stx = get_cur(m);
+    if k != Name::anonymous() {
+        orig::check_kind(m, k.clone())?;
+    }
+    let atom = match stx.view() {
+        SyntaxView::Node { args, .. } => {
+            args.iter().next().cloned().unwrap_or_else(Syntax::missing)
+        }
+        _ => stx.clone(),
+    };
+    let SyntaxView::Atom { info, val } = atom.view() else {
+        return orig::visit_atom(m, k);
+    };
+    push_token(m, info.clone(), val.clone(), false)?;
+    go_left(m);
+    unit()
+}

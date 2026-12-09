@@ -82,12 +82,14 @@ pub fn meta_entry_points() -> Vec<*const ()> {
     slean_meta::entry_points()
 }
 
-/// The runtime track's ports of the parser (slean-parser: `Lean.Parser.*`; slean-grammar: the
-/// built-in grammars generated from their definitions), which `lake` links too. A reference from
-/// code the binary runs keeps them in the link.
+/// The runtime track's ports of the parser and pretty printer (slean-parser: `Lean.Parser.*`;
+/// slean-grammar: the built-in grammars generated from their definitions; slean-pp:
+/// `Lean.PrettyPrinter.*`), which `lake` links too. A reference from code the binary runs keeps
+/// them in the link.
 pub fn parser_entry_points() -> Vec<*const ()> {
     let mut v = slean_parser::entry_points();
     v.extend(slean_grammar::exports::entry_points());
+    v.extend(slean_pp::exports::entry_points());
     v
 }
 

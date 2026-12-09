@@ -1088,6 +1088,7 @@ dependencies = [
  "slean-meta",
  "slean-olean-abi",
  "slean-parser",
+ "slean-pp",
  "slean-rt",
  "slean-sym",
  "slean-tactic",
@@ -1313,6 +1314,13 @@ dependencies = [
 [[package]]
 name = "slean-pp"
 version = "0.0.0"
+dependencies = [
+ "lean-calls",
+ "lean-obj",
+ "lean-types",
+ "slean-leanobj",
+ "slean-rt",
+]
 
 [[package]]
 name = "slean-record"

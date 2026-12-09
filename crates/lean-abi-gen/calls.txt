@@ -74,6 +74,7 @@ Lean.Parser.Basic
 Lean.Parser.Extra
 Lean.Parser.Extension
 Lean.Parser.StrInterpolation
+Lean.PrettyPrinter.Basic
 Lean.PrettyPrinter.Formatter
 Lean.PrettyPrinter.Parenthesizer
 Lean.DocString.Parser
@@ -179,3 +180,5 @@ Lean.Meta.Tactic.Grind.Util
 Lean.Meta.Tactic.Util
 Lean.Meta.Tactic.Clear
 Lean.Meta.Transform
+Lean.Data.Format
+Lean.PrettyPrinter.Delaborator.Options

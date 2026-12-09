@@ -20,6 +20,7 @@ slean-sym = { path = "../slean-sym" }
 slean-olean-abi = { path = "../slean-olean-abi" }
 slean-parser = { path = "../slean-parser" }
 slean-grammar = { path = "../slean-grammar" }
+slean-pp = { path = "../slean-pp" }
 slean-tactic = { path = "../slean-tactic" }
 slean-compiler = { path = "../slean-compiler" }
 slean-rt = { path = "../slean-rt" }

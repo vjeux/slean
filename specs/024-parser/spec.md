@@ -27,6 +27,7 @@ Code and data are ported differently (PORT-DESIGN.md, SAFETY.md §4). The combin
 - **FR7 — No unsafe.** `slean-parser` MUST compile under `#![forbid(unsafe_code)]` (spec 003 FR1).
 - **FR8 — Every global initialized.** A ported module's initializers MUST set every global Lean's initializers of that module set, auto parameters' syntax included (`meta_initialize_*`). A global left unset is read as null by compiled code or the interpreter, and slean crashes.
 - **FR9 — Check mode agrees.** In check mode (spec 004 FR2), every ported parser function's results MUST compare with Lean's by value, with no mismatch. That includes the parsers they build: closures are compared by arity and fixed arguments, so a port builds the closures Lean's compiled code builds, with the same fixed arguments.
+- **FR10 — Lean's formats.** The ported formatter (`slean-pp`: `Lean.PrettyPrinter.Formatter`) MUST produce Lean's `Format` for every syntax tree (tokens, whitespace, comments, tags, groups and nesting) and leave Lean's formatter state, with backtracking restoring the state as `FormatterM.orElse` does. Its functions that trace (`checkKind`, `symbolNoAntiquot`, `categoryFormatterCore`, `format`) and `parseToken` stay compiled until traces are ported.
 
 ## Verification plan
 
@@ -41,6 +42,7 @@ Code and data are ported differently (PORT-DESIGN.md, SAFETY.md §4). The combin
 | FR7 | `xtask unsafe-report`: slean-parser is on its forbid list (Lean.Parser.Types and Lean.Parser.Basic on lean-obj, lean-types and lean-calls; closures through import!'s `pap` form) | CI |
 | FR8 | `oracle slean-tests` (tests/lean/parser/input_context_auto_param.lean); `oracle lean-tests` | integration |
 | FR9 | `oracle lean-tests --landing-gate --gate-check Lean.Parser.Types,Lean.Parser.Basic`: the safe port builds the closures compiled Lean builds (import!'s `pap` over the same functions and lambdas, with the same fixed arguments) | integration |
+| FR10 | `oracle lean-tests --landing-gate --gate-check Lean.PrettyPrinter.Formatter` (check mode compares each formatter call's result and state with Lean's); `oracle lean-tests`; `oracle lean-tests-smoke --rust all` | integration |
 
 ## Decision log
 
