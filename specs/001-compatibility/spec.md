@@ -59,3 +59,7 @@ A theorem's proof doesn't change what depends on it, so a fast mode may produce 
 ### DEC-4 — Heartbeat parity is deferred until after the port
 
 vjeux, Dec 8: "Can we continue the migration and just use a cheap heuristic for heartbeat and when we're doing with everything then focus on heartbeat parity. This is not worth our time and budget right now when we haven't proven that the architecture will work for the entire project." Heartbeats affect an outcome only for a proof close to its limit, and the reference's own counts vary between runs (676 of 5,663 sampled commands across 10 runs, by up to 3,050). Until the heartbeat phase after the port, FR5's cheap heuristic applies, the oracle reports differences without failing (spec 004 FR11), and nobody matches heartbeats per call or mirrors Lean's allocations. Dec 8, 2026.
+
+### DEC-5 — Native code by default
+
+vjeux, Dec 9: "Yes make it the default." AOT native code passed FR8's bar (all 8,713 Mathlib modules identical with it on, lean-bench item by item, Lean's tests in the landing gate) and is the default (spec 015 FR4). The JIT follows once its Mathlib run is identical. Dec 9, 2026.
