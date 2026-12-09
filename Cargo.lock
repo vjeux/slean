@@ -1157,6 +1157,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "slean-kcheck"
+version = "0.0.0"
+dependencies = [
+ "slean-export",
+ "slean-kernel",
+]
+
+[[package]]
 name = "slean-kernel"
 version = "0.0.0"
 dependencies = [

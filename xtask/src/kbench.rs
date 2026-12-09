@@ -186,53 +186,48 @@ fn verdict(e: Exit) -> &'static str {
     }
 }
 
-pub const BUILD_USAGE: &str = "  kbench-build [--portable] [--out FILE]
+pub const BUILD_USAGE: &str = "  kbench-build [--portable] [--pgo] [--train FILE]... [--out FILE]
       Build `slean` the way it is benchmarked: the `dist` profile (fat LTO, one codegen
       unit) for this machine's CPU (--portable: for the default target), in target/kbench
-      (target/kbench-portable), and print its path (or copy it to FILE).
+      (target/kbench-portable, target/kbench-pgo), and print its path (or copy it to FILE).
+      --pgo: profile-guided, from slean-kcheck (the kernel and reader alone, which build
+      with instrumentation) checking the --train exports (default: the arena's lean-bench
+      exports, ~/kb/arena/tests/lean-bench). Needs the llvm-tools rustup component.
 ";
 
 /// `cargo xtask kbench-build`.
 pub fn build(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut portable = false;
+    let mut pgo = false;
+    let mut train: Vec<PathBuf> = Vec::new();
     let mut out: Option<PathBuf> = None;
     while let Some(a) = args.next() {
         match a.as_str() {
             "--portable" => portable = true,
+            "--pgo" => pgo = true,
+            "--train" => train.push(PathBuf::from(args.next().ok_or("--train needs a file")?)),
             "--out" => out = Some(PathBuf::from(args.next().ok_or("--out needs a file")?)),
             s => return Err(format!("unknown argument {s}\n{BUILD_USAGE}")),
         }
     }
     let root = crate::util::repo_root();
-    let target = root.join(if portable {
-        "target/kbench-portable"
-    } else {
-        "target/kbench"
+    let target = root.join(match (portable, pgo) {
+        (_, true) => "target/kbench-pgo",
+        (true, false) => "target/kbench-portable",
+        (false, false) => "target/kbench",
     });
-    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
-    let mut cmd = std::process::Command::new(cargo);
-    cmd.current_dir(&root)
-        .args([
-            "build",
-            "--profile",
-            "dist",
-            "-p",
-            "slean-cli",
-            "--target-dir",
-        ])
-        .arg(&target);
+    let mut flags = std::env::var("RUSTFLAGS").unwrap_or_default();
     if !portable {
-        let mut flags = std::env::var("RUSTFLAGS").unwrap_or_default();
         if !flags.is_empty() {
             flags.push(' ');
         }
         flags.push_str("-C target-cpu=native");
-        cmd.env("RUSTFLAGS", flags);
     }
-    let status = cmd.status().map_err(|e| format!("cargo: {e}"))?;
-    if !status.success() {
-        return Err(format!("cargo build failed: {status}"));
+    if pgo {
+        let profile = pgo_profile(&root, &flags, &train)?;
+        flags.push_str(&format!(" -Cprofile-use={}", profile.display()));
     }
+    cargo_dist(&root, "slean-cli", &target, &flags)?;
     let bin = target.join("dist/slean");
     match out {
         Some(o) => {
@@ -242,6 +237,106 @@ pub fn build(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         None => println!("{}", bin.display()),
     }
     Ok(())
+}
+
+/// `cargo build --profile dist -p PACKAGE` into `target` with `RUSTFLAGS=flags`.
+fn cargo_dist(root: &Path, package: &str, target: &Path, flags: &str) -> Result<(), String> {
+    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
+    let status = std::process::Command::new(cargo)
+        .current_dir(root)
+        .args(["build", "--profile", "dist", "-p", package, "--target-dir"])
+        .arg(target)
+        .env("RUSTFLAGS", flags)
+        .status()
+        .map_err(|e| format!("cargo: {e}"))?;
+    if !status.success() {
+        return Err(format!("cargo build -p {package} failed: {status}"));
+    }
+    Ok(())
+}
+
+/// The profile for `--pgo`: slean-kcheck built with instrumentation (into
+/// target/kbench-pgo-gen), run on the training exports at 4 threads, its counters merged.
+fn pgo_profile(root: &Path, flags: &str, train: &[PathBuf]) -> Result<PathBuf, String> {
+    let rustc_bin = std::env::var("RUSTC").unwrap_or_else(|_| {
+        // Next to the cargo that runs xtask (rustup's proxies live side by side).
+        std::env::var("CARGO")
+            .map(|c| Path::new(&c).with_file_name("rustc").display().to_string())
+            .unwrap_or_else(|_| "rustc".into())
+    });
+    let rustc = |args: &[&str]| -> Result<String, String> {
+        let o = std::process::Command::new(&rustc_bin)
+            .current_dir(root)
+            .args(args)
+            .output()
+            .map_err(|e| format!("{rustc_bin}: {e}"))?;
+        Ok(String::from_utf8_lossy(&o.stdout).trim().to_string())
+    };
+    let sysroot = rustc(&["--print", "sysroot"])?;
+    let host = rustc(&["-vV"])?
+        .lines()
+        .find_map(|l| l.strip_prefix("host: ").map(str::to_string))
+        .ok_or("rustc -vV names no host")?;
+    let profdata = Path::new(&sysroot).join(format!("lib/rustlib/{host}/bin/llvm-profdata"));
+    if !profdata.exists() {
+        return Err(format!(
+            "{} is missing: run `rustup component add llvm-tools`",
+            profdata.display()
+        ));
+    }
+    let train: Vec<PathBuf> = if train.is_empty() {
+        let dir = std::env::var_os("HOME")
+            .map(PathBuf::from)
+            .unwrap_or_default()
+            .join("kb/arena/tests/lean-bench");
+        let mut v: Vec<PathBuf> = std::fs::read_dir(&dir)
+            .map_err(|e| {
+                format!(
+                    "{}: {e} (name training exports with --train)",
+                    dir.display()
+                )
+            })?
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| p.extension().is_some_and(|x| x == "ndjson"))
+            .collect();
+        v.sort();
+        v
+    } else {
+        train.to_vec()
+    };
+    if train.is_empty() {
+        return Err("no training exports".into());
+    }
+    let gen_dir = root.join("target/kbench-pgo-gen");
+    let raw = gen_dir.join("profiles");
+    let _ = std::fs::remove_dir_all(&raw);
+    std::fs::create_dir_all(&raw).map_err(|e| format!("{}: {e}", raw.display()))?;
+    let gen_flags = format!("{flags} -Cprofile-generate={}", raw.display());
+    cargo_dist(root, "slean-kcheck", &gen_dir, &gen_flags)?;
+    let kcheck = gen_dir.join("dist/slean-kcheck");
+    for t in &train {
+        eprintln!("kbench-build: training on {}", t.display());
+        let status = std::process::Command::new(&kcheck)
+            .arg(t)
+            .args(["-j", "4"])
+            .stdout(std::process::Stdio::null())
+            .status()
+            .map_err(|e| format!("{}: {e}", kcheck.display()))?;
+        if !status.success() {
+            return Err(format!("slean-kcheck {} failed: {status}", t.display()));
+        }
+    }
+    let merged = raw.join("merged.profdata");
+    let status = std::process::Command::new(&profdata)
+        .args(["merge", "-o"])
+        .arg(&merged)
+        .arg(&raw)
+        .status()
+        .map_err(|e| format!("{}: {e}", profdata.display()))?;
+    if !status.success() {
+        return Err(format!("llvm-profdata merge failed: {status}"));
+    }
+    Ok(merged)
 }
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
