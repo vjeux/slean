@@ -10,9 +10,9 @@
 #![forbid(unsafe_code)]
 
 use lean_obj::{LString, Obj};
-use lean_types::containers::{BoxedApi, OptionApi};
+use lean_types::Option as LOption;
+use lean_types::containers::OptionApi;
 use lean_types::init::prelude::{Inhabited, InhabitedApi, Name, NameView};
-use lean_types::{Boxed, Option as LOption};
 
 /// `toString` of a name (`Name.toString`, escaping by default).
 fn name_str(n: &Name, escape: bool) -> String {
@@ -41,20 +41,20 @@ fn lib_root_file(lib_name: &str, lib_root: &str) -> String {
 }
 
 /// `Lake.libRootFileContents libName libRoot`.
-pub fn lib_root_file_contents(lib_name: &LString, lib_root: &Name) -> LString {
-    lstr(lib_root_file(lib_name.as_str(), &name_str(lib_root, true)))
+pub fn lib_root_file_contents(lib_name: &LString, lib_root: Name) -> LString {
+    lstr(lib_root_file(lib_name.as_str(), &name_str(&lib_root, true)))
 }
 
 /// `Lake.mathLibRootFileContents libRoot`.
-pub fn math_lib_root_file_contents(lib_root: &Name) -> LString {
-    lstr(format!("import {}.Basic\n", name_str(lib_root, true)))
+pub fn math_lib_root_file_contents(lib_root: Name) -> LString {
+    lstr(format!("import {}.Basic\n", name_str(&lib_root, true)))
 }
 
 /// `Lake.mainFileContents libRoot`.
-pub fn main_file_contents(lib_root: &Name) -> LString {
+pub fn main_file_contents(lib_root: Name) -> LString {
     lstr(format!(
         "import {}\n\ndef main : IO Unit :=\n  IO.println s!\"Hello, {{hello}}!\"\n",
-        name_str(lib_root, true)
+        name_str(&lib_root, true)
     ))
 }
 
@@ -163,60 +163,60 @@ fn math_toml(pkg: &str, lib_root: &str, rev: &str) -> String {
 }
 
 /// `Lake.stdLeanConfigFileContents pkgName libRoot exeName`.
-pub fn std_lean_config_file_contents(pkg: &LString, lib_root: &LString, exe: &LString) -> LString {
+pub fn std_lean_config_file_contents(pkg: LString, lib_root: &LString, exe: LString) -> LString {
     lstr(std_lean(pkg.as_str(), lib_root.as_str(), exe.as_str()))
 }
 
 /// `Lake.stdTomlConfigFileContents pkgName libRoot exeName`.
-pub fn std_toml_config_file_contents(pkg: &LString, lib_root: &LString, exe: &LString) -> LString {
+pub fn std_toml_config_file_contents(pkg: LString, lib_root: LString, exe: LString) -> LString {
     lstr(std_toml(pkg.as_str(), lib_root.as_str(), exe.as_str()))
 }
 
 /// `Lake.exeLeanConfigFileContents pkgName exeName`.
-pub fn exe_lean_config_file_contents(pkg: &LString, exe: &LString) -> LString {
+pub fn exe_lean_config_file_contents(pkg: LString, exe: LString) -> LString {
     lstr(exe_lean(pkg.as_str(), exe.as_str()))
 }
 
 /// `Lake.exeTomlConfigFileContents pkgName exeName`.
-pub fn exe_toml_config_file_contents(pkg: &LString, exe: &LString) -> LString {
+pub fn exe_toml_config_file_contents(pkg: LString, exe: LString) -> LString {
     lstr(exe_toml(pkg.as_str(), exe.as_str()))
 }
 
 /// `Lake.libLeanConfigFileContents pkgName libRoot`.
-pub fn lib_lean_config_file_contents(pkg: &LString, lib_root: &LString) -> LString {
+pub fn lib_lean_config_file_contents(pkg: LString, lib_root: &LString) -> LString {
     lstr(lib_lean(pkg.as_str(), lib_root.as_str()))
 }
 
 /// `Lake.libTomlConfigFileContents pkgName libRoot`.
-pub fn lib_toml_config_file_contents(pkg: &LString, lib_root: &LString) -> LString {
+pub fn lib_toml_config_file_contents(pkg: LString, lib_root: LString) -> LString {
     lstr(lib_toml(pkg.as_str(), lib_root.as_str()))
 }
 
 /// `Lake.mathLaxLeanConfigFileContents pkgName libRoot rev`.
 pub fn math_lax_lean_config_file_contents(
-    pkg: &LString,
+    pkg: LString,
     lib_root: &LString,
-    rev: &LString,
+    rev: LString,
 ) -> LString {
     lstr(math_lax_lean(pkg.as_str(), lib_root.as_str(), rev.as_str()))
 }
 
 /// `Lake.mathLaxTomlConfigFileContents pkgName libRoot rev`.
 pub fn math_lax_toml_config_file_contents(
-    pkg: &LString,
-    lib_root: &LString,
-    rev: &LString,
+    pkg: LString,
+    lib_root: LString,
+    rev: LString,
 ) -> LString {
     lstr(math_lax_toml(pkg.as_str(), lib_root.as_str(), rev.as_str()))
 }
 
 /// `Lake.mathLeanConfigFileContents pkgName libRoot rev`.
-pub fn math_lean_config_file_contents(pkg: &LString, lib_root: &LString, rev: &LString) -> LString {
+pub fn math_lean_config_file_contents(pkg: LString, lib_root: &LString, rev: LString) -> LString {
     lstr(math_lean(pkg.as_str(), lib_root.as_str(), rev.as_str()))
 }
 
 /// `Lake.mathTomlConfigFileContents pkgName libRoot rev`.
-pub fn math_toml_config_file_contents(pkg: &LString, lib_root: &LString, rev: &LString) -> LString {
+pub fn math_toml_config_file_contents(pkg: LString, lib_root: LString, rev: LString) -> LString {
     lstr(math_toml(pkg.as_str(), lib_root.as_str(), rev.as_str()))
 }
 
@@ -241,7 +241,7 @@ pub fn math_readme_file_contents(pkg: &LString) -> LString {
 }
 
 /// `Lake.InitTemplate.ofString?`.
-pub fn init_template_of_string_q(s: &LString) -> LOption<Boxed<u8>> {
+pub fn init_template_of_string_q(s: &LString) -> LOption<Obj> {
     let t = match s.as_str() {
         "std" => 0,
         "exe" => 1,
@@ -250,7 +250,7 @@ pub fn init_template_of_string_q(s: &LString) -> LOption<Boxed<u8>> {
         "math" => 4,
         _ => return LOption::none(),
     };
-    LOption::some(Boxed::new(t))
+    LOption::some(Obj::boxed(t))
 }
 
 fn escape_ident(id: &str) -> String {
@@ -297,18 +297,19 @@ fn dotless(n: &Name) -> String {
 }
 
 /// `Lake.dotlessName name`: the unescaped name with `-` for its dots.
-pub fn dotless_name(n: &Name) -> LString {
-    lstr(dotless(n))
+pub fn dotless_name(n: Name) -> LString {
+    lstr(dotless(&n))
 }
 
 /// `Lake.InitTemplate.configFileContents tmp lang pkgName root leanVer?`.
 pub fn config_file_contents(
     tmp: u8,
     lang: u8,
-    pkg: &Name,
-    root: &Name,
-    ver: &LOption<Obj>,
+    pkg: Name,
+    root: Name,
+    ver: LOption<Obj>,
 ) -> LString {
+    let (pkg, root) = (&pkg, &root);
     let pkg = dotless(pkg);
     let exe = pkg.to_ascii_lowercase();
     let rev = match ver.get() {
