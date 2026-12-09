@@ -1245,3 +1245,23 @@ pub fn with_meta_config<R>(
         .with_keyed_config(meta_basic::to_config_with_key(config.clone()));
     m.with_ctx(&ctx, x)
 }
+
+/// `e.eq?`: `some (α, a, b)` for `@Eq α a b`.
+pub fn eq_q(e: &Expr) -> Option<(Expr, Expr, Expr)> {
+    let (f, args) = crate::expr_util::app_fn_args(e);
+    match f.view() {
+        lean_types::lean::expr::ExprView::Const { decl_name, .. }
+            if args.len() == 3 && name_to_string(decl_name) == "Eq" =>
+        {
+            Some((args[0].clone(), args[1].clone(), args[2].clone()))
+        }
+        _ => None,
+    }
+}
+
+/// `mvarId.getKind`.
+pub fn mvar_kind(m: &mut MetaM<'_>, g: &MVarId) -> MetaResult<MetavarKind> {
+    use lean_types::lean::metavar_context::MetavarDeclApi;
+    let d = m.get_mvar_decl(g)?;
+    Ok(d.kind())
+}

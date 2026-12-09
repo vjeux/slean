@@ -1,0 +1,59 @@
+//! `Lean.Elab.Tactic.Conv.Change` (`Lean/Elab/Tactic/Conv/Change.lean`): `change` in `conv`
+//! mode.
+
+use crate::elab::tactic::basic::with_main_context;
+use crate::elab::tactic::change::{DefeqError, elab_change};
+use crate::elab::tactic::conv::basic::{change_lhs, get_lhs};
+use crate::elab::tactic::elab_term::{
+    filter_old_mvars, log_unassigned_and_abort, throw_unsupported_syntax,
+};
+use crate::names;
+use crate::runtime::TacticResult;
+use crate::syntax;
+use lean_obj::LeanStatic;
+use lean_types::init::prelude::{Name, Syntax};
+use lean_types::monad::TacticM;
+use lean_types::prelude::*;
+
+static KIND: LeanStatic<Name> = LeanStatic::new();
+
+/// The module's closed terms, built once at initialization.
+pub fn init() {
+    KIND.set(
+        ["Lean", "Parser", "Tactic", "Conv", "change"]
+            .iter()
+            .fold(names::anonymous(), |n, s| {
+                lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
+            }),
+    );
+}
+
+/// `evalChange`: `change e` on the left-hand side.
+pub fn eval_change(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    if !syntax::is_node_of(stx, KIND.get(), 2) {
+        return throw_unsupported_syntax();
+    }
+    let e = syntax::arg(stx, 1);
+    with_main_context(t, |t| {
+        let lhs = get_lhs(t)?;
+        let saved = crate::calls::mvar_counter(t.inner_mut().inner_mut());
+        let lhs2 = elab_change(t, &lhs, &e, DefeqError::Change)?;
+        let mvars: Vec<_> = crate::calls::get_mvars(t.inner_mut().inner_mut(), lhs2.clone())?
+            .iter()
+            .cloned()
+            .collect();
+        let old = filter_old_mvars(t.inner_mut().inner_mut(), &mvars, &saved);
+        log_unassigned_and_abort(t, &old)?;
+        change_lhs(t, lhs2)
+    })
+}
+
+/// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+pub mod exports {
+    use super::*;
+
+    pub fn eval_change(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_change(t, stx)
+    }
+}

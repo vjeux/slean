@@ -3,6 +3,7 @@
 pub mod basic;
 pub mod builtin_tactic;
 pub mod change;
+pub mod conv;
 pub mod delta;
 pub mod elab_term;
 pub mod false_or_by_contra;

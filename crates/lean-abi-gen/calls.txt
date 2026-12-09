@@ -213,3 +213,9 @@ Lean.Meta.Tactic.Delta
 Lean.Meta.Tactic.Unfold
 Lean.Elab.Tactic.Lets
 Lean.Elab.Tactic.Repeat
+Lean.Meta.Reduce
+Lean.Elab.Tactic.Conv.Basic
+Lean.Elab.Tactic.Conv.Simp
+Lean.Elab.Tactic.Conv.Congr
+Lean.Meta.Tactic.Split
+Lean.Meta.CongrTheorems

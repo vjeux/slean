@@ -65,6 +65,8 @@ pub fn init_ports() {
         elab::tactic::false_or_by_contra::init();
         elab::tactic::lets::init();
         elab::tactic::repeat::init();
+        elab::tactic::conv::change::init();
+        elab::tactic::conv::congr::init();
     });
 }
 

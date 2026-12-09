@@ -10,6 +10,7 @@ pub mod injection;
 pub mod refl;
 pub mod repeat;
 pub mod rfl;
+pub mod split;
 pub mod subst;
 pub mod symm;
 pub mod unfold;
