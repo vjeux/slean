@@ -14,8 +14,10 @@ pub const USAGE: &str = "  pre-push [--tests] [--no-fetch] [--retry-incoming OLD
       --all-targets`, `cargo xtask spec-check` and `cargo xtask unsafe-report --check` (what CI
       runs).
       --tests also runs the tests of every crate the unpushed commits touch. --retry-incoming
-      (`cargo xtask push`'s retry after a clean rebase): gen-check only reruns the generators both
-      the pushed and the incoming commits touch, and no tests.
+      (`cargo xtask push`'s retry after a clean rebase, holding the lock): nothing but
+      unsafe-report (and spec-check) when the two sides change unrelated crates; otherwise
+      gen-check only reruns the generators both sides touch, `cargo check` replaces the build,
+      and no tests.
 ";
 
 fn git(args: &[&str]) -> Result<String, String> {
@@ -264,7 +266,14 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         None => crate::gen_check::check("origin/main", false)?,
         Some(range) => crate::gen_check::check_retry("origin/main", range)?,
     }
-    cargo(&["build", "--workspace", "--all-targets"])?;
+    // spec 004 FR13: holding the push lock, a retry type-checks (`cargo check`, no code
+    // generation) instead of building: the full pre-push before the lock built the pushed commits,
+    // and CI builds the result after the push.
+    if incoming.is_some() {
+        cargo(&["check", "--workspace", "--all-targets"])?;
+    } else {
+        cargo(&["build", "--workspace", "--all-targets"])?;
+    }
     // specs/README.md "The check" (a citation that doesn't resolve, an Active spec with an
     // open requirement): CI runs it too.
     eprintln!("pre-push: spec-check");
