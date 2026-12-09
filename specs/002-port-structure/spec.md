@@ -67,3 +67,7 @@ vjeux, Dec 8: "most of this is not exposed to the user code. So we shouldn't car
 ### DEC-7 — Pilots before scaling
 
 Agreed with vjeux on Dec 8 ("do this ordering tweak and start the work", then "do it" for SAFETY.md). Before porting at scale, five pilots on the hardest kinds of file are ported on the safe API (spec 003): `SynthInstance`, a monad-generic module, an extension-table module, a parser grammar module and a `grind` solver file. Their measured rates set the estimate. Porting resumes crate by crate as each crate compiles under spec 003 FR1. Dec 8, 2026.
+
+### DEC-8 — Ported definitions bind for every caller
+
+In a module with ported definitions, the original definitions are weakened and kept under `slean_lean_<sym>` aliases rather than renamed. Every reference to a ported definition, the module's own compiled code included, therefore binds to the Rust definition, and forwarders reach the original through its alias. Renaming had left the module's internal calls on the originals (276 references in Lean.Environment alone), so ported hooks such as dependency recording never ran on internal paths. Copies of an original that Lean's compiler inlined still run the original. Dec 8, 2026.
