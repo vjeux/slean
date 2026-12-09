@@ -3,12 +3,11 @@
 //! with the previous night's. Steps (each a subprocess of this binary, so a step's failure is
 //! reported and the next one still runs):
 //! - `lean-build` and `slean` (the toolchain under test), `slean build --aot` in the oracle's
-//!   Mathlib (the ahead-of-time library the AOT variant loads);
+//!   Mathlib (the ahead-of-time library, loaded by default: spec 015 FR4);
 //! - `oracle mathlib` (Mathlib's export: kernel and declarations);
 //! - `oracle mathlib-modules` (every module recompiled, messages and outputs; images on with the
-//!   oracle's warm cache), then its AOT variant (`--variant SLEAN_AOT=1`, which must load the
-//!   library) and its images passes (`--images`: off, a cold cache saving every image, then
-//!   loading them);
+//!   oracle's warm cache; AOT on), then its interpreter variant (`--variant SLEAN_AOT=0`) and
+//!   its images passes (`--images`: off, a cold cache saving every image, then loading them);
 //! - `batch-check --asan --force` (lean-tests-smoke under AddressSanitizer) and
 //!   `batch-check --full --force` (all of lean-tests under memcheck).
 
@@ -18,7 +17,8 @@ use std::time::Instant;
 
 pub const USAGE: &str = "  nightly [--skip STEP]... [--only STEP]... [--list] [-j N]
       The nightly run: lean-build, slean, the AOT library, oracle mathlib, mathlib-modules
-      (default, AOT variant, images passes), ASan smoke, the full memcheck suite; each step timed,
+      (default with AOT, interpreter variant, images passes), ASan smoke, the full memcheck suite;
+      each step timed,
       its summary lines kept, and the whole compared with the previous night
       (<oracle work>/nightly/<date>.json). -j bounds the mathlib-modules passes (default 20).
 ";
@@ -41,7 +41,7 @@ const STEPS: &[(&str, &[&str])] = &[
         ],
     ),
     (
-        "mathlib-modules-aot",
+        "mathlib-modules-interp",
         &[
             "oracle",
             "mathlib-modules",
@@ -50,9 +50,7 @@ const STEPS: &[(&str, &[&str])] = &[
             "-j",
             "{jobs}",
             "--variant",
-            "SLEAN_AOT=1",
-            "--variant-log",
-            "SLEAN_AOT_LOG",
+            "SLEAN_AOT=0",
         ],
     ),
     (
@@ -125,8 +123,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         if skip.iter().any(|s| s == name) || (!only.is_empty() && !only.iter().any(|s| s == name)) {
             continue;
         }
-        // The AOT library first, for the AOT variant.
-        if *name == "mathlib-modules-aot" {
+        // AOT is the default (spec 015 FR4): the library is built before the default pass.
+        if *name == "mathlib-modules" {
             let t = Instant::now();
             let o = std::process::Command::new(&lean)
                 .args(["build", "--aot", "-j", "40"])
@@ -271,6 +269,6 @@ mod tests {
     fn nightly_keeps_the_summary_lines() {
         let out = "oracle: checking\n| elab | 10 | 10 | 0 | 0 | 0 | 0 | 0 | 10/10 |\nresults: slean 0 cached / 10 run\nnote: import images on, cache x\nnoise\n";
         assert_eq!(summary_lines(out).len(), 3);
-        assert!(STEPS.iter().any(|(n, _)| *n == "mathlib-modules-aot"));
+        assert!(STEPS.iter().any(|(n, _)| *n == "mathlib-modules-interp"));
     }
 }

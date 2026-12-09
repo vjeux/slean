@@ -8,7 +8,7 @@ use crate::oracle::work_dir;
 use crate::util::repo_root;
 use std::path::PathBuf;
 
-pub const USAGE: &str = "  batch-check [--force] [--asan] [--full] [--mathlib] [-j N]
+pub const USAGE: &str = "  batch-check [--force] [--asan] [--full] [--mathlib] [--jit] [-j N]
       SAFETY.md section 5: when porting/batches.tsv has rows the last check didn't see (or with
       --force), build slean with memcheck (`xtask slean --memcheck`; --asan: AddressSanitizer
       too) and run lean-tests-smoke with it (--full: all of lean-tests) at -j N (default 4:
@@ -18,7 +18,8 @@ pub const USAGE: &str = "  batch-check [--force] [--asan] [--full] [--mathlib] [
       run (`xtask perf --slean-only`; over +2% is flagged), and `oracle mathlib-modules -j 20` every 3
       batches and 3 hours, whichever comes later (--mathlib: now). New batches are listed, so a
       failure goes to its owners. Then `xtask ci-watch`: where CI on main went red since the last
-      report, with the failing tests and the commits since the last green run.
+      report, with the failing tests and the commits since the last green run. --jit: when Mathlib
+      runs, also its JIT variant (SLEAN_JIT=1 against the default; the JIT log must show batches).
 ";
 
 fn xtask(args: &[&str]) -> Result<std::process::ExitStatus, String> {
@@ -305,6 +306,33 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 if mm.success() { "ok" } else { "FAILED" }
             ));
             failed |= !mm.success();
+            // `--jit`: the JIT on every module too (SLEAN_JIT=1; its log must show compiled
+            // batches), against the default, before the JIT becomes the default (spec 015 FR3).
+            if flag("--jit") {
+                let jit = xtask(&[
+                    "oracle",
+                    "mathlib-modules",
+                    "--slean",
+                    &normal_s,
+                    "-j",
+                    "20",
+                    "--variant",
+                    "SLEAN_JIT=1",
+                    "--variant-log",
+                    "SLEAN_JIT_LOG",
+                    "--details",
+                    "20",
+                ])?;
+                summaries.push(format!(
+                    "mathlib-modules with SLEAN_JIT=1: {}",
+                    if jit.success() {
+                        "identical to the default"
+                    } else {
+                        "FAILED"
+                    }
+                ));
+                failed |= !jit.success();
+            }
             mathlib_batches = batches.len();
             mathlib_unix = now;
         } else {
