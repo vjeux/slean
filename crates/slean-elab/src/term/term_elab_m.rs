@@ -580,3 +580,68 @@ pub fn with_saved_context(m: &mut TermM<'_>, saved_ctx: SavedContext, x: Obj) ->
         with_core_ctx(m, &core, |m| with_level_names(m, level_names, x))
     })
 }
+
+/// `withPushMacroExpansionStack beforeStx afterStx x`: `x` with that expansion on the macro stack.
+pub fn with_push_macro_expansion_stack(
+    m: &mut TermM<'_>,
+    before_stx: Syntax,
+    after_stx: Syntax,
+    x: Obj,
+) -> TermResult<Obj> {
+    use lean_types::lean::elab::util::{MacroStackElem, MacroStackElemApi};
+    let elem = MacroStackElem::mk(before_stx, after_stx);
+    with_reader(
+        m,
+        |c| {
+            let stack = List::cons(elem, c.macro_stack().clone());
+            c.with_macro_stack(stack)
+        },
+        &x,
+    )
+}
+
+/// `throwErrorIfErrors`: Lean's "Error(s)" when errors were logged (for testing).
+pub fn throw_error_if_errors(m: &mut TermM<'_>) -> TermResult<()> {
+    let errors = m
+        .inner()
+        .inner()
+        .with_state(|s| lean_calls::lean::message::has_errors(s.messages()));
+    if errors {
+        let msg = lean_calls::lean::message::string_to_message_data(LString::new("Error(s)"));
+        return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+            .map(|_| unreachable!("throwError returns no value"));
+    }
+    Ok(())
+}
+
+/// `levelMVarToParam e except`: unassigned universe metavariables (but those `except` names)
+/// become fresh parameters `u_i`, recorded first in the level names.
+pub fn level_mvar_to_param(m: &mut TermM<'_>, e: Expr, except: Obj) -> TermResult<Expr> {
+    use lean_types::lean::meta::basic::StateApi as _;
+    use lean_types::lean::metavar_context::UnivMVarParamResultApi;
+    let level_names = m.with_state(|s| s.level_names().clone());
+    let names = level_names.clone();
+    let already_used = Closure::from_fn(1, move |args| {
+        let n = Name::cast_ref(&args[0]);
+        let used = names.iter().any(|x| {
+            <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(x.as_obj(), n.as_obj())
+        });
+        Obj::boxed(used as usize)
+    });
+    let mctx = m.inner().with_state(|s| s.mctx().clone());
+    let r = lean_calls::lean::metavar_context::level_m_var_to_param(
+        mctx,
+        already_used.into_obj(),
+        except,
+        e,
+        simple_name("u"),
+        lean_obj::Nat::from_u64(1),
+    );
+    let mut names: Vec<Name> = r.new_param_names().iter().cloned().collect();
+    names.reverse();
+    names.extend(level_names.iter().cloned());
+    set_level_names(m, List::from_vec(names))?;
+    let new_mctx = r.mctx().clone();
+    m.inner_mut().state().update(|s| s.with_mctx(new_mctx));
+    Ok(r.expr().clone())
+}
