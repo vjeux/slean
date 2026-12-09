@@ -1497,12 +1497,65 @@ impl LibraryIndex {
     }
 }
 
+/// The file next to [`LIBRARY_FILE`], in its format, of the modules relinked since the base
+/// library into a small overlay library (spec 015 FR8). An imported module whose IR hash is the
+/// overlay's entry is the overlay's member; the overlay is loaded before the base so that its
+/// symbols interpose.
+pub const OVERLAY_FILE: &str = "library.overlay";
+
+/// The library an imported module belongs to ([`attribute`]).
+#[derive(Debug, PartialEq)]
+pub struct Member {
+    pub lib: PathBuf,
+    pub compiler: String,
+    /// Whether the module's object is current, or why not.
+    pub fresh: Result<(), String>,
+    pub overlay: bool,
+}
+
+/// spec 015 FR8: the library whose object of `module` matches its current IR hash: the
+/// overlay's when its entry matches, else the base's (current or not), else the overlay's
+/// (stale, when only the overlay has the module); `None` for a module of neither.
+pub fn attribute(
+    module: &str,
+    current: Option<&str>,
+    base: Option<&LibraryIndex>,
+    overlay: Option<&LibraryIndex>,
+) -> Option<Member> {
+    let member = |ix: &LibraryIndex, is_overlay: bool, built_from: &String| Member {
+        lib: ix.lib.clone(),
+        compiler: ix.compiler.clone(),
+        fresh: if current == Some(built_from.as_str()) {
+            Ok(())
+        } else {
+            Err(format!("{module} changed since the library was built"))
+        },
+        overlay: is_overlay,
+    };
+    if let Some(o) = overlay
+        && let Some(h) = o.members.get(module)
+        && current == Some(h.as_str())
+    {
+        return Some(member(o, true, h));
+    }
+    if let Some(b) = base
+        && let Some(h) = b.members.get(module)
+    {
+        return Some(member(b, false, h));
+    }
+    let o = overlay?;
+    let h = o.members.get(module)?;
+    Some(member(o, true, h))
+}
+
 /// A Lean library directory with an ahead-of-time library.
 struct LazyDir {
     lib_dir: PathBuf,
     slean_dir: PathBuf,
     /// Its [`LIBRARY_FILE`], read at the first import from this directory.
     index: Option<Option<LibraryIndex>>,
+    /// Its [`OVERLAY_FILE`], read with the index.
+    overlay: Option<Option<LibraryIndex>>,
 }
 
 /// A library with an imported member.
@@ -1513,6 +1566,8 @@ struct LazyLib {
     fresh: Result<(), String>,
     /// Once decided: whether it was loaded.
     loaded: Option<bool>,
+    /// An overlay ([`OVERLAY_FILE`]): loaded before the base libraries.
+    overlay: bool,
 }
 
 /// Ahead-of-time libraries this process may load. Each is decided at the first use of native
@@ -1545,6 +1600,7 @@ pub fn register(search_path: &[PathBuf]) {
                 lib_dir: d.clone(),
                 slean_dir: m.parent().unwrap().to_path_buf(),
                 index: None,
+                overlay: None,
             })
         })
         .collect();
@@ -1584,22 +1640,28 @@ pub fn note_import(olean: &Path) {
     let index = dir
         .index
         .get_or_insert_with(|| LibraryIndex::read(&dir.slean_dir.join(LIBRARY_FILE)));
-    let Some(index) = index.as_ref() else {
-        return;
-    };
-    let Some(built_from) = index.members.get(&module) else {
-        // Not a member: the library cannot refer to it.
-        return;
-    };
-    let (lib, compiler) = (index.lib.clone(), index.compiler.clone());
+    let overlay = dir
+        .overlay
+        .get_or_insert_with(|| LibraryIndex::read(&dir.slean_dir.join(OVERLAY_FILE)));
     // The module's current IR hash ([`ir_hash`] of what the build compiled): its `.ir.hash`,
     // else (not in the module system) its `.olean.hash`.
     let current = std::fs::read_to_string(olean.with_extension("ir.hash"))
         .map(|s| s.trim().to_string())
         .or_else(|_| ir_hash(olean));
-    let fresh = match current {
-        Ok(h) if &h == built_from => Ok(()),
-        _ => Err(format!("{module} changed since the library was built")),
+    let Some(Member {
+        lib,
+        compiler,
+        fresh,
+        overlay: is_overlay,
+    }) = attribute(
+        &module,
+        current.ok().as_deref(),
+        index.as_ref(),
+        overlay.as_ref(),
+    )
+    else {
+        // Not a member: the libraries cannot refer to it.
+        return;
     };
     let entry = match lazy.libs.iter().position(|l| l.lib == lib) {
         Some(i) => &mut lazy.libs[i],
@@ -1609,6 +1671,7 @@ pub fn note_import(olean: &Path) {
                 compiler,
                 fresh: Ok(()),
                 loaded: None,
+                overlay: is_overlay,
             });
             lazy.libs.last_mut().unwrap()
         }
@@ -1651,7 +1714,13 @@ pub fn ensure_loaded() -> Vec<Result<PathBuf, String>> {
     PENDING.store(false, std::sync::atomic::Ordering::Release);
     let compiler = compiler_key();
     let mut out = Vec::new();
-    for l in lazy.libs.iter_mut().filter(|l| l.loaded.is_none()) {
+    // spec 015 FR8: overlays first, so that their symbols interpose on the base libraries'.
+    let mut order: Vec<usize> = (0..lazy.libs.len())
+        .filter(|&i| lazy.libs[i].loaded.is_none())
+        .collect();
+    order.sort_by_key(|&i| !lazy.libs[i].overlay);
+    for i in order {
+        let l = &mut lazy.libs[i];
         let r = l
             .fresh
             .clone()
@@ -1726,6 +1795,52 @@ pub fn load_libraries(search_path: &[PathBuf]) -> Vec<Result<PathBuf, String>> {
 
 #[cfg(test)]
 mod tests {
+    /// spec 015 FR8: an imported module belongs to the overlay when its current IR hash is the
+    /// overlay's entry, else to the base (current or stale), else to the overlay as stale.
+    #[test]
+    fn overlay_members_interpose_on_the_base() {
+        use super::{LibraryIndex, Member, attribute};
+        use std::path::PathBuf;
+        let index = |lib: &str, members: &[(&str, &str)]| LibraryIndex {
+            lib: PathBuf::from(lib),
+            compiler: "k".into(),
+            members: members
+                .iter()
+                .map(|(m, h)| (m.to_string(), h.to_string()))
+                .collect(),
+        };
+        let base = index("base.so", &[("A", "a1"), ("B", "b1")]);
+        let overlay = index("overlay.so", &[("B", "b2"), ("C", "c2")]);
+        let attr = |m: &str, h: &str| attribute(m, Some(h), Some(&base), Some(&overlay));
+        let member = |lib: &str, fresh: bool, overlay: bool, m: &str| Member {
+            lib: PathBuf::from(lib),
+            compiler: "k".into(),
+            fresh: if fresh {
+                Ok(())
+            } else {
+                Err(format!("{m} changed since the library was built"))
+            },
+            overlay,
+        };
+        // Relinked into the overlay: the overlay's object.
+        assert_eq!(attr("B", "b2"), Some(member("overlay.so", true, true, "B")));
+        // Unchanged since the base: the base's object.
+        assert_eq!(attr("A", "a1"), Some(member("base.so", true, false, "A")));
+        // Changed again since the overlay: the base's, stale (the base is not loaded).
+        assert_eq!(attr("B", "b3"), Some(member("base.so", false, false, "B")));
+        // Only in the overlay, changed since: the overlay's, stale.
+        assert_eq!(
+            attr("C", "c3"),
+            Some(member("overlay.so", false, true, "C"))
+        );
+        // A module of neither library.
+        assert_eq!(attr("D", "d1"), None);
+        // Without an overlay, as before.
+        assert_eq!(
+            attribute("B", Some("b1"), Some(&base), None),
+            Some(member("base.so", true, false, "B"))
+        );
+    }
     use super::*;
 
     #[test]

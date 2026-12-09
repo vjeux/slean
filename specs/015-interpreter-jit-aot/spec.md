@@ -23,6 +23,7 @@ slean-ir runs compiled Lean IR in place of Lean's C++ interpreter (`ir_interpret
 - **FR5 — JIT constants by reference.** A constant the JIT loads from the interpreter's environment MUST be taken as a new reference and marked multi-threaded, never marked persistent: marking an object persistent while another thread holds it deadlocks.
 - **FR6 — Extern constants without a C entry.** A call of a nullary extern declaration that has no C entry for the native backend (an `[init]` or `meta` declaration) MUST go through the interpreter's constant evaluation, as interpreter mode does.
 - **FR7 — AOT updates never block a build.** Without `--aot`, `slean build` MUST return once its modules are built and leave the AOT library update to a background process; an update superseded by a newer build MUST stop before replacing anything, updates MUST run one at a time, and the library and its manifests MUST be replaced by renames, so that a process loading them sees a consistent library. A module changed since the library was built keeps it from being loaded where that module is imported, and such a process runs in the interpreter (FR1). An update relinks only an overlay of the objects that changed since the base library was linked, and relinks the base (whose identity import images key on) only when it is missing, was built by another compiler, or the overlay would hold more than a tenth of the objects (at least 64). `--aot` builds the libraries in the foreground.
+- **FR8 — Overlay libraries.** A package's AOT library MAY have an overlay: `library.overlay`, in `library`'s format, naming a small library of the modules relinked since the base. An imported module MUST use the overlay's object when its IR hash is the overlay's entry, else the base's; each library MUST be loaded only when one of its own members is imported and every imported member is current, the overlay before the base so that its symbols interpose.
 
 ## Verification plan
 
@@ -35,6 +36,7 @@ slean-ir runs compiled Lean IR in place of Lean's C++ interpreter (`ir_interpret
 | FR5 | TODO: a unit test in which two threads use a JIT-loaded constant while another loads it | unit |
 | FR6 | `oracle lean-tests` (tests/pkg/user_attr, with `SLEAN_JIT=1 SLEAN_JIT_THRESHOLD=1`) | integration |
 | FR7 | slean-build `aot::tests::newer_generations_supersede_older_updates` and `aot::tests::edits_go_to_the_overlay_and_the_base_stays`; the touched-file and no-op `slean build` times on Mathlib, AOT on and off (commit of record) | unit, benchmark |
+| FR8 | slean-ir `jit::aot::tests::overlay_members_interpose_on_the_base` | unit |
 
 ## Decision log
 
