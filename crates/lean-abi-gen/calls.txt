@@ -335,9 +335,6 @@ Lean.Meta.Tactic.Simp.Main
 Lean.Meta.Tactic.Simp.Types
 Lean.DocString.Links
 Lean.Elab.Tactic.Decide
-Lean.Meta.Native
-Std.Tactic.BVDecide.Bitblast.BVExpr.Basic
-Lean.Elab.Deriving.Util
 Lean.Meta.Tactic.AuxLemma
 Lean.Util.CollectLevelParams
 Lean.Meta.Coe
