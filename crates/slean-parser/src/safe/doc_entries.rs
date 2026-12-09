@@ -398,3 +398,112 @@ pub fn close_ref_name_with(closer: LString, c: ParserContext, s: ParserState) ->
 pub fn close_ref_name(c: ParserContext, s: ParserState) -> ParserState {
     d::close_ref_name(&c, s)
 }
+
+// Part 4.
+
+use lean_obj::LArray;
+
+/// `argEndWs`.
+pub fn arg_end_ws(c: &ParserContext, s: ParserState) -> ParserState {
+    d::arg_end_ws(c, s)
+}
+/// `argFn`.
+pub fn arg_fn(tail: Obj, closes: Obj, c: ParserContext, s: ParserState) -> ParserState {
+    d::arg_fn(&cl(&tail), &cl(&closes), &c, s)
+}
+/// `argsFn`.
+pub fn args_fn(tail: Obj, closes: Obj, c: ParserContext, s: ParserState) -> ParserState {
+    d::args_fn(&cl(&tail), &cl(&closes), &c, s)
+}
+/// `nameAndArgsFn`.
+pub fn name_and_args_fn(tail: Obj, closes: Obj, c: ParserContext, s: ParserState) -> ParserState {
+    d::name_and_args_fn(&cl(&tail), &cl(&closes), &c, s)
+}
+/// `recoverArgAtErrPos`.
+pub fn recover_arg_at_err_pos(
+    closes: Obj,
+    p: Obj,
+    c: ParserContext,
+    s: ParserState,
+) -> ParserState {
+    d::recover_arg_at_err_pos(&cl(&closes), &cl(&p), &c, s)
+}
+/// `recoverEolWithAtErrPos`.
+pub fn recover_eol_with_at_err_pos(
+    stxs: &LArray<Syntax>,
+    p: Obj,
+    c: ParserContext,
+    s: ParserState,
+) -> ParserState {
+    d::recover_eol_with_at_err_pos(stxs, &cl(&p), &c, s)
+}
+/// `recoverSkip`.
+pub fn recover_skip(p: Obj, c: ParserContext, s: ParserState) -> ParserState {
+    d::recover_skip(&cl(&p), &c, s)
+}
+/// `recoverHereWith`.
+pub fn recover_here_with(
+    stxs: LArray<Syntax>,
+    p: Obj,
+    c: ParserContext,
+    s: ParserState,
+) -> ParserState {
+    d::recover_here_with(&stxs, &cl(&p), &c, s)
+}
+/// `argFn.flag`.
+pub fn arg_fn_flag(tail: Obj, c: ParserContext, s: ParserState) -> ParserState {
+    d::arg_parts::flag(&cl(&tail), &c, s)
+}
+/// `argFn.flagName`.
+pub fn arg_fn_flag_name(c: ParserContext, s: ParserState) -> ParserState {
+    d::arg_parts::flag_name(&c, s)
+}
+/// `argFn.noSpace`.
+pub fn arg_fn_no_space(c: &ParserContext, s: ParserState) -> ParserState {
+    d::arg_parts::no_space(c, s)
+}
+/// `argFn.potentiallyNamed`.
+pub fn arg_fn_potentially_named(
+    tail: Obj,
+    ini_sz: Nat,
+    c: ParserContext,
+    s: ParserState,
+) -> ParserState {
+    d::arg_parts::potentially_named(&cl(&tail), usize_of(&ini_sz), &c, s)
+}
+/// `argFn.recovering`.
+pub fn arg_fn_recovering(
+    closes: Obj,
+    ini_sz: Nat,
+    p: Obj,
+    c: ParserContext,
+    s: ParserState,
+) -> ParserState {
+    d::arg_parts::recovering(&cl(&closes), usize_of(&ini_sz), &cl(&p), &c, s)
+}
+/// `argFn.withParens`.
+pub fn arg_fn_with_parens(
+    tail: Obj,
+    closes: Obj,
+    ini_sz: Nat,
+    c: ParserContext,
+    s: ParserState,
+) -> ParserState {
+    d::arg_parts::with_parens(&cl(&tail), &cl(&closes), usize_of(&ini_sz), &c, s)
+}
+/// `guardSameLine`.
+pub fn guard_same_line(c: &ParserContext, s: ParserState) -> ParserState {
+    d::guard_same_line(c, s)
+}
+/// `nameArgWhitespace`.
+pub fn name_arg_whitespace(c: &ParserContext, s: ParserState) -> ParserState {
+    d::name_arg_whitespace(c, s)
+}
+/// `refNameFn`.
+pub fn ref_name_fn(description: LString, c: ParserContext, s: ParserState) -> ParserState {
+    d::ref_name_fn(&description, &c, s)
+}
+/// `newlineOrUnexpected`.
+pub fn newline_or_unexpected(msg: LString, c: &ParserContext, s: ParserState) -> ParserState {
+    d::newline_or_unexpected(&msg, c, s)
+}

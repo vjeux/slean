@@ -1464,3 +1464,494 @@ pub fn on_one_line_entry(start: usize, c: &ParserContext, s: ParserState) -> Par
 pub fn non_empty_line_entry(c: &ParserContext, s: ParserState) -> ParserState {
     non_empty_line(c, s)
 }
+
+// ---------------------------------------------------------------------------------------------
+// Part 4: argument recovery, arguments, names and arguments, inline helpers (lines 900-1060)
+
+/// `recoverArgAtErrPos closes p`.
+pub fn recover_arg_at_err_pos(
+    closes: &Closure,
+    p: &Closure,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let closes = closes.clone();
+    let rec = rs(move |c, s| {
+        let closes = closes.clone();
+        ignore_with(
+            move |c, s| {
+                b::take_until_fn(
+                    CharPred::Lean(&rs_char_pred(move |ch| {
+                        ch == ' ' as u32 || ch == '\n' as u32 || pred_holds(&closes, ch)
+                    })),
+                    c,
+                    s,
+                )
+            },
+            c,
+            s,
+        )
+    });
+    recover_at_err_pos(p, &rec, c, s)
+}
+
+fn pred_holds(p: &Closure, ch: u32) -> bool {
+    p.apply1(lean_obj::Obj::boxed(ch as usize)).unbox() == Some(1)
+}
+
+/// A `Char → Bool` closure over a Rust predicate.
+fn rs_char_pred(f: impl Fn(u32) -> bool + 'static) -> Closure {
+    Closure::from_fn(1, move |args| {
+        let ch = args[0].unbox().unwrap_or(0) as u32;
+        lean_obj::Obj::boxed(f(ch) as usize)
+    })
+}
+
+/// `recoverEolWithAtErrPos stxs p`.
+pub fn recover_eol_with_at_err_pos(
+    stxs: &LArray<Syntax>,
+    p: &Closure,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let ini_sz = state_stack_size(&s);
+    let s = run(p, c, s);
+    let Some(msg) = s.error_msg().get().cloned() else {
+        return s;
+    };
+    let err_pos = s.pos().clone();
+    let s2 = ignore_with(
+        skip_to_newline,
+        c,
+        s.clone().with_error_msg(lean_types::Option::none()),
+    );
+    if has_error(&s2) {
+        return s;
+    }
+    let s2 = stxs
+        .iter()
+        .fold(shrink_stack(s2, ini_sz), |s, x| push_syntax(s, x.clone()));
+    let entry = Prod::new(err_pos, Prod::new(s2.stx_stack().clone(), msg));
+    let errs = s.recovered_errors().clone().push(entry);
+    s2.with_recovered_errors(errs)
+}
+
+/// `recoverSkip p`: `recoverFn p fun _ => skipFn`.
+pub fn recover_skip(p: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
+    let rec = Closure::from_fn(3, |args| args[2].clone());
+    b::recover_fn(p, &rec, c, s)
+}
+
+/// `recoverHereWith stxs p`: on an error, back to the start with `stxs` pushed.
+pub fn recover_here_with(
+    stxs: &LArray<Syntax>,
+    p: &Closure,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    use lean_types::lean::parser::basic::{RecoveryContext, RecoveryContextApi};
+    let stxs = stxs.clone();
+    let rec = Closure::from_fn(3, move |args| {
+        let rctx = RecoveryContext::from_obj(args[0].clone());
+        let s = ParserState::from_obj(args[2].clone());
+        let (sz, p0) = (
+            rctx.initial_size().to_small().unwrap_or(0),
+            pos_usize(rctx.initial_pos()),
+        );
+        stxs.iter()
+            .fold(restore(s, sz, p0), |s, x| push_syntax(s, x.clone()))
+            .into_obj()
+    });
+    b::recover_fn(p, &rec, c, s)
+}
+
+/// `argEndWs`: `eatSpaces`.
+pub fn arg_end_ws(c: &ParserContext, s: ParserState) -> ParserState {
+    eat_spaces(c, s)
+}
+
+fn arg_kind(k: &str) -> Name {
+    doc_name(&["Arg", k])
+}
+
+fn mk_node_at(
+    k: Name,
+    ini_sz: usize,
+) -> impl Fn(&ParserContext, ParserState) -> ParserState + 'static {
+    move |_c, s| mk_node(s, k.clone(), ini_sz)
+}
+
+/// `argFn.noSpace`.
+fn no_space(c: &ParserContext, s: ParserState) -> ParserState {
+    let i = state_pos(&s);
+    if !at_end(c, i) && get(c, i) == ' ' as u32 {
+        mk_error(s, "no space before")
+    } else {
+        s
+    }
+}
+
+/// `argFn.flagName`.
+fn flag_name(c: &ParserContext, s: ParserState) -> ParserState {
+    let ini_pos = state_pos(&s);
+    let s = b::raw_ident_fn(false, c, s);
+    if has_error(&s) && state_pos(&s) == ini_pos {
+        set_error(s, error_expected(List::from_vec(vec![ls("flag name")])))
+    } else {
+        s
+    }
+}
+
+fn str_token(str: &'static str) -> impl Fn(&ParserContext, ParserState) -> ParserState + 'static {
+    move |c, s| str_fn(&ls(str), c, s)
+}
+
+/// `argFn.flag tail`: `+name` or `-name`.
+fn flag(tail: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
+    let one = |sign: &'static str, kind: &'static str| {
+        rs(move |c, s| {
+            let ini_sz = state_stack_size(&s);
+            let s = as_token_with(str_token(sign), skip_fn, c, s);
+            let s = if has_error(&s) {
+                s
+            } else {
+                recover_non_space_at_err_pos(&rs(no_space), c, s)
+            };
+            let s = if has_error(&s) {
+                s
+            } else {
+                recover_ws_at_err_pos(&rs(flag_name), c, s)
+            };
+            mk_node(s, arg_kind(kind), ini_sz)
+        })
+    };
+    let s = alternatives(vec![one("+", "flag_on"), one("-", "flag_off")], c, s);
+    if has_error(&s) {
+        s
+    } else {
+        with_trailing(tail, c, s)
+    }
+}
+
+/// `argFn.potentiallyNamed iniSz`.
+fn potentially_named(
+    tail: &Closure,
+    ini_sz: usize,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let s = atomic_fn_prime(&rs(|c, s| b::raw_ident_fn(false, c, s)), c, s);
+    if has_error(&s) {
+        return s;
+    }
+    let s = with_trailing(&rs(eat_spaces), c, s);
+    if has_error(&s) {
+        return s;
+    }
+    let (t1, t2) = (tail.clone(), tail.clone());
+    let named = rs(move |c, s| {
+        let s = atomic_fn_prime(
+            &rs(|c, s| as_token_with(str_token(":="), eat_spaces, c, s)),
+            c,
+            s,
+        );
+        if has_error(&s) {
+            return s;
+        }
+        let t1 = t1.clone();
+        let s = val_fn(
+            &rs(move |c, s| {
+                then(eat_spaces, {
+                    let t = t1.clone();
+                    move |c, s| run(&t, c, s)
+                })(c, s)
+            }),
+            c,
+            s,
+        );
+        if has_error(&s) {
+            return s;
+        }
+        mk_node(s, arg_kind("named_no_paren"), ini_sz)
+    });
+    let anon = rs(move |c, s| {
+        let s = mk_node(s, doc_name(&["ArgVal", "ident"]), ini_sz);
+        let s = mk_node(s, arg_kind("anon"), ini_sz);
+        with_trailing(&t2, c, s)
+    });
+    alternatives(vec![named, anon], c, s)
+}
+
+/// `argFn.recovering closes iniSz p`.
+fn recovering(
+    closes: &Closure,
+    ini_sz: usize,
+    p: &Closure,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let s = recover_arg_at_err_pos(closes, p, c, s);
+    if has_error(&s) {
+        s
+    } else {
+        ws_fallback(&rs(eat_spaces), ini_sz, c, s)
+    }
+}
+
+/// `argFn.withParens iniSz`: `(name := value)`.
+fn with_parens(
+    tail: &Closure,
+    closes: &Closure,
+    ini_sz: usize,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let closes2 = closes.clone();
+    let in_parens = rs_char_pred(move |ch| ch == ')' as u32 || pred_holds(&closes2, ch));
+    let s = atomic_fn_prime(
+        &rs(|c, s| as_token_with(str_token("("), eat_spaces, c, s)),
+        c,
+        s,
+    );
+    if has_error(&s) {
+        return s;
+    }
+    let name = rs(|c, s| {
+        let ini = state_pos(&s);
+        let s = b::raw_ident_fn(false, c, s);
+        if has_error(&s) && state_pos(&s) == ini {
+            set_error(s, error_expected(List::from_vec(vec![ls("argument name")])))
+        } else {
+            s
+        }
+    });
+    let s = recovering(&in_parens, ini_sz, &name, c, s);
+    if has_error(&s) {
+        return s;
+    }
+    let s = recovering(
+        &in_parens,
+        ini_sz,
+        &rs(|c, s| as_token_with(str_token(":="), skip_fn, c, s)),
+        c,
+        s,
+    );
+    if has_error(&s) {
+        return s;
+    }
+    let s = recovering(
+        &in_parens,
+        ini_sz,
+        &rs(|c, s| val_fn(&rs(skip_fn), c, s)),
+        c,
+        s,
+    );
+    if has_error(&s) {
+        return s;
+    }
+    let s = recover_eol_at_err_pos(
+        &rs(|c, s| as_token_with(str_token(")"), skip_fn, c, s)),
+        c,
+        s,
+    );
+    if has_error(&s) {
+        return s;
+    }
+    let t = tail.clone();
+    let s = ws_fallback(
+        &rs(move |c, s| {
+            then(eat_spaces, {
+                let t = t.clone();
+                move |c, s| run(&t, c, s)
+            })(c, s)
+        }),
+        ini_sz,
+        c,
+        s,
+    );
+    if has_error(&s) {
+        return s;
+    }
+    mk_node(s, arg_kind("named"), ini_sz)
+}
+
+/// `argFn tail closes`: a flag, a parenthesized named argument, a named or anonymous argument.
+pub fn arg_fn(tail: &Closure, closes: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
+    let ini_sz = state_stack_size(&s);
+    let (t1, t2, t3, t4, cl1) = (
+        tail.clone(),
+        tail.clone(),
+        tail.clone(),
+        tail.clone(),
+        closes.clone(),
+    );
+    let alts = vec![
+        rs(move |c, s| flag(&t1, c, s)),
+        rs(move |c, s| with_parens(&t2, &cl1, ini_sz, c, s)),
+        rs(move |c, s| potentially_named(&t3, ini_sz, c, s)),
+        rs(move |c, s| {
+            let s = val_fn(&t4, c, s);
+            if has_error(&s) {
+                s
+            } else {
+                mk_node_at(arg_kind("anon"), ini_sz)(c, s)
+            }
+        }),
+    ];
+    alternatives(alts, c, s)
+}
+
+/// `guardSameLine`.
+pub fn guard_same_line(c: &ParserContext, s: ParserState) -> ParserState {
+    if at_new_line(c, &s) {
+        mk_error(s, "argument on the same line")
+    } else {
+        s
+    }
+}
+
+/// `nameArgWhitespace`.
+pub fn name_arg_whitespace(c: &ParserContext, s: ParserState) -> ParserState {
+    if at_new_line(c, &s) {
+        s
+    } else {
+        eat_spaces(c, s)
+    }
+}
+
+/// `argsFn tail closes`: arguments on the same line, separated by spaces.
+pub fn args_fn(tail: &Closure, closes: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
+    let base = state_stack_size(&s);
+    let (t, cl) = (tail.clone(), closes.clone());
+    let p = rs(move |c, s| {
+        let s = guard_same_line(c, s);
+        if has_error(&s) {
+            s
+        } else {
+            arg_fn(&t, &cl, c, s)
+        }
+    });
+    let sep = rs(move |c, s| {
+        let s = guard_same_line(c, s);
+        if has_error(&s) {
+            s
+        } else {
+            ws_fallback(&rs(eat_spaces), base, c, s)
+        }
+    });
+    b::sep_by_fn(true, &p, &sep, c, s)
+}
+
+/// `refNameFn description`.
+pub fn ref_name_fn(description: &LString, c: &ParserContext, s: ParserState) -> ParserState {
+    let d = description.clone();
+    let p = rs(move |c, s| b::satisfy_fn(CharPred::Rust(is_ref_name_char), &d, c, s));
+    let ini = state_pos(&s);
+    let s = b::many1_fn(&p, c, s);
+    if has_error(&s) && state_pos(&s) == ini {
+        set_error(s, error_expected(List::from_vec(vec![description.clone()])))
+    } else {
+        s
+    }
+}
+
+/// `nameAndArgsFn tail closes`.
+pub fn name_and_args_fn(
+    tail: &Closure,
+    closes: &Closure,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let base = state_stack_size(&s);
+    let s = name_arg_whitespace(c, s);
+    if has_error(&s) {
+        return s;
+    }
+    let s = guard_same_line(c, s);
+    if has_error(&s) {
+        return s;
+    }
+    let ini = state_pos(&s);
+    let s = b::raw_ident_fn(false, c, s);
+    let s = if has_error(&s) && state_pos(&s) == ini {
+        set_error(s, error_expected(List::from_vec(vec![ls("identifier")])))
+    } else {
+        s
+    };
+    if has_error(&s) {
+        return s;
+    }
+    let s = with_trailing(tail, c, s);
+    if has_error(&s) {
+        return s;
+    }
+    let s = ws_fallback(&rs(name_arg_whitespace), base, c, s);
+    if has_error(&s) {
+        return s;
+    }
+    args_fn(tail, closes, c, s)
+}
+
+/// `newlineOrUnexpected msg`.
+pub fn newline_or_unexpected(msg: &LString, c: &ParserContext, s: ParserState) -> ParserState {
+    let i = state_pos(&s);
+    if at_end(c, i) {
+        mk_eoi_error(s, List::nil())
+    } else if get(c, i) == '\n' as u32 {
+        next(s, input(c), i)
+    } else {
+        let m = format!("unexpected {}", describe_char(get(c, i)).as_str());
+        mk_unexpected_error(
+            s,
+            LString::new(&m),
+            List::from_vec(vec![msg.clone()]),
+            false,
+        )
+    }
+}
+
+/// Entries for `argFn`'s local definitions.
+pub mod arg_parts {
+    use super::*;
+    /// `argFn.flag tail`.
+    pub fn flag(tail: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
+        super::flag(tail, c, s)
+    }
+    /// `argFn.flagName`.
+    pub fn flag_name(c: &ParserContext, s: ParserState) -> ParserState {
+        super::flag_name(c, s)
+    }
+    /// `argFn.noSpace`.
+    pub fn no_space(c: &ParserContext, s: ParserState) -> ParserState {
+        super::no_space(c, s)
+    }
+    /// `argFn.potentiallyNamed tail iniSz`.
+    pub fn potentially_named(
+        tail: &Closure,
+        ini_sz: usize,
+        c: &ParserContext,
+        s: ParserState,
+    ) -> ParserState {
+        super::potentially_named(tail, ini_sz, c, s)
+    }
+    /// `argFn.recovering closes iniSz p`.
+    pub fn recovering(
+        closes: &Closure,
+        ini_sz: usize,
+        p: &Closure,
+        c: &ParserContext,
+        s: ParserState,
+    ) -> ParserState {
+        super::recovering(closes, ini_sz, p, c, s)
+    }
+    /// `argFn.withParens tail closes iniSz`.
+    pub fn with_parens(
+        tail: &Closure,
+        closes: &Closure,
+        ini_sz: usize,
+        c: &ParserContext,
+        s: ParserState,
+    ) -> ParserState {
+        super::with_parens(tail, closes, ini_sz, c, s)
+    }
+}

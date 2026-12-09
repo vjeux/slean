@@ -1,4 +1,4 @@
-# Ported declarations waiting for their batch's landing gate (spec 004 FR3): Lean.DocString.Parser (parts 1-3).
+# Ported declarations waiting for their batch's landing gate (spec 004 FR3): Lean.DocString.Parser (parts 1-4).
 Lean.Doc.Parser.skipFn = safe::doc_entries::skip_fn
 Lean.Doc.Parser.isRefNameChar = safe::doc_entries::is_ref_name_char
 Lean.Doc.Parser.ignoreFn = safe::doc_entries::ignore_fn
@@ -78,3 +78,21 @@ _private.Lean.DocString.Parser.0.Lean.Doc.Parser.recoverEolAtErrPos = safe::doc_
 _private.Lean.DocString.Parser.0.Lean.Doc.Parser.recoverLineAtErrPos = safe::doc_entries::recover_line_at_err_pos
 _private.Lean.DocString.Parser.0.Lean.Doc.Parser.closeRefNameWith = safe::doc_entries::close_ref_name_with
 _private.Lean.DocString.Parser.0.Lean.Doc.Parser.closeRefName = safe::doc_entries::close_ref_name
+Lean.Doc.Parser.argEndWs = safe::doc_entries::arg_end_ws
+Lean.Doc.Parser.argFn = safe::doc_entries::arg_fn
+Lean.Doc.Parser.argsFn = safe::doc_entries::args_fn
+Lean.Doc.Parser.nameAndArgsFn = safe::doc_entries::name_and_args_fn
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.recoverArgAtErrPos = safe::doc_entries::recover_arg_at_err_pos
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.recoverEolWithAtErrPos = safe::doc_entries::recover_eol_with_at_err_pos
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.recoverSkip = safe::doc_entries::recover_skip
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.recoverHereWith = safe::doc_entries::recover_here_with
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.argFn.flag = safe::doc_entries::arg_fn_flag
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.argFn.flagName = safe::doc_entries::arg_fn_flag_name
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.argFn.noSpace = safe::doc_entries::arg_fn_no_space
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.argFn.potentiallyNamed = safe::doc_entries::arg_fn_potentially_named
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.argFn.recovering = safe::doc_entries::arg_fn_recovering
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.argFn.withParens = safe::doc_entries::arg_fn_with_parens
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.guardSameLine = safe::doc_entries::guard_same_line
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.nameArgWhitespace = safe::doc_entries::name_arg_whitespace
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.refNameFn = safe::doc_entries::ref_name_fn
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.newlineOrUnexpected = safe::doc_entries::newline_or_unexpected
