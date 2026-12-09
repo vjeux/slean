@@ -1,2 +1,18 @@
 # Ports written on the safe API and switched off until their batch's landing gate (spec 004 FR3):
 # they move to ports.txt in the commit that switches the batch on.
+Lean.Meta.Grind.getEqcLambdas = beta::get_eqc_lambdas
+Lean.Meta.Grind.getFnRoots = beta::get_fn_roots
+Lean.Meta.Grind.propagateBetaEqs = beta::entry_propagate_beta_eqs
+Lean.Meta.Grind.propagateBetaForNewApp = beta::propagate_beta_for_new_app
+Lean.Meta.Grind.getReflCmpThm? = refl_cmp::get_refl_cmp_thm_q
+Lean.Meta.Grind.propagateReflCmp = refl_cmp::propagate_refl_cmp
+Lean.Meta.Grind.getLawfulEqCmpThm? = refl_cmp::get_lawful_eq_cmp_thm_q
+Lean.Meta.Grind.propagateLawfulEqCmp = refl_cmp::propagate_lawful_eq_cmp
+_private.Lean.Meta.Tactic.Grind.Filter.0.Lean.Meta.Grind.getGen = filter::get_gen
+Lean.Meta.Grind.Filter.eval = filter::entry_filter_eval
+Lean.Meta.Grind.injection? = injection::injection_q
+Lean.Meta.Grind.getOriginalName? = mark_accessible::get_original_name_q
+Lean.Meta.Grind.markGrindName = mark_accessible::mark_grind_name
+Lean.MVarId.markAccessible = mark_accessible::mvar_id_mark_accessible
+Lean.Meta.Grind.forallImpAnd? = forall_and::forall_imp_and_q
+Lean.Meta.Grind.instantiateExtTheorem = ext::entry_instantiate_ext_theorem

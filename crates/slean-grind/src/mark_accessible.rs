@@ -1,0 +1,82 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/MarkAccessible.lean` (Copyright Lean FRO,
+//! LLC, Apache 2.0): the `__grind_mark` user names of grind's preprocessing (`clean := false`).
+//!
+//! Safe code over lean-types handles and slean-meta's `MetaOps`, calling compiled Lean through
+//! lean-calls; entries from export!.
+
+use crate::handles::Res;
+use lean_calls::init::prelude::has_macro_scopes;
+use lean_calls::lean::local_context::{
+    fvar_id as local_decl_fvar_id, get_at_q, is_implementation_detail, local_context_set_user_name,
+    num_indices, user_name as local_decl_user_name,
+};
+use lean_calls::lean::meta::basic::mk_fresh_expr_m_var_at;
+use lean_calls::lean::metavar_context::assign_exp;
+use lean_obj::{LString, Nat};
+use lean_types::Option as LOption;
+use lean_types::init::prelude::{Name, NameView};
+use lean_types::lean::expr::{ExprView, MVarId};
+use lean_types::monad::MetaM;
+use lean_types::prelude::*;
+use slean_meta::basic::MetaOps;
+
+/// `grindMark` (private).
+const GRIND_MARK: &str = "__grind_mark";
+
+/// `getOriginalName? name`: `p` for the marked name `p.__grind_mark`.
+pub fn get_original_name_q(name: &Name) -> LOption<Name> {
+    match name.view() {
+        NameView::Str { pre, str } if str.as_str() == GRIND_MARK => LOption::some(pre.clone()),
+        _ => LOption::none(),
+    }
+}
+
+/// `markGrindName userName`.
+pub fn mark_grind_name(user_name: Name) -> Name {
+    Name::str(user_name, LString::new(GRIND_MARK))
+}
+
+/// `mvarId.markAccessible`: a new goal whose accessible hypotheses' names are marked.
+pub fn mvar_id_mark_accessible(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarId> {
+    let id = mvar_id.clone();
+    m.with_mvar_context(&id, |m| {
+        let decl = m.get_mvar_decl(&mvar_id)?;
+        let mut lctx = decl.lctx().clone();
+        let n = num_indices(lctx.clone()).to_small().unwrap_or(0);
+        for i in 0..n {
+            let j = Nat::small(n - i - 1);
+            let Some(local_decl) = get_at_q(&lctx, &j).get().cloned() else {
+                continue;
+            };
+            if is_implementation_detail(&local_decl) {
+                continue;
+            }
+            let user_name = local_decl_user_name(&local_decl);
+            if has_macro_scopes(&user_name) {
+                continue;
+            }
+            lctx = local_context_set_user_name(
+                lctx,
+                local_decl_fvar_id(&local_decl),
+                mark_grind_name(user_name),
+            );
+        }
+        // `MetavarKind.syntheticOpaque` is constructor 2.
+        let mvar_new = mk_fresh_expr_m_var_at(
+            m,
+            lctx,
+            decl.local_instances().clone(),
+            decl.r#type().clone(),
+            2,
+            decl.user_name().clone(),
+            Nat::small(0),
+        )?;
+        let id = mvar_id.clone();
+        let assigned = mvar_new.clone();
+        m.modify_mctx(|mctx| assign_exp(mctx, id, assigned));
+        let ExprView::Mvar { mvar_id: new_id } = mvar_new.view() else {
+            unreachable!("mkFreshExprMVarAt returns a metavariable");
+        };
+        Ok(new_id.clone())
+    })
+}

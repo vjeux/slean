@@ -8,17 +8,24 @@
 
 pub mod ac;
 pub mod arith;
+pub mod beta;
 pub mod cast_like;
 pub mod check_result;
 pub mod ctor_idx;
 pub mod diseq;
 pub mod ematch_theorem_ptr;
 mod entry;
+pub mod ext;
+pub mod filter;
+pub mod forall_and;
 pub mod handles;
+pub mod injection;
 
+pub mod mark_accessible;
 pub mod monad;
 pub mod order;
 pub mod proj;
+pub mod refl_cmp;
 pub mod theorems;
 pub mod var_rename;
 

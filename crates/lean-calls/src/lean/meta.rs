@@ -8,6 +8,7 @@ pub mod collect_m_vars;
 pub mod constructions;
 pub mod ctor_idx_h_inj;
 pub mod ctor_recognizer;
+pub mod dec_level;
 pub mod discr_tree;
 pub mod expr_def_eq;
 pub mod fun_info;

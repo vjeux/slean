@@ -158,3 +158,27 @@ pub fn trace_goal(
     lean_calls::lean::meta::tactic::grind::types::update_last_tag(g)?;
     trace(g, cls, msg)
 }
+
+/// `withNewMCtxDepth x` seen from `GoalM` (`withNewMCtxDepthImp`): the metavariable context one
+/// level deeper and no postponed constraints while `x` runs, both put back afterwards.
+pub fn with_new_mctx_depth<R>(
+    g: &mut GoalM<'_>,
+    allow_level_assignments: bool,
+    x: impl FnOnce(&mut GoalM<'_>) -> R,
+) -> R {
+    let (saved_mctx, saved_postponed) =
+        meta(g).with_state(|s| (s.mctx().clone(), s.postponed().clone()));
+    meta(g).state().update(|s| {
+        let m = s.mctx().clone();
+        s.with_mctx(lean_calls::lean::metavar_context::inc_depth(
+            m,
+            allow_level_assignments,
+        ))
+        .with_postponed(slean_core::rt::imports::persistent_array_empty())
+    });
+    let r = x(g);
+    meta(g)
+        .state()
+        .update(|s| s.with_mctx(saved_mctx).with_postponed(saved_postponed));
+    r
+}

@@ -2,3 +2,4 @@
 pub mod arith;
 pub mod expr_ptr;
 pub mod sym_m;
+pub mod synth_instance;

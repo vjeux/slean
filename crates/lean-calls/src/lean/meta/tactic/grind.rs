@@ -3,4 +3,5 @@ pub mod arith;
 pub mod diseq;
 pub mod simp;
 pub mod types;
+pub mod util;
 pub mod var_rename;
