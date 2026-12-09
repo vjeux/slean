@@ -650,8 +650,9 @@ fn write_exports(args: &[String]) -> Result<(), String> {
     let search = vec![lean_build.join("lib").join("lean")];
     let mut tdb = TypeDb::load(&search[0])?;
     let _ = tdb.emit_views(&|m: &str| !m.starts_with("Lake"));
+    // LakeMain: Lake.CLI.Main's modules are imported only from there.
     let env = slean_ir::fileenv::FileEnv::open_modules(
-        &["Init", "Std", "Lean", "Lake"].map(slean_ir::name::Name::from_dotted),
+        &["Init", "Std", "Lean", "Lake", "LakeMain"].map(slean_ir::name::Name::from_dotted),
         &search,
     )?;
     let mut st = slean_term::Local::new(tdb.db.terms());

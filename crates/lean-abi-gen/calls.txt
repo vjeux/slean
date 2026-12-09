@@ -255,3 +255,7 @@ Lean.Meta.Native
 Lean.Meta.Tactic.AuxLemma
 Lean.Util.CollectLevelParams
 Lean.Meta.Coe
+# Build's Lake ports: JSON (the manifest and cache files) and the FFI flags (LeanInstall.get).
+Lean.Data.Json.Basic
+Lean.Data.Json.FromToJson
+Lean.Compiler.FFI
