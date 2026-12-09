@@ -1261,3 +1261,26 @@ pub fn with_let_body<T>(m: &mut DelabM<'_>, x: impl FnOnce(&mut DelabM<'_>) -> R
         descend(m, b, 2, x)
     })
 }
+
+/// `Meta.withLetDecl n t v k (nondep)` for a DelabM continuation.
+pub fn with_let_decl<T>(
+    m: &mut DelabM<'_>,
+    n: Name,
+    t: Expr,
+    v: Expr,
+    nondep: bool,
+    k: impl FnOnce(&mut DelabM<'_>, Expr) -> R<T>,
+) -> R<T> {
+    use slean_meta::basic::MetaOps;
+    let fvar_id = m.inner_mut().mk_fresh_fvar_id();
+    let lctx = slean_meta::imports::local_context_mk_let_decl(
+        lctx(m),
+        fvar_id.clone(),
+        n,
+        t.clone(),
+        v,
+        nondep,
+        0,
+    );
+    with_new_decl(m, lctx, Expr::fvar(fvar_id), t, k)
+}

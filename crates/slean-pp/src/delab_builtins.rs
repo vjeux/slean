@@ -1770,3 +1770,97 @@ pub mod entries12 {
         super::delab_sigma_core(m, false)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// let and have
+
+/// `delabLetE`: `let x := v; b` (`have` for a nondependent let), with `: t` under
+/// `pp.letVarTypes`.
+pub fn delab_let_e(m: &mut DelabM<'_>) -> RS {
+    use crate::delab_basic::{delab, descend, get_unused_name, mk_annotated_ident, with_let_decl};
+    let e = get_expr(m);
+    let ExprView::LetE {
+        decl_name,
+        r#type,
+        value,
+        body,
+        nondep,
+    } = e.view()
+    else {
+        return delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabLetE", 1082, 43);
+    };
+    let (n, t, v, b, nondep) = (
+        decl_name.clone(),
+        r#type.clone(),
+        value.clone(),
+        body.clone(),
+        nondep,
+    );
+    let n = get_unused_name(m, &n, &b, false, &empty_name_set())?;
+    let stx_v = descend(m, v.clone(), 1, delab)?;
+    let n2 = n.clone();
+    let (stx_n, stx_b) = with_let_decl(m, n, t.clone(), v, nondep, move |m, fvar| {
+        let b = lean_calls::lean::expr::instantiate1(&b, &fvar);
+        let id = mk_annotated_ident(m, n2, fvar)?;
+        let body = descend(m, b, 2, delab)?;
+        Ok((id, body))
+    })?;
+    let show_type = opt(m, crate::delab_options::get_pp_let_var_types)?
+        || opt(m, crate::delab_options::get_pp_analysis_let_var_type)?;
+    let stx_t = if show_type {
+        Some(descend(m, t, 0, delab)?)
+    } else {
+        None
+    };
+    let info = ref_info(m);
+    let empty = || node(&info, name(&["null"]), vec![]);
+    let ty = match stx_t {
+        Some(ty) => node(
+            &info,
+            name(&["null"]),
+            vec![node(
+                &info,
+                term_kind("typeSpec"),
+                vec![atom(&info, ":"), ty.raw().clone()],
+            )],
+        ),
+        None => empty(),
+    };
+    let id_decl = node(
+        &info,
+        term_kind("letIdDecl"),
+        vec![
+            node(&info, term_kind("letId"), vec![stx_n.raw().clone()]),
+            empty(),
+            ty,
+            atom(&info, ":="),
+            stx_v.raw().clone(),
+        ],
+    );
+    let (kind, kw) = if nondep {
+        ("have", "have")
+    } else {
+        ("let", "let")
+    };
+    Ok(TSyntax::mk(node(
+        &info,
+        term_kind(kind),
+        vec![
+            atom(&info, kw),
+            node(&info, term_kind("letConfig"), vec![empty()]),
+            node(&info, term_kind("letDecl"), vec![id_decl]),
+            atom(&info, ";"),
+            stx_b.raw().clone(),
+        ],
+    )))
+}
+
+/// Port entries of `delabLetE`.
+pub mod entries13 {
+    use super::*;
+
+    /// `delabLetE`.
+    pub fn delab_let_e(m: &mut DelabM<'_>) -> RS {
+        super::delab_let_e(m)
+    }
+}
