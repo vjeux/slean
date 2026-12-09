@@ -11,6 +11,7 @@ pub mod facet_config;
 pub mod glob;
 pub mod install_path;
 pub mod kinds;
+pub mod lake_config;
 pub mod lang;
 pub mod lean_config;
 pub mod lean_exe;

@@ -1,0 +1,36 @@
+//! Port of Lake's `Lake.Util.JsonObject` (`src/lake/Lake/Util/JsonObject.lean`): looking a
+//! property up in a JSON object. Inserting (a tree map insertion) and the typed accessors are the
+//! original's. Lake code is not under a heartbeat budget.
+//!
+//! A `JsonObject` is a `Std.TreeMap.Raw String Json compare`: an inner node is constructor 0 with
+//! `size`, key, value, left and right; a leaf is boxed.
+
+#![forbid(unsafe_code)]
+
+use lean_obj::{LString, Obj, Value};
+use lean_types::Option as LOption;
+use lean_types::containers::OptionApi;
+use lean_types::lean::data::json::basic::Json;
+use std::cmp::Ordering;
+
+/// The value at `key` in a string-keyed tree map (`String`'s `compare` is the code point order,
+/// which is the UTF-8 byte order).
+pub(crate) fn tree_get<'a>(mut node: &'a Obj, key: &str) -> Option<&'a Obj> {
+    while let Some(c) = node.ctor() {
+        let k = LString::cast_ref(c.field(1)).as_str();
+        match key.as_bytes().cmp(k.as_bytes()) {
+            Ordering::Less => node = c.field(3),
+            Ordering::Greater => node = c.field(4),
+            Ordering::Equal => return Some(c.field(2)),
+        }
+    }
+    None
+}
+
+/// `Lake.JsonObject.getJson? obj prop`.
+pub fn get_json_q(
+    obj: &lean_types::lean_std::data::tree_map::raw::basic::Raw<LString, Json>,
+    prop: &LString,
+) -> LOption<Obj> {
+    LOption::from_option(tree_get(obj.obj(), prop.as_str()).cloned())
+}
