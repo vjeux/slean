@@ -506,6 +506,8 @@ pub(crate) const IMPORT_HANDLES: &[(&str, &str, usize, &str)] = &[
     ("Lean.Meta.Sym.Canon.CanonM", "CanonM", 7, "s-r-c-c"),
     // `ReaderT PolyConfig (OptionT SymM)`: the `OptionT` layer adds no argument.
     ("Lean.Meta.Sym.Arith.PolyM", "PolyM", 7, "--r-c-c"),
+    // `ReaderT NormM.Context (StateRefT NormM.State SymM)`: pointer-keyed state, restored.
+    ("Lean.Meta.Sym.Arith.NormM", "NormM", 8, "-r-r-c-c"),
     ("Lean.Meta.Grind.GrindM", "GrindM", 9, "--r-r-c-c"),
     ("Lean.Meta.Grind.GoalM", "GoalM", 10, "r--r-r-c-c"),
     // `ReaderT RingM.Context GoalM`.

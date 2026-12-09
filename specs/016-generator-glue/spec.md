@@ -47,7 +47,7 @@ lean-abi-gen's `calls` half and xtask's export generation connect ported Rust fu
 
 | Req | Verification | Level |
 |---|---|---|
-| FR1 | `xtask slean` (stdlib refuses a partly defined module); `oracle lean-tests` | integration |
+| FR1 | `xtask slean` (stdlib refuses a partly defined module); `oracle lean-tests`; `boxed_forms_past_sixteen_parameters_take_an_array` (lean-obj-macros: past 16 parameters a `___boxed` form takes the argument array; positive control: with the limit raised, the test fails) | integration |
 | FR2 | `xtask abi-gen --check-init-order` | integration |
 | FR3 | `imports_run_in_header_order`; `meta_imports_run_in_the_comptime_initializer`; `imports_keep_order_when_filtered`; `unknown_import_initializer_is_an_error`; `xtask abi-gen --check-init-order` | unit, integration |
 | FR4 | `review: each change to calls::exports keeps the generated call on the skeleton's spelling` | review |

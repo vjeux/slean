@@ -214,11 +214,16 @@ pub type CanonM<'a> = lean_obj::monad::ScalarReaderLayer<u8, SymM<'a>>;
 /// `PolyM := ReaderT PolyConfig (OptionT SymM)` (`Lean/Meta/Sym/Arith/SafePoly.lean`, kernel-perf
 /// track): the `OptionT` layer adds no argument, its `Option` is the result.
 pub type PolyM<'a> = ReaderLayer<'a, meta::sym::arith::safe_poly::PolyConfig, SymM<'a>>;
+/// `NormM := ReaderT NormM.Context (StateRefT NormM.State SymM)` (`Lean/Meta/Sym/Arith/Norm.lean`,
+/// kernel-perf track): the state's maps are keyed by pointer, so it is restored, not compared.
+pub type NormM<'a> =
+    Layer<'a, meta::sym::arith::norm::Context, meta::sym::arith::norm::State, SymM<'a>>;
 
 pub struct DSimpFamily;
 pub struct SimpFamily;
 pub struct CanonFamily;
 pub struct PolyFamily;
+pub struct NormFamily;
 
 impl lean_obj::closure::MonadFamily for DSimpFamily {
     type Handle<'a> = DSimpM<'a>;
@@ -231,6 +236,9 @@ impl lean_obj::closure::MonadFamily for CanonFamily {
 }
 impl lean_obj::closure::MonadFamily for PolyFamily {
     type Handle<'a> = PolyM<'a>;
+}
+impl lean_obj::closure::MonadFamily for NormFamily {
+    type Handle<'a> = NormM<'a>;
 }
 
 impl lean_obj::closure::MonadFamily for SymFamily {

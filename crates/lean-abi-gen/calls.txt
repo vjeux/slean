@@ -53,6 +53,7 @@ Init.Data.Int.Bitwise.Basic
 Init.Data.Nat.Log2
 Init.Data.Fin.Basic
 Lean.Meta.StringLitProof
+Init.Grind.Ring.FieldSolver
 Lean.Meta.Tactic.Grind.Types
 Lean.Meta.Tactic.Grind.Simp
 Lean.Meta.Tactic.Grind.VarRename

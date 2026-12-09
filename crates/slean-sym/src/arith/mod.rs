@@ -1,8 +1,11 @@
 //! `Lean.Meta.Sym.Arith.*`.
 
 pub mod classify;
+pub mod denote_expr;
 pub mod eval_num;
+pub mod functions;
 pub mod insts;
+pub mod norm;
 pub mod poly;
 pub mod safe_poly;
 pub mod to_expr;

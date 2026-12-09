@@ -1188,6 +1188,9 @@ fn entry(
     })
 }
 
+/// lean.h's `LEAN_CLOSURE_MAX_ARGS`: past it, a boxed form takes its arguments as an array.
+const CLOSURE_MAX_ARGS: usize = 16;
+
 /// A `___boxed` form: every argument an owned object (the world included), scalars unboxed, the
 /// direct form called, borrowed objects released, a scalar result boxed.
 fn boxed(
@@ -1227,6 +1230,34 @@ fn boxed(
             ))
         }
     };
+    // Past `LEAN_CLOSURE_MAX_ARGS` (16) parameters, the boxed form takes one array of the
+    // arguments (EmitC's `lean_object** _args`), as closures over it are applied.
+    if params.len() > CLOSURE_MAX_ARGS {
+        let reads: Vec<Tokens> = params
+            .iter()
+            .enumerate()
+            .map(|(i, (n, _, void, _))| {
+                let n = if *void {
+                    format_ident!("_{}", n)
+                } else {
+                    n.clone()
+                };
+                quote!(let #n: *mut ::slean_rt::lean::lean_object = unsafe { *args.add(#i) };)
+            })
+            .collect();
+        return Ok(quote! {
+            #[unsafe(no_mangle)]
+            pub unsafe extern "C" fn #bsym(args: *mut *mut ::slean_rt::lean::lean_object) -> *mut ::slean_rt::lean::lean_object {
+                // SAFETY: the boxed calling convention past 16 parameters: `args` points to the
+                // owned arguments, one per parameter in order; the direct form takes the unboxed
+                // values, and the borrowed objects are released after it.
+                #(#reads)*
+                let r = unsafe { #sym(#(#args),*) };
+                #(#release)*
+                #boxed_ret
+            }
+        });
+    }
     Ok(quote! {
         #[unsafe(no_mangle)]
         pub unsafe extern "C" fn #bsym(#(#decl),*) -> *mut ::slean_rt::lean::lean_object {
@@ -1953,6 +1984,24 @@ mod tests {
             }"#,
         );
         assert!(s.contains("Shape :: EStateValue"), "{s}");
+    }
+
+    /// spec 016 FR1: a `___boxed` form past 16 parameters takes its arguments as one array, as
+    /// EmitC's `lean_object** _args` does (Sym's `normalizeRelCore`, 22 with its handle and the
+    /// world); with 16 it takes them one by one.
+    #[test]
+    fn boxed_forms_past_sixteen_parameters_take_an_array() {
+        let port = |n: usize| {
+            let ps: String = (0..n).map(|i| format!("x{i}: lean_obj::Obj, ")).collect();
+            format!(
+                "port \"Lean.f\" = crate::f {{ fn l_f({ps}) -> lean_obj::Obj; boxed l_f___boxed; }}"
+            )
+        };
+        let s = expanded(&port(17));
+        assert!(s.contains("l_f___boxed (args : * mut * mut"), "{s}");
+        assert!(s.contains("args . add (16usize)"), "{s}");
+        let s = expanded(&port(16));
+        assert!(!s.contains("args : * mut * mut"), "{s}");
     }
 
     /// spec 016 FR16: an enumeration in an `EST.Out` (`eio u8 as Enum`, grind's `satisfied`

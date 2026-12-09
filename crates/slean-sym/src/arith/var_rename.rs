@@ -20,13 +20,13 @@ type Vars = lean_types::lean_std::data::hash_set::basic::HashSet<Nat>;
 
 /// `f x` for `f : VarRename`, a one-field structure, so its `map : Std.HashMap Var Var` itself:
 /// `f.map[x]?.getD 0`.
-fn rename(f: &VarRename, x: &Nat) -> Nat {
+pub(crate) fn rename_var(f: &VarRename, x: &Nat) -> Nat {
     f.map().get(x).cloned().unwrap_or_else(|| Nat::small(0))
 }
 
 /// `Power.renameVars pw f`: `{ pw with x := f pw.x }`.
 pub fn power_rename_vars(pw: &Power, f: &VarRename) -> Power {
-    Power::mk(rename(f, pw.x()), pw.k().clone())
+    Power::mk(rename_var(f, pw.x()), pw.k().clone())
 }
 
 /// `Mon.renameVars m f`.
@@ -51,7 +51,7 @@ pub fn poly_rename_vars(p: &Poly, f: &VarRename) -> Poly {
 pub fn expr_rename_vars(e: &Expr, f: &VarRename) -> Expr {
     match e.view() {
         ExprView::Num { .. } | ExprView::NatCast { .. } | ExprView::IntCast { .. } => e.clone(),
-        ExprView::Var { i } => Expr::var(rename(f, i)),
+        ExprView::Var { i } => Expr::var(rename_var(f, i)),
         ExprView::Neg { a } => Expr::neg(expr_rename_vars(a, f)),
         ExprView::Add { a, b } => Expr::add(expr_rename_vars(a, f), expr_rename_vars(b, f)),
         ExprView::Sub { a, b } => Expr::sub(expr_rename_vars(a, f), expr_rename_vars(b, f)),
@@ -127,4 +127,13 @@ pub fn entry_poly_collect_vars(p: Poly, s: Vars) -> Vars {
 
 pub fn entry_expr_collect_vars(e: Expr, s: Vars) -> Vars {
     expr_collect_vars(&e, s)
+}
+
+/// `s.toArray` of a set of variables (in its iteration order).
+pub(crate) fn vars_to_array(s: &Vars) -> Vec<Nat> {
+    use lean_containers::HashSetExt;
+    s.fold(Vec::new(), |mut v, x| {
+        v.push(x.clone());
+        v
+    })
 }
