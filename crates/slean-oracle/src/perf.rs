@@ -234,6 +234,20 @@ pub fn utc(secs: u64) -> String {
         rem % 60
     )
 }
+/// A measured command's environment on one side, as the oracle's check gives it
+/// (corpus::run_cmd_side): slean's own (its `--slean-env` switches, SLEAN_IMAGES=0 for timing, its
+/// padding), or the reference's padding.
+fn side_env(
+    slean: Option<&crate::slean::Slean>,
+    reference_padding: &[(String, String)],
+    spec: Spec,
+    slean_side: bool,
+) -> Spec {
+    match (slean, slean_side) {
+        (Some(sl), true) => sl.apply(spec),
+        _ => reference_padding.iter().fold(spec, |s, (k, v)| s.env(k, v)),
+    }
+}
 
 /// The commands of one measured run of one side of an item: untimed setup steps (`lake build`
 /// of a `lake-exe` program), the measured command, and its expected exit code. Made anew for
@@ -269,12 +283,22 @@ fn run_specs(ctx: &Ctx, item: &Item, slean_side: bool) -> Result<(Vec<Spec>, Spe
         Task::Cmd(t) => {
             let (bin, _) = corpus::cmd_side(ctx, slean_side)?;
             let dir = corpus::cmd_dir(ctx, item, t, slean_side)?;
+            // The environment the oracle's check gives each side (corpus::run_cmd_side): slean's
+            // switches (`--slean-env`, SLEAN_IMAGES=0 for timing) and both sides' padding.
+            // Without it a measured slean ran with every port on and import images on, whatever
+            // --slean-env said (Dec 8: SLEAN_RUST=none measured the same as all ports).
+            let padding = corpus::reference_padding(ctx, true);
+            let side_env = |spec: Spec| side_env(ctx.slean.as_ref(), &padding, spec, slean_side);
             let setup = t
                 .setup
                 .iter()
-                .map(|s| corpus::cmd_step_spec(t, s, &bin, &dir))
+                .map(|s| corpus::cmd_step_spec(t, s, &bin, &dir).map(side_env))
                 .collect::<Result<Vec<_>, _>>()?;
-            Ok((setup, corpus::cmd_step_spec(t, &t.step, &bin, &dir)?, 0))
+            Ok((
+                setup,
+                side_env(corpus::cmd_step_spec(t, &t.step, &bin, &dir)?),
+                0,
+            ))
         }
         Task::Module(t) => {
             // A fresh output directory per side; the module's inputs are already built.
@@ -705,6 +729,30 @@ pub fn table(history: &[PerfReport]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 005 FR1: a measured command runs with the environment the oracle's check gives its
+    /// side: slean's switches (here SLEAN_RUST=none) and padding, or the reference's padding (Dec 8:
+    /// lean-bench programs were measured with every port on whatever --slean-env said).
+    #[test]
+    fn measured_commands_get_their_sides_environment() {
+        let sl = crate::slean::Slean::with_env(
+            Path::new("/bin/true"),
+            vec![("SLEAN_RUST".to_string(), "none".to_string())],
+        )
+        .unwrap();
+        let pad = vec![("REF_PAD".to_string(), "1".to_string())];
+        let has = |s: &Spec, k: &str, v: &str| {
+            s.env
+                .iter()
+                .any(|(a, b)| a == k && b.as_deref() == Some(std::ffi::OsStr::new(v)))
+        };
+        let s = side_env(Some(&sl), &pad, Spec::new("/bin/lean", "/tmp"), true);
+        assert!(has(&s, "SLEAN_RUST", "none"));
+        assert!(!has(&s, "REF_PAD", "1"));
+        let r = side_env(Some(&sl), &pad, Spec::new("/bin/lean", "/tmp"), false);
+        assert!(has(&r, "REF_PAD", "1"));
+        assert!(!has(&r, "SLEAN_RUST", "none"));
+    }
 
     #[test]
     fn dates() {
