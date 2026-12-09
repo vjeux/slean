@@ -208,10 +208,40 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             &perf_s,
         ])?;
         if p.success() {
-            let now_instr = read_instructions(&perf_file);
+            let mut now_instr = read_instructions(&perf_file);
             match previous["perf_file"].as_str() {
                 Some(prev) if std::path::Path::new(prev).is_file() => {
                     let prev_instr = read_instructions(std::path::Path::new(prev));
+                    // A program over the threshold is measured twice more and keeps its fewest
+                    // instructions: parallel runs (the kernel checking an export) vary by a few
+                    // percent from run to run (core/deriving's kernel check: 6.71-6.96 G with
+                    // no kernel change), so one run's excess is not a regression.
+                    let over: Vec<String> = instruction_deltas(&prev_instr, &now_instr)
+                        .into_iter()
+                        .filter(|d| d.percent > FLAG_PERCENT)
+                        .map(|d| d.id)
+                        .collect();
+                    if !over.is_empty() {
+                        let again = perf_dir.join(format!("{commit}-again.json"));
+                        let again_s = again.to_string_lossy().to_string();
+                        let mut a = vec![
+                            "perf", "--corpus", "lean-bench", "--runs", "2", "--slean-only",
+                            "--no-write", "--busy-ok", "--slean", &normal_s, "--out", &again_s,
+                        ];
+                        let ids: Vec<String> = over
+                            .iter()
+                            .map(|k| k.split(" (").next().unwrap_or(k).to_string())
+                            .collect();
+                        for id in &ids {
+                            a.push("--filter");
+                            a.push(id);
+                        }
+                        if xtask(&a)?.success() {
+                            now_instr = keep_fewest(now_instr, &read_instructions(&again));
+                            // The baseline the next batch-check compares against: the fewest.
+                            write_instructions(&perf_file, &now_instr)?;
+                        }
+                    }
                     let deltas = instruction_deltas(&prev_instr, &now_instr);
                     let flagged: Vec<&Delta> = deltas
                         .iter()
@@ -381,6 +411,44 @@ pub fn read_instructions(path: &std::path::Path) -> std::collections::BTreeMap<S
         .collect()
 }
 
+/// Writes `instr` (keyed "id (mode)") back into the `xtask perf --out` report at `path`.
+pub fn write_instructions(
+    path: &std::path::Path,
+    instr: &std::collections::BTreeMap<String, u64>,
+) -> Result<(), String> {
+    let mut v: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?,
+    )
+    .map_err(|e| format!("{}: {e}", path.display()))?;
+    for i in v["items"].as_array_mut().into_iter().flatten() {
+        let key = format!(
+            "{} ({})",
+            i["id"].as_str().unwrap_or("?"),
+            i["mode"].as_str().unwrap_or("?")
+        );
+        if let Some(&n) = instr.get(&key) {
+            i["slean_instructions"] = n.into();
+            if i["slean"].is_object() {
+                i["slean"]["instructions"] = n.into();
+            }
+        }
+    }
+    std::fs::write(path, v.to_string()).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// Each program's fewest instructions over two measurements.
+pub fn keep_fewest(
+    mut a: std::collections::BTreeMap<String, u64>,
+    b: &std::collections::BTreeMap<String, u64>,
+) -> std::collections::BTreeMap<String, u64> {
+    for (k, &v) in b {
+        a.entry(k.clone())
+            .and_modify(|x| *x = (*x).min(v))
+            .or_insert(v);
+    }
+    a
+}
+
 /// The programs measured both times, with their change, largest increase first.
 pub fn instruction_deltas(
     before: &std::collections::BTreeMap<String, u64>,
@@ -471,6 +539,15 @@ mod tests {
             "a run that read from disk still counts its instructions"
         );
         assert_eq!(m.len(), 3);
+        // A flagged program is measured again: the fewest counts, and becomes the baseline.
+        let again = std::collections::BTreeMap::from([
+            ("x (elab)".to_string(), 40u64),
+            ("x (kernel)".to_string(), 6),
+        ]);
+        let fewest = keep_fewest(m, &again);
+        assert_eq!((fewest["x (elab)"], fewest["x (kernel)"]), (40, 5));
+        write_instructions(&path, &fewest).unwrap();
+        assert_eq!(read_instructions(&path)["x (elab)"], 40);
         let _ = std::fs::remove_file(&path);
     }
 }
