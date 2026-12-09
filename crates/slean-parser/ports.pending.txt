@@ -1,0 +1,8 @@
+# Ported declarations waiting for their batch's landing gate (spec 004 FR3): DocString.Formatter, Markdown, linters.
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.endsWithEscapedNewline = safe::doc_formatter::entries2::ends_with_escaped_newline
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.trailingLineEndings = safe::doc_formatter::entries2::trailing_line_endings
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.blank = safe::doc_formatter::entries2::blank
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.indentation = safe::doc_formatter::entries2::indentation
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.reindented = safe::doc_formatter::entries2::reindented
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.atomString = safe::doc_formatter::entries2::atom_string
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.identString = safe::doc_formatter::entries2::ident_string
