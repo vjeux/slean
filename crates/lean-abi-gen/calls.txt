@@ -162,6 +162,3 @@ Lean.ProjFns
 Lean.HeadIndex
 Init.Util
 Lean.AuxRecursor
-Lean.Elab.Exception
-Lean.Data.KVMap
-Lean.Data.Position
