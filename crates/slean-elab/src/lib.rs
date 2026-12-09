@@ -14,6 +14,7 @@ pub mod binders;
 pub mod binders_util;
 pub mod builtin_command;
 pub mod builtin_notation;
+pub mod builtin_term;
 pub mod command;
 pub mod config;
 pub mod decl_modifiers;

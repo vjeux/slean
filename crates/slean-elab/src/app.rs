@@ -483,30 +483,36 @@ fn state_get_f_type(s: &ElabAppArgsState) -> Expr {
 /// the domain has no loose bound variables afterwards.
 pub fn f_type_is_forall(m: &mut ElabAppArgsM<'_>) -> Result<bool> {
     use lean_types::lean::expr::{ExprApi, ExprView};
-    let s = st(m, |s| s.clone());
+    // Only fields are cloned (not the state object), so the updates below stay in place.
+    let (f_type, f_args) = st(m, |s| (s.f_type().clone(), s.f_args().clone()));
+    let n = Nat::from_u64(f_args.len() as u64);
     if let ExprView::ForallE {
         binder_name,
         binder_type,
         body,
         binder_info,
-    } = s.f_type().view()
+    } = f_type.view()
     {
         if lean_calls::lean::expr::has_loose_b_vars(binder_type) {
             let d = lean_calls::lean::meta::infer_type::instantiate_beta_rev_range(
                 binder_type.clone(),
                 &Nat::from_u64(0),
-                &Nat::from_u64(s.f_args().len() as u64),
-                s.f_args(),
+                &n,
+                &f_args,
             );
             let f_type = Expr::forall_e(binder_name.clone(), d, body.clone(), binder_info);
             modify(m, move |s| s.with_f_type(f_type));
         }
         return Ok(true);
     }
-    let f_type = lean_calls::lean::meta::basic::whnf_forall(
-        m.inner_mut().inner_mut(),
-        state_get_f_type(&s),
-    )?;
+    let t = lean_calls::lean::meta::infer_type::instantiate_beta_rev_range(
+        f_type,
+        &Nat::from_u64(0),
+        &n,
+        &f_args,
+    );
+    drop(f_args);
+    let f_type = lean_calls::lean::meta::basic::whnf_forall(m.inner_mut().inner_mut(), t)?;
     let is_forall = matches!(f_type.view(), ExprView::ForallE { .. });
     modify(m, move |s| s.with_f_type(f_type));
     Ok(is_forall)
@@ -1219,14 +1225,23 @@ pub fn elab_app_args_finalize(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
 
 fn elab_app_args_finalize_body(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
     use lean_types::lean::expr::ExprView;
-    let s = st(m, |s| s.clone());
-    let mut e = s.f().clone();
+    // Only fields are cloned (not the state object), so later state updates stay in place.
+    let (f0, to_set_error_ctx, eta_args, result_type_out_param_q, expected_type_q) = st(m, |s| {
+        (
+            s.f().clone(),
+            s.to_set_error_ctx().clone(),
+            s.eta_args().clone(),
+            s.result_type_out_param_q().clone(),
+            s.expected_type_q().clone(),
+        )
+    });
+    let mut e = f0.clone();
     let e0 = e.clone();
     slean_core::rt::trace::trace(m, ELAB_APP_FINALIZE.get(), move || {
         MessageData::compose(text("initial: "), lean_calls::lean::message::of_expr(e0))
     })?;
     let r = m.inner().inner().inner().ctx().r#ref().clone();
-    for mvar_id in s.to_set_error_ctx().iter() {
+    for mvar_id in to_set_error_ctx.iter() {
         crate::term::term_elab_m::register_mvar_error_implicit_arg_info(
             m.inner_mut(),
             mvar_id.clone(),
@@ -1234,10 +1249,9 @@ fn elab_app_args_finalize_body(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
             e.clone(),
         )?;
     }
-    if s.eta_args().len() != 0 {
+    if eta_args.len() != 0 {
         use lean_types::ProdApi;
-        let xs: LArray<Expr> =
-            LArray::from_vec(s.eta_args().iter().map(|p| p.snd().clone()).collect());
+        let xs: LArray<Expr> = LArray::from_vec(eta_args.iter().map(|p| p.snd().clone()).collect());
         e = lean_calls::lean::meta::basic::mk_lambda_f_vars(
             m.inner_mut().inner_mut(),
             &xs,
@@ -1248,8 +1262,7 @@ fn elab_app_args_finalize_body(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
             true,
             1,
         )?;
-        let names: Vec<LOption<Name>> = s
-            .eta_args()
+        let names: Vec<LOption<Name>> = eta_args
             .iter()
             .map(|p| LOption::some(p.fst().clone()))
             .collect();
@@ -1263,7 +1276,7 @@ fn elab_app_args_finalize_body(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
         })?;
     }
     let e_type = lean_calls::lean::meta::basic::infer_type(m.inner_mut().inner_mut(), e.clone())?;
-    if let Some(out_param_mvar_id) = s.result_type_out_param_q().get().cloned() {
+    if let Some(out_param_mvar_id) = result_type_out_param_q.get().cloned() {
         elab_app_args_synthesize_app_inst_mvars(m)?;
         let assigned = lean_calls::lean::elab::term::term_elab_m::term_mvar_id_is_assigned(
             m.inner_mut(),
@@ -1280,7 +1293,7 @@ fn elab_app_args_finalize_body(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
         }
         return Ok(e);
     }
-    if let Some(expected_type) = s.expected_type_q().get().cloned() {
+    if let Some(expected_type) = expected_type_q.get().cloned() {
         try_synthesize_app_inst_mvars(m)?;
         let (a, b) = (expected_type.clone(), e_type.clone());
         slean_core::rt::trace::with_trace_node_before(

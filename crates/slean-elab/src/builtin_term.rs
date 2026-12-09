@@ -1,0 +1,479 @@
+//! Port of Lean v4.36.0's `src/Lean/Elab/BuiltinTerm.lean` (Copyright Microsoft Corporation,
+//! Apache 2.0): the builtin term elaborators for sorts, holes, literals, `by`, and the
+//! `ensure_type_of%`/`ensure_expected_type%`/`no_implicit_lambda%`/`wait_for_expected_type%`
+//! helpers. `elabSyntheticHole`, `elabLetMVar`, the completion and `valueOf`/`declName`/`open`/
+//! `set_option` elaborators stay compiled for now.
+
+use crate::options::name_of;
+use crate::term::term_elab_m as tem;
+use lean_calls::lean::message::{indent_expr, string_to_message_data};
+use lean_obj::{LString, LeanLazy, Nat};
+use lean_types::init::prelude::{Name, Syntax};
+use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::{Expr, ExprApi};
+use lean_types::lean::level::{Level, LevelApi};
+use lean_types::lean::message::{MessageData, MessageDataApi};
+use lean_types::monad::TermM;
+use lean_types::prelude::*;
+use lean_types::{Option as LOption, OptionApi};
+
+type Result<T> = core::result::Result<T, Exception>;
+
+fn text(s: &str) -> MessageData {
+    string_to_message_data(LString::new(s))
+}
+
+fn throw_error<T>(m: &mut TermM<'_>, msg: MessageData) -> Result<T> {
+    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+        .map(|_| unreachable!("throwError returns no value"))
+}
+
+/// `throwIllFormedSyntax`.
+fn throw_ill_formed<T>(m: &mut TermM<'_>) -> Result<T> {
+    throw_error(m, text("ill-formed syntax"))
+}
+
+fn arg(stx: &Syntax, i: u64) -> Syntax {
+    lean_calls::init::prelude::get_arg(stx, &Nat::from_u64(i))
+}
+
+static WAIT_FOR_EXPECTED_TYPE: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "waitForExpectedType"]));
+static TACTIC_SEQ1_INDENTED: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Tactic", "tacticSeq1Indented"]));
+static OF_NAT: LeanLazy<Name> = LeanLazy::new(|| name_of(&["OfNat"]));
+static OF_NAT_OF_NAT: LeanLazy<Name> = LeanLazy::new(|| name_of(&["OfNat", "ofNat"]));
+static OF_SCIENTIFIC: LeanLazy<Name> = LeanLazy::new(|| name_of(&["OfScientific"]));
+static OF_SCIENTIFIC_OF_SCIENTIFIC: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["OfScientific", "ofScientific"]));
+static CHAR_OF_NAT: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Char", "ofNat"]));
+static BOOL_TRUE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Bool", "true"]));
+static BOOL_FALSE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Bool", "false"]));
+static SILENT: LeanLazy<Name> = LeanLazy::new(|| name_of(&["_silent"]));
+
+/// `elabProp`: `Prop`.
+pub fn elab_prop(
+    _m: &mut TermM<'_>,
+    _stx: &Syntax,
+    _expected_type_q: &LOption<Expr>,
+) -> Result<Expr> {
+    Ok(Expr::sort(Level::zero()))
+}
+
+/// `elabOptLevel stx`: the level, or `0` when absent.
+pub fn elab_opt_level(m: &mut TermM<'_>, stx: &Syntax) -> Result<Level> {
+    if lean_calls::init::meta::defs::is_none(stx) {
+        Ok(Level::zero())
+    } else {
+        tem::elab_level(m, arg(stx, 0))
+    }
+}
+
+/// `elabSort`: `Sort u`.
+pub fn elab_sort(
+    m: &mut TermM<'_>,
+    stx: &Syntax,
+    _expected_type_q: &LOption<Expr>,
+) -> Result<Expr> {
+    Ok(Expr::sort(elab_opt_level(m, &arg(stx, 1))?))
+}
+
+/// `elabTypeStx`: `Type u`.
+pub fn elab_type_stx(
+    m: &mut TermM<'_>,
+    stx: &Syntax,
+    _expected_type_q: &LOption<Expr>,
+) -> Result<Expr> {
+    let u = elab_opt_level(m, &arg(stx, 1))?;
+    Ok(Expr::sort(lean_calls::lean::level::mk_level_succ(u)))
+}
+
+/// `elabHole`: a fresh metavariable (synthetic opaque when holes must not be assigned by
+/// unification).
+pub fn elab_hole(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
+    use lean_types::lean::metavar_context::MetavarKind;
+    let kind = if m.ctx().in_pattern() || !m.ctx().holes_as_synthetic_opaque() {
+        MetavarKind::Natural
+    } else {
+        MetavarKind::SyntheticOpaque
+    };
+    let mvar = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+        m.inner_mut(),
+        expected_type_q,
+        kind as u8,
+        Name::anonymous(),
+    )?;
+    tem::register_mvar_error_hole_info(m, mvar_id_of(&mvar), stx)?;
+    Ok(mvar)
+}
+
+fn mvar_id_of(e: &Expr) -> lean_types::lean::expr::MVarId {
+    match e.view() {
+        lean_types::lean::expr::ExprView::Mvar { mvar_id } => mvar_id.clone(),
+        _ => panic!("mvarId!: not a metavariable"),
+    }
+}
+
+/// `elabWaitForExpectedType`: `wait_for_expected_type% e` postpones until the expected type is
+/// known.
+pub fn elab_wait_for_expected_type(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> Result<Expr> {
+    if !lean_calls::init::prelude::is_of_kind(stx.clone(), WAIT_FOR_EXPECTED_TYPE.get()) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let e = arg(&stx, 1);
+    tem::try_postpone_if_none_or_mvar(m, expected_type_q.clone())?;
+    tem::elab_term(m, e, expected_type_q, true, true)
+}
+
+/// `isEmptyByBlock stx`: a `by` block whose tactic sequence is empty (not missing).
+pub fn is_empty_by_block(stx: &Syntax) -> bool {
+    use lean_calls::init::prelude::{get_num_args, is_missing, is_of_kind};
+    let n = |s: &Syntax| get_num_args(s);
+    let s1 = arg(stx, 1);
+    let s10 = arg(&s1, 0);
+    let s100 = arg(&s10, 0);
+    n(stx) == Nat::from_u64(2)
+        && n(&s1) >= Nat::from_u64(1)
+        && is_of_kind(s10.clone(), TACTIC_SEQ1_INDENTED.get())
+        && n(&s10) >= Nat::from_u64(1)
+        && n(&s100) == Nat::from_u64(0)
+        && !is_missing(&s100)
+}
+
+/// `elabByTactic`: a tactic block, run later as a synthetic metavariable.
+pub fn elab_by_tactic(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> Result<Expr> {
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::data::options::OptionApi as _;
+    use lean_types::lean::elab::term::term_elab_m::{TacticMVarKind, TacticMVarKindApi};
+    match expected_type_q.get() {
+        Some(expected_type) => {
+            let core = m.inner().inner();
+            let env = core.with_state(|s| s.env().clone());
+            let delay = env.is_exporting() && {
+                let opts = lean_calls::lean::core_m::checked_options(core.ctx());
+                let decl = lean_calls::lean::elab::synthetic_m_vars::PROOFS_IN_PUBLIC.get();
+                !crate::options::get_bool_option(&opts, decl.name(), decl.def_value().get())
+            };
+            tem::mk_tactic_mvar(m, expected_type.clone(), stx, TacticMVarKind::term(), delay)
+        }
+        None => {
+            tem::try_postpone(m)?;
+            throw_error(
+                m,
+                text("invalid 'by' tactic, expected type has not been provided"),
+            )
+        }
+    }
+}
+
+/// `elabNoImplicitLambda`: the term elaborated with implicit lambdas off for its expected type.
+pub fn elab_no_implicit_lambda(
+    m: &mut TermM<'_>,
+    stx: &Syntax,
+    expected_type_q: LOption<Expr>,
+) -> Result<Expr> {
+    let ty = match expected_type_q.get() {
+        Some(t) => LOption::some(tem::mk_no_implicit_lambda_annotation(t.clone())),
+        None => LOption::none(),
+    };
+    tem::elab_term(m, arg(stx, 1), ty, true, true)
+}
+
+/// `elabStrLit`: a string literal.
+pub fn elab_str_lit(
+    m: &mut TermM<'_>,
+    stx: &Syntax,
+    _expected_type_q: &LOption<Expr>,
+) -> Result<Expr> {
+    match lean_calls::init::meta::defs::is_str_lit_q(stx).get() {
+        Some(val) => Ok(lean_calls::lean::expr::mk_str_lit(val.clone())),
+        None => throw_ill_formed(m),
+    }
+}
+
+/// `mkFreshTypeMVarFor expectedType?`: a fresh synthetic type metavariable, unified with the
+/// expected type when there is one.
+pub fn mk_fresh_type_mvar_for(m: &mut TermM<'_>, expected_type_q: LOption<Expr>) -> Result<Expr> {
+    use lean_types::lean::metavar_context::MetavarKind;
+    let type_mvar = lean_calls::lean::meta::basic::mk_fresh_type_m_var(
+        m.inner_mut(),
+        MetavarKind::Synthetic as u8,
+        Name::anonymous(),
+    )?;
+    if let Some(expected_type) = expected_type_q.get() {
+        lean_calls::lean::meta::basic::is_expr_def_eq(
+            m.inner_mut(),
+            expected_type.clone(),
+            type_mvar.clone(),
+        )?;
+    }
+    Ok(type_mvar)
+}
+
+fn nat_msg(n: &Nat) -> MessageData {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    lean_calls::lean::message::of_format(Format::text(LString::new(&n.to_string())))
+}
+
+/// `elabNumLit`: `OfNat.ofNat (α := ?α) n ?inst`, with `?α` a fresh type metavariable.
+pub fn elab_num_lit(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> Result<Expr> {
+    let Some(val) = lean_calls::init::meta::defs::is_nat_lit_q(&stx)
+        .get()
+        .cloned()
+    else {
+        return throw_ill_formed(m);
+    };
+    let type_mvar = mk_fresh_type_mvar_for(m, expected_type_q.clone())?;
+    let u = match lean_calls::lean::meta::dec_level::get_dec_level(m.inner_mut(), type_mvar.clone())
+    {
+        Ok(u) => u,
+        Err(ex) => {
+            if lean_calls::lean::exception::is_interrupt(&ex)
+                || lean_calls::lean::core_m::is_runtime(ex.clone())
+            {
+                return Err(ex);
+            }
+            let Some(expected_type) = expected_type_q.get().cloned() else {
+                return Err(ex);
+            };
+            if lean_calls::lean::meta::infer_type::is_prop(m.inner_mut(), expected_type.clone())? {
+                let msg = MessageData::compose(
+                    MessageData::compose(
+                        text("numerals are data in Lean, but the expected type is a proposition"),
+                        indent_expr(expected_type),
+                    ),
+                    text(" : Prop"),
+                );
+                return throw_error(m, msg);
+            }
+            let ty =
+                lean_calls::lean::meta::basic::infer_type(m.inner_mut(), expected_type.clone())?;
+            let msg = MessageData::compose(
+                MessageData::compose(
+                    MessageData::compose(
+                        text(
+                            "numerals are data in Lean, but the expected type is universe polymorphic and may be a proposition",
+                        ),
+                        indent_expr(expected_type),
+                    ),
+                    text(" : "),
+                ),
+                lean_calls::lean::message::of_expr(ty),
+            );
+            return throw_error(m, msg);
+        }
+    };
+    let extra_msg = MessageData::compose(
+        MessageData::compose(
+            MessageData::compose(
+                MessageData::compose(
+                    text("numerals are polymorphic in Lean, but the numeral `"),
+                    nat_msg(&val),
+                ),
+                text("` cannot be used in a context where the expected type is"),
+            ),
+            indent_expr(type_mvar.clone()),
+        ),
+        text("\ndue to the absence of the instance above"),
+    );
+    let us = lean_types::List::from_vec(vec![u]);
+    let lit = lean_calls::lean::expr::mk_raw_nat_lit(val);
+    let inst_type = Expr::app(
+        Expr::app(
+            Expr::r#const(OF_NAT.get().clone(), us.clone()),
+            type_mvar.clone(),
+        ),
+        lit.clone(),
+    );
+    let mvar = tem::mk_inst_mvar(m, inst_type, LOption::some(extra_msg))?;
+    let r = Expr::app(
+        Expr::app(
+            Expr::app(Expr::r#const(OF_NAT_OF_NAT.get().clone(), us), type_mvar),
+            lit,
+        ),
+        mvar.clone(),
+    );
+    crate::term::term_elab_m::register_mvar_error_implicit_arg_info(
+        m,
+        mvar_id_of(&mvar),
+        stx,
+        r.clone(),
+    )?;
+    Ok(r)
+}
+
+/// `elabRawNatLit`: `nat_lit n`.
+pub fn elab_raw_nat_lit(
+    m: &mut TermM<'_>,
+    stx: &Syntax,
+    _expected_type_q: &LOption<Expr>,
+) -> Result<Expr> {
+    match lean_calls::init::meta::defs::is_nat_lit_q(&arg(stx, 1)).get() {
+        Some(val) => Ok(lean_calls::lean::expr::mk_raw_nat_lit(val.clone())),
+        None => throw_ill_formed(m),
+    }
+}
+
+/// `elabScientificLit`: `OfScientific.ofScientific (α := ?α) ?inst m sign e`.
+pub fn elab_scientific_lit(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> Result<Expr> {
+    use lean_types::ProdApi;
+    let Some(p) = lean_calls::init::meta::defs::is_scientific_lit_q(&stx)
+        .get()
+        .cloned()
+    else {
+        return throw_ill_formed(m);
+    };
+    let mantissa = p.fst().clone();
+    let (sign, exponent) = (p.snd().fst().get(), p.snd().snd().clone());
+    let type_mvar = mk_fresh_type_mvar_for(m, expected_type_q)?;
+    let u = lean_calls::lean::meta::dec_level::get_dec_level(m.inner_mut(), type_mvar.clone())?;
+    let us = lean_types::List::from_vec(vec![u]);
+    let mvar = tem::mk_inst_mvar(
+        m,
+        Expr::app(
+            Expr::r#const(OF_SCIENTIFIC.get().clone(), us.clone()),
+            type_mvar.clone(),
+        ),
+        LOption::none(),
+    )?;
+    let sign_e = Expr::r#const(
+        if sign {
+            BOOL_TRUE.get().clone()
+        } else {
+            BOOL_FALSE.get().clone()
+        },
+        lean_types::List::from_vec(vec![]),
+    );
+    let r = lean_calls::lean::expr::mk_app5(
+        Expr::r#const(OF_SCIENTIFIC_OF_SCIENTIFIC.get().clone(), us),
+        type_mvar,
+        mvar.clone(),
+        lean_calls::lean::expr::mk_raw_nat_lit(mantissa),
+        sign_e,
+        lean_calls::lean::expr::mk_raw_nat_lit(exponent),
+    );
+    crate::term::term_elab_m::register_mvar_error_implicit_arg_info(
+        m,
+        mvar_id_of(&mvar),
+        stx,
+        r.clone(),
+    )?;
+    Ok(r)
+}
+
+/// `elabCharLit`: `Char.ofNat n`.
+pub fn elab_char_lit(
+    m: &mut TermM<'_>,
+    stx: &Syntax,
+    _expected_type_q: &LOption<Expr>,
+) -> Result<Expr> {
+    match lean_calls::init::meta::defs::is_char_lit_q(stx).get() {
+        Some(c) => Ok(Expr::app(
+            Expr::r#const(
+                CHAR_OF_NAT.get().clone(),
+                lean_types::List::from_vec(vec![]),
+            ),
+            lean_calls::lean::expr::mk_raw_nat_lit(Nat::from_u64(c.get() as u64)),
+        )),
+        None => throw_ill_formed(m),
+    }
+}
+
+/// `elabQuotedName`: `` `n `` as a `Name` expression.
+pub fn elab_quoted_name(
+    m: &mut TermM<'_>,
+    stx: &Syntax,
+    _expected_type_q: &LOption<Expr>,
+) -> Result<Expr> {
+    match lean_calls::init::meta::defs::is_name_lit_q(&arg(stx, 0)).get() {
+        Some(val) => Ok(lean_calls::lean::to_expr::name_to_expr_aux(val.clone())),
+        None => throw_ill_formed(m),
+    }
+}
+
+/// `elabTypeOf`: `type_of% e`.
+pub fn elab_type_of(
+    m: &mut TermM<'_>,
+    stx: &Syntax,
+    _expected_type_q: &LOption<Expr>,
+) -> Result<Expr> {
+    let e = tem::elab_term(m, arg(stx, 1), LOption::none(), true, true)?;
+    lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e)
+}
+
+/// `mkSilentAnnotationIfHole e`: `e` under a `_silent` annotation when it is a tactic block or
+/// postponed hole (so its term info is still recorded).
+pub fn mk_silent_annotation_if_hole(m: &mut TermM<'_>, e: Expr) -> Result<Expr> {
+    if tem::is_tactic_or_postponed_hole_q(m, &e)?.get().is_some() {
+        Ok(lean_calls::lean::expr::mk_annotation(
+            SILENT.get().clone(),
+            e,
+        ))
+    } else {
+        Ok(e)
+    }
+}
+
+/// `elabEnsureTypeOf`: `ensure_type_of% s msg e`: `e` elaborated with `s`'s type.
+pub fn elab_ensure_type_of(
+    m: &mut TermM<'_>,
+    stx: &Syntax,
+    _expected_type_q: &LOption<Expr>,
+) -> Result<Expr> {
+    let Some(msg) = lean_calls::init::meta::defs::is_str_lit_q(&arg(stx, 2))
+        .get()
+        .cloned()
+    else {
+        return throw_ill_formed(m);
+    };
+    let ref_term = tem::elab_term(m, arg(stx, 1), LOption::none(), true, true)?;
+    let ref_term_type = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), ref_term)?;
+    let e = tem::elab_term_ensuring_type(
+        m,
+        arg(stx, 3),
+        LOption::some(ref_term_type),
+        true,
+        true,
+        LOption::some(msg),
+    )?;
+    mk_silent_annotation_if_hole(m, e)
+}
+
+/// `elabEnsureExpectedType`: `ensure_expected_type% msg e`.
+pub fn elab_ensure_expected_type(
+    m: &mut TermM<'_>,
+    stx: &Syntax,
+    expected_type_q: LOption<Expr>,
+) -> Result<Expr> {
+    let Some(msg) = lean_calls::init::meta::defs::is_str_lit_q(&arg(stx, 1))
+        .get()
+        .cloned()
+    else {
+        return throw_ill_formed(m);
+    };
+    tem::elab_term_ensuring_type(
+        m,
+        arg(stx, 2),
+        expected_type_q,
+        true,
+        true,
+        LOption::some(msg),
+    )
+}

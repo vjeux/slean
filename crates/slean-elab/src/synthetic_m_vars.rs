@@ -789,3 +789,99 @@ pub fn report_stuck_synthetic_mvars(m: &mut TermM<'_>, ignore_stuck_tc: bool) ->
     }
     Ok(())
 }
+
+static ELAB_RESUME: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
+    lean_obj::LeanLazy::new(|| crate::options::name_of(&["Elab", "resume"]));
+static ELAB_POSTPONE: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
+    lean_obj::LeanLazy::new(|| crate::options::name_of(&["Elab", "postpone"]));
+
+fn fmt_msg(s: &str) -> lean_types::lean::message::MessageData {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    lean_calls::lean::message::of_format(Format::text(lean_obj::LString::new(s)))
+}
+
+/// `synthesizeSyntheticMVarsStep postponeOnError runTactics`: one pass over the pending synthetic
+/// metavariables, oldest first; whether at least one was synthesized.
+pub fn synthesize_synthetic_mvars_step(
+    m: &mut TermM<'_>,
+    postpone_on_error: bool,
+    run_tactics: bool,
+) -> TermResult<bool> {
+    use lean_types::lean::elab::term::term_elab_m::{ContextApi as _, TermStateApi as _};
+    use lean_types::lean::expr::ExprApi as _;
+    use lean_types::lean::message::{MessageData, MessageDataApi};
+    let may_postpone = m.ctx().may_postpone();
+    let msg = Closure::from_fn(1, move |_args| {
+        let text =
+            |s: &str| lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(s));
+        let b = |v: bool| fmt_msg(if v { "true" } else { "false" });
+        MessageData::compose(
+            MessageData::compose(
+                MessageData::compose(
+                    text("resuming synthetic metavariables, mayPostpone: "),
+                    b(may_postpone),
+                ),
+                text(", postponeOnError: "),
+            ),
+            b(postpone_on_error),
+        )
+        .into_obj()
+    });
+    lean_calls::lean::elab::term::term_elab_m::trace_at_cmd_pos(
+        m,
+        ELAB_RESUME.get().clone(),
+        msg.into_obj(),
+    )?;
+    let pending = m.with_state(|s| s.pending_m_vars().clone());
+    let items: Vec<MVarId> = pending.iter().cloned().collect();
+    m.state().update(|s| s.with_pending_m_vars(List::nil()));
+    // `filterRevM`: oldest first; the kept ones keep the list's order.
+    let mut kept: Vec<MVarId> = Vec::new();
+    for mvar_id in items.iter().rev() {
+        lean_calls::lean::core_m::check_system(
+            m.inner_mut().inner_mut(),
+            lean_obj::LString::new("synthesize pending MVars"),
+        )?;
+        if slean_core::rt::trace::is_tracing_enabled_for(m.inner().inner(), ELAB_POSTPONE.get()) {
+            let id = mvar_id.clone();
+            let msg = crate::term::term_elab_m::with_mvar_context(m, mvar_id, move |m| {
+                use slean_core::rt::trace::TraceM as _;
+                let text = lean_calls::lean::message::string_to_message_data(
+                    lean_obj::LString::new("resuming "),
+                );
+                m.add_message_context(MessageData::compose(
+                    text,
+                    lean_calls::lean::message::of_expr(Expr::mvar(id)),
+                ))
+            })?;
+            slean_core::rt::trace::add_trace(m, ELAB_POSTPONE.get(), msg)?;
+        }
+        let succeeded = lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_var(
+            m,
+            mvar_id.clone(),
+            postpone_on_error,
+            run_tactics,
+        )?;
+        if succeeded {
+            mark_as_resolved(m, mvar_id)?;
+        }
+        slean_core::rt::trace::trace(m, ELAB_POSTPONE.get(), move || {
+            fmt_msg(if succeeded {
+                "succeeded"
+            } else {
+                "not ready yet"
+            })
+        })?;
+        if !succeeded {
+            kept.push(mvar_id.clone());
+        }
+    }
+    kept.reverse();
+    let remaining_len = kept.len();
+    m.state().update(|s| {
+        let mut all: Vec<MVarId> = s.pending_m_vars().iter().cloned().collect();
+        all.extend(kept);
+        s.with_pending_m_vars(List::from_vec(all))
+    });
+    Ok(items.len() != remaining_len)
+}

@@ -464,3 +464,4 @@ Lean.Elab.PreDefinition.WF.FloatRecApp
 Lean.Elab.App
 Lean.Attributes
 Lean.Elab.Util
+Lean.Elab.BuiltinTerm
