@@ -26,6 +26,7 @@ pub mod mark_accessible;
 pub mod monad;
 pub mod order;
 pub mod proj;
+pub mod proof;
 pub mod refl_cmp;
 pub mod theorems;
 pub mod util;

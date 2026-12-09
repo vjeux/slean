@@ -31,3 +31,7 @@ Lean.Meta.Grind.isIte = util::is_ite
 Lean.Meta.Grind.isDIte = util::is_dite
 Lean.Meta.Grind.getBinOp = util::get_bin_op
 Lean.Meta.Grind.eqResolution = eq_resolution::eq_resolution
+Lean.Meta.Grind.mkEqCongrProof = proof::mk_eq_congr_proof
+Lean.Meta.Grind.mkEqCongrSymmProof = proof::mk_eq_congr_symm_proof
+Lean.Meta.Grind.mkEqProofImpl = proof::mk_eq_proof
+Lean.Meta.Grind.mkHEqProofImpl = proof::mk_heq_proof

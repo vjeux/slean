@@ -413,6 +413,11 @@ impl<'a, C: Value, I: FromArgs<'a>> FromArgs<'a> for ReaderLayer<'a, C, I> {
 }
 
 impl<'a, C: Value, I: MonadHandle> ReaderLayer<'a, C, I> {
+    /// A reader layer of context `ctx` over `inner` (`ReaderT.run x ctx` for an `x` of the outer
+    /// monad, run from the inner one).
+    pub fn new(ctx: &'a C, inner: I) -> Self {
+        ReaderLayer { ctx, inner }
+    }
     /// The context, borrowed for the handle's lifetime.
     pub fn ctx(&self) -> &'a C {
         self.ctx
