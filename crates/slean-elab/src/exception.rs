@@ -1,0 +1,166 @@
+//! Port of Lean v4.36.0's `src/Lean/Elab/Exception.lean` (Copyright Microsoft Corporation, Apache
+//! 2.0): the elaborator's internal exceptions. The exception ids are registered by the module's
+//! initializer (Lean's); the `[MonadExcept…]` throwers apply their instance's `throw`.
+
+use lean_calls::lean::data::kv_map::{EMPTY, get_name, insert};
+use lean_calls::lean::data::position::to_position;
+use lean_calls::lean::elab::exception::{
+    ABORT_COMMAND_EXCEPTION_ID, ABORT_TACTIC_EXCEPTION_ID, ABORT_TERM_EXCEPTION_ID,
+    AUTO_BOUND_IMPLICIT_EXCEPTION_ID, POSTPONE_EXCEPTION_ID, UNSUPPORTED_SYNTAX_EXCEPTION_ID,
+};
+use lean_calls::lean::exception::throw_error;
+use lean_calls::lean::message::{of_name as message_data_of_name, string_to_message_data};
+use lean_obj::closure::Closure;
+use lean_obj::{LString, LeanLazy, Obj, Value};
+use lean_types::Option as LOption;
+use lean_types::init::prelude::{Monad, MonadExcept, MonadExceptOf, Name, PosRaw};
+use lean_types::lean::data::kv_map::DataValue;
+use lean_types::lean::data::position::FileMap;
+use lean_types::lean::exception::{Exception, ExceptionView, MonadError};
+use lean_types::lean::internal_exception_id::InternalExceptionId;
+use lean_types::lean::message::{BaseMessage, MessageData, MessageSeverity};
+use lean_types::prelude::*;
+
+/// The derived `BEq InternalExceptionId`: equal indices.
+fn same_id(a: &InternalExceptionId, b: &InternalExceptionId) -> bool {
+    a.idx() == b.idx()
+}
+
+/// `throw ex` through a `MonadExcept(Of)` instance's `throw` field (`α` erased).
+fn throw_with(throw: &Obj, ex: Exception) -> Obj {
+    Closure::cast_ref(throw).apply2(Obj::boxed(0), ex.into_obj())
+}
+
+/// `Exception.internal id` (no extra data).
+fn internal(id: &InternalExceptionId) -> Exception {
+    Exception::internal(id.clone(), EMPTY.get().clone())
+}
+
+/// `throwPostpone := throw $ Exception.internal postponeExceptionId`
+pub fn throw_postpone(inst: MonadExceptOf<Obj>) -> Obj {
+    throw_with(inst.throw(), internal(POSTPONE_EXCEPTION_ID.get()))
+}
+
+/// `throwUnsupportedSyntax := throw $ Exception.internal unsupportedSyntaxExceptionId`
+pub fn throw_unsupported_syntax(inst: MonadExceptOf<Obj>) -> Obj {
+    throw_with(
+        inst.throw(),
+        internal(UNSUPPORTED_SYNTAX_EXCEPTION_ID.get()),
+    )
+}
+
+static ILL_FORMED_SYNTAX: LeanLazy<MessageData> =
+    LeanLazy::new(|| string_to_message_data(LString::new("ill-formed syntax")));
+
+/// `throwIllFormedSyntax := throwError "ill-formed syntax"`
+pub fn throw_ill_formed_syntax(monad: Monad<Obj>, error: MonadError<Obj>) -> Obj {
+    throw_error(monad, error, ILL_FORMED_SYNTAX.get().clone())
+}
+
+static LOCAL_ID: LeanLazy<Name> =
+    LeanLazy::new(|| Name::str(Name::anonymous(), LString::new("localId")));
+static X: LeanLazy<Name> = LeanLazy::new(|| Name::str(Name::anonymous(), LString::new("x")));
+
+/// `throwAutoBoundImplicitLocal n := throw $ Exception.internal autoBoundImplicitExceptionId <|
+/// KVMap.empty.insert `localId n`
+pub fn throw_auto_bound_implicit_local(inst: MonadExceptOf<Obj>, n: Name) -> Obj {
+    let extra = insert(
+        EMPTY.get().clone(),
+        LOCAL_ID.get().clone(),
+        DataValue::of_name(n),
+    );
+    let ex = Exception::internal(AUTO_BOUND_IMPLICIT_EXCEPTION_ID.get().clone(), extra);
+    throw_with(inst.throw(), ex)
+}
+
+/// `isAutoBoundImplicitLocalException? ex`: the local's name of an auto-bound-implicit exception.
+pub fn is_auto_bound_implicit_local_exception_q(ex: &Exception) -> LOption<Name> {
+    match ex.view() {
+        ExceptionView::Internal { id, extra }
+            if same_id(id, AUTO_BOUND_IMPLICIT_EXCEPTION_ID.get()) =>
+        {
+            LOption::some(get_name(extra, LOCAL_ID.get(), X.get()))
+        }
+        _ => LOption::none(),
+    }
+}
+
+static UNIVERSE_LEVEL_NAMED: LeanLazy<MessageData> =
+    LeanLazy::new(|| string_to_message_data(LString::new("a universe level named `")));
+static ALREADY_DECLARED: LeanLazy<MessageData> =
+    LeanLazy::new(|| string_to_message_data(LString::new("` has already been declared")));
+
+/// `throwAlreadyDeclaredUniverseLevel u := throwError "a universe level named `{u}` has already
+/// been declared"`
+pub fn throw_already_declared_universe_level(
+    monad: Monad<Obj>,
+    error: MonadError<Obj>,
+    u: Name,
+) -> Obj {
+    let msg = MessageData::compose(
+        MessageData::compose(UNIVERSE_LEVEL_NAMED.get().clone(), message_data_of_name(u)),
+        ALREADY_DECLARED.get().clone(),
+    );
+    throw_error(monad, error, msg)
+}
+
+/// `throwAbortCommand := throw <| Exception.internal abortCommandExceptionId`
+pub fn throw_abort_command(inst: MonadExcept<Obj>) -> Obj {
+    throw_with(inst.throw(), internal(ABORT_COMMAND_EXCEPTION_ID.get()))
+}
+
+/// `throwAbortTerm := throw <| Exception.internal abortTermExceptionId`
+pub fn throw_abort_term(inst: MonadExcept<Obj>) -> Obj {
+    throw_with(inst.throw(), internal(ABORT_TERM_EXCEPTION_ID.get()))
+}
+
+/// `throwAbortTactic := throw <| Exception.internal abortTacticExceptionId`
+pub fn throw_abort_tactic(inst: MonadExcept<Obj>) -> Obj {
+    throw_with(inst.throw(), internal(ABORT_TACTIC_EXCEPTION_ID.get()))
+}
+
+/// `isAbortTacticException ex`
+pub fn is_abort_tactic_exception(ex: &Exception) -> bool {
+    match ex.view() {
+        ExceptionView::Internal { id, .. } => same_id(id, ABORT_TACTIC_EXCEPTION_ID.get()),
+        _ => false,
+    }
+}
+
+/// `isAbortExceptionId id`: one of the abort exceptions (command, term, tactic).
+pub fn is_abort_exception_id(id: &InternalExceptionId) -> bool {
+    same_id(id, ABORT_COMMAND_EXCEPTION_ID.get())
+        || same_id(id, ABORT_TERM_EXCEPTION_ID.get())
+        || same_id(id, ABORT_TACTIC_EXCEPTION_ID.get())
+}
+
+/// `isAbortException ex`
+pub fn is_abort_exception(ex: &Exception) -> bool {
+    match ex.view() {
+        ExceptionView::Internal { id, .. } => is_abort_exception_id(id),
+        _ => false,
+    }
+}
+
+/// `mkMessageCore fileName fileMap data severity pos endPos`: positions from the file map.
+pub fn mk_message_core(
+    file_name: LString,
+    file_map: FileMap,
+    data: MessageData,
+    severity: MessageSeverity,
+    pos: &PosRaw,
+    end_pos: &PosRaw,
+) -> BaseMessage<MessageData> {
+    let pos = to_position(file_map.clone(), pos);
+    let end_pos = to_position(file_map, end_pos);
+    BaseMessage::mk(
+        file_name,
+        pos,
+        LOption::some(end_pos),
+        false,
+        severity,
+        false,
+        LString::new(""),
+        data,
+    )
+}

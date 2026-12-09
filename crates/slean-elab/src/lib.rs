@@ -8,6 +8,7 @@
 #![forbid(unsafe_code)]
 
 pub mod error_utils;
+pub mod exception;
 pub mod info_tree {
     pub mod main;
 }
