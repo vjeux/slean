@@ -26,12 +26,18 @@ fn decl_parts(d: &LocalDecl) -> (FVarId, Expr, Option<Expr>) {
         LocalDeclView::Cdecl {
             fvar_id, r#type, ..
         } => (fvar_id.clone(), r#type.clone(), None),
+        // `value?` (`allowNondep := false`): a nondependent `let` has none.
         LocalDeclView::Ldecl {
             fvar_id,
             r#type,
             value,
+            nondep,
             ..
-        } => (fvar_id.clone(), r#type.clone(), Some(value.clone())),
+        } => (
+            fvar_id.clone(),
+            r#type.clone(),
+            (!nondep).then(|| value.clone()),
+        ),
         _ => unreachable!(),
     }
 }

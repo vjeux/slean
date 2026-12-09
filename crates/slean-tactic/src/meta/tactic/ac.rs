@@ -632,9 +632,9 @@ pub mod exports {
         super::rewrite_unnormalized_refl(m, &g).map(|()| Obj::boxed(0))
     }
 
-    pub fn ac_rfl_tactic(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+    pub fn ac_rfl_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::init_ports();
-        super::ac_rfl_tactic(t, &stx)
+        super::ac_rfl_tactic(t, stx)
     }
 
     pub fn ac_nf_hyp_meta(

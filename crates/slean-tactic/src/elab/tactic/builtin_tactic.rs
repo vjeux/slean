@@ -692,6 +692,21 @@ pub fn eval_subst_eqs(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
+    pub fn eval_tactic_seq_bracketed(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_tactic_seq_bracketed(t, &stx)
+    }
+
+    pub fn eval_tactic_c_dot(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_tactic_c_dot(t, &stx)
+    }
+
+    pub fn eval_focus(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_focus(t, &stx)
+    }
+
     pub fn eval_case(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_case(t, &stx)
@@ -858,15 +873,4 @@ pub fn eval_focus(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     all.extend(rest.iter().cloned());
     t.set_goals(List::from_vec(all));
     Ok(())
-}
-
-/// `evalDbgTrace`: `dbg_trace "msg"` (to standard error).
-pub fn eval_dbg_trace(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    match calls::is_str_lit_q(&syntax::arg(stx, 1)) {
-        None => throw_error(meta(t), calls::string_to_message_data("ill-formed syntax")),
-        Some(msg) => {
-            eprintln!("{msg}");
-            Ok(())
-        }
-    }
 }

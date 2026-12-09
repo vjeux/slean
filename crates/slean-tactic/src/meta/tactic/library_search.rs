@@ -370,9 +370,9 @@ fn results_obj(
 pub mod exports {
     use super::*;
 
-    pub fn is_abort_speculation(e: Exception) -> bool {
+    pub fn is_abort_speculation(e: &Exception) -> bool {
         crate::init_ports();
-        super::is_abort_speculation(&e)
+        super::is_abort_speculation(e)
     }
 
     pub fn library_search_symm(
@@ -392,7 +392,7 @@ pub mod exports {
     pub fn try_on_each(
         m: &mut MetaM<'_>,
         act: Obj,
-        candidates: LArray<Candidate>,
+        candidates: &LArray<Candidate>,
         collect_all: bool,
     ) -> MetaResult<lean_types::Option<LArray<Prod<List<MVarId>, MetavarContext>>>> {
         crate::init_ports();

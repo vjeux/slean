@@ -608,9 +608,10 @@ pub mod exports {
         mvar_id: MVarId,
         matcher_decl_name: Name,
         us: LArray<lean_types::lean::level::Level>,
-        params: LArray<Expr>,
+        params: &LArray<Expr>,
         discrs: LArray<Expr>,
     ) -> MetaResult<List<MVarId>> {
+        let params = params.clone();
         crate::init_ports();
         let us: Vec<_> = us.iter().cloned().collect();
         let params: Vec<_> = params.iter().cloned().collect();

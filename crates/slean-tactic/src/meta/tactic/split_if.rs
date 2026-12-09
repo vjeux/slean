@@ -513,7 +513,7 @@ pub mod exports {
     pub fn find_split_q(
         m: &mut MetaM<'_>,
         e: Expr,
-        kind: u8,
+        kind: lean_types::lean::meta::tactic::split_if::SplitKind,
         exception_set: lean_types::lean_std::data::hash_set::basic::HashSet<Expr>,
     ) -> MetaResult<lean_types::Option<Expr>> {
         crate::init_ports();
@@ -521,7 +521,7 @@ pub mod exports {
         let mut ex = Vec::new();
         exception_set.fold((), |(), x: &Expr| ex.push(x.clone()));
         Ok(
-            match super::find_split(m, e, SplitKind::from_u8(kind), &ex)? {
+            match super::find_split(m, e, SplitKind::from_u8(kind as u8), &ex)? {
                 Some(x) => lean_types::Option::some(x),
                 None => lean_types::Option::none(),
             },

@@ -330,9 +330,9 @@ pub fn find_rewrites(
 pub mod exports {
     use super::*;
 
-    pub fn rewrite_result_lemma(r: MetaRewriteResult) -> lean_types::Option<Expr> {
+    pub fn rewrite_result_lemma(r: &MetaRewriteResult) -> lean_types::Option<Expr> {
         crate::init_ports();
-        match super::rewrite_result_lemma(&r) {
+        match super::rewrite_result_lemma(r) {
             Some(e) => lean_types::Option::some(e),
             None => lean_types::Option::none(),
         }
@@ -340,7 +340,7 @@ pub mod exports {
 
     pub fn local_hypotheses(
         m: &mut MetaM<'_>,
-        except: List<FVarId>,
+        except: &List<FVarId>,
     ) -> MetaResult<LArray<Prod<Expr, Prod<lean_types::Boxed<bool>, Nat>>>> {
         use lean_types::BoxedApi;
         crate::init_ports();
@@ -364,9 +364,9 @@ pub mod exports {
         super::dischargable_with_rfl(m, &mctx, &e)
     }
 
-    pub fn new_goal(r: RewriteResult) -> lean_types::Option<Expr> {
+    pub fn new_goal(r: &RewriteResult) -> lean_types::Option<Expr> {
         crate::init_ports();
-        match super::new_goal(&r) {
+        match super::new_goal(r) {
             Some(e) => lean_types::Option::some(e),
             None => lean_types::Option::none(),
         }
@@ -381,11 +381,11 @@ pub mod exports {
         >,
         goal: MVarId,
         target: Expr,
-        forbidden: lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
+        forbidden: &lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
         side: SideConditions,
         stop_at_rfl: bool,
         max: Nat,
-        leave_percent: Nat,
+        leave_percent: &Nat,
     ) -> MetaResult<List<RewriteResult>> {
         crate::init_ports();
         super::find_rewrites(
@@ -394,11 +394,11 @@ pub mod exports {
             module_ref,
             &goal,
             &target,
-            &forbidden,
+            forbidden,
             side,
             stop_at_rfl,
             &max,
-            &leave_percent,
+            leave_percent,
         )
         .map(List::from_vec)
     }

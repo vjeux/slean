@@ -42,9 +42,9 @@ fn find_fvar(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<FVarId>> {
             Ok(None)
         };
     }
-    // `matchConstRec f (fun _ => return none) …`.
+    // `matchConstRec f (fun _ => return none) …` (MonadEnv's `matchConst`: `env.find?`).
     let Some(cinfo) =
-        lean_calls::lean::meta::get_unfoldable_const::get_unfoldable_const_q(m, decl_name)?
+        lean_calls::lean::environment::environment_find_q_(m.env().clone(), decl_name, false)
             .get()
             .cloned()
     else {
@@ -70,10 +70,18 @@ pub fn cases_on_stuck_lhs(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<Vec
     let target = crate::meta::tactic::util::get_type(m, mvar_id)?;
     let lhs = lean_calls::lean::meta::match_util::match_eq_h_eq_lhs_q(m, target)?;
     if let Some(p) = lhs.get() {
-        let lhs = p.fst().clone();
+        // `some (α, lhs)`.
+        let lhs = p.snd().clone();
         if let Some(fvar_id) = find_fvar(m, &lhs)? {
-            let subgoals =
-                crate::meta::tactic::cases::cases(m, mvar_id, &fvar_id, &[], false, None)?;
+            // The compiled `MVarId.cases` (the Rust port is switched off).
+            let subgoals = lean_calls::lean::meta::tactic::cases::m_var_id_cases(
+                m,
+                mvar_id.clone(),
+                fvar_id,
+                lean_obj::LArray::new(),
+                false,
+                lean_types::Option::none(),
+            )?;
             return Ok(subgoals
                 .iter()
                 .map(|s| s.to_induction_subgoal().mvar_id().clone())

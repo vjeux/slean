@@ -533,7 +533,12 @@ pub fn solve_mono_step(m: &mut MetaM<'_>, k: &FailK, goal: &MVarId) -> MetaResul
             let candidate = (first..first + calls::nat_to_usize(info.num_discrs()))
                 .all(|i| args.get(i).is_some_and(|a| a.loose_bvar_range() == 0));
             if candidate {
-                return crate::meta::tactic::split::split_match(m, goal, &e);
+                // The compiled `Split.splitMatch` (the Rust port is switched off).
+                return lean_calls::lean::meta::tactic::split::split_match(
+                    m,
+                    goal.clone(),
+                    e.clone(),
+                );
             }
         }
         fail_k(m, k, &f, &mono_thms)
@@ -577,10 +582,10 @@ pub mod exports {
 
     pub fn eval_monotonicity(
         t: &mut lean_types::monad::TacticM<'_>,
-        stx: lean_types::init::prelude::Syntax,
+        stx: &lean_types::init::prelude::Syntax,
     ) -> crate::runtime::TacticResult<()> {
         crate::init_ports();
-        super::eval_monotonicity(t, &stx)
+        super::eval_monotonicity(t, stx)
     }
 }
 

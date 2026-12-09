@@ -311,9 +311,9 @@ pub mod exports {
         super::mk_coe(m, &e, &ty)
     }
 
-    pub fn is_coe_of_q(m: &mut MetaM<'_>, e: Expr) -> MetaResult<lean_types::Option<Expr>> {
+    pub fn is_coe_of_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<lean_types::Option<Expr>> {
         crate::init_ports();
-        Ok(match super::is_coe_of(m, &e)? {
+        Ok(match super::is_coe_of(m, e)? {
             Some(x) => lean_types::Option::some(x),
             None => lean_types::Option::none(),
         })

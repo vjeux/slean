@@ -210,9 +210,9 @@ pub mod exports {
         super::get_simp_args(m, &e).map(lean_obj::LArray::from_vec)
     }
 
-    pub fn count_head_coes(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Nat> {
+    pub fn count_head_coes(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Nat> {
         crate::init_ports();
-        super::count_head_coes(m, &e).map(|n| Nat::from_u64(n as u64))
+        super::count_head_coes(m, e).map(|n| Nat::from_u64(n as u64))
     }
 
     pub fn count_coes(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Nat> {

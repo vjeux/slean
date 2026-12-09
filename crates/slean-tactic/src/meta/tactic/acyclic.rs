@@ -29,7 +29,7 @@ fn dotted(parts: &[&str]) -> Name {
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {
-    NAME_SIZE_OF.set(names::simple("sizeOf"));
+    NAME_SIZE_OF.set(dotted(&["SizeOf", "sizeOf"]));
     NAME_LT_OF_LT_OF_EQ.set(dotted(&["Nat", "lt_of_lt_of_eq"]));
     NAME_LT_IRREFL.set(dotted(&["Nat", "lt_irrefl"]));
     NAME_EQ.set(names::simple("Eq"));

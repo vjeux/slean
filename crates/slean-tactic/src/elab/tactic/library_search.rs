@@ -239,13 +239,18 @@ pub fn exact_q(
 
 /// The identifiers or terms of `using …` (`stx[2]`: optional, a separated list).
 fn required_of(stx: &Syntax) -> Option<Vec<Syntax>> {
-    syntax::get_optional(&syntax::arg(stx, 2)).map(|u| {
-        syntax::args(&syntax::arg(&u, 1))
+    // `(" using " term,+)?`: the optional node holds the atom and the list directly.
+    let opt = syntax::arg(stx, 2);
+    if syntax::args(&opt).is_empty() {
+        return None;
+    }
+    Some(
+        syntax::args(&syntax::arg(&opt, 1))
             .iter()
             .step_by(2)
             .cloned()
-            .collect()
-    })
+            .collect(),
+    )
 }
 
 /// `{} : LibrarySearchConfig`.

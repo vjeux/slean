@@ -1855,6 +1855,54 @@ pub fn eval_fun_cases(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod entry_exports {
     use super::*;
 
+    pub fn eval_alt(
+        t: &mut TacticM<'_>,
+        mvar_id: MVarId,
+        alt: Syntax,
+        add_info: lean_obj::Obj,
+    ) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_alt(t, &mvar_id, &alt, add_info)
+    }
+
+    pub fn check_alt_names(
+        t: &mut TacticM<'_>,
+        alts: &LArray<Alt>,
+        alts_syntax: &LArray<Syntax>,
+    ) -> TacticResult<()> {
+        crate::init_ports();
+        let a: Vec<Alt> = alts.iter().cloned().collect();
+        let s: Vec<Syntax> = alts_syntax.iter().cloned().collect();
+        super::check_alt_names(t, &a, &s)
+    }
+
+    pub fn get_user_generalizing_fvar_ids(
+        t: &mut TacticM<'_>,
+        stx: Syntax,
+    ) -> TacticResult<LArray<FVarId>> {
+        crate::init_ports();
+        super::get_user_generalizing_fvar_ids(t, &stx).map(LArray::from_vec)
+    }
+
+    pub fn elab_fun_target_call(
+        t: &mut TacticM<'_>,
+        cases: bool,
+        stx: Syntax,
+    ) -> TacticResult<Expr> {
+        crate::init_ports();
+        super::elab_fun_target_call(t, cases, &stx)
+    }
+
+    pub fn elab_fun_target(
+        t: &mut TacticM<'_>,
+        cases: bool,
+        stx: Syntax,
+    ) -> TacticResult<lean_types::Prod<ElimInfo, LArray<Expr>>> {
+        crate::init_ports();
+        super::elab_fun_target(t, cases, &stx)
+            .map(|(e, ts)| lean_types::Prod::new(e, LArray::from_vec(ts)))
+    }
+
     pub fn eval_induction(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_induction(t, &stx)
