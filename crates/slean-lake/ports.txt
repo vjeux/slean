@@ -369,3 +369,7 @@ _private.Lake.CLI.Init.0.Lake.InitTemplate.configFileContents = cli::init::confi
 # pending (batch off until the landing gate): Lake.findLeanCmdInstall? = config::install_path::find_lean_cmd_install_q
 # pending (batch off until the landing gate): Lake.findLeanInstall? = config::install_path::find_lean_install_q
 # pending (batch off until the landing gate): Lake.findInstall? = config::install_path::find_install_q
+# pending (batch off until the landing gate): Lake.PackageEntry.toJson = load::manifest::package_entry_to_json
+# pending (batch off until the landing gate): Lake.Manifest.toJson = load::manifest::manifest_to_json
+# pending (batch off until the landing gate): Lake.Manifest.save = load::manifest::manifest_save
+# pending (batch off until the landing gate): Lake.Manifest.saveEntries = load::manifest::manifest_save_entries
