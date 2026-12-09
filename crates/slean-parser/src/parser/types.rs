@@ -283,8 +283,17 @@ pub fn cache_key_beq(a: &ParserCacheKey, b: &ParserCacheKey) -> bool {
 
 /// `hash k = hash (k.pos, k.parserName)`.
 pub fn cache_key_hash(k: &ParserCacheKey) -> u64 {
-    let hpos = unsafe { lean_uint64_of_nat(k.pos().as_raw()) };
-    slean_rt::hash::lean_uint64_mix_hash(hpos, k.parser_name().hash())
+    cache_key_hash_of(
+        unsafe { lean_uint64_of_nat(k.pos().as_raw()) },
+        k.parser_name().hash(),
+    )
+}
+
+/// `hash (pos, parserName)` from `pos.byteIdx` (as a UInt64) and the name's hash. String.Pos.Raw's
+/// Hashable is derived (Init/Data/String/Hashable.lean): `mixHash 0 (hash byteIdx)`.
+fn cache_key_hash_of(byte_idx: u64, name_hash: u64) -> u64 {
+    let hpos = slean_rt::hash::lean_uint64_mix_hash(0, byte_idx);
+    slean_rt::hash::lean_uint64_mix_hash(hpos, name_hash)
 }
 
 /// `initCacheForInput input`.
@@ -1670,4 +1679,36 @@ pub fn red_arg_entry_points() -> Vec<*const ()> {
         l_Lean_Parser_ParserState_next_x27___redArg___boxed as *const (),
         l_Lean_Parser_instInhabitedParserFn___lam__0___boxed as *const (),
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // The runtime's panic path names this IO entry, which Lean's compiled code defines.
+    #[unsafe(no_mangle)]
+    extern "C" fn lean_io_eprintln(_s: O, _w: O) -> O {
+        unreachable!()
+    }
+
+    /// spec 024 FR9: the parser cache's keys hash as Lean's instances do (`hash (k.pos,
+    /// k.parserName)` over String.Pos.Raw's derived Hashable), so the entries a port inserts land
+    /// in the buckets where compiled code looks them up. The expected values are Lean v4.36.0's, from
+    /// `#eval hash ({ prec := 0, parserName := `term, pos := ⟨11⟩ } : ParserCacheKey)` and so on;
+    /// the name hashes are the ones Lean stores in those names.
+    #[test]
+    fn cache_key_hash_matches_lean() {
+        // `term` at 11
+        assert_eq!(
+            cache_key_hash_of(11, 0x777a_92fd_a2b5_e6bb),
+            1110825777336490646
+        );
+        // the anonymous name (hash 1723) at 0
+        assert_eq!(cache_key_hash_of(0, 1723), 10575033256927461068);
+        // `Lean.Parser.Term.attributes` at 1234567
+        assert_eq!(
+            cache_key_hash_of(1234567, 0x2328_7d19_a9c4_b842),
+            5780002676408565592
+        );
+    }
 }
