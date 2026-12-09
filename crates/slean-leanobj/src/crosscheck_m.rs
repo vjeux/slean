@@ -399,6 +399,51 @@ pub fn is_interrupted(r: *mut lean_object) -> bool {
     }
 }
 
+/// The state fields check mode does not compare (spec 002 FR14): Lean's caches, transparent by
+/// design, whose entries depend on what else ran. Each is `(fields of the state, the cache's
+/// field, fields of the cache)`, recognized by those shapes: `Core.State.cache` (a `Core.Cache`)
+/// and `Meta.State.cache` (a `Meta.Cache`).
+pub const CACHE_FIELDS: &[(u32, u32, u32)] = &[(10, 5, 2), (5, 1, 6)];
+
+/// State `s` (owned) with its cache field ([`CACHE_FIELDS`]) replaced by `box(0)`, or `s` itself
+/// when it is not a known state.
+///
+/// # Safety
+/// `s` is an owned reference to a live object.
+pub unsafe fn without_caches(s: *mut lean_object) -> *mut lean_object {
+    // SAFETY: `s` is live; a constructor's fields are read within its field count, and the copy
+    // takes a reference to each field it shares before `s` is released.
+    unsafe {
+        if lean_is_scalar(s) || lean_ptr_tag(s) != 0 {
+            return s;
+        }
+        let n = lean_ctor_num_objs(s);
+        let known = CACHE_FIELDS.iter().find(|&&(objs, k, m)| {
+            objs == n && {
+                let c = lean_ctor_get(s, k);
+                !lean_is_scalar(c) && lean_ptr_tag(c) == 0 && lean_ctor_num_objs(c) == m
+            }
+        });
+        let Some(&(_, k, _)) = known else {
+            return s;
+        };
+        let t = lean_alloc_ctor(0, n, 0);
+        for i in 0..n {
+            let f = if i == k {
+                lean_box(0)
+            } else {
+                lean_ctor_get(s, i)
+            };
+            if i != k {
+                lean_inc(f);
+            }
+            lean_ctor_set(t, i, f);
+        }
+        lean_dec(s);
+        t
+    }
+}
+
 unsafe fn serialize_states(
     refs: &[*mut lean_object],
     snapshot: &[*mut lean_object],
@@ -407,7 +452,9 @@ unsafe fn serialize_states(
         refs.iter()
             .zip(snapshot)
             .map(|(&r, &old)| {
-                let new = lean_st_ref_get(r);
+                let new = without_caches(lean_st_ref_get(r));
+                lean_inc(old);
+                let old = without_caches(old);
                 // The tasks a call starts finish at different times in the two runs.
                 let mut out = vec![crate::crosscheck::with_opaque_tasks(|| {
                     crate::crosscheck::structural(new, old, &mut FxHashMap::default())
@@ -420,6 +467,7 @@ unsafe fn serialize_states(
                     serialize_value_diff(new, old, &mut out, &mut ids);
                 }
                 lean_dec(new);
+                lean_dec(old);
                 out
             })
             .collect()
@@ -597,21 +645,23 @@ mod tests {
         }
     }
 
-    unsafe fn cons(x: usize, l: *mut lean_object) -> *mut lean_object {
-        unsafe {
+    /// `x :: l` (in the callers' unsafe blocks).
+    macro_rules! cons {
+        ($x:expr, $l:expr) => {{
             let c = lean_alloc_ctor(1, 2, 0);
-            lean_ctor_set(c, 0, lean_box(x));
-            lean_ctor_set(c, 1, l);
+            lean_ctor_set(c, 0, lean_box($x));
+            lean_ctor_set(c, 1, $l);
             c
-        }
+        }};
     }
 
-    unsafe fn ok(v: *mut lean_object) -> *mut lean_object {
-        unsafe {
+    /// `EStateM.Result.ok v` without its state (in the callers' unsafe blocks).
+    macro_rules! ok {
+        ($v:expr) => {{
             let r = lean_alloc_ctor(0, 1, 0);
-            lean_ctor_set(r, 0, v);
+            lean_ctor_set(r, 0, $v);
             r
-        }
+        }};
     }
 
     /// `modify fun s => { n := s.n + k, log := s.n :: s.log }; return s.n`, allocating `extra`
@@ -623,12 +673,43 @@ mod tests {
             let log = lean_ctor_get(s, 1);
             lean_inc(log);
             lean_dec(s);
-            let s2 = state(n + k, cons(n, log));
+            let s2 = state(n + k, cons!(n, log));
             lean_dec(lean_st_ref_put(r, s2));
             for _ in 0..extra {
-                lean_dec(ok(lean_box(0)));
+                lean_dec(ok!(lean_box(0)));
             }
-            ok(lean_box(n))
+            ok!(lean_box(n))
+        }
+    }
+
+    /// spec 002 FR14: runs whose states differ only in a known cache field (a `Meta.State`'s
+    /// `cache`) agree; a difference elsewhere in the state is still a mismatch.
+    #[test]
+    fn caches_are_not_compared() {
+        unsafe {
+            let meta_state = |cache: usize, other: usize| {
+                let c = lean_alloc_ctor(0, 6, 0);
+                for i in 0..6 {
+                    lean_ctor_set(c, i, lean_box(cache));
+                }
+                let s = lean_alloc_ctor(0, 5, 0);
+                lean_ctor_set(s, 0, lean_box(other));
+                lean_ctor_set(s, 1, c);
+                for i in 2..5 {
+                    lean_ctor_set(s, i, lean_box(0));
+                }
+                s
+            };
+            let r = lean_st_mk_ref(meta_state(0, 0));
+            let set = |cache: usize, other: usize| {
+                lean_dec(lean_st_ref_put(r, meta_state(cache, other)));
+                ok!(lean_box(0))
+            };
+            let c = compare(&[r], &[], || set(1, 7), || set(2, 7));
+            assert!(c.mismatches.is_empty(), "only the cache differs");
+            let c = compare(&[r], &[], || set(1, 7), || set(1, 8));
+            assert!(!c.mismatches.is_empty(), "another field differs");
+            lean_dec(r);
         }
     }
 
@@ -680,14 +761,14 @@ mod tests {
     fn owned_arguments_get_one_reference_per_run() {
         unsafe {
             let r = lean_st_mk_ref(state(0, lean_box(0)));
-            let arg = cons(7, lean_box(0));
+            let arg = cons!(7, lean_box(0));
             // Our own reference, to observe the count afterwards; the caller's is the other.
             lean_inc(arg);
             let seen = std::cell::RefCell::new(Vec::new());
             let consume = |x: *mut lean_object| {
                 seen.borrow_mut().push(lean_internal_get_rc(x));
                 lean_dec(x);
-                ok(lean_box(0))
+                ok!(lean_box(0))
             };
             let c = compare(&[r], &[arg], || consume(arg), || consume(arg));
             assert_eq!(c.mismatches, vec![]);
