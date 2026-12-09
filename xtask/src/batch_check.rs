@@ -347,6 +347,27 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 now.saturating_sub(mathlib_unix) as f64 / 3600.0,
                 MATHLIB_EVERY_SECS / 3600
             ));
+            // spec 040 FR23: the Mathlib canary on every batch in between.
+            let canary = work_dir(None).join("reports").join("mathlib-canary.json");
+            let canary_s = canary.to_string_lossy().to_string();
+            let c = xtask(&[
+                "oracle",
+                "mathlib-modules",
+                "--canary",
+                "--slean",
+                &normal_s,
+                "-j",
+                "20",
+                "--details",
+                "20",
+                "--strict",
+                "--no-latest",
+                "--json",
+                &canary_s,
+            ])?;
+            let (ok, line) = mathlib_line("mathlib canary", c.success(), &canary);
+            summaries.push(line);
+            failed |= !ok;
         }
     }
     // CI failures on main reach the committer (spec 004 FR1): where main went red since the

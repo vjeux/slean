@@ -149,7 +149,14 @@ fn run_one(
     };
     cmd.arg("--slean-env")
         .arg(format!("SLEAN_RUST={rust}"))
-        .args(["-j", &jobs.to_string(), "--details", "0", "--json"])
+        .args([
+            "-j",
+            &jobs.to_string(),
+            "--details",
+            "0",
+            "--no-latest",
+            "--json",
+        ])
         .arg(json)
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());

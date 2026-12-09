@@ -35,6 +35,14 @@ struct OracleArgs {
     /// Only items whose id contains one of these substrings.
     #[arg(long)]
     filter: Vec<String>,
+    /// Only the Mathlib canary (`crates/slean-oracle/data/mathlib-canary.txt`): modules that caught
+    /// regressions (spec 040 FR23), with `mathlib-modules`.
+    #[arg(long)]
+    canary: bool,
+    /// Don't write `<corpus>-latest.json` (runs that are not the corpus's latest state, such as
+    /// `--rust-bisect`'s).
+    #[arg(long)]
+    no_latest: bool,
     /// Skip items whose id contains one of these substrings.
     #[arg(long)]
     exclude: Vec<String>,
@@ -279,7 +287,7 @@ type Pass = (String, Vec<(String, String)>, Option<(String, PathBuf)>);
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let argv = std::iter::once("cargo xtask oracle".to_string()).chain(args);
-    let a = match OracleArgs::try_parse_from(argv) {
+    let mut a = match OracleArgs::try_parse_from(argv) {
         Ok(a) => a,
         Err(e) => {
             // --help and --version print and exit successfully; real errors exit with 2.
@@ -287,6 +295,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
     };
     process::install_signal_handlers();
+    if a.canary {
+        a.filter.extend(canary_modules(
+            &std::fs::read_to_string(repo_root().join(CANARY_FILE))
+                .map_err(|e| format!("{CANARY_FILE}: {e}"))?,
+        ));
+    }
     if a.corpus == "list" {
         for c in corpora::all() {
             println!("{:<12} {}", c.name(), c.description());
@@ -1131,7 +1145,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let latest = work
         .join("reports")
         .join(format!("{}-latest.json", corpus.name()));
-    report.write(&latest)?;
+    if !a.no_latest {
+        report.write(&latest)?;
+    }
     if let Some(p) = &a.json {
         report.write(p)?;
     }
@@ -1166,4 +1182,36 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         report.strict_verdict()?;
     }
     Ok(())
+}
+
+/// The Mathlib canary's file (spec 040 FR23).
+pub const CANARY_FILE: &str = "crates/slean-oracle/data/mathlib-canary.txt";
+
+/// The modules of the canary file: one per line, `#` comments and blank lines skipped.
+pub fn canary_modules(text: &str) -> Vec<String> {
+    text.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(str::to_string)
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 040 FR23: the canary is the file's modules, without its comments; the committed
+    /// file holds this morning's regressions.
+    #[test]
+    fn the_canary_lists_the_modules_that_caught_regressions() {
+        assert_eq!(
+            canary_modules("# why\nMathlib.A\n\n  Mathlib.B.C \n# more\n"),
+            vec!["Mathlib.A", "Mathlib.B.C"]
+        );
+        let text = std::fs::read_to_string(repo_root().join(CANARY_FILE)).unwrap();
+        let mods = canary_modules(&text);
+        assert!(mods.len() >= 60, "{} modules", mods.len());
+        assert!(mods.iter().all(|m| m.starts_with("Mathlib.")));
+        assert!(mods.contains(&"Mathlib.Algebra.Order.Floor.Defs".to_string()));
+    }
 }
