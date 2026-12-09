@@ -65,16 +65,11 @@ lean_obj::export! {
         l_Lean_Doc_Parser_blockquoteFn(O, O, O) -> O; // Lean.Doc.Parser.blockquoteFn def (Object, Object, Object) : Object
         l_Lean_Doc_Parser_blocks1Fn(O, O, O) -> O; // Lean.Doc.Parser.blocks1Fn def (Object, Object, Object) : Object
         l_Lean_Doc_Parser_blocksFn(O, O, O) -> O; // Lean.Doc.Parser.blocksFn def (Object, Object, Object) : Object
-        l_Lean_Doc_Parser_boldFn(O, O, O) -> O; // Lean.Doc.Parser.boldFn def (Object, Object, Object) : Object
         l_Lean_Doc_Parser_codeBlockFn(O, O, O) -> O; // Lean.Doc.Parser.codeBlockFn def (Object, Object, Object) : Object
-        l_Lean_Doc_Parser_codeFn(O, O, O) -> O; // Lean.Doc.Parser.codeFn def (Object, Object, Object) : Object
         l_Lean_Doc_Parser_definitionListFn(O, O, O) -> O; // Lean.Doc.Parser.definitionListFn def (Object, Object, Object) : Object
-        l_Lean_Doc_Parser_delimitedInlineFn(O, O, O) -> O; // Lean.Doc.Parser.delimitedInlineFn def (Object, Object, Object) : Object
         l_Lean_Doc_Parser_descItemFn(O, O, O) -> O; // Lean.Doc.Parser.descItemFn def (Object, Object, Object) : Object
         l_Lean_Doc_Parser_directiveFn(O, O, O) -> O; // Lean.Doc.Parser.directiveFn def (Object, Object, Object) : Object
         l_Lean_Doc_Parser_documentFn(O, O, O) -> O; // Lean.Doc.Parser.documentFn def (Object, Object, Object) : Object
-        l_Lean_Doc_Parser_emphFn(O, O, O) -> O; // Lean.Doc.Parser.emphFn def (Object, Object, Object) : Object
-        l_Lean_Doc_Parser_footnoteFn(O, O, O) -> O; // Lean.Doc.Parser.footnoteFn def (Object, Object, Object) : Object
         l_Lean_Doc_Parser_footnoteRefFn(O, O, O) -> O; // Lean.Doc.Parser.footnoteRefFn def (Object, Object, Object) : Object
         l_Lean_Doc_Parser_headerFn(O, O, O) -> O; // Lean.Doc.Parser.headerFn def (Object, Object, Object) : Object
         l_Lean_Doc_Parser_ifVerso(O, O) -> O; // Lean.Doc.Parser.ifVerso def (Object, Object) : Object
@@ -89,8 +84,6 @@ lean_obj::export! {
         l_Lean_Doc_Parser_ifVerso_formatter___boxed(O, O, O, O, O, O, O) -> O; // Lean.Doc.Parser.ifVerso.formatter (boxed)
         l_Lean_Doc_Parser_ifVerso_parenthesizer(O, O, O, O, O, O) -> O; // Lean.Doc.Parser.ifVerso.parenthesizer def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Doc_Parser_ifVerso_parenthesizer___boxed(O, O, O, O, O, O, O) -> O; // Lean.Doc.Parser.ifVerso.parenthesizer (boxed)
-        l_Lean_Doc_Parser_imageFn(O, O, O) -> O; // Lean.Doc.Parser.imageFn def (Object, Object, Object) : Object
-        l_Lean_Doc_Parser_inlineFn(O, O, O) -> O; // Lean.Doc.Parser.inlineFn def (Object, Object, Object) : Object
         l_Lean_Doc_Parser_instBEqOrderedListType_beq(u8, u8) -> u8; // Lean.Doc.Parser.instBEqOrderedListType.beq def (UInt8, UInt8) : UInt8
         l_Lean_Doc_Parser_instBEqOrderedListType_beq___boxed(O, O) -> O; // Lean.Doc.Parser.instBEqOrderedListType.beq (boxed)
         l_Lean_Doc_Parser_instBEqUnorderedListType_beq(u8, u8) -> u8; // Lean.Doc.Parser.instBEqUnorderedListType.beq def (UInt8, UInt8) : UInt8
@@ -106,14 +99,12 @@ lean_obj::export! {
         l_Lean_Doc_Parser_instReprOrderedListType_repr___boxed(O, O) -> O; // Lean.Doc.Parser.instReprOrderedListType.repr (boxed)
         l_Lean_Doc_Parser_instReprUnorderedListType_repr(u8, O) -> O; // Lean.Doc.Parser.instReprUnorderedListType.repr def (UInt8, @& TObject) : TObject
         l_Lean_Doc_Parser_instReprUnorderedListType_repr___boxed(O, O) -> O; // Lean.Doc.Parser.instReprUnorderedListType.repr (boxed)
-        l_Lean_Doc_Parser_linkFn(O, O, O) -> O; // Lean.Doc.Parser.linkFn def (Object, Object, Object) : Object
         l_Lean_Doc_Parser_linkRefFn(O, O, O) -> O; // Lean.Doc.Parser.linkRefFn def (Object, Object, Object) : Object
         l_Lean_Doc_Parser_listItemFn(O, O, O, O) -> O; // Lean.Doc.Parser.listItemFn def (Object, Object, Object, Object) : Object
         l_Lean_Doc_Parser_locateError(O, O, O) -> O; // Lean.Doc.Parser.locateError def (@& Object, TObject, Object) : Object
         l_Lean_Doc_Parser_locateError___boxed(O, O, O) -> O; // Lean.Doc.Parser.locateError (boxed)
         l_Lean_Doc_Parser_lookaheadOrderedListMarker(O, O, O) -> O; // Lean.Doc.Parser.lookaheadOrderedListMarker def (Object, Object, Object) : Object
         l_Lean_Doc_Parser_lookaheadUnorderedListMarker(O, O, O) -> O; // Lean.Doc.Parser.lookaheadUnorderedListMarker def (Object, Object, Object) : Object
-        l_Lean_Doc_Parser_mathFn(O, O, O) -> O; // Lean.Doc.Parser.mathFn def (Object, Object, Object) : Object
         l_Lean_Doc_Parser_metadataBlockFn(O, O, O) -> O; // Lean.Doc.Parser.metadataBlockFn def (Object, Object, Object) : Object
         l_Lean_Doc_Parser_metadataContents_formatter(O, O, O, O) -> O; // Lean.Doc.Parser.metadataContents.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Doc_Parser_metadataContents_formatter___boxed(O, O, O, O, O) -> O; // Lean.Doc.Parser.metadataContents.formatter (boxed)
@@ -121,13 +112,9 @@ lean_obj::export! {
         l_Lean_Doc_Parser_metadataContents_parenthesizer___boxed(O, O, O, O, O) -> O; // Lean.Doc.Parser.metadataContents.parenthesizer (boxed)
         l_Lean_Doc_Parser_orderedListFn(O, O, O) -> O; // Lean.Doc.Parser.orderedListFn def (Object, Object, Object) : Object
         l_Lean_Doc_Parser_paraFn(O, O, O) -> O; // Lean.Doc.Parser.paraFn def (Object, Object, Object) : Object
-        l_Lean_Doc_Parser_roleFn(O, O, O) -> O; // Lean.Doc.Parser.roleFn def (Object, Object, Object) : Object
         l_Lean_Doc_Parser_setStartLeading(O, O) -> O; // Lean.Doc.Parser.setStartLeading def (TObject, TObject) : TObject
         l_Lean_Doc_Parser_skipFn___redArg(O) -> O; // Lean.Doc.Parser.skipFn._redArg def (@& Object) : Object
         l_Lean_Doc_Parser_skipFn___redArg___boxed(O) -> O; // Lean.Doc.Parser.skipFn._redArg (boxed)
-        l_Lean_Doc_Parser_textFn(O, O, O) -> O; // Lean.Doc.Parser.textFn def (Object, Object, Object) : Object
-        l_Lean_Doc_Parser_textLineFn(O, u8, O, O) -> O; // Lean.Doc.Parser.textLineFn def (Object, UInt8, Object, Object) : Object
-        l_Lean_Doc_Parser_textLineFn___boxed(O, O, O, O) -> O; // Lean.Doc.Parser.textLineFn (boxed)
         l_Lean_Doc_Parser_unorderedListFn(O, O, O) -> O; // Lean.Doc.Parser.unorderedListFn def (Object, Object, Object) : Object
         l_Lean_Doc_Parser_withoutVersoSyntax(O) -> O; // Lean.Doc.Parser.withoutVersoSyntax def (Object) : Object
         l_Lean_Doc_Parser_withoutVersoSyntax_formatter(O, O, O, O, O) -> O; // Lean.Doc.Parser.withoutVersoSyntax.formatter def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -472,6 +459,70 @@ lean_obj::export! {
     port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.newlineOrUnexpected" = crate::safe::doc_entries::newline_or_unexpected {
         fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_newlineOrUnexpected(x0: lean_obj::LString, x1: &lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
         boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_newlineOrUnexpected___boxed;
+    }
+    port "Lean.Doc.Parser.emphFn" = crate::safe::doc_entries::emph_fn {
+        fn l_Lean_Doc_Parser_emphFn(x0: lean_types::lean::doc_string::parser::InlineCtxt, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
+    port "Lean.Doc.Parser.boldFn" = crate::safe::doc_entries::bold_fn {
+        fn l_Lean_Doc_Parser_boldFn(x0: lean_types::lean::doc_string::parser::InlineCtxt, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
+    port "Lean.Doc.Parser.codeFn" = crate::safe::doc_entries::code_fn {
+        fn l_Lean_Doc_Parser_codeFn(x0: lean_types::lean::doc_string::parser::InlineCtxt, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
+    port "Lean.Doc.Parser.mathFn" = crate::safe::doc_entries::math_fn {
+        fn l_Lean_Doc_Parser_mathFn(x0: lean_types::lean::doc_string::parser::InlineCtxt, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
+    port "Lean.Doc.Parser.textFn" = crate::safe::doc_entries::text_fn {
+        fn l_Lean_Doc_Parser_textFn(x0: lean_types::lean::doc_string::parser::InlineCtxt, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
+    port "Lean.Doc.Parser.linkFn" = crate::safe::doc_entries::link_fn {
+        fn l_Lean_Doc_Parser_linkFn(x0: lean_types::lean::doc_string::parser::InlineCtxt, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
+    port "Lean.Doc.Parser.footnoteFn" = crate::safe::doc_entries::footnote_fn {
+        fn l_Lean_Doc_Parser_footnoteFn(x0: lean_types::lean::doc_string::parser::InlineCtxt, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
+    port "Lean.Doc.Parser.imageFn" = crate::safe::doc_entries::image_fn {
+        fn l_Lean_Doc_Parser_imageFn(x0: lean_obj::Obj, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
+    port "Lean.Doc.Parser.roleFn" = crate::safe::doc_entries::role_fn {
+        fn l_Lean_Doc_Parser_roleFn(x0: lean_types::lean::doc_string::parser::InlineCtxt, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
+    port "Lean.Doc.Parser.delimitedInlineFn" = crate::safe::doc_entries::delimited_inline_fn {
+        fn l_Lean_Doc_Parser_delimitedInlineFn(x0: lean_types::lean::doc_string::parser::InlineCtxt, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
+    port "Lean.Doc.Parser.inlineFn" = crate::safe::doc_entries::inline_fn {
+        fn l_Lean_Doc_Parser_inlineFn(x0: lean_types::lean::doc_string::parser::InlineCtxt, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
+    port "Lean.Doc.Parser.textLineFn" = crate::safe::doc_entries::text_line_fn {
+        fn l_Lean_Doc_Parser_textLineFn(x0: lean_types::lean::doc_string::parser::InlineCtxt, x1: bool, x2: lean_types::lean::parser::types::ParserContext, x3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+        boxed l_Lean_Doc_Parser_textLineFn___boxed;
+    }
+    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.codeBoundarySpacesToWs" = crate::safe::doc_entries::code_boundary_spaces_to_ws {
+        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_codeBoundarySpacesToWs(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
+    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.linebreakFn" = crate::safe::doc_entries::linebreak_fn {
+        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_linebreakFn(x0: &lean_types::lean::doc_string::parser::InlineCtxt, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_linebreakFn___boxed;
+    }
+    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.notInLink" = crate::safe::doc_entries::not_in_link {
+        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_notInLink(x0: &lean_types::lean::doc_string::parser::InlineCtxt, x1: &lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_notInLink___boxed;
+        red_arg l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_notInLink___redArg(x0 borrowed, x2) boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_notInLink___redArg___boxed;
+    }
+    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.InlineCtxt.inner" = crate::safe::doc_entries::inline_ctxt_inner {
+        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_InlineCtxt_inner(x0: lean_types::lean::doc_string::parser::InlineCtxt) -> lean_types::lean::doc_string::parser::InlineCtxt;
+    }
+    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.linkTargetFn" = crate::safe::doc_entries::link_target_fn {
+        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_linkTargetFn(x0: lean_obj::Obj, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
+    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.linkTargetFn.notUrlEnd" = crate::safe::doc_entries::link_target_fn_not_url_end {
+        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_linkTargetFn_notUrlEnd(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
+    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.codeFn.codeContentsFn" = crate::safe::doc_entries::code_fn_code_contents_fn {
+        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_codeFn_codeContentsFn(x0: lean_obj::Nat, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
+    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.codeFn.codeLine" = crate::safe::doc_entries::code_fn_code_line {
+        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_codeFn_codeLine(x0: lean_types::lean::doc_string::parser::InlineCtxt, x1: lean_obj::Nat, x2: lean_types::lean::parser::types::ParserContext, x3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
     }
 }
 

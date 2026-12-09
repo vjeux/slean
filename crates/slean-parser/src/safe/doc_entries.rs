@@ -507,3 +507,98 @@ pub fn ref_name_fn(description: LString, c: ParserContext, s: ParserState) -> Pa
 pub fn newline_or_unexpected(msg: LString, c: &ParserContext, s: ParserState) -> ParserState {
     d::newline_or_unexpected(&msg, c, s)
 }
+
+// Part 5.
+
+use lean_types::lean::doc_string::parser::InlineCtxt;
+
+/// `emphFn`.
+pub fn emph_fn(ctxt: InlineCtxt, c: ParserContext, s: ParserState) -> ParserState {
+    d::emph_fn(&ctxt, &c, s)
+}
+/// `boldFn`.
+pub fn bold_fn(ctxt: InlineCtxt, c: ParserContext, s: ParserState) -> ParserState {
+    d::bold_fn(&ctxt, &c, s)
+}
+/// `codeFn`.
+pub fn code_fn(ctxt: InlineCtxt, c: ParserContext, s: ParserState) -> ParserState {
+    d::code_fn(&ctxt, &c, s)
+}
+/// `mathFn`.
+pub fn math_fn(ctxt: InlineCtxt, c: ParserContext, s: ParserState) -> ParserState {
+    d::math_fn(&ctxt, &c, s)
+}
+/// `textFn`.
+pub fn text_fn(ctxt: InlineCtxt, c: ParserContext, s: ParserState) -> ParserState {
+    d::text_fn(&ctxt, &c, s)
+}
+/// `linkFn`.
+pub fn link_fn(ctxt: InlineCtxt, c: ParserContext, s: ParserState) -> ParserState {
+    d::link_fn(&ctxt, &c, s)
+}
+/// `footnoteFn`.
+pub fn footnote_fn(ctxt: InlineCtxt, c: ParserContext, s: ParserState) -> ParserState {
+    d::footnote_fn(&ctxt, &c, s)
+}
+/// `imageFn`.
+pub fn image_fn(tail: Obj, c: ParserContext, s: ParserState) -> ParserState {
+    d::image_fn(&cl(&tail), &c, s)
+}
+/// `roleFn`.
+pub fn role_fn(ctxt: InlineCtxt, c: ParserContext, s: ParserState) -> ParserState {
+    d::role_fn(&ctxt, &c, s)
+}
+/// `delimitedInlineFn`.
+pub fn delimited_inline_fn(ctxt: InlineCtxt, c: ParserContext, s: ParserState) -> ParserState {
+    d::delimited_inline_fn(&ctxt, &c, s)
+}
+/// `inlineFn`.
+pub fn inline_fn(ctxt: InlineCtxt, c: ParserContext, s: ParserState) -> ParserState {
+    d::inline_fn(&ctxt, &c, s)
+}
+/// `textLineFn`.
+pub fn text_line_fn(
+    ctxt: InlineCtxt,
+    record_trailing: bool,
+    c: ParserContext,
+    s: ParserState,
+) -> ParserState {
+    d::text_line_fn(&ctxt, record_trailing, &c, s)
+}
+/// `codeBoundarySpacesToWs`.
+pub fn code_boundary_spaces_to_ws(c: ParserContext, s: ParserState) -> ParserState {
+    d::code_boundary_spaces_to_ws(&c, s)
+}
+/// `linebreakFn`.
+pub fn linebreak_fn(ctxt: &InlineCtxt, c: ParserContext, s: ParserState) -> ParserState {
+    d::linebreak_fn(ctxt, &c, s)
+}
+/// `notInLink`.
+pub fn not_in_link(ctxt: &InlineCtxt, _c: &ParserContext, s: ParserState) -> ParserState {
+    d::not_in_link(ctxt, s)
+}
+/// `InlineCtxt.inner`.
+pub fn inline_ctxt_inner(ctxt: InlineCtxt) -> InlineCtxt {
+    d::inline_ctxt_inner(&ctxt)
+}
+/// `linkTargetFn`.
+pub fn link_target_fn(tail: Obj, c: ParserContext, s: ParserState) -> ParserState {
+    d::link_target_fn(&cl(&tail), &c, s)
+}
+/// `linkTargetFn.notUrlEnd`.
+pub fn link_target_fn_not_url_end(c: ParserContext, s: ParserState) -> ParserState {
+    d::inline_parts::not_url_end(&c, s)
+}
+/// `codeFn.codeContentsFn`.
+pub fn code_fn_code_contents_fn(max_count: Nat, c: ParserContext, s: ParserState) -> ParserState {
+    d::inline_parts::code_contents_fn(usize_of(&max_count), &c, s)
+}
+/// `codeFn.codeLine`.
+pub fn code_fn_code_line(
+    ctxt: InlineCtxt,
+    max_count: Nat,
+    c: ParserContext,
+    s: ParserState,
+) -> ParserState {
+    d::inline_parts::code_line(&ctxt, usize_of(&max_count), &c, s)
+}

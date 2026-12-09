@@ -104,3 +104,8 @@ lean_obj::import! {
     pub pap fn push_none_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Parser_pushNone___lam__0___boxed" / 2;
     pub pap fn skip_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Parser_skip___lam__0___boxed" / 2;
 }
+
+lean_obj::import! {
+    /// `skipFn` (`Lean.Doc.Parser`) as compiled Lean passes it: the closure of its boxed form.
+    pub pap fn doc_skip_fn_pap() -> lean_obj::closure::Closure = "l_Lean_Doc_Parser_skipFn___boxed" / 2;
+}

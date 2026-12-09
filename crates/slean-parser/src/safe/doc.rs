@@ -1950,3 +1950,1144 @@ pub mod arg_parts {
         super::with_parens(tail, closes, ini_sz, c, s)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Part 5: the inline parsers (lines 270-318 and 1060-1385)
+
+use lean_calls::lean::doc_string::syntax as dsyn;
+use lean_types::lean::doc_string::parser::{InlineCtxt, InlineCtxtApi};
+
+fn ok_then(s: ParserState, f: impl FnOnce(ParserState) -> ParserState) -> ParserState {
+    if has_error(&s) { s } else { f(s) }
+}
+
+/// `codeBoundarySpacesToWs`: the boundary spaces of the inline code on top of the stack become
+/// the delimiters' trailing whitespace.
+pub fn code_boundary_spaces_to_ws(c: &ParserContext, s: ParserState) -> ParserState {
+    let code_kind = dsyn::VERSO_CODE_KIND.get().clone();
+    let line_kind = dsyn::VERSO_CODE_LINE_KIND.get().clone();
+    let top = stack_back(s.stx_stack());
+    let parts = match top.view() {
+        SyntaxView::Node { info, kind, args } if *kind == code_kind && args.len() == 1 => {
+            match args.iter().next().map(|a| a.view()) {
+                Some(SyntaxView::Node {
+                    info: info2,
+                    kind: k2,
+                    args: lines,
+                }) if *k2 == null_kind() => Some((
+                    info.clone(),
+                    info2.clone(),
+                    lines.iter().cloned().collect::<Vec<_>>(),
+                )),
+                _ => None,
+            }
+        }
+        _ => None,
+    };
+    let Some((info, info2, lines)) = parts else {
+        let msg = format!(
+            "internal error: expected inline code content on stack top, got {}",
+            lean_calls::init::data::format::basic::pretty(
+                lean_calls::init::data::format::syntax::format_stx(
+                    top.clone(),
+                    lean_types::Option::none(),
+                    false
+                ),
+                lean_calls::init::data::format::basic::DEF_WIDTH.get(),
+                Nat::small(0),
+                Nat::small(0),
+            )
+            .as_str()
+        );
+        return mk_error(s, &msg);
+    };
+    let text: String = lines
+        .iter()
+        .map(|l| {
+            lean_calls::init::meta::defs::is_lit_q(&line_kind, l)
+                .get()
+                .map(|x| x.as_str().to_owned())
+                .unwrap_or_default()
+        })
+        .collect();
+    if !dsyn::verso_code_boundary_spaces(LString::new(&text)) {
+        return s;
+    }
+    let original_line = |l: &Syntax| match l.view() {
+        SyntaxView::Node { kind, args, .. } if *kind == line_kind && args.len() == 1 => matches!(
+            args.iter().next().map(|a| a.view()),
+            Some(SyntaxView::Atom { info, .. }) if matches!(info.view(), SourceInfoView::Original { .. })
+        ),
+        _ => false,
+    };
+    if !lines.iter().all(original_line) {
+        return mk_error(
+            s,
+            "internal error: expected code lines with original source info",
+        );
+    }
+    let line_start = |l: &Syntax| -> Option<usize> {
+        match l.view() {
+            SyntaxView::Node { args, .. } if args.len() == 1 => {
+                match args.iter().next().map(|a| a.view()) {
+                    Some(SyntaxView::Atom { info, .. }) => match info.view() {
+                        SourceInfoView::Original { pos: p, .. } => Some(pos_usize(p)),
+                        _ => None,
+                    },
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
+    };
+    let drop_first = |l: &Syntax| -> Syntax {
+        if let SyntaxView::Node { info, kind, args } = l.view() {
+            if args.len() == 1 {
+                if let Some(SyntaxView::Atom { info: ai, val }) =
+                    args.iter().next().map(|a| a.view())
+                {
+                    if let SourceInfoView::Original {
+                        leading,
+                        pos: start,
+                        trailing,
+                        end_pos,
+                    } = ai.view()
+                    {
+                        let st1 = pos(pos_usize(start) + 1);
+                        let lead =
+                            SubstringRaw::mk(leading.str().clone(), st1.clone(), st1.clone());
+                        let v: String = val.as_str().chars().skip(1).collect();
+                        let atom = Syntax::atom(
+                            original(lead, st1, trailing.clone(), end_pos.clone()),
+                            LString::new(&v),
+                        );
+                        return Syntax::node(
+                            info.clone(),
+                            kind.clone(),
+                            LArray::from_vec(vec![atom]),
+                        );
+                    }
+                }
+            }
+        }
+        l.clone()
+    };
+    let drop_last = |l: &Syntax| -> Syntax {
+        if let SyntaxView::Node { info, kind, args } = l.view() {
+            if args.len() == 1 {
+                if let Some(SyntaxView::Atom { info: ai, val }) =
+                    args.iter().next().map(|a| a.view())
+                {
+                    if let SourceInfoView::Original {
+                        leading,
+                        pos: start,
+                        trailing,
+                        end_pos,
+                    } = ai.view()
+                    {
+                        let tstart = pos(pos_usize(trailing.start_pos()).saturating_sub(1));
+                        let trail = SubstringRaw::mk(
+                            trailing.str().clone(),
+                            tstart,
+                            trailing.stop_pos().clone(),
+                        );
+                        let stop = pos(pos_usize(end_pos).saturating_sub(1));
+                        let mut v: Vec<char> = val.as_str().chars().collect();
+                        v.pop();
+                        let v: String = v.into_iter().collect();
+                        let atom = Syntax::atom(
+                            original(leading.clone(), start.clone(), trail, stop),
+                            LString::new(&v),
+                        );
+                        return Syntax::node(
+                            info.clone(),
+                            kind.clone(),
+                            LArray::from_vec(vec![atom]),
+                        );
+                    }
+                }
+            }
+        }
+        l.clone()
+    };
+    let n = lines.len();
+    let mut new_lines = lines.clone();
+    if n > 0 {
+        new_lines[0] = drop_first(&new_lines[0]);
+        new_lines[n - 1] = drop_last(&new_lines[n - 1]);
+    }
+    match lines.first().and_then(line_start) {
+        None => mk_error(
+            s,
+            "internal error: expected code lines with original source info",
+        ),
+        Some(start) => {
+            let s = pop_syntax(s);
+            let base = state_stack_size(&s).saturating_sub(1);
+            let (s, extended) = extend_trailing_above(&input_str(c), base, &pos(start + 1), s);
+            if extended {
+                let inner = Syntax::node(info2, null_kind(), LArray::from_vec(new_lines));
+                push_syntax(
+                    s,
+                    Syntax::node(info, code_kind, LArray::from_vec(vec![inner])),
+                )
+            } else {
+                mk_error(
+                    s,
+                    "internal error: expected a token below the inline code content",
+                )
+            }
+        }
+    }
+}
+
+/// `linebreakFn ctxt`.
+pub fn linebreak_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> ParserState {
+    if ctxt.allow_newlines() {
+        let ini_sz = state_stack_size(&s);
+        let s = as_token_with(
+            |c, s| {
+                if line_continues(c, &s) {
+                    skip_ch_fn('\n' as u32, c, s)
+                } else {
+                    mk_error(s, "newline")
+                }
+            },
+            eat_spaces,
+            c,
+            s,
+        );
+        mk_node(s, doc_name(&["Inline", "linebreak"]), ini_sz)
+    } else {
+        b::error_fn(ls("Newlines not allowed here"), s)
+    }
+}
+
+/// `notInLink ctxt`.
+pub fn not_in_link(ctxt: &InlineCtxt, s: ParserState) -> ParserState {
+    if ctxt.in_link() {
+        mk_unexpected_error(s, ls("a link inside a link"), List::nil(), true)
+    } else {
+        s
+    }
+}
+
+/// `InlineCtxt.inner ctxt`: no trailing whitespace parser.
+pub fn inline_ctxt_inner(ctxt: &InlineCtxt) -> InlineCtxt {
+    ctxt.clone()
+        .with_tail(super::imports::doc_skip_fn_pap().into_obj())
+}
+
+fn tail_of(ctxt: &InlineCtxt) -> Closure {
+    Closure::from_obj(ctxt.tail().clone())
+}
+
+/// Which depth `emphLike` tracks.
+#[derive(Clone, Copy)]
+pub enum Emph {
+    Emph,
+    Bold,
+}
+
+impl Emph {
+    fn get(self, ctxt: &InlineCtxt) -> Option<usize> {
+        let d = match self {
+            Emph::Emph => ctxt.emph_depth(),
+            Emph::Bold => ctxt.bold_depth(),
+        };
+        d.get().map(|n| n.to_small().unwrap_or(usize::MAX))
+    }
+    fn set(self, ctxt: &InlineCtxt, v: usize) -> InlineCtxt {
+        let v = lean_types::Option::some(Nat::small(v));
+        match self {
+            Emph::Emph => ctxt.clone().with_emph_depth(v),
+            Emph::Bold => ctxt.clone().with_bold_depth(v),
+        }
+    }
+}
+
+/// `emphLike name delimKind char what plural noun getter setter ctxt` (for `emphFn`/`boldFn`).
+#[allow(clippy::too_many_arguments)]
+fn emph_like(
+    name: Name,
+    delim_kind: Name,
+    ch: char,
+    what: &str,
+    plural: &str,
+    noun: &str,
+    which: Emph,
+    ctxt: &InlineCtxt,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let outer_sz = state_stack_size(&s);
+    let open_pos = state_pos(&s);
+    let chu = ch as u32;
+    // the opener: `atomicFn' (nodeFn delimKind <| asTokenFn (asTokenFn (opener ctxt) >> notFollowedByFn (…) "…"))`
+    let depth = which.get(ctxt);
+    let (what_s, plural_s, noun_s) = (what.to_owned(), plural.to_owned(), noun.to_owned());
+    let dk = delim_kind.clone();
+    let opener_tok = rs(move |c, s| {
+        let sz = state_stack_size(&s);
+        let (what_s, plural_s, noun_s) = (what_s.clone(), plural_s.clone(), noun_s.clone());
+        let s = as_token_with(
+            move |c, s| {
+                let s = as_token_with(
+                    move |c, s| match depth {
+                        None => {
+                            let msg = format!("{plural_s} to open {noun_s}");
+                            let p = rs(move |c, s| expect_char(chu, &msg, c, s));
+                            b::many1_fn(&p, c, s)
+                        }
+                        Some(0) | Some(1) => mk_unexpected_error(
+                            s,
+                            LString::new(&format!("no room left to {what_s} here")),
+                            List::nil(),
+                            true,
+                        ),
+                        Some(d) => {
+                            let s =
+                                expect_char(chu, &format!("'{ch}' to open nested {noun_s}"), c, s);
+                            ok_then(s, |s| {
+                                let one = rs(move |c, s| {
+                                    b::satisfy_fn(
+                                        CharPred::Lean(&rs_char_pred(move |x| x == chu)),
+                                        &LString::new(&ch.to_string()),
+                                        c,
+                                        s,
+                                    )
+                                });
+                                at_most_fn(
+                                    &Nat::small(d - 2),
+                                    &one,
+                                    &LString::new(&format!("at most {} {}", d - 1, plural_s)),
+                                    c,
+                                    s,
+                                )
+                            })
+                        }
+                    },
+                    skip_fn,
+                    c,
+                    s,
+                );
+                ok_then(s, |s| {
+                    let sp = rs(|c, s| {
+                        alternatives(
+                            vec![
+                                rs(|c, s| b::ch_fn(' ' as u32, false, c, s)),
+                                rs(|c, s| b::ch_fn('\n' as u32, false, c, s)),
+                            ],
+                            c,
+                            s,
+                        )
+                    });
+                    b::not_followed_by_fn(&sp, &ls("space or newline after opener"), c, s)
+                })
+            },
+            skip_fn,
+            c,
+            s,
+        );
+        mk_node(s, dk.clone(), sz)
+    });
+    let s = atomic_fn_prime(&opener_tok, c, s);
+    let s = ok_then(s, |s| {
+        let ctxt = ctxt.clone();
+        let noun_s = noun.to_owned();
+        let body = rs(move |c, s| {
+            let open_stop = state_pos(&s);
+            let count = open_stop - open_pos;
+            let delimiter = input_extract(input(c), open_pos, open_stop);
+            let inner = inline_ctxt_inner(&which.set(&ctxt, count));
+            let p = rs(move |c, s| inline_fn(&inner, c, s));
+            let s = b::many_fn(&p, c, s);
+            let s = ok_then(s, |s| {
+                unterminated_at_end(
+                    &pos(open_pos),
+                    &pos(open_stop),
+                    &LString::new(&noun_s),
+                    false,
+                    c,
+                    s,
+                )
+            });
+            ok_then(s, |s| {
+                let sz = state_stack_size(&s);
+                let tail = tail_of(&ctxt);
+                let msg = format!("'{}' to close {noun_s}", delimiter.as_str());
+                let s = as_token_with(
+                    move |c, s| {
+                        let closer = rs(move |c, s| {
+                            let s = no_space_before(chu, c, s);
+                            ok_then(s, |s| {
+                                let m = msg.clone();
+                                let p = rs(move |c, s| expect_char(chu, &m, c, s));
+                                rep_fn(&Nat::small(count), &p, c, s)
+                            })
+                        });
+                        atomic_fn_prime(&closer, c, s)
+                    },
+                    |c, s| run(&tail, c, s),
+                    c,
+                    s,
+                );
+                mk_node(s, delim_kind.clone(), sz)
+            })
+        });
+        recover_skip(&body, c, s)
+    });
+    mk_node(s, name, outer_sz)
+}
+
+fn expect_char(ch: u32, expected: &str, c: &ParserContext, s: ParserState) -> ParserState {
+    let i = state_pos(&s);
+    if at_end(c, i) {
+        mk_eoi_error(s, List::from_vec(vec![LString::new(expected)]))
+    } else if get(c, i) == ch {
+        next(s, input(c), i)
+    } else {
+        let msg = format!("unexpected {}", describe_char(get(c, i)).as_str());
+        mk_unexpected_error(
+            s,
+            LString::new(&msg),
+            List::from_vec(vec![LString::new(expected)]),
+            true,
+        )
+    }
+}
+
+/// `emphLike.noSpaceBefore`.
+fn no_space_before(ch: u32, c: &ParserContext, s: ParserState) -> ParserState {
+    let p = state_pos(&s);
+    if p == 0 {
+        return s;
+    }
+    let prior = get(c, input_prev(input(c), p));
+    if b::is_whitespace(prior) {
+        let ch = char::from_u32(ch).unwrap_or('\u{fffd}');
+        mk_unexpected_error(
+            s,
+            LString::new(&format!("unexpected space before the closing '{ch}'")),
+            List::nil(),
+            true,
+        )
+    } else {
+        s
+    }
+}
+
+/// `emphFn ctxt`.
+pub fn emph_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> ParserState {
+    emph_like(
+        doc_name(&["Inline", "emph"]),
+        doc_name(&["emphDelimiter"]),
+        '_',
+        "emphasize",
+        "underscores",
+        "emphasis",
+        Emph::Emph,
+        ctxt,
+        c,
+        s,
+    )
+}
+
+/// `boldFn ctxt`.
+pub fn bold_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> ParserState {
+    emph_like(
+        doc_name(&["Inline", "bold"]),
+        doc_name(&["boldDelimiter"]),
+        '*',
+        "bold",
+        "asterisks",
+        "bold text",
+        Emph::Bold,
+        ctxt,
+        c,
+        s,
+    )
+}
+
+/// `codeFn.codeContentsFn maxCount`.
+fn code_contents_fn(max_count: usize, c: &ParserContext, s: ParserState) -> ParserState {
+    let ticks = rs(move |c, s| {
+        as_token_with(
+            move |c, s| {
+                let s = b::satisfy_fn(
+                    CharPred::Lean(&rs_char_pred(move |x| max_count > 0 && x == '`' as u32)),
+                    &ls("unexpected character"),
+                    c,
+                    s,
+                );
+                ok_then(s, |s| {
+                    let tick = rs(|c, s| b::ch_fn('`' as u32, false, c, s));
+                    at_most_fn(
+                        &Nat::small(max_count.saturating_sub(1)),
+                        &tick,
+                        &LString::new(&format!("at most {max_count} backticks")),
+                        c,
+                        s,
+                    )
+                })
+            },
+            skip_fn,
+            c,
+            s,
+        )
+    });
+    let atomic_ticks = rs(move |c, s| atomic_fn_prime(&ticks, c, s));
+    let other = rs(|c, s| {
+        let i = state_pos(&s);
+        let expected = "a character other than a backtick";
+        if at_end(c, i) {
+            mk_eoi_error(s, List::from_vec(vec![ls(expected)]))
+        } else if get(c, i) != '`' as u32 && get(c, i) != '\n' as u32 {
+            next(s, input(c), i)
+        } else {
+            let msg = format!("unexpected {}", describe_char(get(c, i)).as_str());
+            mk_unexpected_error(
+                s,
+                LString::new(&msg),
+                List::from_vec(vec![ls(expected)]),
+                true,
+            )
+        }
+    });
+    b::orelse_fn(&atomic_ticks, &other, c, s)
+}
+
+/// `codeFn.codeLine maxCount`.
+fn code_line(
+    ctxt: &InlineCtxt,
+    max_count: usize,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let base_col = ctxt.base_column().clone();
+    let body = rs(move |c, s| {
+        let sz = state_stack_size(&s);
+        let base_col = base_col.clone();
+        let s = as_token_with(
+            move |c, s| {
+                let start = state_pos(&s);
+                let s = b::many_fn(&rs(move |c, s| code_contents_fn(max_count, c, s)), c, s);
+                if has_error(&s) {
+                    return s;
+                }
+                let i = state_pos(&s);
+                if at_end(c, i) {
+                    if i == start {
+                        code_contents_fn(max_count, c, s)
+                    } else {
+                        s
+                    }
+                } else if get(c, i) == '\n' as u32 {
+                    next(s, input(c), i)
+                } else if i == start {
+                    code_contents_fn(max_count, c, s)
+                } else {
+                    s
+                }
+            },
+            move |c, s| code_line_tail_ws(&base_col, c, s),
+            c,
+            s,
+        );
+        mk_node(s, dsyn::VERSO_CODE_LINE_KIND.get().clone(), sz)
+    });
+    atomic_fn_prime(&body, c, s)
+}
+
+/// `codeFn.restOfLine rctx`.
+fn code_rest_of_line(
+    ini_sz: usize,
+    ini_pos: usize,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let s = restore(s, ini_sz, ini_pos);
+    let sz0 = state_stack_size(&s);
+    let s = {
+        let sz1 = state_stack_size(&s);
+        let s = {
+            let sz2 = state_stack_size(&s);
+            let s = as_token_with(
+                |c, s| b::take_while_fn(CharPred::Rust(|ch| ch != '\n' as u32), c, s),
+                skip_fn,
+                c,
+                s,
+            );
+            mk_node(s, dsyn::VERSO_CODE_LINE_KIND.get().clone(), sz2)
+        };
+        mk_node(s, null_kind(), sz1)
+    };
+    let s = mk_node(s, dsyn::VERSO_CODE_KIND.get().clone(), sz0);
+    let s = ok_then(s, |s| code_boundary_spaces_to_ws(c, s));
+    ok_then(s, |s| push_missing(c, s))
+}
+
+/// `codeFn ctxt`: inline code.
+pub fn code_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> ParserState {
+    let outer_sz = state_stack_size(&s);
+    let open_pos = state_pos(&s);
+    let opener = rs(|c, s| {
+        let sz = state_stack_size(&s);
+        let s = as_token_with(
+            |c, s| {
+                let p = rs(|c, s| expect_char('`' as u32, "backticks to open inline code", c, s));
+                b::many1_fn(&p, c, s)
+            },
+            skip_fn,
+            c,
+            s,
+        );
+        mk_node(s, doc_name(&["codeDelimiter"]), sz)
+    });
+    let s = atomic_fn_prime(&opener, c, s);
+    let s = ok_then(s, |s| {
+        let ctxt = ctxt.clone();
+        let rest = rs(move |c, s| {
+            let open_stop = state_pos(&s);
+            let count = open_stop - open_pos;
+            let ctxt = ctxt.clone();
+            let main = rs(move |c, s| {
+                let or_unclosed = |s: ParserState, c: &ParserContext| {
+                    if has_error(&s) {
+                        let e = unclosed_code_error(c, &pos(open_pos), &pos(open_stop), count);
+                        s.with_error_msg(lean_types::Option::some(e))
+                    } else {
+                        s
+                    }
+                };
+                let sz = state_stack_size(&s);
+                let ctxt2 = ctxt.clone();
+                let s = b::many1_fn(
+                    &rs(move |c, s| code_line(&ctxt2, count.saturating_sub(1), c, s)),
+                    c,
+                    s,
+                );
+                let s = mk_node(s, dsyn::VERSO_CODE_KIND.get().clone(), sz);
+                let s = or_unclosed(s, c);
+                let s = ok_then(s, |s| code_boundary_spaces_to_ws(c, s));
+                ok_then(s, |s| {
+                    let sz = state_stack_size(&s);
+                    let tail = tail_of(&ctxt);
+                    let s = as_token_with(
+                        move |c, s| {
+                            let ticks = rs(move |c, s| {
+                                let tick = rs(|c, s| {
+                                    b::satisfy_fn(
+                                        CharPred::Rust(|x| x == '`' as u32),
+                                        &ls("backtick"),
+                                        c,
+                                        s,
+                                    )
+                                });
+                                rep_fn(&Nat::small(count), &tick, c, s)
+                            });
+                            let s = atomic_fn_prime(&ticks, c, s);
+                            let s = ok_then(s, |s| {
+                                let more = rs(|c, s| {
+                                    b::satisfy_fn(
+                                        CharPred::Rust(|x| x == '`' as u32),
+                                        &ls("`"),
+                                        c,
+                                        s,
+                                    )
+                                });
+                                b::not_followed_by_fn(&more, &ls("backtick"), c, s)
+                            });
+                            or_unclosed(s, c)
+                        },
+                        |c, s| run(&tail, c, s),
+                        c,
+                        s,
+                    );
+                    mk_node(s, doc_name(&["codeDelimiter"]), sz)
+                })
+            });
+            let rec = Closure::from_fn(3, move |args| {
+                use lean_types::lean::parser::basic::{RecoveryContext, RecoveryContextApi};
+                let rctx = RecoveryContext::from_obj(args[0].clone());
+                let c = ParserContext::from_obj(args[1].clone());
+                let s = ParserState::from_obj(args[2].clone());
+                let (sz, p0) = (
+                    rctx.initial_size().to_small().unwrap_or(0),
+                    pos_usize(rctx.initial_pos()),
+                );
+                code_rest_of_line(sz, p0, &c, s).into_obj()
+            });
+            b::recover_fn(&main, &rec, c, s)
+        });
+        atomic_fn_prime(&rest, c, s)
+    });
+    mk_node(s, doc_name(&["Inline", "code"]), outer_sz)
+}
+
+/// `mathFn ctxt`: `$$…$$`-style display or `$…$` inline math.
+pub fn math_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> ParserState {
+    let mk = |kind: &'static str, marker: &'static str, delim: &'static str, ctxt: InlineCtxt| {
+        rs(move |c, s| {
+            let body = {
+                let ctxt = ctxt.clone();
+                rs(move |c, s| {
+                    let sz = state_stack_size(&s);
+                    let s = {
+                        let sz2 = state_stack_size(&s);
+                        let s = str_fn(&ls(delim), c, s);
+                        mk_node(s, doc_name(&[marker]), sz2)
+                    };
+                    let s = ok_then(s, |s| code_fn(&ctxt, c, s));
+                    mk_node(s, doc_name(&["Inline", kind]), sz)
+                })
+            };
+            atomic_fn_prime(&body, c, s)
+        })
+    };
+    alternatives(
+        vec![
+            mk("display_math", "displayMathMarker", "$$", ctxt.clone()),
+            mk("inline_math", "inlineMathMarker", "$", ctxt.clone()),
+        ],
+        c,
+        s,
+    )
+}
+
+/// `textFn ctxt`: a run of text.
+pub fn text_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> ParserState {
+    let sz = state_stack_size(&s);
+    let s = {
+        let sz2 = state_stack_size(&s);
+        let tail = tail_of(ctxt);
+        let s = as_token_with(
+            |c, s| b::many1_fn(&rs(inline_text_char_fn), c, s),
+            |c, s| run(&tail, c, s),
+            c,
+            s,
+        );
+        mk_node(s, dsyn::VERSO_TEXT_KIND.get().clone(), sz2)
+    };
+    mk_node(s, doc_name(&["Inline", "text"]), sz)
+}
+
+/// `linkFn ctxt`.
+pub fn link_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> ParserState {
+    let sz = state_stack_size(&s);
+    let c1 = ctxt.clone();
+    let open = rs(move |c, s| {
+        let s = not_in_link(&c1, s);
+        let s = ok_then(s, |s| str_fn(&ls("["), c, s));
+        ok_then(s, |s| {
+            b::not_followed_by_fn(
+                &rs(|c, s| b::ch_fn('^' as u32, false, c, s)),
+                &ls("'^'"),
+                c,
+                s,
+            )
+        })
+    });
+    let s = atomic_fn_prime(&open, c, s);
+    let s = ok_then(s, |s| {
+        let c2 = ctxt.clone();
+        let body = rs(move |c, s| {
+            let inner = inline_ctxt_inner(&c2).with_in_link(true);
+            let s = b::many1_fn(&rs(move |c, s| inline_fn(&inner, c, s)), c, s);
+            let s = ok_then(s, |s| str_fn(&ls("]"), c, s));
+            ok_then(s, |s| link_target_fn(&tail_of(&c2), c, s))
+        });
+        recover_eol(&body, c, s)
+    });
+    mk_node(s, doc_name(&["Inline", "link"]), sz)
+}
+
+/// `footnoteFn ctxt`.
+pub fn footnote_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> ParserState {
+    let sz = state_stack_size(&s);
+    let c1 = ctxt.clone();
+    let open = rs(move |c, s| {
+        let s = not_in_link(&c1, s);
+        ok_then(s, |s| str_fn(&ls("[^"), c, s))
+    });
+    let s = atomic_fn_prime(&open, c, s);
+    let s = ok_then(s, |s| {
+        let tail = tail_of(ctxt);
+        let body = rs(move |c, s| {
+            let sz2 = state_stack_size(&s);
+            let s = as_token_with(
+                |c, s| ref_name_fn(&ls("a footnote name"), c, s),
+                skip_fn,
+                c,
+                s,
+            );
+            let s = mk_node(s, dsyn::VERSO_REF_KIND.get().clone(), sz2);
+            let s = ok_then(s, |s| close_ref_name(c, s));
+            ok_then(s, |s| with_trailing(&tail, c, s))
+        });
+        recover_line_at_err_pos(&body, c, s)
+    });
+    mk_node(s, doc_name(&["Inline", "footnote"]), sz)
+}
+
+/// `linkTargetFn.notUrlEnd`.
+fn not_url_end(c: &ParserContext, s: ParserState) -> ParserState {
+    let ini = state_pos(&s);
+    let s = satisfy_esc_fn(
+        &rs_char_pred(|ch| ch != ')' as u32 && ch != '\n' as u32),
+        &ls("unexpected character"),
+        c,
+        s,
+    );
+    let s = if has_error(&s) && state_pos(&s) == ini {
+        set_error(s, error_expected(List::from_vec(vec![ls("URL")])))
+    } else {
+        s
+    };
+    ok_then(s, |s| {
+        take_until_esc_fn(
+            &rs_char_pred(|ch| ch == ')' as u32 || ch == '\n' as u32),
+            c,
+            s,
+        )
+    })
+}
+
+/// `linkTargetFn tail`: `[ref]` or `(url)`.
+pub fn link_target_fn(tail: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
+    let (t1, t2) = (tail.clone(), tail.clone());
+    let reff = rs(move |c, s| {
+        let sz = state_stack_size(&s);
+        let s = atomic_fn_prime(&rs(|c, s| str_fn(&ls("["), c, s)), c, s);
+        let t1 = t1.clone();
+        let s = ok_then(s, |s| {
+            let body = rs(move |c, s| {
+                let sz2 = state_stack_size(&s);
+                let s = as_token_with(
+                    |c, s| ref_name_fn(&ls("a reference name"), c, s),
+                    skip_fn,
+                    c,
+                    s,
+                );
+                let s = mk_node(s, dsyn::VERSO_REF_KIND.get().clone(), sz2);
+                let s = ok_then(s, |s| close_ref_name(c, s));
+                ok_then(s, |s| with_trailing(&t1, c, s))
+            });
+            recover_eol_at_err_pos(&body, c, s)
+        });
+        mk_node(s, doc_name(&["LinkTarget", "ref"]), sz)
+    });
+    let url = rs(move |c, s| {
+        let sz = state_stack_size(&s);
+        let s = atomic_fn_prime(&rs(|c, s| str_fn(&ls("("), c, s)), c, s);
+        let t2 = t2.clone();
+        let s = ok_then(s, |s| {
+            let body = rs(move |c, s| {
+                let sz2 = state_stack_size(&s);
+                let s = as_token_with(not_url_end, skip_fn, c, s);
+                let s = mk_node(s, dsyn::VERSO_LINK_URL_KIND.get().clone(), sz2);
+                let s = ok_then(s, |s| str_fn(&ls(")"), c, s));
+                ok_then(s, |s| with_trailing(&t2, c, s))
+            });
+            recover_eol_at_err_pos(&body, c, s)
+        });
+        mk_node(s, doc_name(&["LinkTarget", "url"]), sz)
+    });
+    let s = alternatives(vec![reff, url], c, s);
+    if has_error(&s) {
+        match s.error_msg().get().cloned() {
+            Some(e) => {
+                use lean_types::lean::parser::types::ErrorApi;
+                let e = e.with_expected(List::from_vec(vec![ls(
+                    "link target '(url)' or '[ref]' (use '\\[' for a literal '[')",
+                )]));
+                set_error(s, e)
+            }
+            None => s,
+        }
+    } else {
+        s
+    }
+}
+
+/// `imageFn tail`.
+pub fn image_fn(tail: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
+    let sz = state_stack_size(&s);
+    let s = atomic_fn_prime(&rs(|c, s| str_fn(&ls("!["), c, s)), c, s);
+    let s = ok_then(s, |s| {
+        let tail = tail.clone();
+        let body = rs(move |c, s| {
+            let sz2 = state_stack_size(&s);
+            let s = as_token_with(
+                |c, s| {
+                    take_until_esc_fn(
+                        &rs_char_pred(|ch| ch == ']' as u32 || ch == '\n' as u32),
+                        c,
+                        s,
+                    )
+                },
+                skip_fn,
+                c,
+                s,
+            );
+            let s = mk_node(s, dsyn::VERSO_IMAGE_ALT_KIND.get().clone(), sz2);
+            let s = ok_then(s, |s| str_fn(&ls("]"), c, s));
+            ok_then(s, |s| link_target_fn(&tail, c, s))
+        });
+        recover_skip(&body, c, s)
+    });
+    mk_node(s, doc_name(&["Inline", "image"]), sz)
+}
+
+const ROLE_CLOSE_MSG: &str =
+    "positional argument, named argument, flag, or '}' (use '\\{' for a literal '{')";
+
+/// `roleFn.nameAndArgs base`.
+fn role_name_and_args(base: usize, c: &ParserContext, s: ParserState) -> ParserState {
+    let s = with_trailing(&rs(eat_spaces), c, s);
+    let s = ok_then(s, |s| {
+        let closes = rs_char_pred(|ch| ch == '}' as u32);
+        name_and_args_fn(&rs(arg_end_ws), &closes, c, s)
+    });
+    let s = ok_then(s, |s| ws_fallback(&rs(eat_spaces), base, c, s));
+    ok_then(s, |s| {
+        let start = state_pos(&s);
+        let i = start;
+        let s = if at_end(c, i) {
+            mk_eoi_error(s, List::from_vec(vec![ls(ROLE_CLOSE_MSG)]))
+        } else if get(c, i) == '}' as u32 {
+            next(s, input(c), i)
+        } else {
+            let msg = format!("unexpected {}", describe_char(get(c, i)).as_str());
+            mk_unexpected_error(
+                set_pos(s, i),
+                LString::new(&msg),
+                List::from_vec(vec![ls(ROLE_CLOSE_MSG)]),
+                true,
+            )
+        };
+        ok_then(s, |s| b::raw_aux(start, false, c, s))
+    })
+}
+
+fn null_node() -> Syntax {
+    Syntax::node(SourceInfo::none(), null_kind(), LArray::new())
+}
+
+/// `roleFn ctxt`: `{name args}[content]`.
+pub fn role_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> ParserState {
+    let sz = state_stack_size(&s);
+    let base = state_stack_size(&s);
+    let s = atomic_fn_prime(&rs(|c, s| b::ch_fn('{' as u32, false, c, s)), c, s);
+    let s = ok_then(s, |s| {
+        // `nameAndArgsThenContent base`
+        let closing_brace = rs(|c, s| {
+            let body = rs(|c, s| {
+                let s = ignore_with(
+                    |c, s| {
+                        b::take_until_fn(
+                            CharPred::Rust(|ch| ch == '}' as u32 || ch == '\n' as u32),
+                            c,
+                            s,
+                        )
+                    },
+                    c,
+                    s,
+                );
+                ok_then(s, |s| b::ch_fn('}' as u32, false, c, s))
+            });
+            atomic_fn_prime(&body, c, s)
+        });
+        let s = recover_at_err_pos(
+            &rs(move |c, s| role_name_and_args(base, c, s)),
+            &closing_brace,
+            c,
+            s,
+        );
+        if has_error(&s) {
+            let no_content = rs(|c, s| {
+                let s = ignore_with(skip_to_newline, c, s);
+                ok_then(s, |s| {
+                    push_syntax(
+                        push_syntax(push_syntax(s, null_node()), null_node()),
+                        null_node(),
+                    )
+                })
+            });
+            recover_pending_error(&no_content, c, s)
+        } else {
+            let (c1, c2) = (ctxt.clone(), ctxt.clone());
+            let bracketed = rs(move |c, s| {
+                let open = rs(|c, s| {
+                    let sz = state_stack_size(&s);
+                    let s = expect_ch_fn('[' as u32, false, c, s);
+                    mk_node(s, null_kind(), sz)
+                });
+                let s = atomic_fn_prime(&open, c, s);
+                let c1 = c1.clone();
+                ok_then(s, |s| {
+                    let body = rs(move |c, s| {
+                        let inner = inline_ctxt_inner(&c1);
+                        let s = b::many_fn(&rs(move |c, s| inline_fn(&inner, c, s)), c, s);
+                        ok_then(s, |s| {
+                            let sz = state_stack_size(&s);
+                            let s = expect_ch_fn(']' as u32, false, c, s);
+                            let s = ok_then(s, |s| with_trailing(&tail_of(&c1), c, s));
+                            mk_node(s, null_kind(), sz)
+                        })
+                    });
+                    recover_eol_at_err_pos(&body, c, s)
+                })
+            });
+            let non_bracketed = rs(move |c, s| {
+                let body = {
+                    let c2 = c2.clone();
+                    rs(move |c, s| {
+                        let s = push_syntax(s, null_node());
+                        let sz = state_stack_size(&s);
+                        let s = delimited_inline_fn(&c2, c, s);
+                        let s = mk_node(s, null_kind(), sz);
+                        push_syntax(s, null_node())
+                    })
+                };
+                atomic_fn_prime(&body, c, s)
+            });
+            alternatives(vec![bracketed, non_bracketed], c, s)
+        }
+    });
+    mk_node(s, doc_name(&["Inline", "role"]), sz)
+}
+
+fn expected_rs(
+    msg: &'static str,
+    p: impl Fn(&ParserContext, ParserState) -> ParserState + 'static,
+) -> Closure {
+    rs(move |c, s| {
+        let ini = state_pos(&s);
+        let s = p(c, s);
+        if has_error(&s) && state_pos(&s) == ini {
+            set_error(s, error_expected(List::from_vec(vec![ls(msg)])))
+        } else {
+            s
+        }
+    })
+}
+
+/// `delimitedInlineFn ctxt`.
+pub fn delimited_inline_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> ParserState {
+    let k = |ctxt: &InlineCtxt| ctxt.clone();
+    let (a, b2, c3, d, e, f, g, h) = (
+        k(ctxt),
+        k(ctxt),
+        k(ctxt),
+        k(ctxt),
+        k(ctxt),
+        k(ctxt),
+        k(ctxt),
+        k(ctxt),
+    );
+    let alts = vec![
+        expected_rs("'_'", move |c, s| emph_fn(&a, c, s)),
+        expected_rs("'*'", move |c, s| bold_fn(&b2, c, s)),
+        expected_rs("'`'", move |c, s| code_fn(&c3, c, s)),
+        rs(move |c, s| math_fn(&d, c, s)),
+        expected_rs("'{'", move |c, s| role_fn(&e, c, s)),
+        rs(move |c, s| image_fn(&tail_of(&f), c, s)),
+        rs(move |c, s| link_fn(&g, c, s)),
+        rs(move |c, s| footnote_fn(&h, c, s)),
+    ];
+    alternatives(alts, c, s)
+}
+
+/// `inlineFn ctxt`: text, a line break or a delimited inline.
+pub fn inline_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> ParserState {
+    let (a, b2, c3) = (ctxt.clone(), ctxt.clone(), ctxt.clone());
+    let alts = vec![
+        rs(move |c, s| text_fn(&a, c, s)),
+        expected_rs("newline", move |c, s| linebreak_fn(&b2, c, s)),
+        rs(move |c, s| delimited_inline_fn(&c3, c, s)),
+    ];
+    alternatives(alts, c, s)
+}
+
+/// `textLineFn ctxt recordTrailing`.
+pub fn text_line_fn(
+    ctxt: &InlineCtxt,
+    record_trailing: bool,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    if !record_trailing {
+        let ctxt = ctxt.clone();
+        return b::many1_fn(&rs(move |c, s| inline_fn(&ctxt, c, s)), c, s);
+    }
+    let allow = ctxt.allow_newlines();
+    let tail = rs(move |c, s| block_tail_ws(allow, c, s));
+    let ctxt = ctxt.clone().with_tail(tail.into_obj());
+    let ini_sz = state_stack_size(&s);
+    let mut s = s;
+    let mut first = true;
+    loop {
+        let it_sz = state_stack_size(&s);
+        let it_pos = state_pos(&s);
+        let it_rec = s.recovered_errors().len();
+        s = inline_fn(&ctxt, c, s);
+        if has_error(&s) {
+            if state_pos(&s) == it_pos && !first {
+                s = restore(s, it_sz, it_pos);
+            }
+            break;
+        }
+        if state_pos(&s) == it_pos {
+            s = mk_unexpected_error(
+                s,
+                ls("invalid 'many' parser combinator application, parser did not consume anything"),
+                List::nil(),
+                true,
+            );
+            break;
+        }
+        first = false;
+        if s.recovered_errors().len() == it_rec {
+            let p = state_pos(&s);
+            if at_end(c, p) {
+                break;
+            } else if get(c, p) == '\n' as u32 {
+                if allow {
+                    let sz = state_stack_size(&s);
+                    s = as_token_with(|c, s| skip_ch_fn('\n' as u32, c, s), eat_spaces, c, s);
+                    s = mk_node(s, doc_name(&["Inline", "linebreak"]), sz);
+                } else {
+                    break;
+                }
+            } else if consumed_line_end(&s) {
+                break;
+            }
+        } else if consumed_line_end(&s) {
+            break;
+        }
+    }
+    mk_node(s, null_kind(), ini_sz)
+}
+
+/// Entries for `codeFn`'s and `linkTargetFn`'s local definitions.
+pub mod inline_parts {
+    use super::*;
+    /// `codeFn.codeContentsFn maxCount`.
+    pub fn code_contents_fn(max_count: usize, c: &ParserContext, s: ParserState) -> ParserState {
+        super::code_contents_fn(max_count, c, s)
+    }
+    /// `codeFn.codeLine ctxt maxCount`.
+    pub fn code_line(
+        ctxt: &InlineCtxt,
+        max_count: usize,
+        c: &ParserContext,
+        s: ParserState,
+    ) -> ParserState {
+        super::code_line(ctxt, max_count, c, s)
+    }
+    /// `linkTargetFn.notUrlEnd`.
+    pub fn not_url_end(c: &ParserContext, s: ParserState) -> ParserState {
+        super::not_url_end(c, s)
+    }
+}

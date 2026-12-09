@@ -222,3 +222,4 @@ Lean.Meta.CongrTheorems
 Lean.Meta.Tactic.Grind.Arith.Cutsat.Search
 Lean.Util.OccursCheck
 Lean.Elab.Tactic.Rewrite
+Lean.DocString.Syntax
