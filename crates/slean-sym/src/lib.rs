@@ -28,7 +28,6 @@ pub mod simp;
 /// The entry points of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
     let mut v = exports::entry_points();
-    v.extend(arith::to_expr::entry_points());
     v.extend(alpha_share_common::entry_points());
     v.extend(simp::discr_tree::entry_points());
     v

@@ -111,6 +111,33 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_meta_sym_arith_toexpr = "Lean.Meta.Sym.Arith.ToExpr";
+    initializers runtime_initialize_Lean_Meta_Sym_Arith_ToExpr, meta_initialize_Lean_Meta_Sym_Arith_ToExpr, initialize_Lean_Meta_Sym_Arith_ToExpr;
+    imports [
+        Init_Grind_Ring_CommSemiringAdapter: runtime_initialize_Init_Grind_Ring_CommSemiringAdapter, initialize_Init_Grind_Ring_CommSemiringAdapter;
+        Lean_ToExpr: runtime_initialize_Lean_ToExpr, initialize_Lean_ToExpr;
+    ];
+    phases runtime [runtime_initialize_Init_Grind_Ring_CommSemiringAdapter, runtime_initialize_Lean_ToExpr] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [l_Lean_Meta_Sym_Arith_instToExprExpr, l_Lean_Meta_Sym_Arith_instToExprMon, l_Lean_Meta_Sym_Arith_instToExprPoly, l_Lean_Meta_Sym_Arith_instToExprPower];
+    scalar_globals [];
+    port "Lean.Meta.Sym.Arith.ofPower" = crate::arith::to_expr::of_power {
+        fn l_Lean_Meta_Sym_Arith_ofPower(x0: lean_types::init::grind::ring::comm_solver::Power) -> lean_types::lean::expr::Expr;
+    }
+    port "Lean.Meta.Sym.Arith.ofMon" = crate::arith::to_expr::of_mon {
+        fn l_Lean_Meta_Sym_Arith_ofMon(x0: lean_types::init::grind::ring::comm_solver::Mon) -> lean_types::lean::expr::Expr;
+    }
+    port "Lean.Meta.Sym.Arith.ofPoly" = crate::arith::to_expr::of_poly {
+        fn l_Lean_Meta_Sym_Arith_ofPoly(x0: lean_types::init::grind::ring::comm_solver::Poly) -> lean_types::lean::expr::Expr;
+    }
+    port "Lean.Meta.Sym.Arith.ofRingExpr" = crate::arith::to_expr::of_ring_expr {
+        fn l_Lean_Meta_Sym_Arith_ofRingExpr(x0: lean_types::init::grind::ring::comm_solver::Expr) -> lean_types::lean::expr::Expr;
+    }
+}
+
+lean_obj::export! {
     module lean_meta_sym_arith_varrename = "Lean.Meta.Sym.Arith.VarRename";
     initializers runtime_initialize_Lean_Meta_Sym_Arith_VarRename, meta_initialize_Lean_Meta_Sym_Arith_VarRename, initialize_Lean_Meta_Sym_Arith_VarRename;
     imports [
@@ -405,5 +432,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_meta_sym_arith_poly, lean_meta_sym_arith_varrename, lean_meta_sym_eta, lean_meta_sym_exprptr, lean_meta_sym_infertype, lean_meta_sym_instantiatemvarss, lean_meta_sym_isclass, lean_meta_sym_litvalues, lean_meta_sym_maxfvar, lean_meta_sym_offset];
+    entry_points [lean_meta_sym_arith_poly, lean_meta_sym_arith_toexpr, lean_meta_sym_arith_varrename, lean_meta_sym_eta, lean_meta_sym_exprptr, lean_meta_sym_infertype, lean_meta_sym_instantiatemvarss, lean_meta_sym_isclass, lean_meta_sym_litvalues, lean_meta_sym_maxfvar, lean_meta_sym_offset];
 }
