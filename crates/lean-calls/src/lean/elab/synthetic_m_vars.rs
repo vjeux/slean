@@ -138,3 +138,10 @@ lean_obj::global! {
     /// `Lean.Elab.Term.instBEqPostponeBehavior`
     pub static INST_B_EQ_POSTPONE_BEHAVIOR: lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::elab::synthetic_m_vars::PostponeBehavior>> = "l_Lean_Elab_Term_instBEqPostponeBehavior";
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.getDelayedMVarRoot._at_.Lean.Elab.Term.runPendingTacticsAt.spec_0` (calls-aux.txt)
+    pub fn get_delayed_mvar_root_at_run_pending_tactics_at(m: &mut lean_types::monad::TermM<'_>, mvar_id: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::lean::expr::MVarId, lean_types::lean::exception::Exception> = "l_Lean_getDelayedMVarRoot___at___00Lean_Elab_Term_runPendingTacticsAt_spec__0"(mvar_id, m..6);
+    /// `Std.DTreeMap.Internal.Impl.erase._at_._private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.markAsResolved.spec_0._redArg` (calls-aux.txt)
+    pub fn mvar_id_map_erase(k: &lean_types::lean::expr::MVarId, t: lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_erase___at___00__private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_markAsResolved_spec__0___redArg"(k, t);
+}

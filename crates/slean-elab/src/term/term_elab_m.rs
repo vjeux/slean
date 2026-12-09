@@ -195,9 +195,18 @@ pub fn without_postponing(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
 /// `withLevelNames levelNames x`: `x` with `levelNames` as the universe level names, the
 /// previous ones restored after (also when `x` throws).
 pub fn with_level_names(m: &mut TermM<'_>, level_names: List<Name>, x: Obj) -> TermResult<Obj> {
+    with_level_names_r(m, level_names, |m| run(m, &x))
+}
+
+/// `withLevelNames levelNames x` for a Rust action `x`.
+pub(crate) fn with_level_names_r<T>(
+    m: &mut TermM<'_>,
+    level_names: List<Name>,
+    x: impl FnOnce(&mut TermM<'_>) -> TermResult<T>,
+) -> TermResult<T> {
     let saved = m.with_state(|s| s.level_names().clone());
     set_level_names(m, level_names)?;
-    let r = run(m, &x);
+    let r = x(m);
     set_level_names(m, saved)?;
     r
 }
@@ -492,7 +501,7 @@ pub fn elab_type(m: &mut TermM<'_>, stx: Syntax) -> TermResult<Expr> {
 
 /// `withRef ref x` in `TermElabM`: `x` with the core context's reference at `ref` (when it has
 /// a position).
-fn with_ref<R>(m: &mut TermM<'_>, r: &Syntax, f: impl FnOnce(&mut TermM<'_>) -> R) -> R {
+pub(crate) fn with_ref<R>(m: &mut TermM<'_>, r: &Syntax, f: impl FnOnce(&mut TermM<'_>) -> R) -> R {
     let core_ctx = m.inner().inner().ctx().clone();
     let new_ref = lean_calls::init::prelude::replace_ref(r, core_ctx.r#ref());
     let core_ctx = core_ctx.with_ref(new_ref);
@@ -557,6 +566,15 @@ fn with_core_ctx<R>(
 /// `withSavedContext savedCtx x`: `x` in the context `saveContext` saved (its declaration name,
 /// macro stack, error recovery, fixed elaborators, options, open declarations and level names).
 pub fn with_saved_context(m: &mut TermM<'_>, saved_ctx: SavedContext, x: Obj) -> TermResult<Obj> {
+    with_saved_context_r(m, &saved_ctx, |m| run(m, &x))
+}
+
+/// `withSavedContext savedCtx x` for a Rust action `x`.
+pub(crate) fn with_saved_context_r<T>(
+    m: &mut TermM<'_>,
+    saved_ctx: &SavedContext,
+    x: impl FnOnce(&mut TermM<'_>) -> TermResult<T>,
+) -> TermResult<T> {
     use lean_types::lean::core_m::{ColdApi, ContextApi};
     let term_ctx = m
         .ctx()
@@ -577,7 +595,7 @@ pub fn with_saved_context(m: &mut TermM<'_>, saved_ctx: SavedContext, x: Obj) ->
     let core = core.with_to_cold(cold).with_option_flags(flags);
     let level_names = saved_ctx.level_names().clone();
     m.with_ctx(&term_ctx, |m| {
-        with_core_ctx(m, &core, |m| with_level_names(m, level_names, x))
+        with_core_ctx(m, &core, |m| with_level_names_r(m, level_names, x))
     })
 }
 
