@@ -2941,3 +2941,630 @@ pub mod entries20 {
         })
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Applications (Builtins.lean: withoutParentProjections, stripParentProjections,
+// delabAppExplicitCore, delabAppImplicitCore, delabAppCore, delabApp; SubExpr.lean:
+// withBoundedAppFnArgs)
+
+/// `AppImplicitArg`: how an argument is delaborated in non-explicit mode.
+#[derive(Clone)]
+enum AppArg {
+    Skip,
+    Regular(Syntax),
+    Optional(Syntax),
+    Named(Syntax),
+}
+
+impl AppArg {
+    /// `AppImplicitArg.canUnexpand`.
+    fn can_unexpand(&self) -> bool {
+        !matches!(self, AppArg::Named(_))
+    }
+    /// `AppImplicitArg.syntax?`.
+    fn syntax(&self) -> Option<Syntax> {
+        match self {
+            AppArg::Skip => None,
+            AppArg::Regular(s) | AppArg::Optional(s) | AppArg::Named(s) => Some(s.clone()),
+        }
+    }
+}
+
+fn syntaxes(args: &[AppArg]) -> Vec<Syntax> {
+    args.iter().filter_map(AppArg::syntax).collect()
+}
+
+/// `Syntax.mkApp fn args`.
+fn mk_app(f: TSyntax, args: Vec<Syntax>) -> TSyntax {
+    lean_calls::init::meta::defs::mk_app(f, LArray::from_vec(args).into_obj())
+}
+
+fn hole(m: &DelabM<'_>) -> Syntax {
+    let info = ref_info(m);
+    node(&info, term_kind("hole"), vec![atom(&info, "_")])
+}
+
+/// `$obj.$field` (`Term.proj`).
+fn proj_node(info: &SourceInfo, obj: Syntax, field: Syntax) -> Syntax {
+    node(info, term_kind("proj"), vec![obj, atom(info, "."), field])
+}
+
+/// `withBoundedAppFnArgs maxArgs xf xa`: `xf` at the head (up to `maxArgs` arguments in), then
+/// `xa` at each argument from the first.
+fn with_bounded_app_fn_args<A>(
+    m: &mut DelabM<'_>,
+    max_args: usize,
+    xf: &mut dyn FnMut(&mut DelabM<'_>) -> Result<A, Exception>,
+    xa: &mut dyn FnMut(&mut DelabM<'_>, A) -> Result<A, Exception>,
+) -> Result<A, Exception> {
+    use crate::delab_basic::{with_app_arg, with_app_fn};
+    if max_args > 0 && matches!(get_expr(m).view(), ExprView::App { .. }) {
+        let acc = with_app_fn(m, |m| with_bounded_app_fn_args(m, max_args - 1, xf, xa))?;
+        with_app_arg(m, |m| xa(m, acc))
+    } else {
+        xf(m)
+    }
+}
+
+/// `withoutParentProjections explicit d`: `d` below the parent projections of the current
+/// expression.
+fn without_parent_projections<T>(
+    m: &mut DelabM<'_>,
+    explicit: bool,
+    d: Box<dyn FnOnce(&mut DelabM<'_>) -> Result<T, Exception> + '_>,
+) -> Result<T, Exception> {
+    let e = get_expr(m);
+    let is_parent = lean_obj::except::try_catch(
+        m,
+        |m| {
+            crate::delab_field_notation::parent_proj_q(m.inner_mut(), explicit, &e)
+                .map(|p| p.is_some())
+        },
+        |_, _| Ok(false),
+    )?;
+    if is_parent {
+        crate::delab_basic::with_app_arg(m, move |m| without_parent_projections(m, explicit, d))
+    } else {
+        d(m)
+    }
+}
+
+/// `stripParentProjections s`: `x.f` loses the parent projections `f` that the current expression
+/// has.
+pub fn strip_parent_projections(m: &mut DelabM<'_>, s: Syntax) -> Result<Syntax, Exception> {
+    if !is_kind(&s, &term_kind("proj")) {
+        return Ok(s);
+    }
+    let args = syntax_args(&s);
+    if args.len() != 3 || !is_kind(&args[2], &name(&["ident"])) {
+        return Ok(s);
+    }
+    let e = get_expr(m);
+    let field = lean_obj::except::try_catch(
+        m,
+        |m| crate::delab_field_notation::parent_proj_q(m.inner_mut(), false, &e),
+        |_, _| Ok(None),
+    )?;
+    match field {
+        Some(field)
+            if lean_calls::init::meta::defs::get_id(&TSyntax::mk(args[2].clone())) == field =>
+        {
+            let x = args[0].clone();
+            crate::delab_basic::with_app_arg(m, move |m| strip_parent_projections(m, x))
+        }
+        _ => Ok(s),
+    }
+}
+
+/// The head of an application, when unexpanders and field notation may apply to it: a constant
+/// (behind mdata unless `pp.mdata` shows it) whose universes `pp.universes` does not show.
+fn head_allows(
+    m: &mut DelabM<'_>,
+    num_args: usize,
+    explicit_mode: bool,
+) -> Result<bool, Exception> {
+    crate::delab_basic::with_bounded_app_fn(m, num_args, |m| {
+        let e = get_expr(m);
+        let c = lean_calls::lean::expr::consume_m_data(&e);
+        let ExprView::Const { us, .. } = c.view() else {
+            return Ok(false);
+        };
+        let us_empty = lean_types::ListApi::is_nil(us);
+        if lean_calls::lean::expr::is_m_data(&e) && opt(m, crate::delab_options::get_pp_mdata)? {
+            return Ok(false);
+        }
+        if explicit_mode {
+            // `getPPOption getPPAnalysisBlockImplicit <|> …`: the first alternative never fails
+            let b = crate::delab_basic::with_mdatas_options(m, |m| {
+                crate::delab_basic::or_else(
+                    m,
+                    |m| opt(m, crate::delab_options::get_pp_analysis_block_implicit),
+                    |m| Ok(!us_empty && opt(m, crate::delab_options::get_pp_universes)?),
+                )
+            })?;
+            Ok(!b)
+        } else {
+            if us_empty {
+                return Ok(true);
+            }
+            let u = crate::delab_basic::with_mdatas_options(m, |m| {
+                opt(m, crate::delab_options::get_pp_universes)
+            })?;
+            Ok(!u)
+        }
+    })
+}
+
+/// `delabAppExplicitCore fieldNotation numArgs delabHead paramKinds`.
+pub fn delab_app_explicit_core(
+    m: &mut DelabM<'_>,
+    field_notation: bool,
+    num_args: usize,
+    delab_head: &mut dyn FnMut(&mut DelabM<'_>, bool) -> RS,
+    kinds: &[ParamKind],
+) -> RS {
+    use crate::delab_basic::{annotate_term_info, delab, with_bounded_app_fn};
+    use lean_types::lean::pretty_printer::delaborator::builtins::ParamKindApi;
+    let e = get_expr(m);
+    let f = lean_calls::lean::expr::get_bounded_app_fn(Nat::small(num_args), &e);
+    let insert_explicit = needs_explicit(&f, num_args, kinds);
+    let field_notation = field_notation
+        && !insert_explicit
+        && opt(m, crate::delab_options::get_pp_field_notation)?
+        && !opt(m, crate::delab_options::get_pp_analysis_no_dot)?
+        && head_allows(m, num_args, true)?;
+    let field = if field_notation {
+        app_field_notation_candidate_q(m)?
+    } else {
+        None
+    };
+    let field_idx = field.as_ref().map(|(i, _)| *i);
+    let mut xf = |m: &mut DelabM<'_>| {
+        Ok((
+            delab_head(m, insert_explicit)?,
+            0usize,
+            Vec::<Syntax>::new(),
+        ))
+    };
+    let mut xa = |m: &mut DelabM<'_>, (fn_stx, k, mut arg_stxs): (TSyntax, usize, Vec<Syntax>)| {
+        let is_inst = kinds
+            .get(k)
+            .is_some_and(|p| p.b_info() == BinderInfo::InstImplicit);
+        let arg_stx = if Some(arg_stxs.len()) == field_idx {
+            without_parent_projections(m, true, Box::new(delab))?
+                .raw()
+                .clone()
+        } else if opt(m, crate::delab_options::get_pp_analysis_hole)? {
+            hole(m)
+        } else if is_inst {
+            let cond = opt(m, crate::delab_options::get_pp_instance_types)?;
+            with_type_ascription(
+                m,
+                |m| {
+                    if opt(m, crate::delab_options::get_pp_instances)? {
+                        delab(m)
+                    } else {
+                        Ok(TSyntax::mk(hole(m)))
+                    }
+                },
+                cond,
+            )?
+            .raw()
+            .clone()
+        } else {
+            delab(m)?.raw().clone()
+        };
+        arg_stxs.push(arg_stx);
+        Ok((fn_stx, k + 1, arg_stxs))
+    };
+    let (fn_stx, _, mut arg_stxs) = with_bounded_app_fn_args(m, num_args, &mut xf, &mut xa)?;
+    if let Some((idx, field)) = field {
+        let obj = arg_stxs.get(idx).cloned().unwrap_or_else(Syntax::missing);
+        let info = ref_info(m);
+        let id = lean_calls::init::meta::defs::lean_mk_ident(field)
+            .raw()
+            .clone();
+        let mut head = TSyntax::mk(proj_node(&info, obj, id));
+        if idx == 0 {
+            let h = head.clone();
+            head = with_bounded_app_fn(m, num_args.saturating_sub(1), move |m| {
+                annotate_term_info(m, h)
+            })?;
+        }
+        if idx < arg_stxs.len() {
+            arg_stxs.remove(idx);
+        }
+        return Ok(mk_app(head, arg_stxs));
+    }
+    Ok(mk_app(fn_stx, arg_stxs))
+}
+
+/// `delabAppImplicitCore.mkNamedArg name`: `(name := e)`.
+fn mk_named_arg(m: &mut DelabM<'_>, n: &Name) -> Result<AppArg, Exception> {
+    let v = crate::delab_basic::delab(m)?;
+    let info = ref_info(m);
+    Ok(AppArg::Named(node(
+        &info,
+        term_kind("namedArgument"),
+        vec![
+            atom(&info, "("),
+            lean_calls::init::meta::defs::lean_mk_ident(n.clone())
+                .raw()
+                .clone(),
+            atom(&info, ":="),
+            v.raw().clone(),
+            atom(&info, ")"),
+        ],
+    )))
+}
+
+/// `delabAppImplicitCore.mkArg isFieldIdx param`: the current argument.
+fn mk_arg(m: &mut DelabM<'_>, is_field_idx: bool, param: &ParamKind) -> Result<AppArg, Exception> {
+    use crate::delab_basic::delab;
+    use lean_types::lean::pretty_printer::delaborator::builtins::ParamKindApi;
+    let arg = get_expr(m);
+    if opt(m, crate::delab_options::get_pp_analysis_skip)? {
+        return Ok(AppArg::Skip);
+    }
+    if opt(m, crate::delab_options::get_pp_analysis_hole)? {
+        return Ok(AppArg::Regular(hole(m)));
+    }
+    if opt(m, crate::delab_options::get_pp_analysis_named_arg)? {
+        return mk_named_arg(m, param.name());
+    }
+    if let Some(d) = param.def_val().get() {
+        if lean_calls::lean::expr::eqv(d, &arg) {
+            return Ok(AppArg::Optional(delab(m)?.raw().clone()));
+        }
+    }
+    if is_field_idx || param.b_info() == BinderInfo::Default {
+        return Ok(AppArg::Regular(delab(m)?.raw().clone()));
+    }
+    if *param.name() == name(&["motive"]) {
+        let opts = {
+            use lean_types::lean::core_m::ColdApi as _;
+            m.inner().inner().ctx().to_cold().options().clone()
+        };
+        if should_show_motive(m.inner_mut(), &arg, &opts)? {
+            return mk_named_arg(m, param.name());
+        }
+    }
+    Ok(AppArg::Skip)
+}
+
+/// `delabAppImplicitCore.tryUnexpand ref fs stx`: the first unexpander that applies, annotated.
+pub fn try_unexpand(
+    m: &mut DelabM<'_>,
+    r: &Syntax,
+    fs: &[Obj],
+    stx: &Syntax,
+) -> Result<Syntax, Exception> {
+    for f in fs {
+        let res = lean_obj::closure::Closure::from_obj(f.clone()).apply3(
+            stx.clone().into_obj(),
+            r.clone().into_obj(),
+            Obj::boxed(0),
+        );
+        // `EStateM.Result.ok stx ()`
+        if let Some(c) = res.ctor() {
+            if c.tag() == 0 {
+                let out = TSyntax::from_obj(c.field(0).clone());
+                return Ok(
+                    crate::delab_basic::annotate_term_info_unless_annotated(m, out)?
+                        .raw()
+                        .clone(),
+                );
+            }
+        }
+    }
+    failure(m).map(|s| s.raw().clone())
+}
+
+/// `delabAppImplicitCore.tryAppUnexpanders fnStx args`: an app unexpander on the longest prefix of
+/// the arguments it applies to.
+fn try_app_unexpanders(m: &mut DelabM<'_>, fn_stx: &TSyntax, args: &[AppArg]) -> RS {
+    let head =
+        lean_calls::lean::expr::consume_m_data(&lean_calls::lean::expr::get_app_fn(&get_expr(m)));
+    let ExprView::Const { decl_name, .. } = head.view() else {
+        return delab_panic(
+            m,
+            "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabAppImplicitCore.tryAppUnexpanders",
+            458,
+            58,
+        );
+    };
+    let c = decl_name.clone();
+    let env = crate::delab_basic::env(m);
+    let attr = lean_calls::lean::pretty_printer::delaborator::basic::APP_UNEXPANDER_ATTRIBUTE.get();
+    let fs: Vec<Obj> = lean_calls::lean::keyed_decls_attribute::get_values(attr, env, &c)
+        .iter()
+        .cloned()
+        .collect();
+    if fs.is_empty() {
+        return failure(m);
+    }
+    let max_unexpand = args
+        .iter()
+        .position(|a| !a.can_unexpand())
+        .unwrap_or(args.len());
+    let init = syntaxes(&args[..max_unexpand]);
+    crate::delab_basic::with_bounded_app_fn(m, args.len() - max_unexpand, |m| {
+        unexpand_go(m, fn_stx, &fs, args, max_unexpand, 0, init)
+    })
+}
+
+/// `tryAppUnexpanders.go i implicitArgs argStxs`.
+fn unexpand_go(
+    m: &mut DelabM<'_>,
+    fn_stx: &TSyntax,
+    fs: &[Obj],
+    args: &[AppArg],
+    i: usize,
+    implicit_args: usize,
+    mut arg_stxs: Vec<Syntax>,
+) -> RS {
+    if i == 0 {
+        let stx = try_unexpand(m, fn_stx.raw(), fs, fn_stx.raw())?;
+        return Ok(mk_app(TSyntax::mk(stx), syntaxes(args)));
+    }
+    let i2 = i - 1;
+    if args.get(i2).and_then(AppArg::syntax).is_some() {
+        let app = mk_app(fn_stx.clone(), arg_stxs.clone());
+        let attempt = crate::delab_basic::or_else(
+            m,
+            |m| {
+                let stx = try_unexpand(m, fn_stx.raw(), fs, app.raw())?;
+                Ok(Some(mk_app(
+                    TSyntax::mk(stx),
+                    syntaxes(&args[i.min(args.len())..]),
+                )))
+            },
+            |_| Ok(None),
+        )?;
+        if let Some(stx) = attempt {
+            return Ok(stx);
+        }
+        arg_stxs.pop();
+        crate::delab_basic::with_bounded_app_fn(m, implicit_args + 1, |m| {
+            unexpand_go(m, fn_stx, fs, args, i2, 0, arg_stxs)
+        })
+    } else {
+        unexpand_go(m, fn_stx, fs, args, i2, implicit_args + 1, arg_stxs)
+    }
+}
+
+/// `delabAppImplicitCore unexpand numArgs delabHead paramKinds`.
+pub fn delab_app_implicit_core(
+    m: &mut DelabM<'_>,
+    unexpand: bool,
+    num_args: usize,
+    delab_head: &mut dyn FnMut(&mut DelabM<'_>) -> RS,
+    kinds: &[ParamKind],
+) -> RS {
+    use crate::delab_basic::{annotate_term_info, with_bounded_app_fn, with_nary_arg};
+    let unexpand = unexpand && head_allows(m, num_args, false)?;
+    let field = if unexpand
+        && opt(m, crate::delab_options::get_pp_field_notation)?
+        && !opt(m, crate::delab_options::get_pp_analysis_no_dot)?
+    {
+        app_field_notation_candidate_q(m)?
+    } else {
+        None
+    };
+    let field_idx = field.as_ref().map(|(i, _)| *i);
+    let mut xf = |m: &mut DelabM<'_>| Ok((delab_head(m)?, Vec::<AppArg>::new()));
+    let mut xa = |m: &mut DelabM<'_>, (fn_stx, mut args): (TSyntax, Vec<AppArg>)| {
+        let is_field_idx = Some(args.len()) == field_idx;
+        let param = kinds.get(args.len()).cloned().unwrap_or_else(|| {
+            ParamKind::mk(
+                Name::anonymous(),
+                BinderInfo::Default,
+                lean_types::Option::none(),
+                false,
+            )
+        });
+        args.push(mk_arg(m, is_field_idx, &param)?);
+        Ok((fn_stx, args))
+    };
+    let (fn_stx, mut args) = with_bounded_app_fn_args(m, num_args, &mut xf, &mut xa)?;
+    while matches!(args.last(), Some(AppArg::Optional(_))) {
+        args.pop();
+    }
+    if unexpand && opt(m, crate::delab_options::get_pp_notation)? {
+        let r = crate::delab_basic::or_else(
+            m,
+            |m| try_app_unexpanders(m, &fn_stx, &args).map(Some),
+            |_| Ok(None),
+        )?;
+        if let Some(stx) = r {
+            return Ok(stx);
+        }
+    }
+    if let Some((field_idx, field)) = field {
+        if field_idx < args.len() {
+            let obj = match &args[field_idx] {
+                AppArg::Regular(s) => {
+                    let s = s.clone();
+                    Some(with_nary_arg(m, field_idx, move |m| {
+                        strip_parent_projections(m, s)
+                    })?)
+                }
+                _ => None,
+            };
+            if let Some(obj) = obj {
+                let is_first = args[..field_idx].iter().all(|a| matches!(a, AppArg::Skip));
+                let mut args2 = args.clone();
+                args2[field_idx] = AppArg::Skip;
+                let info = ref_info(m);
+                let id = lean_calls::init::meta::defs::mk_ident_from(fn_stx.raw(), field, false)
+                    .raw()
+                    .clone();
+                let mut head = TSyntax::mk(proj_node(&info, obj, id));
+                if is_first {
+                    let obj_arity = args2
+                        .iter()
+                        .position(|a| !matches!(a, AppArg::Skip))
+                        .unwrap_or(args2.len());
+                    let h = head.clone();
+                    head = with_bounded_app_fn(m, num_args.saturating_sub(obj_arity), move |m| {
+                        annotate_term_info(m, h)
+                    })?;
+                }
+                return Ok(mk_app(head, syntaxes(&args2)));
+            }
+        }
+    }
+    Ok(mk_app(fn_stx, syntaxes(&args)))
+}
+
+/// `delabAppCore maxArgs delabHead unexpand`.
+pub fn delab_app_core(
+    m: &mut DelabM<'_>,
+    max_args: usize,
+    delab_head: &mut dyn FnMut(&mut DelabM<'_>, bool) -> RS,
+    unexpand: bool,
+) -> RS {
+    use lean_types::lean::data::kv_map::{DataValue, DataValueApi};
+    let tag_app_fn = opt(m, crate::delab_options::get_pp_tag_app_fns)?;
+    let mut head2 = |m: &mut DelabM<'_>, insert_explicit: bool| -> RS {
+        let r = crate::delab_basic::with_option_at_curr_pos(
+            m,
+            name(&["pp", "tagAppFns"]),
+            DataValue::of_bool(tag_app_fn),
+            |m| delab_head(m, insert_explicit).map(|s| s.into_obj()),
+        )?;
+        Ok(TSyntax::from_obj(r))
+    };
+    let e = get_expr(m);
+    let f = lean_calls::lean::expr::get_bounded_app_fn(Nat::small(max_args), &e);
+    let args: Vec<Expr> = lean_calls::lean::expr::get_bounded_app_args(Nat::small(max_args), e)
+        .iter()
+        .cloned()
+        .collect();
+    let kinds = get_param_kinds(m.inner_mut(), &f, &args)?;
+    if use_app_explicit(m, args.len(), &kinds)? {
+        delab_app_explicit_core(m, unexpand && !tag_app_fn, args.len(), &mut head2, &kinds)
+    } else {
+        delab_app_implicit_core(m, unexpand, args.len(), &mut |m| head2(m, false), &kinds)
+    }
+}
+
+/// `delabApp`'s head: the constant (through its mdata options), `@` when it must be explicit.
+fn delab_app_fn(m: &mut DelabM<'_>, insert_explicit: bool) -> RS {
+    let e = get_expr(m);
+    let is_const = matches!(
+        lean_calls::lean::expr::consume_m_data(&e).view(),
+        ExprView::Const { .. }
+    );
+    let use_const = is_const
+        && !(lean_calls::lean::expr::is_m_data(&e) && opt(m, crate::delab_options::get_pp_mdata)?);
+    let stx = if use_const {
+        crate::delab_basic::with_mdatas_options(m, delab_const)?
+    } else {
+        crate::delab_basic::delab(m)?
+    };
+    let explicit = term_kind("explicit");
+    if insert_explicit && !is_kind(stx.raw(), &explicit) {
+        let info = ref_info(m);
+        return Ok(TSyntax::mk(node(
+            &info,
+            explicit,
+            vec![atom(&info, "@"), stx.raw().clone()],
+        )));
+    }
+    Ok(stx)
+}
+
+/// `delabApp`: the default application delaborator.
+pub fn delab_app(m: &mut DelabM<'_>) -> RS {
+    let n = lean_calls::lean::expr::get_app_num_args(&get_expr(m))
+        .to_small()
+        .unwrap_or(usize::MAX);
+    delab_app_core(m, n, &mut delab_app_fn, true)
+}
+
+/// Runs a compiled `(insertExplicit : Bool) → Delab` closure.
+fn run_head_closure(m: &mut DelabM<'_>, f: &Obj, insert_explicit: bool) -> RS {
+    match lean_obj::closure::Closure::from_obj(f.clone())
+        .call(m, vec![Obj::boxed(insert_explicit as usize)])
+    {
+        Ok(v) => Ok(TSyntax::from_obj(v)),
+        Err(e) => Err(Exception::from_obj(e)),
+    }
+}
+
+/// Runs a compiled `Delab` closure.
+fn run_delab_closure(m: &mut DelabM<'_>, f: &Obj) -> RS {
+    match lean_obj::closure::Closure::from_obj(f.clone()).call(m, Vec::new()) {
+        Ok(v) => Ok(TSyntax::from_obj(v)),
+        Err(e) => Err(Exception::from_obj(e)),
+    }
+}
+
+/// Port entries of the application delaborator.
+pub mod entries21 {
+    use super::*;
+
+    /// `stripParentProjections` (private).
+    pub fn strip_parent_projections(m: &mut DelabM<'_>, s: TSyntax) -> RS {
+        Ok(TSyntax::mk(super::strip_parent_projections(
+            m,
+            s.raw().clone(),
+        )?))
+    }
+    /// `delabAppExplicitCore`.
+    pub fn delab_app_explicit_core(
+        m: &mut DelabM<'_>,
+        field_notation: bool,
+        num_args: Nat,
+        delab_head: Obj,
+        param_kinds: LArray<ParamKind>,
+    ) -> RS {
+        let kinds: Vec<ParamKind> = param_kinds.iter().cloned().collect();
+        let n = num_args.to_small().unwrap_or(usize::MAX);
+        super::delab_app_explicit_core(
+            m,
+            field_notation,
+            n,
+            &mut |m, b| run_head_closure(m, &delab_head, b),
+            &kinds,
+        )
+    }
+    /// `delabAppImplicitCore`.
+    pub fn delab_app_implicit_core(
+        m: &mut DelabM<'_>,
+        unexpand: bool,
+        num_args: Nat,
+        delab_head: Obj,
+        param_kinds: LArray<ParamKind>,
+    ) -> RS {
+        let kinds: Vec<ParamKind> = param_kinds.iter().cloned().collect();
+        let n = num_args.to_small().unwrap_or(usize::MAX);
+        super::delab_app_implicit_core(
+            m,
+            unexpand,
+            n,
+            &mut |m| run_delab_closure(m, &delab_head),
+            &kinds,
+        )
+    }
+    /// `delabAppCore`.
+    pub fn delab_app_core(
+        m: &mut DelabM<'_>,
+        max_args: Nat,
+        delab_head: Obj,
+        unexpand: bool,
+    ) -> RS {
+        let n = max_args.to_small().unwrap_or(usize::MAX);
+        super::delab_app_core(
+            m,
+            n,
+            &mut |m, b| run_head_closure(m, &delab_head, b),
+            unexpand,
+        )
+    }
+    /// `delabApp`.
+    pub fn delab_app(m: &mut DelabM<'_>) -> RS {
+        super::delab_app(m)
+    }
+}
