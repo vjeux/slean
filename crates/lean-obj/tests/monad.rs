@@ -239,6 +239,64 @@ fn state_layer_run_owns_a_fresh_cell() {
     assert!(keep.is_exclusive(), "the cell was released on unwind");
 }
 
+/// spec 021 FR11: `Layer::run` runs a `ReaderT C (StateRefT S I)` computation from the inner monad
+/// over its context and a fresh reference holding the initial state; it returns the final state
+/// and releases the reference, on unwind too.
+#[test]
+fn layer_run_owns_a_fresh_cell() {
+    let ctx = state(7);
+    // SAFETY: `Io` takes no argument.
+    let io: Io<'_> = unsafe { FromArgs::from_args(&[]) };
+    let (r, s) = Layer::run(&ctx, state(1), io, |m| {
+        let c = field0(m.ctx());
+        m.state().set(state(c + 1));
+        c
+    });
+    assert_eq!(r, 7);
+    assert_eq!(field0(&s), 8);
+    assert!(
+        s.is_exclusive(),
+        "the cell was released: the final state has one owner"
+    );
+    let init = state(5);
+    let keep = init.clone();
+    let unwound = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        // SAFETY: as above.
+        let io: Io<'_> = unsafe { FromArgs::from_args(&[]) };
+        Layer::run(&ctx, init, io, |_| -> Obj {
+            panic!("unwinding inside the run")
+        })
+    }));
+    assert!(unwound.is_err());
+    assert!(keep.is_exclusive(), "the cell was released on unwind");
+}
+
+/// spec 021 FR12: a `LeanRef` reads and writes an `ST.Ref` as `ST.Ref.get`, `set` and `modify`
+/// do (`modify` takes the value out, so an exclusive value is updated in place); an object that is
+/// not a reference is refused.
+#[test]
+fn lean_ref_gets_sets_and_modifies() {
+    use lean_obj::monad::LeanRef;
+    assert!(
+        LeanRef::<Obj>::new(state(1)).is_none(),
+        "a constructor is not a reference"
+    );
+    let r = LeanRef::alloc(state(1));
+    assert_eq!(field0(&r.get()), 1);
+    r.set(state(2));
+    assert_eq!(field0(&r.get()), 2);
+    r.modify(|s| {
+        assert!(
+            s.is_exclusive(),
+            "modify takes the value out of the reference"
+        );
+        state(field0(&s) + 1)
+    });
+    assert_eq!(field0(&r.get()), 3);
+    let same = LeanRef::<Obj>::new(r.as_obj().clone()).expect("a reference");
+    assert_eq!(field0(&same.get()), 3);
+}
+
 /// spec 021 FR10: a lazily built constant (a name a port uses) is built outside the heartbeat
 /// budget, as Lean's closed terms are, and only once.
 #[test]

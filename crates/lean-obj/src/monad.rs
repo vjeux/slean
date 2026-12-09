@@ -208,6 +208,29 @@ impl<'a, C: Value, S: Value, I: FromArgs<'a>> FromArgs<'a> for Layer<'a, C, S, I
 }
 
 impl<'a, C: Value, S: Value, I: MonadHandle> Layer<'a, C, S, I> {
+    /// `(x ctx).run init` from the inner monad (a `ReaderT C (StateRefT S I)` computation run
+    /// from `I`, as `ParenthesizerM`/`FormatterM` from `CoreM`): `f` runs on a layer over `ctx`,
+    /// a fresh `ST.Ref` holding `init` and `inner`, then `f`'s result and the final state
+    /// (spec 021 FR11). The reference is released when `run` returns or `f` unwinds.
+    pub fn run<R>(
+        ctx: &C,
+        init: S,
+        inner: I,
+        f: impl for<'b> FnOnce(&mut Layer<'b, C, S, I>) -> R,
+    ) -> (R, S) {
+        let cell = mk_ref(init);
+        let r = {
+            let mut layer = Layer {
+                ctx,
+                st: &cell,
+                inner,
+            };
+            f(&mut layer)
+        };
+        let s = cell.get();
+        (r, s)
+    }
+
     /// The context, borrowed for the handle's lifetime.
     pub fn ctx(&self) -> &'a C {
         self.ctx
@@ -534,22 +557,69 @@ impl<'a, S: Value, I: MonadHandle> StateLayer<'a, S, I> {
         inner: I,
         f: impl for<'b> FnOnce(&mut StateLayer<'b, S, I>) -> R,
     ) -> (R, S) {
-        let owner: Obj;
-        let cell: &StateCell<S>;
-        // SAFETY: `lean_st_mk_ref` takes `init`'s reference and returns a new single-threaded
-        // `ST.Ref` holding it, whose one reference `owner` takes. `StateCell` is
-        // `repr(transparent)` over `Obj`, so `owner` is borrowed as the cell it is; `owner` is
-        // neither moved nor dropped until after the last use of `cell` below.
-        unsafe {
-            owner = Obj::from_raw(lean_st_mk_ref(init.into_obj().into_raw()));
-            cell = &*(&owner as *const Obj as *const StateCell<S>);
-        }
-        let mut layer = StateLayer { st: cell, inner };
-        let r = f(&mut layer);
-        drop(layer);
+        let cell = mk_ref(init);
+        let r = {
+            let mut layer = StateLayer { st: &cell, inner };
+            f(&mut layer)
+        };
         let s = cell.get();
-        drop(owner);
         (r, s)
+    }
+}
+
+/// A fresh single-threaded `ST.Ref` holding `init` (`ST.mkRef`), owned by the cell: released
+/// when it drops, on unwind too.
+fn mk_ref<S: Value>(init: S) -> StateCell<S> {
+    StateCell {
+        // SAFETY: `lean_st_mk_ref` takes `init`'s reference and returns a new single-threaded
+        // `ST.Ref` holding it, whose one reference the cell owns.
+        cell: unsafe { Obj::from_raw(lean_st_mk_ref(init.into_obj().into_raw())) },
+        _s: PhantomData,
+    }
+}
+
+/// A Lean `IO.Ref`/`ST.Ref` holding a `T`, owned (spec 021 FR12): a builtin reference (a
+/// `builtin_initialize r : IO.Ref T`, as a lean-calls `Obj` such as `PARSER_ALIASES_REF`) or a new
+/// one ([`LeanRef::alloc`]), read and written as `ST.Ref.get`, `set` and `modify` do.
+pub struct LeanRef<T: Value> {
+    cell: StateCell<T>,
+}
+
+impl<T: Value> LeanRef<T> {
+    /// The reference `obj` is, or `None` when it is not an `ST.Ref` object.
+    pub fn new(obj: Obj) -> Option<Self> {
+        (obj.tag() == Some(slean_rt::lean::LeanRef as u8)).then(|| LeanRef {
+            cell: StateCell {
+                cell: obj,
+                _s: PhantomData,
+            },
+        })
+    }
+
+    /// `IO.mkRef init`.
+    pub fn alloc(init: T) -> Self {
+        LeanRef { cell: mk_ref(init) }
+    }
+
+    /// `ST.Ref.get`: the value, with a new reference.
+    pub fn get(&self) -> T {
+        self.cell.get()
+    }
+
+    /// `ST.Ref.set`.
+    pub fn set(&self, v: T) {
+        self.cell.guard().set(v);
+    }
+
+    /// `ST.Ref.modify f`: the value taken out of the reference while `f` runs (so that `f`
+    /// updates it in place when it is exclusive), then replaced by `f`'s result.
+    pub fn modify(&self, f: impl FnOnce(T) -> T) {
+        self.cell.guard().update(f);
+    }
+
+    /// The reference object.
+    pub fn as_obj(&self) -> &Obj {
+        &self.cell.cell
     }
 }
 
