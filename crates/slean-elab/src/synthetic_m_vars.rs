@@ -489,3 +489,144 @@ pub fn synthesize_pending_inst_mvar(
         lean_calls::lean::elab::synthetic_m_vars::term_panic_at_synthesize_pending_inst_mvar(m, msg)
     })
 }
+
+/// `List.toOxford` on strings (`HasOxfordStrings String`).
+fn oxford(xs: &[String]) -> String {
+    match xs {
+        [] => String::new(),
+        [a] => a.clone(),
+        [a, b] => format!("{a} and {b}"),
+        [a, b, c] => format!("{a}, {b}, and {c}"),
+        [a, rest @ ..] => format!("{a}, {}", oxford(rest)),
+    }
+}
+
+/// `explainStuckTypeclassProblem typeclassProblem`: a note on the class's input arguments that
+/// still hold metavariables, when that is why resolution is stuck.
+pub fn explain_stuck_typeclass_problem(
+    m: &mut TermM<'_>,
+    typeclass_problem: Expr,
+) -> TermResult<lean_types::Option<lean_types::lean::message::MessageData>> {
+    use lean_calls::lean::message::{hint_prime, note, of_const_name, string_to_message_data};
+    use lean_types::lean::expr::ExprView;
+    use lean_types::lean::message::{MessageData, MessageDataApi};
+    let none = || Ok(lean_types::Option::none());
+    let mut args: Vec<Expr> = Vec::new();
+    let mut ty = typeclass_problem;
+    while let ExprView::App { r#fn: f, arg: a } = ty.view() {
+        let (f, a) = (f.clone(), a.clone());
+        args.insert(0, a);
+        ty = f;
+    }
+    let ExprView::Const { decl_name, .. } = ty.view() else {
+        return none();
+    };
+    let name = decl_name.clone();
+    let env = m.inner().inner().with_state(|s| s.env().clone());
+    let Some(defn) = lean_calls::lean::environment::find_const_val_q(env, name.clone(), false)
+        .get()
+        .cloned()
+    else {
+        return none();
+    };
+    let mut kind = defn.r#type().clone();
+    let mut stuck: Vec<u64> = Vec::new();
+    let mut simple_mvars = true;
+    for (ord, arg) in args.iter().enumerate() {
+        let ExprView::ForallE {
+            binder_type, body, ..
+        } = kind.view()
+        else {
+            return none();
+        };
+        let (arg_type, rest) = (binder_type.clone(), body.clone());
+        kind = rest;
+        if !(lean_calls::lean::expr::is_out_param(&arg_type)
+            || lean_calls::lean::expr::is_semi_out_param(&arg_type))
+        {
+            let arg = lean_calls::lean::elab::synthetic_m_vars::instantiate_expr_mvars_at_explain_stuck_typeclass_problem(m, arg.clone())?;
+            if matches!(arg.view(), ExprView::Mvar { .. }) {
+                stuck.push(ord as u64);
+            } else if arg.has_expr_mvar() {
+                // `(arg.collectMVars {}).result.size > 0`.
+                stuck.push(ord as u64);
+                simple_mvars = false;
+            }
+        }
+    }
+    if !matches!(kind.view(), ExprView::Sort { .. }) {
+        return none();
+    }
+    let n = stuck.len();
+    if n == 0 {
+        return none();
+    }
+    let plural = |s: &'static str, p: &'static str| if n == 1 { s } else { p };
+    let contain_mvars = if simple_mvars {
+        plural("is a metavariable", "are metavariables")
+    } else {
+        plural("contains metavariables", "contain metavariables")
+    };
+    let the_type_arguments = if args.len() == 1 {
+        "the type argument".to_string()
+    } else {
+        let ords: Vec<String> = stuck
+            .iter()
+            .map(|i| {
+                crate::error_utils::to_ordinal(lean_obj::Nat::from_u64(i + 1))
+                    .as_str()
+                    .to_string()
+            })
+            .collect();
+        format!(
+            "the {} type {}",
+            oxford(&ords),
+            plural("argument", "arguments")
+        )
+    };
+    let text = |s: &str| string_to_message_data(lean_obj::LString::new(s));
+    let c = MessageData::compose;
+    let body = c(
+        c(
+            c(
+                c(
+                    c(
+                        c(
+                            c(
+                                c(
+                                    text(
+                                        "Lean will not try to resolve this typeclass instance problem because ",
+                                    ),
+                                    text(&the_type_arguments),
+                                ),
+                                text(" to `"),
+                            ),
+                            of_const_name(name, false),
+                        ),
+                        text("` "),
+                    ),
+                    text(contain_mvars),
+                ),
+                text(". "),
+            ),
+            text(plural("This argument", "These arguments")),
+        ),
+        text(" must be fully determined before Lean will try to resolve the typeclass."),
+    );
+    let nat = lean_types::init::prelude::Name::str(
+        lean_types::init::prelude::Name::anonymous(),
+        lean_obj::LString::new("Nat"),
+    );
+    let hint = c(
+        c(
+            text(
+                "Adding type annotations and supplying implicit arguments to functions can give Lean more information for typeclass resolution. For example, if you have a variable `x` that you intend to be a `",
+            ),
+            of_const_name(nat, false),
+        ),
+        text(
+            "`, but Lean reports it as having an unresolved type like `?m`, replacing `x` with `(x : Nat)` can get typeclass resolution un-stuck.",
+        ),
+    );
+    Ok(lean_types::Option::some(c(note(body), hint_prime(hint))))
+}
