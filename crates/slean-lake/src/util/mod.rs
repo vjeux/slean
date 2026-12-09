@@ -3,6 +3,7 @@
 pub mod casing;
 pub mod cycle;
 pub mod date;
+pub mod elog;
 pub mod error;
 pub mod exit;
 pub mod file_path;

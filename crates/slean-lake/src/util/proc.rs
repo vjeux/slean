@@ -1,17 +1,20 @@
-//! Port of Lake's `Lake.Util.Proc` (`src/lake/Lake/Util/Proc.lean`): the command log line of a
-//! process. Running processes (`rawProc`, `proc`, `captureProc`, ...) is the original's. Lake
-//! code is not under a heartbeat budget.
+//! Port of Lake's `Lake.Util.Proc` (`src/lake/Lake/Util/Proc.lean`): running external commands
+//! from `LogIO` (`rawProc`, `proc`, `captureProc'`) and `BaseIO` (`captureProc?`, `testProc`),
+//! and the command log line. The `@[inline]` wrappers specialized at their uses
+//! (`logOutput`, `captureProc`) are the original's. Lake code is not under a heartbeat budget.
 
 #![forbid(unsafe_code)]
 
-use lean_obj::LString;
+use crate::util::elog::{self, Failed, INFO, Log, TRACE, trim_ascii};
+use lean_obj::{LString, Obj};
+use lean_types::Option as LOption;
 use lean_types::containers::{OptionApi, ProdApi};
 use lean_types::init::system::file_path::FilePathApi;
-use lean_types::init::system::io::{SpawnArgs, SpawnArgsApi};
+use lean_types::init::system::io::{
+    Output, OutputApi, SpawnArgs, SpawnArgsApi, Stdio, StdioConfig, StdioConfigApi,
+};
 
-/// `Lake.mkCmdLog args`: `{cwd}> {env}{cmd args}`, each variable as `K=V ` (`PATH ` alone, as it
-/// is too big), the working directory `.` when unset.
-pub fn mk_cmd_log(args: SpawnArgs) -> LString {
+fn cmd_log(args: &SpawnArgs) -> String {
     let mut env = String::new();
     for kv in args.env().iter() {
         let k = kv.fst().as_str();
@@ -31,5 +34,131 @@ pub fn mk_cmd_log(args: SpawnArgs) -> LString {
         .cwd()
         .get()
         .map_or(".".to_string(), |p| p.to_string().as_str().to_string());
-    LString::new(&format!("{cwd}> {env}{cmd}"))
+    format!("{cwd}> {env}{cmd}")
+}
+
+/// `Lake.mkCmdLog args`: `{cwd}> {env}{cmd args}`, each variable as `K=V ` (`PATH ` alone, as it
+/// is too big), the working directory `.` when unset.
+pub fn mk_cmd_log(args: SpawnArgs) -> LString {
+    LString::new(&cmd_log(&args))
+}
+
+/// `logOutput out log`: the non-empty `stdout:` and `stderr:` blocks, trimmed, at `level`.
+fn log_output(log: &mut Log, out: &Output, level: u8) {
+    let (stdout, stderr) = (out.stdout().as_str(), out.stderr().as_str());
+    if !stdout.is_empty() {
+        log.push(level, &format!("stdout:\n{}", trim_ascii(stdout)));
+    }
+    if !stderr.is_empty() {
+        log.push(level, &format!("stderr:\n{}", trim_ascii(stderr)));
+    }
+}
+
+fn exited(args: &SpawnArgs, out: &Output) -> String {
+    format!(
+        "external command '{}' exited with code {}",
+        args.cmd().as_str(),
+        out.exit_code()
+    )
+}
+
+fn raw_proc_in(
+    log: &mut Log,
+    args: &SpawnArgs,
+    quiet: bool,
+    input: &LOption<LString>,
+) -> Result<Output, Failed> {
+    elog::with_log_error_pos(log, |log| {
+        if !quiet {
+            log.push(TRACE, &cmd_log(args));
+        }
+        match lean_calls::init::system::io::output(args.clone(), input) {
+            Ok(out) => Ok(out),
+            Err(e) => {
+                let e = lean_calls::init::system::io_error::to_string(e);
+                let msg = format!(
+                    "failed to execute '{}': {}",
+                    args.cmd().as_str(),
+                    e.as_str()
+                );
+                Err(log.error(&msg))
+            }
+        }
+    })
+}
+
+/// `Lake.rawProc args quiet input?`: run the command (logging it unless `quiet`), its spawn
+/// failure an error.
+pub fn raw_proc(args: SpawnArgs, quiet: bool, input: &LOption<LString>, log: Obj) -> Obj {
+    let mut log = Log::of(log);
+    let r = raw_proc_in(&mut log, &args, quiet, input).map(Output::into_obj);
+    log.finish(r)
+}
+
+/// `Lake.proc args quiet input?`: run the command; its output logged (verbosely when `quiet`
+/// and it succeeds), a non-zero exit code an error.
+pub fn proc(args: SpawnArgs, quiet: bool, input: &LOption<LString>, log: Obj) -> Obj {
+    let mut log = Log::of(log);
+    let r = proc_in(&mut log, &args, quiet, input).map(|()| Obj::boxed(0));
+    log.finish(r)
+}
+
+/// `proc` within a running `LogIO` port.
+pub(crate) fn proc_in(
+    log: &mut Log,
+    args: &SpawnArgs,
+    quiet: bool,
+    input: &LOption<LString>,
+) -> Result<(), Failed> {
+    elog::with_log_error_pos(log, |log| {
+        let out = raw_proc_in(log, args, false, input)?;
+        if out.exit_code() == 0 {
+            log_output(log, &out, if quiet { TRACE } else { INFO });
+            Ok(())
+        } else {
+            log_output(log, &out, INFO);
+            Err(log.error(&exited(args, &out)))
+        }
+    })
+}
+
+/// `Lake.captureProc' args`: the command's output; on a non-zero exit code, its command line,
+/// output and exit code are logged as an error.
+pub fn capture_proc_prime(args: SpawnArgs, log: Obj) -> Obj {
+    let mut log = Log::of(log);
+    let r = raw_proc_in(&mut log, &args, true, &LOption::none()).and_then(|out| {
+        if out.exit_code() == 0 {
+            Ok(out.into_obj())
+        } else {
+            elog::error_with_log(&mut log, |log| {
+                log.push(TRACE, &cmd_log(&args));
+                log_output(log, &out, INFO);
+                log.push(elog::ERROR, &exited(&args, &out));
+            })
+        }
+    });
+    log.finish(r)
+}
+
+/// `Lake.captureProc? args`: the trimmed standard output of a successful run, else nothing.
+pub fn capture_proc_q(args: SpawnArgs) -> LOption<LString> {
+    match lean_calls::init::system::io::output(args, &LOption::none()) {
+        Ok(out) if out.exit_code() == 0 => {
+            LOption::some(LString::new(trim_ascii(out.stdout().as_str())))
+        }
+        _ => LOption::none(),
+    }
+}
+
+/// `Lake.testProc args`: whether the command, run with null standard streams, exits with 0.
+pub fn test_proc(args: SpawnArgs) -> bool {
+    let cfg = StdioConfig::mk(Stdio::Null, Stdio::Null, Stdio::Null);
+    let args = args.with_to_stdio_config(cfg.clone());
+    match lean_calls::init::system::io::spawn(args) {
+        Ok(child) => matches!(
+            lean_calls::init::system::io::child_wait(&cfg, &child),
+            Ok(0)
+        ),
+        Err(_) => false,
+    }
 }
