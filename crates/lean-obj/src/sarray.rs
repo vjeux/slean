@@ -140,8 +140,10 @@ impl<E: ScalarElem> LScalarArray<E> {
         a
     }
 
-    /// `a.push x`: in place when exclusive and the capacity allows, else a copy whose capacity
-    /// at least doubles.
+    /// `a.push x`: in place when exclusive and the capacity allows, else a copy with the runtime's
+    /// capacity (`lean_sarray_ensure_capacity`, as `lean_byte_array_push`): the same capacity when
+    /// the array is only shared, twice the new size when it is full. Growing from the size keeps
+    /// repeated pushes onto shared copies from doubling the capacity each time.
     pub fn push(self, x: E) -> Self {
         let n = self.len();
         // SAFETY: a scalar array's header field.
@@ -149,7 +151,8 @@ impl<E: ScalarElem> LScalarArray<E> {
         let a = if self.obj.is_exclusive() && n < cap {
             self
         } else {
-            Self::copy_with_capacity(self.as_slice(), (2 * cap).max(n + 1))
+            let new_cap = if n < cap { cap } else { (n + 1) * 2 };
+            Self::copy_with_capacity(self.as_slice(), new_cap)
         };
         // SAFETY: the only reference, with capacity for one more element; the size is updated
         // after the element is written.

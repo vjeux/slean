@@ -364,3 +364,20 @@ fn strings_marked_linear() {
     assert!(grown.is_marked_linear(), "growth keeps the mark");
     assert_eq!(grown.as_str(), "abcdef");
 }
+
+/// spec 003 FR5: pushes onto shared copies of a scalar array grow its capacity from its size, as
+/// the runtime's `lean_byte_array_push` does: 200 pushes, each onto a copy whose original stays
+/// alive, used to double the capacity every time (out of memory by the 60th).
+#[test]
+fn scalar_array_shared_pushes_grow_from_the_size() {
+    use lean_obj::LByteArray;
+    let mut kept = Vec::new();
+    let mut a = LByteArray::from_slice(&[0, 1]);
+    for i in 0..200u8 {
+        kept.push(a.clone());
+        a = a.push(i);
+    }
+    assert_eq!(a.len(), 202);
+    assert_eq!(a.as_slice()[201], 199);
+    assert_eq!(kept[100].len(), 102);
+}
