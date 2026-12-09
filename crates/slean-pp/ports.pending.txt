@@ -18,3 +18,4 @@ Lean.PrettyPrinter.Delaborator.TopDownAnalyze.isSubstLike = delab_analyze::entri
 Lean.PrettyPrinter.Delaborator.TopDownAnalyze.nameNotRoundtrippable = delab_analyze::entries::name_not_roundtrippable
 Lean.PrettyPrinter.Delaborator.TopDownAnalyze.mvarName = delab_analyze::entries::mvar_name
 Lean.PrettyPrinter.Delaborator.TopDownAnalyze.containsBadMax = delab_analyze::entries::contains_bad_max
+Lean.PrettyPrinter.Delaborator.fieldNotationCandidate? = delab_field_notation::entries2::field_notation_candidate_q

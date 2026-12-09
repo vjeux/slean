@@ -159,3 +159,182 @@ pub mod entries {
         Ok(super::parent_proj_q(m, explicit, e)?.is_some())
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Generalized field notation (FieldNotation.lean: isAppOfBaseName, typeMatchesBaseName,
+// generalizedFieldInfo, fieldNotationCandidate?)
+
+lean_obj::import! {
+    /// `isInaccessiblePrivateName n` at `MetaM`, the specialization compiled code calls (it logs
+    /// through `checkPrivateInPublic`).
+    fn is_inaccessible_private_name(m: &mut MetaM<'_>, n: Name) -> Result<bool, Exception> =
+        "l_Lean_isInaccessiblePrivateName___at___00__private_Lean_PrettyPrinter_Delaborator_FieldNotation_0__Lean_PrettyPrinter_Delaborator_isAppOfBaseName_spec__0"(n, m..4);
+    /// `getConstInfo c` at `MetaM`, as compiled code specializes it for `generalizedFieldInfo`.
+    fn get_const_info(m: &mut MetaM<'_>, c: Name) -> Result<lean_types::lean::declaration::ConstantInfo, Exception> =
+        "l_Lean_getConstInfo___at___00__private_Lean_PrettyPrinter_Delaborator_FieldNotation_0__Lean_PrettyPrinter_Delaborator_generalizedFieldInfo_spec__2"(c, m..4);
+}
+
+/// `isAppOfBaseName e baseName` (private): the head constant, without its private prefix, is
+/// `baseName` and accessible.
+fn is_app_of_base_name(m: &mut MetaM<'_>, e: &Expr, base_name: &Name) -> R<bool> {
+    let head =
+        lean_calls::lean::expr::get_app_fn(&lean_calls::lean::expr::cleanup_annotations(e.clone()));
+    match lean_calls::lean::expr::const_name_q(&head).get() {
+        Some(c) => {
+            if lean_calls::lean::private_name::private_to_user_name(c.clone()) != *base_name {
+                return Ok(false);
+            }
+            Ok(!is_inaccessible_private_name(m, c.clone())?)
+        }
+        None => Ok(false),
+    }
+}
+
+/// `typeMatchesBaseName type baseName` (private): the type, unfolded at reducible-and-instances
+/// transparency, is an application of `baseName`.
+fn type_matches_base_name(m: &mut MetaM<'_>, ty: Expr, base_name: &Name) -> R<bool> {
+    use slean_meta::basic::MetaOps;
+    m.with_transparency(slean_meta::basic::TransparencyMode::Instances, |m| {
+        if is_app_of_base_name(m, &ty, base_name)? {
+            return Ok(true);
+        }
+        let ty = lean_calls::lean::meta::whnf::whnf_core(m, ty)?;
+        if is_app_of_base_name(m, &ty, base_name)? {
+            return Ok(true);
+        }
+        match lean_calls::lean::meta::whnf::unfold_definition_q(m, ty, false)?.get() {
+            Some(t) => type_matches_base_name(m, t.clone(), base_name),
+            None => Ok(false),
+        }
+    })
+}
+
+/// `generalizedFieldInfo c args` (private): the field and the object's argument index, `None`
+/// where the Lean function fails.
+fn generalized_field_info(m: &mut MetaM<'_>, c: &Name, args: &[Expr]) -> R<Option<(Name, usize)>> {
+    use slean_meta::basic::MetaOps;
+    let NameView::Str { pre, str: field } = c.view() else {
+        return Ok(None);
+    };
+    let base_name = lean_calls::lean::private_name::private_to_user_name(pre.clone());
+    if base_name == Name::anonymous() {
+        return Ok(None);
+    }
+    let field = Name::str(Name::anonymous(), field.clone());
+    // `Function` is used for pi types
+    if base_name == Name::str(Name::anonymous(), lean_obj::LString::new("Function")) {
+        return Ok(None);
+    }
+    let info = get_const_info(m, c.clone())?;
+    let ty = lean_calls::lean::declaration::r_type(&info);
+    m.forall_telescope_reducing_aux(ty, Some(args.len()), false, false, |m, params, _| {
+        for (i, p) in params.iter().enumerate() {
+            let fvar_id = lean_calls::lean::expr::fvar_id_bang(p);
+            if lean_calls::lean::meta::basic::get_user_name(m, fvar_id.clone())?
+                == Name::str(Name::anonymous(), lean_obj::LString::new("motive"))
+            {
+                return Ok(None);
+            }
+            let fty = lean_calls::lean::meta::basic::get_type(m, fvar_id.clone())?;
+            let explicit = lean_calls::lean::meta::basic::get_binder_info(m, fvar_id.clone())? == 0;
+            if type_matches_base_name(m, fty, &base_name)? {
+                if !explicit {
+                    return Ok(None);
+                }
+                let arg_ty = lean_calls::lean::meta::basic::infer_type(m, args[i].clone())?;
+                let arg_ty = m.instantiate_mvars(arg_ty);
+                if !is_app_of_base_name(m, &arg_ty, &base_name)? {
+                    return Ok(None);
+                }
+                return Ok(Some((field.clone(), i)));
+            } else if explicit {
+                // only the first explicit argument can be the object
+                return Ok(None);
+            }
+        }
+        Ok(None)
+    })
+}
+
+/// `fieldNotationCandidate? f args useGeneralizedFieldNotation`: the field name and the object's
+/// argument index when `f` can print with field notation.
+pub fn field_notation_candidate_q(
+    m: &mut MetaM<'_>,
+    f: &Expr,
+    args: &[Expr],
+    use_generalized: bool,
+) -> R<Option<(Name, usize)>> {
+    let env = env(m);
+    let head = lean_calls::lean::expr::consume_m_data(f);
+    let ExprView::Const { decl_name: c, .. } = head.view() else {
+        return Ok(None);
+    };
+    let c = c.clone();
+    if is_inaccessible_private_name(m, c.clone())? {
+        return Ok(None);
+    }
+    let prefix = lean_calls::lean::data::name::get_prefix(&c);
+    if prefix == Name::anonymous() {
+        return Ok(None);
+    }
+    if lean_calls::lean::pretty_printer::delaborator::attributes::has_pp_no_dot_attribute(
+        env,
+        c.clone(),
+    ) {
+        return Ok(None);
+    }
+    if let Some(p) = proj_info(m, &c)? {
+        if p.is_from_class && !p.is_parent_proj {
+            return Ok(None);
+        }
+        let np = p.num_params.to_small().unwrap_or(usize::MAX);
+        if np >= args.len() {
+            return Ok(None);
+        }
+        let t = lean_calls::lean::meta::basic::infer_type(m, args[np].clone())?;
+        if !test_app_of(m, t, &prefix)? {
+            return Ok(None);
+        }
+        return Ok(Some((p.field, np)));
+    }
+    if use_generalized {
+        let r = lean_obj::except::try_catch(
+            m,
+            |m| {
+                if lean_calls::lean::meta::infer_type::is_proof(m, f.clone())? {
+                    return Ok(None);
+                }
+                generalized_field_info(m, &c, args)
+            },
+            |_, _| Ok(None),
+        )?;
+        if r.is_some() {
+            return Ok(r);
+        }
+    }
+    Ok(None)
+}
+
+/// Port entries of the generalized field notation.
+pub mod entries2 {
+    use super::*;
+
+    /// `fieldNotationCandidate?`.
+    pub fn field_notation_candidate_q(
+        m: &mut MetaM<'_>,
+        f: Expr,
+        args: lean_obj::LArray<Expr>,
+        use_generalized: bool,
+    ) -> R<lean_types::Option<lean_types::Prod<Name, Nat>>> {
+        let v: Vec<Expr> = args.iter().cloned().collect();
+        Ok(
+            match super::field_notation_candidate_q(m, &f, &v, use_generalized)? {
+                Some((n, i)) => lean_types::Option::some({
+                    use lean_types::ProdApi;
+                    lean_types::Prod::new(n, Nat::small(i))
+                }),
+                None => lean_types::Option::none(),
+            },
+        )
+    }
+}
