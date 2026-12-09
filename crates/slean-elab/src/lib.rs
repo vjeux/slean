@@ -9,6 +9,7 @@
 
 pub mod auto_bound;
 pub mod config;
+pub mod decl_util;
 pub mod error_utils;
 pub mod exception;
 pub mod info_tree {

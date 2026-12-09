@@ -30,3 +30,6 @@ Lean.Elab.realizeGlobalNameWithInfos = info_tree::main::realize_global_name_with
 # pending (batch off until the landing gate): Lean.Elab.checkValidAutoBoundImplicitName = auto_bound::check_valid_auto_bound_implicit_name
 # pending (batch off until the landing gate): Lean.Elab.isValidAutoBoundLevelName = auto_bound::is_valid_auto_bound_level_name
 # pending (batch off until the landing gate): Lean.Elab.AutoBoundImplicitContext.push = auto_bound::push
+# pending (batch off until the landing gate): Lean.Elab.expandOptDeclSig = decl_util::expand_opt_decl_sig
+# pending (batch off until the landing gate): Lean.Elab.expandDeclSig = decl_util::expand_decl_sig
+# pending (batch off until the landing gate): Lean.Elab.sortDeclLevelParams = decl_util::sort_decl_level_params
