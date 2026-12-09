@@ -100,9 +100,10 @@ impl Store {
     /// # Safety
     ///
     /// The store must be in bulk mode for expressions: no expression was interned
-    /// before, each id is written by one thread at a time, nothing reads an id written
-    /// this way before [`Store::bulk_finish_exprs`] returns, and no builder interns
-    /// expressions until then.
+    /// before, each id is written by one thread at a time, no thread writes an id after
+    /// it is published ([`Store::bulk_publish_exprs`]), nothing else reads an id written
+    /// this way before [`Store::bulk_index_exprs_and_publish`] returns, and no builder
+    /// interns expressions until then.
     pub unsafe fn bulk_write_expr(&self, id: u32, r: RawExpr) {
         assert!(id < LOCAL_BIT, "expression id too large");
         let n = ExprNode {
@@ -141,11 +142,39 @@ impl Store {
     /// the hash index on `threads` threads. Fails if a check fails or if two
     /// expressions are identical (the store then must not be used).
     pub fn bulk_finish_exprs(&self, n: u32, threads: usize) -> Result<(), String> {
+        self.bulk_publish_exprs(n);
+        self.bulk_build_exprs(0, n)?;
+        self.bulk_index_exprs_and_publish(n, threads)
+    }
+
+    /// Declares the expressions below `hi` written: no thread writes them any more. A
+    /// loader that builds expressions while others are still being written calls this
+    /// after its last write to them (a Release store, which [`Store::bulk_build_exprs`]
+    /// pairs with an Acquire load).
+    pub fn bulk_publish_exprs(&self, hi: u32) {
+        self.data.bulk_written.fetch_max(hi, Ordering::Release);
+    }
+
+    /// Computes the cached data of the expressions `lo..hi` in id order, checking that
+    /// each is written and refers only to smaller ids. `lo` is where the previous call
+    /// stopped (0 at first), and `hi` is at most the published bound
+    /// ([`Store::bulk_publish_exprs`]); other threads may still write expressions from
+    /// that bound on.
+    pub fn bulk_build_exprs(&self, lo: u32, hi: u32) -> Result<(), String> {
         assert_eq!(
             self.data.len(K_EXPR),
             0,
             "bulk loading needs a store without expressions"
         );
+        // Acquire, pairing with the Release in `bulk_publish_exprs`: every write to an id
+        // below `hi` happens before the reads below, and none follows them.
+        let written = self.data.bulk_written.load(Ordering::Acquire);
+        assert!(
+            hi <= written,
+            "expressions {written}..{hi} are not published"
+        );
+        let built = self.data.bulk_built.load(Ordering::Relaxed);
+        assert_eq!(lo, built, "bulk builds must cover the ids in order");
         let env = Env(&self.data);
         // The children a node may have, and an error unless they are earlier ids.
         let kids_of = |raw: &ExprNode, id: u32| -> Result<(), String> {
@@ -165,21 +194,24 @@ impl Store {
             }
             Ok(())
         };
-        if let Some((base, _)) = self.data.exprs.contiguous(n) {
+        if let Some((base, _)) = self.data.exprs.contiguous(hi) {
             // One contiguous block (`Store::reserve_exprs`): nodes are read and written
             // in place, children are read directly, and the children of a node a little
             // ahead are prefetched (the walk is sequential; its time goes to reading
-            // children far behind).
+            // children far behind). The node read ahead stays below `hi`: nodes from
+            // `hi` on may still be written.
             let flat = FlatEnv { env, base };
             let base = base.cast_mut();
-            for id in 0..n {
+            for id in lo..hi {
                 #[cfg(target_arch = "x86_64")]
-                if id + PREFETCH_AHEAD < n {
-                    // SAFETY: inside the block; a prefetch never faults.
-                    unsafe { prefetch_kids(base, id + PREFETCH_AHEAD, n) };
+                if id + PREFETCH_AHEAD < hi {
+                    // SAFETY: inside the block and below `hi` (published, so no longer
+                    // written); a prefetch never faults.
+                    unsafe { prefetch_kids(base, id + PREFETCH_AHEAD, hi) };
                 }
-                // SAFETY: `id < n`, inside the block; in bulk mode this pass is the only
-                // reader and writer of the block's nodes.
+                // SAFETY: `id < hi`, inside the block. Its writers are done (the Acquire
+                // load above), and until `bulk_index_exprs_and_publish` this pass is the
+                // only reader and writer of the published nodes.
                 let raw = unsafe { *base.add(id as usize) };
                 kids_of(&raw, id)?;
                 let node = ExprNode::build(raw.view(), &flat);
@@ -187,7 +219,7 @@ impl Store {
                 unsafe { base.add(id as usize).write(node) };
             }
         } else {
-            for id in 0..n {
+            for id in lo..hi {
                 let Some(&raw) = self.data.exprs.try_get(id) else {
                     return Err(format!("expression {id} is missing"));
                 };
@@ -196,6 +228,16 @@ impl Store {
                 self.data.exprs.write(id, node);
             }
         }
+        self.data.bulk_built.store(hi, Ordering::Relaxed);
+        Ok(())
+    }
+
+    /// Ends a bulk load of the expressions `0..n`, all built ([`Store::bulk_build_exprs`]):
+    /// builds the hash index on `threads` threads (failing if two expressions are
+    /// identical; the store then must not be used) and makes the expressions visible.
+    pub fn bulk_index_exprs_and_publish(&self, n: u32, threads: usize) -> Result<(), String> {
+        let built = self.data.bulk_built.load(Ordering::Relaxed);
+        assert_eq!(built, n, "expressions {built}..{n} are not built");
         self.bulk_index_exprs(n, threads.max(1))?;
         self.data.next[K_EXPR].store(n, Ordering::Release);
         Ok(())
@@ -336,6 +378,15 @@ mod tests {
         }
     }
 
+    /// Writes `raws` at ids `lo..` of a store in bulk mode.
+    fn write_raws(s: &Store, lo: u32, raws: &[RawExpr]) {
+        for (i, &x) in raws.iter().enumerate() {
+            // SAFETY: bulk mode: the tests write each id once, from one thread, and
+            // read or publish it only after writing it.
+            unsafe { s.bulk_write_expr(lo + i as u32, x) };
+        }
+    }
+
     /// Bulk-loads the reference terms (and `extra` raw nodes after them) into a fresh
     /// store, with or without a contiguous block.
     fn bulk(reserve: bool, extra: &[RawExpr]) -> (Store, Result<(), String>) {
@@ -348,14 +399,9 @@ mod tests {
         if reserve {
             s.reserve_exprs(n);
         }
-        for (i, &e) in terms.iter().enumerate() {
-            // SAFETY: bulk mode: one thread, nothing reads before the finish.
-            unsafe { s.bulk_write_expr(i as u32, raw_of(&r, e, &pos)) };
-        }
-        for (i, &x) in extra.iter().enumerate() {
-            // SAFETY: as above.
-            unsafe { s.bulk_write_expr((terms.len() + i) as u32, x) };
-        }
+        let raws: Vec<RawExpr> = terms.iter().map(|&e| raw_of(&r, e, &pos)).collect();
+        write_raws(&s, 0, &raws);
+        write_raws(&s, terms.len() as u32, extra);
         let res = s.bulk_finish_exprs(n, 2);
         (s, res)
     }
@@ -380,6 +426,96 @@ mod tests {
                 assert_eq!(got.flags(), want.flags());
                 assert_eq!(got.kind(), want.kind());
             }
+        }
+    }
+
+    /// spec 014 FR5: building the expressions in several ranges, while later ones are
+    /// still being written on another thread, gives the nodes of a single pass, with and
+    /// without a contiguous block.
+    #[test]
+    fn bulk_in_ranges_matches_one_pass() {
+        let r = Store::new();
+        let terms = reference(&r);
+        let pos = |e: ExprId| terms.iter().position(|&t| t == e).expect("earlier term") as u32;
+        let raws: Vec<RawExpr> = terms.iter().map(|&e| raw_of(&r, e, &pos)).collect();
+        let n = raws.len() as u32;
+        for reserve in [false, true] {
+            let (one, res) = bulk(reserve, &[]);
+            res.expect("bulk load");
+            for step in 1..=n {
+                let s = Store::new();
+                atoms(&s);
+                if reserve {
+                    s.reserve_exprs(n);
+                }
+                let (tx, rx) = std::sync::mpsc::channel::<(u32, u32)>();
+                std::thread::scope(|sc| {
+                    let (s, raws) = (&s, &raws);
+                    sc.spawn(move || {
+                        let mut lo = 0;
+                        while lo < n {
+                            let hi = (lo + step).min(n);
+                            write_raws(s, lo, &raws[lo as usize..hi as usize]);
+                            s.bulk_publish_exprs(hi);
+                            tx.send((lo, hi)).expect("builder");
+                            lo = hi;
+                        }
+                    });
+                    for (lo, hi) in rx.iter() {
+                        s.bulk_build_exprs(lo, hi).expect("build");
+                    }
+                });
+                s.bulk_index_exprs_and_publish(n, 2).expect("index");
+                for i in 0..n {
+                    let (want, got) = (one.expr(ExprId(i)), s.expr(ExprId(i)));
+                    assert_eq!(got.hash(), want.hash(), "term {i}, ranges of {step}");
+                    assert_eq!(got.loose_bvar_range(), want.loose_bvar_range());
+                    assert_eq!(got.flags(), want.flags());
+                    assert_eq!(got.view(), want.view());
+                }
+            }
+        }
+    }
+
+    /// spec 014 FR5: an expression referring to an id of a later range is rejected.
+    #[test]
+    fn bulk_in_ranges_rejects_a_forward_reference() {
+        let r = Store::new();
+        let terms = reference(&r);
+        let pos = |e: ExprId| terms.iter().position(|&t| t == e).expect("earlier term") as u32;
+        let m = terms.len() as u32;
+        let sort = terms
+            .iter()
+            .copied()
+            .find(|&e| r.expr(e).kind() == ExprKind::Sort)
+            .expect("a sort");
+        // `m` applies `m + 1`, defined in the next range.
+        let app = RawExpr {
+            kind: ExprKind::App,
+            bits: 0,
+            a: m + 1,
+            b: 0,
+            c: 0,
+            d: 0,
+        };
+        let later = raw_of(&r, sort, &pos);
+        for reserve in [false, true] {
+            let s = Store::new();
+            atoms(&s);
+            if reserve {
+                s.reserve_exprs(m + 2);
+            }
+            let raws: Vec<RawExpr> = terms.iter().map(|&e| raw_of(&r, e, &pos)).collect();
+            write_raws(&s, 0, &raws);
+            write_raws(&s, m, &[app]);
+            s.bulk_publish_exprs(m + 1);
+            s.bulk_build_exprs(0, m).expect("earlier range");
+            let e = s
+                .bulk_build_exprs(m, m + 1)
+                .expect_err("a forward reference");
+            assert!(e.contains("later expression"), "{e}");
+            // Id `m + 1` is not published yet.
+            write_raws(&s, m + 1, &[later]);
         }
     }
 

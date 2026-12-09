@@ -103,6 +103,76 @@ fn chunk_boundaries_do_not_matter() {
     assert_eq!(b.lines, 200_002);
 }
 
+/// spec 014 FR5: names, levels and literals defined all through the file, with many
+/// chunks on several threads: the fast path (chunks fixed up and built while later ones
+/// are parsed) gives the store that one thread gives, node for node.
+#[test]
+fn names_and_levels_across_chunks_do_not_matter() {
+    let mut text = String::new();
+    text.push_str("{\"in\":1,\"str\":{\"pre\":0,\"str\":\"x\"}}\n");
+    text.push_str("{\"ie\":0,\"sort\":0}\n");
+    let (mut name, mut level, mut ie) = (1u64, 0u64, 1u64);
+    for i in 1..120_000u64 {
+        if i % 700 == 0 {
+            name += 1;
+            text.push_str(&format!(
+                "{{\"in\":{name},\"str\":{{\"pre\":{},\"str\":\"n{i}\"}}}}\n",
+                name - 1
+            ));
+            level += 1;
+            text.push_str(&format!("{{\"il\":{level},\"succ\":{}}}\n", level - 1));
+            text.push_str(&format!("{{\"ie\":{ie},\"sort\":{level}}}\n"));
+            ie += 1;
+            text.push_str(&format!(
+                "{{\"const\":{{\"name\":{name},\"us\":[{level},{}]}},\"ie\":{ie}}}\n",
+                level - 1
+            ));
+            ie += 1;
+            text.push_str(&format!("{{\"strVal\":\"s{i}\",\"ie\":{ie}}}\n"));
+            ie += 1;
+            text.push_str(&format!(
+                "{{\"natVal\":\"{}{i}\",\"ie\":{ie}}}\n",
+                "9".repeat(30)
+            ));
+            ie += 1;
+        }
+        text.push_str(&format!(
+            "{{\"forallE\":{{\"binderInfo\":\"default\",\"body\":{},\"name\":{name},\"type\":0}},\"ie\":{ie}}}\n",
+            ie - 1
+        ));
+        ie += 1;
+    }
+    text.push_str(&format!(
+        "{{\"axiom\":{{\"isUnsafe\":false,\"levelParams\":[],\"name\":{name},\"type\":{}}}}}\n",
+        ie - 1
+    ));
+    let src = SliceSource(text.as_bytes());
+    let one = read_fast(&src, text.len() as u64, 1).expect("the fast path, one thread");
+    // What `slean check --digest` compares: names, levels and literals by their content
+    // hashes, not their ids (which a parallel read assigns in any order).
+    let shape = |s: &slean_term::Frozen, id: u32| {
+        let n = s.expr(ExprId(id));
+        let kids = match n.view() {
+            ExprView::App(f, a) => [f.0, a.0, u32::MAX],
+            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => [t.0, b.0, u32::MAX],
+            ExprView::Let(_, t, v, b, _) => [t.0, v.0, b.0],
+            _ => [u32::MAX; 3],
+        };
+        (n.kind(), n.hash(), n.loose_bvar_range(), n.flags(), kids)
+    };
+    for threads in [3, 8] {
+        let many = read_fast(&src, text.len() as u64, threads).expect("the fast path");
+        for id in 0..ie as u32 {
+            assert_eq!(
+                shape(&one.store, id),
+                shape(&many.store, id),
+                "expression {id}, {threads} threads"
+            );
+        }
+        assert_eq!(one.decls.len(), many.decls.len());
+    }
+}
+
 /// The fast path gives the general parser's record for every line it accepts, and accepts
 /// the common layouts.
 #[test]

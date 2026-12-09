@@ -22,7 +22,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::fs::File;
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::mpsc;
 
 pub use json::JsonError;
@@ -144,6 +144,8 @@ struct Chunk {
     err: Option<(u64, String)>,
     /// Fast path: expression records placed in the store (not kept in `recs`).
     n_exprs: u64,
+    /// Fast path: the smallest expression id placed (`u64::MAX` if none).
+    expr_min: u64,
     /// Fast path: the largest expression id placed, plus one.
     expr_end: u64,
     /// Fast path: a record the fast path cannot place (the slow path must run).
@@ -207,7 +209,8 @@ fn place(p: Placer<'_>, id: u64, e: ERec, chunk: &mut Chunk) {
     }
     // SAFETY: the store is in bulk mode for expressions; each id is written once by
     // the thread parsing its line (a duplicate id leaves a hole that the fast path
-    // detects), and nothing reads expressions before the fix-up pass.
+    // detects), and nothing reads it before this chunk reaches the builder thread, which
+    // publishes it (`bulk_publish_exprs`) only after its own fix-up writes.
     unsafe {
         p.store.bulk_write_expr(
             id as u32,
@@ -222,6 +225,7 @@ fn place(p: Placer<'_>, id: u64, e: ERec, chunk: &mut Chunk) {
         );
     }
     chunk.n_exprs += 1;
+    chunk.expr_min = chunk.expr_min.min(id);
     chunk.expr_end = chunk.expr_end.max(id + 1);
 }
 
@@ -260,6 +264,7 @@ fn parse_chunk(
         lines: 0,
         err: None,
         n_exprs: 0,
+        expr_min: u64::MAX,
         expr_end: 0,
         fallback: false,
     };
@@ -353,10 +358,11 @@ fn chunking(size: u64, threads: usize) -> (u64, usize) {
 /// The fast path, for files whose expressions are numbered densely from 0 in file
 /// order with no duplicates (what lean4export writes): expressions are written in
 /// parallel straight into the store at their export ids while parsing, names and
-/// levels are interned in order, a parallel pass translates the names, levels and
-/// literals of the expressions, and the store computes hashes and its index in bulk.
-/// Returns `None` when the file is anything else (or malformed), for the slow path to
-/// read or report it.
+/// levels are interned in order, and a builder thread translates the names, levels
+/// and literals of each chunk's expressions and computes their cached data once the
+/// chunk's records are interned, while later chunks are still parsed; the store then
+/// builds its index in bulk. Returns `None` when the file is anything else (or
+/// malformed), for the slow path to read or report it.
 fn read_fast(src: &dyn Source, size: u64, threads: usize) -> Option<Export> {
     let times = std::env::var_os("SLEAN_READ_TIMES").is_some();
     let t0 = std::time::Instant::now();
@@ -372,11 +378,17 @@ fn read_fast(src: &dyn Source, size: u64, threads: usize) -> Option<Export> {
     // Names, levels and declarations are interned in file order on this thread while
     // the workers parse later chunks. The expression count is only known once every
     // chunk is parsed, so references to expressions are checked against it at the end.
-    let mut load = Load::new(&store);
+    let maps = Maps::new();
+    let mut load = Load::new(&store, &maps);
     load.dense_exprs = Some((id_bound.min(u64::from(u32::MAX))) as u32);
-    let mut chunks: Vec<Chunk> = Vec::with_capacity(n_chunks);
+    let mut consumed = 0usize;
+    // The expressions of the chunks consumed so far: chunk k's are `lo..hi`.
+    let mut n: u64 = 0;
     let mut t_parsed = t0;
+    let mut t_built = t0;
     let (tx, rx) = mpsc::channel::<(usize, Chunk)>();
+    let (btx, brx) = mpsc::channel::<(u32, u32, u32, Chunk)>();
+    let brx = std::sync::Mutex::new(brx);
     std::thread::scope(|s| {
         for _ in 0..threads {
             let (next, bail, store) = (&next, &bail, &store);
@@ -405,65 +417,111 @@ fn read_fast(src: &dyn Source, size: u64, threads: usize) -> Option<Export> {
             });
         }
         drop(tx);
+        // Chunk k's expressions are fixed up (on `FIXERS` threads, in any order) once
+        // this thread has interned the names and levels of chunks 0..=k (a name or
+        // level is defined before its uses), then built in id order by the builder. A
+        // chunk's writers sent it to this thread before it passed it on to a fixer, and
+        // the fixer reported to the builder after its own writes, so every write to a
+        // chunk's ids happens before the builder publishes them (Release) and builds
+        // them (after the store's Acquire load).
+        const FIXERS: usize = 2;
+        let (ftx, frx) = mpsc::channel::<(u32, u32, u32, bool)>();
+        for _ in 0..FIXERS {
+            let (bail, store, maps, brx) = (&bail, &store, &maps, &brx);
+            let ftx = ftx.clone();
+            s.spawn(move || {
+                loop {
+                    let job = brx.lock().unwrap_or_else(|p| p.into_inner()).recv();
+                    let Ok((k, lo, hi, c)) = job else { break };
+                    let ok = !bail.load(Ordering::Relaxed) && fix_up(store, maps, &c, k, lo, hi);
+                    drop(c);
+                    if ftx.send((k, lo, hi, ok)).is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+        drop(ftx);
+        let builder = {
+            let (bail, store) = (&bail, &store);
+            s.spawn(move || {
+                let mut fixed: BTreeMap<u32, (u32, u32, bool)> = BTreeMap::new();
+                let mut want = 0u32;
+                for (k, lo, hi, ok) in frx {
+                    fixed.insert(k, (lo, hi, ok));
+                    while let Some((lo, hi, ok)) = fixed.remove(&want) {
+                        want += 1;
+                        if !ok || bail.load(Ordering::Relaxed) {
+                            bail.store(true, Ordering::Relaxed);
+                            continue;
+                        }
+                        store.bulk_publish_exprs(hi);
+                        if store.bulk_build_exprs(lo, hi).is_err() {
+                            bail.store(true, Ordering::Relaxed);
+                        }
+                    }
+                }
+                std::time::Instant::now()
+            })
+        };
         let mut pending: BTreeMap<usize, Chunk> = BTreeMap::new();
-        for (k, c) in rx.iter() {
+        'chunks: for (k, c) in rx.iter() {
             pending.insert(k, c);
-            while let Some(mut c) = pending.remove(&chunks.len()) {
+            while let Some(mut c) = pending.remove(&consumed) {
                 if bail.load(Ordering::Relaxed) || c.fallback || c.err.is_some() {
                     bail.store(true, Ordering::Relaxed);
-                    break;
+                    break 'chunks;
                 }
                 let recs = std::mem::take(&mut c.recs);
                 for r in recs {
                     if load.record(r, &c.ar).is_err() {
                         bail.store(true, Ordering::Relaxed);
-                        break;
+                        break 'chunks;
                     }
                 }
                 load.line += c.lines;
-                chunks.push(c);
+                // Dense numbering: this chunk's expressions are the next ids.
+                let (lo, hi) = (n, n + c.n_exprs);
+                if c.n_exprs > 0 && (c.expr_min != lo || c.expr_end != hi)
+                    || hi >= u64::from(LOCAL_BIT)
+                {
+                    bail.store(true, Ordering::Relaxed);
+                    break 'chunks;
+                }
+                n = hi;
+                if btx
+                    .send((consumed as u32, lo as u32, hi as u32, c))
+                    .is_err()
+                {
+                    bail.store(true, Ordering::Relaxed);
+                    break 'chunks;
+                }
+                consumed += 1;
             }
         }
         t_parsed = std::time::Instant::now();
+        drop(btx);
+        t_built = builder.join().expect("builder thread");
     });
-    if bail.load(Ordering::Relaxed) || chunks.len() != n_chunks {
-        return None;
-    }
-    let n: u64 = chunks.iter().map(|c| c.n_exprs).sum();
-    let end = chunks.iter().map(|c| c.expr_end).max().unwrap_or(0);
-    if end != n || n >= u64::from(LOCAL_BIT) || load.max_expr_ref.load(Ordering::Relaxed) >= n {
+    if bail.load(Ordering::Relaxed)
+        || consumed != n_chunks
+        || load.max_expr_ref.load(Ordering::Relaxed) >= n
+    {
         return None;
     }
     load.dense_exprs = Some(n as u32);
-    let t1 = t_parsed;
-    // Translate the expressions' names, levels and literals.
-    let t2 = std::time::Instant::now();
-    let ok = AtomicBool::new(true);
-    let per = (n as u32).div_ceil(threads as u32).max(1);
-    std::thread::scope(|s| {
-        for t in 0..threads as u32 {
-            let (load, chunks, store, ok) = (&load, &chunks, &store, &ok);
-            s.spawn(move || {
-                let start = t * per;
-                let stop = (start + per).min(n as u32);
-                if start < stop && !fix_up(store, load, chunks, start, stop) {
-                    ok.store(false, Ordering::Relaxed);
-                }
-            });
-        }
-    });
-    if !ok.load(Ordering::Relaxed) {
-        return None;
-    }
     let t3 = std::time::Instant::now();
-    if store.bulk_finish_exprs(n as u32, threads).is_err() {
+    if store
+        .bulk_index_exprs_and_publish(n as u32, threads)
+        .is_err()
+    {
         return None;
     }
     if times {
         eprintln!(
-            "read phases: parse and records {:.2?}, fix-up {:.2?}, store finish {:.2?}",
-            t1 - t0,
-            t3 - t2,
+            "read phases: parse and records {:.2?}, builder done {:.2?} later, index {:.2?}",
+            t_parsed - t0,
+            t_built.saturating_duration_since(t_parsed),
             t3.elapsed()
         );
     }
@@ -478,28 +536,31 @@ fn read_fast(src: &dyn Source, size: u64, threads: usize) -> Option<Export> {
     })
 }
 
-/// Translates expressions `start..stop` from export ids and chunk-relative
-/// references to store ids. False if a reference is undefined.
-fn fix_up(store: &Store, load: &Load<'_>, chunks: &[Chunk], start: u32, stop: u32) -> bool {
+/// Translates the expressions `start..stop` of chunk `k` (`c`) from export ids and
+/// chunk-relative references to store ids. False if a reference is undefined, or
+/// refers to another chunk's literals.
+fn fix_up(store: &Store, maps: &Maps, c: &Chunk, k: u32, start: u32, stop: u32) -> bool {
     let mut b = store.builder();
     let mut lv: Vec<LevelId> = Vec::new();
     for id in start..stop {
-        // SAFETY: bulk mode; this thread owns ids `start..stop` during the pass.
+        // SAFETY: bulk mode; this thread owns ids `start..stop` during the pass: their
+        // writers sent their chunk before this thread received it, and they are not
+        // published yet.
         let mut r = unsafe { store.bulk_read_expr(id) };
-        let name = |x: u32| load.names.get(u64::from(x));
+        let name = |x: u32| maps.names.get(u64::from(x));
         match r.kind {
-            ExprKind::Sort => match load.levels.get(u64::from(r.a)) {
+            ExprKind::Sort => match maps.levels.get(u64::from(r.a)) {
                 Some(l) => r.a = l,
                 None => return false,
             },
             ExprKind::Const => {
                 let Some(nm) = name(r.a) else { return false };
-                let Some(c) = chunks.get(r.b as usize) else {
+                if r.b != k {
                     return false;
-                };
+                }
                 lv.clear();
                 for &u in &c.ar.nums[r.c as usize..(r.c + r.d) as usize] {
-                    match load.levels.get(u) {
+                    match maps.levels.get(u) {
                         Some(l) => lv.push(LevelId(l)),
                         None => return false,
                     }
@@ -514,9 +575,9 @@ fn fix_up(store: &Store, load: &Load<'_>, chunks: &[Chunk], start: u32, stop: u3
                 None => return false,
             },
             ExprKind::NatLit if r.bits & 8 != 0 => {
-                let Some(c) = chunks.get(r.a as usize) else {
+                if r.a != k {
                     return false;
-                };
+                }
                 let digits = &c.ar.text[r.b as usize..(r.b + r.c) as usize];
                 let Some(v) = BigUint::parse_bytes(digits.as_bytes(), 10) else {
                     return false;
@@ -526,9 +587,9 @@ fn fix_up(store: &Store, load: &Load<'_>, chunks: &[Chunk], start: u32, stop: u3
                 r.c = 0;
             }
             ExprKind::StrLit => {
-                let Some(c) = chunks.get(r.a as usize) else {
+                if r.a != k {
                     return false;
-                };
+                }
                 let s = &c.ar.text[r.b as usize..(r.b + r.c) as usize];
                 r.a = b.intern_str(s).0;
                 r.b = 0;
@@ -547,7 +608,8 @@ fn read_slow(src: &dyn Source, size: u64, threads: usize) -> Result<Export, Expo
     let threads = threads.max(1);
     let (chunk_size, n_chunks) = chunking(size, threads);
     let store = Store::new();
-    let mut load = Load::new(&store);
+    let maps = Maps::new();
+    let mut load = Load::new(&store, &maps);
     let next = AtomicUsize::new(0);
     let abort = AtomicBool::new(false);
     let mut result: Result<(), ExportError> = Ok(());
@@ -601,61 +663,89 @@ fn read_slow(src: &dyn Source, size: u64, threads: usize) -> Result<Export, Expo
     })
 }
 
-/// A map from export ids to store ids: dense for small ids, hashed beyond.
+/// A map from export ids to store ids: dense for small ids, hashed beyond. Ids are
+/// defined on one thread (the one interning records in file order) and may be read on
+/// others: the dense part is chunks of atomics, allocated once and never moved.
 struct IdMap {
-    dense: Vec<u32>,
-    sparse: HashMap<u64, u32>,
+    dense: Box<[std::sync::OnceLock<Box<[AtomicU32]>>]>,
+    sparse: std::sync::Mutex<HashMap<u64, u32>>,
 }
 
 const DENSE_LIMIT: u64 = 1 << 28;
 const NO_ID: u32 = u32::MAX;
+/// Ids per chunk of the dense part.
+const ID_CHUNK_BITS: u32 = 16;
 
 impl IdMap {
     fn new() -> Self {
         IdMap {
-            dense: Vec::new(),
-            sparse: HashMap::new(),
+            dense: (0..DENSE_LIMIT >> ID_CHUNK_BITS)
+                .map(|_| std::sync::OnceLock::new())
+                .collect(),
+            sparse: std::sync::Mutex::new(HashMap::new()),
         }
     }
 
     #[inline(always)]
     fn get(&self, id: u64) -> Option<u32> {
         if id < DENSE_LIMIT {
-            match self.dense.get(id as usize) {
-                Some(&v) if v != NO_ID => Some(v),
-                _ => None,
-            }
+            let c = self.dense[(id >> ID_CHUNK_BITS) as usize].get()?;
+            let v = c[(id & ((1 << ID_CHUNK_BITS) - 1)) as usize].load(Ordering::Relaxed);
+            (v != NO_ID).then_some(v)
         } else {
-            self.sparse.get(&id).copied()
+            let m = self.sparse.lock().unwrap_or_else(|p| p.into_inner());
+            m.get(&id).copied()
         }
     }
 
-    /// Inserts; false if the id was already defined.
+    /// Inserts; false if the id was already defined. Only one thread inserts.
     #[inline(always)]
-    fn insert(&mut self, id: u64, v: u32) -> bool {
+    fn insert(&self, id: u64, v: u32) -> bool {
         if id < DENSE_LIMIT {
-            let i = id as usize;
-            if i >= self.dense.len() {
-                let new_len = (i + 1).max(self.dense.len() * 2).min(DENSE_LIMIT as usize);
-                self.dense.resize(new_len, NO_ID);
-            }
-            if self.dense[i] != NO_ID {
+            let c = self.dense[(id >> ID_CHUNK_BITS) as usize].get_or_init(|| {
+                (0..1 << ID_CHUNK_BITS)
+                    .map(|_| AtomicU32::new(NO_ID))
+                    .collect()
+            });
+            let slot = &c[(id & ((1 << ID_CHUNK_BITS) - 1)) as usize];
+            if slot.load(Ordering::Relaxed) != NO_ID {
                 return false;
             }
-            self.dense[i] = v;
+            slot.store(v, Ordering::Relaxed);
             true
         } else {
-            self.sparse.insert(id, v).is_none()
+            let mut m = self.sparse.lock().unwrap_or_else(|p| p.into_inner());
+            m.insert(id, v).is_none()
+        }
+    }
+}
+
+/// The export-to-store id maps, shared by the thread that defines ids and the threads
+/// that read them.
+struct Maps {
+    names: IdMap,
+    levels: IdMap,
+    exprs: IdMap,
+}
+
+impl Maps {
+    fn new() -> Self {
+        let names = IdMap::new();
+        names.insert(0, NameId::ANONYMOUS.0);
+        let levels = IdMap::new();
+        levels.insert(0, LevelId::ZERO.0);
+        Maps {
+            names,
+            levels,
+            exprs: IdMap::new(),
         }
     }
 }
 
 /// The sequential half of reading: interns records in file order.
-struct Load<'s> {
+struct Load<'s, 'm> {
     b: Builder<'s>,
-    names: IdMap,
-    levels: IdMap,
-    exprs: IdMap,
+    maps: &'m Maps,
     decls: Vec<ExportDecl>,
     meta: Option<Meta>,
     /// Lines consumed so far.
@@ -668,17 +758,11 @@ struct Load<'s> {
     max_expr_ref: std::sync::atomic::AtomicU64,
 }
 
-impl<'s> Load<'s> {
-    fn new(store: &'s Store) -> Self {
-        let mut names = IdMap::new();
-        names.insert(0, NameId::ANONYMOUS.0);
-        let mut levels = IdMap::new();
-        levels.insert(0, LevelId::ZERO.0);
+impl<'s, 'm> Load<'s, 'm> {
+    fn new(store: &'s Store, maps: &'m Maps) -> Self {
         Load {
             b: store.builder(),
-            names,
-            levels,
-            exprs: IdMap::new(),
+            maps,
             decls: Vec::new(),
             meta: None,
             line: 0,
@@ -712,7 +796,8 @@ impl<'s> Load<'s> {
 
     #[inline]
     fn name(&self, id: u64) -> Result<NameId, String> {
-        self.names
+        self.maps
+            .names
             .get(id)
             .map(NameId)
             .ok_or_else(|| format!("reference to undefined name {id}"))
@@ -720,7 +805,8 @@ impl<'s> Load<'s> {
 
     #[inline]
     fn level(&self, id: u64) -> Result<LevelId, String> {
-        self.levels
+        self.maps
+            .levels
             .get(id)
             .map(LevelId)
             .ok_or_else(|| format!("reference to undefined level {id}"))
@@ -738,7 +824,8 @@ impl<'s> Load<'s> {
                 Err(format!("reference to undefined expression {id}"))
             };
         }
-        self.exprs
+        self.maps
+            .exprs
             .get(id)
             .map(ExprId)
             .ok_or_else(|| format!("reference to undefined expression {id}"))
@@ -768,7 +855,7 @@ impl<'s> Load<'s> {
                     Comp::Str(s) => self.b.mk_name_str(pre, ar.str(s)),
                     Comp::Num(v) => self.b.mk_name_num(pre, v),
                 };
-                if !self.names.insert(id, n.0) {
+                if !self.maps.names.insert(id, n.0) {
                     return Err(format!("name {id} is defined twice"));
                 }
             }
@@ -791,13 +878,13 @@ impl<'s> Load<'s> {
                         self.b.mk_param(n)
                     }
                 };
-                if !self.levels.insert(id, l.0) {
+                if !self.maps.levels.insert(id, l.0) {
                     return Err(format!("level {id} is defined twice"));
                 }
             }
             Rec::Expr { id, e } => {
                 let e = self.expr_rec(e, ar)?;
-                if !self.exprs.insert(id, e.0) {
+                if !self.maps.exprs.insert(id, e.0) {
                     return Err(format!("expression {id} is defined twice"));
                 }
             }

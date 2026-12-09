@@ -737,6 +737,8 @@ impl Frozen {
             mdatas,
             syntaxes,
             next: std::array::from_fn(|k| AtomicU32::new(n[k])),
+            bulk_written: AtomicU32::new(0),
+            bulk_built: AtomicU32::new(0),
             str_base: sec[S_STR_ARENA].as_ptr(),
             list_base: sec[S_LIST_ARENA].as_ptr(),
         };

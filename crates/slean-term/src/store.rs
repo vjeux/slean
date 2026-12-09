@@ -255,6 +255,10 @@ pub(crate) struct Data {
     pub(crate) syntaxes: Chunked<BoxEntry<SyntaxNode>>,
     /// Ids reserved so far, per kind.
     pub(crate) next: [AtomicU32; KINDS],
+    /// Bulk loading: the expressions below this are written (`Store::bulk_publish_exprs`).
+    pub(crate) bulk_written: AtomicU32,
+    /// Bulk loading: the expressions below this are built (`Store::bulk_build_exprs`).
+    pub(crate) bulk_built: AtomicU32,
     /// Null, or the string arena of a mapped file (see `crate::mapped`): string entries then
     /// hold offsets into it and are not freed with the store.
     pub(crate) str_base: *const u8,
@@ -279,6 +283,8 @@ impl Data {
             mdatas: Chunked::new(),
             syntaxes: Chunked::new(),
             next: Default::default(),
+            bulk_written: AtomicU32::new(0),
+            bulk_built: AtomicU32::new(0),
             str_base: std::ptr::null(),
             list_base: std::ptr::null(),
         }
