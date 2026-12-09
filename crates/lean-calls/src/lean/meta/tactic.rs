@@ -20,6 +20,7 @@ pub mod repeat;
 pub mod rfl;
 pub mod simp;
 pub mod split;
+pub mod split_if;
 pub mod subst;
 pub mod symm;
 pub mod unfold;

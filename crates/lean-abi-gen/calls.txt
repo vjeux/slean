@@ -224,6 +224,7 @@ Lean.Meta.Tactic.ElimInfo
 Lean.Elab.Tactic.Induction
 Lean.Elab.Tactic.RCases
 Lean.Elab.Tactic.RenameInaccessibles
+Lean.Meta.Tactic.SplitIf
 Lean.Elab.Tactic.Ext
 Lean.Meta.Tactic.Ext
 Lean.Meta.GeneralizeVars

@@ -25,6 +25,7 @@ pub mod replace;
 pub mod revert;
 pub mod rewrite;
 pub mod rfl;
+pub mod split_if;
 pub mod subst;
 pub mod symm;
 pub mod unfold;
