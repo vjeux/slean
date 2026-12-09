@@ -265,7 +265,7 @@ fn abi_param(t: &IrType) -> AbiParam {
 
 /// The entry of an `extern` declaration for the C backend (`getExternEntryFor _ `c`: the first
 /// entry for `c` or for all backends).
-fn c_extern_entry(ext: &[ExternEntry]) -> Option<&ExternEntry> {
+pub fn c_extern_entry(ext: &[ExternEntry]) -> Option<&ExternEntry> {
     ext.iter().find(|e| match e {
         ExternEntry::Adhoc(b) | ExternEntry::Inline(b, _) | ExternEntry::Standard(b, _) => {
             let s = b.to_string();

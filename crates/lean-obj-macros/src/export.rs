@@ -222,7 +222,8 @@ impl Parse for Param {
 enum EioValue {
     Unit,
     Bool,
-    Small,
+    /// A scalar other than `Bool` and `Char`, boxed as lean.h boxes it (`IntoBoxed`).
+    Scalar,
     Object,
 }
 
@@ -265,7 +266,7 @@ impl RetKind {
                 let map = match v {
                     EioValue::Unit => quote!(|_| ::lean_obj::Obj::boxed(0)),
                     EioValue::Bool => quote!(|b: bool| ::lean_obj::Obj::boxed(b as usize)),
-                    EioValue::Small => quote!(|v| ::lean_obj::Obj::boxed(v as usize)),
+                    EioValue::Scalar => quote!(::lean_obj::ffi::IntoBoxed::into_boxed),
                     EioValue::Object => quote!(::lean_obj::Value::into_obj),
                 };
                 quote!(::lean_obj::ffi::into_raw(::lean_obj::closure::est_out(
@@ -291,12 +292,9 @@ fn parse_ret(input: ParseStream) -> syn::Result<(RetKind, Type)> {
         } else {
             match scalar_type(&ty) {
                 Some(Kind::Bool) => EioValue::Bool,
-                Some(Kind::Scalar(CTy::U8 | CTy::U16 | CTy::U32)) => EioValue::Small,
+                Some(Kind::Scalar(_)) => EioValue::Scalar,
                 Some(_) => {
-                    return Err(syn::Error::new_spanned(
-                        ty,
-                        "an EIO scalar result other than Bool, UInt8/16/32",
-                    ));
+                    return Err(syn::Error::new_spanned(ty, "an EIO Char result"));
                 }
                 None => EioValue::Object,
             }
@@ -669,11 +667,12 @@ impl Parse for Native {
     }
 }
 
-/// `export!`'s input: a module, or the crate's `entry_points [m, ..];`.
+/// `export!`'s input: a module, the crate's `entry_points [m, ..];`, or native entries (optionally
+/// named, `natives m;`, for `entry_points` to list).
 pub(crate) enum Export {
     Module(Box<Module>),
     EntryPoints(Vec<Ident>),
-    Natives(Vec<Native>),
+    Natives(Option<Ident>, Vec<Native>),
 }
 
 impl Parse for Export {
@@ -684,12 +683,20 @@ impl Parse for Export {
             input.parse::<Token![;]>()?;
             return Ok(Export::EntryPoints(ms));
         }
-        if peek_kw(input, "native") {
+        let name = if peek_kw(input, "natives") {
+            input.parse::<Ident>()?;
+            let n: Ident = input.parse()?;
+            input.parse::<Token![;]>()?;
+            Some(n)
+        } else {
+            None
+        };
+        if name.is_some() || peek_kw(input, "native") {
             let mut natives = Vec::new();
             while !input.is_empty() {
                 natives.push(input.parse()?);
             }
-            return Ok(Export::Natives(natives));
+            return Ok(Export::Natives(name, natives));
         }
         Ok(Export::Module(Box::new(input.parse()?)))
     }
@@ -873,14 +880,11 @@ fn boxed(
         .collect();
     let boxed_ret = match ret {
         CTy::O => quote!(r),
-        CTy::U8 | CTy::U16 | CTy::U32 => quote!(::lean_obj::ffi::into_raw(::lean_obj::Obj::boxed(
-            r as usize
-        ))),
-        _ => {
-            return Err(syn::Error::new_spanned(
-                sym,
-                "a boxed form of a 64-bit or floating-point result",
-            ));
+        c => {
+            let t = c.tokens();
+            quote!(::lean_obj::ffi::into_raw(
+                <#t as ::lean_obj::ffi::IntoBoxed>::into_boxed(r)
+            ))
         }
     };
     Ok(quote! {
@@ -1355,12 +1359,30 @@ fn expand_native(n: &Native) -> syn::Result<Tokens> {
 pub(crate) fn expand(e: &Export) -> syn::Result<Tokens> {
     match e {
         Export::Module(m) => expand_module(m),
-        Export::Natives(ns) => {
+        Export::Natives(name, ns) => {
             let mut out = Tokens::new();
             for n in ns {
                 out.extend(expand_native(n)?);
             }
-            Ok(out)
+            let Some(name) = name else {
+                return Ok(out);
+            };
+            let mut syms = Vec::new();
+            for n in ns {
+                syms.push(n.symbol.clone());
+                if let Some(b) = &n.boxed {
+                    syms.push(b.clone());
+                }
+            }
+            Ok(quote! {
+                pub mod #name {
+                    #out
+                    /// The native entries, referenced so the linker keeps them.
+                    pub fn entry_points() -> Vec<*const ()> {
+                        vec![#(#syms as *const ()),*]
+                    }
+                }
+            })
         }
         Export::EntryPoints(ms) => Ok(quote! {
             /// Every entry point of the crate's ported modules, referenced from the binary so the

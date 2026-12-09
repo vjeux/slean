@@ -30,6 +30,9 @@ opaque instantiateTypeLevelParams : ConstantVal → List Level → CoreM Expr
 @[extern "l_SleanAbi_nativeHeadBeta"] opaque nativeHeadBeta : Expr → Expr
 @[extern "l_SleanAbi_nativeIsProp"] opaque nativeIsProp : @& Expr → Bool
 @[extern "l_SleanAbi_nativeInferType"] opaque nativeInferType : Expr → MetaM Expr
+@[extern "l_SleanAbi_nativeHash"] opaque nativeHash : @& Expr → UInt64
+@[extern "l_SleanAbi_nativeHashM"] opaque nativeHashM : Expr → MetaM UInt64
+@[extern "l_SleanAbi_nativeHalf"] opaque nativeHalf : Float → Float
 end SleanAbi
 
 /-- `rust` and `lean` return the same value, or throw exceptions with the same message. -/
@@ -70,6 +73,8 @@ def tests : MetaM Bool := do
     ok := (← check s!"export! native headBeta {e}" (SleanAbi.nativeHeadBeta e == e.headBeta)) && ok
     ok := (← check s!"export! native isProp {e}" (SleanAbi.nativeIsProp e == e.isProp)) && ok
     ok := (← same s!"export! native inferType {e}" (SleanAbi.nativeInferType e) (inferType e)) && ok
+    ok := (← check s!"export! native UInt64 result {e}" (SleanAbi.nativeHash e == e.hash)) && ok
+    ok := (← check s!"export! native EIO UInt64 result {e}" ((← SleanAbi.nativeHashM e) == e.hash)) && ok
     ok := (← same s!"isProp {e}" (SleanAbi.isProp e) (isProp e)) && ok
     ok := (← same s!"isType {e}" (SleanAbi.isType e) (isType e)) && ok
     ok := (← same s!"typeFormerTypeLevel {e}" (SleanAbi.typeFormerTypeLevel e)
@@ -99,6 +104,7 @@ def tests : MetaM Bool := do
   -- outside its module.
   ok := (← check "export! global instInhabitedLitValue.default"
     (Lean.Compiler.LCNF.instInhabitedLitValue.default == .nat 0)) && ok
+  ok := (← check "export! native Float argument and result" (SleanAbi.nativeHalf 3.0 == 1.5)) && ok
   return ok
 
 def main : IO UInt32 := do

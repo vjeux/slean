@@ -86,6 +86,18 @@ fn scalar_kind(rt: &RustTy) -> Option<String> {
     }
 }
 
+/// What [`port_items`] generates for a module.
+pub struct PortItems {
+    /// The `port` and `global` items of the module's `export!` invocation (empty when every port
+    /// names an `@[extern]` declaration: the module is then not swapped).
+    pub code: String,
+    /// The C symbols those items define, which the original's forwarders leave out.
+    pub symbols: Vec<String>,
+    /// The `native` items of the `@[extern]` declarations named: entries under the extern's C
+    /// symbol, with no original and no check (the declaration has no compiled body).
+    pub natives: String,
+}
+
 /// The `port` items of `ports` (declarations of `module`), and the C symbols they define.
 pub fn port_items(
     tdb: &TypeDb,
@@ -94,17 +106,19 @@ pub fn port_items(
     module: &str,
     decls: &[Decl],
     ports: &[Port],
-) -> Result<(String, Vec<String>), String> {
+) -> Result<PortItems, String> {
     let by_name: rustc_hash::FxHashMap<String, &Decl> =
         decls.iter().map(|d| (d.name().to_string(), d)).collect();
     let reds = red_args(decls);
     let c_name = |n: &Name| env.export_name(n).unwrap_or_else(|| env.symbol_stem(n));
     let mut code = String::new();
+    let mut natives = String::new();
     let mut symbols = Vec::new();
     for p in ports {
         let d = *by_name
             .get(&p.lean)
             .ok_or_else(|| format!("{}: not a compiled declaration of {module}", p.lean))?;
+        let native = matches!(d, Decl::Extern { .. });
         // A constant: its value defined in Rust, stored into the C-visible global at init.
         if d.params().is_empty() && matches!(d, Decl::Fdecl { .. }) {
             if d.result_type().is_scalar() {
@@ -148,7 +162,9 @@ pub fn port_items(
                     format!(
                         "slot{}{}",
                         if q.borrow { "" } else { " owned" },
+                        // A native entry has no check, so no state cells.
                         match role {
+                            _ if native => "",
                             b'c' => " cell",
                             b'r' => " restored",
                             _ => "",
@@ -165,7 +181,8 @@ pub fn port_items(
                         _ => match scalar_kind(&rt) {
                             Some(s) => s,
                             None => {
-                                let cell = spine(tdb, st, sp.ty).0.as_deref() == Some("ST.Ref");
+                                let cell =
+                                    !native && spine(tdb, st, sp.ty).0.as_deref() == Some("ST.Ref");
                                 format!(
                                     "{}{}{}",
                                     if cell { "cell " } else { "" },
@@ -196,6 +213,23 @@ pub fn port_items(
             Some((_, h, _, _)) => format!(" via lean_types::monad::{h}<'_>"),
             None => String::new(),
         };
+        if native && let Decl::Extern { ext, .. } = d {
+            let Some(slean_ir::types::ExternEntry::Standard(_, csym)) =
+                slean_ir::jit::c_extern_entry(ext)
+            else {
+                return Err(format!(
+                    "{}: an @[extern] declaration without a standard C symbol",
+                    p.lean
+                ));
+            };
+            let _ = writeln!(
+                natives,
+                "    native fn {csym}({}) -> {ret}{via} = crate::{};",
+                params.join(", "),
+                p.rust
+            );
+            continue;
+        }
         let sym = c_name(d.name());
         let _ = writeln!(
             code,
@@ -250,5 +284,9 @@ pub fn port_items(
         }
         let _ = writeln!(code, "    }}");
     }
-    Ok((code, symbols))
+    Ok(PortItems {
+        code,
+        symbols,
+        natives,
+    })
 }

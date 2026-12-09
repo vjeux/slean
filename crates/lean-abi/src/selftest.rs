@@ -428,6 +428,27 @@ lean_obj::export! {
     native fn l_SleanAbi_nativeHeadBeta(e: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = crate::selftest::native_head_beta;
     native fn l_SleanAbi_nativeIsProp(e: &lean_types::lean::expr::Expr) -> bool = crate::selftest::native_is_prop boxed l_SleanAbi_nativeIsProp___boxed;
     native fn l_SleanAbi_nativeInferType(e: lean_types::lean::expr::Expr, s0: slot, s1: slot, s2: slot, s3: slot, w: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_> = crate::selftest::native_infer_type boxed l_SleanAbi_nativeInferType___boxed;
+    native fn l_SleanAbi_nativeHash(e: &lean_types::lean::expr::Expr) -> u64 = crate::selftest::native_hash boxed l_SleanAbi_nativeHash___boxed;
+    native fn l_SleanAbi_nativeHashM(e: lean_types::lean::expr::Expr, s0: slot, s1: slot, s2: slot, s3: slot, w: void) -> eio u64 via lean_types::monad::MetaM<'_> = crate::selftest::native_hash_m boxed l_SleanAbi_nativeHashM___boxed;
+    native fn l_SleanAbi_nativeHalf(x: f64) -> f64 = crate::selftest::native_half boxed l_SleanAbi_nativeHalf___boxed;
+}
+
+/// `SleanAbi.nativeHash`: `Expr.hash`, a UInt64 result (boxed by the boxed form).
+pub fn native_hash(e: &lean_types::lean::expr::Expr) -> u64 {
+    lean_calls::lean::expr::hash_ex(e.clone())
+}
+
+/// `SleanAbi.nativeHashM`: `Expr.hash` in MetaM, a UInt64 inside the `EST.Out`.
+pub fn native_hash_m(
+    _m: &mut lean_types::monad::MetaM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> Result<u64, lean_types::lean::exception::Exception> {
+    Ok(lean_calls::lean::expr::hash_ex(e))
+}
+
+/// `SleanAbi.nativeHalf`: a Float argument and result (boxed by the boxed form).
+pub fn native_half(x: f64) -> f64 {
+    x / 2.0
 }
 
 /// `SleanAbi.nativeInferType`: `Lean.Meta.inferType` (through lean-calls) on the handle a
@@ -457,6 +478,12 @@ pub fn entry_points() -> Vec<*const ()> {
         l_SleanAbi_nativeIsProp___boxed as *const (),
         l_SleanAbi_nativeInferType as *const (),
         l_SleanAbi_nativeInferType___boxed as *const (),
+        l_SleanAbi_nativeHash as *const (),
+        l_SleanAbi_nativeHash___boxed as *const (),
+        l_SleanAbi_nativeHashM as *const (),
+        l_SleanAbi_nativeHashM___boxed as *const (),
+        l_SleanAbi_nativeHalf as *const (),
+        l_SleanAbi_nativeHalf___boxed as *const (),
         l_SleanAbi_callsNatMkInstAdd as *const (),
         l_SleanAbi_callsInferType as *const (),
         l_SleanAbi_callsInferType___boxed as *const (),

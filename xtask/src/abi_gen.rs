@@ -651,9 +651,25 @@ fn write_exports(args: &[String]) -> Result<(), String> {
         let mut entries = 0;
         for (module, ports) in &by_module {
             let ir = lean_abi_gen::calls::module_ir(&search, module)?;
-            let (items, symbols) = lean_abi_gen::calls::exports::port_items(
+            let pi = lean_abi_gen::calls::exports::port_items(
                 &tdb, &env, &mut st, module, &ir.decls, ports,
             )?;
+            if !pi.natives.is_empty() {
+                // The `@[extern]` declarations named: entries under their C symbols.
+                let nname = format!("{}_natives", module.replace('.', "_").to_lowercase());
+                let _ = writeln!(
+                    out,
+                    "lean_obj::export! {{\n    natives {nname};\n{}}}\n",
+                    pi.natives
+                );
+                entries += pi.natives.lines().count();
+                mods.push(nname);
+            }
+            if pi.code.is_empty() {
+                // Every port is an `@[extern]`: the module itself is not swapped.
+                continue;
+            }
+            let (items, symbols) = (pi.code, pi.symbols);
             let skip: BTreeSet<String> = symbols.iter().cloned().collect();
             let parts = crate::lean_patches::skeleton_parts(
                 module,

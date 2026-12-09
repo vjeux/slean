@@ -179,6 +179,62 @@ impl FromBoxed for f64 {
     }
 }
 
+impl FromBoxed for f32 {
+    fn from_boxed(o: Obj) -> f32 {
+        o.ctor().expect("a boxed Float32").f32(0)
+    }
+}
+
+/// How a value goes into a boxed position (a `___boxed` result, an `EST.Out`'s field), the reverse
+/// of [`FromBoxed`]: an object as itself, a small scalar with `lean_box`, and the 64-bit and
+/// floating-point ones in a scalar constructor (tag 0, no fields), as lean.h's
+/// `lean_box_uint64`, `lean_box_usize`, `lean_box_float` and `lean_box_float32` allocate them.
+#[doc(hidden)]
+pub trait IntoBoxed {
+    fn into_boxed(self) -> Obj;
+}
+
+impl<T: Value> IntoBoxed for T {
+    fn into_boxed(self) -> Obj {
+        self.into_obj()
+    }
+}
+
+macro_rules! small_into_boxed {
+    ($($t:ty),*) => {$(
+        impl IntoBoxed for $t {
+            fn into_boxed(self) -> Obj {
+                Obj::boxed(self as usize)
+            }
+        }
+    )*};
+}
+small_into_boxed!(u8, u16, u32, bool);
+
+impl IntoBoxed for u64 {
+    fn into_boxed(self) -> Obj {
+        Obj::new_ctor(0, [], 8).u64(0, self).finish()
+    }
+}
+
+impl IntoBoxed for usize {
+    fn into_boxed(self) -> Obj {
+        Obj::new_ctor(0, [], 8).usize(0, self).finish()
+    }
+}
+
+impl IntoBoxed for f64 {
+    fn into_boxed(self) -> Obj {
+        Obj::new_ctor(0, [], 8).f64(0, self).finish()
+    }
+}
+
+impl IntoBoxed for f32 {
+    fn into_boxed(self) -> Obj {
+        Obj::new_ctor(0, [], 4).f32(0, self).finish()
+    }
+}
+
 /// An `EIO ε α` result: the `EST.Out` compiled Lean returns, decoded (its cell kept for the next
 /// encode when exclusive, `closure::decode_est_out`).
 impl<T: FromBoxed, E: Value> Ret for Result<T, E> {
