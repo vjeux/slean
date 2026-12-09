@@ -183,6 +183,15 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             "--coverage, --memcheck and --asan need --runtime slean (their hooks are Rust)".into(),
         );
     }
+    // spec 040 FR19: the build stamp goes first, so a build that fails anywhere below leaves a
+    // toolchain the oracle refuses; it is written last.
+    let stamp_dir = util::repo_root().join(match (coverage, memcheck, asan) {
+        (true, _, _) => "target/slean-coverage-toolchain",
+        (_, true, _) => "target/slean-memcheck-toolchain",
+        (_, _, true) => "target/slean-asan-toolchain",
+        _ => "target/slean-toolchain",
+    });
+    let _ = std::fs::remove_file(stamp_dir.join(util::BUILD_STAMP));
     let rust_symbols = rust_defined_symbols(&cargo, !features.is_empty())?;
     // slean's Rust expects the Lean build's lean-patches (spec 031 FR16).
     let lean_build = lean_build_dir(&args)?;
@@ -289,6 +298,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         toolchain.display(),
         toolchain.display()
     );
+    util::write_build_stamp(&toolchain, &util::repo_root())?;
     Ok(())
 }
 

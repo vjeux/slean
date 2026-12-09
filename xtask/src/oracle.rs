@@ -180,7 +180,10 @@ fn check_slean_toolchain(bin: &std::path::Path) -> Result<(), String> {
     if !dir.starts_with(&target) || !dir.join("bin").join("lake").exists() {
         return Ok(());
     }
-    crate::lean_build::check_patch_record(&dir)
+    crate::lean_build::check_patch_record(&dir)?;
+    // spec 040 FR19: built by the last `cargo xtask slean`, which succeeded, from the tree's
+    // sources.
+    crate::util::check_build_stamp(&dir, &crate::util::source_key(&crate::util::repo_root())?)
 }
 
 pub fn build_slean() -> Result<PathBuf, String> {
