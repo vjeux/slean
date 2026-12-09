@@ -65,6 +65,280 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lake_build_common = "Lake.Build.Common";
+    initializers runtime_initialize_Lake_Build_Common, meta_initialize_Lake_Build_Common, initialize_Lake_Build_Common;
+    imports [
+        Lake_Build_Job_Monad: runtime_initialize_Lake_Build_Job_Monad, initialize_Lake_Build_Job_Monad;
+        Lake_Config_Monad: runtime_initialize_Lake_Config_Monad, initialize_Lake_Config_Monad;
+        Lake_Util_JsonObject: runtime_initialize_Lake_Util_JsonObject, initialize_Lake_Util_JsonObject;
+        Lake_Util_IO: runtime_initialize_Lake_Util_IO, initialize_Lake_Util_IO;
+        Lake_Build_Actions: runtime_initialize_Lake_Build_Actions, initialize_Lake_Build_Actions;
+    ];
+    phases runtime [runtime_initialize_Lake_Build_Job_Monad, runtime_initialize_Lake_Config_Monad, runtime_initialize_Lake_Util_JsonObject, runtime_initialize_Lake_Util_IO, runtime_initialize_Lake_Build_Actions] meta [];
+    forward [
+        l_Lake_BuildMetadata_ofBuild(O, O, O, O, O) -> O; // Lake.BuildMetadata.ofBuild def (Erased, Object, @& Object, TObject, Object) : Object
+        l_Lake_BuildMetadata_ofBuild___boxed(O, O, O, O, O) -> O; // Lake.BuildMetadata.ofBuild (boxed)
+        l_Lake_BuildMetadata_ofBuild___redArg(O, O, O, O) -> O; // Lake.BuildMetadata.ofBuild._redArg def (Object, @& Object, TObject, Object) : Object
+        l_Lake_BuildMetadata_ofBuild___redArg___boxed(O, O, O, O) -> O; // Lake.BuildMetadata.ofBuild._redArg (boxed)
+        l_Lake_Internal_buildLeanO(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.Internal.buildLeanO def (Object, Object, Object, Object, TObject, Object, @& TObject, @& TObject, @& TObject, @& Object, @& Object, Void) : Object
+        l_Lake_Internal_buildLeanO___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.Internal.buildLeanO (boxed)
+        l_Lake_Internal_getOutputsRef_x3f(O, O, O, O) -> O; // Lake.Internal.getOutputsRef? def (Erased, Object, TObject, Object) : TObject
+        l_Lake_Internal_getOutputsRef_x3f___redArg(O, O, O) -> O; // Lake.Internal.getOutputsRef?._redArg def (Object, TObject, Object) : TObject
+        l_Lake_OutputStatus_ctorElim(O, O, u8, O, O) -> O; // Lake.OutputStatus.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Lake_OutputStatus_ctorElim___boxed(O, O, O, O, O) -> O; // Lake.OutputStatus.ctorElim (boxed)
+        l_Lake_OutputStatus_ctorElim___redArg(O) -> O; // Lake.OutputStatus.ctorElim._redArg def (@& TObject) : TObject
+        l_Lake_OutputStatus_ctorElim___redArg___boxed(O) -> O; // Lake.OutputStatus.ctorElim._redArg (boxed)
+        l_Lake_OutputStatus_hashUpToDate_elim(O, u8, O, O) -> O; // Lake.OutputStatus.hashUpToDate.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lake_OutputStatus_hashUpToDate_elim___boxed(O, O, O, O) -> O; // Lake.OutputStatus.hashUpToDate.elim (boxed)
+        l_Lake_OutputStatus_hashUpToDate_elim___redArg(O) -> O; // Lake.OutputStatus.hashUpToDate.elim._redArg def (@& TObject) : TObject
+        l_Lake_OutputStatus_hashUpToDate_elim___redArg___boxed(O) -> O; // Lake.OutputStatus.hashUpToDate.elim._redArg (boxed)
+        l_Lake_OutputStatus_mtimeUpToDate_elim(O, u8, O, O) -> O; // Lake.OutputStatus.mtimeUpToDate.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lake_OutputStatus_mtimeUpToDate_elim___boxed(O, O, O, O) -> O; // Lake.OutputStatus.mtimeUpToDate.elim (boxed)
+        l_Lake_OutputStatus_mtimeUpToDate_elim___redArg(O) -> O; // Lake.OutputStatus.mtimeUpToDate.elim._redArg def (@& TObject) : TObject
+        l_Lake_OutputStatus_mtimeUpToDate_elim___redArg___boxed(O) -> O; // Lake.OutputStatus.mtimeUpToDate.elim._redArg (boxed)
+        l_Lake_OutputStatus_ofNat(O) -> u8; // Lake.OutputStatus.ofNat def (@& TObject) : UInt8
+        l_Lake_OutputStatus_ofNat___boxed(O) -> O; // Lake.OutputStatus.ofNat (boxed)
+        l_Lake_OutputStatus_outOfDate_elim(O, u8, O, O) -> O; // Lake.OutputStatus.outOfDate.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lake_OutputStatus_outOfDate_elim___boxed(O, O, O, O) -> O; // Lake.OutputStatus.outOfDate.elim (boxed)
+        l_Lake_OutputStatus_outOfDate_elim___redArg(O) -> O; // Lake.OutputStatus.outOfDate.elim._redArg def (@& TObject) : TObject
+        l_Lake_OutputStatus_outOfDate_elim___redArg___boxed(O) -> O; // Lake.OutputStatus.outOfDate.elim._redArg (boxed)
+        l_Lake_SavedTrace_ctorElim(O, O, O, O, O) -> O; // Lake.SavedTrace.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Lake_SavedTrace_ctorElim___boxed(O, O, O, O, O) -> O; // Lake.SavedTrace.ctorElim (boxed)
+        l_Lake_SavedTrace_ctorElim___redArg(O, O) -> O; // Lake.SavedTrace.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Lake_SavedTrace_invalid_elim(O, O, O, O) -> O; // Lake.SavedTrace.invalid.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lake_SavedTrace_invalid_elim___redArg(O, O) -> O; // Lake.SavedTrace.invalid.elim._redArg def (TObject, TObject) : TObject
+        l_Lake_SavedTrace_missing_elim(O, O, O, O) -> O; // Lake.SavedTrace.missing.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lake_SavedTrace_missing_elim___redArg(O, O) -> O; // Lake.SavedTrace.missing.elim._redArg def (TObject, TObject) : TObject
+        l_Lake_SavedTrace_ok_elim(O, O, O, O) -> O; // Lake.SavedTrace.ok.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lake_SavedTrace_ok_elim___redArg(O, O) -> O; // Lake.SavedTrace.ok.elim._redArg def (TObject, TObject) : TObject
+        l_Lake_SavedTrace_replayIfUpToDate(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.SavedTrace.replayIfUpToDate def (Erased, Object, Object, TObject, @& Object, TObject, @& Object, @& Object, @& TObject, @& TObject, @& TObject, @& Object, Object, Void) : Object
+        l_Lake_SavedTrace_replayIfUpToDate___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.SavedTrace.replayIfUpToDate (boxed)
+        l_Lake_SavedTrace_replayIfUpToDate___redArg(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.SavedTrace.replayIfUpToDate._redArg def (Object, Object, TObject, @& Object, TObject, @& Object, @& Object, @& TObject, @& TObject, @& TObject, @& Object, Object, Void) : Object
+        l_Lake_SavedTrace_replayIfUpToDate___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.SavedTrace.replayIfUpToDate._redArg (boxed)
+        l_Lake_SavedTrace_replayIfUpToDate_x27(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.SavedTrace.replayIfUpToDate' def (Erased, Object, Object, TObject, @& Object, TObject, @& Object, @& Object, @& TObject, @& TObject, @& TObject, @& Object, Object, Void) : Object
+        l_Lake_SavedTrace_replayIfUpToDate_x27___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.SavedTrace.replayIfUpToDate' (boxed)
+        l_Lake_SavedTrace_replayIfUpToDate_x27___redArg(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.SavedTrace.replayIfUpToDate'._redArg def (Object, Object, TObject, @& Object, TObject, @& Object, @& Object, @& TObject, @& TObject, @& TObject, @& Object, Object, Void) : Object
+        l_Lake_SavedTrace_replayIfUpToDate_x27___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.SavedTrace.replayIfUpToDate'._redArg (boxed)
+        l_Lake_SavedTrace_replayOrFetchIfUpToDate(u64, O, O, O, O, O, O, O) -> O; // Lake.SavedTrace.replayOrFetchIfUpToDate def (UInt64, @& TObject, @& Object, @& TObject, @& TObject, @& TObject, @& Object, Object, Void) : Object
+        l_Lake_SavedTrace_replayOrFetchIfUpToDate___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lake.SavedTrace.replayOrFetchIfUpToDate (boxed)
+        l_Lake_SavedTrace_replayOrFetchIfUpToDate___redArg(u64, O, O) -> O; // Lake.SavedTrace.replayOrFetchIfUpToDate._redArg def (UInt64, @& TObject, Object, Void) : Object
+        l_Lake_SavedTrace_replayOrFetchIfUpToDate___redArg___boxed(O, O, O, O) -> O; // Lake.SavedTrace.replayOrFetchIfUpToDate._redArg (boxed)
+        l_Lake_addLeanTrace___redArg(O, O) -> O; // Lake.addLeanTrace._redArg def (@& Object, Object, Void) : Object
+        l_Lake_addLeanTrace___redArg___boxed(O, O, O) -> O; // Lake.addLeanTrace._redArg (boxed)
+        l_Lake_addPlatformTrace___redArg(O) -> O; // Lake.addPlatformTrace._redArg def (Object, Void) : Object
+        l_Lake_addPlatformTrace___redArg___boxed(O, O) -> O; // Lake.addPlatformTrace._redArg (boxed)
+        l_Lake_addPureTrace(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.addPureTrace def (Erased, Object, Object, TObject, Object, @& Object, @& TObject, @& TObject, @& TObject, @& Object, Object, Void) : Object
+        l_Lake_addPureTrace___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.addPureTrace (boxed)
+        l_Lake_addPureTrace___redArg(O, O, O, O, O) -> O; // Lake.addPureTrace._redArg def (Object, Object, TObject, Object, Object, Void) : Object
+        l_Lake_addPureTrace___redArg___boxed(O, O, O, O, O, O) -> O; // Lake.addPureTrace._redArg (boxed)
+        l_Lake_buildAction(O, O, O, O, O, u8, O, O, O, O, O, O) -> O; // Lake.buildAction def (Erased, Object, @& Object, Object, Object, UInt8, Object, @& TObject, @& TObject, @& TObject, @& Object, Object, Void) : Object
+        l_Lake_buildAction___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.buildAction (boxed)
+        l_Lake_buildAction___redArg(O, O, O, O, u8, O, O, O, O, O, O) -> O; // Lake.buildAction._redArg def (Object, @& Object, Object, Object, UInt8, Object, @& TObject, @& TObject, @& TObject, @& Object, Object, Void) : Object
+        l_Lake_buildAction___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.buildAction._redArg (boxed)
+        l_Lake_buildArtifactUnlessUpToDate(O, O, u8, O, u8, u8, u8, O, O, O, O, O, O) -> O; // Lake.buildArtifactUnlessUpToDate def (Object, Object, UInt8, Object, UInt8, UInt8, UInt8, Object, @& TObject, @& TObject, @& TObject, @& Object, Object, Void) : Object
+        l_Lake_buildArtifactUnlessUpToDate___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.buildArtifactUnlessUpToDate (boxed)
+        l_Lake_buildFileAfterDep(O, O, O, O, O, u8, O, O, O, O, O, O) -> O; // Lake.buildFileAfterDep def (Erased, Object, Object, Object, Object, UInt8, Object, @& TObject, @& TObject, @& TObject, @& Object, @& Object, Void) : Object
+        l_Lake_buildFileAfterDep___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.buildFileAfterDep (boxed)
+        l_Lake_buildFileAfterDep___redArg(O, O, O, O, u8, O, O, O, O, O, O) -> O; // Lake.buildFileAfterDep._redArg def (Object, Object, Object, Object, UInt8, Object, @& TObject, @& TObject, @& TObject, @& Object, @& Object, Void) : Object
+        l_Lake_buildFileAfterDep___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.buildFileAfterDep._redArg (boxed)
+        l_Lake_buildFileUnlessUpToDate_x27(O, O, u8, O, O, O, O, O, O) -> O; // Lake.buildFileUnlessUpToDate' def (Object, Object, UInt8, Object, @& TObject, @& TObject, @& TObject, @& Object, Object, Void) : Object
+        l_Lake_buildFileUnlessUpToDate_x27___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lake.buildFileUnlessUpToDate' (boxed)
+        l_Lake_buildLeanExe(O, O, O, O, O, u8, O, O, O, O, O, O, O) -> O; // Lake.buildLeanExe def (Object, @& Object, Object, Object, Object, UInt8, TObject, Object, @& TObject, @& TObject, @& TObject, @& Object, @& Object, Void) : Object
+        l_Lake_buildLeanExeSync(O, O, O, O, u8, O, O, O, O, O, O, O) -> O; // Lake.buildLeanExeSync def (Object, Object, Object, Object, UInt8, TObject, Object, @& TObject, @& TObject, @& TObject, @& Object, Object, Void) : Object
+        l_Lake_buildLeanExeSync___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.buildLeanExeSync (boxed)
+        l_Lake_buildLeanExe___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.buildLeanExe (boxed)
+        l_Lake_buildLeanO(O, O, O, O, O, O, O, O, O, O) -> O; // Lake.buildLeanO def (Object, Object, Object, Object, Object, @& TObject, @& TObject, @& TObject, @& Object, @& Object, Void) : Object
+        l_Lake_buildLeanO___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.buildLeanO (boxed)
+        l_Lake_buildLeanSharedLib(O, O, O, O, O, O, u8, u8, O, O, O, O, O, O, O) -> O; // Lake.buildLeanSharedLib def (Object, Object, @& Object, Object, Object, Object, UInt8, UInt8, TObject, Object, @& TObject, @& TObject, @& TObject, @& Object, @& Object, Void) : Object
+        l_Lake_buildLeanSharedLibSync(O, O, O, O, O, u8, u8, O, O, O, O, O, O, O) -> O; // Lake.buildLeanSharedLibSync def (Object, Object, Object, Object, Object, UInt8, UInt8, TObject, Object, @& TObject, @& TObject, @& TObject, @& Object, Object, Void) : Object
+        l_Lake_buildLeanSharedLibSync___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.buildLeanSharedLibSync (boxed)
+        l_Lake_buildLeanSharedLib___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.buildLeanSharedLib (boxed)
+        l_Lake_buildO(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.buildO def (Object, Object, Object, Object, Object, Object, Object, @& TObject, @& TObject, @& TObject, @& Object, @& Object, Void) : Object
+        l_Lake_buildO___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.buildO (boxed)
+        l_Lake_buildSharedLib(O, O, O, O, O, O, O, O, u8, u8, O, O, O, O, O, O, O) -> O; // Lake.buildSharedLib def (Object, Object, @& Object, Object, Object, Object, Object, Object, UInt8, UInt8, TObject, Object, @& TObject, @& TObject, @& TObject, @& Object, @& Object, Void) : Object
+        l_Lake_buildSharedLibSync(O, O, O, O, O, O, u8, u8, O, O, O, O, O, O, O) -> O; // Lake.buildSharedLibSync def (Object, Object, Object, Object, Object, Object, UInt8, UInt8, TObject, Object, @& TObject, @& TObject, @& TObject, @& Object, Object, Void) : Object
+        l_Lake_buildSharedLibSync___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.buildSharedLibSync (boxed)
+        l_Lake_buildSharedLib___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.buildSharedLib (boxed)
+        l_Lake_buildStaticLib(O, O, u8, O, O, O, O, O, O) -> O; // Lake.buildStaticLib def (Object, @& Object, UInt8, Object, @& TObject, @& TObject, @& TObject, @& Object, @& Object, Void) : Object
+        l_Lake_buildStaticLib___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lake.buildStaticLib (boxed)
+        l_Lake_buildUnlessUpToDate(O, O, O, O, O, O, O, u8, O, O, O, O, O, O, O) -> O; // Lake.buildUnlessUpToDate def (Erased, Object, Object, TObject, @& Object, Object, Object, UInt8, @& Object, Object, @& TObject, @& TObject, @& TObject, @& Object, Object, Void) : Object
+        l_Lake_buildUnlessUpToDate___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.buildUnlessUpToDate (boxed)
+        l_Lake_buildUnlessUpToDate___redArg(O, O, O, O, O, O, u8, O, O, O, O, O, O, O) -> O; // Lake.buildUnlessUpToDate._redArg def (Object, Object, TObject, @& Object, Object, Object, UInt8, @& Object, Object, @& TObject, @& TObject, @& TObject, @& Object, Object, Void) : Object
+        l_Lake_buildUnlessUpToDate___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.buildUnlessUpToDate._redArg (boxed)
+        l_Lake_buildUnlessUpToDate_x3f(O, O, O, O, O, O, O, u8, O, O, O, O, O, O, O) -> O; // Lake.buildUnlessUpToDate? def (Erased, Object, Object, TObject, @& Object, Object, Object, UInt8, @& Object, Object, @& TObject, @& TObject, @& TObject, @& Object, Object, Void) : Object
+        l_Lake_buildUnlessUpToDate_x3f___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.buildUnlessUpToDate? (boxed)
+        l_Lake_buildUnlessUpToDate_x3f___redArg(O, O, O, O, O, O, u8, O, O, O, O, O, O, O) -> O; // Lake.buildUnlessUpToDate?._redArg def (Object, Object, TObject, @& Object, Object, Object, UInt8, @& Object, Object, @& TObject, @& TObject, @& TObject, @& Object, Object, Void) : Object
+        l_Lake_buildUnlessUpToDate_x3f___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.buildUnlessUpToDate?._redArg (boxed)
+        l_Lake_cacheArtifact(O, O, O, O, O, O, u8, u8, u8) -> O; // Lake.cacheArtifact def (Erased, TObject, TObject, Object, Object, Object, UInt8, UInt8, UInt8) : TObject
+        l_Lake_cacheArtifact___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lake.cacheArtifact (boxed)
+        l_Lake_cacheArtifact___redArg(O, O, O, O, O, u8, u8, u8) -> O; // Lake.cacheArtifact._redArg def (TObject, TObject, Object, Object, Object, UInt8, UInt8, UInt8) : TObject
+        l_Lake_cacheArtifact___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lake.cacheArtifact._redArg (boxed)
+        l_Lake_checkHashUpToDate(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.checkHashUpToDate def (Erased, Object, Object, TObject, @& Object, TObject, @& Object, @& Object, @& TObject, @& TObject, @& TObject, @& Object, Object, Void) : Object
+        l_Lake_checkHashUpToDate___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.checkHashUpToDate (boxed)
+        l_Lake_checkHashUpToDate___redArg(O, O, O, O, O, O, O, O) -> O; // Lake.checkHashUpToDate._redArg def (Object, Object, TObject, @& Object, TObject, @& Object, @& Object, Object, Void) : Object
+        l_Lake_checkHashUpToDate___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lake.checkHashUpToDate._redArg (boxed)
+        l_Lake_getArtifactsUsingTrace_x3f(O, O, u64, O, O, O, O, O, O, O, O) -> O; // Lake.getArtifactsUsingTrace? def (Erased, Object, UInt64, TObject, Object, Object, @& TObject, @& TObject, @& TObject, @& Object, Object, Void) : Object
+        l_Lake_getArtifactsUsingTrace_x3f___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.getArtifactsUsingTrace? (boxed)
+        l_Lake_getArtifactsUsingTrace_x3f___redArg(O, u64, O, O, O, O, O, O, O, O) -> O; // Lake.getArtifactsUsingTrace?._redArg def (Object, UInt64, TObject, Object, Object, @& TObject, @& TObject, @& TObject, @& Object, Object, Void) : Object
+        l_Lake_getArtifactsUsingTrace_x3f___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.getArtifactsUsingTrace?._redArg (boxed)
+        l_Lake_getArtifacts_x3f(O, O, u64, O, O, O, O, O, O, O, O) -> O; // Lake.getArtifacts? def (Erased, Object, UInt64, TObject, Object, Object, @& TObject, @& TObject, @& TObject, @& Object, Object, Void) : Object
+        l_Lake_getArtifacts_x3f___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.getArtifacts? (boxed)
+        l_Lake_getArtifacts_x3f___redArg(O, u64, O, O, O, O, O, O, O, O) -> O; // Lake.getArtifacts?._redArg def (Object, UInt64, TObject, Object, Object, @& TObject, @& TObject, @& TObject, @& Object, Object, Void) : Object
+        l_Lake_getArtifacts_x3f___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.getArtifacts?._redArg (boxed)
+        l_Lake_inputBinFile(O, O, O, O, O, O, O) -> O; // Lake.inputBinFile def (Object, Object, @& TObject, @& TObject, @& TObject, @& Object, @& Object, Void) : Object
+        l_Lake_inputBinFile___boxed(O, O, O, O, O, O, O, O) -> O; // Lake.inputBinFile (boxed)
+        l_Lake_inputBinFile___redArg(O, O, O, O, O, O) -> O; // Lake.inputBinFile._redArg def (Object, Object, @& TObject, @& TObject, @& TObject, @& Object, Void) : Object
+        l_Lake_inputBinFile___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lake.inputBinFile._redArg (boxed)
+        l_Lake_inputDir(O, u8, O, O, O, O, O, O, O) -> O; // Lake.inputDir def (Object, UInt8, Object, Object, @& TObject, @& TObject, @& TObject, @& Object, @& Object, Void) : Object
+        l_Lake_inputDir___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lake.inputDir (boxed)
+        l_Lake_inputFile(O, u8, O, O, O, O, O, O) -> O; // Lake.inputFile def (Object, UInt8, Object, @& TObject, @& TObject, @& TObject, @& Object, @& Object, Void) : Object
+        l_Lake_inputFile___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lake.inputFile (boxed)
+        l_Lake_inputFile___redArg(O, u8, O, O, O, O, O) -> O; // Lake.inputFile._redArg def (Object, UInt8, Object, @& TObject, @& TObject, @& TObject, @& Object, Void) : Object
+        l_Lake_inputFile___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lake.inputFile._redArg (boxed)
+        l_Lake_inputTextFile(O, O, O, O, O, O, O) -> O; // Lake.inputTextFile def (Object, Object, @& TObject, @& TObject, @& TObject, @& Object, @& Object, Void) : Object
+        l_Lake_inputTextFile___boxed(O, O, O, O, O, O, O, O) -> O; // Lake.inputTextFile (boxed)
+        l_Lake_inputTextFile___redArg(O, O, O, O, O, O) -> O; // Lake.inputTextFile._redArg def (Object, Object, @& TObject, @& TObject, @& TObject, @& Object, Void) : Object
+        l_Lake_inputTextFile___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lake.inputTextFile._redArg (boxed)
+        l_Lake_instDecidableEqOutputStatus(u8, u8) -> u8; // Lake.instDecidableEqOutputStatus def (UInt8, UInt8) : UInt8
+        l_Lake_instDecidableEqOutputStatus___boxed(O, O) -> O; // Lake.instDecidableEqOutputStatus (boxed)
+        l_Lake_mkLinkArgs(O, O, u8, O, O, O, O, O, O) -> O; // Lake.mkLinkArgs def (@& Object, @& Object, UInt8, @& Object, @& TObject, @& TObject, @& TObject, @& Object, Object, Void) : Object
+        l_Lake_mkLinkArgs___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lake.mkLinkArgs (boxed)
+        l_Lake_mkLinkArgs___redArg(O, O, u8, O) -> O; // Lake.mkLinkArgs._redArg def (@& Object, @& Object, UInt8, Object, Void) : Object
+        l_Lake_mkLinkArgs___redArg___boxed(O, O, O, O, O) -> O; // Lake.mkLinkArgs._redArg (boxed)
+        l_Lake_mkLinkOrder(O, O, O, O, O, O, O) -> O; // Lake.mkLinkOrder def (@& Object, @& Object, @& TObject, @& TObject, @& TObject, @& Object, Object, Void) : Object
+        l_Lake_mkLinkOrder___boxed(O, O, O, O, O, O, O, O) -> O; // Lake.mkLinkOrder (boxed)
+        l_Lake_mkLinkOrder___redArg(O, O) -> O; // Lake.mkLinkOrder._redArg def (@& Object, Object, Void) : Object
+        l_Lake_mkLinkOrder___redArg___boxed(O, O, O) -> O; // Lake.mkLinkOrder._redArg (boxed)
+        l_Lake_resolveArtifact(O, O, O, u8, O, O, O, O, O, O) -> O; // Lake.resolveArtifact def (Object, TObject, TObject, UInt8, Object, @& TObject, @& TObject, @& TObject, @& Object, Object, Void) : Object
+        l_Lake_resolveArtifactOutput(O, u8, O, O, O, O, O, O) -> O; // Lake.resolveArtifactOutput def (Object, UInt8, Object, @& TObject, @& TObject, @& TObject, @& Object, Object, Void) : Object
+        l_Lake_resolveArtifactOutput___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lake.resolveArtifactOutput (boxed)
+        l_Lake_resolveArtifact___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lake.resolveArtifact (boxed)
+        l_Lake_writeBuildTrace(O, O, O, O, O, O) -> O; // Lake.writeBuildTrace def (Erased, Object, Object, @& Object, TObject, Object, Void) : Object
+        l_Lake_writeBuildTrace___boxed(O, O, O, O, O, O, O) -> O; // Lake.writeBuildTrace (boxed)
+        l_Lake_writeBuildTrace___redArg(O, O, O, O, O) -> O; // Lake.writeBuildTrace._redArg def (Object, Object, @& Object, TObject, Object, Void) : Object
+        l_Lake_writeBuildTrace___redArg___boxed(O, O, O, O, O, O) -> O; // Lake.writeBuildTrace._redArg (boxed)
+        l___private_Lake_Build_Common_0__Lake_SavedTrace_replayIfUpToDate_x27_replay(O, O, O, O, O, O, O) -> O; // _private.Lake.Build.Common.0.Lake.SavedTrace.replayIfUpToDate'.replay def (@& Object, @& Object, @& TObject, @& TObject, @& TObject, @& Object, Object, Void) : Object
+        l___private_Lake_Build_Common_0__Lake_SavedTrace_replayIfUpToDate_x27_replay___boxed(O, O, O, O, O, O, O, O) -> O; // _private.Lake.Build.Common.0.Lake.SavedTrace.replayIfUpToDate'.replay (boxed)
+    ];
+    aliases [l_Lake_instFromJsonBuildMetadata, l_Lake_instToJsonBuildMetadata, l_Lake_instToOutputJsonArtifact, l_Lake_instToOutputJsonPUnit];
+    globals [l_Lake_instMonadWorkspaceJobM, l_Lake_buildO___lam__2___boxed__const__1];
+    scalar_globals [];
+    init_steps runtime [constant l_Lake_instMonadWorkspaceJobM "Lake.instMonadWorkspaceJobM", constant l_Lake_platformTrace "Lake.platformTrace", constant l_Lake_buildO___lam__2___boxed__const__1 "Lake.buildO._lam_2._boxed_const_1"] meta [];
+    global l_Lake_platformTrace = crate::build::common::platform_trace;
+    port "Lake.addPlatformTrace" = crate::build::common::add_platform_trace {
+        fn l_Lake_addPlatformTrace(x0: &lean_obj::Obj, x1: &lean_types::Option<lean_obj::Obj>, x2: &lean_obj::Obj, x3: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>, x4: &lean_obj::Obj, x5: lean_obj::Obj, x6: void) -> lean_obj::Obj;
+        boxed l_Lake_addPlatformTrace___boxed;
+    }
+    port "Lake.addLeanTrace" = crate::build::common::add_lean_trace {
+        fn l_Lake_addLeanTrace(x0: &lean_obj::Obj, x1: &lean_types::Option<lean_obj::Obj>, x2: &lean_obj::Obj, x3: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>, x4: &lean_obj::Obj, x5: lean_obj::Obj, x6: void) -> lean_obj::Obj;
+        boxed l_Lake_addLeanTrace___boxed;
+    }
+    global l___private_Lake_Build_Common_0__Lake_BuildMetadata_schemaVersion = crate::build::common::schema_version;
+    port "Lake.BuildMetadata.toJson" = crate::build::common::metadata_to_json {
+        fn l_Lake_BuildMetadata_toJson(x0: lean_obj::Obj) -> lean_types::lean::data::json::basic::Json;
+    }
+    port "Lake.BuildMetadata.ofStub" = crate::build::common::of_stub {
+        fn l_Lake_BuildMetadata_ofStub(x0: u64) -> lean_obj::Obj;
+        boxed l_Lake_BuildMetadata_ofStub___boxed;
+    }
+    port "Lake.BuildMetadata.ofFetch" = crate::build::common::of_fetch {
+        fn l_Lake_BuildMetadata_ofFetch(x0: u64, x1: lean_types::lean::data::json::basic::Json) -> lean_obj::Obj;
+        boxed l_Lake_BuildMetadata_ofFetch___boxed;
+    }
+    port "_private.Lake.Build.Common.0.Lake.serializeInputs" = crate::build::common::serialize_inputs {
+        fn l___private_Lake_Build_Common_0__Lake_serializeInputs(x0: &lean_obj::LArray<lean_obj::Obj>) -> lean_obj::LArray<lean_types::Prod<lean_obj::LString, lean_types::lean::data::json::basic::Json>>;
+        boxed l___private_Lake_Build_Common_0__Lake_serializeInputs___boxed;
+    }
+    port "_private.Lake.Build.Common.0.Lake.BuildMetadata.ofBuildCore" = crate::build::common::of_build_core {
+        fn l___private_Lake_Build_Common_0__Lake_BuildMetadata_ofBuildCore(x0: &lean_obj::Obj, x1: lean_types::lean::data::json::basic::Json, x2: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lake_Build_Common_0__Lake_BuildMetadata_ofBuildCore___boxed;
+    }
+    port "Lake.BuildMetadata.fromJsonObject?" = crate::build::common::from_json_object_q {
+        fn l_Lake_BuildMetadata_fromJsonObject_x3f(x0: &lean_types::lean_std::data::tree_map::raw::basic::Raw<lean_obj::LString, lean_types::lean::data::json::basic::Json>) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Obj>;
+        boxed l_Lake_BuildMetadata_fromJsonObject_x3f___boxed;
+    }
+    port "Lake.BuildMetadata.fromJson?" = crate::build::common::from_json_q {
+        fn l_Lake_BuildMetadata_fromJson_x3f(x0: &lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Obj>;
+        boxed l_Lake_BuildMetadata_fromJson_x3f___boxed;
+    }
+    port "Lake.BuildMetadata.parse" = crate::build::common::parse {
+        fn l_Lake_BuildMetadata_parse(x0: lean_obj::LString) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Obj>;
+    }
+    port "Lake.readTraceFile" = crate::build::common::read_trace_file {
+        fn l_Lake_readTraceFile(x0: lean_types::init::system::file_path::FilePath, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lake_readTraceFile___boxed;
+    }
+    port "Lake.BuildMetadata.writeFile" = crate::build::common::write_metadata {
+        fn l_Lake_BuildMetadata_writeFile(x0: lean_types::init::system::file_path::FilePath, x1: lean_obj::Obj, x2: void) -> eio ();
+        boxed l_Lake_BuildMetadata_writeFile___boxed;
+    }
+    port "Lake.writeFetchTrace" = crate::build::common::write_fetch_trace {
+        fn l_Lake_writeFetchTrace(x0: lean_types::init::system::file_path::FilePath, x1: u64, x2: lean_types::lean::data::json::basic::Json, x3: void) -> eio ();
+        boxed l_Lake_writeFetchTrace___boxed;
+    }
+    port "Lake.OutputStatus.ofHashCheck" = crate::build::common::of_hash_check {
+        fn l_Lake_OutputStatus_ofHashCheck(x0: bool) -> u8;
+        boxed l_Lake_OutputStatus_ofHashCheck___boxed;
+    }
+    port "Lake.OutputStatus.ofMTimeCheck" = crate::build::common::of_m_time_check {
+        fn l_Lake_OutputStatus_ofMTimeCheck(x0: bool) -> u8;
+        boxed l_Lake_OutputStatus_ofMTimeCheck___boxed;
+    }
+    port "Lake.OutputStatus.isUpToDate" = crate::build::common::is_up_to_date {
+        fn l_Lake_OutputStatus_isUpToDate(x0: u8) -> bool;
+        boxed l_Lake_OutputStatus_isUpToDate___boxed;
+    }
+    port "Lake.OutputStatus.isCacheable" = crate::build::common::is_cacheable {
+        fn l_Lake_OutputStatus_isCacheable(x0: u8) -> bool;
+        boxed l_Lake_OutputStatus_isCacheable___boxed;
+    }
+    port "Lake.writeFileHash" = crate::build::common::write_file_hash {
+        fn l_Lake_writeFileHash(x0: lean_types::init::system::file_path::FilePath, x1: u64, x2: void) -> eio ();
+        boxed l_Lake_writeFileHash___boxed;
+    }
+    port "Lake.cacheFileHash" = crate::build::common::cache_file_hash {
+        fn l_Lake_cacheFileHash(x0: lean_types::init::system::file_path::FilePath, x1: bool, x2: void) -> eio ();
+        boxed l_Lake_cacheFileHash___boxed;
+    }
+    port "Lake.cacheFileHashIfExists" = crate::build::common::cache_file_hash_if_exists {
+        fn l_Lake_cacheFileHashIfExists(x0: lean_types::init::system::file_path::FilePath, x1: bool, x2: void) -> eio ();
+        boxed l_Lake_cacheFileHashIfExists___boxed;
+    }
+    port "Lake.clearFileHash" = crate::build::common::clear_file_hash {
+        fn l_Lake_clearFileHash(x0: lean_types::init::system::file_path::FilePath, x1: void) -> eio ();
+        boxed l_Lake_clearFileHash___boxed;
+    }
+    port "Lake.fetchFileHash" = crate::build::common::fetch_file_hash {
+        fn l_Lake_fetchFileHash(x0: lean_types::init::system::file_path::FilePath, x1: bool, x2: &lean_obj::Obj, x3: &lean_types::Option<lean_obj::Obj>, x4: &lean_obj::Obj, x5: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>, x6: &lean_obj::Obj, x7: lean_obj::Obj, x8: void) -> lean_obj::Obj;
+        boxed l_Lake_fetchFileHash___boxed;
+        red_arg l_Lake_fetchFileHash___redArg(x0, x1, x6 borrowed, x7, void) boxed l_Lake_fetchFileHash___redArg___boxed;
+    }
+    port "Lake.fetchFileTrace" = crate::build::common::fetch_file_trace {
+        fn l_Lake_fetchFileTrace(x0: lean_types::init::system::file_path::FilePath, x1: bool, x2: &lean_obj::Obj, x3: &lean_types::Option<lean_obj::Obj>, x4: &lean_obj::Obj, x5: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>, x6: &lean_obj::Obj, x7: lean_obj::Obj, x8: void) -> lean_obj::Obj;
+        boxed l_Lake_fetchFileTrace___boxed;
+        red_arg l_Lake_fetchFileTrace___redArg(x0, x1, x6 borrowed, x7, void) boxed l_Lake_fetchFileTrace___redArg___boxed;
+    }
+    port "Lake.Cache.saveArtifact" = crate::build::common::save_artifact {
+        fn l_Lake_Cache_saveArtifact(x0: lean_obj::Obj, x1: lean_types::init::system::file_path::FilePath, x2: lean_obj::LString, x3: bool, x4: bool, x5: bool, x6: void) -> eio lean_obj::Obj;
+        boxed l_Lake_Cache_saveArtifact___boxed;
+    }
+    port "Lake.computeArtifact" = crate::build::common::compute_artifact {
+        fn l_Lake_computeArtifact(x0: lean_types::init::system::file_path::FilePath, x1: lean_obj::LString, x2: bool, x3: &lean_obj::Obj, x4: &lean_types::Option<lean_obj::Obj>, x5: &lean_obj::Obj, x6: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>, x7: &lean_obj::Obj, x8: lean_obj::Obj, x9: void) -> lean_obj::Obj;
+        boxed l_Lake_computeArtifact___boxed;
+        red_arg l_Lake_computeArtifact___redArg(x0, x1, x2, x7 borrowed, x8, void) boxed l_Lake_computeArtifact___redArg___boxed;
+    }
+    port "Lake.restoreArtifact" = crate::build::common::restore_artifact {
+        fn l_Lake_restoreArtifact(x0: lean_types::init::system::file_path::FilePath, x1: lean_obj::Obj, x2: bool, x3: lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lake_restoreArtifact___boxed;
+    }
+    port "Lake.SavedTrace.replayCachedIfUpToDate" = crate::build::common::replay_cached_if_up_to_date {
+        fn l_Lake_SavedTrace_replayCachedIfUpToDate(x0: u64, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_types::Option<lean_obj::Obj>, x4: &lean_obj::Obj, x5: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>, x6: &lean_obj::Obj, x7: lean_obj::Obj, x8: void) -> lean_obj::Obj;
+        boxed l_Lake_SavedTrace_replayCachedIfUpToDate___boxed;
+        red_arg l_Lake_SavedTrace_replayCachedIfUpToDate___redArg(x0, x1 borrowed, x7, void) boxed l_Lake_SavedTrace_replayCachedIfUpToDate___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
     module lake_build_infos = "Lake.Build.Infos";
     initializers runtime_initialize_Lake_Build_Infos, meta_initialize_Lake_Build_Infos, initialize_Lake_Build_Infos;
     imports [
@@ -401,8 +675,6 @@ lean_obj::export! {
         l_Lake_BuildTrace_instComputeTraceIOOfToStringOfComputeHashOfMonadLiftTOfGetMTime(O, O, O, O, O, O) -> O; // Lake.BuildTrace.instComputeTraceIOOfToStringOfComputeHashOfMonadLiftTOfGetMTime def (Erased, Erased, Object, TObject, Object, Object) : Object
         l_Lake_BuildTrace_instComputeTraceIOOfToStringOfComputeHashOfMonadLiftTOfGetMTime___redArg(O, O, O, O) -> O; // Lake.BuildTrace.instComputeTraceIOOfToStringOfComputeHashOfMonadLiftTOfGetMTime._redArg def (Object, TObject, Object, Object) : Object
         l_Lake_Hash_instHashable___lam__0___boxed(O) -> O; // Lake.Hash.instHashable._lam_0 (boxed)
-        l_Lake_Hash_ofByteArray(O) -> u64; // Lake.Hash.ofByteArray def (@& Object) : UInt64
-        l_Lake_Hash_ofByteArray___boxed(O) -> O; // Lake.Hash.ofByteArray (boxed)
         l_Lake_Hash_ofHashable(O, O, O) -> u64; // Lake.Hash.ofHashable def (Erased, Object, TObject) : UInt64
         l_Lake_Hash_ofHashable___boxed(O, O, O) -> O; // Lake.Hash.ofHashable (boxed)
         l_Lake_Hash_ofHashable___redArg(O, O) -> u64; // Lake.Hash.ofHashable._redArg def (Object, TObject) : UInt64
@@ -554,6 +826,105 @@ lean_obj::export! {
     }
     port "Lake.BuildTrace.mix" = crate::build::trace::build_trace_mix {
         fn l_Lake_BuildTrace_mix(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Hash.ofByteArray" = crate::build::trace::hash_of_byte_array {
+        fn l_Lake_Hash_ofByteArray(x0: &lean_types::ByteArray) -> u64;
+        boxed l_Lake_Hash_ofByteArray___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lake_cli_check = "Lake.CLI.Check";
+    initializers runtime_initialize_Lake_CLI_Check, meta_initialize_Lake_CLI_Check, initialize_Lake_CLI_Check;
+    imports [
+        Lake_Check_Axioms: runtime_initialize_Lake_Check_Axioms, initialize_Lake_Check_Axioms;
+        Lake_Check_Compare: runtime_initialize_Lake_Check_Compare, initialize_Lake_Check_Compare;
+        Lake_Config_InstallPath: runtime_initialize_Lake_Config_InstallPath, initialize_Lake_Config_InstallPath;
+        Lake_Util_Exit: runtime_initialize_Lake_Util_Exit, initialize_Lake_Util_Exit;
+        Lean_Data_Json_FromToJson: runtime_initialize_Lean_Data_Json_FromToJson, initialize_Lean_Data_Json_FromToJson;
+        Lean_Environment: runtime_initialize_Lean_Environment, initialize_Lean_Environment;
+        Lean_Replay: runtime_initialize_Lean_Replay, initialize_Lean_Replay;
+        Init_Data_String_Search: runtime_initialize_Init_Data_String_Search, initialize_Init_Data_String_Search;
+        Init_Data_String_TakeDrop: runtime_initialize_Init_Data_String_TakeDrop, initialize_Init_Data_String_TakeDrop;
+        Init_Data_ToString_Macro: runtime_initialize_Init_Data_ToString_Macro, initialize_Init_Data_ToString_Macro;
+        Init_System_IO: runtime_initialize_Init_System_IO, initialize_Init_System_IO;
+        Init_System_Platform: runtime_initialize_Init_System_Platform, initialize_Init_System_Platform;
+        Std_Internal_UV_System: runtime_initialize_Std_Internal_UV_System, initialize_Std_Internal_UV_System;
+    ];
+    phases runtime [runtime_initialize_Lake_Check_Axioms, runtime_initialize_Lake_Check_Compare, runtime_initialize_Lake_Config_InstallPath, runtime_initialize_Lake_Util_Exit, runtime_initialize_Lean_Data_Json_FromToJson, runtime_initialize_Lean_Environment, runtime_initialize_Lean_Replay, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_Data_ToString_Macro, runtime_initialize_Init_System_IO, runtime_initialize_Init_System_Platform, runtime_initialize_Std_Internal_UV_System] meta [];
+    forward [
+        l_Lake_Check_instFromJsonConfig_fromJson(O) -> O; // Lake.Check.instFromJsonConfig.fromJson def (TObject) : Object
+        l_Lake_Check_instReprConfig_repr(O, O) -> O; // Lake.Check.instReprConfig.repr def (Object, @& TObject) : TObject
+        l_Lake_Check_instReprConfig_repr___boxed(O, O) -> O; // Lake.Check.instReprConfig.repr (boxed)
+        l_Lake_Check_instReprConfig_repr___redArg(O) -> O; // Lake.Check.instReprConfig.repr._redArg def (Object) : TObject
+        l_Lake_Check_instToJsonConfig_toJson(O) -> O; // Lake.Check.instToJsonConfig.toJson def (Object) : TObject
+        l_Lake_Check_runCheck(O, u8, u8, O, O, O) -> O; // Lake.Check.runCheck def (TObject, UInt8, UInt8, Object, @& Object, Object, Void) : Object
+        l_Lake_Check_runCheck___boxed(O, O, O, O, O, O, O) -> O; // Lake.Check.runCheck (boxed)
+        l_Lake_Check_runComparator(O, O, O, u8, u8, O, O, O) -> O; // Lake.Check.runComparator def (@& TObject, TObject, TObject, UInt8, UInt8, Object, @& Object, Object, Void) : Object
+        l_Lake_Check_runComparator___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lake.Check.runComparator (boxed)
+    ];
+    aliases [l_Lake_Check_instFromJsonConfig, l_Lake_Check_instReprConfig, l_Lake_Check_instToJsonConfig];
+    globals [l_Lake_Check_runComparator___boxed__const__1, l_Lake_Check_runComparator___lam__0___closed__0___boxed__const__1, l___private_Lake_CLI_Check_0__Lake_Check_cannotRun___boxed__const__1];
+    scalar_globals [];
+    port "_private.Lake.CLI.Check.0.Lake.Check.getProjectDir" = crate::cli::check::get_project_dir {
+        fn l___private_Lake_CLI_Check_0__Lake_Check_getProjectDir(x0: &lean_obj::Obj, x1: void) -> eio lean_types::init::system::file_path::FilePath;
+        boxed l___private_Lake_CLI_Check_0__Lake_Check_getProjectDir___boxed;
+    }
+    port "_private.Lake.CLI.Check.0.Lake.Check.getLegalAxioms" = crate::cli::check::get_legal_axioms {
+        fn l___private_Lake_CLI_Check_0__Lake_Check_getLegalAxioms(x0: &lean_obj::Obj, x1: void) -> eio lean_obj::LArray<lean_types::init::prelude::Name>;
+        boxed l___private_Lake_CLI_Check_0__Lake_Check_getLegalAxioms___boxed;
+    }
+    port "_private.Lake.CLI.Check.0.Lake.Check.getLeanPrefix" = crate::cli::check::get_lean_prefix {
+        fn l___private_Lake_CLI_Check_0__Lake_Check_getLeanPrefix(x0: &lean_obj::Obj, x1: void) -> eio lean_types::init::system::file_path::FilePath;
+        boxed l___private_Lake_CLI_Check_0__Lake_Check_getLeanPrefix___boxed;
+    }
+    port "_private.Lake.CLI.Check.0.Lake.Check.getLakeHome" = crate::cli::check::get_lake_home {
+        fn l___private_Lake_CLI_Check_0__Lake_Check_getLakeHome(x0: &lean_obj::Obj, x1: void) -> eio lean_types::init::system::file_path::FilePath;
+        boxed l___private_Lake_CLI_Check_0__Lake_Check_getLakeHome___boxed;
+    }
+    port "_private.Lake.CLI.Check.0.Lake.Check.whichExe" = crate::cli::check::which_exe {
+        fn l___private_Lake_CLI_Check_0__Lake_Check_whichExe(x0: lean_obj::LString, x1: void) -> eio lean_types::Option<lean_types::init::system::file_path::FilePath>;
+        boxed l___private_Lake_CLI_Check_0__Lake_Check_whichExe___boxed;
+    }
+    port "_private.Lake.CLI.Check.0.Lake.Check.missingSandboxError" = crate::cli::check::missing_sandbox_error {
+        fn l___private_Lake_CLI_Check_0__Lake_Check_missingSandboxError(x0: &lean_obj::LString, x1: &lean_obj::LString) -> lean_obj::LString;
+        boxed l___private_Lake_CLI_Check_0__Lake_Check_missingSandboxError___boxed;
+    }
+    port "_private.Lake.CLI.Check.0.Lake.Check.sandboxEnv" = crate::cli::check::sandbox_env_port {
+        fn l___private_Lake_CLI_Check_0__Lake_Check_sandboxEnv(x0: &lean_obj::Obj, x1: void) -> eio lean_obj::LArray<lean_types::Prod<lean_obj::LString, lean_obj::LString>>;
+        boxed l___private_Lake_CLI_Check_0__Lake_Check_sandboxEnv___boxed;
+    }
+    port "_private.Lake.CLI.Check.0.Lake.Check.buildSandboxArgs" = crate::cli::check::build_sandbox_args {
+        fn l___private_Lake_CLI_Check_0__Lake_Check_buildSandboxArgs(x0: lean_obj::Obj, x1: &lean_obj::LArray<lean_types::Prod<lean_obj::LString, lean_obj::LString>>, x2: lean_types::init::system::file_path::FilePath) -> lean_obj::LArray<lean_obj::LString>;
+        boxed l___private_Lake_CLI_Check_0__Lake_Check_buildSandboxArgs___boxed;
+    }
+    port "_private.Lake.CLI.Check.0.Lake.Check.sandboxSpawnArgs" = crate::cli::check::sandbox_spawn_args {
+        fn l___private_Lake_CLI_Check_0__Lake_Check_sandboxSpawnArgs(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> eio lean_types::init::system::io::SpawnArgs;
+        boxed l___private_Lake_CLI_Check_0__Lake_Check_sandboxSpawnArgs___boxed;
+    }
+    port "_private.Lake.CLI.Check.0.Lake.Check.runSandBoxedWithStdout" = crate::cli::check::run_sandboxed_with_stdout {
+        fn l___private_Lake_CLI_Check_0__Lake_Check_runSandBoxedWithStdout(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> eio lean_obj::LString;
+        boxed l___private_Lake_CLI_Check_0__Lake_Check_runSandBoxedWithStdout___boxed;
+    }
+    port "_private.Lake.CLI.Check.0.Lake.Check.runSandBoxedExitCode" = crate::cli::check::run_sandboxed_exit_code {
+        fn l___private_Lake_CLI_Check_0__Lake_Check_runSandBoxedExitCode(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> eio u32;
+        boxed l___private_Lake_CLI_Check_0__Lake_Check_runSandBoxedExitCode___boxed;
+    }
+    port "_private.Lake.CLI.Check.0.Lake.Check.runSandBoxed" = crate::cli::check::run_sandboxed {
+        fn l___private_Lake_CLI_Check_0__Lake_Check_runSandBoxed(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> eio ();
+        boxed l___private_Lake_CLI_Check_0__Lake_Check_runSandBoxed___boxed;
+    }
+    port "_private.Lake.CLI.Check.0.Lake.Check.safeResolveWorkspace" = crate::cli::check::safe_resolve_workspace {
+        fn l___private_Lake_CLI_Check_0__Lake_Check_safeResolveWorkspace(x0: &lean_obj::Obj, x1: void) -> eio lean_types::Prod<lean_obj::LString, lean_obj::LString>;
+        boxed l___private_Lake_CLI_Check_0__Lake_Check_safeResolveWorkspace___boxed;
+    }
+    port "_private.Lake.CLI.Check.0.Lake.Check.safeResolveDeps" = crate::cli::check::safe_resolve_deps {
+        fn l___private_Lake_CLI_Check_0__Lake_Check_safeResolveDeps(x0: &lean_obj::Obj, x1: void) -> eio ();
+        boxed l___private_Lake_CLI_Check_0__Lake_Check_safeResolveDeps___boxed;
+    }
+    port "_private.Lake.CLI.Check.0.Lake.Check.safeLakeBuild" = crate::cli::check::safe_lake_build {
+        fn l___private_Lake_CLI_Check_0__Lake_Check_safeLakeBuild(x0: lean_obj::LArray<lean_types::init::prelude::Name>, x1: &lean_obj::Obj, x2: void) -> eio ();
+        boxed l___private_Lake_CLI_Check_0__Lake_Check_safeLakeBuild___boxed;
     }
 }
 
@@ -800,7 +1171,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lake_Build_Trace] meta [];
     forward [
-        l_Lake_ArtifactDescr_fromJson_x3f(O) -> O; // Lake.ArtifactDescr.fromJson? def (TObject) : Object
         l_Lake_instReprArtifactDescr_repr(O, O) -> O; // Lake.instReprArtifactDescr.repr def (Object, @& TObject) : TObject
         l_Lake_instReprArtifactDescr_repr___boxed(O, O) -> O; // Lake.instReprArtifactDescr.repr (boxed)
         l_Lake_instReprArtifactDescr_repr___redArg(O) -> O; // Lake.instReprArtifactDescr.repr._redArg def (Object) : TObject
@@ -836,6 +1206,9 @@ lean_obj::export! {
     port "Lake.Artifact.trace" = crate::config::artifact::artifact_trace {
         fn l_Lake_Artifact_trace(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lake_Artifact_trace___boxed;
+    }
+    port "Lake.ArtifactDescr.fromJson?" = crate::config::artifact::artifact_descr_from_json_q {
+        fn l_Lake_ArtifactDescr_fromJson_x3f(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Obj>;
     }
 }
 
@@ -878,10 +1251,6 @@ lean_obj::export! {
         l_Lake_CacheMap_updateFile___boxed(O, O, O, O) -> O; // Lake.CacheMap.updateFile (boxed)
         l_Lake_CacheMap_writeFile(O, O, u8, O) -> O; // Lake.CacheMap.writeFile def (Object, Object, UInt8, Object, Void) : Object
         l_Lake_CacheMap_writeFile___boxed(O, O, O, O, O) -> O; // Lake.CacheMap.writeFile (boxed)
-        l_Lake_CachePlatform_isNone(O) -> u8; // Lake.CachePlatform.isNone def (@& Object) : UInt8
-        l_Lake_CachePlatform_isNone___boxed(O) -> O; // Lake.CachePlatform.isNone (boxed)
-        l_Lake_CachePlatform_ofString(O) -> O; // Lake.CachePlatform.ofString def (@& Object) : Object
-        l_Lake_CachePlatform_ofString___boxed(O) -> O; // Lake.CachePlatform.ofString (boxed)
         l_Lake_CacheRef_get_x3f(u64, O) -> O; // Lake.CacheRef.get? def (UInt64, @& TObject, Void) : TObject
         l_Lake_CacheRef_get_x3f___boxed(O, O, O) -> O; // Lake.CacheRef.get? (boxed)
         l_Lake_CacheRef_insert(O, O, u64, O, O, u8) -> O; // Lake.CacheRef.insert def (Erased, Object, UInt64, TObject, @& TObject, UInt8, Void) : Tagged
@@ -890,65 +1259,33 @@ lean_obj::export! {
         l_Lake_CacheRef_insert___redArg___boxed(O, O, O, O, O, O) -> O; // Lake.CacheRef.insert._redArg (boxed)
         l_Lake_CacheRef_mk(O) -> O; // Lake.CacheRef.mk def (Object, Void) : TObject
         l_Lake_CacheRef_mk___boxed(O, O) -> O; // Lake.CacheRef.mk (boxed)
-        l_Lake_CacheServiceName_ofString(O) -> O; // Lake.CacheServiceName.ofString def (@& Object) : Object
-        l_Lake_CacheServiceName_ofString___boxed(O) -> O; // Lake.CacheServiceName.ofString (boxed)
-        l_Lake_CacheServiceName_toString(O) -> O; // Lake.CacheServiceName.toString def (@& Object) : Object
-        l_Lake_CacheServiceName_toString___boxed(O) -> O; // Lake.CacheServiceName.toString (boxed)
-        l_Lake_CacheService_artifactUrl(u64, O, O) -> O; // Lake.CacheService.artifactUrl def (UInt64, Object, Object) : Object
-        l_Lake_CacheService_artifactUrl___boxed(O, O, O) -> O; // Lake.CacheService.artifactUrl (boxed)
         l_Lake_CacheService_downloadArtifact(O, O, O, O, u8, O) -> O; // Lake.CacheService.downloadArtifact def (@& Object, Object, Object, Object, UInt8, @& Object, Void) : Object
         l_Lake_CacheService_downloadArtifact___boxed(O, O, O, O, O, O, O) -> O; // Lake.CacheService.downloadArtifact (boxed)
         l_Lake_CacheService_downloadArtifacts(O, O, O, O, u8, O) -> O; // Lake.CacheService.downloadArtifacts def (@& Object, Object, Object, Object, UInt8, @& Object, Void) : Object
         l_Lake_CacheService_downloadArtifacts___boxed(O, O, O, O, O, O, O) -> O; // Lake.CacheService.downloadArtifacts (boxed)
-        l_Lake_CacheService_downloadArtsService(O, O) -> O; // Lake.CacheService.downloadArtsService def (Object, TObject) : Object
         l_Lake_CacheService_downloadOutputArtifacts(O, O, O, O, O, u8, O) -> O; // Lake.CacheService.downloadOutputArtifacts def (Object, Object, Object, Object, Object, UInt8, @& Object, Void) : Object
         l_Lake_CacheService_downloadOutputArtifacts___boxed(O, O, O, O, O, O, O, O) -> O; // Lake.CacheService.downloadOutputArtifacts (boxed)
         l_Lake_CacheService_downloadRevisionOutputs_x3f(O, O, O, O, O, O, O, u8, O) -> O; // Lake.CacheService.downloadRevisionOutputs? def (Object, Object, Object, Object, Object, @& Object, @& Object, UInt8, @& Object, Void) : Object
         l_Lake_CacheService_downloadRevisionOutputs_x3f___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lake.CacheService.downloadRevisionOutputs? (boxed)
-        l_Lake_CacheService_downloadService(O, O, O) -> O; // Lake.CacheService.downloadService def (Object, Object, TObject) : Object
-        l_Lake_CacheService_isReservoir(O) -> u8; // Lake.CacheService.isReservoir def (@& Object) : UInt8
-        l_Lake_CacheService_isReservoir___boxed(O) -> O; // Lake.CacheService.isReservoir (boxed)
-        l_Lake_CacheService_name_x3f(O) -> O; // Lake.CacheService.name? def (@& Object) : TObject
-        l_Lake_CacheService_name_x3f___boxed(O) -> O; // Lake.CacheService.name? (boxed)
-        l_Lake_CacheService_reservoirService(O, O) -> O; // Lake.CacheService.reservoirService def (Object, TObject) : Object
-        l_Lake_CacheService_revisionUrl(O, O, O, O, O) -> O; // Lake.CacheService.revisionUrl def (@& Object, Object, Object, @& Object, @& Object) : Object
-        l_Lake_CacheService_revisionUrl___boxed(O, O, O, O, O) -> O; // Lake.CacheService.revisionUrl (boxed)
         l_Lake_CacheService_uploadArtifact(u64, O, O, O, O) -> O; // Lake.CacheService.uploadArtifact def (UInt64, Object, Object, Object, @& Object, Void) : Object
         l_Lake_CacheService_uploadArtifact___boxed(O, O, O, O, O, O) -> O; // Lake.CacheService.uploadArtifact (boxed)
         l_Lake_CacheService_uploadArtifacts(O, O, O, O, O, O) -> O; // Lake.CacheService.uploadArtifacts def (TObject, @& Object, @& Object, Object, Object, @& Object, Void) : Object
         l_Lake_CacheService_uploadArtifacts___boxed(O, O, O, O, O, O, O) -> O; // Lake.CacheService.uploadArtifacts (boxed)
         l_Lake_CacheService_uploadRevisionOutputs(O, O, O, O, O, O, O) -> O; // Lake.CacheService.uploadRevisionOutputs def (@& Object, Object, Object, Object, @& Object, @& Object, @& Object, Void) : Object
         l_Lake_CacheService_uploadRevisionOutputs___boxed(O, O, O, O, O, O, O, O) -> O; // Lake.CacheService.uploadRevisionOutputs (boxed)
-        l_Lake_CacheService_uploadService(O, O, O) -> O; // Lake.CacheService.uploadService def (Object, Object, Object) : Object
-        l_Lake_CacheService_withKey(O, O) -> O; // Lake.CacheService.withKey def (Object, Object) : Object
-        l_Lake_CacheToolchain_isNone(O) -> u8; // Lake.CacheToolchain.isNone def (@& Object) : UInt8
-        l_Lake_CacheToolchain_isNone___boxed(O) -> O; // Lake.CacheToolchain.isNone (boxed)
-        l_Lake_CacheToolchain_ofElanToolchain(O) -> O; // Lake.CacheToolchain.ofElanToolchain def (@& Object) : Object
-        l_Lake_CacheToolchain_ofElanToolchain___boxed(O) -> O; // Lake.CacheToolchain.ofElanToolchain (boxed)
-        l_Lake_Cache_artifactPath(O, u64, O) -> O; // Lake.Cache.artifactPath def (Object, UInt64, @& Object) : Object
-        l_Lake_Cache_artifactPath___boxed(O, O, O) -> O; // Lake.Cache.artifactPath (boxed)
-        l_Lake_Cache_getArtifact(O, O) -> O; // Lake.Cache.getArtifact def (Object, Object, Void) : Object
-        l_Lake_Cache_getArtifact___boxed(O, O, O) -> O; // Lake.Cache.getArtifact (boxed)
-        l_Lake_Cache_getArtifact_x3f(O, O) -> O; // Lake.Cache.getArtifact? def (Object, Object, Void) : TObject
-        l_Lake_Cache_getArtifact_x3f___boxed(O, O, O) -> O; // Lake.Cache.getArtifact? (boxed)
-        l_Lake_Cache_readOutputs_x3f(O, O, u64, O) -> O; // Lake.Cache.readOutputs? def (Object, Object, UInt64, Object, Void) : Object
-        l_Lake_Cache_readOutputs_x3f___boxed(O, O, O, O, O) -> O; // Lake.Cache.readOutputs? (boxed)
         l_Lake_Cache_writeMap(O, O, O, O, O, u8) -> O; // Lake.Cache.writeMap def (Object, Object, @& Object, TObject, TObject, UInt8, Void) : Object
         l_Lake_Cache_writeMap___boxed(O, O, O, O, O, O, O) -> O; // Lake.Cache.writeMap (boxed)
         l_Lake_Cache_writeOutputs(O, O, O, O, u64, O, O, O, u8) -> O; // Lake.Cache.writeOutputs def (Erased, Object, Object, Object, UInt64, TObject, TObject, TObject, UInt8, Void) : Object
         l_Lake_Cache_writeOutputs___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lake.Cache.writeOutputs (boxed)
         l_Lake_Cache_writeOutputs___redArg(O, O, O, u64, O, O, O, u8) -> O; // Lake.Cache.writeOutputs._redArg def (Object, Object, Object, UInt64, TObject, TObject, TObject, UInt8, Void) : Object
         l_Lake_Cache_writeOutputs___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lake.Cache.writeOutputs._redArg (boxed)
-        l_Lake_downloadArtifactCore(u64, O, O, O) -> O; // Lake.downloadArtifactCore def (UInt64, Object, Object, Object, Void) : Object
-        l_Lake_downloadArtifactCore___boxed(O, O, O, O, O) -> O; // Lake.downloadArtifactCore (boxed)
         l___private_Lake_Config_Cache_0__Lake_CacheMap_insertCore(u64, O, O, u8) -> O; // _private.Lake.Config.Cache.0.Lake.CacheMap.insertCore def (UInt64, TObject, Object, UInt8) : Object
         l___private_Lake_Config_Cache_0__Lake_CacheMap_insertCore___boxed(O, O, O, O) -> O; // _private.Lake.Config.Cache.0.Lake.CacheMap.insertCore (boxed)
-        l___private_Lake_Config_Cache_0__Lake_Cache_writeOutputsCore(O, O, u64, O, O, O, u8) -> O; // _private.Lake.Config.Cache.0.Lake.Cache.writeOutputsCore def (Object, Object, UInt64, TObject, TObject, TObject, UInt8, Void) : Object
-        l___private_Lake_Config_Cache_0__Lake_Cache_writeOutputsCore___boxed(O, O, O, O, O, O, O, O) -> O; // _private.Lake.Config.Cache.0.Lake.Cache.writeOutputsCore (boxed)
     ];
-    aliases [l_Lake_CacheMap_schemaVersion, l_Lake_CacheOutput_instFromJson, l_Lake_CacheOutput_instToJson, l_Lake_CacheOutput_schemaVersion, l_Lake_CachePlatform_none, l_Lake_CacheServiceName_instToString, l_Lake_CacheServiceName_reservoir, l_Lake_CacheServiceScope_instToString, l_Lake_CacheService_artifactContentType, l_Lake_CacheService_mapContentType, l_Lake_CacheToolchain_none, l_Lake_instInhabitedCache, l_Lake_instInhabitedCacheOutput, l_Lake_instInhabitedCacheOutput_default, l_Lake_instInhabitedCache_default];
-    globals [l_Lake_CachePlatform_system, l___private_Lake_Config_Cache_0__Lake_CacheService_TransferDict_empty];
+    aliases [l_Lake_CacheMap_schemaVersion, l_Lake_CacheOutput_instFromJson, l_Lake_CacheOutput_instToJson, l_Lake_CacheServiceName_instToString, l_Lake_CacheServiceScope_instToString, l_Lake_instInhabitedCache, l_Lake_instInhabitedCacheOutput, l_Lake_instInhabitedCacheOutput_default, l_Lake_instInhabitedCache_default];
+    globals [l___private_Lake_Config_Cache_0__Lake_CacheService_TransferDict_empty];
     scalar_globals [];
+    init_steps runtime [constant l_Lake_CachePlatform_system "Lake.CachePlatform.system", constant l___private_Lake_Config_Cache_0__Lake_CacheService_TransferDict_empty "_private.Lake.Config.Cache.0.Lake.CacheService.TransferDict.empty"] meta [];
     port "Lake.Cache.artifactDir" = crate::config::cache::artifact_dir {
         fn l_Lake_Cache_artifactDir(x0: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
     }
@@ -1012,6 +1349,112 @@ lean_obj::export! {
     }
     port "Lake.CacheOutput.fromJson?" = crate::config::cache::cache_output_from_json_q {
         fn l_Lake_CacheOutput_fromJson_x3f(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Obj>;
+    }
+    port "Lake.Cache.artifactPath" = crate::config::cache::artifact_path {
+        fn l_Lake_Cache_artifactPath(x0: lean_obj::Obj, x1: u64, x2: &lean_obj::LString) -> lean_types::init::system::file_path::FilePath;
+        boxed l_Lake_Cache_artifactPath___boxed;
+    }
+    port "Lake.Cache.getArtifact?" = crate::config::cache::get_artifact_q {
+        fn l_Lake_Cache_getArtifact_x3f(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_types::Option<lean_obj::Obj>;
+        boxed l_Lake_Cache_getArtifact_x3f___boxed;
+    }
+    port "Lake.Cache.getArtifact" = crate::config::cache::get_artifact {
+        fn l_Lake_Cache_getArtifact(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> eio lean_obj::Obj;
+        boxed l_Lake_Cache_getArtifact___boxed;
+    }
+    global l_Lake_CacheOutput_schemaVersion = crate::config::cache::cache_output_schema_version;
+    port "_private.Lake.Config.Cache.0.Lake.Cache.writeOutputsCore" = crate::config::cache::write_outputs_core {
+        fn l___private_Lake_Config_Cache_0__Lake_Cache_writeOutputsCore(x0: lean_obj::Obj, x1: lean_obj::LString, x2: u64, x3: lean_types::lean::data::json::basic::Json, x4: lean_types::Option<lean_obj::Obj>, x5: lean_types::Option<lean_obj::Obj>, x6: bool, x7: void) -> eio ();
+        boxed l___private_Lake_Config_Cache_0__Lake_Cache_writeOutputsCore___boxed;
+    }
+    port "Lake.Cache.readOutputs?" = crate::config::cache::read_outputs_q {
+        fn l_Lake_Cache_readOutputs_x3f(x0: lean_obj::Obj, x1: lean_obj::LString, x2: u64, x3: lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lake_Cache_readOutputs_x3f___boxed;
+    }
+    global l_Lake_CachePlatform_none = crate::config::cache::cache_platform_none;
+    port "Lake.CachePlatform.isNone" = crate::config::cache::cache_platform_is_none {
+        fn l_Lake_CachePlatform_isNone(x0: &lean_obj::Obj) -> bool;
+        boxed l_Lake_CachePlatform_isNone___boxed;
+    }
+    global l_Lake_CachePlatform_system = crate::config::cache::cache_platform_system;
+    port "Lake.CachePlatform.ofString" = crate::config::cache::cache_platform_of_string {
+        fn l_Lake_CachePlatform_ofString(x0: &lean_obj::LString) -> lean_obj::Obj;
+        boxed l_Lake_CachePlatform_ofString___boxed;
+    }
+    global l_Lake_CacheToolchain_none = crate::config::cache::cache_toolchain_none;
+    port "Lake.CacheToolchain.isNone" = crate::config::cache::cache_toolchain_is_none {
+        fn l_Lake_CacheToolchain_isNone(x0: &lean_obj::Obj) -> bool;
+        boxed l_Lake_CacheToolchain_isNone___boxed;
+    }
+    port "Lake.CacheToolchain.ofElanToolchain" = crate::config::cache::cache_toolchain_of_elan_toolchain {
+        fn l_Lake_CacheToolchain_ofElanToolchain(x0: &lean_obj::LString) -> lean_obj::Obj;
+        boxed l_Lake_CacheToolchain_ofElanToolchain___boxed;
+    }
+    global l_Lake_CacheServiceName_reservoir = crate::config::cache::cache_service_name_reservoir;
+    port "Lake.CacheServiceName.ofString" = crate::config::cache::cache_service_name_of_string {
+        fn l_Lake_CacheServiceName_ofString(x0: &lean_obj::LString) -> lean_obj::Obj;
+        boxed l_Lake_CacheServiceName_ofString___boxed;
+    }
+    port "Lake.CacheServiceName.toString" = crate::config::cache::cache_service_name_to_string {
+        fn l_Lake_CacheServiceName_toString(x0: &lean_obj::Obj) -> lean_obj::LString;
+        boxed l_Lake_CacheServiceName_toString___boxed;
+    }
+    port "_private.Lake.Config.Cache.0.Lake.CacheServiceName.fromJson?" = crate::config::cache::cache_service_name_from_json_q {
+        fn l___private_Lake_Config_Cache_0__Lake_CacheServiceName_fromJson_x3f(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Obj>;
+    }
+    port "Lake.downloadArtifactCore" = crate::config::cache::download_artifact_core {
+        fn l_Lake_downloadArtifactCore(x0: u64, x1: lean_obj::LString, x2: lean_types::init::system::file_path::FilePath, x3: lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lake_downloadArtifactCore___boxed;
+    }
+    port "Lake.CacheService.name?" = crate::config::cache::cache_service_name_q {
+        fn l_Lake_CacheService_name_x3f(x0: &lean_obj::Obj) -> lean_types::Option<lean_obj::Obj>;
+        boxed l_Lake_CacheService_name_x3f___boxed;
+    }
+    port "Lake.CacheService.isReservoir" = crate::config::cache::cache_service_is_reservoir {
+        fn l_Lake_CacheService_isReservoir(x0: &lean_obj::Obj) -> bool;
+        boxed l_Lake_CacheService_isReservoir___boxed;
+    }
+    port "Lake.CacheService.reservoirService" = crate::config::cache::reservoir_service {
+        fn l_Lake_CacheService_reservoirService(x0: lean_obj::LString, x1: lean_types::Option<lean_obj::Obj>) -> lean_obj::Obj;
+    }
+    port "Lake.CacheService.uploadService" = crate::config::cache::upload_service {
+        fn l_Lake_CacheService_uploadService(x0: lean_obj::LString, x1: lean_obj::LString, x2: lean_obj::LString) -> lean_obj::Obj;
+    }
+    port "Lake.CacheService.downloadService" = crate::config::cache::download_service {
+        fn l_Lake_CacheService_downloadService(x0: lean_obj::LString, x1: lean_obj::LString, x2: lean_types::Option<lean_obj::Obj>) -> lean_obj::Obj;
+    }
+    port "Lake.CacheService.downloadArtsService" = crate::config::cache::download_arts_service {
+        fn l_Lake_CacheService_downloadArtsService(x0: lean_obj::LString, x1: lean_types::Option<lean_obj::Obj>) -> lean_obj::Obj;
+    }
+    port "Lake.CacheService.withKey" = crate::config::cache::with_key {
+        fn l_Lake_CacheService_withKey(x0: lean_obj::Obj, x1: lean_obj::LString) -> lean_obj::Obj;
+    }
+    global l_Lake_CacheService_artifactContentType = crate::config::cache::artifact_content_type;
+    global l_Lake_CacheService_mapContentType = crate::config::cache::map_content_type;
+    port "_private.Lake.Config.Cache.0.Lake.CacheService.appendScope" = crate::config::cache::append_scope {
+        fn l___private_Lake_Config_Cache_0__Lake_CacheService_appendScope(x0: lean_obj::LString, x1: lean_obj::LString) -> lean_obj::LString;
+    }
+    port "_private.Lake.Config.Cache.0.Lake.CacheService.s3ArtifactUrl" = crate::config::cache::s3_artifact_url {
+        fn l___private_Lake_Config_Cache_0__Lake_CacheService_s3ArtifactUrl(x0: u64, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::LString;
+        boxed l___private_Lake_Config_Cache_0__Lake_CacheService_s3ArtifactUrl___boxed;
+    }
+    port "Lake.CacheService.artifactUrl" = crate::config::cache::artifact_url {
+        fn l_Lake_CacheService_artifactUrl(x0: u64, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::LString;
+        boxed l_Lake_CacheService_artifactUrl___boxed;
+    }
+    port "_private.Lake.Config.Cache.0.Lake.CacheService.reservoirArtifactsUrl" = crate::config::cache::reservoir_artifacts_url {
+        fn l___private_Lake_Config_Cache_0__Lake_CacheService_reservoirArtifactsUrl(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::LString;
+    }
+    port "_private.Lake.Config.Cache.0.Lake.CacheService.s3RevisionUrl" = crate::config::cache::s3_revision_url {
+        fn l___private_Lake_Config_Cache_0__Lake_CacheService_s3RevisionUrl(x0: &lean_obj::LString, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj) -> lean_obj::LString;
+        boxed l___private_Lake_Config_Cache_0__Lake_CacheService_s3RevisionUrl___boxed;
+    }
+    port "Lake.CacheService.revisionUrl" = crate::config::cache::revision_url {
+        fn l_Lake_CacheService_revisionUrl(x0: &lean_obj::LString, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj) -> lean_obj::LString;
+        boxed l_Lake_CacheService_revisionUrl___boxed;
+    }
+    port "_private.Lake.Config.Cache.0.Lake.CacheService.tmpPath" = crate::config::cache::tmp_path {
+        fn l___private_Lake_Config_Cache_0__Lake_CacheService_tmpPath(x0: lean_types::init::system::file_path::FilePath) -> lean_types::init::system::file_path::FilePath;
     }
 }
 
@@ -1194,28 +1637,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lake_Config_Cache, runtime_initialize_Lake_Config_InstallPath, runtime_initialize_Init_System_Platform] meta [];
     forward [
-        l_Lake_Env_baseVars(O) -> O; // Lake.Env.baseVars def (Object) : Object
-        l_Lake_Env_cacheToolchain(O) -> O; // Lake.Env.cacheToolchain def (@& Object) : Object
-        l_Lake_Env_cacheToolchain___boxed(O) -> O; // Lake.Env.cacheToolchain (boxed)
-        l_Lake_Env_compute(O, O, O, O) -> O; // Lake.Env.compute def (Object, Object, TObject, @& TObject, Void) : Object
-        l_Lake_Env_computeCache_x3f(O, O) -> O; // Lake.Env.computeCache? def (TObject, @& Object, Void) : TObject
-        l_Lake_Env_computeCache_x3f___boxed(O, O, O) -> O; // Lake.Env.computeCache? (boxed)
-        l_Lake_Env_computeToolchain() -> O; // Lake.Env.computeToolchain def (Void) : Object
-        l_Lake_Env_computeToolchain___boxed(O) -> O; // Lake.Env.computeToolchain (boxed)
-        l_Lake_Env_compute___boxed(O, O, O, O, O) -> O; // Lake.Env.compute (boxed)
-        l_Lake_Env_leanGithash(O) -> O; // Lake.Env.leanGithash def (@& Object) : Object
-        l_Lake_Env_leanGithash___boxed(O) -> O; // Lake.Env.leanGithash (boxed)
-        l_Lake_Env_leanPath(O) -> O; // Lake.Env.leanPath def (@& Object) : TObject
-        l_Lake_Env_leanPath___boxed(O) -> O; // Lake.Env.leanPath (boxed)
-        l_Lake_Env_leanSearchPath(O) -> O; // Lake.Env.leanSearchPath def (@& Object) : TObject
-        l_Lake_Env_leanSearchPath___boxed(O) -> O; // Lake.Env.leanSearchPath (boxed)
-        l_Lake_Env_leanSrcPath(O) -> O; // Lake.Env.leanSrcPath def (@& Object) : TObject
-        l_Lake_Env_leanSrcPath___boxed(O) -> O; // Lake.Env.leanSrcPath (boxed)
-        l_Lake_Env_noToolchainVars(O) -> O; // Lake.Env.noToolchainVars def (Object) : Object
-        l_Lake_Env_path(O) -> O; // Lake.Env.path def (@& Object) : TObject
-        l_Lake_Env_path___boxed(O) -> O; // Lake.Env.path (boxed)
-        l_Lake_Env_sharedLibPath(O) -> O; // Lake.Env.sharedLibPath def (Object) : TObject
-        l_Lake_Env_vars(O) -> O; // Lake.Env.vars def (Object) : Object
     ];
     aliases [];
     globals [l_Lake_instInhabitedEnv, l_Lake_instInhabitedEnv_default];
@@ -1231,6 +1652,80 @@ lean_obj::export! {
     port "_private.Lake.Config.Env.0.Lake.getSystemCacheHomeAux?" = crate::config::env::get_system_cache_home_aux_q {
         fn l___private_Lake_Config_Env_0__Lake_getSystemCacheHomeAux_x3f(x0: lean_types::Option<lean_types::init::system::file_path::FilePath>, x1: void) -> lean_types::Option<lean_types::init::system::file_path::FilePath>;
         boxed l___private_Lake_Config_Env_0__Lake_getSystemCacheHomeAux_x3f___boxed;
+    }
+    port "Lake.Env.computeToolchain" = crate::config::env::compute_toolchain {
+        fn l_Lake_Env_computeToolchain(x0: void) -> lean_obj::LString;
+        boxed l_Lake_Env_computeToolchain___boxed;
+    }
+    port "_private.Lake.Config.Env.0.Lake.Env.computeEnvCache?" = crate::config::env::compute_env_cache_q {
+        fn l___private_Lake_Config_Env_0__Lake_Env_computeEnvCache_x3f(x0: void) -> lean_types::Option<lean_obj::Obj>;
+        boxed l___private_Lake_Config_Env_0__Lake_Env_computeEnvCache_x3f___boxed;
+    }
+    port "_private.Lake.Config.Env.0.Lake.Env.cacheOfSystem?" = crate::config::env::cache_of_system_q {
+        fn l___private_Lake_Config_Env_0__Lake_Env_cacheOfSystem_x3f(x0: lean_types::Option<lean_types::init::system::file_path::FilePath>) -> lean_types::Option<lean_obj::Obj>;
+    }
+    port "_private.Lake.Config.Env.0.Lake.ElanInstall.lakeToolchainCache" = crate::config::env::lake_toolchain_cache {
+        fn l___private_Lake_Config_Env_0__Lake_ElanInstall_lakeToolchainCache(x0: lean_obj::Obj, x1: &lean_obj::LString) -> lean_obj::Obj;
+        boxed l___private_Lake_Config_Env_0__Lake_ElanInstall_lakeToolchainCache___boxed;
+    }
+    port "_private.Lake.Config.Env.0.Lake.ElanInstall.lakeToolchainCache?" = crate::config::env::lake_toolchain_cache_q {
+        fn l___private_Lake_Config_Env_0__Lake_ElanInstall_lakeToolchainCache_x3f(x0: lean_obj::Obj, x1: &lean_obj::LString) -> lean_types::Option<lean_obj::Obj>;
+        boxed l___private_Lake_Config_Env_0__Lake_ElanInstall_lakeToolchainCache_x3f___boxed;
+    }
+    port "_private.Lake.Config.Env.0.Lake.Env.cacheOfToolchain?" = crate::config::env::cache_of_toolchain_q {
+        fn l___private_Lake_Config_Env_0__Lake_Env_cacheOfToolchain_x3f(x0: lean_types::Option<lean_obj::Obj>, x1: &lean_obj::LString) -> lean_types::Option<lean_obj::Obj>;
+        boxed l___private_Lake_Config_Env_0__Lake_Env_cacheOfToolchain_x3f___boxed;
+    }
+    port "Lake.Env.computeCache?" = crate::config::env::compute_cache_q {
+        fn l_Lake_Env_computeCache_x3f(x0: lean_types::Option<lean_obj::Obj>, x1: &lean_obj::LString, x2: void) -> lean_types::Option<lean_obj::Obj>;
+        boxed l_Lake_Env_computeCache_x3f___boxed;
+    }
+    port "_private.Lake.Config.Env.0.Lake.Env.compute.normalizeUrl" = crate::config::env::normalize_url {
+        fn l___private_Lake_Config_Env_0__Lake_Env_compute_normalizeUrl(x0: lean_obj::LString) -> lean_obj::LString;
+    }
+    port "_private.Lake.Config.Env.0.Lake.Env.compute.addCacheDirs" = crate::config::env::add_cache_dirs {
+        fn l___private_Lake_Config_Env_0__Lake_Env_compute_addCacheDirs(x0: lean_types::Option<lean_obj::Obj>, x1: lean_types::Option<lean_types::init::system::file_path::FilePath>, x2: &lean_obj::LString, x3: lean_obj::Obj, x4: void) -> eio lean_obj::Obj;
+        boxed l___private_Lake_Config_Env_0__Lake_Env_compute_addCacheDirs___boxed;
+    }
+    port "Lake.Env.compute" = crate::config::env::compute {
+        fn l_Lake_Env_compute(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_types::Option<lean_obj::Obj>, x3: &lean_types::Option<lean_types::Boxed<bool>>, x4: void) -> eio lean_obj::Obj;
+        boxed l_Lake_Env_compute___boxed;
+    }
+    port "Lake.Env.cacheToolchain" = crate::config::env::cache_toolchain {
+        fn l_Lake_Env_cacheToolchain(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_Env_cacheToolchain___boxed;
+    }
+    port "Lake.Env.leanGithash" = crate::config::env::lean_githash {
+        fn l_Lake_Env_leanGithash(x0: &lean_obj::Obj) -> lean_obj::LString;
+        boxed l_Lake_Env_leanGithash___boxed;
+    }
+    port "Lake.Env.path" = crate::config::env::env_path {
+        fn l_Lake_Env_path(x0: &lean_obj::Obj) -> lean_types::List<lean_types::init::system::file_path::FilePath>;
+        boxed l_Lake_Env_path___boxed;
+    }
+    port "Lake.Env.leanPath" = crate::config::env::lean_path {
+        fn l_Lake_Env_leanPath(x0: &lean_obj::Obj) -> lean_types::List<lean_types::init::system::file_path::FilePath>;
+        boxed l_Lake_Env_leanPath___boxed;
+    }
+    port "Lake.Env.leanSrcPath" = crate::config::env::lean_src_path {
+        fn l_Lake_Env_leanSrcPath(x0: &lean_obj::Obj) -> lean_types::List<lean_types::init::system::file_path::FilePath>;
+        boxed l_Lake_Env_leanSrcPath___boxed;
+    }
+    port "Lake.Env.sharedLibPath" = crate::config::env::shared_lib_path {
+        fn l_Lake_Env_sharedLibPath(x0: lean_obj::Obj) -> lean_types::List<lean_types::init::system::file_path::FilePath>;
+    }
+    port "Lake.Env.leanSearchPath" = crate::config::env::lean_search_path {
+        fn l_Lake_Env_leanSearchPath(x0: &lean_obj::Obj) -> lean_types::List<lean_types::init::system::file_path::FilePath>;
+        boxed l_Lake_Env_leanSearchPath___boxed;
+    }
+    port "Lake.Env.noToolchainVars" = crate::config::env::no_toolchain_vars {
+        fn l_Lake_Env_noToolchainVars(x0: lean_obj::Obj) -> lean_obj::LArray<lean_types::Prod<lean_obj::LString, lean_types::Option<lean_obj::LString>>>;
+    }
+    port "Lake.Env.baseVars" = crate::config::env::base_vars {
+        fn l_Lake_Env_baseVars(x0: lean_obj::Obj) -> lean_obj::LArray<lean_types::Prod<lean_obj::LString, lean_types::Option<lean_obj::LString>>>;
+    }
+    port "Lake.Env.vars" = crate::config::env::vars {
+        fn l_Lake_Env_vars(x0: lean_obj::Obj) -> lean_obj::LArray<lean_types::Prod<lean_obj::LString, lean_types::Option<lean_obj::LString>>>;
     }
 }
 
@@ -1718,63 +2213,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lake_Config_ConfigTarget, runtime_initialize_Lake_Util_NativeLib, runtime_initialize_Init_Omega] meta [];
     forward [
-        l_Lake_LeanLib_allowImportAll(O) -> u8; // Lake.LeanLib.allowImportAll def (@& Object) : UInt8
-        l_Lake_LeanLib_allowImportAll___boxed(O) -> O; // Lake.LeanLib.allowImportAll (boxed)
-        l_Lake_LeanLib_allowNonModules(O) -> u8; // Lake.LeanLib.allowNonModules def (@& Object) : UInt8
-        l_Lake_LeanLib_allowNonModules___boxed(O) -> O; // Lake.LeanLib.allowNonModules (boxed)
-        l_Lake_LeanLib_backend(O) -> u8; // Lake.LeanLib.backend def (@& Object) : UInt8
-        l_Lake_LeanLib_backend___boxed(O) -> O; // Lake.LeanLib.backend (boxed)
-        l_Lake_LeanLib_buildType(O) -> u8; // Lake.LeanLib.buildType def (@& Object) : UInt8
-        l_Lake_LeanLib_buildType___boxed(O) -> O; // Lake.LeanLib.buildType (boxed)
-        l_Lake_LeanLib_config(O) -> O; // Lake.LeanLib.config def (@& Object) : Object
-        l_Lake_LeanLib_config___boxed(O) -> O; // Lake.LeanLib.config (boxed)
-        l_Lake_LeanLib_defaultFacets(O) -> O; // Lake.LeanLib.defaultFacets def (@& Object) : Object
-        l_Lake_LeanLib_defaultFacets___boxed(O) -> O; // Lake.LeanLib.defaultFacets (boxed)
-        l_Lake_LeanLib_dynlibs(O) -> O; // Lake.LeanLib.dynlibs def (Object) : Object
-        l_Lake_LeanLib_extraDepTargets(O) -> O; // Lake.LeanLib.extraDepTargets def (@& Object) : Object
-        l_Lake_LeanLib_extraDepTargets___boxed(O) -> O; // Lake.LeanLib.extraDepTargets (boxed)
-        l_Lake_LeanLib_isBuildableModule(O, O) -> u8; // Lake.LeanLib.isBuildableModule def (@& TObject, @& Object) : UInt8
-        l_Lake_LeanLib_isBuildableModule___boxed(O, O) -> O; // Lake.LeanLib.isBuildableModule (boxed)
-        l_Lake_LeanLib_isLocalModule(O, O) -> u8; // Lake.LeanLib.isLocalModule def (@& TObject, @& Object) : UInt8
-        l_Lake_LeanLib_isLocalModule___boxed(O, O) -> O; // Lake.LeanLib.isLocalModule (boxed)
-        l_Lake_LeanLib_leanArgs(O) -> O; // Lake.LeanLib.leanArgs def (@& Object) : Object
-        l_Lake_LeanLib_leanArgs___boxed(O) -> O; // Lake.LeanLib.leanArgs (boxed)
-        l_Lake_LeanLib_leanOptions(O) -> O; // Lake.LeanLib.leanOptions def (@& Object) : TObject
-        l_Lake_LeanLib_leanOptions___boxed(O) -> O; // Lake.LeanLib.leanOptions (boxed)
-        l_Lake_LeanLib_leancArgs(O) -> O; // Lake.LeanLib.leancArgs def (@& Object) : Object
-        l_Lake_LeanLib_leancArgs___boxed(O) -> O; // Lake.LeanLib.leancArgs (boxed)
-        l_Lake_LeanLib_libPrefixOnWindows(O) -> u8; // Lake.LeanLib.libPrefixOnWindows def (@& Object) : UInt8
-        l_Lake_LeanLib_libPrefixOnWindows___boxed(O) -> O; // Lake.LeanLib.libPrefixOnWindows (boxed)
-        l_Lake_LeanLib_linkArgs(O) -> O; // Lake.LeanLib.linkArgs def (Object) : Object
-        l_Lake_LeanLib_moreLinkLibs(O) -> O; // Lake.LeanLib.moreLinkLibs def (Object) : Object
-        l_Lake_LeanLib_moreLinkObjs(O) -> O; // Lake.LeanLib.moreLinkObjs def (Object) : Object
-        l_Lake_LeanLib_nativeFacets(O, u8) -> O; // Lake.LeanLib.nativeFacets def (Object, UInt8) : Object
-        l_Lake_LeanLib_nativeFacets___boxed(O, O) -> O; // Lake.LeanLib.nativeFacets (boxed)
-        l_Lake_LeanLib_platformIndependent(O) -> O; // Lake.LeanLib.platformIndependent def (@& Object) : TObject
-        l_Lake_LeanLib_platformIndependent___boxed(O) -> O; // Lake.LeanLib.platformIndependent (boxed)
-        l_Lake_LeanLib_plugins(O) -> O; // Lake.LeanLib.plugins def (Object) : Object
-        l_Lake_LeanLib_precompileImports(O) -> u8; // Lake.LeanLib.precompileImports def (@& Object) : UInt8
-        l_Lake_LeanLib_precompileImports___boxed(O) -> O; // Lake.LeanLib.precompileImports (boxed)
-        l_Lake_LeanLib_precompileModules(O) -> u8; // Lake.LeanLib.precompileModules def (@& Object) : UInt8
-        l_Lake_LeanLib_precompileModules___boxed(O) -> O; // Lake.LeanLib.precompileModules (boxed)
-        l_Lake_LeanLib_requiresModuleSystem(O) -> u8; // Lake.LeanLib.requiresModuleSystem def (@& Object) : UInt8
-        l_Lake_LeanLib_requiresModuleSystem___boxed(O) -> O; // Lake.LeanLib.requiresModuleSystem (boxed)
-        l_Lake_LeanLib_rootDir(O) -> O; // Lake.LeanLib.rootDir def (Object) : Object
-        l_Lake_LeanLib_roots(O) -> O; // Lake.LeanLib.roots def (@& Object) : Object
-        l_Lake_LeanLib_roots___boxed(O) -> O; // Lake.LeanLib.roots (boxed)
-        l_Lake_LeanLib_serverOptions(O) -> O; // Lake.LeanLib.serverOptions def (@& Object) : TObject
-        l_Lake_LeanLib_serverOptions___boxed(O) -> O; // Lake.LeanLib.serverOptions (boxed)
-        l_Lake_LeanLib_sharedLibFile(O) -> O; // Lake.LeanLib.sharedLibFile def (Object) : Object
-        l_Lake_LeanLib_sharedLibFileName(O) -> O; // Lake.LeanLib.sharedLibFileName def (Object) : Object
-        l_Lake_LeanLib_shouldPrecompile(O) -> u8; // Lake.LeanLib.shouldPrecompile def (@& Object) : UInt8
-        l_Lake_LeanLib_shouldPrecompile___boxed(O) -> O; // Lake.LeanLib.shouldPrecompile (boxed)
-        l_Lake_LeanLib_srcDir(O) -> O; // Lake.LeanLib.srcDir def (Object) : Object
-        l_Lake_LeanLib_staticExportLibFile(O) -> O; // Lake.LeanLib.staticExportLibFile def (Object) : Object
-        l_Lake_LeanLib_staticLibFile(O) -> O; // Lake.LeanLib.staticLibFile def (Object) : Object
-        l_Lake_LeanLib_staticLibFileName(O) -> O; // Lake.LeanLib.staticLibFileName def (Object) : Object
-        l_Lake_LeanLib_weakLeanArgs(O) -> O; // Lake.LeanLib.weakLeanArgs def (Object) : Object
-        l_Lake_LeanLib_weakLeancArgs(O) -> O; // Lake.LeanLib.weakLeancArgs def (Object) : Object
-        l_Lake_LeanLib_weakLinkArgs(O) -> O; // Lake.LeanLib.weakLinkArgs def (Object) : Object
         l_Lake_Package_findLeanLib_x3f(O, O) -> O; // Lake.Package.findLeanLib? def (@& TObject, Object) : TObject
         l_Lake_Package_findLeanLib_x3f___boxed(O, O) -> O; // Lake.Package.findLeanLib? (boxed)
         l_Lake_Package_leanLibs(O) -> O; // Lake.Package.leanLibs def (Object) : Object
@@ -1788,6 +2226,135 @@ lean_obj::export! {
     port "Lake.LeanLib.isPlugin" = crate::config::lean_lib::is_plugin {
         fn l_Lake_LeanLib_isPlugin(x0: lean_obj::Obj) -> bool;
         boxed l_Lake_LeanLib_isPlugin___boxed;
+    }
+    port "Lake.LeanLib.config" = crate::config::lean_lib::config {
+        fn l_Lake_LeanLib_config(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_LeanLib_config___boxed;
+    }
+    port "Lake.LeanLib.srcDir" = crate::config::lean_lib::src_dir {
+        fn l_Lake_LeanLib_srcDir(x0: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
+    }
+    port "Lake.LeanLib.rootDir" = crate::config::lean_lib::root_dir {
+        fn l_Lake_LeanLib_rootDir(x0: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
+    }
+    port "Lake.LeanLib.roots" = crate::config::lean_lib::roots {
+        fn l_Lake_LeanLib_roots(x0: &lean_obj::Obj) -> lean_obj::LArray<lean_types::init::prelude::Name>;
+        boxed l_Lake_LeanLib_roots___boxed;
+    }
+    port "Lake.LeanLib.extraDepTargets" = crate::config::lean_lib::extra_dep_targets {
+        fn l_Lake_LeanLib_extraDepTargets(x0: &lean_obj::Obj) -> lean_obj::LArray<lean_types::init::prelude::Name>;
+        boxed l_Lake_LeanLib_extraDepTargets___boxed;
+    }
+    port "Lake.LeanLib.defaultFacets" = crate::config::lean_lib::default_facets {
+        fn l_Lake_LeanLib_defaultFacets(x0: &lean_obj::Obj) -> lean_obj::LArray<lean_types::init::prelude::Name>;
+        boxed l_Lake_LeanLib_defaultFacets___boxed;
+    }
+    port "Lake.LeanLib.nativeFacets" = crate::config::lean_lib::native_facets {
+        fn l_Lake_LeanLib_nativeFacets(x0: lean_obj::Obj, x1: bool) -> lean_obj::LArray<lean_obj::Obj>;
+        boxed l_Lake_LeanLib_nativeFacets___boxed;
+    }
+    port "Lake.LeanLib.isLocalModule" = crate::config::lean_lib::is_local_module {
+        fn l_Lake_LeanLib_isLocalModule(x0: &lean_types::init::prelude::Name, x1: &lean_obj::Obj) -> bool;
+        boxed l_Lake_LeanLib_isLocalModule___boxed;
+    }
+    port "Lake.LeanLib.isBuildableModule" = crate::config::lean_lib::is_buildable_module {
+        fn l_Lake_LeanLib_isBuildableModule(x0: &lean_types::init::prelude::Name, x1: &lean_obj::Obj) -> bool;
+        boxed l_Lake_LeanLib_isBuildableModule___boxed;
+    }
+    port "Lake.LeanLib.libPrefixOnWindows" = crate::config::lean_lib::lib_prefix_on_windows {
+        fn l_Lake_LeanLib_libPrefixOnWindows(x0: &lean_obj::Obj) -> bool;
+        boxed l_Lake_LeanLib_libPrefixOnWindows___boxed;
+    }
+    port "Lake.LeanLib.precompileModules" = crate::config::lean_lib::precompile_modules {
+        fn l_Lake_LeanLib_precompileModules(x0: &lean_obj::Obj) -> bool;
+        boxed l_Lake_LeanLib_precompileModules___boxed;
+    }
+    port "Lake.LeanLib.precompileImports" = crate::config::lean_lib::precompile_imports {
+        fn l_Lake_LeanLib_precompileImports(x0: &lean_obj::Obj) -> bool;
+        boxed l_Lake_LeanLib_precompileImports___boxed;
+    }
+    port "Lake.LeanLib.shouldPrecompile" = crate::config::lean_lib::should_precompile {
+        fn l_Lake_LeanLib_shouldPrecompile(x0: &lean_obj::Obj) -> bool;
+        boxed l_Lake_LeanLib_shouldPrecompile___boxed;
+    }
+    port "Lake.LeanLib.platformIndependent" = crate::config::lean_lib::platform_independent {
+        fn l_Lake_LeanLib_platformIndependent(x0: &lean_obj::Obj) -> lean_types::Option<lean_types::Boxed<bool>>;
+        boxed l_Lake_LeanLib_platformIndependent___boxed;
+    }
+    port "Lake.LeanLib.buildType" = crate::config::lean_lib::build_type {
+        fn l_Lake_LeanLib_buildType(x0: &lean_obj::Obj) -> u8;
+        boxed l_Lake_LeanLib_buildType___boxed;
+    }
+    port "Lake.LeanLib.backend" = crate::config::lean_lib::backend {
+        fn l_Lake_LeanLib_backend(x0: &lean_obj::Obj) -> u8;
+        boxed l_Lake_LeanLib_backend___boxed;
+    }
+    port "Lake.LeanLib.allowImportAll" = crate::config::lean_lib::allow_import_all {
+        fn l_Lake_LeanLib_allowImportAll(x0: &lean_obj::Obj) -> bool;
+        boxed l_Lake_LeanLib_allowImportAll___boxed;
+    }
+    port "Lake.LeanLib.requiresModuleSystem" = crate::config::lean_lib::requires_module_system {
+        fn l_Lake_LeanLib_requiresModuleSystem(x0: &lean_obj::Obj) -> bool;
+        boxed l_Lake_LeanLib_requiresModuleSystem___boxed;
+    }
+    port "Lake.LeanLib.allowNonModules" = crate::config::lean_lib::allow_non_modules {
+        fn l_Lake_LeanLib_allowNonModules(x0: &lean_obj::Obj) -> bool;
+        boxed l_Lake_LeanLib_allowNonModules___boxed;
+    }
+    port "Lake.LeanLib.leanOptions" = crate::config::lean_lib::lean_options {
+        fn l_Lake_LeanLib_leanOptions(x0: &lean_obj::Obj) -> lean_types::lean::util::lean_options::LeanOptions;
+        boxed l_Lake_LeanLib_leanOptions___boxed;
+    }
+    port "Lake.LeanLib.serverOptions" = crate::config::lean_lib::server_options {
+        fn l_Lake_LeanLib_serverOptions(x0: &lean_obj::Obj) -> lean_types::lean::util::lean_options::LeanOptions;
+        boxed l_Lake_LeanLib_serverOptions___boxed;
+    }
+    port "Lake.LeanLib.leanArgs" = crate::config::lean_lib::lean_args {
+        fn l_Lake_LeanLib_leanArgs(x0: &lean_obj::Obj) -> lean_obj::LArray<lean_obj::LString>;
+        boxed l_Lake_LeanLib_leanArgs___boxed;
+    }
+    port "Lake.LeanLib.leancArgs" = crate::config::lean_lib::leanc_args {
+        fn l_Lake_LeanLib_leancArgs(x0: &lean_obj::Obj) -> lean_obj::LArray<lean_obj::LString>;
+        boxed l_Lake_LeanLib_leancArgs___boxed;
+    }
+    port "Lake.LeanLib.weakLeanArgs" = crate::config::lean_lib::weak_lean_args {
+        fn l_Lake_LeanLib_weakLeanArgs(x0: lean_obj::Obj) -> lean_obj::LArray<lean_obj::LString>;
+    }
+    port "Lake.LeanLib.weakLeancArgs" = crate::config::lean_lib::weak_leanc_args {
+        fn l_Lake_LeanLib_weakLeancArgs(x0: lean_obj::Obj) -> lean_obj::LArray<lean_obj::LString>;
+    }
+    port "Lake.LeanLib.moreLinkObjs" = crate::config::lean_lib::more_link_objs {
+        fn l_Lake_LeanLib_moreLinkObjs(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.LeanLib.moreLinkLibs" = crate::config::lean_lib::more_link_libs {
+        fn l_Lake_LeanLib_moreLinkLibs(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.LeanLib.linkArgs" = crate::config::lean_lib::link_args {
+        fn l_Lake_LeanLib_linkArgs(x0: lean_obj::Obj) -> lean_obj::LArray<lean_obj::LString>;
+    }
+    port "Lake.LeanLib.weakLinkArgs" = crate::config::lean_lib::weak_link_args {
+        fn l_Lake_LeanLib_weakLinkArgs(x0: lean_obj::Obj) -> lean_obj::LArray<lean_obj::LString>;
+    }
+    port "Lake.LeanLib.dynlibs" = crate::config::lean_lib::dynlibs {
+        fn l_Lake_LeanLib_dynlibs(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.LeanLib.plugins" = crate::config::lean_lib::plugins {
+        fn l_Lake_LeanLib_plugins(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.LeanLib.staticLibFileName" = crate::config::lean_lib::static_lib_file_name {
+        fn l_Lake_LeanLib_staticLibFileName(x0: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
+    }
+    port "Lake.LeanLib.sharedLibFileName" = crate::config::lean_lib::shared_lib_file_name {
+        fn l_Lake_LeanLib_sharedLibFileName(x0: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
+    }
+    port "Lake.LeanLib.staticLibFile" = crate::config::lean_lib::static_lib_file {
+        fn l_Lake_LeanLib_staticLibFile(x0: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
+    }
+    port "Lake.LeanLib.staticExportLibFile" = crate::config::lean_lib::static_export_lib_file {
+        fn l_Lake_LeanLib_staticExportLibFile(x0: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
+    }
+    port "Lake.LeanLib.sharedLibFile" = crate::config::lean_lib::shared_lib_file {
+        fn l_Lake_LeanLib_sharedLibFile(x0: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
     }
 }
 
@@ -1913,75 +2480,16 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lake_Config_LeanLib, runtime_initialize_Lean_Compiler_Options] meta [];
     forward [
         l_Lake_LeanLib_findModuleBySrc_x3f(O, O) -> O; // Lake.LeanLib.findModuleBySrc? def (Object, Object) : TObject
-        l_Lake_LeanLib_findModule_x3f(O, O) -> O; // Lake.LeanLib.findModule? def (TObject, Object) : TObject
         l_Lake_LeanLib_getModuleArray(O) -> O; // Lake.LeanLib.getModuleArray def (Object, Void) : Object
         l_Lake_LeanLib_getModuleArray___boxed(O, O) -> O; // Lake.LeanLib.getModuleArray (boxed)
-        l_Lake_LeanLib_rootModules(O) -> O; // Lake.LeanLib.rootModules def (Object) : Object
         l_Lake_ModuleMap_empty(O) -> O; // Lake.ModuleMap.empty def (Erased) : TObject
         l_Lake_ModuleMap_empty___redArg() -> O; // Lake.ModuleMap.empty._redArg def (Void) : TObject
         l_Lake_ModuleMap_empty___redArg___boxed(O) -> O; // Lake.ModuleMap.empty._redArg (boxed)
-        l_Lake_Module_allowImportAll(O) -> u8; // Lake.Module.allowImportAll def (@& Object) : UInt8
-        l_Lake_Module_allowImportAll___boxed(O) -> O; // Lake.Module.allowImportAll (boxed)
-        l_Lake_Module_allowNonModules(O) -> u8; // Lake.Module.allowNonModules def (@& Object) : UInt8
-        l_Lake_Module_allowNonModules___boxed(O) -> O; // Lake.Module.allowNonModules (boxed)
-        l_Lake_Module_backend(O) -> u8; // Lake.Module.backend def (@& Object) : UInt8
-        l_Lake_Module_backend___boxed(O) -> O; // Lake.Module.backend (boxed)
-        l_Lake_Module_bcFile(O) -> O; // Lake.Module.bcFile def (Object) : Object
         l_Lake_Module_bcFile_x3f(O) -> O; // Lake.Module.bcFile? def (Object) : TObject
-        l_Lake_Module_bcoFile(O) -> O; // Lake.Module.bcoFile def (Object) : Object
-        l_Lake_Module_buildType(O) -> u8; // Lake.Module.buildType def (@& Object) : UInt8
-        l_Lake_Module_buildType___boxed(O) -> O; // Lake.Module.buildType (boxed)
-        l_Lake_Module_coExportFile(O) -> O; // Lake.Module.coExportFile def (Object) : Object
-        l_Lake_Module_coNoExportFile(O) -> O; // Lake.Module.coNoExportFile def (Object) : Object
-        l_Lake_Module_dynlibFile(O) -> O; // Lake.Module.dynlibFile def (Object) : Object
-        l_Lake_Module_dynlibName(O) -> O; // Lake.Module.dynlibName def (Object) : Object
-        l_Lake_Module_dynlibs(O) -> O; // Lake.Module.dynlibs def (Object) : Object
-        l_Lake_Module_fileName(O, O) -> O; // Lake.Module.fileName def (@& Object, @& Object) : Object
-        l_Lake_Module_fileName___boxed(O, O) -> O; // Lake.Module.fileName (boxed)
-        l_Lake_Module_filePath(O, O, O) -> O; // Lake.Module.filePath def (@& Object, @& Object, Object) : Object
-        l_Lake_Module_filePath___boxed(O, O, O) -> O; // Lake.Module.filePath (boxed)
-        l_Lake_Module_irDir(O) -> O; // Lake.Module.irDir def (Object) : Object
-        l_Lake_Module_irPath(O, O) -> O; // Lake.Module.irPath def (@& Object, Object) : Object
-        l_Lake_Module_irPath___boxed(O, O) -> O; // Lake.Module.irPath (boxed)
-        l_Lake_Module_irSetupFile(O) -> O; // Lake.Module.irSetupFile def (Object) : Object
         l_Lake_Module_keyName(O) -> O; // Lake.Module.keyName def (@& Object) : TObject
         l_Lake_Module_keyName___boxed(O) -> O; // Lake.Module.keyName (boxed)
-        l_Lake_Module_leanArgs(O) -> O; // Lake.Module.leanArgs def (@& Object) : Object
-        l_Lake_Module_leanArgs___boxed(O) -> O; // Lake.Module.leanArgs (boxed)
-        l_Lake_Module_leanIncludeDir_x3f(O) -> O; // Lake.Module.leanIncludeDir? def (Object) : TObject
-        l_Lake_Module_leanLibDir(O) -> O; // Lake.Module.leanLibDir def (Object) : Object
-        l_Lake_Module_leanLibPath(O, O) -> O; // Lake.Module.leanLibPath def (@& Object, Object) : Object
-        l_Lake_Module_leanLibPath___boxed(O, O) -> O; // Lake.Module.leanLibPath (boxed)
-        l_Lake_Module_leanOptions(O) -> O; // Lake.Module.leanOptions def (@& Object) : TObject
-        l_Lake_Module_leanOptions___boxed(O) -> O; // Lake.Module.leanOptions (boxed)
-        l_Lake_Module_leancArgs(O) -> O; // Lake.Module.leancArgs def (@& Object) : Object
-        l_Lake_Module_leancArgs___boxed(O) -> O; // Lake.Module.leancArgs (boxed)
-        l_Lake_Module_linkArgs(O) -> O; // Lake.Module.linkArgs def (Object) : Object
-        l_Lake_Module_ltarFile(O) -> O; // Lake.Module.ltarFile def (Object) : Object
-        l_Lake_Module_nativeFacets(O, u8) -> O; // Lake.Module.nativeFacets def (Object, UInt8) : Object
-        l_Lake_Module_nativeFacets___boxed(O, O) -> O; // Lake.Module.nativeFacets (boxed)
-        l_Lake_Module_pkg(O) -> O; // Lake.Module.pkg def (@& Object) : Object
-        l_Lake_Module_pkg___boxed(O) -> O; // Lake.Module.pkg (boxed)
-        l_Lake_Module_platformIndependent(O) -> O; // Lake.Module.platformIndependent def (@& Object) : TObject
-        l_Lake_Module_platformIndependent___boxed(O) -> O; // Lake.Module.platformIndependent (boxed)
-        l_Lake_Module_plugins(O) -> O; // Lake.Module.plugins def (Object) : Object
         l_Lake_Module_postponeCompile(O) -> u8; // Lake.Module.postponeCompile def (@& Object) : UInt8
         l_Lake_Module_postponeCompile___boxed(O) -> O; // Lake.Module.postponeCompile (boxed)
-        l_Lake_Module_relLeanFile(O) -> O; // Lake.Module.relLeanFile def (Object) : Object
-        l_Lake_Module_requiresModuleSystem(O) -> u8; // Lake.Module.requiresModuleSystem def (@& Object) : UInt8
-        l_Lake_Module_requiresModuleSystem___boxed(O) -> O; // Lake.Module.requiresModuleSystem (boxed)
-        l_Lake_Module_rootDir(O) -> O; // Lake.Module.rootDir def (Object) : Object
-        l_Lake_Module_serverOptions(O) -> O; // Lake.Module.serverOptions def (@& Object) : TObject
-        l_Lake_Module_serverOptions___boxed(O) -> O; // Lake.Module.serverOptions (boxed)
-        l_Lake_Module_shouldPrecompile(O) -> u8; // Lake.Module.shouldPrecompile def (@& Object) : UInt8
-        l_Lake_Module_shouldPrecompileImports(O) -> u8; // Lake.Module.shouldPrecompileImports def (@& Object) : UInt8
-        l_Lake_Module_shouldPrecompileImports___boxed(O) -> O; // Lake.Module.shouldPrecompileImports (boxed)
-        l_Lake_Module_shouldPrecompile___boxed(O) -> O; // Lake.Module.shouldPrecompile (boxed)
-        l_Lake_Module_srcPath(O, O) -> O; // Lake.Module.srcPath def (@& Object, Object) : Object
-        l_Lake_Module_srcPath___boxed(O, O) -> O; // Lake.Module.srcPath (boxed)
-        l_Lake_Module_weakLeanArgs(O) -> O; // Lake.Module.weakLeanArgs def (Object) : Object
-        l_Lake_Module_weakLeancArgs(O) -> O; // Lake.Module.weakLeancArgs def (Object) : Object
-        l_Lake_Module_weakLinkArgs(O) -> O; // Lake.Module.weakLinkArgs def (Object) : Object
         l_Lake_Package_findModule_x3f(O, O) -> O; // Lake.Package.findModule? def (TObject, Object) : TObject
         l_Lake_instBEqModule___lam__0___boxed(O, O) -> O; // Lake.instBEqModule._lam_0 (boxed)
         l_Lake_instHashableModule___lam__0___boxed(O) -> O; // Lake.instHashableModule._lam_0 (boxed)
@@ -2021,6 +2529,145 @@ lean_obj::export! {
     }
     port "Lake.Module.cFile" = crate::config::module::c_file {
         fn l_Lake_Module_cFile(x0: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
+    }
+    port "Lake.Module.pkg" = crate::config::module::module_pkg {
+        fn l_Lake_Module_pkg(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_Module_pkg___boxed;
+    }
+    port "Lake.Module.rootDir" = crate::config::module::module_root_dir {
+        fn l_Lake_Module_rootDir(x0: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
+    }
+    port "Lake.Module.fileName" = crate::config::module::module_file_name {
+        fn l_Lake_Module_fileName(x0: &lean_obj::LString, x1: &lean_obj::Obj) -> lean_obj::LString;
+        boxed l_Lake_Module_fileName___boxed;
+    }
+    port "Lake.Module.filePath" = crate::config::module::module_file_path {
+        fn l_Lake_Module_filePath(x0: &lean_types::init::system::file_path::FilePath, x1: &lean_obj::LString, x2: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
+        boxed l_Lake_Module_filePath___boxed;
+    }
+    port "Lake.Module.srcPath" = crate::config::module::module_src_path {
+        fn l_Lake_Module_srcPath(x0: &lean_obj::LString, x1: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
+        boxed l_Lake_Module_srcPath___boxed;
+    }
+    port "Lake.Module.relLeanFile" = crate::config::module::module_rel_lean_file {
+        fn l_Lake_Module_relLeanFile(x0: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
+    }
+    port "Lake.Module.leanLibPath" = crate::config::module::module_lean_lib_path {
+        fn l_Lake_Module_leanLibPath(x0: &lean_obj::LString, x1: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
+        boxed l_Lake_Module_leanLibPath___boxed;
+    }
+    port "Lake.Module.leanLibDir" = crate::config::module::module_lean_lib_dir {
+        fn l_Lake_Module_leanLibDir(x0: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
+    }
+    port "Lake.Module.irPath" = crate::config::module::module_ir_path {
+        fn l_Lake_Module_irPath(x0: &lean_obj::LString, x1: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
+        boxed l_Lake_Module_irPath___boxed;
+    }
+    port "Lake.Module.irDir" = crate::config::module::module_ir_dir {
+        fn l_Lake_Module_irDir(x0: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
+    }
+    port "Lake.Module.irSetupFile" = crate::config::module::module_ir_setup_file {
+        fn l_Lake_Module_irSetupFile(x0: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
+    }
+    port "Lake.Module.coExportFile" = crate::config::module::module_co_export_file {
+        fn l_Lake_Module_coExportFile(x0: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
+    }
+    port "Lake.Module.coNoExportFile" = crate::config::module::module_co_no_export_file {
+        fn l_Lake_Module_coNoExportFile(x0: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
+    }
+    port "Lake.Module.bcFile" = crate::config::module::module_bc_file {
+        fn l_Lake_Module_bcFile(x0: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
+    }
+    port "Lake.Module.bcoFile" = crate::config::module::module_bco_file {
+        fn l_Lake_Module_bcoFile(x0: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
+    }
+    port "Lake.Module.ltarFile" = crate::config::module::module_ltar_file {
+        fn l_Lake_Module_ltarFile(x0: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
+    }
+    port "Lake.Module.dynlibName" = crate::config::module::module_dynlib_name {
+        fn l_Lake_Module_dynlibName(x0: lean_obj::Obj) -> lean_obj::LString;
+    }
+    port "Lake.Module.dynlibFile" = crate::config::module::module_dynlib_file {
+        fn l_Lake_Module_dynlibFile(x0: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
+    }
+    port "Lake.Module.serverOptions" = crate::config::module::module_server_options {
+        fn l_Lake_Module_serverOptions(x0: &lean_obj::Obj) -> lean_types::lean::util::lean_options::LeanOptions;
+        boxed l_Lake_Module_serverOptions___boxed;
+    }
+    port "Lake.Module.buildType" = crate::config::module::module_build_type {
+        fn l_Lake_Module_buildType(x0: &lean_obj::Obj) -> u8;
+        boxed l_Lake_Module_buildType___boxed;
+    }
+    port "Lake.Module.backend" = crate::config::module::module_backend {
+        fn l_Lake_Module_backend(x0: &lean_obj::Obj) -> u8;
+        boxed l_Lake_Module_backend___boxed;
+    }
+    port "Lake.Module.allowImportAll" = crate::config::module::module_allow_import_all {
+        fn l_Lake_Module_allowImportAll(x0: &lean_obj::Obj) -> bool;
+        boxed l_Lake_Module_allowImportAll___boxed;
+    }
+    port "Lake.Module.requiresModuleSystem" = crate::config::module::module_requires_module_system {
+        fn l_Lake_Module_requiresModuleSystem(x0: &lean_obj::Obj) -> bool;
+        boxed l_Lake_Module_requiresModuleSystem___boxed;
+    }
+    port "Lake.Module.allowNonModules" = crate::config::module::module_allow_non_modules {
+        fn l_Lake_Module_allowNonModules(x0: &lean_obj::Obj) -> bool;
+        boxed l_Lake_Module_allowNonModules___boxed;
+    }
+    port "Lake.Module.leanOptions" = crate::config::module::module_lean_options {
+        fn l_Lake_Module_leanOptions(x0: &lean_obj::Obj) -> lean_types::lean::util::lean_options::LeanOptions;
+        boxed l_Lake_Module_leanOptions___boxed;
+    }
+    port "Lake.Module.leanArgs" = crate::config::module::module_lean_args {
+        fn l_Lake_Module_leanArgs(x0: &lean_obj::Obj) -> lean_obj::LArray<lean_obj::LString>;
+        boxed l_Lake_Module_leanArgs___boxed;
+    }
+    port "Lake.Module.leancArgs" = crate::config::module::module_leanc_args {
+        fn l_Lake_Module_leancArgs(x0: &lean_obj::Obj) -> lean_obj::LArray<lean_obj::LString>;
+        boxed l_Lake_Module_leancArgs___boxed;
+    }
+    port "Lake.Module.platformIndependent" = crate::config::module::module_platform_independent {
+        fn l_Lake_Module_platformIndependent(x0: &lean_obj::Obj) -> lean_types::Option<lean_types::Boxed<bool>>;
+        boxed l_Lake_Module_platformIndependent___boxed;
+    }
+    port "Lake.Module.shouldPrecompileImports" = crate::config::module::module_should_precompile_imports {
+        fn l_Lake_Module_shouldPrecompileImports(x0: &lean_obj::Obj) -> bool;
+        boxed l_Lake_Module_shouldPrecompileImports___boxed;
+    }
+    port "Lake.Module.shouldPrecompile" = crate::config::module::module_should_precompile {
+        fn l_Lake_Module_shouldPrecompile(x0: &lean_obj::Obj) -> bool;
+        boxed l_Lake_Module_shouldPrecompile___boxed;
+    }
+    port "Lake.Module.dynlibs" = crate::config::module::module_dynlibs {
+        fn l_Lake_Module_dynlibs(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Module.plugins" = crate::config::module::module_plugins {
+        fn l_Lake_Module_plugins(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Module.weakLeanArgs" = crate::config::module::module_weak_lean_args {
+        fn l_Lake_Module_weakLeanArgs(x0: lean_obj::Obj) -> lean_obj::LArray<lean_obj::LString>;
+    }
+    port "Lake.Module.weakLeancArgs" = crate::config::module::module_weak_leanc_args {
+        fn l_Lake_Module_weakLeancArgs(x0: lean_obj::Obj) -> lean_obj::LArray<lean_obj::LString>;
+    }
+    port "Lake.Module.linkArgs" = crate::config::module::module_link_args {
+        fn l_Lake_Module_linkArgs(x0: lean_obj::Obj) -> lean_obj::LArray<lean_obj::LString>;
+    }
+    port "Lake.Module.weakLinkArgs" = crate::config::module::module_weak_link_args {
+        fn l_Lake_Module_weakLinkArgs(x0: lean_obj::Obj) -> lean_obj::LArray<lean_obj::LString>;
+    }
+    port "Lake.Module.nativeFacets" = crate::config::module::module_native_facets {
+        fn l_Lake_Module_nativeFacets(x0: lean_obj::Obj, x1: bool) -> lean_obj::LArray<lean_obj::Obj>;
+        boxed l_Lake_Module_nativeFacets___boxed;
+    }
+    port "Lake.Module.leanIncludeDir?" = crate::config::module::module_lean_include_dir_q {
+        fn l_Lake_Module_leanIncludeDir_x3f(x0: lean_obj::Obj) -> lean_types::Option<lean_types::init::system::file_path::FilePath>;
+    }
+    port "Lake.LeanLib.findModule?" = crate::config::module::lean_lib_find_module_q {
+        fn l_Lake_LeanLib_findModule_x3f(x0: lean_types::init::prelude::Name, x1: lean_obj::Obj) -> lean_types::Option<lean_obj::Obj>;
+    }
+    port "Lake.LeanLib.rootModules" = crate::config::module::root_modules {
+        fn l_Lake_LeanLib_rootModules(x0: lean_obj::Obj) -> lean_obj::LArray<lean_obj::Obj>;
     }
 }
 
@@ -2139,112 +2786,14 @@ lean_obj::export! {
         l_Lake_OpaquePostUpdateHook_instInhabitedOfPostUpdateHook___boxed(O, O) -> O; // Lake.OpaquePostUpdateHook.instInhabitedOfPostUpdateHook (boxed)
         l_Lake_OpaquePostUpdateHook_instInhabitedOfPostUpdateHook___redArg(O) -> O; // Lake.OpaquePostUpdateHook.instInhabitedOfPostUpdateHook._redArg def (@& Object) : Object
         l_Lake_OpaquePostUpdateHook_instInhabitedOfPostUpdateHook___redArg___boxed(O) -> O; // Lake.OpaquePostUpdateHook.instInhabitedOfPostUpdateHook._redArg (boxed)
-        l_Lake_Package_allowImportAll(O) -> u8; // Lake.Package.allowImportAll def (@& Object) : UInt8
-        l_Lake_Package_allowImportAll___boxed(O) -> O; // Lake.Package.allowImportAll (boxed)
-        l_Lake_Package_allowNonModules(O) -> u8; // Lake.Package.allowNonModules def (@& Object) : UInt8
-        l_Lake_Package_allowNonModules___boxed(O) -> O; // Lake.Package.allowNonModules (boxed)
-        l_Lake_Package_backend(O) -> u8; // Lake.Package.backend def (@& Object) : UInt8
-        l_Lake_Package_backend___boxed(O) -> O; // Lake.Package.backend (boxed)
-        l_Lake_Package_barrelFile(O) -> O; // Lake.Package.barrelFile def (Object) : Object
-        l_Lake_Package_bootstrap(O) -> u8; // Lake.Package.bootstrap def (@& Object) : UInt8
-        l_Lake_Package_bootstrapIncludeDir(O) -> O; // Lake.Package.bootstrapIncludeDir def (Object) : Object
-        l_Lake_Package_bootstrap___boxed(O) -> O; // Lake.Package.bootstrap (boxed)
-        l_Lake_Package_buildArchiveFile(O) -> O; // Lake.Package.buildArchiveFile def (Object) : Object
-        l_Lake_Package_buildType(O) -> u8; // Lake.Package.buildType def (@& Object) : UInt8
-        l_Lake_Package_buildType___boxed(O) -> O; // Lake.Package.buildType (boxed)
-        l_Lake_Package_cacheScope(O) -> O; // Lake.Package.cacheScope def (Object) : Object
-        l_Lake_Package_clean(O) -> O; // Lake.Package.clean def (Object, Void) : Object
-        l_Lake_Package_clean___boxed(O, O) -> O; // Lake.Package.clean (boxed)
-        l_Lake_Package_description(O) -> O; // Lake.Package.description def (@& Object) : Object
-        l_Lake_Package_description___boxed(O) -> O; // Lake.Package.description (boxed)
-        l_Lake_Package_dynlibs(O) -> O; // Lake.Package.dynlibs def (@& Object) : Object
-        l_Lake_Package_dynlibs___boxed(O) -> O; // Lake.Package.dynlibs (boxed)
-        l_Lake_Package_enableArtifactCache_x3f(O) -> O; // Lake.Package.enableArtifactCache? def (@& Object) : TObject
-        l_Lake_Package_enableArtifactCache_x3f___boxed(O) -> O; // Lake.Package.enableArtifactCache? (boxed)
-        l_Lake_Package_extraDepTargets(O) -> O; // Lake.Package.extraDepTargets def (@& Object) : Object
-        l_Lake_Package_extraDepTargets___boxed(O) -> O; // Lake.Package.extraDepTargets (boxed)
         l_Lake_Package_findTargetDecl_x3f(O, O) -> O; // Lake.Package.findTargetDecl? def (@& TObject, @& Object) : TObject
         l_Lake_Package_findTargetDecl_x3f___boxed(O, O) -> O; // Lake.Package.findTargetDecl? (boxed)
-        l_Lake_Package_fixedToolchain(O) -> u8; // Lake.Package.fixedToolchain def (@& Object) : UInt8
-        l_Lake_Package_fixedToolchain___boxed(O) -> O; // Lake.Package.fixedToolchain (boxed)
-        l_Lake_Package_homepage(O) -> O; // Lake.Package.homepage def (@& Object) : Object
-        l_Lake_Package_homepage___boxed(O) -> O; // Lake.Package.homepage (boxed)
-        l_Lake_Package_id_x3f(O) -> O; // Lake.Package.id? def (Object) : TObject
         l_Lake_Package_isBuildableModule(O, O) -> u8; // Lake.Package.isBuildableModule def (@& TObject, @& Object) : UInt8
         l_Lake_Package_isBuildableModule___boxed(O, O) -> O; // Lake.Package.isBuildableModule (boxed)
         l_Lake_Package_isLocalModule(O, O) -> u8; // Lake.Package.isLocalModule def (@& TObject, @& Object) : UInt8
         l_Lake_Package_isLocalModule___boxed(O, O) -> O; // Lake.Package.isLocalModule (boxed)
-        l_Lake_Package_isPlatformIndependent(O) -> u8; // Lake.Package.isPlatformIndependent def (Object) : UInt8
-        l_Lake_Package_isPlatformIndependent___boxed(O) -> O; // Lake.Package.isPlatformIndependent (boxed)
-        l_Lake_Package_keywords(O) -> O; // Lake.Package.keywords def (@& Object) : Object
-        l_Lake_Package_keywords___boxed(O) -> O; // Lake.Package.keywords (boxed)
-        l_Lake_Package_leanOptions(O) -> O; // Lake.Package.leanOptions def (@& Object) : TObject
-        l_Lake_Package_leanOptions___boxed(O) -> O; // Lake.Package.leanOptions (boxed)
-        l_Lake_Package_libPrefixOnWindows(O) -> u8; // Lake.Package.libPrefixOnWindows def (@& Object) : UInt8
-        l_Lake_Package_libPrefixOnWindows___boxed(O) -> O; // Lake.Package.libPrefixOnWindows (boxed)
-        l_Lake_Package_license(O) -> O; // Lake.Package.license def (@& Object) : Object
-        l_Lake_Package_licenseFiles(O) -> O; // Lake.Package.licenseFiles def (Object) : Object
-        l_Lake_Package_license___boxed(O) -> O; // Lake.Package.license (boxed)
-        l_Lake_Package_lintDriverArgs(O) -> O; // Lake.Package.lintDriverArgs def (@& Object) : Object
-        l_Lake_Package_lintDriverArgs___boxed(O) -> O; // Lake.Package.lintDriverArgs (boxed)
-        l_Lake_Package_moreGlobalServerArgs(O) -> O; // Lake.Package.moreGlobalServerArgs def (@& Object) : Object
-        l_Lake_Package_moreGlobalServerArgs___boxed(O) -> O; // Lake.Package.moreGlobalServerArgs (boxed)
-        l_Lake_Package_moreLeanArgs(O) -> O; // Lake.Package.moreLeanArgs def (@& Object) : Object
-        l_Lake_Package_moreLeanArgs___boxed(O) -> O; // Lake.Package.moreLeanArgs (boxed)
-        l_Lake_Package_moreLeancArgs(O) -> O; // Lake.Package.moreLeancArgs def (@& Object) : Object
-        l_Lake_Package_moreLeancArgs___boxed(O) -> O; // Lake.Package.moreLeancArgs (boxed)
-        l_Lake_Package_moreLinkArgs(O) -> O; // Lake.Package.moreLinkArgs def (@& Object) : Object
-        l_Lake_Package_moreLinkArgs___boxed(O) -> O; // Lake.Package.moreLinkArgs (boxed)
-        l_Lake_Package_moreLinkLibs(O) -> O; // Lake.Package.moreLinkLibs def (@& Object) : Object
-        l_Lake_Package_moreLinkLibs___boxed(O) -> O; // Lake.Package.moreLinkLibs (boxed)
-        l_Lake_Package_moreLinkObjs(O) -> O; // Lake.Package.moreLinkObjs def (@& Object) : Object
-        l_Lake_Package_moreLinkObjs___boxed(O) -> O; // Lake.Package.moreLinkObjs (boxed)
-        l_Lake_Package_moreServerOptions(O) -> O; // Lake.Package.moreServerOptions def (@& Object) : TObject
-        l_Lake_Package_moreServerOptions___boxed(O) -> O; // Lake.Package.moreServerOptions (boxed)
-        l_Lake_Package_platformIndependent(O) -> O; // Lake.Package.platformIndependent def (@& Object) : TObject
-        l_Lake_Package_platformIndependent___boxed(O) -> O; // Lake.Package.platformIndependent (boxed)
-        l_Lake_Package_plugins(O) -> O; // Lake.Package.plugins def (@& Object) : Object
-        l_Lake_Package_plugins___boxed(O) -> O; // Lake.Package.plugins (boxed)
-        l_Lake_Package_precompileImports(O) -> u8; // Lake.Package.precompileImports def (@& Object) : UInt8
-        l_Lake_Package_precompileImports___boxed(O) -> O; // Lake.Package.precompileImports (boxed)
-        l_Lake_Package_precompileModules(O) -> u8; // Lake.Package.precompileModules def (@& Object) : UInt8
-        l_Lake_Package_precompileModules___boxed(O) -> O; // Lake.Package.precompileModules (boxed)
-        l_Lake_Package_preferReleaseBuild(O) -> u8; // Lake.Package.preferReleaseBuild def (@& Object) : UInt8
-        l_Lake_Package_preferReleaseBuild___boxed(O) -> O; // Lake.Package.preferReleaseBuild (boxed)
-        l_Lake_Package_prettyName(O) -> O; // Lake.Package.prettyName def (Object) : Object
-        l_Lake_Package_readmeFile(O) -> O; // Lake.Package.readmeFile def (Object) : Object
-        l_Lake_Package_relLakeDir(O) -> O; // Lake.Package.relLakeDir def (@& Object) : Object
-        l_Lake_Package_relLakeDir___boxed(O) -> O; // Lake.Package.relLakeDir (boxed)
         l_Lake_Package_relLakeDir___redArg() -> O; // Lake.Package.relLakeDir._redArg def (Void) : Object
         l_Lake_Package_relLakeDir___redArg___boxed(O) -> O; // Lake.Package.relLakeDir._redArg (boxed)
-        l_Lake_Package_relLicenseFiles(O) -> O; // Lake.Package.relLicenseFiles def (Object) : Object
-        l_Lake_Package_relReadmeFile(O) -> O; // Lake.Package.relReadmeFile def (Object) : Object
-        l_Lake_Package_releaseRepo_x3f(O) -> O; // Lake.Package.releaseRepo? def (@& Object) : TObject
-        l_Lake_Package_releaseRepo_x3f___boxed(O) -> O; // Lake.Package.releaseRepo? (boxed)
-        l_Lake_Package_remoteUrl_x3f(O) -> O; // Lake.Package.remoteUrl? def (@& Object) : TObject
-        l_Lake_Package_remoteUrl_x3f___boxed(O) -> O; // Lake.Package.remoteUrl? (boxed)
-        l_Lake_Package_requiresModuleSystem(O) -> u8; // Lake.Package.requiresModuleSystem def (@& Object) : UInt8
-        l_Lake_Package_requiresModuleSystem___boxed(O) -> O; // Lake.Package.requiresModuleSystem (boxed)
-        l_Lake_Package_reservoir(O) -> u8; // Lake.Package.reservoir def (@& Object) : UInt8
-        l_Lake_Package_reservoirName(O) -> O; // Lake.Package.reservoirName def (Object) : Object
-        l_Lake_Package_reservoirScope_x3f(O) -> O; // Lake.Package.reservoirScope? def (Object) : TObject
-        l_Lake_Package_reservoir___boxed(O) -> O; // Lake.Package.reservoir (boxed)
-        l_Lake_Package_restoreAllArtifacts_x3f(O) -> O; // Lake.Package.restoreAllArtifacts? def (@& Object) : TObject
-        l_Lake_Package_restoreAllArtifacts_x3f___boxed(O) -> O; // Lake.Package.restoreAllArtifacts? (boxed)
-        l_Lake_Package_sharedLibDir(O) -> O; // Lake.Package.sharedLibDir def (Object) : Object
-        l_Lake_Package_staticLibDir(O) -> O; // Lake.Package.staticLibDir def (Object) : Object
-        l_Lake_Package_testDriverArgs(O) -> O; // Lake.Package.testDriverArgs def (@& Object) : Object
-        l_Lake_Package_testDriverArgs___boxed(O) -> O; // Lake.Package.testDriverArgs (boxed)
-        l_Lake_Package_version(O) -> O; // Lake.Package.version def (@& Object) : Object
-        l_Lake_Package_versionTags(O) -> O; // Lake.Package.versionTags def (@& Object) : Object
-        l_Lake_Package_versionTags___boxed(O) -> O; // Lake.Package.versionTags (boxed)
-        l_Lake_Package_version___boxed(O) -> O; // Lake.Package.version (boxed)
-        l_Lake_Package_weakLeanArgs(O) -> O; // Lake.Package.weakLeanArgs def (@& Object) : Object
-        l_Lake_Package_weakLeanArgs___boxed(O) -> O; // Lake.Package.weakLeanArgs (boxed)
-        l_Lake_Package_weakLeancArgs(O) -> O; // Lake.Package.weakLeancArgs def (@& Object) : Object
-        l_Lake_Package_weakLeancArgs___boxed(O) -> O; // Lake.Package.weakLeancArgs (boxed)
-        l_Lake_Package_weakLinkArgs(O) -> O; // Lake.Package.weakLinkArgs def (@& Object) : Object
-        l_Lake_Package_weakLinkArgs___boxed(O) -> O; // Lake.Package.weakLinkArgs (boxed)
         l_Lake_instInhabitedPostUpdateHook(O) -> O; // Lake.instInhabitedPostUpdateHook def (@& TObject) : Object
         l_Lake_instInhabitedPostUpdateHook___boxed(O) -> O; // Lake.instInhabitedPostUpdateHook (boxed)
         l_Lake_instInhabitedPostUpdateHook___redArg() -> O; // Lake.instInhabitedPostUpdateHook._redArg def (Void) : Object
@@ -2295,6 +2844,216 @@ lean_obj::export! {
     port "Lake.Package.isRoot" = crate::config::package::is_root {
         fn l_Lake_Package_isRoot(x0: &lean_obj::Obj) -> bool;
         boxed l_Lake_Package_isRoot___boxed;
+    }
+    port "Lake.Package.description" = crate::config::package::description {
+        fn l_Lake_Package_description(x0: &lean_obj::Obj) -> lean_obj::LString;
+        boxed l_Lake_Package_description___boxed;
+    }
+    port "Lake.Package.homepage" = crate::config::package::homepage {
+        fn l_Lake_Package_homepage(x0: &lean_obj::Obj) -> lean_obj::LString;
+        boxed l_Lake_Package_homepage___boxed;
+    }
+    port "Lake.Package.license" = crate::config::package::license {
+        fn l_Lake_Package_license(x0: &lean_obj::Obj) -> lean_obj::LString;
+        boxed l_Lake_Package_license___boxed;
+    }
+    port "Lake.Package.keywords" = crate::config::package::keywords {
+        fn l_Lake_Package_keywords(x0: &lean_obj::Obj) -> lean_obj::LArray<lean_obj::LString>;
+        boxed l_Lake_Package_keywords___boxed;
+    }
+    port "Lake.Package.extraDepTargets" = crate::config::package::extra_dep_targets {
+        fn l_Lake_Package_extraDepTargets(x0: &lean_obj::Obj) -> lean_obj::LArray<lean_types::init::prelude::Name>;
+        boxed l_Lake_Package_extraDepTargets___boxed;
+    }
+    port "Lake.Package.moreGlobalServerArgs" = crate::config::package::more_global_server_args {
+        fn l_Lake_Package_moreGlobalServerArgs(x0: &lean_obj::Obj) -> lean_obj::LArray<lean_obj::LString>;
+        boxed l_Lake_Package_moreGlobalServerArgs___boxed;
+    }
+    port "Lake.Package.testDriverArgs" = crate::config::package::test_driver_args {
+        fn l_Lake_Package_testDriverArgs(x0: &lean_obj::Obj) -> lean_obj::LArray<lean_obj::LString>;
+        boxed l_Lake_Package_testDriverArgs___boxed;
+    }
+    port "Lake.Package.lintDriverArgs" = crate::config::package::lint_driver_args {
+        fn l_Lake_Package_lintDriverArgs(x0: &lean_obj::Obj) -> lean_obj::LArray<lean_obj::LString>;
+        boxed l_Lake_Package_lintDriverArgs___boxed;
+    }
+    port "Lake.Package.version" = crate::config::package::version {
+        fn l_Lake_Package_version(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_Package_version___boxed;
+    }
+    port "Lake.Package.versionTags" = crate::config::package::version_tags {
+        fn l_Lake_Package_versionTags(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_Package_versionTags___boxed;
+    }
+    port "Lake.Package.releaseRepo?" = crate::config::package::release_repo_q {
+        fn l_Lake_Package_releaseRepo_x3f(x0: &lean_obj::Obj) -> lean_types::Option<lean_obj::LString>;
+        boxed l_Lake_Package_releaseRepo_x3f___boxed;
+    }
+    port "Lake.Package.enableArtifactCache?" = crate::config::package::enable_artifact_cache_q {
+        fn l_Lake_Package_enableArtifactCache_x3f(x0: &lean_obj::Obj) -> lean_types::Option<lean_types::Boxed<bool>>;
+        boxed l_Lake_Package_enableArtifactCache_x3f___boxed;
+    }
+    port "Lake.Package.restoreAllArtifacts?" = crate::config::package::restore_all_artifacts_q {
+        fn l_Lake_Package_restoreAllArtifacts_x3f(x0: &lean_obj::Obj) -> lean_types::Option<lean_types::Boxed<bool>>;
+        boxed l_Lake_Package_restoreAllArtifacts_x3f___boxed;
+    }
+    port "Lake.Package.moreLeanArgs" = crate::config::package::more_lean_args {
+        fn l_Lake_Package_moreLeanArgs(x0: &lean_obj::Obj) -> lean_obj::LArray<lean_obj::LString>;
+        boxed l_Lake_Package_moreLeanArgs___boxed;
+    }
+    port "Lake.Package.weakLeanArgs" = crate::config::package::weak_lean_args {
+        fn l_Lake_Package_weakLeanArgs(x0: &lean_obj::Obj) -> lean_obj::LArray<lean_obj::LString>;
+        boxed l_Lake_Package_weakLeanArgs___boxed;
+    }
+    port "Lake.Package.moreLeancArgs" = crate::config::package::more_leanc_args {
+        fn l_Lake_Package_moreLeancArgs(x0: &lean_obj::Obj) -> lean_obj::LArray<lean_obj::LString>;
+        boxed l_Lake_Package_moreLeancArgs___boxed;
+    }
+    port "Lake.Package.weakLeancArgs" = crate::config::package::weak_leanc_args {
+        fn l_Lake_Package_weakLeancArgs(x0: &lean_obj::Obj) -> lean_obj::LArray<lean_obj::LString>;
+        boxed l_Lake_Package_weakLeancArgs___boxed;
+    }
+    port "Lake.Package.moreLinkObjs" = crate::config::package::more_link_objs {
+        fn l_Lake_Package_moreLinkObjs(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_Package_moreLinkObjs___boxed;
+    }
+    port "Lake.Package.moreLinkLibs" = crate::config::package::more_link_libs {
+        fn l_Lake_Package_moreLinkLibs(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_Package_moreLinkLibs___boxed;
+    }
+    port "Lake.Package.moreLinkArgs" = crate::config::package::more_link_args {
+        fn l_Lake_Package_moreLinkArgs(x0: &lean_obj::Obj) -> lean_obj::LArray<lean_obj::LString>;
+        boxed l_Lake_Package_moreLinkArgs___boxed;
+    }
+    port "Lake.Package.weakLinkArgs" = crate::config::package::weak_link_args {
+        fn l_Lake_Package_weakLinkArgs(x0: &lean_obj::Obj) -> lean_obj::LArray<lean_obj::LString>;
+        boxed l_Lake_Package_weakLinkArgs___boxed;
+    }
+    port "Lake.Package.platformIndependent" = crate::config::package::platform_independent {
+        fn l_Lake_Package_platformIndependent(x0: &lean_obj::Obj) -> lean_types::Option<lean_types::Boxed<bool>>;
+        boxed l_Lake_Package_platformIndependent___boxed;
+    }
+    port "Lake.Package.dynlibs" = crate::config::package::dynlibs {
+        fn l_Lake_Package_dynlibs(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_Package_dynlibs___boxed;
+    }
+    port "Lake.Package.plugins" = crate::config::package::plugins {
+        fn l_Lake_Package_plugins(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_Package_plugins___boxed;
+    }
+    port "Lake.Package.bootstrap" = crate::config::package::bootstrap {
+        fn l_Lake_Package_bootstrap(x0: &lean_obj::Obj) -> bool;
+        boxed l_Lake_Package_bootstrap___boxed;
+    }
+    port "Lake.Package.precompileModules" = crate::config::package::precompile_modules {
+        fn l_Lake_Package_precompileModules(x0: &lean_obj::Obj) -> bool;
+        boxed l_Lake_Package_precompileModules___boxed;
+    }
+    port "Lake.Package.preferReleaseBuild" = crate::config::package::prefer_release_build {
+        fn l_Lake_Package_preferReleaseBuild(x0: &lean_obj::Obj) -> bool;
+        boxed l_Lake_Package_preferReleaseBuild___boxed;
+    }
+    port "Lake.Package.reservoir" = crate::config::package::reservoir {
+        fn l_Lake_Package_reservoir(x0: &lean_obj::Obj) -> bool;
+        boxed l_Lake_Package_reservoir___boxed;
+    }
+    port "Lake.Package.libPrefixOnWindows" = crate::config::package::lib_prefix_on_windows {
+        fn l_Lake_Package_libPrefixOnWindows(x0: &lean_obj::Obj) -> bool;
+        boxed l_Lake_Package_libPrefixOnWindows___boxed;
+    }
+    port "Lake.Package.allowImportAll" = crate::config::package::allow_import_all {
+        fn l_Lake_Package_allowImportAll(x0: &lean_obj::Obj) -> bool;
+        boxed l_Lake_Package_allowImportAll___boxed;
+    }
+    port "Lake.Package.fixedToolchain" = crate::config::package::fixed_toolchain {
+        fn l_Lake_Package_fixedToolchain(x0: &lean_obj::Obj) -> bool;
+        boxed l_Lake_Package_fixedToolchain___boxed;
+    }
+    port "Lake.Package.precompileImports" = crate::config::package::precompile_imports {
+        fn l_Lake_Package_precompileImports(x0: &lean_obj::Obj) -> bool;
+        boxed l_Lake_Package_precompileImports___boxed;
+    }
+    port "Lake.Package.requiresModuleSystem" = crate::config::package::requires_module_system {
+        fn l_Lake_Package_requiresModuleSystem(x0: &lean_obj::Obj) -> bool;
+        boxed l_Lake_Package_requiresModuleSystem___boxed;
+    }
+    port "Lake.Package.allowNonModules" = crate::config::package::allow_non_modules {
+        fn l_Lake_Package_allowNonModules(x0: &lean_obj::Obj) -> bool;
+        boxed l_Lake_Package_allowNonModules___boxed;
+    }
+    port "Lake.Package.buildType" = crate::config::package::build_type {
+        fn l_Lake_Package_buildType(x0: &lean_obj::Obj) -> u8;
+        boxed l_Lake_Package_buildType___boxed;
+    }
+    port "Lake.Package.backend" = crate::config::package::backend {
+        fn l_Lake_Package_backend(x0: &lean_obj::Obj) -> u8;
+        boxed l_Lake_Package_backend___boxed;
+    }
+    port "Lake.Package.isPlatformIndependent" = crate::config::package::is_platform_independent {
+        fn l_Lake_Package_isPlatformIndependent(x0: lean_obj::Obj) -> bool;
+        boxed l_Lake_Package_isPlatformIndependent___boxed;
+    }
+    port "Lake.Package.leanOptions" = crate::config::package::lean_options {
+        fn l_Lake_Package_leanOptions(x0: &lean_obj::Obj) -> lean_types::lean::util::lean_options::LeanOptions;
+        boxed l_Lake_Package_leanOptions___boxed;
+    }
+    port "Lake.Package.moreServerOptions" = crate::config::package::more_server_options {
+        fn l_Lake_Package_moreServerOptions(x0: &lean_obj::Obj) -> lean_types::lean::util::lean_options::LeanOptions;
+        boxed l_Lake_Package_moreServerOptions___boxed;
+    }
+    port "Lake.Package.id?" = crate::config::package::id_q {
+        fn l_Lake_Package_id_x3f(x0: lean_obj::Obj) -> lean_types::Option<lean_obj::LString>;
+    }
+    port "Lake.Package.prettyName" = crate::config::package::pretty_name {
+        fn l_Lake_Package_prettyName(x0: lean_obj::Obj) -> lean_obj::LString;
+    }
+    port "Lake.Package.cacheScope" = crate::config::package::cache_scope {
+        fn l_Lake_Package_cacheScope(x0: lean_obj::Obj) -> lean_obj::LString;
+    }
+    port "Lake.Package.reservoirName" = crate::config::package::reservoir_name {
+        fn l_Lake_Package_reservoirName(x0: lean_obj::Obj) -> lean_obj::LString;
+    }
+    port "Lake.Package.reservoirScope?" = crate::config::package::reservoir_scope_q {
+        fn l_Lake_Package_reservoirScope_x3f(x0: lean_obj::Obj) -> lean_types::Option<lean_obj::Obj>;
+    }
+    port "Lake.Package.remoteUrl?" = crate::config::package::remote_url_q {
+        fn l_Lake_Package_remoteUrl_x3f(x0: &lean_obj::Obj) -> lean_types::Option<lean_obj::LString>;
+        boxed l_Lake_Package_remoteUrl_x3f___boxed;
+    }
+    port "Lake.Package.relLakeDir" = crate::config::package::rel_lake_dir {
+        fn l_Lake_Package_relLakeDir(x0: &lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
+        boxed l_Lake_Package_relLakeDir___boxed;
+    }
+    port "Lake.Package.buildArchiveFile" = crate::config::package::build_archive_file {
+        fn l_Lake_Package_buildArchiveFile(x0: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
+    }
+    port "Lake.Package.barrelFile" = crate::config::package::barrel_file {
+        fn l_Lake_Package_barrelFile(x0: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
+    }
+    port "Lake.Package.bootstrapIncludeDir" = crate::config::package::bootstrap_include_dir {
+        fn l_Lake_Package_bootstrapIncludeDir(x0: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
+    }
+    port "Lake.Package.staticLibDir" = crate::config::package::static_lib_dir {
+        fn l_Lake_Package_staticLibDir(x0: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
+    }
+    port "Lake.Package.sharedLibDir" = crate::config::package::shared_lib_dir {
+        fn l_Lake_Package_sharedLibDir(x0: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
+    }
+    port "Lake.Package.relLicenseFiles" = crate::config::package::rel_license_files {
+        fn l_Lake_Package_relLicenseFiles(x0: lean_obj::Obj) -> lean_obj::LArray<lean_types::init::system::file_path::FilePath>;
+    }
+    port "Lake.Package.licenseFiles" = crate::config::package::license_files {
+        fn l_Lake_Package_licenseFiles(x0: lean_obj::Obj) -> lean_obj::LArray<lean_types::init::system::file_path::FilePath>;
+    }
+    port "Lake.Package.relReadmeFile" = crate::config::package::rel_readme_file {
+        fn l_Lake_Package_relReadmeFile(x0: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
+    }
+    port "Lake.Package.readmeFile" = crate::config::package::readme_file {
+        fn l_Lake_Package_readmeFile(x0: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
+    }
+    port "Lake.Package.clean" = crate::config::package::clean {
+        fn l_Lake_Package_clean(x0: lean_obj::Obj, x1: void) -> eio ();
+        boxed l_Lake_Package_clean___boxed;
     }
 }
 
@@ -2455,32 +3214,8 @@ lean_obj::export! {
         l_Lake_Workspace_addPackageFacetConfig(O, O, O) -> O; // Lake.Workspace.addPackageFacetConfig def (TObject, Object, Object) : Object
         l_Lake_Workspace_addPackage_x27(O, O, O, O) -> O; // Lake.Workspace.addPackage' def (Object, Object, Erased, Erased) : Object
         l_Lake_Workspace_addPackage_x27___redArg(O, O) -> O; // Lake.Workspace.addPackage'._redArg def (Object, Object) : Object
-        l_Lake_Workspace_augmentedEnvVars(O) -> O; // Lake.Workspace.augmentedEnvVars def (Object) : Object
-        l_Lake_Workspace_augmentedLeanPath(O) -> O; // Lake.Workspace.augmentedLeanPath def (@& Object) : TObject
-        l_Lake_Workspace_augmentedLeanPath___boxed(O) -> O; // Lake.Workspace.augmentedLeanPath (boxed)
-        l_Lake_Workspace_augmentedLeanSrcPath(O) -> O; // Lake.Workspace.augmentedLeanSrcPath def (@& Object) : TObject
-        l_Lake_Workspace_augmentedLeanSrcPath___boxed(O) -> O; // Lake.Workspace.augmentedLeanSrcPath (boxed)
-        l_Lake_Workspace_augmentedPath(O) -> O; // Lake.Workspace.augmentedPath def (@& Object) : TObject
-        l_Lake_Workspace_augmentedPath___boxed(O) -> O; // Lake.Workspace.augmentedPath (boxed)
-        l_Lake_Workspace_augmentedSharedLibPath(O) -> O; // Lake.Workspace.augmentedSharedLibPath def (Object) : TObject
-        l_Lake_Workspace_binPath(O) -> O; // Lake.Workspace.binPath def (@& Object) : TObject
-        l_Lake_Workspace_binPath___boxed(O) -> O; // Lake.Workspace.binPath (boxed)
-        l_Lake_Workspace_cacheToolchain(O) -> O; // Lake.Workspace.cacheToolchain def (@& Object) : Object
-        l_Lake_Workspace_cacheToolchain___boxed(O) -> O; // Lake.Workspace.cacheToolchain (boxed)
-        l_Lake_Workspace_clean(O) -> O; // Lake.Workspace.clean def (@& Object, Void) : Object
-        l_Lake_Workspace_clean___boxed(O, O) -> O; // Lake.Workspace.clean (boxed)
-        l_Lake_Workspace_config(O) -> O; // Lake.Workspace.config def (@& Object) : Object
-        l_Lake_Workspace_config___boxed(O) -> O; // Lake.Workspace.config (boxed)
-        l_Lake_Workspace_defaultCacheService(O) -> O; // Lake.Workspace.defaultCacheService def (@& Object) : Object
-        l_Lake_Workspace_defaultCacheService___boxed(O) -> O; // Lake.Workspace.defaultCacheService (boxed)
-        l_Lake_Workspace_defaultCacheUploadService_x3f(O) -> O; // Lake.Workspace.defaultCacheUploadService? def (@& Object) : TObject
-        l_Lake_Workspace_defaultCacheUploadService_x3f___boxed(O) -> O; // Lake.Workspace.defaultCacheUploadService? (boxed)
         l_Lake_Workspace_defaultTargetRoots(O) -> O; // Lake.Workspace.defaultTargetRoots def (@& Object) : Object
         l_Lake_Workspace_defaultTargetRoots___boxed(O) -> O; // Lake.Workspace.defaultTargetRoots (boxed)
-        l_Lake_Workspace_enableArtifactCache(O) -> u8; // Lake.Workspace.enableArtifactCache def (@& Object) : UInt8
-        l_Lake_Workspace_enableArtifactCache___boxed(O) -> O; // Lake.Workspace.enableArtifactCache (boxed)
-        l_Lake_Workspace_enableArtifactCache_x3f(O) -> O; // Lake.Workspace.enableArtifactCache? def (@& Object) : TObject
-        l_Lake_Workspace_enableArtifactCache_x3f___boxed(O) -> O; // Lake.Workspace.enableArtifactCache? (boxed)
         l_Lake_Workspace_findCacheService_x3f(O, O) -> O; // Lake.Workspace.findCacheService? def (@& Object, Object) : TObject
         l_Lake_Workspace_findCacheService_x3f___boxed(O, O) -> O; // Lake.Workspace.findCacheService? (boxed)
         l_Lake_Workspace_findExternLib_x3f(O, O) -> O; // Lake.Workspace.findExternLib? def (@& TObject, @& Object) : TObject
@@ -2502,7 +3237,6 @@ lean_obj::export! {
         l_Lake_Workspace_findModules(O, O) -> O; // Lake.Workspace.findModules def (TObject, @& Object) : Object
         l_Lake_Workspace_findModules___boxed(O, O) -> O; // Lake.Workspace.findModules (boxed)
         l_Lake_Workspace_findPackageByKey_x3f(O, O) -> O; // Lake.Workspace.findPackageByKey? def (TObject, Object) : TObject
-        l_Lake_Workspace_findPackageByName_x3f(O, O) -> O; // Lake.Workspace.findPackageByName? def (TObject, Object) : TObject
         l_Lake_Workspace_findPackageFacetConfig_x3f(O, O) -> O; // Lake.Workspace.findPackageFacetConfig? def (@& TObject, @& Object) : TObject
         l_Lake_Workspace_findPackageFacetConfig_x3f___boxed(O, O) -> O; // Lake.Workspace.findPackageFacetConfig? (boxed)
         l_Lake_Workspace_findPackage_x3f(O, O) -> O; // Lake.Workspace.findPackage? def (TObject, Object) : TObject
@@ -2518,34 +3252,8 @@ lean_obj::export! {
         l_Lake_Workspace_isBuildableModule___boxed(O, O) -> O; // Lake.Workspace.isBuildableModule (boxed)
         l_Lake_Workspace_isLocalModule(O, O) -> u8; // Lake.Workspace.isLocalModule def (@& TObject, @& Object) : UInt8
         l_Lake_Workspace_isLocalModule___boxed(O, O) -> O; // Lake.Workspace.isLocalModule (boxed)
-        l_Lake_Workspace_isRootArtifactCacheEnabled(O) -> u8; // Lake.Workspace.isRootArtifactCacheEnabled def (@& Object) : UInt8
-        l_Lake_Workspace_isRootArtifactCacheEnabled___boxed(O) -> O; // Lake.Workspace.isRootArtifactCacheEnabled (boxed)
-        l_Lake_Workspace_isRootArtifactCacheWritable(O) -> u8; // Lake.Workspace.isRootArtifactCacheWritable def (@& Object) : UInt8
-        l_Lake_Workspace_isRootArtifactCacheWritable___boxed(O) -> O; // Lake.Workspace.isRootArtifactCacheWritable (boxed)
-        l_Lake_Workspace_leanArgs(O) -> O; // Lake.Workspace.leanArgs def (@& Object) : Object
-        l_Lake_Workspace_leanArgs___boxed(O) -> O; // Lake.Workspace.leanArgs (boxed)
-        l_Lake_Workspace_leanOptions(O) -> O; // Lake.Workspace.leanOptions def (@& Object) : TObject
-        l_Lake_Workspace_leanOptions___boxed(O) -> O; // Lake.Workspace.leanOptions (boxed)
-        l_Lake_Workspace_leanPath(O) -> O; // Lake.Workspace.leanPath def (@& Object) : TObject
-        l_Lake_Workspace_leanPath___boxed(O) -> O; // Lake.Workspace.leanPath (boxed)
-        l_Lake_Workspace_leanSrcPath(O) -> O; // Lake.Workspace.leanSrcPath def (@& Object) : TObject
-        l_Lake_Workspace_leanSrcPath___boxed(O) -> O; // Lake.Workspace.leanSrcPath (boxed)
-        l_Lake_Workspace_packageOverridesFile(O) -> O; // Lake.Workspace.packageOverridesFile def (@& Object) : Object
-        l_Lake_Workspace_packageOverridesFile___boxed(O) -> O; // Lake.Workspace.packageOverridesFile (boxed)
-        l_Lake_Workspace_relLakeDir(O) -> O; // Lake.Workspace.relLakeDir def (@& Object) : Object
-        l_Lake_Workspace_relLakeDir___boxed(O) -> O; // Lake.Workspace.relLakeDir (boxed)
         l_Lake_Workspace_relLakeDir___redArg() -> O; // Lake.Workspace.relLakeDir._redArg def (Void) : Object
         l_Lake_Workspace_relLakeDir___redArg___boxed(O) -> O; // Lake.Workspace.relLakeDir._redArg (boxed)
-        l_Lake_Workspace_relPkgsDir(O) -> O; // Lake.Workspace.relPkgsDir def (@& Object) : Object
-        l_Lake_Workspace_relPkgsDir___boxed(O) -> O; // Lake.Workspace.relPkgsDir (boxed)
-        l_Lake_Workspace_restoreAllArtifacts_x3f(O) -> O; // Lake.Workspace.restoreAllArtifacts? def (@& Object) : TObject
-        l_Lake_Workspace_restoreAllArtifacts_x3f___boxed(O) -> O; // Lake.Workspace.restoreAllArtifacts? (boxed)
-        l_Lake_Workspace_serverOptions(O) -> O; // Lake.Workspace.serverOptions def (@& Object) : TObject
-        l_Lake_Workspace_serverOptions___boxed(O) -> O; // Lake.Workspace.serverOptions (boxed)
-        l_Lake_Workspace_sharedLibPath(O) -> O; // Lake.Workspace.sharedLibPath def (@& Object) : TObject
-        l_Lake_Workspace_sharedLibPath___boxed(O) -> O; // Lake.Workspace.sharedLibPath (boxed)
-        l_Lake_computeLakeCache(O, O) -> O; // Lake.computeLakeCache def (Object, @& Object) : Object
-        l_Lake_computeLakeCache___boxed(O, O) -> O; // Lake.computeLakeCache (boxed)
     ];
     aliases [l_Lake_OpaqueWorkspace_instCoeGet, l_Lake_OpaqueWorkspace_instCoeMk];
     globals [];
@@ -2569,6 +3277,115 @@ lean_obj::export! {
     port "Lake.Workspace.pkgsDir" = crate::config::workspace::pkgs_dir {
         fn l_Lake_Workspace_pkgsDir(x0: &lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
         boxed l_Lake_Workspace_pkgsDir___boxed;
+    }
+    port "Lake.computeLakeCache" = crate::config::workspace::compute_lake_cache {
+        fn l_Lake_computeLakeCache(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_computeLakeCache___boxed;
+    }
+    port "_private.Lake.Config.Workspace.0.Lake.Workspace.bootstrap" = crate::config::workspace::bootstrap {
+        fn l___private_Lake_Config_Workspace_0__Lake_Workspace_bootstrap(x0: &lean_obj::Obj) -> bool;
+        boxed l___private_Lake_Config_Workspace_0__Lake_Workspace_bootstrap___boxed;
+    }
+    port "Lake.Workspace.config" = crate::config::workspace::config {
+        fn l_Lake_Workspace_config(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_Workspace_config___boxed;
+    }
+    port "Lake.Workspace.relLakeDir" = crate::config::workspace::rel_lake_dir {
+        fn l_Lake_Workspace_relLakeDir(x0: &lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
+        boxed l_Lake_Workspace_relLakeDir___boxed;
+    }
+    port "Lake.Workspace.enableArtifactCache?" = crate::config::workspace::enable_artifact_cache_q {
+        fn l_Lake_Workspace_enableArtifactCache_x3f(x0: &lean_obj::Obj) -> lean_types::Option<lean_types::Boxed<bool>>;
+        boxed l_Lake_Workspace_enableArtifactCache_x3f___boxed;
+    }
+    port "Lake.Workspace.enableArtifactCache" = crate::config::workspace::enable_artifact_cache {
+        fn l_Lake_Workspace_enableArtifactCache(x0: &lean_obj::Obj) -> bool;
+        boxed l_Lake_Workspace_enableArtifactCache___boxed;
+    }
+    port "Lake.Workspace.isRootArtifactCacheWritable" = crate::config::workspace::is_root_artifact_cache_writable {
+        fn l_Lake_Workspace_isRootArtifactCacheWritable(x0: &lean_obj::Obj) -> bool;
+        boxed l_Lake_Workspace_isRootArtifactCacheWritable___boxed;
+    }
+    port "Lake.Workspace.isRootArtifactCacheEnabled" = crate::config::workspace::is_root_artifact_cache_enabled {
+        fn l_Lake_Workspace_isRootArtifactCacheEnabled(x0: &lean_obj::Obj) -> bool;
+        boxed l_Lake_Workspace_isRootArtifactCacheEnabled___boxed;
+    }
+    port "Lake.Workspace.restoreAllArtifacts?" = crate::config::workspace::restore_all_artifacts_q {
+        fn l_Lake_Workspace_restoreAllArtifacts_x3f(x0: &lean_obj::Obj) -> lean_types::Option<lean_types::Boxed<bool>>;
+        boxed l_Lake_Workspace_restoreAllArtifacts_x3f___boxed;
+    }
+    port "Lake.Workspace.cacheToolchain" = crate::config::workspace::cache_toolchain {
+        fn l_Lake_Workspace_cacheToolchain(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_Workspace_cacheToolchain___boxed;
+    }
+    port "Lake.Workspace.defaultCacheService" = crate::config::workspace::default_cache_service {
+        fn l_Lake_Workspace_defaultCacheService(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_Workspace_defaultCacheService___boxed;
+    }
+    port "Lake.Workspace.defaultCacheUploadService?" = crate::config::workspace::default_cache_upload_service_q {
+        fn l_Lake_Workspace_defaultCacheUploadService_x3f(x0: &lean_obj::Obj) -> lean_types::Option<lean_obj::Obj>;
+        boxed l_Lake_Workspace_defaultCacheUploadService_x3f___boxed;
+    }
+    port "Lake.Workspace.relPkgsDir" = crate::config::workspace::rel_pkgs_dir {
+        fn l_Lake_Workspace_relPkgsDir(x0: &lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
+        boxed l_Lake_Workspace_relPkgsDir___boxed;
+    }
+    port "Lake.Workspace.leanArgs" = crate::config::workspace::lean_args {
+        fn l_Lake_Workspace_leanArgs(x0: &lean_obj::Obj) -> lean_obj::LArray<lean_obj::LString>;
+        boxed l_Lake_Workspace_leanArgs___boxed;
+    }
+    port "Lake.Workspace.leanOptions" = crate::config::workspace::lean_options {
+        fn l_Lake_Workspace_leanOptions(x0: &lean_obj::Obj) -> lean_types::lean::util::lean_options::LeanOptions;
+        boxed l_Lake_Workspace_leanOptions___boxed;
+    }
+    port "Lake.Workspace.serverOptions" = crate::config::workspace::server_options {
+        fn l_Lake_Workspace_serverOptions(x0: &lean_obj::Obj) -> lean_types::lean::util::lean_options::LeanOptions;
+        boxed l_Lake_Workspace_serverOptions___boxed;
+    }
+    port "Lake.Workspace.packageOverridesFile" = crate::config::workspace::package_overrides_file {
+        fn l_Lake_Workspace_packageOverridesFile(x0: &lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
+        boxed l_Lake_Workspace_packageOverridesFile___boxed;
+    }
+    port "Lake.Workspace.findPackageByName?" = crate::config::workspace::find_package_by_name_q {
+        fn l_Lake_Workspace_findPackageByName_x3f(x0: lean_types::init::prelude::Name, x1: lean_obj::Obj) -> lean_types::Option<lean_obj::Obj>;
+    }
+    port "Lake.Workspace.binPath" = crate::config::workspace::bin_path {
+        fn l_Lake_Workspace_binPath(x0: &lean_obj::Obj) -> lean_types::List<lean_types::init::system::file_path::FilePath>;
+        boxed l_Lake_Workspace_binPath___boxed;
+    }
+    port "Lake.Workspace.leanPath" = crate::config::workspace::lean_path {
+        fn l_Lake_Workspace_leanPath(x0: &lean_obj::Obj) -> lean_types::List<lean_types::init::system::file_path::FilePath>;
+        boxed l_Lake_Workspace_leanPath___boxed;
+    }
+    port "Lake.Workspace.sharedLibPath" = crate::config::workspace::shared_lib_path {
+        fn l_Lake_Workspace_sharedLibPath(x0: &lean_obj::Obj) -> lean_types::List<lean_types::init::system::file_path::FilePath>;
+        boxed l_Lake_Workspace_sharedLibPath___boxed;
+    }
+    port "Lake.Workspace.leanSrcPath" = crate::config::workspace::lean_src_path {
+        fn l_Lake_Workspace_leanSrcPath(x0: &lean_obj::Obj) -> lean_types::List<lean_types::init::system::file_path::FilePath>;
+        boxed l_Lake_Workspace_leanSrcPath___boxed;
+    }
+    port "Lake.Workspace.augmentedPath" = crate::config::workspace::augmented_path {
+        fn l_Lake_Workspace_augmentedPath(x0: &lean_obj::Obj) -> lean_types::List<lean_types::init::system::file_path::FilePath>;
+        boxed l_Lake_Workspace_augmentedPath___boxed;
+    }
+    port "Lake.Workspace.augmentedLeanPath" = crate::config::workspace::augmented_lean_path {
+        fn l_Lake_Workspace_augmentedLeanPath(x0: &lean_obj::Obj) -> lean_types::List<lean_types::init::system::file_path::FilePath>;
+        boxed l_Lake_Workspace_augmentedLeanPath___boxed;
+    }
+    port "Lake.Workspace.augmentedLeanSrcPath" = crate::config::workspace::augmented_lean_src_path {
+        fn l_Lake_Workspace_augmentedLeanSrcPath(x0: &lean_obj::Obj) -> lean_types::List<lean_types::init::system::file_path::FilePath>;
+        boxed l_Lake_Workspace_augmentedLeanSrcPath___boxed;
+    }
+    port "Lake.Workspace.augmentedSharedLibPath" = crate::config::workspace::augmented_shared_lib_path {
+        fn l_Lake_Workspace_augmentedSharedLibPath(x0: lean_obj::Obj) -> lean_types::List<lean_types::init::system::file_path::FilePath>;
+    }
+    port "Lake.Workspace.augmentedEnvVars" = crate::config::workspace::augmented_env_vars {
+        fn l_Lake_Workspace_augmentedEnvVars(x0: lean_obj::Obj) -> lean_obj::LArray<lean_types::Prod<lean_obj::LString, lean_types::Option<lean_obj::LString>>>;
+    }
+    port "Lake.Workspace.clean" = crate::config::workspace::clean {
+        fn l_Lake_Workspace_clean(x0: &lean_obj::Obj, x1: void) -> eio ();
+        boxed l_Lake_Workspace_clean___boxed;
     }
 }
 
@@ -2796,22 +3613,31 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lake_Load_Config, runtime_initialize_Lake_Config_Package, runtime_initialize_Lake_Config_LakefileConfig, runtime_initialize_Lake_Util_IO, runtime_initialize_Lake_Load_Lean, runtime_initialize_Lake_Load_Toml] meta [];
     forward [
-        l_Lake_configFileExists(O) -> u8; // Lake.configFileExists def (Object, Void) : UInt8
-        l_Lake_configFileExists___boxed(O, O) -> O; // Lake.configFileExists (boxed)
-        l_Lake_loadConfigFile(O, O, O) -> O; // Lake.loadConfigFile def (Object, Erased, Object, Void) : Object
-        l_Lake_loadConfigFile___boxed(O, O, O, O) -> O; // Lake.loadConfigFile (boxed)
-        l_Lake_loadConfigFile___redArg(O, O) -> O; // Lake.loadConfigFile._redArg def (Object, Object, Void) : Object
-        l_Lake_loadConfigFile___redArg___boxed(O, O, O) -> O; // Lake.loadConfigFile._redArg (boxed)
-        l_Lake_mkPackage(O, O, O) -> O; // Lake.mkPackage def (@& Object, Object, TObject) : Object
-        l_Lake_mkPackage___boxed(O, O, O) -> O; // Lake.mkPackage (boxed)
-        l_Lake_realConfigFile(O) -> O; // Lake.realConfigFile def (Object, Void) : Object
-        l_Lake_realConfigFile___boxed(O, O) -> O; // Lake.realConfigFile (boxed)
-        l_Lake_resolveConfigFile(O, O, O) -> O; // Lake.resolveConfigFile def (Object, Object, Object, Void) : Object
-        l_Lake_resolveConfigFile___boxed(O, O, O, O) -> O; // Lake.resolveConfigFile (boxed)
     ];
     aliases [];
     globals [];
     scalar_globals [];
+    port "Lake.mkPackage" = crate::load::package::mk_package {
+        fn l_Lake_mkPackage(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Nat) -> lean_obj::Obj;
+        boxed l_Lake_mkPackage___boxed;
+    }
+    port "Lake.configFileExists" = crate::load::package::config_file_exists {
+        fn l_Lake_configFileExists(x0: lean_types::init::system::file_path::FilePath, x1: void) -> bool;
+        boxed l_Lake_configFileExists___boxed;
+    }
+    port "Lake.realConfigFile" = crate::load::package::real_config_file {
+        fn l_Lake_realConfigFile(x0: lean_types::init::system::file_path::FilePath, x1: void) -> lean_types::init::system::file_path::FilePath;
+        boxed l_Lake_realConfigFile___boxed;
+    }
+    port "Lake.resolveConfigFile" = crate::load::package::resolve_config_file {
+        fn l_Lake_resolveConfigFile(x0: lean_obj::LString, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lake_resolveConfigFile___boxed;
+    }
+    port "Lake.loadConfigFile" = crate::load::package::load_config_file {
+        fn l_Lake_loadConfigFile(x0: lean_obj::Obj, x1: _ O, x2: lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lake_loadConfigFile___boxed;
+        red_arg l_Lake_loadConfigFile___redArg(x0, x2, void) boxed l_Lake_loadConfigFile___redArg___boxed;
+    }
     port "Lake.loadPackage" = crate::load::package::load_package {
         fn l_Lake_loadPackage(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
         boxed l_Lake_loadPackage___boxed;
@@ -3192,78 +4018,10 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_ToString, runtime_initialize_Lake_Util_Proc, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_Data_String_Search, runtime_initialize_Lake_Util_String] meta [];
     forward [
-        l_Lake_GitRepo_addRemote(O, O, O, O) -> O; // Lake.GitRepo.addRemote def (Object, Object, Object, Object, Void) : Object
-        l_Lake_GitRepo_addRemote___boxed(O, O, O, O, O) -> O; // Lake.GitRepo.addRemote (boxed)
-        l_Lake_GitRepo_addWorktreeDetach(O, O, O, O) -> O; // Lake.GitRepo.addWorktreeDetach def (Object, Object, Object, Object, Void) : Object
-        l_Lake_GitRepo_addWorktreeDetach___boxed(O, O, O, O, O) -> O; // Lake.GitRepo.addWorktreeDetach (boxed)
-        l_Lake_GitRepo_bareInit(O, O) -> O; // Lake.GitRepo.bareInit def (Object, Object, Void) : Object
-        l_Lake_GitRepo_bareInit___boxed(O, O, O) -> O; // Lake.GitRepo.bareInit (boxed)
-        l_Lake_GitRepo_branchExists(O, O) -> u8; // Lake.GitRepo.branchExists def (@& Object, Object, Void) : UInt8
-        l_Lake_GitRepo_branchExists___boxed(O, O, O) -> O; // Lake.GitRepo.branchExists (boxed)
-        l_Lake_GitRepo_captureGit(O, O, O) -> O; // Lake.GitRepo.captureGit def (Object, Object, Object, Void) : Object
-        l_Lake_GitRepo_captureGit___boxed(O, O, O, O) -> O; // Lake.GitRepo.captureGit (boxed)
-        l_Lake_GitRepo_captureGit_x3f(O, O) -> O; // Lake.GitRepo.captureGit? def (Object, Object, Void) : TObject
-        l_Lake_GitRepo_captureGit_x3f___boxed(O, O, O) -> O; // Lake.GitRepo.captureGit? (boxed)
-        l_Lake_GitRepo_checkoutBranch(O, O, O) -> O; // Lake.GitRepo.checkoutBranch def (Object, Object, Object, Void) : Object
-        l_Lake_GitRepo_checkoutBranch___boxed(O, O, O, O) -> O; // Lake.GitRepo.checkoutBranch (boxed)
-        l_Lake_GitRepo_checkoutDetach(O, O, O) -> O; // Lake.GitRepo.checkoutDetach def (Object, Object, Object, Void) : Object
-        l_Lake_GitRepo_checkoutDetach___boxed(O, O, O, O) -> O; // Lake.GitRepo.checkoutDetach (boxed)
-        l_Lake_GitRepo_clean(O, O) -> O; // Lake.GitRepo.clean def (Object, Object, Void) : Object
-        l_Lake_GitRepo_clean___boxed(O, O, O) -> O; // Lake.GitRepo.clean (boxed)
-        l_Lake_GitRepo_clone(O, O, O) -> O; // Lake.GitRepo.clone def (Object, Object, Object, Void) : Object
-        l_Lake_GitRepo_clone___boxed(O, O, O, O) -> O; // Lake.GitRepo.clone (boxed)
-        l_Lake_GitRepo_dirExists(O) -> u8; // Lake.GitRepo.dirExists def (@& Object, Void) : UInt8
-        l_Lake_GitRepo_dirExists___boxed(O, O) -> O; // Lake.GitRepo.dirExists (boxed)
-        l_Lake_GitRepo_execGit(O, O, O) -> O; // Lake.GitRepo.execGit def (Object, Object, Object, Void) : Object
-        l_Lake_GitRepo_execGit___boxed(O, O, O, O) -> O; // Lake.GitRepo.execGit (boxed)
-        l_Lake_GitRepo_fetch(O, O, O) -> O; // Lake.GitRepo.fetch def (Object, Object, Object, Void) : Object
-        l_Lake_GitRepo_fetchRevision_x3f(O, O, O, O) -> O; // Lake.GitRepo.fetchRevision? def (Object, Object, Object, Object, Void) : Object
-        l_Lake_GitRepo_fetchRevision_x3f___boxed(O, O, O, O, O) -> O; // Lake.GitRepo.fetchRevision? (boxed)
-        l_Lake_GitRepo_fetch___boxed(O, O, O, O) -> O; // Lake.GitRepo.fetch (boxed)
-        l_Lake_GitRepo_findCommit_x3f(O, O) -> O; // Lake.GitRepo.findCommit? def (Object, Object, Void) : TObject
-        l_Lake_GitRepo_findCommit_x3f___boxed(O, O, O) -> O; // Lake.GitRepo.findCommit? (boxed)
-        l_Lake_GitRepo_findRemoteRevision(O, O, O, O) -> O; // Lake.GitRepo.findRemoteRevision def (Object, TObject, Object, Object, Void) : Object
-        l_Lake_GitRepo_findRemoteRevision___boxed(O, O, O, O, O) -> O; // Lake.GitRepo.findRemoteRevision (boxed)
-        l_Lake_GitRepo_findTag_x3f(O, O) -> O; // Lake.GitRepo.findTag? def (Object, Object, Void) : TObject
-        l_Lake_GitRepo_findTag_x3f___boxed(O, O, O) -> O; // Lake.GitRepo.findTag? (boxed)
-        l_Lake_GitRepo_gcAuto(O, O) -> O; // Lake.GitRepo.gcAuto def (Object, Object, Void) : Object
-        l_Lake_GitRepo_gcAuto___boxed(O, O, O) -> O; // Lake.GitRepo.gcAuto (boxed)
-        l_Lake_GitRepo_getFilteredRemoteUrl_x3f(O, O) -> O; // Lake.GitRepo.getFilteredRemoteUrl? def (Object, Object, Void) : TObject
-        l_Lake_GitRepo_getFilteredRemoteUrl_x3f___boxed(O, O, O) -> O; // Lake.GitRepo.getFilteredRemoteUrl? (boxed)
-        l_Lake_GitRepo_getHeadRevision(O, O) -> O; // Lake.GitRepo.getHeadRevision def (Object, Object, Void) : Object
-        l_Lake_GitRepo_getHeadRevision___boxed(O, O, O) -> O; // Lake.GitRepo.getHeadRevision (boxed)
         l_Lake_GitRepo_getHeadRevision_x3f(O) -> O; // Lake.GitRepo.getHeadRevision? def (Object, Void) : TObject
         l_Lake_GitRepo_getHeadRevision_x3f___boxed(O, O) -> O; // Lake.GitRepo.getHeadRevision? (boxed)
-        l_Lake_GitRepo_getHeadRevisions(O, O, O) -> O; // Lake.GitRepo.getHeadRevisions def (Object, TObject, Object, Void) : Object
-        l_Lake_GitRepo_getHeadRevisions___boxed(O, O, O, O) -> O; // Lake.GitRepo.getHeadRevisions (boxed)
-        l_Lake_GitRepo_getRemoteUrl_x3f(O, O) -> O; // Lake.GitRepo.getRemoteUrl? def (Object, Object, Void) : TObject
-        l_Lake_GitRepo_getRemoteUrl_x3f___boxed(O, O, O) -> O; // Lake.GitRepo.getRemoteUrl? (boxed)
-        l_Lake_GitRepo_getTags(O) -> O; // Lake.GitRepo.getTags def (Object, Void) : TObject
-        l_Lake_GitRepo_getTags___boxed(O, O) -> O; // Lake.GitRepo.getTags (boxed)
-        l_Lake_GitRepo_gitExists(O) -> u8; // Lake.GitRepo.gitExists def (Object, Void) : UInt8
-        l_Lake_GitRepo_gitExists___boxed(O, O) -> O; // Lake.GitRepo.gitExists (boxed)
         l_Lake_GitRepo_hasDiff(O) -> u8; // Lake.GitRepo.hasDiff def (Object, Void) : UInt8
         l_Lake_GitRepo_hasDiff___boxed(O, O) -> O; // Lake.GitRepo.hasDiff (boxed)
-        l_Lake_GitRepo_hasNoDiff(O) -> u8; // Lake.GitRepo.hasNoDiff def (Object, Void) : UInt8
-        l_Lake_GitRepo_hasNoDiff___boxed(O, O) -> O; // Lake.GitRepo.hasNoDiff (boxed)
-        l_Lake_GitRepo_insideWorkTree(O) -> u8; // Lake.GitRepo.insideWorkTree def (Object, Void) : UInt8
-        l_Lake_GitRepo_insideWorkTree___boxed(O, O) -> O; // Lake.GitRepo.insideWorkTree (boxed)
-        l_Lake_GitRepo_pruneRemote(O, O, O) -> O; // Lake.GitRepo.pruneRemote def (Object, Object, Object, Void) : Object
-        l_Lake_GitRepo_pruneRemote___boxed(O, O, O, O) -> O; // Lake.GitRepo.pruneRemote (boxed)
-        l_Lake_GitRepo_quietInit(O, O) -> O; // Lake.GitRepo.quietInit def (Object, Object, Void) : Object
-        l_Lake_GitRepo_quietInit___boxed(O, O, O) -> O; // Lake.GitRepo.quietInit (boxed)
-        l_Lake_GitRepo_resolveRemoteRevision(O, O, O, O) -> O; // Lake.GitRepo.resolveRemoteRevision def (Object, Object, Object, Object, Void) : Object
-        l_Lake_GitRepo_resolveRemoteRevision___boxed(O, O, O, O, O) -> O; // Lake.GitRepo.resolveRemoteRevision (boxed)
-        l_Lake_GitRepo_resolveRevision(O, O, O) -> O; // Lake.GitRepo.resolveRevision def (Object, Object, Object, Void) : Object
-        l_Lake_GitRepo_resolveRevision___boxed(O, O, O, O) -> O; // Lake.GitRepo.resolveRevision (boxed)
-        l_Lake_GitRepo_resolveRevision_x3f(O, O) -> O; // Lake.GitRepo.resolveRevision? def (Object, Object, Void) : TObject
-        l_Lake_GitRepo_resolveRevision_x3f___boxed(O, O, O) -> O; // Lake.GitRepo.resolveRevision? (boxed)
-        l_Lake_GitRepo_revisionExists(O, O) -> u8; // Lake.GitRepo.revisionExists def (Object, Object, Void) : UInt8
-        l_Lake_GitRepo_revisionExists___boxed(O, O, O) -> O; // Lake.GitRepo.revisionExists (boxed)
-        l_Lake_GitRepo_setRemoteUrl(O, O, O, O) -> O; // Lake.GitRepo.setRemoteUrl def (Object, Object, Object, Object, Void) : Object
-        l_Lake_GitRepo_setRemoteUrl___boxed(O, O, O, O, O) -> O; // Lake.GitRepo.setRemoteUrl (boxed)
-        l_Lake_GitRepo_testGit(O, O) -> u8; // Lake.GitRepo.testGit def (Object, Object, Void) : UInt8
-        l_Lake_GitRepo_testGit___boxed(O, O, O) -> O; // Lake.GitRepo.testGit (boxed)
     ];
     aliases [l_Lake_GitRepo_cwd, l_Lake_GitRepo_instCoeFilePath, l_Lake_GitRepo_instToString, l_Lake_GitRev_fetchHead, l_Lake_GitRev_head, l_Lake_Git_defaultRemote, l_Lake_Git_upstreamBranch];
     globals [];
@@ -3283,6 +4041,142 @@ lean_obj::export! {
         fn l_Lake_GitRev_withRemote(x0: lean_obj::LString, x1: &lean_obj::LString) -> lean_obj::LString;
         boxed l_Lake_GitRev_withRemote___boxed;
     }
+    port "Lake.GitRepo.dirExists" = crate::util::git::dir_exists {
+        fn l_Lake_GitRepo_dirExists(x0: &lean_obj::Obj, x1: void) -> bool;
+        boxed l_Lake_GitRepo_dirExists___boxed;
+    }
+    port "Lake.GitRepo.gitExists" = crate::util::git::git_exists {
+        fn l_Lake_GitRepo_gitExists(x0: lean_obj::Obj, x1: void) -> bool;
+        boxed l_Lake_GitRepo_gitExists___boxed;
+    }
+    port "Lake.GitRepo.captureGit" = crate::util::git::capture_git {
+        fn l_Lake_GitRepo_captureGit(x0: lean_obj::LArray<lean_obj::LString>, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lake_GitRepo_captureGit___boxed;
+    }
+    port "Lake.GitRepo.captureGit?" = crate::util::git::capture_git_q {
+        fn l_Lake_GitRepo_captureGit_x3f(x0: lean_obj::LArray<lean_obj::LString>, x1: lean_obj::Obj, x2: void) -> lean_types::Option<lean_obj::LString>;
+        boxed l_Lake_GitRepo_captureGit_x3f___boxed;
+    }
+    port "Lake.GitRepo.execGit" = crate::util::git::exec_git {
+        fn l_Lake_GitRepo_execGit(x0: lean_obj::LArray<lean_obj::LString>, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lake_GitRepo_execGit___boxed;
+    }
+    port "Lake.GitRepo.testGit" = crate::util::git::test_git {
+        fn l_Lake_GitRepo_testGit(x0: lean_obj::LArray<lean_obj::LString>, x1: lean_obj::Obj, x2: void) -> bool;
+        boxed l_Lake_GitRepo_testGit___boxed;
+    }
+    port "Lake.GitRepo.clone" = crate::util::git::clone {
+        fn l_Lake_GitRepo_clone(x0: lean_obj::LString, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lake_GitRepo_clone___boxed;
+    }
+    port "Lake.GitRepo.quietInit" = crate::util::git::quiet_init {
+        fn l_Lake_GitRepo_quietInit(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lake_GitRepo_quietInit___boxed;
+    }
+    port "Lake.GitRepo.bareInit" = crate::util::git::bare_init {
+        fn l_Lake_GitRepo_bareInit(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lake_GitRepo_bareInit___boxed;
+    }
+    port "Lake.GitRepo.gcAuto" = crate::util::git::gc_auto {
+        fn l_Lake_GitRepo_gcAuto(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lake_GitRepo_gcAuto___boxed;
+    }
+    port "Lake.GitRepo.clean" = crate::util::git::clean {
+        fn l_Lake_GitRepo_clean(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lake_GitRepo_clean___boxed;
+    }
+    port "Lake.GitRepo.insideWorkTree" = crate::util::git::inside_work_tree {
+        fn l_Lake_GitRepo_insideWorkTree(x0: lean_obj::Obj, x1: void) -> bool;
+        boxed l_Lake_GitRepo_insideWorkTree___boxed;
+    }
+    port "Lake.GitRepo.fetch" = crate::util::git::fetch {
+        fn l_Lake_GitRepo_fetch(x0: lean_obj::Obj, x1: lean_obj::LString, x2: lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lake_GitRepo_fetch___boxed;
+    }
+    port "Lake.GitRepo.addWorktreeDetach" = crate::util::git::add_worktree_detach {
+        fn l_Lake_GitRepo_addWorktreeDetach(x0: lean_types::init::system::file_path::FilePath, x1: lean_obj::LString, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lake_GitRepo_addWorktreeDetach___boxed;
+    }
+    port "Lake.GitRepo.checkoutBranch" = crate::util::git::checkout_branch {
+        fn l_Lake_GitRepo_checkoutBranch(x0: lean_obj::LString, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lake_GitRepo_checkoutBranch___boxed;
+    }
+    port "Lake.GitRepo.checkoutDetach" = crate::util::git::checkout_detach {
+        fn l_Lake_GitRepo_checkoutDetach(x0: lean_obj::LString, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lake_GitRepo_checkoutDetach___boxed;
+    }
+    port "Lake.GitRepo.resolveRevision?" = crate::util::git::resolve_revision_q {
+        fn l_Lake_GitRepo_resolveRevision_x3f(x0: lean_obj::LString, x1: lean_obj::Obj, x2: void) -> lean_types::Option<lean_obj::LString>;
+        boxed l_Lake_GitRepo_resolveRevision_x3f___boxed;
+    }
+    port "Lake.GitRepo.findCommit?" = crate::util::git::find_commit_q {
+        fn l_Lake_GitRepo_findCommit_x3f(x0: lean_obj::LString, x1: lean_obj::Obj, x2: void) -> lean_types::Option<lean_obj::LString>;
+        boxed l_Lake_GitRepo_findCommit_x3f___boxed;
+    }
+    port "Lake.GitRepo.resolveRevision" = crate::util::git::resolve_revision {
+        fn l_Lake_GitRepo_resolveRevision(x0: lean_obj::LString, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lake_GitRepo_resolveRevision___boxed;
+    }
+    port "Lake.GitRepo.getHeadRevision" = crate::util::git::get_head_revision {
+        fn l_Lake_GitRepo_getHeadRevision(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lake_GitRepo_getHeadRevision___boxed;
+    }
+    port "Lake.GitRepo.fetchRevision?" = crate::util::git::fetch_revision_q {
+        fn l_Lake_GitRepo_fetchRevision_x3f(x0: lean_obj::Obj, x1: lean_obj::LString, x2: lean_obj::LString, x3: lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lake_GitRepo_fetchRevision_x3f___boxed;
+    }
+    port "Lake.GitRepo.getHeadRevisions" = crate::util::git::get_head_revisions {
+        fn l_Lake_GitRepo_getHeadRevisions(x0: lean_obj::Obj, x1: lean_obj::Nat, x2: lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lake_GitRepo_getHeadRevisions___boxed;
+    }
+    port "Lake.GitRepo.resolveRemoteRevision" = crate::util::git::resolve_remote_revision {
+        fn l_Lake_GitRepo_resolveRemoteRevision(x0: lean_obj::LString, x1: lean_obj::LString, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lake_GitRepo_resolveRemoteRevision___boxed;
+    }
+    port "Lake.GitRepo.findRemoteRevision" = crate::util::git::find_remote_revision {
+        fn l_Lake_GitRepo_findRemoteRevision(x0: lean_obj::Obj, x1: lean_types::Option<lean_obj::LString>, x2: lean_obj::LString, x3: lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lake_GitRepo_findRemoteRevision___boxed;
+    }
+    port "Lake.GitRepo.branchExists" = crate::util::git::branch_exists {
+        fn l_Lake_GitRepo_branchExists(x0: &lean_obj::LString, x1: lean_obj::Obj, x2: void) -> bool;
+        boxed l_Lake_GitRepo_branchExists___boxed;
+    }
+    port "Lake.GitRepo.revisionExists" = crate::util::git::revision_exists {
+        fn l_Lake_GitRepo_revisionExists(x0: lean_obj::LString, x1: lean_obj::Obj, x2: void) -> bool;
+        boxed l_Lake_GitRepo_revisionExists___boxed;
+    }
+    port "Lake.GitRepo.getTags" = crate::util::git::get_tags {
+        fn l_Lake_GitRepo_getTags(x0: lean_obj::Obj, x1: void) -> lean_types::List<lean_obj::LString>;
+        boxed l_Lake_GitRepo_getTags___boxed;
+    }
+    port "Lake.GitRepo.findTag?" = crate::util::git::find_tag_q {
+        fn l_Lake_GitRepo_findTag_x3f(x0: lean_obj::LString, x1: lean_obj::Obj, x2: void) -> lean_types::Option<lean_obj::LString>;
+        boxed l_Lake_GitRepo_findTag_x3f___boxed;
+    }
+    port "Lake.GitRepo.getRemoteUrl?" = crate::util::git::get_remote_url_q {
+        fn l_Lake_GitRepo_getRemoteUrl_x3f(x0: lean_obj::LString, x1: lean_obj::Obj, x2: void) -> lean_types::Option<lean_obj::LString>;
+        boxed l_Lake_GitRepo_getRemoteUrl_x3f___boxed;
+    }
+    port "Lake.GitRepo.getFilteredRemoteUrl?" = crate::util::git::get_filtered_remote_url_q {
+        fn l_Lake_GitRepo_getFilteredRemoteUrl_x3f(x0: lean_obj::LString, x1: lean_obj::Obj, x2: void) -> lean_types::Option<lean_obj::LString>;
+        boxed l_Lake_GitRepo_getFilteredRemoteUrl_x3f___boxed;
+    }
+    port "Lake.GitRepo.addRemote" = crate::util::git::add_remote {
+        fn l_Lake_GitRepo_addRemote(x0: lean_obj::LString, x1: lean_obj::LString, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lake_GitRepo_addRemote___boxed;
+    }
+    port "Lake.GitRepo.setRemoteUrl" = crate::util::git::set_remote_url {
+        fn l_Lake_GitRepo_setRemoteUrl(x0: lean_obj::LString, x1: lean_obj::LString, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lake_GitRepo_setRemoteUrl___boxed;
+    }
+    port "Lake.GitRepo.pruneRemote" = crate::util::git::prune_remote {
+        fn l_Lake_GitRepo_pruneRemote(x0: lean_obj::LString, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lake_GitRepo_pruneRemote___boxed;
+    }
+    port "Lake.GitRepo.hasNoDiff" = crate::util::git::has_no_diff {
+        fn l_Lake_GitRepo_hasNoDiff(x0: lean_obj::Obj, x1: void) -> bool;
+        boxed l_Lake_GitRepo_hasNoDiff___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -3293,20 +4187,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_System_IO] meta [];
     forward [
-        l_Lake_copyDirAll(O, O) -> O; // Lake.copyDirAll def (Object, Object, Void) : Object
-        l_Lake_copyDirAll___boxed(O, O, O) -> O; // Lake.copyDirAll (boxed)
-        l_Lake_copyFile(O, O) -> O; // Lake.copyFile def (@& Object, @& Object, Void) : Object
-        l_Lake_copyFile___boxed(O, O, O) -> O; // Lake.copyFile (boxed)
-        l_Lake_removeDirAllIfExists(O) -> O; // Lake.removeDirAllIfExists def (@& Object, Void) : Object
-        l_Lake_removeDirAllIfExists___boxed(O, O) -> O; // Lake.removeDirAllIfExists (boxed)
-        l_Lake_resolvePath(O) -> O; // Lake.resolvePath def (Object, Void) : Object
-        l_Lake_resolvePath___boxed(O, O) -> O; // Lake.resolvePath (boxed)
-        l_Lake_resolvePath_x3f(O) -> O; // Lake.resolvePath? def (Object, Void) : TObject
-        l_Lake_resolvePath_x3f___boxed(O, O) -> O; // Lake.resolvePath? (boxed)
-        l_Lake_writeBinFileIfNew(O, O) -> O; // Lake.writeBinFileIfNew def (@& Object, @& Object, Void) : Object
-        l_Lake_writeBinFileIfNew___boxed(O, O, O) -> O; // Lake.writeBinFileIfNew (boxed)
-        l_Lake_writeFileIfNew(O, O) -> O; // Lake.writeFileIfNew def (@& Object, @& Object, Void) : Object
-        l_Lake_writeFileIfNew___boxed(O, O, O) -> O; // Lake.writeFileIfNew (boxed)
     ];
     aliases [];
     globals [];
@@ -3318,6 +4198,34 @@ lean_obj::export! {
     port "Lake.removeFileIfExists" = crate::util::io::remove_file_if_exists {
         fn l_Lake_removeFileIfExists(x0: &lean_types::init::system::file_path::FilePath, x1: void) -> eio ();
         boxed l_Lake_removeFileIfExists___boxed;
+    }
+    port "Lake.resolvePath" = crate::util::io::resolve_path {
+        fn l_Lake_resolvePath(x0: lean_types::init::system::file_path::FilePath, x1: void) -> lean_types::init::system::file_path::FilePath;
+        boxed l_Lake_resolvePath___boxed;
+    }
+    port "Lake.resolvePath?" = crate::util::io::resolve_path_q {
+        fn l_Lake_resolvePath_x3f(x0: lean_types::init::system::file_path::FilePath, x1: void) -> lean_types::Option<lean_types::init::system::file_path::FilePath>;
+        boxed l_Lake_resolvePath_x3f___boxed;
+    }
+    port "Lake.writeFileIfNew" = crate::util::io::write_file_if_new {
+        fn l_Lake_writeFileIfNew(x0: &lean_types::init::system::file_path::FilePath, x1: &lean_obj::LString, x2: void) -> eio ();
+        boxed l_Lake_writeFileIfNew___boxed;
+    }
+    port "Lake.writeBinFileIfNew" = crate::util::io::write_bin_file_if_new {
+        fn l_Lake_writeBinFileIfNew(x0: &lean_types::init::system::file_path::FilePath, x1: &lean_types::ByteArray, x2: void) -> eio ();
+        boxed l_Lake_writeBinFileIfNew___boxed;
+    }
+    port "Lake.removeDirAllIfExists" = crate::util::io::remove_dir_all_if_exists {
+        fn l_Lake_removeDirAllIfExists(x0: &lean_types::init::system::file_path::FilePath, x1: void) -> eio ();
+        boxed l_Lake_removeDirAllIfExists___boxed;
+    }
+    port "Lake.copyFile" = crate::util::io::copy_file {
+        fn l_Lake_copyFile(x0: &lean_types::init::system::file_path::FilePath, x1: &lean_types::init::system::file_path::FilePath, x2: void) -> eio ();
+        boxed l_Lake_copyFile___boxed;
+    }
+    port "Lake.copyDirAll" = crate::util::io::copy_dir_all {
+        fn l_Lake_copyDirAll(x0: lean_types::init::system::file_path::FilePath, x1: lean_types::init::system::file_path::FilePath, x2: void) -> eio ();
+        boxed l_Lake_copyDirAll___boxed;
     }
 }
 
@@ -4075,10 +4983,6 @@ lean_obj::export! {
         l_Lake_ToolchainVer_pr_elim___redArg(O, O) -> O; // Lake.ToolchainVer.pr.elim._redArg def (Object, TObject) : TObject
         l_Lake_ToolchainVer_release_elim(O, O, O, O) -> O; // Lake.ToolchainVer.release.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lake_ToolchainVer_release_elim___redArg(O, O) -> O; // Lake.ToolchainVer.release.elim._redArg def (Object, TObject) : TObject
-        l_Lake_VerRange_ofClauses(O) -> O; // Lake.VerRange.ofClauses def (Object) : Object
-        l_Lake_VerRange_parse(O) -> O; // Lake.VerRange.parse def (Object) : Object
-        l_Lake_VerRange_test(O, O) -> u8; // Lake.VerRange.test def (@& Object, @& Object) : UInt8
-        l_Lake_VerRange_test___boxed(O, O) -> O; // Lake.VerRange.test (boxed)
         l_Lake_instDecidableEqStdVer_decEq(O, O) -> u8; // Lake.instDecidableEqStdVer.decEq def (@& Object, @& Object) : UInt8
         l_Lake_instDecidableEqStdVer_decEq___boxed(O, O) -> O; // Lake.instDecidableEqStdVer.decEq (boxed)
         l_Lake_instReprComparatorOp_repr(u8, O) -> O; // Lake.instReprComparatorOp.repr def (UInt8, @& TObject) : TObject
@@ -4098,7 +5002,7 @@ lean_obj::export! {
         l_Lake_instReprVerRange_repr___boxed(O, O) -> O; // Lake.instReprVerRange.repr (boxed)
         l_Lake_instReprVerRange_repr___redArg(O) -> O; // Lake.instReprVerRange.repr._redArg def (Object) : TObject
     ];
-    aliases [l_Lake_ComparatorOp_instToString, l_Lake_SemVerCore_instFromJson, l_Lake_SemVerCore_instMax, l_Lake_SemVerCore_instMin, l_Lake_SemVerCore_instToJson, l_Lake_SemVerCore_instToString, l_Lake_StdVer_instCoeSemVerCore, l_Lake_StdVer_instCoeSemVerCore__1, l_Lake_StdVer_instFromJson, l_Lake_StdVer_instMax, l_Lake_StdVer_instMin, l_Lake_StdVer_instOrd, l_Lake_StdVer_instToJson, l_Lake_StdVer_instToString, l_Lake_ToolchainVer_defaultOrigin, l_Lake_ToolchainVer_instCoeLeanVer, l_Lake_ToolchainVer_instFromJson, l_Lake_ToolchainVer_instToJson, l_Lake_ToolchainVer_instToString, l_Lake_ToolchainVer_prOrigin, l_Lake_VerComparator_instInhabited, l_Lake_VerComparator_instToString, l_Lake_VerComparator_wild, l_Lake_VerRange_instDecodeVersion, l_Lake_VerRange_instToString, l_Lake_instDecodeVersionSemVerCore, l_Lake_instDecodeVersionStdVer, l_Lake_instDecodeVersionToolchainVer, l_Lake_instInhabitedSemVerCore, l_Lake_instInhabitedSemVerCore_default, l_Lake_instInhabitedStdVer, l_Lake_instInhabitedStdVer_default, l_Lake_instInhabitedVerRange, l_Lake_instInhabitedVerRange_default, l_Lake_instOrdSemVerCore, l_Lake_instReprComparatorOp, l_Lake_instReprSemVerCore, l_Lake_instReprStdVer, l_Lake_instReprToolchainVer, l_Lake_instReprVerComparator, l_Lake_instReprVerRange, l_Lake_toolchainFileName];
+    aliases [l_Lake_ComparatorOp_instToString, l_Lake_SemVerCore_instFromJson, l_Lake_SemVerCore_instMax, l_Lake_SemVerCore_instMin, l_Lake_SemVerCore_instToJson, l_Lake_SemVerCore_instToString, l_Lake_StdVer_instCoeSemVerCore, l_Lake_StdVer_instCoeSemVerCore__1, l_Lake_StdVer_instFromJson, l_Lake_StdVer_instMax, l_Lake_StdVer_instMin, l_Lake_StdVer_instOrd, l_Lake_StdVer_instToJson, l_Lake_StdVer_instToString, l_Lake_ToolchainVer_defaultOrigin, l_Lake_ToolchainVer_instCoeLeanVer, l_Lake_ToolchainVer_instFromJson, l_Lake_ToolchainVer_instToJson, l_Lake_ToolchainVer_instToString, l_Lake_ToolchainVer_prOrigin, l_Lake_VerComparator_instInhabited, l_Lake_VerComparator_instToString, l_Lake_VerRange_instDecodeVersion, l_Lake_VerRange_instToString, l_Lake_instDecodeVersionSemVerCore, l_Lake_instDecodeVersionStdVer, l_Lake_instDecodeVersionToolchainVer, l_Lake_instInhabitedSemVerCore, l_Lake_instInhabitedSemVerCore_default, l_Lake_instInhabitedStdVer, l_Lake_instInhabitedStdVer_default, l_Lake_instInhabitedVerRange, l_Lake_instInhabitedVerRange_default, l_Lake_instOrdSemVerCore, l_Lake_instReprComparatorOp, l_Lake_instReprSemVerCore, l_Lake_instReprStdVer, l_Lake_instReprToolchainVer, l_Lake_instReprVerComparator, l_Lake_instReprVerRange, l_Lake_toolchainFileName];
     globals [l_Lake_SemVerCore_instLE, l_Lake_SemVerCore_instLT, l_Lake_StdVer_instLE, l_Lake_StdVer_instLT, l_Lake_ToolchainVer_instLE, l_Lake_ToolchainVer_instLT, l___private_Lake_Util_Version_0__Lake_ComparatorOp_parseM_trie];
     scalar_globals [l_Lake_instInhabitedComparatorOp: u8, l_Lake_instInhabitedComparatorOp_default: u8];
     port "Lake.SemVerCore.parse" = crate::util::version::sem_ver_core_parse {
@@ -4200,8 +5104,19 @@ lean_obj::export! {
     port "Lake.VerComparator.toString" = crate::util::version::ver_comparator_to_string {
         fn l_Lake_VerComparator_toString(x0: lean_obj::Obj) -> lean_obj::LString;
     }
+    global l_Lake_VerComparator_wild = crate::util::version::wild;
+    port "Lake.VerRange.parse" = crate::util::version::ver_range_parse {
+        fn l_Lake_VerRange_parse(x0: lean_obj::LString) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Obj>;
+    }
+    port "Lake.VerRange.ofClauses" = crate::util::version::of_clauses {
+        fn l_Lake_VerRange_ofClauses(x0: lean_obj::LArray<lean_obj::LArray<lean_obj::Obj>>) -> lean_obj::Obj;
+    }
+    port "Lake.VerRange.test" = crate::util::version::ver_range_test {
+        fn l_Lake_VerRange_test(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> bool;
+        boxed l_Lake_VerRange_test___boxed;
+    }
 }
 
 lean_obj::export! {
-    entry_points [lake_build_actions, lake_build_infos, lake_build_key, lake_build_moduleartifacts, lake_build_trace, lake_cli_error, lake_cli_help, lake_cli_init, lake_config_artifact, lake_config_cache, lake_config_configdecl, lake_config_dependency, lake_config_env, lake_config_facetconfig, lake_config_glob, lake_config_installpath, lake_config_kinds, lake_config_lakeconfig, lake_config_lang, lake_config_leanconfig, lake_config_leanexe, lake_config_leanlib, lake_config_leanlibconfig, lake_config_module, lake_config_outformat, lake_config_package, lake_config_pattern, lake_config_workspace, lake_load_config, lake_load_lean, lake_load_lean_eval, lake_load_manifest, lake_load_materialize, lake_load_package, lake_load_resolve, lake_load_workspace, lake_toml_data_datetime, lake_toml_data_value, lake_util_casing, lake_util_cycle, lake_util_date, lake_util_error, lake_util_exit, lake_util_filepath, lake_util_git, lake_util_io, lake_util_jsonobject, lake_util_log, lake_util_message, lake_util_name, lake_util_nativelib, lake_util_opaque, lake_util_proc, lake_util_string, lake_util_url, lake_util_version];
+    entry_points [lake_build_actions, lake_build_common, lake_build_infos, lake_build_key, lake_build_moduleartifacts, lake_build_trace, lake_cli_check, lake_cli_error, lake_cli_help, lake_cli_init, lake_config_artifact, lake_config_cache, lake_config_configdecl, lake_config_dependency, lake_config_env, lake_config_facetconfig, lake_config_glob, lake_config_installpath, lake_config_kinds, lake_config_lakeconfig, lake_config_lang, lake_config_leanconfig, lake_config_leanexe, lake_config_leanlib, lake_config_leanlibconfig, lake_config_module, lake_config_outformat, lake_config_package, lake_config_pattern, lake_config_workspace, lake_load_config, lake_load_lean, lake_load_lean_eval, lake_load_manifest, lake_load_materialize, lake_load_package, lake_load_resolve, lake_load_workspace, lake_toml_data_datetime, lake_toml_data_value, lake_util_casing, lake_util_cycle, lake_util_date, lake_util_error, lake_util_exit, lake_util_filepath, lake_util_git, lake_util_io, lake_util_jsonobject, lake_util_log, lake_util_message, lake_util_name, lake_util_nativelib, lake_util_opaque, lake_util_proc, lake_util_string, lake_util_url, lake_util_version];
 }
