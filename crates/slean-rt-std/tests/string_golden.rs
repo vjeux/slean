@@ -1,10 +1,15 @@
 //! slean-rt-std's string functions against their recorded results (tests/golden/strings.txt), on
 //! ASCII, multi-byte and empty strings, at every position, inside characters, past the end and
-//! at positions too big for a `usize`. The results were recorded when these functions matched
-//! slean-rt's C entries, the code they replaced (string_parity.rs held that comparison).
+//! at positions too big for a `usize`, and on every slice between character boundaries. The
+//! results were recorded when these functions matched slean-rt's C entries, the code they
+//! replaced (a parity test held that comparison until the entries moved here).
 //! `SLEAN_BLESS=1` rewrites the file from the current functions.
 
 use lean_obj::{LByteArray, LString, Nat};
+use lean_types::init::data::string::defs::{Slice, SliceApi, StringPos, StringPosApi};
+use lean_types::init::prelude::{PosRaw, PosRawApi};
+use lean_types::prelude::*;
+use lean_types::{Boxed, List};
 use slean_rt_std::string as s;
 use std::fmt::Write;
 
@@ -101,6 +106,26 @@ fn render() -> String {
             );
         }
     }
+    for st in STRINGS {
+        let cs: List<Boxed<u32>> =
+            List::from_vec(st.chars().map(|c| Boxed::new(c as u32)).collect());
+        let _ = writeln!(out, "mk {st:?}: {}", show(&s::mk_list(cs)));
+        let l = LString::new(st);
+        let sl = slices(st, &l);
+        for (b, e, x) in &sl {
+            let fast = s::utf8_extract_fast_nat(&l, &Nat::small(*b), &Nat::small(*e));
+            let lt: String = sl
+                .iter()
+                .map(|(_, _, y)| if s::slice_dec_lt(x, y) { '1' } else { '0' })
+                .collect();
+            let _ = writeln!(
+                out,
+                "{st:?} {b}..{e}: extract_fast {} slice_hash {} slice_lt {lt}",
+                show(&fast),
+                s::slice_hash_obj(x)
+            );
+        }
+    }
     for n in [0, 7, 10, 12345, usize::MAX] {
         let _ = writeln!(out, "of_usize {n}: {}", show(&s::of_usize(n)));
     }
@@ -134,4 +159,42 @@ fn strings_match_the_recorded_results() {
         assert_eq!(g, w, "line {}", n + 1);
     }
     assert_eq!(got.lines().count(), want.lines().count(), "line count");
+}
+
+/// The slices of `l` between character boundaries, with their byte ranges.
+fn slices(st: &str, l: &LString) -> Vec<(usize, usize, Slice)> {
+    let bounds: Vec<usize> = st
+        .char_indices()
+        .map(|(i, _)| i)
+        .chain([st.len()])
+        .collect();
+    let mut v = Vec::new();
+    for &b in &bounds {
+        for &e in &bounds {
+            if b <= e {
+                let pos = |n: usize| StringPos::mk(PosRaw::mk(Nat::small(n)));
+                v.push((b, e, Slice::mk(l.clone(), pos(b), pos(e))));
+            }
+        }
+    }
+    v
+}
+
+/// spec 010 FR11: `String.set` of an ASCII character over an ASCII one writes in place when the
+/// string is exclusive, as Lean's runtime does, and copies a shared one.
+#[test]
+fn set_writes_in_place_when_exclusive() {
+    use lean_obj::ffi::as_raw;
+    let l = LString::new("hello");
+    let p = as_raw(&l);
+    let r = s::utf8_set(l, &Nat::small(1), 'a' as u32);
+    assert_eq!(as_raw(&r), p, "in place");
+    assert_eq!(r.as_bytes(), b"hallo");
+    let shared = r.clone();
+    let r2 = s::utf8_set(r, &Nat::small(0), 'c' as u32);
+    assert_ne!(as_raw(&r2), as_raw(&shared), "a shared string is copied");
+    assert_eq!(
+        (r2.as_bytes(), shared.as_bytes()),
+        (&b"callo"[..], &b"hallo"[..])
+    );
 }

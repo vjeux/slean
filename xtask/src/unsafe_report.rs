@@ -235,7 +235,7 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
 /// and the porting crates migrating onto lean-types: budgets that may only go down (spec 003 FR2,
 /// FR1). A crate leaves this list for TIER1_BUDGETS once audited, or for FORBID once at zero.
 pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
-    ("slean-rt-core", 1010),
+    ("slean-rt-core", 1004),
     ("slean-ir", 178),
     ("slean-kernel-lean", 176),
     ("slean-olean-abi", 217),

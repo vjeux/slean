@@ -22,6 +22,11 @@ lean_obj::export! {
     native fn lean_string_utf8_extract(s: &lean_obj::LString, b: &lean_obj::Nat, e: &lean_obj::Nat) -> lean_obj::LString = crate::string::utf8_extract;
     native fn lean_string_utf8_prev(s: &lean_obj::LString, i: &lean_obj::Nat) -> lean_obj::Nat = crate::string::utf8_prev;
     native fn lean_string_utf8_set(s: lean_obj::LString, i: &lean_obj::Nat, c: u32) -> lean_obj::LString = crate::string::utf8_set;
+    native fn lean_string_utf8_get_opt(s: &lean_obj::LString, i: &lean_obj::Nat) -> lean_types::Option<lean_types::Boxed<u32>> = crate::string::utf8_get_opt_obj;
+    native fn lean_string_mk(cs: lean_types::List<lean_types::Boxed<u32>>) -> lean_obj::LString = crate::string::mk_list;
+    native fn lean_string_utf8_extract_fast(s: &lean_obj::LString, b: &lean_obj::Nat, e: &lean_obj::Nat) -> lean_obj::LString = crate::string::utf8_extract_fast_nat;
+    native fn lean_slice_hash(s: &lean_types::init::data::string::defs::Slice) -> u64 = crate::string::slice_hash_obj;
+    native fn lean_slice_dec_lt(a: &lean_types::init::data::string::defs::Slice, b: &lean_types::init::data::string::defs::Slice) -> bool = crate::string::slice_dec_lt;
     native fn lean_array_mk(l: lean_types::List<lean_obj::Obj>) -> lean_obj::LArray<lean_obj::Obj> = crate::array::array_mk;
     native fn lean_array_to_list(a: lean_obj::LArray<lean_obj::Obj>) -> lean_types::List<lean_obj::Obj> = crate::array::array_to_list;
     native fn lean_mk_array(n: lean_obj::Nat, v: lean_obj::Obj) -> lean_obj::LArray<lean_obj::Obj> = crate::array::mk_array_owned;

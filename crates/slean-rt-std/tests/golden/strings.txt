@@ -1366,6 +1366,129 @@
 "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" "a😀b": eq false lt false compare 2 append "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀a😀b"/9
 "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" "日本語": eq false lt true compare 0 append "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀日本語"/9
 "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀": eq true lt false compare 1 append "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/12
+mk "": ""/0
+"" 0..0: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 0
+mk "a": "a"/1
+"a" 0..0: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 010
+"a" 0..1: extract_fast "a"/1 slice_hash 15917291556903334389 slice_lt 000
+"a" 1..1: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 010
+mk "hello": "hello"/5
+"hello" 0..0: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 011111011110111011010
+"hello" 0..1: extract_fast "h"/1 slice_hash 15598372446745583797 slice_lt 001111000000111011010
+"hello" 0..2: extract_fast "he"/2 slice_hash 10382539506755952630 slice_lt 000111000000111011010
+"hello" 0..3: extract_fast "hel"/3 slice_hash 17964072453242809250 slice_lt 000011000000111011010
+"hello" 0..4: extract_fast "hell"/4 slice_hash 7410460370566714961 slice_lt 000001000000111011010
+"hello" 0..5: extract_fast "hello"/5 slice_hash 9821865621596011261 slice_lt 000000000000111011010
+"hello" 1..1: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 011111011110111011010
+"hello" 1..2: extract_fast "e"/1 slice_hash 1489474827855109852 slice_lt 011111001110111011010
+"hello" 1..3: extract_fast "el"/2 slice_hash 1250082070672125555 slice_lt 011111000110111011010
+"hello" 1..4: extract_fast "ell"/3 slice_hash 8787115975291499812 slice_lt 011111000010111011010
+"hello" 1..5: extract_fast "ello"/4 slice_hash 1012171990968237494 slice_lt 011111000000111011010
+"hello" 2..2: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 011111011110111011010
+"hello" 2..3: extract_fast "l"/1 slice_hash 13110760720460257827 slice_lt 000000000000011001010
+"hello" 2..4: extract_fast "ll"/2 slice_hash 4028385504774843091 slice_lt 000000000000001001010
+"hello" 2..5: extract_fast "llo"/3 slice_hash 17251367293030892811 slice_lt 000000000000000001010
+"hello" 3..3: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 011111011110111011010
+"hello" 3..4: extract_fast "l"/1 slice_hash 13110760720460257827 slice_lt 000000000000011001010
+"hello" 3..5: extract_fast "lo"/2 slice_hash 9942418676787815235 slice_lt 000000000000000000010
+"hello" 4..4: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 011111011110111011010
+"hello" 4..5: extract_fast "o"/1 slice_hash 1720370409040345145 slice_lt 000000000000000000000
+"hello" 5..5: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 011111011110111011010
+mk "héllo": "héllo"/5
+"héllo" 0..0: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 011111011110111011010
+"héllo" 0..1: extract_fast "h"/1 slice_hash 15598372446745583797 slice_lt 001111011110111011010
+"héllo" 0..3: extract_fast "hé"/2 slice_hash 8654996017344336611 slice_lt 000111011110111011010
+"héllo" 0..4: extract_fast "hél"/3 slice_hash 12994144001629540377 slice_lt 000011011110111011010
+"héllo" 0..5: extract_fast "héll"/4 slice_hash 5088875935141772874 slice_lt 000001011110111011010
+"héllo" 0..6: extract_fast "héllo"/5 slice_hash 18129298664182168036 slice_lt 000000011110111011010
+"héllo" 1..1: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 011111011110111011010
+"héllo" 1..3: extract_fast "é"/1 slice_hash 9832775717084913874 slice_lt 000000001110000000000
+"héllo" 1..4: extract_fast "él"/2 slice_hash 10345703351819216695 slice_lt 000000000110000000000
+"héllo" 1..5: extract_fast "éll"/3 slice_hash 14764015329496391605 slice_lt 000000000010000000000
+"héllo" 1..6: extract_fast "éllo"/4 slice_hash 2979950484794234192 slice_lt 000000000000000000000
+"héllo" 3..3: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 011111011110111011010
+"héllo" 3..4: extract_fast "l"/1 slice_hash 13110760720460257827 slice_lt 000000011110011001010
+"héllo" 3..5: extract_fast "ll"/2 slice_hash 4028385504774843091 slice_lt 000000011110001001010
+"héllo" 3..6: extract_fast "llo"/3 slice_hash 17251367293030892811 slice_lt 000000011110000001010
+"héllo" 4..4: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 011111011110111011010
+"héllo" 4..5: extract_fast "l"/1 slice_hash 13110760720460257827 slice_lt 000000011110011001010
+"héllo" 4..6: extract_fast "lo"/2 slice_hash 9942418676787815235 slice_lt 000000011110000000010
+"héllo" 5..5: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 011111011110111011010
+"héllo" 5..6: extract_fast "o"/1 slice_hash 1720370409040345145 slice_lt 000000011110000000000
+"héllo" 6..6: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 011111011110111011010
+mk "λx, x": "λx, x"/5
+"λx, x" 0..0: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 011111011110111011010
+"λx, x" 0..2: extract_fast "λ"/1 slice_hash 12846411820529120378 slice_lt 001111000000000000000
+"λx, x" 0..3: extract_fast "λx"/2 slice_hash 16066821154396760357 slice_lt 000111000000000000000
+"λx, x" 0..4: extract_fast "λx,"/3 slice_hash 14200337078469919216 slice_lt 000011000000000000000
+"λx, x" 0..5: extract_fast "λx, "/4 slice_hash 12509891337946582392 slice_lt 000001000000000000000
+"λx, x" 0..6: extract_fast "λx, x"/5 slice_hash 5837872405252461613 slice_lt 000000000000000000000
+"λx, x" 2..2: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 011111011110111011010
+"λx, x" 2..3: extract_fast "x"/1 slice_hash 16562859848569467201 slice_lt 011111001110000000000
+"λx, x" 2..4: extract_fast "x,"/2 slice_hash 2164751567878265218 slice_lt 011111000110000000000
+"λx, x" 2..5: extract_fast "x, "/3 slice_hash 8731238896186157819 slice_lt 011111000010000000000
+"λx, x" 2..6: extract_fast "x, x"/4 slice_hash 213764067353171194 slice_lt 011111000000000000000
+"λx, x" 3..3: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 011111011110111011010
+"λx, x" 3..4: extract_fast ","/1 slice_hash 15473034735919704609 slice_lt 011111011110011000010
+"λx, x" 3..5: extract_fast ", "/2 slice_hash 11167833338323173860 slice_lt 011111011110001000010
+"λx, x" 3..6: extract_fast ", x"/3 slice_hash 10853499919247829808 slice_lt 011111011110000000010
+"λx, x" 4..4: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 011111011110111011010
+"λx, x" 4..5: extract_fast " "/1 slice_hash 2005922715127769938 slice_lt 011111011110111001010
+"λx, x" 4..6: extract_fast " x"/2 slice_hash 9346769826533100903 slice_lt 011111011110111000010
+"λx, x" 5..5: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 011111011110111011010
+"λx, x" 5..6: extract_fast "x"/1 slice_hash 16562859848569467201 slice_lt 011111001110000000000
+"λx, x" 6..6: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 011111011110111011010
+mk "a😀b": "a😀b"/3
+"a😀b" 0..0: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 0111011010
+"a😀b" 0..1: extract_fast "a"/1 slice_hash 15917291556903334389 slice_lt 0011011010
+"a😀b" 0..5: extract_fast "a😀"/2 slice_hash 411435251911258105 slice_lt 0001011010
+"a😀b" 0..6: extract_fast "a😀b"/3 slice_hash 9885055436077806797 slice_lt 0000011010
+"a😀b" 1..1: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 0111011010
+"a😀b" 1..5: extract_fast "😀"/1 slice_hash 10513925242104159437 slice_lt 0000001000
+"a😀b" 1..6: extract_fast "😀b"/2 slice_hash 4688240332281886298 slice_lt 0000000000
+"a😀b" 5..5: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 0111011010
+"a😀b" 5..6: extract_fast "b"/1 slice_hash 15817570140490810055 slice_lt 0000011000
+"a😀b" 6..6: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 0111011010
+mk "日本語": "日本語"/3
+"日本語" 0..0: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 0111011010
+"日本語" 0..3: extract_fast "日"/1 slice_hash 10873086419166438062 slice_lt 0011011010
+"日本語" 0..6: extract_fast "日本"/2 slice_hash 15991969644044659806 slice_lt 0001011010
+"日本語" 0..9: extract_fast "日本語"/3 slice_hash 13205928937842507326 slice_lt 0000011010
+"日本語" 3..3: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 0111011010
+"日本語" 3..6: extract_fast "本"/1 slice_hash 7395971045478016011 slice_lt 0000001010
+"日本語" 3..9: extract_fast "本語"/2 slice_hash 13717077756407478277 slice_lt 0000000010
+"日本語" 6..6: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 0111011010
+"日本語" 6..9: extract_fast "語"/1 slice_hash 1843261827715746420 slice_lt 0000000000
+"日本語" 9..9: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 0111011010
+mk "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀": "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" 0..0: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 0111111011111011110111011010
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" 0..1: extract_fast "\u{7f}"/1 slice_hash 12247454108283186160 slice_lt 0011111011111011110111011010
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" 0..3: extract_fast "\u{7f}\u{80}"/2 slice_hash 861749040414678909 slice_lt 0001111011111011110111011010
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" 0..5: extract_fast "\u{7f}\u{80}߿"/3 slice_hash 12022481599253978321 slice_lt 0000111011111011110111011010
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" 0..8: extract_fast "\u{7f}\u{80}߿ࠀ"/4 slice_hash 16728656871745827850 slice_lt 0000011011111011110111011010
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" 0..11: extract_fast "\u{7f}\u{80}߿ࠀ\u{ffff}"/5 slice_hash 15670939084403868907 slice_lt 0000001011111011110111011010
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" 0..15: extract_fast "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6 slice_hash 16131428601792439881 slice_lt 0000000011111011110111011010
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" 1..1: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 0111111011111011110111011010
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" 1..3: extract_fast "\u{80}"/1 slice_hash 16703160699909099745 slice_lt 0000000001111011110111011010
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" 1..5: extract_fast "\u{80}߿"/2 slice_hash 9247795872221132553 slice_lt 0000000000111011110111011010
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" 1..8: extract_fast "\u{80}߿ࠀ"/3 slice_hash 17383643243606604488 slice_lt 0000000000011011110111011010
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" 1..11: extract_fast "\u{80}߿ࠀ\u{ffff}"/4 slice_hash 7869182097273092030 slice_lt 0000000000001011110111011010
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" 1..15: extract_fast "\u{80}߿ࠀ\u{ffff}𐀀"/5 slice_hash 3463817525657066561 slice_lt 0000000000000011110111011010
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" 3..3: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 0111111011111011110111011010
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" 3..5: extract_fast "߿"/1 slice_hash 3644661852718781009 slice_lt 0000000000000001110111011010
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" 3..8: extract_fast "߿ࠀ"/2 slice_hash 8369569057647719488 slice_lt 0000000000000000110111011010
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" 3..11: extract_fast "߿ࠀ\u{ffff}"/3 slice_hash 13472878006619506161 slice_lt 0000000000000000010111011010
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" 3..15: extract_fast "߿ࠀ\u{ffff}𐀀"/4 slice_hash 1632907256806992830 slice_lt 0000000000000000000111011010
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" 5..5: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 0111111011111011110111011010
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" 5..8: extract_fast "ࠀ"/1 slice_hash 763652986647293758 slice_lt 0000000000000000000011011010
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" 5..11: extract_fast "ࠀ\u{ffff}"/2 slice_hash 6056135875045569501 slice_lt 0000000000000000000001011010
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" 5..15: extract_fast "ࠀ\u{ffff}𐀀"/3 slice_hash 16045856161037326841 slice_lt 0000000000000000000000011010
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" 8..8: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 0111111011111011110111011010
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" 8..11: extract_fast "\u{ffff}"/1 slice_hash 18157571928787999172 slice_lt 0000000000000000000000001010
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" 8..15: extract_fast "\u{ffff}𐀀"/2 slice_hash 10637004325748450286 slice_lt 0000000000000000000000000010
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" 11..11: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 0111111011111011110111011010
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" 11..15: extract_fast "𐀀"/1 slice_hash 5942749834094437470 slice_lt 0000000000000000000000000000
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" 15..15: extract_fast ""/0 slice_hash 9877294847684254529 slice_lt 0111111011111011110111011010
 of_usize 0: "0"/1
 of_usize 7: "7"/1
 of_usize 10: "10"/2

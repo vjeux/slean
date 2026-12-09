@@ -342,3 +342,51 @@ pub fn memcmp(s1: &LString, s2: &LString, lstart: &Nat, rstart: &Nat, len: &Nat)
 pub fn slice_hash(bytes: &[u8]) -> u64 {
     slean_rt::hash::hash_str(bytes, 11)
 }
+
+/// `String.Pos.Raw.get? s i` as the `Option Char` object `lean_string_utf8_get_opt` returns.
+pub fn utf8_get_opt_obj(s: &LString, i: &Nat) -> lean_types::Option<lean_types::Boxed<u32>> {
+    use lean_types::prelude::*;
+    lean_types::Option::from_option(utf8_get_opt(s, i).map(lean_types::Boxed::new))
+}
+
+/// `String.mk cs` (`lean_string_mk`) from the `List Char` object.
+pub fn mk_list(cs: lean_types::List<lean_types::Boxed<u32>>) -> LString {
+    use lean_types::prelude::*;
+    mk(cs.iter().map(|c| c.get()))
+}
+
+/// [`utf8_extract_fast`] with the byte positions as Lean passes them (scalars: they are valid
+/// positions of `s`).
+pub fn utf8_extract_fast_nat(s: &LString, b: &Nat, e: &Nat) -> LString {
+    utf8_extract_fast(s, in_memory(b), in_memory(e))
+}
+
+/// A position of a string in memory, which is always a scalar.
+fn in_memory(n: &Nat) -> usize {
+    n.to_small()
+        .expect("a position inside a string fits a scalar")
+}
+
+/// The bytes of a `String.Slice` (`str` between `startInclusive` and `endExclusive`).
+fn slice_bytes(s: &lean_types::init::data::string::defs::Slice) -> &[u8] {
+    use lean_types::init::data::string::defs::{SliceApi, StringPosApi};
+    use lean_types::init::prelude::PosRawApi;
+    let (start, end) = (
+        in_memory(s.start_inclusive().offset().byte_idx()),
+        in_memory(s.end_exclusive().offset().byte_idx()),
+    );
+    &s.str().as_bytes()[start..end]
+}
+
+/// `hash` of a `String.Slice` (`lean_slice_hash`): its bytes hashed as a string's.
+pub fn slice_hash_obj(s: &lean_types::init::data::string::defs::Slice) -> u64 {
+    slice_hash(slice_bytes(s))
+}
+
+/// `<` on `String.Slice`s (`lean_slice_dec_lt`): their bytes compared lexicographically.
+pub fn slice_dec_lt(
+    a: &lean_types::init::data::string::defs::Slice,
+    b: &lean_types::init::data::string::defs::Slice,
+) -> bool {
+    slice_bytes(a) < slice_bytes(b)
+}
