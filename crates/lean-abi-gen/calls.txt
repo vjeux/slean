@@ -158,3 +158,4 @@ Init.Data.Repr
 Lean.EnvExtension
 Lean.Modifiers
 Lean.OriginalConstKind
+Lean.ProjFns

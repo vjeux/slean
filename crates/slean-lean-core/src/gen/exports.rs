@@ -103,6 +103,53 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_projfns = "Lean.ProjFns";
+    initializers runtime_initialize_Lean_ProjFns, meta_initialize_Lean_ProjFns, initialize_Lean_ProjFns;
+    imports [
+        Lean_EnvExtension: runtime_initialize_Lean_EnvExtension, initialize_Lean_EnvExtension;
+    ];
+    phases runtime [runtime_initialize_Lean_EnvExtension] meta [];
+    forward [
+        l_Lean_getAuxParentProjectionInfo_x3f(O, O, O, O) -> O; // Lean.getAuxParentProjectionInfo? def (Erased, Object, Object, TObject) : TObject
+        l_Lean_getAuxParentProjectionInfo_x3f___redArg(O, O, O) -> O; // Lean.getAuxParentProjectionInfo?._redArg def (Object, Object, TObject) : TObject
+        l_Lean_getProjectionFnInfo_x3f(O, O, O, O) -> O; // Lean.getProjectionFnInfo? def (Erased, Object, Object, TObject) : TObject
+        l_Lean_getProjectionFnInfo_x3f___redArg(O, O, O) -> O; // Lean.getProjectionFnInfo?._redArg def (Object, Object, TObject) : TObject
+        l_Lean_instReprAuxParentProjectionInfo_repr(O, O) -> O; // Lean.instReprAuxParentProjectionInfo.repr def (Object, @& TObject) : TObject
+        l_Lean_instReprAuxParentProjectionInfo_repr___boxed(O, O) -> O; // Lean.instReprAuxParentProjectionInfo.repr (boxed)
+        l_Lean_instReprAuxParentProjectionInfo_repr___redArg(O) -> O; // Lean.instReprAuxParentProjectionInfo.repr._redArg def (Object) : TObject
+        l_Lean_instReprProjectionFunctionInfo_repr(O, O) -> O; // Lean.instReprProjectionFunctionInfo.repr def (Object, @& TObject) : TObject
+        l_Lean_instReprProjectionFunctionInfo_repr___boxed(O, O) -> O; // Lean.instReprProjectionFunctionInfo.repr (boxed)
+        l_Lean_instReprProjectionFunctionInfo_repr___redArg(O) -> O; // Lean.instReprProjectionFunctionInfo.repr._redArg def (Object) : TObject
+        l_Lean_isProjectionFn(O, O, O, O) -> O; // Lean.isProjectionFn def (Erased, Object, Object, TObject) : TObject
+        l_Lean_isProjectionFn___redArg(O, O, O) -> O; // Lean.isProjectionFn._redArg def (Object, Object, TObject) : TObject
+    ];
+    aliases [l_Lean_instInhabitedAuxParentProjectionInfo, l_Lean_instInhabitedAuxParentProjectionInfo_default, l_Lean_instInhabitedProjectionFunctionInfo, l_Lean_instInhabitedProjectionFunctionInfo_default, l_Lean_instReprAuxParentProjectionInfo, l_Lean_instReprProjectionFunctionInfo];
+    globals [l_Lean_auxParentProjInfoExt, l_Lean_projectionFnInfoExt];
+    scalar_globals [];
+    port "Lean.addProjectionFnInfo" = crate::proj_fns::add_projection_fn_info {
+        fn l_Lean_addProjectionFnInfo(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name, x3: lean_obj::Nat, x4: lean_obj::Nat, x5: bool) -> lean_types::lean::environment::LeanEnvironment;
+        boxed l_Lean_addProjectionFnInfo___boxed;
+    }
+    port "Lean.Environment.getProjectionFnInfo?" = crate::proj_fns::get_projection_fn_info_q {
+        fn l_Lean_Environment_getProjectionFnInfo_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::proj_fns::ProjectionFunctionInfo>;
+    }
+    port "Lean.Environment.isProjectionFn" = crate::proj_fns::is_projection_fn {
+        fn l_Lean_Environment_isProjectionFn(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Environment_isProjectionFn___boxed;
+    }
+    port "Lean.Environment.getProjectionStructureName?" = crate::proj_fns::get_projection_structure_name_q {
+        fn l_Lean_Environment_getProjectionStructureName_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name>;
+    }
+    port "Lean.addAuxParentProjectionInfo" = crate::proj_fns::add_aux_parent_projection_info {
+        fn l_Lean_addAuxParentProjectionInfo(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_obj::Nat, x3: bool) -> lean_types::lean::environment::LeanEnvironment;
+        boxed l_Lean_addAuxParentProjectionInfo___boxed;
+    }
+    port "Lean.Environment.getAuxParentProjectionInfo?" = crate::proj_fns::get_aux_parent_projection_info_q {
+        fn l_Lean_Environment_getAuxParentProjectionInfo_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::proj_fns::AuxParentProjectionInfo>;
+    }
+}
+
+lean_obj::export! {
     module lean_runtime = "Lean.Runtime";
     initializers runtime_initialize_Lean_Runtime, meta_initialize_Lean_Runtime, initialize_Lean_Runtime;
     imports [
@@ -157,5 +204,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_modifiers, lean_originalconstkind, lean_privatename, lean_runtime, lean_tolevel];
+    entry_points [lean_modifiers, lean_originalconstkind, lean_privatename, lean_projfns, lean_runtime, lean_tolevel];
 }
