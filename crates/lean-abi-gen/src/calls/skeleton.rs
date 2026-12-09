@@ -518,6 +518,61 @@ pub(crate) const IMPORT_HANDLES: &[(&str, &str, usize, &str)] = &[
         12,
         "-rr--r-r-c-c",
     ),
+    // Grind's solver monads over `GoalM` (kernel's request): a reader context each.
+    (
+        "Lean.Meta.Grind.Arith.Linear.LinearM",
+        "LinearM",
+        11,
+        "-r--r-r-c-c",
+    ),
+    (
+        "Lean.Meta.Grind.Arith.Linear.OfNatModuleM",
+        "OfNatModuleM",
+        11,
+        "-r--r-r-c-c",
+    ),
+    (
+        "Lean.Meta.Grind.Arith.CommRing.SemiringM",
+        "SemiringM",
+        11,
+        "-r--r-r-c-c",
+    ),
+    (
+        "Lean.Meta.Grind.Arith.CommRing.NonCommRingM",
+        "NonCommRingM",
+        11,
+        "-r--r-r-c-c",
+    ),
+    (
+        "Lean.Meta.Grind.Arith.CommRing.NonCommSemiringM",
+        "NonCommSemiringM",
+        11,
+        "-r--r-r-c-c",
+    ),
+    ("Lean.Meta.Grind.AC.ACM", "ACM", 11, "-r--r-r-c-c"),
+    ("Lean.Meta.Grind.Order.OrderM", "OrderM", 11, "-r--r-r-c-c"),
+    // `StateRefT Search.State LinearM`.
+    (
+        "Lean.Meta.Grind.Arith.Linear.SearchM",
+        "LinearSearchM",
+        12,
+        "c-r--r-r-c-c",
+    ),
+    // The proof monads, `ReaderT ProofM.Context (StateRefT ProofM.State M)`: their states are
+    // caches keyed by pointer, restored rather than compared (spec 025 FR4).
+    (
+        "Lean.Meta.Grind.Arith.Linear.ProofM",
+        "LinearProofM",
+        13,
+        "-r-r--r-r-c-c",
+    ),
+    (
+        "Lean.Meta.Grind.Arith.CommRing.ProofM",
+        "CommRingProofM",
+        13,
+        "-r-r--r-r-c-c",
+    ),
+    ("Lean.Meta.Grind.AC.ProofM", "ACProofM", 13, "-r-r--r-r-c-c"),
 ];
 
 /// A type for lean-calls: lean-types' spelling (`safe_views`), from outside lean-types.

@@ -122,6 +122,20 @@ Lean.Compiler.LCNF.StructProjCases
 Lean.Compiler.LCNF.LCtx
 Lean.Compiler.LCNF.FloatLetIn
 Lean.Compiler.LCNF.ElimDeadBranches
+Lean.Compiler.BorrowedAnnotation
+Lean.Compiler.ImplementedByAttr
+Lean.Compiler.LCNF.AlphaEqv
+Lean.Compiler.LCNF.PrettyPrinter
+Lean.Compiler.LCNF.ReduceJpArity
+Lean.Compiler.LCNF.Renaming
+Lean.Compiler.LCNF.Simp.JpCases
+Lean.Compiler.LCNF.Simp.ConstantFold
+Lean.Compiler.LCNF.Simp.FunDeclInfo
+Lean.Compiler.LCNF.Simp.Config
+Lean.Compiler.LCNF.Bind
+Lean.Compiler.LCNF.Level
+Lean.Compiler.LCNF.Simp
+Lean.Compiler.LCNF.Simp.DiscrM
 Lean.Meta.Tactic.Grind.Arith.Linear.StructId
 Lean.ToExpr
 # Elaborator core's DiscrTree queries: isRecCore, getReducibilityStatusCore, Name.quickLt,
@@ -279,3 +293,15 @@ Lean.Meta.Tactic.Induction
 Lean.Meta.Tactic.Assert
 Lean.Meta.Tactic.Intro
 Lean.Meta.Tactic.Grind.Extension
+# Kernel's grind solvers (Arith/Linear, CommRing, AC, Order), in their monads' handle forms.
+Lean.Meta.Tactic.Grind.Arith.Linear.LinearM
+Lean.Meta.Tactic.Grind.Arith.Linear.SearchM
+Lean.Meta.Tactic.Grind.Arith.Linear.Proof
+Lean.Meta.Tactic.Grind.Arith.Linear.OfNatModule
+Lean.Meta.Tactic.Grind.Arith.CommRing.SemiringM
+Lean.Meta.Tactic.Grind.Arith.CommRing.NonCommRingM
+Lean.Meta.Tactic.Grind.Arith.CommRing.NonCommSemiringM
+Lean.Meta.Tactic.Grind.Arith.CommRing.Proof
+Lean.Meta.Tactic.Grind.AC.Util
+Lean.Meta.Tactic.Grind.AC.Proof
+Lean.Meta.Tactic.Grind.Order.OrderM

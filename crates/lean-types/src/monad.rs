@@ -131,6 +131,49 @@ pub type CutsatProofM<'a> = ReaderLayer<
     meta::tactic::grind::arith::cutsat::proof::Context,
     StateLayer<'a, meta::tactic::grind::arith::cutsat::proof::State, GoalM<'a>>,
 >;
+/// `Linear.LinearM := ReaderT LinearM.Context GoalM` (`Grind/Arith/Linear/LinearM.lean`).
+pub type LinearM<'a> =
+    ReaderLayer<'a, meta::tactic::grind::arith::linear::linear_m::Context, GoalM<'a>>;
+/// `Linear.SearchM := StateRefT Search.State LinearM` (`Grind/Arith/Linear/SearchM.lean`).
+pub type LinearSearchM<'a> =
+    StateLayer<'a, meta::tactic::grind::arith::linear::search_m::State, LinearM<'a>>;
+/// `Linear.ProofM := ReaderT ProofM.Context (StateRefT ProofM.State LinearM)`
+/// (`Grind/Arith/Linear/Proof.lean`): its state's caches are restored, not compared.
+pub type LinearProofM<'a> = ReaderLayer<
+    'a,
+    meta::tactic::grind::arith::linear::proof::Context,
+    StateLayer<'a, meta::tactic::grind::arith::linear::proof::State, LinearM<'a>>,
+>;
+/// `Linear.OfNatModuleM := ReaderT OfNatModuleM.Context GoalM` (`Grind/Arith/Linear/OfNatModule.lean`).
+pub type OfNatModuleM<'a> =
+    ReaderLayer<'a, meta::tactic::grind::arith::linear::of_nat_module::Context, GoalM<'a>>;
+/// `CommRing.SemiringM := ReaderT SemiringM.Context GoalM`.
+pub type SemiringM<'a> =
+    ReaderLayer<'a, meta::tactic::grind::arith::comm_ring::semiring_m::Context, GoalM<'a>>;
+/// `CommRing.NonCommRingM := ReaderT NonCommRingM.Context GoalM`.
+pub type NonCommRingM<'a> =
+    ReaderLayer<'a, meta::tactic::grind::arith::comm_ring::non_comm_ring_m::Context, GoalM<'a>>;
+/// `CommRing.NonCommSemiringM := ReaderT NonCommSemiringM.Context GoalM`.
+pub type NonCommSemiringM<'a> =
+    ReaderLayer<'a, meta::tactic::grind::arith::comm_ring::non_comm_semiring_m::Context, GoalM<'a>>;
+/// `CommRing.ProofM := ReaderT ProofM.Context (StateRefT ProofM.State RingM)`
+/// (`Grind/Arith/CommRing/Proof.lean`): its state's caches are restored, not compared.
+pub type CommRingProofM<'a> = ReaderLayer<
+    'a,
+    meta::tactic::grind::arith::comm_ring::proof::Context,
+    StateLayer<'a, meta::tactic::grind::arith::comm_ring::proof::State, RingM<'a>>,
+>;
+/// `AC.ACM := ReaderT ACM.Context GoalM` (`Grind/AC/Util.lean`).
+pub type ACM<'a> = ReaderLayer<'a, meta::tactic::grind::ac::util::Context, GoalM<'a>>;
+/// `AC.ProofM := ReaderT ProofM.Context (StateRefT ProofM.State ACM)` (`Grind/AC/Proof.lean`):
+/// its state's caches are restored, not compared.
+pub type ACProofM<'a> = ReaderLayer<
+    'a,
+    meta::tactic::grind::ac::proof::Context,
+    StateLayer<'a, meta::tactic::grind::ac::proof::State, ACM<'a>>,
+>;
+/// `Order.OrderM := ReaderT OrderM.Context GoalM` (`Grind/Order/OrderM.lean`).
+pub type OrderM<'a> = ReaderLayer<'a, meta::tactic::grind::order::order_m::Context, GoalM<'a>>;
 
 pub struct SymFamily;
 pub struct GrindFamily;
