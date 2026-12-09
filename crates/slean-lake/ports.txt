@@ -144,3 +144,6 @@ Lake.PartialBuildKey.mk = build::key::partial_mk
 # pending (batch off until the landing gate): Lake.Artifact.withName = config::artifact::with_name
 # pending (batch off until the landing gate): Lake.Artifact.useLocalFile = config::artifact::use_local_file
 # pending (batch off until the landing gate): Lake.Artifact.trace = config::artifact::artifact_trace
+# pending (batch off until the landing gate): Lake.getUserHome? = config::env::get_user_home_q
+# pending (batch off until the landing gate): Lake.getSystemCacheHome? = config::env::get_system_cache_home_q
+# pending (batch off until the landing gate): _private.Lake.Config.Env.0.Lake.getSystemCacheHomeAux? = config::env::get_system_cache_home_aux_q

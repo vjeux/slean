@@ -3,6 +3,7 @@
 //! definitions are path constants Lean's initializer computes, is Lean's compiled code.
 
 pub mod artifact;
+pub mod env;
 pub mod glob;
 pub mod kinds;
 pub mod lang;
