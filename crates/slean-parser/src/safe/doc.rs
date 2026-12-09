@@ -87,7 +87,7 @@ pub fn at_least_aux(n: &Nat, p: &Closure, c: &ParserContext, s: ParserState) -> 
                     "invalid 'atLeast' parser combinator application, parser did not consume anything",
                 ),
                 List::nil(),
-                false,
+                true,
             );
         }
         if state_stack_size(&s) > ini_sz + 1 {
@@ -156,7 +156,7 @@ pub fn expect_fn(
             s,
             LString::new(&msg),
             List::from_vec(vec![expected.clone()]),
-            false,
+            true,
         )
     }
 }
@@ -203,7 +203,7 @@ pub fn at_most_aux(
                     "invalid 'atMost' parser combinator application, parser did not consume anything",
                 ),
                 List::nil(),
-                false,
+                true,
             );
         }
         if state_stack_size(&s) > ini_sz + 1 {
@@ -257,7 +257,7 @@ pub fn satisfy_esc_fn(
     } else if p.apply1(lean_obj::Obj::boxed(ch as usize)).unbox() == Some(1) {
         next(s, input(c), i)
     } else {
-        mk_unexpected_error(s, error_msg.clone(), List::nil(), false)
+        mk_unexpected_error(s, error_msg.clone(), List::nil(), true)
     }
 }
 
@@ -632,7 +632,7 @@ pub fn expect_ch_fn(ch: u32, trailing_ws: bool, c: &ParserContext, s: ParserStat
             next(s, input(c), i)
         } else {
             let msg = format!("unexpected {}", describe_char(get(c, i)).as_str());
-            mk_unexpected_error(s, LString::new(&msg), List::from_vec(vec![expected]), false)
+            mk_unexpected_error(s, LString::new(&msg), List::from_vec(vec![expected]), true)
         }
     };
     if has_error(&s) {
@@ -874,7 +874,7 @@ pub fn line_end(c: &ParserContext, s: ParserState) -> ParserState {
             s,
             LString::new(&msg),
             List::from_vec(vec![ls("newline")]),
-            false,
+            true,
         )
     }
 }
@@ -928,7 +928,7 @@ pub fn str_fn(str: &LString, c: &ParserContext, s: ParserState) -> ParserState {
                 } else if get(c, i) == ch as u32 {
                     next(s, input(c), i)
                 } else {
-                    mk_unexpected_error(s, msg, List::nil(), false)
+                    mk_unexpected_error(s, msg, List::nil(), true)
                 };
             }
             if has_error(&s) {
@@ -1092,7 +1092,7 @@ pub fn inline_text_char_fn(c: &ParserContext, s: ParserState) -> ParserState {
             set_pos(s, i),
             LString::new(&format!("unexpected '{ch}' (use '\\{ch}' to escape)")),
             List::from_vec(vec![ls("text")]),
-            false,
+            true,
         ),
         '!' => {
             let s = next(s, input(c), i);
@@ -1276,7 +1276,7 @@ pub fn skip_ch_fn(ch: u32, c: &ParserContext, s: ParserState) -> ParserState {
         next(s, input(c), i)
     } else {
         let msg = format!("unexpected {}", describe_char(get(c, i)).as_str());
-        mk_unexpected_error(s, LString::new(&msg), List::from_vec(vec![expected]), false)
+        mk_unexpected_error(s, LString::new(&msg), List::from_vec(vec![expected]), true)
     }
 }
 
@@ -1901,12 +1901,7 @@ pub fn newline_or_unexpected(msg: &LString, c: &ParserContext, s: ParserState) -
         next(s, input(c), i)
     } else {
         let m = format!("unexpected {}", describe_char(get(c, i)).as_str());
-        mk_unexpected_error(
-            s,
-            LString::new(&m),
-            List::from_vec(vec![msg.clone()]),
-            false,
-        )
+        mk_unexpected_error(s, LString::new(&m), List::from_vec(vec![msg.clone()]), true)
     }
 }
 
