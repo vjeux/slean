@@ -1,2 +1,10 @@
 # Ports written on the safe API and switched off until their batch's landing gate (spec 004 FR3):
 # they move to ports.txt in the commit that switches the batch on.
+Lean.Meta.Grind.collectMatchCondLhssAndAbstract = match_cond::collect_match_cond_lhss_and_abstract
+Lean.Meta.Grind.tryToProveFalse = match_cond::try_to_prove_false
+Lean.Meta.Grind.propagateMatchCondUp = match_cond::propagate_match_cond_up
+Lean.Meta.Grind.propagateMatchCondDown = match_cond::propagate_match_cond_down
+_private.Lean.Meta.Tactic.Grind.MatchCond.0.Lean.Meta.Grind.isMatchCondFalseHyp = match_cond::entry_is_match_cond_false_hyp
+_private.Lean.Meta.Tactic.Grind.MatchCond.0.Lean.Meta.Grind.isSatisfied = match_cond::entry_is_satisfied
+_private.Lean.Meta.Tactic.Grind.MatchCond.0.Lean.Meta.Grind.mkMatchCondProof? = match_cond::entry_mk_match_cond_proof_q
+_private.Lean.Meta.Tactic.Grind.MatchCond.0.Lean.Meta.Grind.isPatternLike = match_cond::entry_is_pattern_like

@@ -28,6 +28,7 @@ pub mod injection;
 
 pub mod mark_accessible;
 pub mod mark_nested_subsingletons;
+pub mod match_cond;
 pub mod order;
 pub mod proj;
 pub mod proof;

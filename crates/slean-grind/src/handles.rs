@@ -209,3 +209,22 @@ pub fn with_local_decl_goal<R>(
     let (ctx, x) = meta(g).with_local_decl(n, bi, ty, |m, x| Ok((m.ctx().clone(), x)))?;
     with_meta_ctx(g, &ctx, |g| k(g, x))
 }
+
+/// `forallTelescopeReducing type k` from `GoalM` (`whnfType := false`, `cleanupAnnotations :=
+/// false`): slean-meta's telescope builds the context and the free variables, and `k` runs
+/// under that context.
+pub fn forall_telescope_reducing_goal<R>(
+    g: &mut GoalM<'_>,
+    ty: lean_types::lean::expr::Expr,
+    k: impl FnOnce(
+        &mut GoalM<'_>,
+        Vec<lean_types::lean::expr::Expr>,
+        lean_types::lean::expr::Expr,
+    ) -> Res<R>,
+) -> Res<R> {
+    use slean_meta::basic::MetaOps;
+    let (ctx, xs, body) = meta(g).forall_telescope_reducing(ty, false, false, |m, xs, b| {
+        Ok((m.ctx().clone(), xs.to_vec(), b))
+    })?;
+    with_meta_ctx(g, &ctx, |g| k(g, xs, body))
+}
