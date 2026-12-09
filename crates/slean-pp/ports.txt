@@ -227,3 +227,27 @@ _private.Lean.PrettyPrinter.Delaborator.FieldNotation.0.Lean.PrettyPrinter.Delab
 _private.Lean.PrettyPrinter.Delaborator.FieldNotation.0.Lean.PrettyPrinter.Delaborator.testAppOf = delab_field_notation::entries::test_app_of
 Lean.PrettyPrinter.Delaborator.parentProj? = delab_field_notation::entries::parent_proj_q
 Lean.PrettyPrinter.Delaborator.isParentProj = delab_field_notation::entries::is_parent_proj
+# Delaborator omission, ppCategory family, symbol formatters, the parenthesizer's precedence checks, checkKind (batch switched on after its landing gate):
+Lean.PrettyPrinter.Delaborator.omission = delab_basic::entries2::omission
+Lean.PrettyPrinter.Delaborator.addOmissionInfo = delab_basic::entries2::add_omission_info
+Lean.PrettyPrinter.ppCategory = pretty_printer::entries2::pp_category
+Lean.PrettyPrinter.ppTerm = pretty_printer::entries2::pp_term
+Lean.PrettyPrinter.ppTactic = pretty_printer::entries2::pp_tactic
+Lean.PrettyPrinter.ppCommand = pretty_printer::entries2::pp_command
+Lean.PrettyPrinter.Formatter.throwBacktrack = formatter::entries2::throw_backtrack
+Lean.PrettyPrinter.Formatter.symbolNoAntiquot.formatter = formatter::entries2::symbol_no_antiquot_formatter
+Lean.PrettyPrinter.Formatter.nonReservedSymbolNoAntiquot.formatter = formatter::entries2::non_reserved_symbol_no_antiquot_formatter
+Lean.PrettyPrinter.Formatter.rawCh.formatter = formatter::entries2::raw_ch_formatter
+Lean.PrettyPrinter.Formatter.unicodeSymbolNoAntiquot.formatter = formatter::entries2::unicode_symbol_no_antiquot_formatter
+Lean.PrettyPrinter.Parenthesizer.throwBacktrack = parenthesizer::entries2::throw_backtrack
+Lean.PrettyPrinter.Parenthesizer.maybeParenthesize = parenthesizer::entries2::maybe_parenthesize
+Lean.PrettyPrinter.Parenthesizer.parenthesizeCategoryCore = parenthesizer::entries2::parenthesize_category_core
+Lean.PrettyPrinter.Parenthesizer.categoryParser.parenthesizer = parenthesizer::entries2::category_parser_parenthesizer
+Lean.PrettyPrinter.Parenthesizer.term.parenthesizer = parenthesizer::entries2::term_parenthesizer
+Lean.PrettyPrinter.Parenthesizer.tactic.parenthesizer = parenthesizer::entries2::tactic_parenthesizer
+Lean.PrettyPrinter.Parenthesizer.level.parenthesizer = parenthesizer::entries2::level_parenthesizer
+Lean.PrettyPrinter.Formatter.checkKind = formatter::entries3::check_kind
+Lean.PrettyPrinter.Parenthesizer.checkKind = parenthesizer::entries3::check_kind
+Lean.PrettyPrinter.Parenthesizer.symbolNoAntiquot.parenthesizer = parenthesizer::entries3::symbol_no_antiquot_parenthesizer
+Lean.PrettyPrinter.Parenthesizer.nonReservedSymbolNoAntiquot.parenthesizer = parenthesizer::entries3::non_reserved_symbol_no_antiquot_parenthesizer
+Lean.PrettyPrinter.Parenthesizer.unicodeSymbolNoAntiquot.parenthesizer = parenthesizer::entries3::unicode_symbol_no_antiquot_parenthesizer

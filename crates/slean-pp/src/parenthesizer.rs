@@ -265,7 +265,7 @@ pub fn andthen_parenthesizer(m: &mut ParenthesizerM<'_>, p1: Obj, p2: Obj) -> PR
 
 /// `node.parenthesizer k p`.
 pub fn node_parenthesizer(m: &mut ParenthesizerM<'_>, k: Name, p: Obj) -> PResult<Obj> {
-    orig::check_kind(m, k)?;
+    check_kind(m, &k)?;
     visit_args(m, p)
 }
 
@@ -293,7 +293,7 @@ pub fn trailing_node_parenthesizer(
     lhs_prec: &Nat,
     p: Obj,
 ) -> PResult<Obj> {
-    orig::check_kind(m, k)?;
+    check_kind(m, &k)?;
     visit_args_with(m, |m| {
         run(m, &closure(&p))?;
         add_prec_check(m, prec)?;
@@ -306,7 +306,7 @@ pub fn trailing_node_parenthesizer(
 
 /// `identNoAntiquot.parenthesizer`: `checkKind identKind; visitToken`.
 pub fn ident_no_antiquot_parenthesizer(m: &mut ParenthesizerM<'_>) -> PResult<Obj> {
-    orig::check_kind(m, name(&["ident"]))?;
+    check_kind(m, &name(&["ident"]))?;
     visit_token(m)
 }
 

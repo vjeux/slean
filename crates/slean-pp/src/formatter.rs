@@ -457,13 +457,13 @@ pub fn andthen_formatter(m: &mut FormatterM<'_>, p1: Obj, p2: Obj) -> FResult<Ob
 
 /// `node.formatter k p`.
 pub fn node_formatter(m: &mut FormatterM<'_>, k: Name, p: Obj) -> FResult<Obj> {
-    orig::check_kind(m, k)?;
+    check_kind(m, &k)?;
     visit_args(m, p)
 }
 
 /// `trailingNode.formatter k _ _ p`.
 pub fn trailing_node_formatter(m: &mut FormatterM<'_>, k: Name, p: Obj) -> FResult<Obj> {
-    orig::check_kind(m, k)?;
+    check_kind(m, &k)?;
     visit_args_with(m, |m| {
         run(m, &closure(&p))?;
         category_parser_formatter(m, name(&["foo"]))
@@ -727,7 +727,7 @@ fn is_ascii_ws(c: char) -> bool {
 
 /// `identNoAntiquot.formatter`.
 pub fn ident_no_antiquot_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
-    orig::check_kind(m, name(&["ident"]))?;
+    check_kind(m, &name(&["ident"]))?;
     let stx = get_cur(m);
     let SyntaxView::Ident { info, val, .. } = stx.view() else {
         return orig::ident_no_antiquot_formatter(m);
@@ -758,7 +758,7 @@ mod paps {
 
 /// `rawIdentNoAntiquot.formatter`, `identEq.formatter _`.
 pub fn raw_ident_no_antiquot_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
-    orig::check_kind(m, name(&["ident"]))?;
+    check_kind(m, &name(&["ident"]))?;
     let stx = get_cur(m);
     let SyntaxView::Ident { info, val, .. } = stx.view() else {
         return orig::raw_ident_no_antiquot_formatter(m);
@@ -776,7 +776,7 @@ pub fn raw_ident_no_antiquot_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
 pub fn visit_atom(m: &mut FormatterM<'_>, k: Name) -> FResult<Obj> {
     let stx = get_cur(m);
     if k != Name::anonymous() {
-        orig::check_kind(m, k.clone())?;
+        check_kind(m, &k)?;
     }
     let atom = match stx.view() {
         SyntaxView::Node { args, .. } => {
