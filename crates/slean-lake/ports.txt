@@ -215,3 +215,5 @@ Lake.GitRev.withRemote = util::git::with_remote
 # pending (batch off until the landing gate): Lake.Dependency.fullName = config::dependency::full_name
 # pending (batch off until the landing gate): Lake.FacetConfigMap.get? = config::facet_config::facet_config_map_get_q
 # pending (batch off until the landing gate): Lake.FacetConfig.toKind? = config::facet_config::to_kind_q
+# pending (batch off until the landing gate): Lake.LeanLibConfig.isLocalModule = config::lean_lib_config::is_local_module
+# pending (batch off until the landing gate): Lake.LeanLibConfig.isBuildableModule = config::lean_lib_config::is_buildable_module
