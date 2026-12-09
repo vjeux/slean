@@ -7,6 +7,7 @@
 
 pub mod build;
 pub mod config;
+pub mod toml;
 pub mod util;
 
 /// The ported modules' generated C entries (`cargo xtask abi-gen --exports` from `ports.txt`):
