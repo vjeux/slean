@@ -212,3 +212,67 @@ pub mod entries {
         HoleIterator::mk(curr, top)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Omissions
+
+/// `addOmissionInfo pos stx e reason`: the term info of an omission, its reason as docstring.
+pub fn add_omission_info(
+    m: &mut DelabM<'_>,
+    pos: Nat,
+    stx: Syntax,
+    e: Expr,
+    reason: &OmissionReason,
+) -> Result<Obj, Exception> {
+    let doc = LString::new(&omission_reason_to_string(reason));
+    lean_calls::lean::pretty_printer::delaborator::basic::add_delab_term_info(
+        m,
+        pos,
+        stx,
+        e,
+        false,
+        lean_types::Option::none(),
+        lean_types::Option::some(doc),
+        lean_types::Option::none(),
+        false,
+    )
+}
+
+/// `omission reason`: `⋯`, annotated at the current position with the reason.
+pub fn omission(m: &mut DelabM<'_>, reason: &OmissionReason) -> Result<TSyntax, Exception> {
+    use lean_types::init::prelude::SyntaxApi;
+    use lean_types::lean::core_m::ContextApi as _;
+    let r = m.inner().inner().ctx().r#ref().clone();
+    let info = lean_calls::init::prelude::from_ref(&r, false);
+    let dots = Syntax::atom(info.clone(), LString::new("⋯"));
+    let stx = Syntax::node(
+        info,
+        name(&["Lean", "Parser", "Term", "omission"]),
+        lean_obj::LArray::from_vec(vec![dots]),
+    );
+    let stx = annotate_cur_pos(m, TSyntax::mk(stx))?;
+    let pos = get_pos(m);
+    let e = get_expr(m);
+    add_omission_info(m, pos, stx.raw().clone(), e, reason)?;
+    Ok(stx)
+}
+
+/// Port entries of the omission functions.
+pub mod entries2 {
+    use super::*;
+
+    /// `omission`.
+    pub fn omission(m: &mut DelabM<'_>, reason: &OmissionReason) -> Result<TSyntax, Exception> {
+        super::omission(m, reason)
+    }
+    /// `addOmissionInfo`.
+    pub fn add_omission_info(
+        m: &mut DelabM<'_>,
+        pos: Nat,
+        stx: Syntax,
+        e: Expr,
+        reason: &OmissionReason,
+    ) -> Result<Obj, Exception> {
+        super::add_omission_info(m, pos, stx, e, reason)
+    }
+}

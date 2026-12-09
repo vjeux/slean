@@ -546,3 +546,11 @@ Lean.Doc.VersoText.view = safe::doc_syntax::entries::verso_text_view
 Lean.Doc.VersoCode.view = safe::doc_syntax::entries::verso_code_view
 Lean.Doc.VersoCodeBlock.view = safe::doc_syntax::entries::verso_code_block_view
 _private.Lean.DocString.Syntax.0.Lean.Doc.unescapeVerso = safe::doc_syntax::entries::unescape_verso
+# DocString.Extension snippet nesting and isVersoDocComment (batch switched on after its landing gate):
+Lean.isVersoDocComment = safe::doc_extension::entries::is_verso_doc_comment
+Lean.VersoModuleDocs.Snippet.canNestIn = safe::doc_extension::entries::snippet_can_nest_in
+Lean.VersoModuleDocs.Snippet.terminalNesting = safe::doc_extension::entries::snippet_terminal_nesting
+Lean.VersoModuleDocs.terminalNesting = safe::doc_extension::entries::terminal_nesting
+Lean.VersoModuleDocs.isEmpty = safe::doc_extension::entries::is_empty
+Lean.VersoModuleDocs.canAdd = safe::doc_extension::entries::can_add
+Lean.VersoModuleDocs.add = safe::doc_extension::entries::add

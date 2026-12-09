@@ -222,7 +222,7 @@ fn quote_nat(n: &Nat) -> Syntax {
         .clone()
 }
 
-/// `delabLit`: `n`, `nat_lit n` under `pp.natLit` or `pp.explicit`, or `"s"`.
+/// `delabLit`: `n`, `nat_lit n` (kind `rawNatLit`) under `pp.natLit` or `pp.explicit`, or `"s"`.
 pub fn delab_lit(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
     let l: Literal = match get_expr(m).view() {
         ExprView::Lit { a0 } => a0.clone(),
@@ -239,7 +239,7 @@ pub fn delab_lit(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
                 let info = ref_info(m);
                 Ok(TSyntax::mk(node(
                     &info,
-                    term_kind("rawNatLit"),
+                    name(&["rawNatLit"]),
                     vec![atom(&info, "nat_lit"), quote_nat(val)],
                 )))
             } else {

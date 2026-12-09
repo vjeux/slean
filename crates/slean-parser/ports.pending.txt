@@ -1,8 +1,0 @@
-# Ported declarations waiting for their batch's landing gate (spec 004 FR3).
-Lean.isVersoDocComment = safe::doc_extension::entries::is_verso_doc_comment
-Lean.VersoModuleDocs.Snippet.canNestIn = safe::doc_extension::entries::snippet_can_nest_in
-Lean.VersoModuleDocs.Snippet.terminalNesting = safe::doc_extension::entries::snippet_terminal_nesting
-Lean.VersoModuleDocs.terminalNesting = safe::doc_extension::entries::terminal_nesting
-Lean.VersoModuleDocs.isEmpty = safe::doc_extension::entries::is_empty
-Lean.VersoModuleDocs.canAdd = safe::doc_extension::entries::can_add
-Lean.VersoModuleDocs.add = safe::doc_extension::entries::add
