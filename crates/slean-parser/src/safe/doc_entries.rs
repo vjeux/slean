@@ -196,3 +196,205 @@ pub fn current_column(c: ParserContext, s: &ParserState) -> Nat {
     let _ = pos(0);
     Nat::small(d::current_column(&c, s))
 }
+
+// Part 2.
+
+use lean_types::lean::doc_string::parser::{OrderedListType, UnorderedListType};
+use lean_types::lean::parser::types::{Error, InputContext};
+
+/// `unterminatedError`.
+pub fn unterminated_error(
+    c: ParserContext,
+    open_pos: PosRaw,
+    open_stop: PosRaw,
+    what: LString,
+    name_line: bool,
+) -> Error {
+    d::unterminated_error(&c, &open_pos, &open_stop, &what, name_line)
+}
+/// `unterminatedAtEnd`.
+pub fn unterminated_at_end(
+    open_pos: PosRaw,
+    open_stop: PosRaw,
+    what: LString,
+    name_line: bool,
+    c: ParserContext,
+    s: ParserState,
+) -> ParserState {
+    d::unterminated_at_end(&open_pos, &open_stop, &what, name_line, &c, s)
+}
+/// `findCharSeqEnd`.
+pub fn find_char_seq_end(ictx: &InputContext, ch: char, p: PosRaw) -> PosRaw {
+    pos(d::find_char_seq_end(ictx, ch as u32, pos_usize(&p)))
+}
+/// `longerBackticks?`.
+pub fn longer_backticks(
+    c: &ParserContext,
+    count: &Nat,
+    start: PosRaw,
+) -> lean_types::Option<Prod<PosRaw, PosRaw>> {
+    lean_types::Option::from_option(
+        d::longer_backticks(c, usize_of(count), pos_usize(&start))
+            .map(|(a, z)| Prod::new(pos(a), pos(z))),
+    )
+}
+/// `unclosedCodeError`.
+pub fn unclosed_code_error(
+    c: ParserContext,
+    open_pos: PosRaw,
+    open_stop: PosRaw,
+    count: Nat,
+) -> Error {
+    d::unclosed_code_error(&c, &open_pos, &open_stop, usize_of(&count))
+}
+/// `unterminatedDelimiterAtEnd`.
+pub fn unterminated_delimiter_at_end(
+    open_pos: PosRaw,
+    delimiter: &LString,
+    what: LString,
+    c: ParserContext,
+    s: ParserState,
+) -> ParserState {
+    d::unterminated_delimiter_at_end(&open_pos, delimiter, &what, &c, s)
+}
+/// `atBlockStart`.
+pub fn at_block_start(c: ParserContext, s: &ParserState) -> bool {
+    d::at_block_start(&c, s)
+}
+/// `onlyBlockOpeners`.
+pub fn only_block_openers(c: ParserContext, s: ParserState) -> ParserState {
+    d::only_block_openers(&c, s)
+}
+/// `nl`.
+pub fn nl(c: &ParserContext, s: ParserState) -> ParserState {
+    d::nl(c, s)
+}
+/// `lineEnd`.
+pub fn line_end(c: &ParserContext, s: ParserState) -> ParserState {
+    d::line_end(c, s)
+}
+/// `pushMissing`.
+pub fn push_missing(c: &ParserContext, s: ParserState) -> ParserState {
+    d::push_missing(c, s)
+}
+/// `strFn`.
+pub fn str_fn(str: LString, c: ParserContext, s: ParserState) -> ParserState {
+    d::str_fn(&str, &c, s)
+}
+/// `unorderedListMarker`.
+pub fn unordered_list_marker(
+    ty: UnorderedListType,
+    trailing: Obj,
+    c: ParserContext,
+    s: ParserState,
+) -> ParserState {
+    d::unordered_list_marker(ty as u8, &cl(&trailing), &c, s)
+}
+/// `orderedListMarker`.
+pub fn ordered_list_marker(
+    ty: OrderedListType,
+    trailing: Obj,
+    c: ParserContext,
+    s: ParserState,
+) -> ParserState {
+    d::ordered_list_marker(ty as u8, &cl(&trailing), &c, s)
+}
+/// `unorderedMarkersFn`.
+pub fn unordered_markers_fn(c: ParserContext, s: ParserState) -> ParserState {
+    d::unordered_markers_fn(&c, s)
+}
+/// `numberingFn`.
+pub fn numbering_fn(c: ParserContext, s: ParserState) -> ParserState {
+    d::numbering_fn(&c, s)
+}
+
+// Part 3.
+
+/// `inlineTextCharFn`.
+pub fn inline_text_char_fn(c: &ParserContext, s: ParserState) -> ParserState {
+    d::inline_text_char_fn(c, s)
+}
+/// `blockOpenerFn`.
+pub fn block_opener_fn(c: ParserContext, s: ParserState) -> ParserState {
+    d::block_opener_fn(&c, s)
+}
+/// `valFn`.
+pub fn val_fn(trailing: Obj, c: ParserContext, s: ParserState) -> ParserState {
+    d::val_fn(&cl(&trailing), &c, s)
+}
+/// `recoverBlockAtErrPos`.
+pub fn recover_block_at_err_pos(p: Obj, c: ParserContext, s: ParserState) -> ParserState {
+    d::recover_block_at_err_pos(&cl(&p), &c, s)
+}
+/// `lineContinues`.
+pub fn line_continues(c: ParserContext, s: ParserState) -> bool {
+    d::line_continues(&c, &s)
+}
+/// `blockTailWs`.
+pub fn block_tail_ws(allow_newlines: bool, c: ParserContext, s: ParserState) -> ParserState {
+    d::block_tail_ws(allow_newlines, &c, s)
+}
+/// `valFn.onOneLine`.
+pub fn val_fn_on_one_line(start: PosRaw, c: &ParserContext, s: ParserState) -> ParserState {
+    d::on_one_line_entry(pos_usize(&start), c, s)
+}
+/// `withCurrentStackSize`.
+pub fn with_current_stack_size(p: Obj, c: ParserContext, s: ParserState) -> ParserState {
+    d::with_current_stack_size(&cl(&p), &c, s)
+}
+/// `skipChFn`.
+pub fn skip_ch_fn(ch: char, c: &ParserContext, s: ParserState) -> ParserState {
+    d::skip_ch_fn(ch as u32, c, s)
+}
+/// `skipToNewline`.
+pub fn skip_to_newline(c: &ParserContext, s: ParserState) -> ParserState {
+    d::skip_to_newline(c, s)
+}
+/// `skipRestOfLine`.
+pub fn skip_rest_of_line(c: ParserContext, s: ParserState) -> ParserState {
+    d::skip_rest_of_line(&c, s)
+}
+/// `skipBlock`.
+pub fn skip_block(c: ParserContext, s: ParserState) -> ParserState {
+    d::skip_block(&c, s)
+}
+/// `skipBlock.nonEmptyLine`.
+pub fn skip_block_non_empty_line(c: ParserContext, s: ParserState) -> ParserState {
+    d::non_empty_line_entry(&c, s)
+}
+/// `recoverPendingError`.
+pub fn recover_pending_error(recover: Obj, c: ParserContext, s: ParserState) -> ParserState {
+    d::recover_pending_error(&cl(&recover), &c, s)
+}
+/// `recoverAtErrPos`.
+pub fn recover_at_err_pos(p: Obj, recover: Obj, c: ParserContext, s: ParserState) -> ParserState {
+    d::recover_at_err_pos(&cl(&p), &cl(&recover), &c, s)
+}
+/// `recoverWsAtErrPos`.
+pub fn recover_ws_at_err_pos(p: Obj, c: ParserContext, s: ParserState) -> ParserState {
+    d::recover_ws_at_err_pos(&cl(&p), &c, s)
+}
+/// `recoverNonSpaceAtErrPos`.
+pub fn recover_non_space_at_err_pos(p: Obj, c: ParserContext, s: ParserState) -> ParserState {
+    d::recover_non_space_at_err_pos(&cl(&p), &c, s)
+}
+/// `recoverEol`.
+pub fn recover_eol(p: Obj, c: ParserContext, s: ParserState) -> ParserState {
+    d::recover_eol(&cl(&p), &c, s)
+}
+/// `recoverEolAtErrPos`.
+pub fn recover_eol_at_err_pos(p: Obj, c: ParserContext, s: ParserState) -> ParserState {
+    d::recover_eol_at_err_pos(&cl(&p), &c, s)
+}
+/// `recoverLineAtErrPos`.
+pub fn recover_line_at_err_pos(p: Obj, c: ParserContext, s: ParserState) -> ParserState {
+    d::recover_line_at_err_pos(&cl(&p), &c, s)
+}
+/// `closeRefNameWith`.
+pub fn close_ref_name_with(closer: LString, c: ParserContext, s: ParserState) -> ParserState {
+    d::close_ref_name_with(&closer, &c, s)
+}
+/// `closeRefName`.
+pub fn close_ref_name(c: ParserContext, s: ParserState) -> ParserState {
+    d::close_ref_name(&c, s)
+}
