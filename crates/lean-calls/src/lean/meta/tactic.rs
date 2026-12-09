@@ -9,6 +9,7 @@ pub mod backtrack;
 pub mod bv_decide;
 pub mod cases;
 pub mod cases_on_stuck_lhs;
+pub mod cleanup;
 pub mod clear;
 pub mod contradiction;
 pub mod delta;

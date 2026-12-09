@@ -1,0 +1,625 @@
+//! Port of the `MetaM`-level parts of Lean v4.36.0's `src/Lean/Elab/PreDefinition/WF/Fix.lean`
+//! (Copyright (c) 2021 Microsoft Corporation, Apache 2.0): the rewriting of recursive calls into
+//! applications of the `WellFounded.fix` functional with fresh decreasing-proof goals
+//! (`replaceRecApps`), the merging of subsumed goals (`assignSubsumed`), their grouping by
+//! function (`groupGoalsByFunction`) and `isNatLtWF`. `mkFix`, the `casesOn` refinements and
+//! the decreasing tactics (`TermElabM`/`TacticM` drivers over quotations) stay Lean's.
+
+use crate::elab::pre_definition::structural::b_rec_on::{
+    get_app, lambda_bounded_telescope, mk_app_n, mk_forall_fvars, mk_lambda_fvars, with_ref,
+};
+use crate::elab::pre_definition::util::{NatExt, Res, c, get_bang, throw};
+use crate::expr_match::safe::{app_of, spine};
+use lean_obj::{LArray, Nat, Value};
+use lean_types::init::prelude::Name;
+use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, MVarId};
+use lean_types::lean::meta::r#match::matcher_app::basic::MatcherAppApi;
+use lean_types::monad::{MetaM, TermM};
+use lean_types::prelude::*;
+use slean_core::rt::message::{indent_expr, of_expr, of_str};
+use slean_core::rt::trace::trace;
+use slean_meta::basic::MetaOps;
+use std::collections::HashMap;
+
+crate::name! {
+    ELAB_DEFINITION_WF = "Elab.definition.wf",
+    INV_IMAGE = "invImage",
+    NAT = "Nat",
+    NAT_LT_WF_REL = "Nat.lt_wfRel",
+    DEBUG_REPLACE_REC_APPS = "debug.definition.wf.replaceRecApps",
+}
+
+fn cls() -> &'static Name {
+    ELAB_DEFINITION_WF.get()
+}
+
+fn eqv(a: &Expr, b: &Expr) -> bool {
+    lean_calls::lean::expr::eqv(a, b)
+}
+
+fn name_eq(a: &Name, b: &Name) -> bool {
+    lean_calls::init::prelude::name_beq(a, b)
+}
+
+/// `mkDecreasingProof decreasingProp`: a synthetic opaque goal for the recursive call, its type
+/// annotated with the current reference (`mkRecAppWithSyntax`), its context cleaned up.
+fn mk_decreasing_proof(m: &mut MetaM<'_>, decreasing_prop: Expr) -> Res<Expr> {
+    use lean_types::lean::core_m::ContextApi;
+    let r = m.inner().ctx().r#ref().clone();
+    let ty = lean_calls::lean::elab::rec_app_syntax::mk_rec_app_with_syntax(decreasing_prop, r);
+    let mvar = slean_meta::imports::mk_fresh_expr_mvar(
+        m,
+        Some(ty),
+        lean_types::lean::metavar_context::MetavarKind::SyntheticOpaque,
+        Name::anonymous(),
+    )?;
+    let id = lean_calls::lean::expr::mvar_id_bang(&mvar);
+    lean_calls::lean::meta::tactic::cleanup::cleanup(m, id, LArray::from_vec(Vec::new()), true)?;
+    Ok(mvar)
+}
+
+/// `getLCtxId`: the last declaration of the local context.
+fn get_lctx_id(m: &mut MetaM<'_>) -> Res<FVarId> {
+    let lctx = m.lctx().clone();
+    if lean_calls::lean::local_context::is_empty(&lctx) {
+        return throw(m, of_str("unexpected empty local context"));
+    }
+    let size = lean_calls::lean::local_context::size(&lctx);
+    let i = size.sub(&Nat::small(1));
+    match lean_calls::lean::local_context::get_at_q(&lctx, &i).get() {
+        Some(d) => Ok(lean_calls::lean::local_context::fvar_id(d)),
+        None => {
+            crate::sym_m::lean_panic(
+                "PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none",
+            );
+            Ok(lean_calls::lean::local_context::fvar_id(
+                lean_calls::lean::local_context::INST_INHABITED_LOCAL_DECL
+                    .get()
+                    .default(),
+            ))
+        }
+    }
+}
+
+/// The `ExprMap` key: structural equality and `Expr.hash`.
+struct Key(Expr);
+
+impl PartialEq for Key {
+    fn eq(&self, o: &Self) -> bool {
+        eqv(&self.0, &o.0)
+    }
+}
+impl Eq for Key {}
+impl std::hash::Hash for Key {
+    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
+        h.write_u64(lean_calls::lean::expr::expr_hash(&self.0));
+    }
+}
+
+struct Rec<'n> {
+    rec_fn_name: &'n Name,
+    fixed_prefix_size: usize,
+    has_const: HashMap<usize, (Expr, bool)>,
+    cache: HashMap<Key, (Expr, FVarId)>,
+    debug: bool,
+}
+
+impl Rec<'_> {
+    /// `containsRecFn e` (`HasConstCache #[recFnName]`).
+    fn contains(&mut self, e: &Expr) -> bool {
+        let key = e.as_obj().addr();
+        if let Some((_, r)) = self.has_const.get(&key) {
+            return *r;
+        }
+        let r = match e.view() {
+            ExprView::Const { decl_name, .. } => return name_eq(decl_name, self.rec_fn_name),
+            ExprView::App { r#fn, arg } => {
+                let (f, a) = (r#fn.clone(), arg.clone());
+                self.contains(&f) || self.contains(&a)
+            }
+            ExprView::Lam {
+                binder_type, body, ..
+            }
+            | ExprView::ForallE {
+                binder_type, body, ..
+            } => {
+                let (t, b) = (binder_type.clone(), body.clone());
+                self.contains(&t) || self.contains(&b)
+            }
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => {
+                let (t, v, b) = (r#type.clone(), value.clone(), body.clone());
+                self.contains(&t) || self.contains(&v) || self.contains(&b)
+            }
+            ExprView::Mdata { expr, .. } => {
+                let x = expr.clone();
+                return self.contains(&x);
+            }
+            ExprView::Proj { r#struct, .. } => {
+                let x = r#struct.clone();
+                return self.contains(&x);
+            }
+            _ => return false,
+        };
+        self.has_const.insert(key, (e.clone(), r));
+        r
+    }
+
+    /// `replaceRecApps.processRec F e`.
+    fn process_rec(&mut self, m: &mut MetaM<'_>, f: &Expr, e: &Expr) -> Res<Expr> {
+        let (_, args) = get_app(e);
+        if args.len() < self.fixed_prefix_size + 1 {
+            trace(m, cls(), || {
+                c(of_str("replaceRecApp: eta-expanding"), indent_expr(e))
+            })?;
+            let e2 = lean_calls::lean::meta::basic::eta_expand(m, e.clone())?;
+            return self.r#loop(m, f, &e2);
+        }
+        let a = self.r#loop(m, f, &get_bang(&args, self.fixed_prefix_size))?;
+        let r = Expr::app(f.clone(), a);
+        let t = m.infer_type(r.clone())?;
+        let w = m.whnf(t)?;
+        let decreasing_prop = lean_calls::lean::expr::binding_domain_bang(&w);
+        let r = Expr::app(r, mk_decreasing_proof(m, decreasing_prop)?);
+        let mut rest = Vec::with_capacity(args.len() - self.fixed_prefix_size - 1);
+        for a in &args[self.fixed_prefix_size + 1..] {
+            rest.push(self.r#loop(m, f, a)?);
+        }
+        Ok(mk_app_n(r, &rest))
+    }
+
+    /// `replaceRecApps.processApp F e`.
+    fn process_app(&mut self, m: &mut MetaM<'_>, f: &Expr, e: &Expr) -> Res<Expr> {
+        let (head, args) = get_app(e);
+        if matches!(head.view(), ExprView::Const { decl_name, .. } if name_eq(decl_name, self.rec_fn_name))
+        {
+            return self.process_rec(m, f, e);
+        }
+        let h = self.r#loop(m, f, &head)?;
+        let mut out = Vec::with_capacity(args.len());
+        for a in &args {
+            out.push(self.r#loop(m, f, a)?);
+        }
+        Ok(mk_app_n(h, &out))
+    }
+
+    /// `replaceRecApps.loop F e`.
+    fn r#loop(&mut self, m: &mut MetaM<'_>, f: &Expr, e: &Expr) -> Res<Expr> {
+        if !self.contains(e) {
+            return Ok(e.clone());
+        }
+        if let Some((new_e, lctx_id)) = self.cache.get(&Key(e.clone())) {
+            // Only valid in the context it was made in or a sub-context.
+            if lean_calls::lean::local_context::contains(m.lctx(), lctx_id) {
+                return Ok(new_e.clone());
+            }
+        }
+        let e2 = self.loop_go(m, f, e)?;
+        let lctx_id = get_lctx_id(m)?;
+        self.cache.insert(Key(e.clone()), (e2.clone(), lctx_id));
+        if self.debug {
+            let (e0, e1) = (e.clone(), e2.clone());
+            m.with_transparency(lean_types::init::meta_types::TransparencyMode::All, |m| {
+                m.with_new_mctx_depth(false, |m| -> Res<()> {
+                    if !lean_calls::lean::meta::check::is_type_correct(m, e1.clone())? {
+                        return throw(
+                            m,
+                            c(
+                                c(
+                                    c(
+                                        of_str("Type error introduced when transforming"),
+                                        indent_expr(&e0),
+                                    ),
+                                    of_str("\nto"),
+                                ),
+                                indent_expr(&e1),
+                            ),
+                        );
+                    }
+                    let t1 = m.infer_type(e0.clone())?;
+                    let t2 = m.infer_type(e1.clone())?;
+                    if !m.is_def_eq(t1.clone(), t2.clone())? {
+                        let p = lean_calls::lean::meta::check::add_pp_explicit_to_expose_diff(
+                            m, t1, t2,
+                        )?;
+                        let (t1, t2) = (p.fst().clone(), p.snd().clone());
+                        let msg = c(
+                            c(
+                                c(
+                                    c(
+                                        c(
+                                            c(
+                                                c(
+                                                    of_str("Type not preserved transforming"),
+                                                    indent_expr(&e0),
+                                                ),
+                                                of_str("\nto"),
+                                            ),
+                                            indent_expr(&e1),
+                                        ),
+                                        of_str("\nType was"),
+                                    ),
+                                    indent_expr(&t1),
+                                ),
+                                of_str("\nand now is"),
+                            ),
+                            indent_expr(&t2),
+                        );
+                        return throw(m, msg);
+                    }
+                    Ok(())
+                })
+            })?;
+        }
+        Ok(e2)
+    }
+
+    /// `replaceRecApps.loopGo F e`.
+    fn loop_go(&mut self, m: &mut MetaM<'_>, f: &Expr, e: &Expr) -> Res<Expr> {
+        match e.view() {
+            ExprView::Lam {
+                binder_name,
+                binder_type,
+                body,
+                binder_info,
+            } => {
+                let d = self.r#loop(m, f, binder_type)?;
+                let (n, b) = (binder_name.clone(), body.clone());
+                m.with_local_decl(n, binder_info, d, |m, x| {
+                    let b2 = self.r#loop(m, f, &lean_calls::lean::expr::instantiate1(&b, &x))?;
+                    mk_lambda_fvars(m, &[x], b2)
+                })
+            }
+            ExprView::ForallE {
+                binder_name,
+                binder_type,
+                body,
+                binder_info,
+            } => {
+                let d = self.r#loop(m, f, binder_type)?;
+                let (n, b) = (binder_name.clone(), body.clone());
+                m.with_local_decl(n, binder_info, d, |m, x| {
+                    let b2 = self.r#loop(m, f, &lean_calls::lean::expr::instantiate1(&b, &x))?;
+                    mk_forall_fvars(m, &[x], b2)
+                })
+            }
+            ExprView::LetE {
+                decl_name,
+                r#type,
+                value,
+                body,
+                nondep,
+            } => {
+                let t = self.r#loop(m, f, r#type)?;
+                let v = self.r#loop(m, f, value)?;
+                let (n, b) = (decl_name.clone(), body.clone());
+                m.with_let_decl(n, t, v, nondep, 0, |m, x| {
+                    let b2 = self.r#loop(m, f, &lean_calls::lean::expr::instantiate1(&b, &x))?;
+                    lean_calls::lean::meta::basic::mk_let_f_vars(
+                        m,
+                        &LArray::from_vec(vec![x]),
+                        b2,
+                        false,
+                        false,
+                        BinderInfo::Implicit as u8,
+                    )
+                })
+            }
+            ExprView::Mdata { data_0: data, expr } => {
+                if let Some(stx) =
+                    lean_calls::lean::elab::rec_app_syntax::get_rec_app_syntax_q(e).get()
+                {
+                    let (b, stx) = (expr.clone(), stx.clone());
+                    with_ref(m, &stx, |m| self.r#loop(m, f, &b))
+                } else {
+                    let (d, b) = (data.clone(), expr.clone());
+                    let b2 = self.r#loop(m, f, &b)?;
+                    Ok(Expr::mdata(d, b2))
+                }
+            }
+            ExprView::Proj {
+                type_name,
+                idx,
+                r#struct,
+            } => {
+                let (n, i, s) = (type_name.clone(), idx.clone(), r#struct.clone());
+                let s2 = self.r#loop(m, f, &s)?;
+                Ok(Expr::proj(n, i, s2))
+            }
+            ExprView::Const { decl_name, .. } => {
+                if name_eq(decl_name, self.rec_fn_name) {
+                    self.process_rec(m, f, e)
+                } else {
+                    Ok(e.clone())
+                }
+            }
+            ExprView::App { .. } => {
+                let e = e.clone();
+                let Some(ma) = lean_calls::lean::meta::tactic::split::match_matcher_app_q_at_split(
+                    m,
+                    e.clone(),
+                    true,
+                )?
+                .get()
+                .cloned() else {
+                    return self.process_app(m, f, &e);
+                };
+                let Some(ma) = lean_calls::lean::meta::r#match::matcher_app::transform::add_arg_q(
+                    m,
+                    ma,
+                    f.clone(),
+                )?
+                .get()
+                .cloned() else {
+                    return self.process_app(m, f, &e);
+                };
+                let alts: Vec<Expr> = ma.alts().iter().cloned().collect();
+                let nums: Vec<Nat> =
+                    lean_calls::lean::meta::r#match::matcher_app::basic::alt_num_params(ma.clone())
+                        .iter()
+                        .cloned()
+                        .collect();
+                let mut alts_new = Vec::with_capacity(alts.len());
+                for (alt, num_params) in alts.iter().zip(nums.iter()) {
+                    let np = num_params.to_usize().unwrap_or(usize::MAX);
+                    let (alt2, e2) = (alt.clone(), e.clone());
+                    let a = lambda_bounded_telescope(
+                        m,
+                        alt.clone(),
+                        np.saturating_add(1),
+                        |m, xs, alt_body| {
+                            if xs.len() != np.saturating_add(1) {
+                                return throw(
+                                    m,
+                                    c(
+                                        c(
+                                            c(
+                                                of_str(
+                                                    "unexpected matcher application alternative",
+                                                ),
+                                                indent_expr(&alt2),
+                                            ),
+                                            of_str("\nat application"),
+                                        ),
+                                        indent_expr(&e2),
+                                    ),
+                                );
+                            }
+                            let f_alt = get_bang(xs, np);
+                            let body = self.r#loop(m, &f_alt, &alt_body)?;
+                            mk_lambda_fvars(m, xs, body)
+                        },
+                    )?;
+                    alts_new.push(a);
+                }
+                let discrs: Vec<Expr> = ma.discrs().iter().cloned().collect();
+                let mut discrs_new = Vec::with_capacity(discrs.len());
+                for d in &discrs {
+                    discrs_new.push(self.r#loop(m, f, d)?);
+                }
+                let ma2 = ma
+                    .with_alts(LArray::from_vec(alts_new))
+                    .with_discrs(LArray::from_vec(discrs_new));
+                Ok(lean_calls::lean::meta::r#match::matcher_app::basic::to_expr(ma2))
+            }
+            _ => {
+                lean_calls::lean::elab::pre_definition::basic::ensure_no_rec_fn(
+                    m,
+                    LArray::from_vec(vec![self.rec_fn_name.clone()]),
+                    e.clone(),
+                )?;
+                Ok(e.clone())
+            }
+        }
+    }
+}
+
+/// `replaceRecApps recFnName fixedPrefixSize F e`: each recursive call `f xs a ys` becomes
+/// `F a h ys`, with `h` a fresh goal for its decrease.
+pub fn replace_rec_apps(
+    m: &mut MetaM<'_>,
+    rec_fn_name: &Name,
+    fixed_prefix_size: usize,
+    f: &Expr,
+    e: &Expr,
+) -> Res<Expr> {
+    trace(m, cls(), || c(of_str("replaceRecApps:"), indent_expr(e)))?;
+    // `(← inferType F)` is hoisted out of the trace message: it runs either way.
+    let ft = m.infer_type(f.clone())?;
+    trace(m, cls(), || {
+        c(
+            c(c(of_str("type of functorial "), of_expr(f)), of_str(" is")),
+            indent_expr(&ft),
+        )
+    })?;
+    let debug = slean_core::rt::options::get_bool(m.options(), DEBUG_REPLACE_REC_APPS.get(), false);
+    let mut st = Rec {
+        rec_fn_name,
+        fixed_prefix_size,
+        has_const: HashMap::new(),
+        cache: HashMap::new(),
+        debug,
+    };
+    st.r#loop(m, f, e)
+}
+
+/// `assignSubsumed mvars`: of two goals with the same type, the one in the smaller context is
+/// assigned to the other's (`filterPairsM`).
+pub fn assign_subsumed(m: &mut MetaM<'_>, mvars: &[MVarId]) -> Res<Vec<MVarId>> {
+    let n = mvars.len();
+    let mut removed = vec![false; n];
+    for i in 0..n {
+        for j in i + 1..n {
+            if removed[i] || removed[j] {
+                continue;
+            }
+            let (mv1, mv2) = (&mvars[i], &mvars[j]);
+            let d1 = slean_meta::imports::mvar_id_get_decl(m, mv1.clone())?;
+            let d2 = slean_meta::imports::mvar_id_get_decl(m, mv2.clone())?;
+            use lean_types::lean::metavar_context::MetavarDeclApi;
+            let (keepi, keepj) = if eqv(d1.r#type(), d2.r#type()) {
+                let empty = LArray::from_vec(Vec::new());
+                if lean_calls::lean::local_context::is_sub_prefix_of(d1.lctx(), d2.lctx(), &empty) {
+                    slean_meta::imports::mvar_id_assign(m, mv2.clone(), Expr::mvar(mv1.clone()))?;
+                    (true, false)
+                } else if lean_calls::lean::local_context::is_sub_prefix_of(
+                    d2.lctx(),
+                    d1.lctx(),
+                    &empty,
+                ) {
+                    slean_meta::imports::mvar_id_assign(m, mv1.clone(), Expr::mvar(mv2.clone()))?;
+                    (false, true)
+                } else {
+                    (true, true)
+                }
+            } else {
+                (true, true)
+            };
+            if !keepi {
+                removed[i] = true;
+            }
+            if !keepj {
+                removed[j] = true;
+            }
+        }
+    }
+    Ok(mvars
+        .iter()
+        .zip(removed)
+        .filter(|(_, r)| !r)
+        .map(|(v, _)| v.clone())
+        .collect())
+}
+
+/// `groupGoalsByFunction argsPacker numFuncs goals`: the goals of each function, read from the
+/// packed parameter in the goal's `[data _recApp: rel arg param]` type.
+pub fn group_goals_by_function(
+    m: &mut MetaM<'_>,
+    args_packer: &lean_types::lean::meta::args_packer::basic::ArgsPacker,
+    num_funcs: usize,
+    goals: &[MVarId],
+) -> Res<Vec<Vec<MVarId>>> {
+    let mut r: Vec<Vec<MVarId>> = vec![Vec::new(); num_funcs];
+    for goal in goals {
+        let ty = {
+            use lean_types::lean::metavar_context::MetavarDeclApi;
+            slean_meta::imports::mvar_id_get_decl(m, goal.clone())?
+                .r#type()
+                .clone()
+        };
+        let param = match ty.view() {
+            ExprView::Mdata { expr, .. } => match expr.view() {
+                ExprView::App { arg, .. } => Some(arg.clone()),
+                _ => None,
+            },
+            _ => None,
+        };
+        let Some(param) = param else {
+            return throw(
+                m,
+                c(
+                    of_str("MVar does not look like a recursive call:"),
+                    indent_expr(&ty),
+                ),
+            );
+        };
+        let Some(p) =
+            lean_calls::lean::meta::args_packer::args_packer_unpack(args_packer, param.clone())
+                .get()
+                .cloned()
+        else {
+            return throw(
+                m,
+                c(
+                    of_str("Cannot unpack param, unexpected expression:"),
+                    indent_expr(&param),
+                ),
+            );
+        };
+        if let Some(v) = p.fst().to_usize().and_then(|i| r.get_mut(i)) {
+            v.push(goal.clone());
+        }
+    }
+    Ok(r)
+}
+
+/// `isNatLtWF wfRel`: the measure `f` of `invImage f Nat.lt_wfRel`.
+pub fn is_nat_lt_wf(m: &mut MetaM<'_>, wf_rel: &Expr) -> Res<Option<Expr>> {
+    let w = if matches!(
+        lean_calls::lean::expr::get_app_fn(wf_rel).view(),
+        ExprView::Mvar { .. }
+    ) {
+        m.instantiate_mvars(wf_rel.clone())
+    } else {
+        wf_rel.clone()
+    };
+    let (h, args) = spine(&w);
+    let Some(a) = app_of(&h, &args, INV_IMAGE.get(), 4) else {
+        return Ok(None);
+    };
+    let (beta, f, wf_rel_beta) = (a[1].clone(), a[2].clone(), a[3].clone());
+    if !m.is_def_eq(
+        beta,
+        Expr::r#const(NAT.get().clone(), lean_types::List::nil()),
+    )? {
+        return Ok(None);
+    }
+    if !m.is_def_eq(
+        wf_rel_beta,
+        Expr::r#const(NAT_LT_WF_REL.get().clone(), lean_types::List::nil()),
+    )? {
+        return Ok(None);
+    }
+    Ok(Some(f))
+}
+
+// ----- C entries (the compiled signatures' argument forms)
+
+/// `replaceRecApps recFnName fixedPrefixSize F e` (in `TermElabM`; only its `MetaM` is used).
+pub fn entry_replace_rec_apps(
+    m: &mut TermM<'_>,
+    rec_fn_name: Name,
+    fixed_prefix_size: Nat,
+    f: Expr,
+    e: Expr,
+) -> Res<Expr> {
+    let n = fixed_prefix_size.to_usize().unwrap_or(usize::MAX);
+    replace_rec_apps(m.inner_mut(), &rec_fn_name, n, &f, &e)
+}
+
+/// `assignSubsumed mvars`.
+pub fn entry_assign_subsumed(m: &mut MetaM<'_>, mvars: &LArray<MVarId>) -> Res<LArray<MVarId>> {
+    let v: Vec<MVarId> = mvars.iter().cloned().collect();
+    Ok(LArray::from_vec(assign_subsumed(m, &v)?))
+}
+
+/// `groupGoalsByFunction argsPacker numFuncs goals`.
+pub fn entry_group_goals_by_function(
+    m: &mut MetaM<'_>,
+    args_packer: &lean_types::lean::meta::args_packer::basic::ArgsPacker,
+    num_funcs: Nat,
+    goals: &LArray<MVarId>,
+) -> Res<LArray<LArray<MVarId>>> {
+    let v: Vec<MVarId> = goals.iter().cloned().collect();
+    let n = num_funcs.to_usize().unwrap_or(0);
+    let r = group_goals_by_function(m, args_packer, n, &v)?;
+    Ok(LArray::from_vec(
+        r.into_iter().map(LArray::from_vec).collect(),
+    ))
+}
+
+/// `isNatLtWF wfRel`.
+pub fn entry_is_nat_lt_wf(m: &mut MetaM<'_>, wf_rel: Expr) -> Res<lean_types::Option<Expr>> {
+    Ok(match is_nat_lt_wf(m, &wf_rel)? {
+        Some(f) => lean_types::Option::some(f),
+        None => lean_types::Option::none(),
+    })
+}
+
+#[allow(dead_code)]
+fn _uses(_: Obj) {}
+use lean_obj::Obj;

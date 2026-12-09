@@ -465,6 +465,18 @@ Lean.Elab.PreDefinition.Structural.IndGroupInfo
 Lean.Elab.PreDefinition.Structural.FindRecArg
 Lean.Elab.PreDefinition.TerminationMeasure
 Lean.Elab.PreDefinition.Structural.Preprocess
+# kernel-perf (PreDefinition, batch M): Structural.BRecOn/Main/SmartUnfolding, WF.Fix callees
+Lean.Meta.PProdN
+Lean.Meta.Match.MatcherApp.Basic
+Lean.Meta.Match.MatcherApp.Transform
+Lean.Elab.RecAppSyntax
+Lean.Elab.PreDefinition.Structural.Basic
+Lean.Elab.PreDefinition.Structural.RecArgInfo
+Lean.Elab.PreDefinition.Structural.IndPred
+Lean.Elab.DeclModifiers
+Lean.AddDecl
+Lean.Meta.Tactic.Cleanup
+Lean.Meta.ArgsPacker
 # olean/db: Lean.Data.JsonRpc (instFromJsonMessage for parseMessageMetaData)
 Lean.Data.JsonRpc
 Lean.Elab.PreDefinition.Basic

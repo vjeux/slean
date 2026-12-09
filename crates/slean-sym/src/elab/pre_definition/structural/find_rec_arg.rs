@@ -1,0 +1,512 @@
+//! Port of `getRecArgInfo`, `findRecArgCandidates` and `tryCandidates` from Lean v4.36.0's
+//! `src/Lean/Elab/PreDefinition/Structural/FindRecArg.lean` (Copyright (c) 2021 Microsoft
+//! Corporation, Apache 2.0): the candidate recursive arguments of a structurally recursive
+//! group, and the search over them. The rest of the module is the frontend track's
+//! (`slean-elab`), called through its compiled symbols.
+
+use super::b_rec_on::{caught, get_app, throw};
+use super::rec_arg_info::perm_is_fixed;
+use crate::elab::pre_definition::util::{NatExt, get_fvar_local_decl, nat_msg};
+use lean_obj::{LArray, Nat};
+use lean_types::init::prelude::Name;
+use lean_types::lean::declaration::{ConstantInfoView, InductiveValApi};
+use lean_types::lean::elab::pre_definition::fixed_params::{FixedParamPerms, FixedParamPermsApi};
+use lean_types::lean::elab::pre_definition::structural::find_rec_arg::{
+    RecArgCandidate, RecArgCandidateApi, RecArgCandidates, RecArgCandidatesApi,
+};
+use lean_types::lean::elab::pre_definition::structural::ind_group_info::{
+    IndGroupInst, IndGroupInstApi,
+};
+use lean_types::lean::elab::pre_definition::structural::rec_arg_info::{RecArgInfo, RecArgInfoApi};
+use lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure;
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::lean::local_context::LocalDeclView;
+use lean_types::monad::MetaM;
+use lean_types::prelude::*;
+use slean_core::rt::message::{MessageData, indent_d, indent_expr, of_str};
+use slean_core::rt::trace::trace;
+use slean_meta::basic::MetaOps;
+
+type Res<T> = Result<T, Exception>;
+
+crate::name! {
+    ELAB_DEFINITION_STRUCTURAL = "Elab.definition.structural",
+}
+
+fn c(a: MessageData, b: MessageData) -> MessageData {
+    MessageData::compose(a, b)
+}
+
+fn of_name(n: &Name) -> MessageData {
+    lean_calls::lean::message::of_name(n.clone())
+}
+
+fn of_nat(n: usize) -> MessageData {
+    nat_msg(&Nat::from_u64(n as u64))
+}
+
+fn eqv(a: &Expr, b: &Expr) -> bool {
+    lean_calls::lean::expr::eqv(a, b)
+}
+
+fn group_msg(g: &IndGroupInst) -> MessageData {
+    lean_calls::lean::elab::pre_definition::structural::ind_group_info::to_message_data(g.clone())
+}
+
+/// `getRecArgInfo fnName fixedParamPerm xs i`: the recursive argument information for the
+/// `i`-th parameter, or the reason it cannot be one.
+pub fn get_rec_arg_info(
+    m: &mut MetaM<'_>,
+    fn_name: &Name,
+    fixed_param_perm: &LArray<lean_types::Option<Nat>>,
+    xs: &[Expr],
+    i: &Nat,
+) -> Res<RecArgInfo> {
+    if fixed_param_perm.len() != xs.len() {
+        crate::sym_m::lean_panic(
+            "PANIC at Lean.Elab.Structural.getRecArgInfo Lean.Elab.PreDefinition.Structural.FindRecArg:53:2: assertion violation: fixedParamPerm.size = xs.size\n  ",
+        );
+    }
+    let Some(iu) = i.to_usize().filter(|&iu| iu < xs.len()) else {
+        let msg = c(
+            c(
+                c(
+                    c(of_str("the index #"), nat_msg(&i.add(&Nat::small(1)))),
+                    of_str(" exceeds "),
+                ),
+                of_nat(xs.len()),
+            ),
+            of_str(", the number of parameters"),
+        );
+        return throw(m, msg);
+    };
+    if perm_is_fixed(fixed_param_perm, iu) {
+        return throw(m, of_str("it is unchanged in the recursive calls"));
+    }
+    let x = &xs[iu];
+    let local_decl = get_fvar_local_decl(m, x)?;
+    let (is_let, ty) = match local_decl.view() {
+        LocalDeclView::Cdecl { r#type, .. } => (false, r#type.clone()),
+        LocalDeclView::Ldecl { r#type, nondep, .. } => (!nondep, r#type.clone()),
+        LocalDeclView::_Phantom(..) => unreachable!(),
+    };
+    if is_let {
+        return throw(m, of_str("it is a let-binding"));
+    }
+    let x_type = m.whnf_d(ty)?;
+    let (head, ind_args) = get_app(&x_type);
+    // `matchConstInduct xType.getAppFn failK k`.
+    let ind = match head.view() {
+        ExprView::Const { decl_name, us } => {
+            use slean_core::rt::core_m::CoreOps;
+            let env = m.inner().env();
+            match lean_calls::lean::environment::environment_find_q_(env, decl_name.clone(), false)
+                .get()
+                .map(|ci| ci.view())
+            {
+                Some(ConstantInfoView::InductInfo { val }) => Some((val.clone(), us.clone())),
+                _ => None,
+            }
+        }
+        _ => None,
+    };
+    let Some((ind_info, us)) = ind else {
+        return throw(m, of_str("its type is not an inductive"));
+    };
+    let num_params = ind_info
+        .num_params()
+        .to_usize()
+        .unwrap_or(usize::MAX)
+        .min(ind_args.len());
+    let ind_params: Vec<Expr> = ind_args[..num_params].to_vec();
+    let ind_indices: Vec<Expr> = ind_args[num_params..].to_vec();
+    let ind_name = ind_info.to_constant_val().name().clone();
+    if !ind_indices
+        .iter()
+        .all(|e| matches!(e.view(), ExprView::Fvar { .. }))
+    {
+        let msg = c(
+            c(
+                c(of_str("its type "), of_name(&ind_name)),
+                of_str(" is an inductive family and indices are not variables"),
+            ),
+            indent_expr(&x_type),
+        );
+        return throw(m, msg);
+    }
+    let all_diff = (0..ind_indices.len())
+        .all(|a| (a + 1..ind_indices.len()).all(|b| !eqv(&ind_indices[a], &ind_indices[b])));
+    if !all_diff {
+        let msg = c(
+            c(
+                c(of_str("its type "), of_name(&ind_name)),
+                of_str(" is an inductive family and indices are not pairwise distinct"),
+            ),
+            indent_expr(&x_type),
+        );
+        return throw(m, msg);
+    }
+    let ys = lean_calls::lean::elab::pre_definition::fixed_params::pick_varying::<Expr>(
+        fixed_param_perm,
+        &LArray::from_vec(xs.to_vec()),
+    );
+    let indices_arr = LArray::from_vec(ind_indices.clone());
+    if let Some(p) =
+        lean_calls::lean::elab::pre_definition::structural::find_rec_arg::has_bad_index_dep_q(
+            m,
+            &ys,
+            &indices_arr,
+        )?
+        .get()
+    {
+        let (index, y) = (p.fst().clone(), p.snd().clone());
+        let msg = c(
+            c(
+                c(
+                    c(
+                        c(
+                            c(
+                                c(of_str("its type "), of_name(&ind_name)),
+                                of_str(" is an inductive family"),
+                            ),
+                            indent_expr(&x_type),
+                        ),
+                        of_str("\nand index"),
+                    ),
+                    indent_expr(&index),
+                ),
+                of_str("\ndepends on the non index"),
+            ),
+            indent_expr(&y),
+        );
+        return throw(m, msg);
+    }
+    let params_arr = LArray::from_vec(ind_params.clone());
+    if let Some(p) =
+        lean_calls::lean::elab::pre_definition::structural::find_rec_arg::has_bad_param_dep_q(
+            m,
+            &ys,
+            &params_arr,
+        )?
+        .get()
+    {
+        let (ind_param, y) = (p.fst().clone(), p.snd().clone());
+        let msg = c(
+            c(
+                c(
+                    c(
+                        c(
+                            c(
+                                of_str("its type is an inductive datatype"),
+                                indent_expr(&x_type),
+                            ),
+                            of_str("\nand the datatype parameter"),
+                        ),
+                        indent_expr(&ind_param),
+                    ),
+                    of_str("\ndepends on the function parameter"),
+                ),
+                indent_expr(&y),
+            ),
+            of_str("\nwhich is not fixed."),
+        );
+        return throw(m, msg);
+    }
+    let ind_all: Vec<Name> = ind_info.all().iter().cloned().collect();
+    let ind_idx = match ind_all
+        .iter()
+        .position(|n| lean_calls::init::prelude::name_beq(n, &ind_name))
+    {
+        Some(i) => i,
+        None => {
+            // A plain string literal: `panic!` does not interpolate it.
+            crate::sym_m::lean_panic(
+                "PANIC at Lean.Elab.Structural.getRecArgInfo Lean.Elab.PreDefinition.Structural.FindRecArg:96:59: {indInfo.name} not in {indInfo.all}",
+            );
+            0
+        }
+    };
+    let mut indices_pos = Vec::with_capacity(ind_indices.len());
+    for index in &ind_indices {
+        match xs.iter().position(|x| eqv(x, index)) {
+            Some(i) => indices_pos.push(Nat::from_u64(i as u64)),
+            None => {
+                crate::sym_m::lean_panic(
+                    "PANIC at Lean.Elab.Structural.getRecArgInfo Lean.Elab.PreDefinition.Structural.FindRecArg:97:107: unreachable code has been reached",
+                );
+                indices_pos.push(Nat::small(0));
+            }
+        }
+    }
+    let group_info =
+        lean_calls::lean::elab::pre_definition::structural::ind_group_info::of_inductive_val(
+            ind_info.clone(),
+        );
+    let ind_group_inst = IndGroupInst::mk(group_info, us, LArray::from_vec(ind_params));
+    Ok(RecArgInfo::mk(
+        fn_name.clone(),
+        fixed_param_perm.clone(),
+        i.clone(),
+        LArray::from_vec(indices_pos),
+        ind_group_inst,
+        Nat::from_u64(ind_idx as u64),
+    ))
+}
+
+/// `findRecArgCandidates fnNames fixedParamPerms xs values termMeasure?s`: the combinations of
+/// recursive arguments to try, grouped by inductive group, and the report on the others.
+pub fn find_rec_arg_candidates(
+    m: &mut MetaM<'_>,
+    fn_names: &[Name],
+    fixed_param_perms: &FixedParamPerms,
+    xs: &[Expr],
+    values: &[Expr],
+    term_measure_qs: &[lean_types::Option<TerminationMeasure>],
+) -> Res<RecArgCandidates> {
+    let mut report = of_str("");
+    let mut candidates: Vec<RecArgCandidate> = Vec::new();
+    let mut rec_arg_infoss: Vec<LArray<RecArgInfo>> = Vec::new();
+    let xs_arr = LArray::from_vec(xs.to_vec());
+    let perms: Vec<_> = fixed_param_perms.perms().iter().cloned().collect();
+    let n = fn_names
+        .len()
+        .min(values.len())
+        .min(term_measure_qs.len())
+        .min(perms.len());
+    for i in 0..n {
+        let p =
+            lean_calls::lean::elab::pre_definition::structural::find_rec_arg::get_rec_arg_infos(
+                m,
+                fn_names[i].clone(),
+                perms[i].clone(),
+                xs_arr.clone(),
+                values[i].clone(),
+                term_measure_qs[i].clone(),
+            )?;
+        report = c(report, p.snd().clone());
+        rec_arg_infoss.push(p.fst().clone());
+    }
+    let rec_arg_infoss: Vec<LArray<RecArgInfo>> = rec_arg_infoss
+        .iter()
+        .map(lean_calls::lean::elab::pre_definition::structural::find_rec_arg::non_indices_first)
+        .collect();
+    let flat: Vec<RecArgInfo> = rec_arg_infoss
+        .iter()
+        .flat_map(|a| a.iter().cloned())
+        .collect();
+    {
+        let flat2 = flat.clone();
+        trace(m, ELAB_DEFINITION_STRUCTURAL.get(), || {
+            use lean_types::init::data::format::basic::{Format, FormatApi};
+            let mut it = flat2.iter().map(|r| {
+                lean_calls::lean::elab::pre_definition::structural::rec_arg_info::repr(
+                    r.clone(),
+                    &Nat::small(0),
+                )
+            });
+            // `.joinSep (… map (repr ·)) Format.line`.
+            let joined = match it.next() {
+                None => Format::nil(),
+                Some(first) => it.fold(first, |acc, f| {
+                    Format::append(Format::append(acc, Format::line()), f)
+                }),
+            };
+            c(
+                of_str("recArgInfos:"),
+                indent_d(lean_calls::lean::message::of_format(joined)),
+            )
+        })?;
+    }
+    let groups: Vec<IndGroupInst> =
+        lean_calls::lean::elab::pre_definition::structural::find_rec_arg::inductive_groups(
+            m,
+            LArray::from_vec(flat),
+        )?
+        .iter()
+        .cloned()
+        .collect();
+    {
+        let g2 = groups.clone();
+        trace(m, ELAB_DEFINITION_STRUCTURAL.get(), || {
+            let list = g2.iter().rev().fold(lean_types::List::nil(), |l, g| {
+                lean_types::List::cons(group_msg(g), l)
+            });
+            c(
+                of_str("inductive groups: "),
+                lean_calls::lean::message::of_list(list),
+            )
+        })?;
+    }
+    if groups.is_empty() {
+        report = c(
+            report,
+            of_str("no parameters suitable for structural recursion"),
+        );
+    }
+    for group in &groups {
+        let mut rec_arg_infoss2: Vec<LArray<RecArgInfo>> = Vec::new();
+        for (value, infos) in values.iter().zip(rec_arg_infoss.iter()) {
+            rec_arg_infoss2.push(
+                lean_calls::lean::elab::pre_definition::structural::find_rec_arg::args_in_group(
+                    m,
+                    group.clone(),
+                    xs_arr.clone(),
+                    value.clone(),
+                    infos,
+                )?,
+            );
+        }
+        if let Some(idx) = rec_arg_infoss2.iter().position(|a| a.is_empty()) {
+            let fname = match fn_names.get(idx) {
+                Some(n) => n.clone(),
+                None => {
+                    crate::sym_m::lean_panic("Error: index out of bounds");
+                    Name::anonymous()
+                }
+            };
+            report = c(
+                report,
+                c(
+                    c(
+                        c(
+                            c(of_str("Skipping arguments of type "), group_msg(group)),
+                            of_str(", as "),
+                        ),
+                        of_name(&fname),
+                    ),
+                    of_str(" has no compatible argument.\n"),
+                ),
+            );
+            continue;
+        }
+        let arr = LArray::from_vec(rec_arg_infoss2);
+        match lean_calls::lean::elab::pre_definition::structural::find_rec_arg::all_combinations::<
+            RecArgInfo,
+        >(&arr)
+        .get()
+        {
+            Some(combs) => {
+                for comb in combs.iter() {
+                    candidates.push(RecArgCandidate::mk(group.clone(), comb.clone()));
+                }
+            }
+            None => {
+                let m1 = c(
+                    c(
+                        of_str("Too many possible combinations of parameters of type "),
+                        group_msg(group),
+                    ),
+                    of_str(" (or "),
+                );
+                let m2 = of_str(
+                    "please indicate the recursive argument explicitly using `termination_by structural`).\n",
+                );
+                report = c(report, c(m1, m2));
+            }
+        }
+    }
+    Ok(RecArgCandidates::mk(LArray::from_vec(candidates), report))
+}
+
+/// `tryCandidates fnNames xs values candidates k`: `k` on the first candidate whose group has a
+/// `.brecOn` and for which it succeeds (`commitIfNoEx`: a failed attempt's state rolled back);
+/// otherwise the report of every failure.
+pub fn try_candidates<R>(
+    m: &mut MetaM<'_>,
+    fn_names: &[Name],
+    xs: &[Expr],
+    values: &[Expr],
+    candidates: &RecArgCandidates,
+    mut k: impl FnMut(&mut MetaM<'_>, &[RecArgInfo]) -> Res<R>,
+) -> Res<R> {
+    let mut report = candidates.report().clone();
+    for candidate in candidates.candidates().iter() {
+        let saved = m.save_state()?;
+        let attempt = (|| -> Res<R> {
+            let group = candidate.group();
+            let brec =
+                lean_calls::lean::elab::pre_definition::structural::ind_group_info::brec_on_name(
+                    group.to_ind_group_info(),
+                    &Nat::small(0),
+                );
+            use slean_core::rt::core_m::CoreOps;
+            let env = m.inner().env();
+            if !lean_calls::lean::environment::contains(env, brec, false) {
+                return throw(
+                    m,
+                    c(
+                        c(of_str("the type "), group_msg(group)),
+                        of_str(" does not have a `.brecOn` recursor"),
+                    ),
+                );
+            }
+            let comb: Vec<RecArgInfo> = candidate.comb().iter().cloned().collect();
+            k(m, &comb)
+        })();
+        match attempt {
+            Ok(r) => return Ok(r),
+            Err(ex) => {
+                // `commitIfNoEx` and the `catch` around it (`Core.tryCatch`): interrupts and
+                // runtime exceptions pass through both untouched.
+                if !caught(&ex) {
+                    return Err(ex);
+                }
+                m.restore(&saved)?;
+                let pm = lean_calls::lean::elab::pre_definition::structural::find_rec_arg::pretty_parameter_set(
+                    m,
+                    &LArray::from_vec(fn_names.to_vec()),
+                    LArray::from_vec(xs.to_vec()),
+                    LArray::from_vec(values.to_vec()),
+                    candidate.comb().clone(),
+                )?;
+                let em = lean_calls::lean::exception::to_message_data(ex);
+                report = c(
+                    report,
+                    c(
+                        c(c(c(of_str("Cannot use "), pm), of_str(":")), indent_d(em)),
+                        of_str("\n"),
+                    ),
+                );
+            }
+        }
+    }
+    let report = c(of_str("failed to infer structural recursion:\n"), report);
+    {
+        let r2 = report.clone();
+        trace(m, ELAB_DEFINITION_STRUCTURAL.get(), || {
+            c(of_str("tryCandidates:\n"), r2.clone())
+        })?;
+    }
+    throw(m, report)
+}
+
+// ----- C entries (the compiled signatures' argument forms)
+
+/// `getRecArgInfo fnName fixedParamPerm xs i`.
+pub fn entry_get_rec_arg_info(
+    m: &mut MetaM<'_>,
+    fn_name: Name,
+    fixed_param_perm: LArray<lean_types::Option<Nat>>,
+    xs: &LArray<Expr>,
+    i: Nat,
+) -> Res<RecArgInfo> {
+    let v: Vec<Expr> = xs.iter().cloned().collect();
+    get_rec_arg_info(m, &fn_name, &fixed_param_perm, &v, &i)
+}
+
+/// `findRecArgCandidates fnNames fixedParamPerms xs values termMeasure?s`.
+pub fn entry_find_rec_arg_candidates(
+    m: &mut MetaM<'_>,
+    fn_names: &LArray<Name>,
+    fixed_param_perms: FixedParamPerms,
+    xs: LArray<Expr>,
+    values: LArray<Expr>,
+    term_measure_qs: LArray<lean_types::Option<TerminationMeasure>>,
+) -> Res<RecArgCandidates> {
+    let f: Vec<Name> = fn_names.iter().cloned().collect();
+    let x: Vec<Expr> = xs.iter().cloned().collect();
+    let v: Vec<Expr> = values.iter().cloned().collect();
+    let t: Vec<_> = term_measure_qs.iter().cloned().collect();
+    find_rec_arg_candidates(m, &f, &fixed_param_perms, &x, &v, &t)
+}

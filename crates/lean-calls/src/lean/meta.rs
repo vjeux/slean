@@ -2,6 +2,7 @@
 pub mod abstract_m_vars;
 pub mod ac_lt;
 pub mod app_builder;
+pub mod args_packer;
 pub mod basic;
 pub mod binder_name_hint;
 pub mod canonicalizer;
@@ -36,6 +37,7 @@ pub mod match_util;
 pub mod nat_inst_testers;
 pub mod native;
 pub mod offset;
+pub mod p_prod_n;
 pub mod recursor_info;
 pub mod reduce;
 pub mod sorry;
