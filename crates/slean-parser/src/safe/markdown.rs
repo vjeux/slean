@@ -262,3 +262,203 @@ pub mod entries {
         larray(super::code_block_lines(s.as_str()))
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Whitespace around inline trees, renderer registries
+
+use lean_containers::TreeMapExt as _;
+use lean_obj::{LArray, LString, Obj};
+use lean_types::init::prelude::Name;
+use lean_types::lean::doc_string::types::{Inline, InlineApi, InlineView};
+use lean_types::lean_std::data::tree_map::basic::TreeMap;
+
+type Inl = Inline<Obj>;
+
+fn is_ws(c: char) -> bool {
+    matches!(c, ' ' | '\t' | '\r' | '\n')
+}
+
+fn concat_items(i: &Inl) -> Option<Vec<Inl>> {
+    match i.view() {
+        InlineView::Concat { content } => Some(content.iter().cloned().collect()),
+        _ => None,
+    }
+}
+
+/// `Inline.empty`.
+fn empty() -> Inl {
+    Inline::concat(LArray::new())
+}
+
+/// `x ++ y` on inlines (`instance : Append (Inline i)`).
+pub fn inline_append(x: Inl, y: Inl) -> Inl {
+    match (concat_items(&x), concat_items(&y)) {
+        (Some(xs), _) if xs.is_empty() => y,
+        (_, Some(ys)) if ys.is_empty() => x,
+        (Some(mut xs), Some(ys)) => {
+            xs.extend(ys);
+            Inline::concat(LArray::from_vec(xs))
+        }
+        (Some(mut xs), None) => {
+            xs.push(y);
+            Inline::concat(LArray::from_vec(xs))
+        }
+        (None, Some(ys)) => {
+            let mut v = vec![x];
+            v.extend(ys);
+            Inline::concat(LArray::from_vec(v))
+        }
+        (None, None) => Inline::concat(LArray::from_vec(vec![x, y])),
+    }
+}
+
+/// `trimLeft.go`: the leading whitespace of a list of inlines, and the rest.
+pub fn trim_left_go(items: &[Inl]) -> (String, Inl) {
+    let Some((head, more)) = items.split_first() else {
+        return (String::new(), empty());
+    };
+    match head.view() {
+        InlineView::Text { string } => {
+            let s = string.as_str();
+            if s.chars().all(is_ws) {
+                let (pre, post) = trim_left_go(more);
+                (format!("{s}{pre}"), post)
+            } else {
+                let cut = s.find(|c: char| !is_ws(c)).unwrap_or(s.len());
+                let rest = Inline::concat(LArray::from_vec(more.to_vec()));
+                (
+                    s[..cut].to_owned(),
+                    inline_append(Inline::text(LString::new(&s[cut..])), rest),
+                )
+            }
+        }
+        InlineView::Concat { content } => {
+            let mut v: Vec<Inl> = content.iter().cloned().collect();
+            v.extend(more.iter().cloned());
+            trim_left_go(&v)
+        }
+        _ => (
+            String::new(),
+            inline_append(
+                head.clone(),
+                Inline::concat(LArray::from_vec(more.to_vec())),
+            ),
+        ),
+    }
+}
+
+/// `trimLeft inline`.
+pub fn trim_left(inline: Inl) -> (String, Inl) {
+    trim_left_go(&[inline])
+}
+
+/// `trimRight.go`: the trailing whitespace of an array of inlines, and the rest.
+pub fn trim_right_go(mut xs: Vec<Inl>) -> (Inl, String) {
+    let Some(last) = xs.last().cloned() else {
+        return (empty(), String::new());
+    };
+    match last.view() {
+        InlineView::Text { string } => {
+            let s = string.as_str();
+            xs.pop();
+            if s.chars().all(is_ws) {
+                let (pre, post) = trim_right_go(xs);
+                (pre, format!("{post}{s}"))
+            } else {
+                let cut = s
+                    .rfind(|c: char| !is_ws(c))
+                    .map(|i| i + s[i..].chars().next().map_or(1, char::len_utf8))
+                    .unwrap_or(0);
+                xs.push(Inline::text(LString::new(&s[..cut])));
+                (Inline::concat(LArray::from_vec(xs)), s[cut..].to_owned())
+            }
+        }
+        InlineView::Concat { content } => {
+            xs.pop();
+            xs.extend(content.iter().cloned());
+            trim_right_go(xs)
+        }
+        _ => (Inline::concat(LArray::from_vec(xs)), String::new()),
+    }
+}
+
+/// `trimRight inline`.
+pub fn trim_right(inline: Inl) -> (Inl, String) {
+    trim_right_go(vec![inline])
+}
+
+/// `foldEntries init es`: every `(tag, renderer)` pair inserted in order.
+pub fn fold_entries(
+    init: TreeMap<Name, Name>,
+    es: &LArray<LArray<lean_types::Prod<Name, Name>>>,
+) -> TreeMap<Name, Name> {
+    use lean_types::ProdApi;
+    es.iter().fold(init, |m, arr| {
+        arr.iter().fold(m, |m, p| {
+            m.insert(
+                lean_containers::name::quick_cmp,
+                p.fst().clone(),
+                p.snd().clone(),
+            )
+        })
+    })
+}
+
+/// Port entries of the whitespace and registry helpers, with abi-gen's signatures.
+pub mod entries2 {
+    use super::*;
+    use lean_types::prelude::*;
+    use lean_types::{Prod, ProdApi};
+
+    /// `midLineSpecial`.
+    pub fn mid_line_special(c: char, next: &lean_types::Option<lean_types::Boxed<u32>>) -> bool {
+        super::mid_line_special(c, opt_char(next))
+    }
+    /// `markerPrefixSpecial`.
+    pub fn marker_prefix_special(
+        prev: &lean_types::Option<lean_types::Boxed<u32>>,
+        c: char,
+        next: &lean_types::Option<lean_types::Boxed<u32>>,
+    ) -> bool {
+        super::marker_prefix_special(opt_char(prev), c, opt_char(next))
+    }
+    fn opt_char(o: &lean_types::Option<lean_types::Boxed<u32>>) -> Option<char> {
+        use lean_types::BoxedApi;
+        o.get().and_then(|b| char::from_u32(b.get()))
+    }
+    /// `trimLeft.go`.
+    pub fn trim_left_go(items: lean_types::List<Inl>) -> Prod<LString, Inl> {
+        let v: Vec<Inl> = items.iter().cloned().collect();
+        let (s, i) = super::trim_left_go(&v);
+        Prod::new(LString::new(&s), i)
+    }
+    /// `trimLeft`.
+    pub fn trim_left(inline: Inl) -> Prod<LString, Inl> {
+        let (s, i) = super::trim_left(inline);
+        Prod::new(LString::new(&s), i)
+    }
+    /// `trimRight.go`.
+    pub fn trim_right_go(xs: LArray<Inl>) -> Prod<Inl, LString> {
+        let (i, s) = super::trim_right_go(xs.iter().cloned().collect());
+        Prod::new(i, LString::new(&s))
+    }
+    /// `trimRight`.
+    pub fn trim_right(inline: Inl) -> Prod<Inl, LString> {
+        let (i, s) = super::trim_right(inline);
+        Prod::new(i, LString::new(&s))
+    }
+    /// `trim`.
+    pub fn trim(inline: Inl) -> Prod<LString, Prod<Inl, LString>> {
+        let (pre, more) = super::trim_left(inline);
+        let (mid, post) = super::trim_right(more);
+        Prod::new(LString::new(&pre), Prod::new(mid, LString::new(&post)))
+    }
+    /// `foldEntries`.
+    pub fn fold_entries(init: Obj, es: &LArray<LArray<Prod<Name, Name>>>) -> Obj {
+        super::fold_entries(TreeMap::from_obj(init), es).into_obj()
+    }
+    #[allow(dead_code)]
+    fn _p(p: &Prod<Name, Name>) -> &Name {
+        p.fst()
+    }
+}
