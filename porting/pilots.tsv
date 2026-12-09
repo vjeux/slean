@@ -10,5 +10,5 @@ monad-generic	Lean.Elab.InfoTree.Main
 monad-generic (tactics)	Lean.Meta.Tactic.Repeat
 monad-generic (tactics)	Lean.Meta.Tactic.Lets
 extension table	Lean.ScopedEnvExtension	crates/slean-env/src/scoped_env_extension.rs
-parser grammar (generated)	Lean.Parser.Level
+parser grammar (generated)	Lean.Parser.Level	crates/slean-grammar/src/level.rs
 grind solver	Lean.Meta.Tactic.Grind.Arith.Cutsat.DvdCnstr

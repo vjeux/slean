@@ -1065,6 +1065,7 @@ dependencies = [
  "slean-compiler",
  "slean-core",
  "slean-elab",
+ "slean-grammar",
  "slean-grind",
  "slean-image",
  "slean-ir",
@@ -1076,6 +1077,17 @@ dependencies = [
  "slean-rt",
  "slean-sym",
  "slean-tactic",
+]
+
+[[package]]
+name = "slean-grammar"
+version = "0.0.0"
+dependencies = [
+ "lean-calls",
+ "lean-obj",
+ "lean-types",
+ "slean-leanobj",
+ "slean-rt",
 ]
 
 [[package]]

@@ -35,7 +35,7 @@ Code and data are ported differently (PORT-DESIGN.md, SAFETY.md §4). The combin
 | FR1 | `oracle lean-tests`; `oracle lean-bench` | integration |
 | FR2 | `review: parser state types come from lean_abi::lean::parser::types` | review |
 | FR3 | `review: each ported function's comment names its Lean source` | review |
-| FR4 | `cargo xtask grammar-gen` reads definitions from the .olean (Decoder, never the IR); `grammar_terms_become_safe_calls`, `signatures_and_names` (xtask); TODO: generated modules exported and run by the oracle (with IR's export! and init!) | unit, integration |
+| FR4 | `cargo xtask grammar-gen` reads definitions from the .olean (Decoder, never the IR); `grammar_terms_become_safe_calls`, `signatures_and_names` (xtask); Lean.Parser.Level generated into slean-grammar (`#![forbid(unsafe_code)]`), its constants exported through export!'s `global` form and levelParser through a port entry: `oracle slean-tests` (tests/lean/parser/level_grammar.lean: the generated parsers' infos and the syntax each parses, read from outside the module); TODO: the module's own registrations reach the generated values (init!), formatters and parenthesizers generated (import!'s `pap`) | unit, integration |
 | FR5 | `oracle slean-tests` (tests/lean/parser/token_and_category_tables.lean: the token table and every category's keys, parsers and priorities in order, after `import Lean`) | integration |
 | FR6 | `oracle lean-tests`; `oracle lean-tests-smoke --rust none`, `--rust all`, `--rust Lean.Parser.Types`, `--rust Lean.Parser.Basic` (each port alone) | integration |
 | FR7 | TODO: `xtask unsafe-report` with slean-parser on its forbid list | CI |
