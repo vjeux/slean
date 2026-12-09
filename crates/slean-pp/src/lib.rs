@@ -3,6 +3,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod delab_analyze;
 pub mod delab_basic;
 pub mod delab_builtins;
 pub mod delab_field_notation;
