@@ -460,8 +460,13 @@ pub fn mk_recursor_app_prefix(
     let recursor = add_rec_params(m, mvar_id, &args, &ri.params_pos, recursor)?;
     let motive = if ri.dep_elim {
         let major_ty = m.infer_type(major.clone())?;
-        let t = m.instantiate_mvars(target);
-        let body = calls::abstract_(&t, std::slice::from_ref(&major));
+        // `motive.abstractM #[major]`: `MetavarContext.abstractRange`, whose `elimMVarDeps`
+        // replaces a metavariable whose context holds `major` by a fresh one applied to it.
+        let body = lean_calls::lean::meta::basic::abstract_m(
+            m,
+            target,
+            &LArray::from_vec(vec![major.clone()]),
+        )?;
         Expr::lam(NAME_X.get().clone(), major_ty, body, BinderInfo::Default)
     } else {
         target
