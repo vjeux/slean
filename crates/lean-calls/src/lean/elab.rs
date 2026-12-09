@@ -15,3 +15,4 @@ pub mod pre_definition;
 pub mod synthetic_m_vars;
 pub mod tactic;
 pub mod term;
+pub mod util;

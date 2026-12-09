@@ -920,7 +920,7 @@ fn mvar_id_of(e: &Expr) -> MVarId {
 /// `processImplicitArg argName`: `{x : A} → B x`.
 pub fn process_implicit_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<Expr> {
     if m.ctx().explicit() {
-        lean_calls::lean::elab::app::process_explicit_arg(m, arg_name)
+        process_explicit_arg(m, arg_name)
     } else {
         add_implicit_arg(m, arg_name)
     }
@@ -929,11 +929,11 @@ pub fn process_implicit_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<
 /// `processStrictImplicitArg argName`: `⦃x : A⦄ → B x`.
 pub fn process_strict_implicit_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<Expr> {
     if m.ctx().explicit() {
-        lean_calls::lean::elab::app::process_explicit_arg(m, arg_name)
+        process_explicit_arg(m, arg_name)
     } else if has_args_to_process(m)? {
         add_implicit_arg(m, arg_name)
     } else {
-        lean_calls::lean::elab::app::elab_app_args_finalize(m)
+        elab_app_args_finalize(m)
     }
 }
 
@@ -981,7 +981,7 @@ pub fn process_inst_implicit_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Re
             });
             elab_app_args_main(m)
         } else {
-            lean_calls::lean::elab::app::process_explicit_arg(m, arg_name)
+            process_explicit_arg(m, arg_name)
         }
     } else {
         let ty = get_arg_expected_type(m)?;
@@ -1007,7 +1007,7 @@ pub fn elab_app_args_main(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
                 )?,
             };
             if let Some(named_arg) = named_arg_q.get().cloned() {
-                lean_calls::lean::elab::app::propagate_expected_type(m, named_arg.val().clone())?;
+                propagate_expected_type(m, named_arg.val().clone())?;
                 elab_app_args_erase_named_arg(m, named_arg.name())?;
                 elab_and_add_new_arg(m, binder_name, named_arg.val().clone())?;
                 continue;
@@ -1023,13 +1023,492 @@ pub fn elab_app_args_main(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
             } else if bi == BinderInfo::StrictImplicit as u8 {
                 process_strict_implicit_arg(m, binder_name)
             } else {
-                lean_calls::lean::elab::app::process_explicit_arg(m, binder_name)
+                process_explicit_arg(m, binder_name)
             };
         } else if has_args_to_process(m)? {
             lean_calls::lean::elab::app::synthesize_pending_and_normalize_fun_type(m)?;
             continue;
         } else {
-            return lean_calls::lean::elab::app::elab_app_args_finalize(m);
+            return elab_app_args_finalize(m);
         }
     }
+}
+
+static ELAB_APP_FINALIZE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Elab", "app", "finalize"]));
+
+fn loption_trace_result(r: &Result<LOption<Expr>>) -> slean_core::rt::trace::TraceResultKind {
+    use slean_core::rt::trace::TraceResultKind;
+    match r {
+        Ok(o) if o.get().is_some() => TraceResultKind::Success,
+        Ok(_) => TraceResultKind::Failure,
+        Err(_) => TraceResultKind::Error, // classifying, not catching
+    }
+}
+
+/// `ToMessageData (Option Expr)`.
+fn option_expr_msg(o: &LOption<Expr>) -> MessageData {
+    match o.get() {
+        Some(e) => lean_calls::lean::message::of_expr(e.clone()),
+        None => text("<not-available>"),
+    }
+}
+
+fn defeq_msg(a: &Expr, b: &Expr) -> MessageData {
+    MessageData::compose(
+        MessageData::compose(lean_calls::lean::message::of_expr(a.clone()), text(" =?= ")),
+        lean_calls::lean::message::of_expr(b.clone()),
+    )
+}
+
+/// `getResultingType?`: the application's type when enough is known (see
+/// `getResultingTypeCore?`).
+pub fn get_resulting_type_q(m: &mut ElabAppArgsM<'_>) -> Result<LOption<Expr>> {
+    slean_core::rt::trace::with_trace_node(
+        m,
+        PROPAGATE_EXPECTED_TYPE.get(),
+        loption_trace_result,
+        |m, r| match r {
+            Ok(t) => Ok(MessageData::compose(
+                text("resulting type: "),
+                option_expr_msg(t),
+            )),
+            Err(ex) => {
+                let msg = lean_calls::lean::exception::to_message_data(ex.clone());
+                let _ = m;
+                Ok(MessageData::compose(text("resulting type failed: "), msg))
+            }
+        },
+        |m| {
+            let f_type = get_f_type_prime(m)?;
+            let (explicit, ellipsis, nip) = (
+                m.ctx().explicit(),
+                m.ctx().ellipsis(),
+                m.ctx().num_implicit_params().clone(),
+            );
+            let (param_idx, num_args, named_args) = st(m, |s| {
+                (
+                    Nat::from_u64(s.f_args().len() as u64),
+                    Nat::from_u64(s.args().iter().count() as u64),
+                    s.named_args().clone(),
+                )
+            });
+            get_resulting_type_core_q(
+                m.inner_mut(),
+                explicit,
+                ellipsis,
+                &nip,
+                param_idx,
+                num_args,
+                named_args,
+                f_type,
+            )
+        },
+        true,
+        "",
+    )
+}
+
+/// `propagateExpectedType arg`: before the first explicit argument, unify the expected type with
+/// the application's resulting type when it is known (not for `Prop`).
+pub fn propagate_expected_type(m: &mut ElabAppArgsM<'_>, arg: Arg) -> Result<()> {
+    if !should_propagate_expected_type_for(arg) {
+        return Ok(());
+    }
+    let (eta_empty, propagate, expected_type_q) = st(m, |s| {
+        (
+            s.eta_args().len() == 0,
+            s.propagate_expected(),
+            s.expected_type_q().clone(),
+        )
+    });
+    if !eta_empty || !propagate {
+        return Ok(());
+    }
+    let Some(expected_type) = expected_type_q.get().cloned() else {
+        return Ok(());
+    };
+    let expected_type = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(
+        m.inner_mut(),
+        expected_type,
+    )?;
+    if lean_calls::lean::expr::is_prop(&expected_type) {
+        modify(m, |s| s.with_propagate_expected(false));
+        return slean_core::rt::trace::trace(m, PROPAGATE_EXPECTED_TYPE.get(), || {
+            text("expected type is Prop, propagation disabled")
+        });
+    }
+    let Some(f_type_body) = get_resulting_type_q(m)?.get().cloned() else {
+        return Ok(());
+    };
+    try_synthesize_app_inst_mvars(m)?;
+    let (e1, b1) = (expected_type.clone(), f_type_body.clone());
+    slean_core::rt::trace::with_trace_node_before(
+        m,
+        PROPAGATE_EXPECTED_TYPE.get(),
+        slean_core::rt::trace::bool_trace_result,
+        move |_| Ok(defeq_msg(&e1, &b1)),
+        move |m| {
+            if lean_calls::lean::meta::basic::is_expr_def_eq(
+                m.inner_mut().inner_mut(),
+                expected_type.clone(),
+                f_type_body.clone(),
+            )? {
+                modify(m, |s| s.with_propagate_expected(false));
+                let (e2, b2) = (expected_type.clone(), f_type_body.clone());
+                slean_core::rt::trace::trace(m, PROPAGATE_EXPECTED_TYPE.get(), move || {
+                    MessageData::compose(text("propagated: "), defeq_msg(&e2, &b2))
+                })?;
+                Ok(true)
+            } else {
+                slean_core::rt::trace::trace(m, PROPAGATE_EXPECTED_TYPE.get(), || {
+                    text(
+                        "propagation pending, unification of expected type and resulting type failed",
+                    )
+                })?;
+                Ok(false)
+            }
+        },
+        true,
+        "",
+    )?;
+    Ok(())
+}
+
+/// `finalize`: after the arguments, the application (eta-expanded over `etaArgs`), with the
+/// expected type propagated and the instance arguments synthesized.
+pub fn elab_app_args_finalize(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
+    slean_core::rt::trace::with_trace_node(
+        m,
+        ELAB_APP_FINALIZE.get(),
+        slean_core::rt::trace::default_trace_result,
+        |m, r| match r {
+            Ok(e) => {
+                let ty = lean_calls::lean::meta::basic::infer_type(
+                    m.inner_mut().inner_mut(),
+                    e.clone(),
+                )?;
+                Ok(MessageData::compose(
+                    MessageData::compose(
+                        lean_calls::lean::message::of_expr(e.clone()),
+                        text(" : "),
+                    ),
+                    lean_calls::lean::message::of_expr(ty),
+                ))
+            }
+            Err(ex) => {
+                let f = st(m, |s| s.f().clone());
+                Ok(MessageData::compose(
+                    MessageData::compose(
+                        MessageData::compose(
+                            text("error finalizing"),
+                            lean_calls::lean::message::indent_d(
+                                lean_calls::lean::message::of_expr(f),
+                            ),
+                        ),
+                        text("\n"),
+                    ),
+                    lean_calls::lean::exception::to_message_data(ex.clone()),
+                ))
+            }
+        },
+        elab_app_args_finalize_body,
+        true,
+        "",
+    )
+}
+
+fn elab_app_args_finalize_body(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
+    use lean_types::lean::expr::ExprView;
+    let s = st(m, |s| s.clone());
+    let mut e = s.f().clone();
+    let e0 = e.clone();
+    slean_core::rt::trace::trace(m, ELAB_APP_FINALIZE.get(), move || {
+        MessageData::compose(text("initial: "), lean_calls::lean::message::of_expr(e0))
+    })?;
+    let r = m.inner().inner().inner().ctx().r#ref().clone();
+    for mvar_id in s.to_set_error_ctx().iter() {
+        crate::term::term_elab_m::register_mvar_error_implicit_arg_info(
+            m.inner_mut(),
+            mvar_id.clone(),
+            r.clone(),
+            e.clone(),
+        )?;
+    }
+    if s.eta_args().len() != 0 {
+        use lean_types::ProdApi;
+        let xs: LArray<Expr> =
+            LArray::from_vec(s.eta_args().iter().map(|p| p.snd().clone()).collect());
+        e = lean_calls::lean::meta::basic::mk_lambda_f_vars(
+            m.inner_mut().inner_mut(),
+            &xs,
+            e,
+            false,
+            true,
+            false,
+            true,
+            1,
+        )?;
+        let names: Vec<LOption<Name>> = s
+            .eta_args()
+            .iter()
+            .map(|p| LOption::some(p.fst().clone()))
+            .collect();
+        e = lean_calls::lean::expr::update_binder_names(e, List::from_vec(names));
+        let e1 = e.clone();
+        slean_core::rt::trace::trace(m, ELAB_APP_FINALIZE.get(), move || {
+            MessageData::compose(
+                text("after etaArgs, "),
+                lean_calls::lean::message::of_expr(e1),
+            )
+        })?;
+    }
+    let e_type = lean_calls::lean::meta::basic::infer_type(m.inner_mut().inner_mut(), e.clone())?;
+    if let Some(out_param_mvar_id) = s.result_type_out_param_q().get().cloned() {
+        elab_app_args_synthesize_app_inst_mvars(m)?;
+        let assigned = lean_calls::lean::elab::term::term_elab_m::term_mvar_id_is_assigned(
+            m.inner_mut(),
+            &out_param_mvar_id,
+        )?;
+        if !assigned {
+            if let ExprView::Mvar { mvar_id } = e_type.view() {
+                if mvar_id_eq(mvar_id, &out_param_mvar_id) {
+                    crate::synthetic_m_vars::synthesize_synthetic_mvars_using_default(
+                        m.inner_mut(),
+                    )?;
+                }
+            }
+        }
+        return Ok(e);
+    }
+    if let Some(expected_type) = s.expected_type_q().get().cloned() {
+        try_synthesize_app_inst_mvars(m)?;
+        let (a, b) = (expected_type.clone(), e_type.clone());
+        slean_core::rt::trace::with_trace_node_before(
+            m,
+            ELAB_APP_FINALIZE.get(),
+            slean_core::rt::trace::bool_trace_result,
+            move |_| {
+                Ok(MessageData::compose(
+                    text("propagating expected type: "),
+                    defeq_msg(&a, &b),
+                ))
+            },
+            move |m| {
+                if lean_calls::lean::meta::basic::is_expr_def_eq(
+                    m.inner_mut().inner_mut(),
+                    expected_type.clone(),
+                    e_type.clone(),
+                )? {
+                    let (a2, b2) = (expected_type.clone(), e_type.clone());
+                    slean_core::rt::trace::trace(m, ELAB_APP_FINALIZE.get(), move || {
+                        MessageData::compose(text("propagated: "), defeq_msg(&a2, &b2))
+                    })?;
+                    Ok(true)
+                } else {
+                    Ok(false)
+                }
+            },
+            true,
+            "",
+        )?;
+    }
+    elab_app_args_synthesize_app_inst_mvars(m)?;
+    Ok(e)
+}
+
+/// `addEtaArg argName`: a fresh local for the parameter, recorded in `etaArgs` and added, then the
+/// main loop inside its scope.
+pub fn add_eta_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<Expr> {
+    let r#type = get_arg_expected_type(m)?;
+    let user_name = lean_calls::lean::core_m::mk_fresh_user_name(
+        m.inner_mut().inner_mut().inner_mut(),
+        arg_name.clone(),
+    )?;
+    let k = Closure::from_monadic_fn::<lean_types::monad::ElabAppArgsFamily>(1, move |m, args| {
+        let x = Expr::cast_ref(&args[0]).clone();
+        let arg_name = arg_name.clone();
+        (|| -> Result<Obj> {
+            use lean_types::ProdApi;
+            let (n, x2) = (arg_name.clone(), x.clone());
+            modify(m, move |s| {
+                let a = s.eta_args().clone().push(lean_types::Prod::new(n, x2));
+                s.with_eta_args(a)
+            });
+            add_new_arg(m, arg_name, x)?;
+            Ok(elab_app_args_main(m)?.into_obj())
+        })()
+        .map_err(|e| e.into_obj())
+    });
+    let r = lean_calls::lean::elab::app::with_local_decl_d_at_add_eta_arg(
+        m,
+        user_name,
+        r#type,
+        k.into_obj(),
+    )?;
+    Ok(Expr::from_obj(r))
+}
+
+/// `processExplicitArg argName`: `(x : A) → B x`: the next positional argument, or (when there is
+/// none) a default value, an `autoParam` tactic block, an implicit argument, an eta argument, or
+/// the end of the application.
+pub fn process_explicit_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<Expr> {
+    use lean_types::init::prelude::{ExceptView, Syntax, SyntaxApi};
+    use lean_types::lean::elab::term::term_elab_m::{
+        ContextApi as _, TacticMVarKind, TacticMVarKindApi,
+    };
+    use lean_types::lean::expr::ExprView;
+    let param_idx = st(m, |s| Nat::from_u64(s.f_args().len() as u64));
+    if param_idx < *m.ctx().num_implicit_params() {
+        return add_implicit_arg(m, arg_name);
+    }
+    let next = st(m, |s| match s.args().view() {
+        lean_types::containers::ListView::Cons { head, tail } => Some((head.clone(), tail.clone())),
+        lean_types::containers::ListView::Nil => None,
+    });
+    if let Some((arg, args)) = next {
+        propagate_expected_type(m, arg.clone())?;
+        modify(m, move |s| s.with_args(args));
+        elab_and_add_new_arg(m, arg_name, arg)?;
+        return elab_app_args_main(m);
+    }
+    if m.ctx().ellipsis() && m.inner().ctx().in_pattern() {
+        return add_implicit_arg(m, arg_name);
+    }
+    let param_type = get_param_type(m)?;
+    let explicit = m.ctx().explicit();
+    if !explicit {
+        if let Some(def_val) = lean_calls::lean::expr::get_opt_param_default_q(&param_type)
+            .get()
+            .cloned()
+        {
+            add_new_arg(m, arg_name, def_val)?;
+            return elab_app_args_main(m);
+        }
+        if let Some(tactic) = lean_calls::lean::expr::get_auto_param_tactic_q(&param_type)
+            .get()
+            .cloned()
+        {
+            let ExprView::Const {
+                decl_name: tactic_decl,
+                ..
+            } = tactic.view()
+            else {
+                let msg = MessageData::compose(
+                    MessageData::compose(
+                        text("Internal error when elaborating function application: autoParam `"),
+                        lean_calls::lean::message::of_name(arg_name),
+                    ),
+                    text("` is not a constant"),
+                );
+                return lean_calls::lean::elab::term::term_elab_m::term_throw_error(
+                    m.inner_mut(),
+                    msg,
+                )
+                .map(|_| unreachable!("throwError returns no value"));
+            };
+            let tactic_decl = tactic_decl.clone();
+            let core = m.inner().inner().inner();
+            let env = core.with_state(|s| {
+                use lean_types::lean::core_m::StateApi as _;
+                s.env().clone()
+            });
+            let opts = lean_calls::lean::core_m::checked_options(core.ctx());
+            let r: lean_types::init::prelude::Except<LString, Syntax> =
+                lean_types::init::prelude::Except::from_obj(
+                    lean_calls::lean::elab::util::eval_syntax_constant_unsafe(
+                        env,
+                        &opts,
+                        tactic_decl,
+                    ),
+                );
+            let tactic_syntax = match r.view() {
+                ExceptView::Error { a0: err } => {
+                    let msg = string_to_message_data(err.clone());
+                    return lean_calls::lean::elab::term::term_elab_m::term_throw_error(
+                        m.inner_mut(),
+                        msg,
+                    )
+                    .map(|_| unreachable!("throwError returns no value"));
+                }
+                ExceptView::Ok { a0 } => a0.clone(),
+                _ => unreachable!("Except has two constructors"),
+            };
+            // `(by $(⟨tacticSyntax⟩))`, then every node's info replaced (`rewriteBottomUp`).
+            let r#ref = m.inner().inner().inner().ctx().r#ref().clone();
+            let info0 = lean_calls::init::prelude::from_ref(&r#ref, false);
+            let by_atom = Syntax::atom(info0.clone(), LString::new("by"));
+            let tactic_block = lean_calls::init::prelude::node2(
+                info0,
+                TERM_BY_TACTIC.get().clone(),
+                by_atom,
+                tactic_syntax,
+            );
+            let info = lean_calls::lean::syntax::non_canonical_synthetic(
+                lean_calls::init::prelude::get_head_info(&r#ref),
+            );
+            let tactic_block =
+                lean_calls::lean::elab::app::rewrite_bottom_up_set_info_at_process_explicit_arg(
+                    info,
+                    tactic_block,
+                );
+            let arg_expected_type = get_arg_expected_type(m)?;
+            let mvar = crate::term::term_elab_m::mk_tactic_mvar(
+                m.inner_mut(),
+                arg_expected_type,
+                tactic_block.clone(),
+                TacticMVarKind::auto_param(arg_name.clone()),
+                false,
+            )?;
+            crate::term::term_elab_m::add_term_info_prime(
+                m.inner_mut(),
+                tactic_block,
+                mvar.clone(),
+                LOption::none(),
+                LOption::none(),
+                Name::anonymous(),
+                false,
+                false,
+            )?;
+            add_new_arg(m, arg_name, mvar)?;
+            return elab_app_args_main(m);
+        }
+    }
+    if m.ctx().ellipsis() {
+        return add_implicit_arg(m, arg_name);
+    }
+    if !st(m, |s| s.named_args().is_nil()) {
+        if let Some(dep) = find_named_arg_depends_on_current_q(m)?.get().cloned() {
+            let n = dep.name().clone();
+            slean_core::rt::trace::trace(m, ELAB_APP_ARGS.get(), move || {
+                MessageData::compose(
+                    MessageData::compose(
+                        text("named arg `"),
+                        lean_calls::lean::message::of_name(n),
+                    ),
+                    text("` depends on this one, adding implicit"),
+                )
+            })?;
+            return add_implicit_arg(m, arg_name);
+        }
+        slean_core::rt::trace::trace(m, ELAB_APP_ARGS.get(), || {
+            text("using eta arg since there are still named arguments")
+        })?;
+        return add_eta_arg(m, arg_name);
+    }
+    if !explicit {
+        let f_type = get_f_type(m)?;
+        if has_opt_auto_params(m.inner_mut().inner_mut(), f_type)? {
+            slean_core::rt::trace::trace(m, ELAB_APP_ARGS.get(), || {
+                text("using eta arg since there are still optParams or autoParams")
+            })?;
+            return add_eta_arg(m, arg_name);
+        }
+    }
+    elab_app_args_finalize(m)
+}
+
+/// `MVarId`'s `BEq`: the names are equal.
+fn mvar_id_eq(a: &MVarId, b: &MVarId) -> bool {
+    use lean_types::lean::expr::MVarIdApi;
+    name_beq(a.name(), b.name())
 }

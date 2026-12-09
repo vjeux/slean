@@ -463,3 +463,4 @@ Lean.Util.ReplaceLevel
 Lean.Elab.PreDefinition.WF.FloatRecApp
 Lean.Elab.App
 Lean.Attributes
+Lean.Elab.Util

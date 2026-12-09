@@ -264,6 +264,26 @@ lean_obj::export! {
         fn l_Lean_Elab_Term_ElabAppArgs_main(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::ElabAppArgsM<'_>;
         boxed l_Lean_Elab_Term_ElabAppArgs_main___boxed;
     }
+    port "_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.getResultingType?" = crate::app::get_resulting_type_q {
+        fn l___private_Lean_Elab_App_0__Lean_Elab_Term_ElabAppArgs_getResultingType_x3f(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::ElabAppArgsM<'_>;
+        boxed l___private_Lean_Elab_App_0__Lean_Elab_Term_ElabAppArgs_getResultingType_x3f___boxed;
+    }
+    port "_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.propagateExpectedType" = crate::app::propagate_expected_type {
+        fn l___private_Lean_Elab_App_0__Lean_Elab_Term_ElabAppArgs_propagateExpectedType(x0: lean_types::lean::elab::arg::Arg, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::ElabAppArgsM<'_>;
+        boxed l___private_Lean_Elab_App_0__Lean_Elab_Term_ElabAppArgs_propagateExpectedType___boxed;
+    }
+    port "_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.finalize" = crate::app::elab_app_args_finalize {
+        fn l___private_Lean_Elab_App_0__Lean_Elab_Term_ElabAppArgs_finalize(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::ElabAppArgsM<'_>;
+        boxed l___private_Lean_Elab_App_0__Lean_Elab_Term_ElabAppArgs_finalize___boxed;
+    }
+    port "_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.addEtaArg" = crate::app::add_eta_arg {
+        fn l___private_Lean_Elab_App_0__Lean_Elab_Term_ElabAppArgs_addEtaArg(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::ElabAppArgsM<'_>;
+        boxed l___private_Lean_Elab_App_0__Lean_Elab_Term_ElabAppArgs_addEtaArg___boxed;
+    }
+    port "_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.processExplicitArg" = crate::app::process_explicit_arg {
+        fn l___private_Lean_Elab_App_0__Lean_Elab_Term_ElabAppArgs_processExplicitArg(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::ElabAppArgsM<'_>;
+        boxed l___private_Lean_Elab_App_0__Lean_Elab_Term_ElabAppArgs_processExplicitArg___boxed;
+    }
 }
 
 lean_obj::export! {
