@@ -627,7 +627,20 @@ fn first_m(m: &mut DelabM<'_>, ds: &[Obj]) -> R<TSyntax> {
 
 /// `($x : $y)`, the hygienic quotation `delab` builds: a `hygienicLParen` whose `hygieneInfo`
 /// ident carries the quotation's macro scope and the namespaces open at its site.
+/// The namespaces open where `delab`'s quotations are written (Delaborator/Basic.lean).
+pub const BASIC_OPENS: &[&[&str]] = &[
+    &["Lean", "PrettyPrinter", "Delaborator"],
+    &["Lean", "PrettyPrinter", "Delaborator", "SubExpr"],
+    &["Lean", "SubExpr"],
+    &["Lean", "Meta"],
+];
+
 fn type_ascription(m: &DelabM<'_>, x: TSyntax, y: TSyntax) -> TSyntax {
+    type_ascription_with(m, x, y, BASIC_OPENS)
+}
+
+/// `($x : $y)` as the compiled quotation at a site whose open namespaces are `opens`.
+pub fn type_ascription_with(m: &DelabM<'_>, x: TSyntax, y: TSyntax, opens: &[&[&str]]) -> TSyntax {
     let core = m.inner().inner().ctx();
     let info = lean_calls::init::prelude::from_ref(core.r#ref(), false);
     let cold = core.to_cold();
@@ -636,13 +649,12 @@ fn type_ascription(m: &DelabM<'_>, x: TSyntax, y: TSyntax) -> TSyntax {
         Name::anonymous(),
         cold.curr_macro_scope().clone(),
     );
-    let ns = |parts: &[&str]| Preresolved::namespace(name(parts));
-    let preresolved = lean_types::List::from_vec(vec![
-        ns(&["Lean", "PrettyPrinter", "Delaborator"]),
-        ns(&["Lean", "PrettyPrinter", "Delaborator", "SubExpr"]),
-        ns(&["Lean", "SubExpr"]),
-        ns(&["Lean", "Meta"]),
-    ]);
+    let preresolved = lean_types::List::from_vec(
+        opens
+            .iter()
+            .map(|parts| Preresolved::namespace(name(parts)))
+            .collect(),
+    );
     let empty = SubstringRaw::mk(
         LString::new(""),
         PosRaw::mk(Nat::small(0)),

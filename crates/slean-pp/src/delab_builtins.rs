@@ -384,3 +384,95 @@ pub mod entries3 {
         super::needs_explicit(f, num_args.to_u64().unwrap_or(u64::MAX) as usize, &v)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Type ascriptions and metavariables
+
+/// The namespaces open where Builtins.lean's quotations are written.
+pub const BUILTINS_OPENS: &[&[&str]] = &[
+    &["Lean", "PrettyPrinter", "Delaborator"],
+    &["Lean", "TSyntax", "Compat"],
+    &["Lean", "PrettyPrinter", "Delaborator", "SubExpr"],
+    &["Lean", "Parser", "Term"],
+    &["Lean", "Meta"],
+];
+
+/// `withTypeAscription d cond`: `d`, ascribed its type when `cond`.
+pub fn with_type_ascription(
+    m: &mut DelabM<'_>,
+    d: impl FnOnce(&mut DelabM<'_>) -> Result<TSyntax, Exception>,
+    cond: bool,
+) -> Result<TSyntax, Exception> {
+    let stx = d(m)?;
+    if !cond {
+        return Ok(stx);
+    }
+    let stx = crate::delab_basic::annotate_term_info_unless_annotated(m, stx)?;
+    let ty = crate::delab_basic::with_type(m, crate::delab_basic::delab)?;
+    Ok(crate::delab_basic::type_ascription_with(
+        m,
+        stx,
+        ty,
+        BUILTINS_OPENS,
+    ))
+}
+
+/// `delabMVar`: `?m`, with the metavariable's description as hover documentation.
+pub fn delab_mvar(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
+    let mvar = match get_expr(m).view() {
+        ExprView::Mvar { mvar_id } => mvar_id.clone(),
+        _ => return delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabMVar", 66, 35),
+    };
+    let opts = crate::delab_basic::get_options_at_curr_pos(m)?;
+    let cond = crate::delab_options::get_pp_mvars_with_type(&opts);
+    with_type_ascription(
+        m,
+        |m| {
+            let stx = crate::delab_mvar::delab_mvar_aux(m, &mvar)?;
+            let stx = crate::delab_basic::annotate_cur_pos(m, stx)?;
+            let descr = crate::delab_mvar::mk_describe_mvar(m, mvar.clone(), false)?;
+            let pos = crate::delab_basic::get_pos(m);
+            let e = get_expr(m);
+            crate::delab_basic::add_delab_term_info(
+                m,
+                pos,
+                stx.raw().clone(),
+                e,
+                false,
+                lean_types::Option::none(),
+                lean_types::Option::none(),
+                lean_types::Option::some(descr),
+                true,
+            );
+            Ok(stx)
+        },
+        cond,
+    )
+}
+
+/// Port entries of the type ascription and metavariable delaborators.
+pub mod entries4 {
+    use super::*;
+
+    /// `withTypeAscription`.
+    pub fn with_type_ascription(
+        m: &mut DelabM<'_>,
+        d: Obj,
+        cond: bool,
+    ) -> Result<TSyntax, Exception> {
+        super::with_type_ascription(
+            m,
+            |m| {
+                lean_obj::closure::Closure::from_obj(d)
+                    .call(m, Vec::new())
+                    .map(TSyntax::from_obj)
+                    .map_err(Exception::from_obj)
+            },
+            cond,
+        )
+    }
+    /// `delabMVar`.
+    pub fn delab_mvar(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
+        super::delab_mvar(m)
+    }
+}

@@ -7,3 +7,5 @@ Lean.PrettyPrinter.Delaborator.whenPPOption = delab_basic::entries5::when_pp_opt
 Lean.PrettyPrinter.Delaborator.whenNotPPOption = delab_basic::entries5::when_not_pp_option
 Lean.PrettyPrinter.Delaborator.withIncDepth = delab_basic::entries5::with_inc_depth
 Lean.PrettyPrinter.Delaborator.delabLevel = delab_basic::entries5::delab_level
+Lean.PrettyPrinter.Delaborator.withTypeAscription = delab_builtins::entries4::with_type_ascription
+Lean.PrettyPrinter.Delaborator.delabMVar = delab_builtins::entries4::delab_mvar
