@@ -104,3 +104,10 @@ Lean.Meta.Tactic.Repeat
 Lean.Compiler.LCNF.PhaseExt
 Lean.Meta.Tactic.Grind.Arith.Linear.StructId
 Lean.ToExpr
+# Elaborator core's DiscrTree queries: isRecCore, getReducibilityStatusCore, Name.quickLt,
+# isMatcherAppCore?, getFunInfoNArgs.
+Lean.MonadEnv
+Lean.ReducibilityAttrs
+Lean.Data.Name
+Lean.Meta.Match.MatcherInfo
+Lean.Meta.FunInfo

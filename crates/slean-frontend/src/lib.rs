@@ -78,7 +78,7 @@ pub fn import_image_entry_points() -> [*const (); 2] {
 
 /// The elaborator core's ports (slean-meta): function hooks of lean-patches/0050-meta-* and
 /// ported `Lean.Meta` modules. A reference from code the binary runs keeps them in the link.
-pub fn meta_entry_points() -> &'static [*const ()] {
+pub fn meta_entry_points() -> Vec<*const ()> {
     slean_meta::entry_points()
 }
 

@@ -325,7 +325,7 @@ pub fn discr_tree_get_unify(
     d: lean_types::lean::meta::discr_tree::types::DiscrTree<InstanceEntry>,
     e: Expr,
 ) -> MetaResult<LArray<InstanceEntry>> {
-    lc::meta::discr_tree::main::get_unify(m, d, e)
+    crate::discr_tree::main::get_unify(m, &d, e)
 }
 
 /// `Lean.Environment.contains env n skipRealize`.

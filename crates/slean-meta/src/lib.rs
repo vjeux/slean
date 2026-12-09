@@ -5,12 +5,12 @@
 //! Each port is exported under the C symbols Lean's compiled code calls (a whole module, or a
 //! function hook added by `lean-patches/0050-meta-*.patch`), works on Lean's own objects, and
 //! honors the framework's switches (slean-leanobj's `port`: `SLEAN_RUST`, `SLEAN_RUST_CHECK`).
-//! [`mode`] holds the fast-mode switches; [`heartbeat`] charges the heartbeats of allocations a
-//! port elides.
+//! [`heartbeat`] charges the heartbeats of allocations a port elides.
 //!
 //! Ports:
 //! - [`level_params`]: `Expr.instantiateLevelParams` (function hook, lean-patches/0050).
-//! - [`discr_tree`]: `Lean.Meta.DiscrTree.Types`.
+//! - [`discr_tree`]: `Lean.Meta.DiscrTree.Types`, `.Basic` and `.Main` (keys, their order, and the
+//!   queries).
 //! - [`basic`]: `MetaOps`, the runtime operations of lean-types' `MetaM` handle (contexts, state
 //!   through guards, save/restore), and `Lean.Meta.Basic`'s telescopes, local instances and
 //!   `isClass?`; [`term`]: `TermOps` on `TermM`; [`imports`]: the calls into compiled Lean.
@@ -20,12 +20,9 @@
 
 pub mod basic;
 pub mod discr_tree;
-pub mod format;
 pub mod heartbeat;
 pub mod imports;
-pub mod lean;
 pub mod level_params;
-pub mod mode;
 pub mod ptrmap;
 pub mod synth_instance;
 
@@ -37,20 +34,10 @@ pub mod term;
 
 /// Every C symbol slean-meta exports, for binaries to reference so the linker keeps them (Lean's
 /// compiled code, which calls them, comes later on the link line).
-pub fn entry_points() -> &'static [*const ()] {
-    struct Syms(Vec<*const ()>);
-    // SAFETY: function and static addresses, never written.
-    unsafe impl Sync for Syms {}
-    unsafe impl Send for Syms {}
-    static SYMS: std::sync::OnceLock<Syms> = std::sync::OnceLock::new();
-    &SYMS
-        .get_or_init(|| {
-            let mut v = vec![level_params::slean_meta_instantiate_level_params as *const ()];
-            v.extend(discr_tree::entry_points());
-            v.extend(exports::entry_points());
-            Syms(v)
-        })
-        .0
+pub fn entry_points() -> Vec<*const ()> {
+    let mut v = vec![level_params::slean_meta_instantiate_level_params as *const ()];
+    v.extend(exports::entry_points());
+    v
 }
 
 /// The monad handles and their runtime operations, for `use slean_meta::prelude::*`.
@@ -60,17 +47,4 @@ pub mod prelude {
     pub use crate::term::{TermM, TermOps, TermResult};
     pub use slean_core::rt::core_m::{CoreM, CoreOps, CoreResult};
     pub use slean_core::rt::trace::TraceM;
-}
-
-/// The previous names of [`basic`] and [`term`], kept until their users move (slean-tactic).
-pub mod basic_rt {
-    pub use crate::basic::*;
-}
-/// See [`basic_rt`].
-pub mod term_rt {
-    pub use crate::term::*;
-}
-/// See [`basic_rt`].
-pub mod synth_instance_rt {
-    pub use crate::synth_instance::*;
 }

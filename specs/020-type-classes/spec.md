@@ -23,6 +23,7 @@ slean resolves type class instances in Rust (`Lean.Meta.SynthInstance`, crates/s
 - **FR6 — Cache semantics.** The type class cache MUST behave as Lean's: the transient and persistent tiers, keys normalized by free-variable renaming (`SynthNorm`), recorded option and environment dependencies, invalidation when the environment is rolled back, and `debug.synthInstance.checkCacheHits`.
 - **FR7 — Limits.** `synthInstance.maxHeartbeats`, `synthInstance.maxSize`, `maxSynthPendingDepth` and the maximum recursion depth MUST stop a search where Lean's stops it, with Lean's messages.
 - **FR8 — Heartbeats.** A query's heartbeats MUST follow spec 001 FR5 (DEC-4): its allocations through Lean's allocator charge as in Lean, and every step of the search loop goes through `checkSystem`, so `synthInstance.maxHeartbeats` stops a runaway search.
+- **FR9 — Discrimination tree queries.** `DiscrTree.getMatch`, `getMatchWithExtra`, `getMatchLiberal`, `getUnify`, `getMatchKeyRootFor`, `mkPath` and `reduceDT` MUST return Lean's keys and candidates in Lean's order (a node's star edge before its other children, children found by `Key.lt`, the root map folded in its `PersistentHashMap` order) and throw `isDefEqStuck` exactly where Lean does.
 
 ## Verification plan
 
@@ -36,6 +37,7 @@ slean resolves type class instances in Rust (`Lean.Meta.SynthInstance`, crates/s
 | FR6 | `oracle lean-tests` (the tc_cache* tests) | integration |
 | FR7 | `oracle lean-tests` | integration |
 | FR8 | `oracle heartbeats`; `oracle lean-tests` (the `synthInstance.maxHeartbeats` tests) | integration |
+| FR9 | `oracle lean-tests`; `oracle slean-tests` (tests/lean/tc/discr_tree_generic.lean); `oracle lean-tests --rust-check Lean.Meta.DiscrTree.Main,Lean.Meta.DiscrTree.Basic,Lean.Meta.DiscrTree.Types` (the discrTree, simp, instance, class, synth, grind and unification tests); sabotage controls: a getMatch that skips star edges, a Key.lt with the constructor order reversed, or a BEq Key that compares arities wrongly each fails 6 to 7 of discrTreeKey, discrTreeIota, discrTreeSimp, simpArith1, simpcfg, simpDiag and 366 | integration |
 
 ## Decision log
 
