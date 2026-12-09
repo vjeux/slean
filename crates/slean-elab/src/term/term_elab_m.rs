@@ -1614,3 +1614,54 @@ pub fn elab_term_ensuring_type(
         },
     )
 }
+
+/// `commitIfNoErrors? x`: `x`'s value when it logs no error and throws nothing (its messages kept
+/// after the earlier ones), else `none` with the state restored.
+pub fn commit_if_no_errors_q(m: &mut TermM<'_>, x: Obj) -> TermResult<LOption<Obj>> {
+    use lean_calls::lean::core_m::{get_message_log, reset_message_log, set_message_log};
+    use lean_calls::lean::elab::term::term_elab_m::{restore, save_state};
+    use lean_types::lean::core_m::{SavedStateApi as _, StateApi as _};
+    use lean_types::lean::elab::term::term_elab_m::TermSavedStateApi as _;
+    use lean_types::lean::meta::basic::SavedStateApi as _;
+    let saved = save_state(m)?;
+    reset_message_log(m.inner_mut().inner_mut())?;
+    let saved2 = saved.clone();
+    try_catch(
+        m,
+        |m| {
+            let a = run(m, &x)?;
+            let errors = m
+                .inner()
+                .inner()
+                .with_state(|s| lean_calls::lean::message::has_errors(s.messages()));
+            if errors {
+                restore(m, saved.clone(), false)?;
+                return Ok(LOption::none());
+            }
+            let old = saved.meta().core().to_state().messages().clone();
+            let new = get_message_log(m.inner_mut().inner_mut())?;
+            set_message_log(
+                m.inner_mut().inner_mut(),
+                lean_calls::lean::message::append(old, new),
+            )?;
+            Ok(LOption::some(a))
+        },
+        |m, _| {
+            restore(m, saved2, false)?;
+            Ok(LOption::none())
+        },
+    )
+}
+
+/// `postponeElabTerm stx expectedType?`: a placeholder metavariable for `stx`, elaborated later,
+/// under a term info node.
+pub fn postpone_elab_term(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> TermResult<Expr> {
+    let (stx2, ty2) = (stx.clone(), expected_type_q.clone());
+    with_term_info_context_r(m, Name::anonymous(), stx, expected_type_q, |m| {
+        lean_calls::lean::elab::term::term_elab_m::postpone_elab_term_core(m, stx2, ty2)
+    })
+}
