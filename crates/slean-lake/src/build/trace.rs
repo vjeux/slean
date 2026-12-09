@@ -52,7 +52,7 @@ pub fn of_hex_port(s: &LString) -> u64 {
 }
 
 /// `Hash.ofHex?` on bytes: 16 hex digits (as `isHex` counts them) or nothing.
-fn of_hex_opt(s: &[u8]) -> std::option::Option<u64> {
+pub(crate) fn of_hex_opt(s: &[u8]) -> std::option::Option<u64> {
     (s.len() == 16 && crate::util::string::is_hex(s)).then(|| of_hex(s))
 }
 
@@ -237,7 +237,7 @@ pub fn get_file_m_time(file: &FilePath) -> Result<SystemTime, IoError> {
 // ---- BuildTrace ---------------------------------------------------------------------------------
 
 /// A `BuildTrace` object.
-fn trace(caption: LString, inputs: Obj, hash: u64, mtime: Obj) -> Obj {
+pub(crate) fn trace(caption: LString, inputs: Obj, hash: u64, mtime: Obj) -> Obj {
     Obj::new_ctor(0, [caption.into_obj(), inputs, mtime], 8)
         .u64(0, hash)
         .finish()

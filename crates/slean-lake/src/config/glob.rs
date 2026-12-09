@@ -7,7 +7,7 @@
 #![forbid(unsafe_code)]
 
 use lean_obj::{LString, Obj, Value};
-use lean_types::init::prelude::{Name, NameApi, NameView};
+use lean_types::init::prelude::{Name, NameView};
 
 /// A glob's constructor index and name.
 fn parts(g: &Obj) -> (u8, &Name) {

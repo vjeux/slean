@@ -1,0 +1,97 @@
+//! Port of Lake's `Lake.Config.Artifact` (`src/lake/Lake/Config/Artifact.lean`): content-addressed
+//! artifact descriptions and artifacts. `ArtifactDescr.fromJson?` and the derived instances are
+//! the original's. Lake code is not under a heartbeat budget.
+//!
+//! An `ArtifactDescr` holds its extension and the scalar content hash; an `Artifact` holds its
+//! `ArtifactDescr`, `path`, `name` and `mtime`.
+
+#![forbid(unsafe_code)]
+
+use crate::build::trace;
+use lean_obj::{LArray, LString, Obj, Value};
+use lean_types::init::prelude::{Except, ExceptApi};
+use lean_types::init::system::file_path::{FilePath, FilePathApi};
+
+fn path_string(hash: u64, ext: &str) -> String {
+    let hex = trace::hex(hash);
+    if ext.is_empty() {
+        hex.as_str().to_string()
+    } else {
+        format!("{}.{ext}", hex.as_str())
+    }
+}
+
+/// `Lake.artifactPath contentHash ext`: the hash's hex, then `.ext` unless `ext` is empty.
+pub fn artifact_path(hash: u64, ext: &LString) -> FilePath {
+    FilePath::mk(LString::new(&path_string(hash, ext.as_str())))
+}
+
+fn descr(hash: u64, ext: LString) -> Obj {
+    Obj::new_ctor(0, [ext.into_obj()], 8).u64(0, hash).finish()
+}
+
+fn descr_fields(d: &Obj) -> (u64, &LString) {
+    let c = d.ctor().expect("an ArtifactDescr is a structure");
+    (c.u64(0), LString::cast_ref(c.field(0)))
+}
+
+/// `Lake.artifactWithExt contentHash ext`.
+pub fn artifact_with_ext(hash: u64, ext: LString) -> Obj {
+    descr(hash, ext)
+}
+
+/// `Lake.ArtifactDescr.relPath`.
+pub fn rel_path(d: &Obj) -> FilePath {
+    let (hash, ext) = descr_fields(d);
+    FilePath::mk(LString::new(&path_string(hash, ext.as_str())))
+}
+
+/// `Lake.ArtifactDescr.ofFilePath?`: `hash` or `hash.ext`, the hash being 16 hex digits.
+pub fn of_file_path_q(path: &FilePath) -> Except<LString, Obj> {
+    let s = path.to_string().as_str();
+    let (hash, ext) = match s.find('.') {
+        None => (s, ""),
+        Some(i) => (&s[..i], &s[i + 1..]),
+    };
+    match trace::of_hex_opt(hash.as_bytes()) {
+        Some(h) => Except::ok(descr(h, LString::new(ext))),
+        None => Except::error(LString::new(
+            "expected artifact file name to be a content hash",
+        )),
+    }
+}
+
+/// An artifact's description, path, name and modification time.
+fn artifact_fields(a: &Obj) -> [&Obj; 4] {
+    let c = a.ctor().expect("an Artifact is a structure");
+    [0, 1, 2, 3].map(|i| c.field(i))
+}
+
+fn artifact(fields: [Obj; 4]) -> Obj {
+    Obj::new_ctor(0, fields, 0).finish()
+}
+
+/// `Lake.Artifact.withName name self`.
+pub fn with_name(name: LString, a: Obj) -> Obj {
+    let [d, p, _, m] = artifact_fields(&a).map(Obj::clone);
+    artifact([d, p, name.into_obj(), m])
+}
+
+/// `Lake.Artifact.useLocalFile path self`: the path, named by its string.
+pub fn use_local_file(path: FilePath, a: Obj) -> Obj {
+    let [d, _, _, m] = artifact_fields(&a).map(Obj::clone);
+    let name = path.to_string().clone();
+    artifact([d, path.into_obj(), name.into_obj(), m])
+}
+
+/// `Lake.Artifact.trace`: the name as caption, the content hash and the modification time.
+pub fn artifact_trace(a: &Obj) -> Obj {
+    let [d, _, name, mtime] = artifact_fields(a);
+    let (hash, _) = descr_fields(d);
+    trace::trace(
+        LString::cast_ref(name).clone(),
+        LArray::<Obj>::new().into_obj(),
+        hash,
+        mtime.clone(),
+    )
+}

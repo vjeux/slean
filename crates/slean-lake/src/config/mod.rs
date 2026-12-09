@@ -2,6 +2,7 @@
 //! the safe API (their entries are export!, `gen/exports.rs`). `Lake.Config.Defaults`, whose
 //! definitions are path constants Lean's initializer computes, is Lean's compiled code.
 
+pub mod artifact;
 pub mod glob;
 pub mod kinds;
 pub mod lang;
