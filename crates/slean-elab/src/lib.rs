@@ -10,9 +10,7 @@
 pub mod arg;
 pub mod auto_bound;
 pub mod binders_util;
-pub mod command {
-    pub mod with_weak_namespace;
-}
+pub mod command;
 pub mod config;
 pub mod decl_modifiers;
 pub mod decl_util;
