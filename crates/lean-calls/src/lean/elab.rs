@@ -10,6 +10,7 @@ pub mod exception;
 pub mod import;
 pub mod info_tree;
 pub mod level;
+pub mod mutual_def;
 pub mod open;
 pub mod parse_imports_fast;
 pub mod pre_definition;

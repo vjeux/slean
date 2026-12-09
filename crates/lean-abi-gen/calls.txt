@@ -483,3 +483,4 @@ Lean.Meta.Tactic.Grind.Beta
 Lean.Meta.Tactic.Grind.Inv
 Lean.Meta.Tactic.Grind.PP
 Lean.Meta.Tactic.Grind.Core
+Lean.Elab.MutualDef

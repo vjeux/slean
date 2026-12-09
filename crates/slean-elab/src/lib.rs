@@ -33,6 +33,7 @@ pub mod info_tree {
     pub mod util;
 }
 pub mod level;
+pub mod mutual_def;
 pub(crate) mod options;
 pub mod synthetic_m_vars;
 pub mod language {
