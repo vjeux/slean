@@ -37,6 +37,26 @@ fn simple(ext: &Obj) -> &Simple {
 fn ext_fp<A: Value, B: Value, S: Value>(ext: &PersistentEnvExtension<A, B, S>) -> slean_record::Fp {
     slean_record::keyed::ext_fp(ext.to_env_extension().name())
 }
+/// A keyed read of `ext` at `decl`. The extension's fingerprint (a blake3 hash of its name) is
+/// computed only while a frame records: computed on every call it was 1% of core/simp in plain
+/// runs, which record nothing.
+#[inline]
+fn read_key<A: Value, B: Value, S: Value>(ext: &PersistentEnvExtension<A, B, S>, decl: &Name) {
+    if slean_record::active() {
+        slean_record::keyed::read(ext_fp(ext), decl);
+    }
+}
+/// A keyed write of `ext` at `decl` with `entry`, fingerprinted only when this process records.
+#[inline]
+fn write_key<A: Value, B: Value, S: Value>(
+    ext: &PersistentEnvExtension<A, B, S>,
+    decl: &Name,
+    entry: &Obj,
+) {
+    if slean_record::recording_enabled() {
+        slean_record::keyed::write(ext_fp(ext), decl, entry);
+    }
+}
 
 /// `ext.getState (asyncMode) (asyncDecl) env`, not recorded as a whole-extension read (the caller
 /// recorded its key).
@@ -241,8 +261,7 @@ pub fn tag(ext: Obj, environment: LeanEnvironment, decl: Name) -> LeanEnvironmen
         );
     }
     let pext = Simple::from_obj(ext);
-    let fp = ext_fp(&pext);
-    slean_record::keyed::read(fp, &decl);
+    read_key(&pext, &decl);
     let s = get_state_unrecorded(
         tag_default(),
         &pext,
@@ -256,7 +275,7 @@ pub fn tag(ext: Obj, environment: LeanEnvironment, decl: Name) -> LeanEnvironmen
         return environment;
     }
     // `ext.addEntry (asyncDecl := declName) (log := .decl declName) env declName`
-    slean_record::keyed::write(fp, &decl, decl.obj());
+    write_key(&pext, &decl, decl.obj());
     let mode = pext.to_env_extension().async_mode().clone();
     slean_record::unrecorded(|| {
         env::add_entry(
@@ -275,7 +294,7 @@ pub fn is_tagged(ext: &Obj, environment: LeanEnvironment, decl: Name, mode: &Asy
     let pext = simple(ext);
     match env::get_module_idx_for_q(&environment, &decl).get() {
         None => {
-            slean_record::keyed::read(ext_fp(pext), &decl);
+            read_key(pext, &decl);
             let s = get_state_unrecorded(tag_default(), pext, environment, mode, decl.clone());
             TreeSet::<Name>::cast_ref(s.snd()).contains(quick_cmp, &decl)
         }
@@ -326,9 +345,8 @@ pub fn map_insert(
             &msg,
         );
     }
-    let fp = ext_fp(&pext);
     if !allow_overwrite {
-        slean_record::keyed::read(fp, &decl);
+        read_key(&pext, &decl);
         let s = get_state_unrecorded(
             TreeMap::<Name, Obj>::empty().into_obj(),
             &pext,
@@ -352,7 +370,7 @@ pub fn map_insert(
         }
     }
     // `ext.addEntry (asyncDecl := declName) (log := .decl declName) env (declName, val)`
-    slean_record::keyed::write(fp, &decl, &val);
+    write_key(&pext, &decl, &val);
     let mode = pext.to_env_extension().async_mode().clone();
     let entry = Prod::new(decl.clone(), val);
     slean_record::unrecorded(|| {
@@ -392,7 +410,7 @@ pub fn map_find(
     let pext = ext.to_persistent_env_extension();
     match env::get_module_idx_for_q(&environment, &decl).get() {
         None => {
-            slean_record::keyed::read(ext_fp(pext), &decl);
+            read_key(pext, &decl);
             let s = get_state_unrecorded(
                 TreeMap::<Name, Obj>::empty().into_obj(),
                 pext,
@@ -427,7 +445,7 @@ pub fn map_contains(
     let pext = ext.to_persistent_env_extension();
     match env::get_module_idx_for_q(&environment, &decl).get() {
         None => {
-            slean_record::keyed::read(ext_fp(pext), &decl);
+            read_key(pext, &decl);
             let s = get_state_unrecorded(
                 TreeMap::<Name, Obj>::empty().into_obj(),
                 pext,

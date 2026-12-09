@@ -1,0 +1,46 @@
+//! Lean/DeprecatedModule.lean: `formatDeprecatedModuleWarning`.
+
+use lean_obj::{LString, Nat};
+use lean_types::init::prelude::Name;
+use lean_types::lean::deprecated_module::{DeprecatedModuleEntry, DeprecatedModuleEntryApi};
+use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironment, ModuleDataApi};
+use lean_types::lean::setup::ImportApi;
+use lean_types::prelude::*;
+
+/// `formatDeprecatedModuleWarning env idx modName entry`: the entry's message, then the module's
+/// imports other than `Init` as the replacement.
+pub fn format_deprecated_module_warning(
+    env: &LeanEnvironment,
+    idx: &Nat,
+    mod_name: Name,
+    entry: DeprecatedModuleEntry,
+) -> LString {
+    let header = crate::environment::header_ref(env);
+    let Some(md) = idx
+        .to_u64()
+        .and_then(|i| header.module_data().get(i as usize))
+    else {
+        // `moduleData[idx]!` out of range: the original's panic.
+        return crate::exports::lean_deprecatedmodule::originals::format_deprecated_module_warning(
+            env, idx, mod_name, entry,
+        );
+    };
+    let init = slean_data::vocab::closed::mk_name("Init");
+    let mut lines = String::new();
+    for imp in md.imports().iter() {
+        if imp.module() != &init {
+            lines.push_str("import ");
+            lines.push_str(
+                lean_calls::init::data::to_string::name::to_string(imp.module().clone(), true)
+                    .as_str(),
+            );
+            lines.push('\n');
+        }
+    }
+    let msg = entry.message_q().get().map_or("", |s| s.as_str());
+    let m = lean_calls::init::data::to_string::name::to_string(mod_name, true);
+    LString::new(&format!(
+        "{msg}\n'{}' has been deprecated: please replace this import by\n\n{lines}",
+        m.as_str()
+    ))
+}

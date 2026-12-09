@@ -6,9 +6,12 @@
 #![forbid(unsafe_code)]
 
 pub mod attributes;
+pub mod auto_decl;
 pub mod class;
 pub mod collect_axioms;
 pub mod core_m;
+pub mod core_m_ops;
+pub mod deprecated_module;
 pub mod env_extension;
 pub mod environment;
 pub mod hygiene;

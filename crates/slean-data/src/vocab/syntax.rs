@@ -812,3 +812,458 @@ pub fn mk_antiquot_splice_node(
         ]),
     )
 }
+
+// ----- Ranges, trailing info, reprinting, stacks, leading info, identifier components -----
+
+use lean_calls::init::meta::defs::{
+    get_tail_info_q, get_trailing_tail_pos_q, set_tail_info, split_name_lit,
+};
+use lean_calls::init::prelude::{erase_macro_scopes, syntax_get_pos_q, syntax_get_tail_pos_q};
+use lean_obj::closure::Closure;
+use lean_obj::{Obj, Value};
+
+fn pos(n: usize) -> PosRaw {
+    PosRaw::mk(Nat::small(n))
+}
+fn pos_u(p: &PosRaw) -> usize {
+    byte_idx(p).to_u64().unwrap_or(u64::MAX) as usize
+}
+/// `Substring.Raw.toString ss`: the bytes between its positions (empty when they are not
+/// character boundaries of an ordered pair).
+fn sub_text(ss: &SubstringRaw) -> &str {
+    let (b, e) = (pos_u(ss.start_pos()), pos_u(ss.stop_pos()));
+    if b >= e {
+        ""
+    } else {
+        ss.str().as_str().get(b..e).unwrap_or("")
+    }
+}
+fn empty_sub() -> SubstringRaw {
+    SubstringRaw::mk(S_EMPTY.get().clone(), pos(0), pos(0))
+}
+/// `Syntax.getRange? stx canonicalOnly`.
+pub fn get_range_q(stx: &Syntax, canonical_only: bool) -> LOption<Range> {
+    match (
+        syntax_get_pos_q(stx, canonical_only).get(),
+        syntax_get_tail_pos_q(stx, canonical_only).get(),
+    ) {
+        (Some(a), Some(b)) => LOption::some(mk_range(a, b)),
+        _ => LOption::none(),
+    }
+}
+/// `Syntax.getRangeWithTrailing? stx canonicalOnly`.
+pub fn get_range_with_trailing_q(stx: &Syntax, canonical_only: bool) -> LOption<Range> {
+    match (
+        syntax_get_pos_q(stx, canonical_only).get(),
+        get_trailing_tail_pos_q(stx, canonical_only).get(),
+    ) {
+        (Some(a), Some(b)) => LOption::some(mk_range(a, b)),
+        _ => LOption::none(),
+    }
+}
+fn add_trailing_u(stx: &Syntax, trailing: &SubstringRaw) -> Option<Syntax> {
+    let info = get_tail_info_q(stx).get()?.clone();
+    let SourceInfoView::Original {
+        leading,
+        pos: p,
+        trailing: inner,
+        end_pos,
+    } = info.view()
+    else {
+        return None;
+    };
+    if pos_u(inner.stop_pos()) != pos_u(trailing.start_pos()) {
+        return None;
+    }
+    let t = SubstringRaw::mk(
+        inner.str().clone(),
+        inner.start_pos().clone(),
+        trailing.stop_pos().clone(),
+    );
+    Some(set_tail_info(
+        stx.clone(),
+        SourceInfo::original(leading.clone(), p.clone(), t, end_pos.clone()),
+    ))
+}
+/// `Syntax.addTrailing? stx trailing`: when `trailing` starts where the tail's trailing stops.
+pub fn add_trailing_q(stx: Syntax, trailing: SubstringRaw) -> LOption<Syntax> {
+    LOption::from_option(add_trailing_u(&stx, &trailing))
+}
+/// `Syntax.addTrailing stx trailing`.
+pub fn add_trailing(stx: Syntax, trailing: SubstringRaw) -> Syntax {
+    add_trailing_u(&stx, &trailing).unwrap_or(stx)
+}
+/// `Syntax.reprint.reprintLeaf info val`.
+fn reprint_leaf(out: &mut String, info: &SourceInfo, val: &str) {
+    match info.view() {
+        SourceInfoView::Original {
+            leading, trailing, ..
+        } => {
+            out.push_str(sub_text(leading));
+            out.push_str(val);
+            out.push_str(sub_text(trailing));
+        }
+        _ => {
+            out.push(' ');
+            out.push_str(val);
+            out.push(' ');
+        }
+    }
+}
+fn reprint_u(stx: &Syntax) -> Option<String> {
+    let mut s = String::new();
+    reprint_into(stx, &mut s)?;
+    Some(s)
+}
+/// The `topDown (firstChoiceOnly := true)` walk of `reprint`: a choice node's alternatives must
+/// reprint alike, and only the first is printed.
+fn reprint_into(stx: &Syntax, s: &mut String) -> Option<()> {
+    match stx.view() {
+        SyntaxView::Atom { info, val } => reprint_leaf(s, info, val.as_str()),
+        SyntaxView::Ident { info, raw_val, .. } => reprint_leaf(s, info, sub_text(raw_val)),
+        SyntaxView::Node { kind, args, .. } => {
+            if kind == CHOICE_KIND.get() {
+                let first = args.get(0)?;
+                let s0 = reprint_u(first)?;
+                for a in args.iter().skip(1) {
+                    if reprint_u(a)? != s0 {
+                        return None;
+                    }
+                }
+                reprint_into(first, s)?;
+            } else {
+                for a in args.iter() {
+                    reprint_into(a, s)?;
+                }
+            }
+        }
+        _ => {}
+    }
+    Some(())
+}
+/// `Syntax.reprint stx`: the source text again, `none` when choice alternatives disagree.
+pub fn reprint(stx: Syntax) -> LOption<LString> {
+    LOption::from_option(reprint_u(&stx).map(|s| LString::new(&s)))
+}
+type Stack = List<Prod<Syntax, Nat>>;
+/// `Syntax.findStack?.go`.
+fn find_stack_go(
+    visit: &Closure,
+    accept: &Closure,
+    stack: Vec<(Syntax, usize)>,
+    stx: &Syntax,
+) -> Option<Vec<(Syntax, usize)>> {
+    if accept.apply1(stx.clone().into_obj()).unbox() == Some(1) {
+        let mut st = stack;
+        st.push((stx.clone(), 0));
+        return Some(st);
+    }
+    for i in 0..num_args(stx) {
+        let a = arg(stx, i);
+        if visit.apply1(a.clone().into_obj()).unbox() == Some(1) {
+            let mut st = stack.clone();
+            st.push((stx.clone(), i));
+            if let Some(found) = find_stack_go(visit, accept, st, &a) {
+                return Some(found);
+            }
+        }
+    }
+    None
+}
+/// `Syntax.findStack? root visit accept`: the path to an accepted node, innermost first.
+pub fn find_stack_q(root: Syntax, visit: Obj, accept: Obj) -> LOption<Stack> {
+    let root = &root;
+    let (visit, accept) = (Closure::from_obj(visit), Closure::from_obj(accept));
+    if visit.apply1(root.clone().into_obj()).unbox() != Some(1) {
+        return LOption::none();
+    }
+    LOption::from_option(find_stack_go(&visit, &accept, Vec::new(), root).map(|st| {
+        List::from_vec(
+            st.into_iter()
+                .rev()
+                .map(|(s, i)| Prod::new(s, Nat::small(i)))
+                .collect(),
+        )
+    }))
+}
+/// `Syntax.updateLeading` (its private `updateLeadingAux`, `chooseNiceTrailStop`, `updateInfo`):
+/// each token's leading text starts where the previous token's (re-split) trailing text stops.
+fn update_leading_go(stx: &Syntax, prev: &mut PosRaw) -> Syntax {
+    let fix = |info: &SourceInfo, prev: &mut PosRaw| -> Option<SourceInfo> {
+        let SourceInfoView::Original {
+            leading,
+            pos: p,
+            trailing,
+            end_pos,
+        } = info.view()
+        else {
+            return None;
+        };
+        // `chooseNiceTrailStop`: the first newline of the trailing text, else its end.
+        let t = sub_text(trailing);
+        let rel = if trailing
+            .str()
+            .as_str()
+            .get(pos_u(trailing.start_pos())..pos_u(trailing.stop_pos()))
+            .is_some()
+        {
+            t.find('\n').unwrap_or(t.len())
+        } else {
+            pos_u(trailing.stop_pos()).saturating_sub(pos_u(trailing.start_pos()))
+        };
+        let stop = pos(pos_u(trailing.start_pos()) + rel);
+        let lead = SubstringRaw::mk(
+            leading.str().clone(),
+            prev.clone(),
+            leading.stop_pos().clone(),
+        );
+        let trail = SubstringRaw::mk(
+            trailing.str().clone(),
+            trailing.start_pos().clone(),
+            stop.clone(),
+        );
+        *prev = stop;
+        Some(SourceInfo::original(
+            lead,
+            p.clone(),
+            trail,
+            end_pos.clone(),
+        ))
+    };
+    match stx.view() {
+        SyntaxView::Atom { info, val } => match fix(info, prev) {
+            Some(i) => Syntax::atom(i, val.clone()),
+            None => stx.clone(),
+        },
+        SyntaxView::Ident {
+            info,
+            raw_val,
+            val,
+            preresolved,
+        } => match fix(info, prev) {
+            Some(i) => Syntax::ident(i, raw_val.clone(), val.clone(), preresolved.clone()),
+            None => stx.clone(),
+        },
+        SyntaxView::Node { info, kind, args } => {
+            let args: Vec<Syntax> = args.iter().map(|a| update_leading_go(a, prev)).collect();
+            Syntax::node(info.clone(), kind.clone(), LArray::from_vec(args))
+        }
+        _ => stx.clone(),
+    }
+}
+/// `Syntax.updateLeading stx`.
+pub fn update_leading(stx: Syntax) -> Syntax {
+    let mut prev = pos(0);
+    update_leading_go(&stx, &mut prev)
+}
+/// `Syntax.asNode stx`: the node itself, else an empty null node.
+pub fn as_node(stx: &Syntax) -> lean_types::init::prelude::Subtype<Syntax, Obj> {
+    // `SyntaxNode` is a subtype: the node itself.
+    let n = match stx.view() {
+        SyntaxView::Node { .. } => stx.clone(),
+        _ => null_node(LArray::from_vec(Vec::new())),
+    };
+    lean_types::init::prelude::Subtype::from_obj(n.into_obj())
+}
+/// `Syntax.eqWithInfoAndTraceReuse opts stx₁ stx₂`; the `trace.Elab.reuse` report is the
+/// original's.
+pub fn eq_with_info_and_trace_reuse(
+    opts: &lean_types::lean::data::options::Options,
+    a: Syntax,
+    b: Syntax,
+) -> bool {
+    if eq_with_info_u(&a, &b) {
+        return true;
+    }
+    if crate::data::options::get_bool(opts, &TRACE_ELAB_REUSE.get().clone(), false) {
+        return crate::exports::lean_syntax::originals::eq_with_info_and_trace_reuse(opts, a, b);
+    }
+    false
+}
+/// `Syntax.structRangeEqWithTraceReuse opts stx₁ stx₂`; the report as above.
+pub fn struct_range_eq_with_trace_reuse(
+    opts: &lean_types::lean::data::options::Options,
+    a: Syntax,
+    b: Syntax,
+) -> bool {
+    if struct_range_eq_u(&a, &b) {
+        return true;
+    }
+    if crate::data::options::get_bool(opts, &TRACE_ELAB_REUSE.get().clone(), false) {
+        return crate::exports::lean_syntax::originals::struct_range_eq_with_trace_reuse(
+            opts, a, b,
+        );
+    }
+    false
+}
+names! {
+    TRACE_ELAB_REUSE = "trace.Elab.reuse";
+}
+
+/// `identComponents.nameComps n nFields?`: the components, the leading ones joined when only the
+/// last `nFields` are wanted.
+fn name_comps(n: &Name, n_fields: Option<usize>) -> Vec<Name> {
+    let comps: Vec<Name> = lean_calls::lean::data::name::components(n.clone())
+        .iter()
+        .cloned()
+        .collect();
+    match n_fields {
+        Some(k) => {
+            let n_prefix = comps.len().saturating_sub(k);
+            let prefix = comps[..n_prefix]
+                .iter()
+                .fold(Name::anonymous(), |acc, c| name_append(acc, c.clone()));
+            let mut out = vec![prefix];
+            out.extend(comps[n_prefix..].iter().cloned());
+            out
+        }
+        None => comps,
+    }
+}
+fn sub(str: &LString, b: usize, e: usize) -> SubstringRaw {
+    SubstringRaw::mk(str.clone(), pos(b), pos(e))
+}
+fn ident_components_u(stx: &Syntax, n_fields: Option<usize>) -> Option<(Vec<Syntax>, Vec<Syntax>)> {
+    let SyntaxView::Ident {
+        info, raw_val, val, ..
+    } = stx.view()
+    else {
+        return None;
+    };
+    let SourceInfoView::Original {
+        leading,
+        pos: p,
+        trailing,
+        ..
+    } = info.view()
+    else {
+        return None;
+    };
+    let val = erase_macro_scopes(val);
+    let name_cs = name_comps(&val, n_fields);
+    let mut raw_cs: Vec<SubstringRaw> = split_name_lit(raw_val.clone()).iter().cloned().collect();
+    if raw_cs.is_empty() {
+        return None;
+    }
+    let raw_start = pos_u(raw_val.start_pos());
+    if let Some(k) = n_fields {
+        let n_prefix = raw_cs.len().saturating_sub(k);
+        let prefix_sz: usize = raw_cs[..n_prefix]
+            .iter()
+            .map(|ss| pos_u(ss.stop_pos()).saturating_sub(pos_u(ss.start_pos())) + 1)
+            .sum();
+        let prefix_sz = prefix_sz.saturating_sub(1);
+        // `rawStr.extract 0 ⟨prefixSz⟩`.
+        let first = if prefix_sz == 0 {
+            empty_sub()
+        } else {
+            let e = pos_u(raw_val.stop_pos());
+            sub(
+                raw_val.str(),
+                raw_start.min(e),
+                (raw_start + prefix_sz).min(e),
+            )
+        };
+        let mut v = vec![first];
+        v.extend(raw_cs.drain(n_prefix..));
+        raw_cs = v;
+    }
+    if name_cs.len() != raw_cs.len() {
+        return None;
+    }
+    let p0 = pos_u(p);
+    let raw_stop = pos_u(raw_val.stop_pos());
+    let comps = name_cs
+        .iter()
+        .zip(raw_cs.iter())
+        .map(|(id, ss)| {
+            let off = pos_u(ss.start_pos()).saturating_sub(raw_start);
+            let lead = if off == 0 {
+                leading.clone()
+            } else {
+                empty_sub()
+            };
+            let trail = if pos_u(ss.stop_pos()) == raw_stop {
+                trailing.clone()
+            } else {
+                empty_sub()
+            };
+            let bsize = pos_u(ss.stop_pos()).saturating_sub(pos_u(ss.start_pos()));
+            let info = SourceInfo::original(lead, pos(p0 + off), trail, pos(p0 + off + bsize));
+            Syntax::ident(info, ss.clone(), id.clone(), List::nil())
+        })
+        .collect();
+    let seps = raw_cs[..raw_cs.len() - 1]
+        .iter()
+        .map(|ss| {
+            let off = pos_u(ss.stop_pos()).saturating_sub(raw_start);
+            let info =
+                SourceInfo::original(empty_sub(), pos(p0 + off), empty_sub(), pos(p0 + off + 1));
+            Syntax::atom(info, LString::new("."))
+        })
+        .collect();
+    Some((comps, seps))
+}
+fn n_fields_of(n: &LOption<Nat>) -> Option<Option<usize>> {
+    match n.get() {
+        None => Some(None),
+        Some(k) => k.to_u64().map(|k| Some(k as usize)),
+    }
+}
+/// `Syntax.identComponents? stx nFields?`: the components of an identifier with original source
+/// info, and the `.` atoms between them.
+pub fn ident_components_q(
+    stx: Syntax,
+    n_fields: &LOption<Nat>,
+) -> LOption<Prod<List<Syntax>, List<Syntax>>> {
+    let stx = &stx;
+    if !matches!(stx.view(), SyntaxView::Ident { .. }) {
+        // `unreachable!`, reported by the original.
+        return crate::exports::lean_syntax::originals::ident_components_q(stx.clone(), n_fields);
+    }
+    let Some(k) = n_fields_of(n_fields) else {
+        return crate::exports::lean_syntax::originals::ident_components_q(stx.clone(), n_fields);
+    };
+    LOption::from_option(
+        ident_components_u(stx, k).map(|(c, s)| Prod::new(List::from_vec(c), List::from_vec(s))),
+    )
+}
+/// `Syntax.identComponents stx nFields?`: the components as identifiers (sharing the original
+/// span when they cannot be split from the source).
+pub fn ident_components(stx: Syntax, n_fields: &LOption<Nat>) -> List<Syntax> {
+    let stx = &stx;
+    let SyntaxView::Ident {
+        info, raw_val, val, ..
+    } = stx.view()
+    else {
+        return crate::exports::lean_syntax::originals::ident_components(stx.clone(), n_fields);
+    };
+    let Some(k) = n_fields_of(n_fields) else {
+        return crate::exports::lean_syntax::originals::ident_components(stx.clone(), n_fields);
+    };
+    let val = erase_macro_scopes(val);
+    let parts = lean_calls::lean::data::name::get_num_parts(&val);
+    if parts <= Nat::small(1) {
+        return List::from_vec(vec![Syntax::ident(
+            info.clone(),
+            raw_val.clone(),
+            val,
+            List::nil(),
+        )]);
+    }
+    if matches!(info.view(), SourceInfoView::Original { .. })
+        && let Some((comps, _)) = ident_components_u(stx, k)
+    {
+        return List::from_vec(comps);
+    }
+    List::from_vec(
+        name_comps(&val, k)
+            .into_iter()
+            .map(|n| {
+                let s = lean_calls::init::data::to_string::name::to_string(n.clone(), true);
+                let len = s.as_str().len();
+                Syntax::ident(info.clone(), sub(&s, 0, len), n, List::nil())
+            })
+            .collect(),
+    )
+}

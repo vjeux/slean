@@ -326,3 +326,167 @@ pub fn nest_d(msg: MessageData) -> MessageData {
 pub fn indent_d(msg: MessageData) -> MessageData {
     nest_d(MessageData::compose(OF_LINE.get().clone(), msg))
 }
+
+// ----- MessageData builders (Lean/Message.lean) -----
+
+use lean_calls::lean::message::string_to_message_data;
+
+fn s(text: &str) -> MessageData {
+    string_to_message_data(LString::new(text))
+}
+fn cat(a: MessageData, b: MessageData) -> MessageData {
+    MessageData::compose(a, b)
+}
+/// `MessageData.ofFormat fmt`.
+pub fn message_of_format(fmt: Format) -> MessageData {
+    of_format(fmt)
+}
+/// `MessageData.ofName n`: `format n`.
+pub fn message_of_name(n: Name) -> MessageData {
+    of_format(Format::text(
+        lean_calls::init::data::to_string::name::to_string(n, true),
+    ))
+}
+/// `MessageData.bracket l f r`: `group (nest l.length (l ++ f ++ r))`.
+pub fn message_bracket(l: LString, f: MessageData, r: LString) -> MessageData {
+    let (l, r) = (&l, &r);
+    let len = Nat::small(l.as_str().chars().count());
+    let inner = cat(
+        cat(string_to_message_data(l.clone()), f),
+        string_to_message_data(r.clone()),
+    );
+    MessageData::group(MessageData::nest(len, inner))
+}
+/// `MessageData.paren f`.
+pub fn message_paren(f: MessageData) -> MessageData {
+    message_bracket(LString::new("("), f, LString::new(")"))
+}
+/// `MessageData.sbracket f`.
+pub fn message_sbracket(f: MessageData) -> MessageData {
+    message_bracket(LString::new("["), f, LString::new("]"))
+}
+fn join_sep_u(xs: &[MessageData], sep: &MessageData) -> MessageData {
+    match xs {
+        [] => of_format(Format::nil()),
+        [a] => a.clone(),
+        [a, rest @ ..] => cat(cat(a.clone(), sep.clone()), join_sep_u(rest, sep)),
+    }
+}
+/// `MessageData.joinSep xs sep`: `a ++ sep ++ joinSep as sep`, nested to the right.
+pub fn message_join_sep(xs: List<MessageData>, sep: MessageData) -> MessageData {
+    let v: Vec<MessageData> = xs.iter().cloned().collect();
+    join_sep_u(&v, &sep)
+}
+fn of_list_u(v: &[MessageData]) -> MessageData {
+    if v.is_empty() {
+        return s("[]");
+    }
+    let sep = cat(
+        of_format(Format::text(LString::new(","))),
+        of_format(Format::line()),
+    );
+    message_sbracket(join_sep_u(v, &sep))
+}
+/// `MessageData.ofList xs`.
+pub fn message_of_list(xs: List<MessageData>) -> MessageData {
+    let v: Vec<MessageData> = xs.iter().cloned().collect();
+    of_list_u(&v)
+}
+/// `MessageData.ofArray msgs`.
+pub fn message_of_array(msgs: LArray<MessageData>) -> MessageData {
+    let v: Vec<MessageData> = msgs.iter().cloned().collect();
+    of_list_u(&v)
+}
+fn serial_list(xs: List<MessageData>, word: &str) -> MessageData {
+    let v: Vec<MessageData> = xs.iter().cloned().collect();
+    match v.as_slice() {
+        [] => s("– none –"),
+        [x] => x.clone(),
+        [x0, x1] => cat(cat(x0.clone(), s(&format!(" {word} "))), x1.clone()),
+        [init @ .., last] => cat(
+            cat(join_sep_u(init, &s(", ")), s(&format!(", {word} "))),
+            last.clone(),
+        ),
+    }
+}
+/// `MessageData.orList xs`: `a, b, or c`.
+pub fn message_or_list(xs: List<MessageData>) -> MessageData {
+    serial_list(xs, "or")
+}
+/// `MessageData.andList xs`: `a, b, and c`.
+pub fn message_and_list(xs: List<MessageData>) -> MessageData {
+    serial_list(xs, "and")
+}
+fn labeled(label: &str, m: MessageData) -> MessageData {
+    let line = || of_format(Format::line());
+    cat(cat(cat(line(), line()), s(label)), m)
+}
+/// `MessageData.note m`: two line breaks, `Note: `, then `m`.
+pub fn message_note(m: MessageData) -> MessageData {
+    labeled("Note: ", m)
+}
+/// `MessageData.hint' m`.
+pub fn message_hint_prime(m: MessageData) -> MessageData {
+    labeled("Hint: ", m)
+}
+/// `MessageData.arrayExpr.toMessageData es i acc`: `acc` then the expressions from `i`, separated
+/// by `, `, then `]`.
+pub fn message_array_expr(
+    es: &LArray<lean_types::lean::expr::Expr>,
+    i: Nat,
+    acc: MessageData,
+) -> MessageData {
+    let start = i.to_u64().map_or(usize::MAX, |i| i as usize);
+    let mut acc = acc;
+    for (k, e) in es.iter().enumerate().skip(start) {
+        let me = lean_calls::lean::message::of_expr(e.clone());
+        acc = if k == 0 {
+            cat(acc, me)
+        } else {
+            cat(cat(acc, s(", ")), me)
+        };
+    }
+    cat(acc, s("]"))
+}
+fn has_synthetic_sorry_u(
+    mctx: Option<&lean_types::lean::metavar_context::MetavarContext>,
+    m: &MessageData,
+) -> bool {
+    use lean_types::lean::message::MessageDataContextApi;
+    match m.view() {
+        MessageDataView::OfLazy {
+            has_synthetic_sorry,
+            ..
+        } => {
+            let mctx = match mctx {
+                Some(c) => c.clone(),
+                None => lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
+                    .get()
+                    .default()
+                    .clone(),
+            };
+            Closure::cast_ref(has_synthetic_sorry)
+                .apply1(mctx.into_obj())
+                .unbox()
+                == Some(1)
+        }
+        MessageDataView::WithContext { a0, a1 } => has_synthetic_sorry_u(Some(a0.mctx()), a1),
+        MessageDataView::WithNamingContext { a1, .. }
+        | MessageDataView::Nest { a1, .. }
+        | MessageDataView::Tagged { a1, .. } => has_synthetic_sorry_u(mctx, a1),
+        MessageDataView::Group { a0 } => has_synthetic_sorry_u(mctx, a0),
+        MessageDataView::Compose { a0, a1 } => {
+            has_synthetic_sorry_u(mctx, a0) || has_synthetic_sorry_u(mctx, a1)
+        }
+        MessageDataView::Trace { msg, children, .. } => {
+            has_synthetic_sorry_u(mctx, msg)
+                || children.iter().any(|c| has_synthetic_sorry_u(mctx, c))
+        }
+        MessageDataView::OfOriginatingSyntax { a1, .. } => has_synthetic_sorry_u(mctx, a1),
+        _ => false,
+    }
+}
+/// `MessageData.hasSyntheticSorry msg`.
+pub fn message_has_synthetic_sorry(m: MessageData) -> bool {
+    has_synthetic_sorry_u(None, &m)
+}

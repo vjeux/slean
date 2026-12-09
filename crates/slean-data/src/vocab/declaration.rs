@@ -423,3 +423,41 @@ pub fn all(c: &ConstantInfo) -> List<Name> {
 pub fn mk_rec_name(n: Name) -> Name {
     Name::str(n, super::closed::REC.get().clone())
 }
+
+/// `RecursorVal.getMajorInduct v`: the head constant of the major premise's type (the binder at
+/// `getMajorIdx`); an unexpected type shape panics as the original does.
+pub fn recursor_get_major_induct(v: lean_types::lean::declaration::RecursorVal) -> Name {
+    use lean_types::lean::declaration::RecursorValApi;
+    use lean_types::lean::expr::ExprView;
+    let idx = [
+        v.num_params(),
+        v.num_motives(),
+        v.num_minors(),
+        v.num_indices(),
+    ]
+    .iter()
+    .try_fold(0usize, |acc, n| n.to_u64().map(|n| acc + n as usize));
+    let found = idx.and_then(|idx| {
+        let mut e = v.to_constant_val().r#type().clone();
+        for _ in 0..idx {
+            e = match e.view() {
+                ExprView::ForallE { body, .. } | ExprView::Lam { body, .. } => body.clone(),
+                _ => return None,
+            };
+        }
+        let d = match e.view() {
+            ExprView::ForallE { binder_type, .. } | ExprView::Lam { binder_type, .. } => {
+                binder_type.clone()
+            }
+            _ => return None,
+        };
+        match crate::vocab::expr::get_app_fn(&d).view() {
+            ExprView::Const { decl_name, .. } => Some(decl_name.clone()),
+            _ => None,
+        }
+    });
+    match found {
+        Some(n) => n,
+        None => crate::exports::lean_declaration::originals::recursor_get_major_induct(v.clone()),
+    }
+}

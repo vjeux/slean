@@ -12,6 +12,7 @@ pub mod json_rpc;
 pub mod kv_map;
 pub mod l_bool;
 pub mod l_option;
+pub mod lsp;
 pub mod lsp_utf16;
 pub mod name;
 pub mod name_map;

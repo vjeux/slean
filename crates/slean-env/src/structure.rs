@@ -399,3 +399,20 @@ pub fn get_non_rec_structure_num_fields(env: LeanEnvironment, n: Name) -> Nat {
         None => Nat::from_u64(0),
     }
 }
+
+/// `getProjFnInfoForField? env structName fieldName`: the field's projection and its info.
+pub fn get_proj_fn_info_for_field_q(
+    env: LeanEnvironment,
+    s: Name,
+    f: Name,
+) -> LOption<lean_types::Prod<Name, lean_types::lean::proj_fns::ProjectionFunctionInfo>> {
+    use lean_types::ProdApi;
+    let Some(proj) = get_proj_fn_for_field_q(env.clone(), s, f).get().cloned() else {
+        return LOption::none();
+    };
+    match lean_calls::lean::proj_fns::environment_get_projection_fn_info_q(env, proj.clone()).get()
+    {
+        Some(info) => LOption::some(lean_types::Prod::new(proj, info.clone())),
+        None => LOption::none(),
+    }
+}

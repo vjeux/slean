@@ -803,7 +803,7 @@ pub fn decl_change_log_all_since(log: DeclChangeLog, from_pos: &Nat, p: Obj) -> 
 
 // ----- Environment accessors -----
 
-fn header_ref(env: &LeanEnvironment) -> &EnvironmentHeader {
+pub(crate) fn header_ref(env: &LeanEnvironment) -> &EnvironmentHeader {
     env.base().private().header()
 }
 /// `Environment.trackedGen env`.

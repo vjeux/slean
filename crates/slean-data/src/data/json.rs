@@ -375,3 +375,76 @@ pub fn compress(j: Json) -> LString {
     }
     LString::new(&out)
 }
+
+// `Json.render` and `Json.pretty` (Lean/Data/Json/Printer.lean).
+
+use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatApi};
+
+fn text(s: &str) -> Format {
+    Format::text(LString::new(s))
+}
+fn app(a: Format, b: Format) -> Format {
+    Format::append(a, b)
+}
+/// `Format.joinSep fs sep`: `((f₀ ++ sep) ++ f₁) ++ …`.
+fn join_sep(fs: Vec<Format>, sep: &Format) -> Format {
+    let mut it = fs.into_iter();
+    match it.next() {
+        None => Format::nil(),
+        Some(first) => it.fold(first, |acc, f| app(app(acc, sep.clone()), f)),
+    }
+}
+/// `Format.bracket l f r`: `group (nest l.length (l ++ f ++ r))`.
+fn bracket(l: &str, f: Format, r: &str) -> Format {
+    let inner = app(app(text(l), f), text(r));
+    Format::group(
+        Format::nest(Int::from_i64(l.chars().count() as i64), inner),
+        FlattenBehavior::AllOrNone,
+    )
+}
+fn comma_line() -> Format {
+    app(text(","), Format::line())
+}
+fn quoted(s: &LString) -> String {
+    let mut out = String::from("\"");
+    escape_into(&mut out, s.as_str());
+    out.push('"');
+    out
+}
+fn render_u(j: &Json) -> Format {
+    match j.view() {
+        JsonView::Null => text("null"),
+        JsonView::Bool { b: true } => text("true"),
+        JsonView::Bool { b: false } => text("false"),
+        JsonView::Num { n } => Format::text(to_string(n.clone())),
+        JsonView::Str { s } => text(&quoted(s)),
+        JsonView::Arr { elems } => {
+            let fs: Vec<Format> = elems.iter().map(render_u).collect();
+            bracket("[", join_sep(fs, &comma_line()), "]")
+        }
+        JsonView::Obj { kv_pairs } => {
+            // `kvs.foldl (fun acc k j => renderKV k j :: acc) []`: the keys in reverse order.
+            let mut fs = map(kv_pairs).foldl(Vec::new(), |mut acc, k, v| {
+                let kv = app(app(text(&(quoted(k) + ":")), Format::line()), render_u(v));
+                acc.push(Format::group(kv, FlattenBehavior::AllOrNone));
+                acc
+            });
+            fs.reverse();
+            bracket("{", join_sep(fs, &comma_line()), "}")
+        }
+        _ => unreachable!("Json has six constructors"),
+    }
+}
+/// `Json.render j`.
+pub fn render(j: Json) -> Format {
+    render_u(&j)
+}
+/// `Json.pretty j lineWidth`.
+pub fn pretty(j: Json, line_width: &Nat) -> LString {
+    lean_calls::init::data::format::basic::pretty(
+        render_u(&j),
+        line_width,
+        Nat::small(0),
+        Nat::small(0),
+    )
+}

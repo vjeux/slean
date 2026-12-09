@@ -1,0 +1,289 @@
+//! Lean/CoreM.lean (monadic part): fresh user names, arrows, the message log, saved states,
+//! the level-instantiation caches, logged message kinds, `Context.setOptions`, and
+//! `DeclNameGenerator.mkUniqueName`. The checks run on every step (`checkSystem`,
+//! `checkInterrupted`, the option flags) stay compiled: their bodies are a few instructions.
+
+use crate::environment::{contains_on_branch, set_exporting};
+use lean_calls::init::meta::defs::append_index_after;
+use lean_calls::init::prelude::{
+    erase_macro_scopes, has_macro_scopes, lean_add_macro_scope, name_append,
+};
+use lean_calls::lean::level::level_beq;
+use lean_calls::lean::modifiers::mk_private_name;
+use lean_calls::lean::private_name::{is_private_name, private_to_user_name};
+use lean_calls::lean::util::instantiate_level_params::instantiate_level_params;
+use lean_containers::name::quick_cmp;
+use lean_containers::{PersistentHashMapExt, TreeSetExt};
+use lean_obj::{LArray, Nat, Obj};
+use lean_types::init::prelude::{Name, NameApi};
+use lean_types::lean::core_m::{
+    Cache, CacheApi, Cold, ColdApi, Context, ContextApi, DeclNameGenerator, DeclNameGeneratorApi,
+    SavedState, SavedStateApi, State, StateApi,
+};
+use lean_types::lean::declaration::{ConstantInfo, ConstantVal, ConstantValApi};
+use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironment, LeanEnvironmentApi};
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::{BinderInfo, Expr, ExprApi};
+use lean_types::lean::level::Level;
+use lean_types::lean::message::{MessageLog, MessageLogApi};
+use lean_types::lean_std::data::tree_set::basic::TreeSet;
+use lean_types::monad::CoreM;
+use lean_types::prelude::*;
+use lean_types::{List, Prod, ProdApi};
+
+type CoreResult<T> = Result<T, Exception>;
+type LevelCache =
+    lean_types::lean::data::persistent_hash_map::PersistentHashMap<Name, Prod<List<Level>, Expr>>;
+
+fn unit() -> Obj {
+    Obj::boxed(0)
+}
+
+// ----- DeclNameGenerator -----
+
+/// `DeclNameGenerator.mkUniqueName.curr g base`: the indices appended, made private in a module
+/// that is not exporting.
+fn curr(env: &LeanEnvironment, g: &DeclNameGenerator, base: &Name) -> Name {
+    let mut idxs: Vec<Nat> = vec![g.idx().clone()];
+    idxs.extend(g.parent_idxs().iter().cloned());
+    let mut n = idxs
+        .iter()
+        .rev()
+        .fold(base.clone(), |n, i| append_index_after(n, i.clone()));
+    if crate::environment::header_ref(env).is_module()
+        && !env.is_exporting()
+        && !is_private_name(&n)
+    {
+        n = mk_private_name(env, n);
+    }
+    n
+}
+/// `DeclNameGenerator.mkUniqueName.isConflict n` (privacy ignored).
+fn is_conflict(env: &LeanEnvironment, private_env: &LeanEnvironment, n: &Name) -> bool {
+    contains_on_branch(private_env, n)
+        || (is_private_name(n) && contains_on_branch(private_env, &private_to_user_name(n.clone())))
+        || (!is_private_name(n)
+            && contains_on_branch(private_env, &mk_private_name(env, n.clone())))
+}
+/// `DeclNameGenerator.mkUniqueName env g infix`: `<prefix>.<infix>_<indices>`, the first not on
+/// the branch.
+pub fn mk_unique_name(
+    env: LeanEnvironment,
+    g: DeclNameGenerator,
+    infix: Name,
+) -> Prod<Name, DeclNameGenerator> {
+    let infix = if has_macro_scopes(g.name_prefix()) && has_macro_scopes(&infix) {
+        erase_macro_scopes(&infix)
+    } else {
+        infix
+    };
+    let base = name_append(g.name_prefix().clone(), infix);
+    let private_env = set_exporting(env.clone(), false);
+    let env = &env;
+    let mut g = g;
+    loop {
+        let n = curr(env, &g, &base);
+        if !is_conflict(env, &private_env, &n) {
+            return Prod::new(n, g);
+        }
+        let next = g.idx().add(&Nat::small(1));
+        g = g.with_idx(next);
+    }
+}
+
+// ----- Core.Context -----
+
+/// `Core.Context.setOptions ctx options`: the option flags re-read.
+pub fn context_set_options(
+    ctx: Context,
+    options: lean_types::lean::data::options::Options,
+) -> Context {
+    let flags = crate::core_m::option_flags_of_options(&options);
+    let cold: Cold = ctx.to_cold().clone().with_options(options);
+    ctx.with_to_cold(cold).with_option_flags(flags)
+}
+
+// ----- CoreM -----
+
+/// `Core.mkFreshUserName n` (`mkFreshNameImp`): `withFreshMacroScope (MonadQuotation.addMacroScope n)`,
+/// i.e. `n` with the next macro scope in the context's quotation context (`Context.quotContext`,
+/// `<main module>.<uniq>._hygCtx` under a command, not the main module).
+pub fn mk_fresh_user_name(m: &mut CoreM<'_>, n: Name) -> CoreResult<Name> {
+    let mut fresh = Nat::small(0);
+    m.state().update(|s| {
+        fresh = s.next_macro_scope().clone();
+        let next = fresh.add(&Nat::small(1));
+        s.with_next_macro_scope(next)
+    });
+    let ctx = m.ctx().to_cold().quot_context().clone();
+    Ok(lean_add_macro_scope(ctx, n, fresh))
+}
+static X: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| Name::str(Name::anonymous(), lean_obj::LString::new("x")));
+/// `mkArrow d b`: `(x : d) → b` with a fresh `x`.
+pub fn mk_arrow(m: &mut CoreM<'_>, d: Expr, b: Expr) -> CoreResult<Expr> {
+    let x = mk_fresh_user_name(m, X.get().clone())?;
+    Ok(Expr::forall_e(x, d, b, BinderInfo::Default))
+}
+/// `mkArrowN ds e`: the arrows built from the last domain to the first.
+pub fn mk_arrow_n(m: &mut CoreM<'_>, ds: &LArray<Expr>, e: Expr) -> CoreResult<Expr> {
+    let mut e = e;
+    let ds: Vec<Expr> = ds.iter().cloned().collect();
+    for d in ds.iter().rev() {
+        e = mk_arrow(m, d.clone(), e)?;
+    }
+    Ok(e)
+}
+/// `Core.setMessageLog messages`.
+pub fn set_message_log(m: &mut CoreM<'_>, messages: MessageLog) -> CoreResult<Obj> {
+    m.state().update(|s| s.with_messages(messages));
+    Ok(unit())
+}
+/// `Core.resetMessageLog`.
+pub fn reset_message_log(m: &mut CoreM<'_>) -> CoreResult<Obj> {
+    set_message_log(m, lean_calls::lean::message::EMPTY.get().clone())
+}
+/// `Core.getMessageLog`.
+pub fn get_message_log(m: &mut CoreM<'_>) -> CoreResult<MessageLog> {
+    Ok(m.with_state(|s| s.messages().clone()))
+}
+/// `Core.getAndEmptyMessageLog`: the log, and in the state the same log marked reported.
+pub fn get_and_empty_message_log(m: &mut CoreM<'_>) -> CoreResult<MessageLog> {
+    let mut out = None;
+    m.state().update(|s| {
+        let msgs = s.messages().clone();
+        out = Some(msgs.clone());
+        s.with_messages(slean_data::vocab::message::mark_all_reported(msgs))
+    });
+    Ok(out.expect("set by update"))
+}
+/// `Core.saveState`.
+pub fn save_state(m: &mut CoreM<'_>) -> CoreResult<SavedState> {
+    Ok(SavedState::mk(m.get_state(), Nat::small(0)))
+}
+/// `Core.SavedState.restore b`: the environment, messages, info state and snapshot tasks.
+pub fn saved_state_restore(m: &mut CoreM<'_>, b: &SavedState) -> CoreResult<Obj> {
+    let t = b.to_state();
+    m.state().update(|s| {
+        s.with_env(t.env().clone())
+            .with_messages(t.messages().clone())
+            .with_info_state(t.info_state().clone())
+            .with_snapshot_tasks(t.snapshot_tasks().clone())
+    });
+    Ok(unit())
+}
+fn list_eq(a: &List<Level>, b: &List<Level>) -> bool {
+    let (mut a, mut b) = (a.iter(), b.iter());
+    loop {
+        match (a.next(), b.next()) {
+            (None, None) => return true,
+            (Some(x), Some(y)) if level_beq(x, y) => {}
+            _ => return false,
+        }
+    }
+}
+fn cached(cache: &LevelCache, n: &Name, us: &List<Level>) -> Option<Expr> {
+    cache
+        .find(n)
+        .and_then(|p| list_eq(p.fst(), us).then(|| p.snd().clone()))
+}
+/// `Core.instantiateTypeLevelParams c us`, cached by name.
+pub fn instantiate_type_level_params(
+    m: &mut CoreM<'_>,
+    c: ConstantVal,
+    us: List<Level>,
+) -> CoreResult<Expr> {
+    if let Some(r) = m.with_state(|s| cached(s.cache().inst_level_type(), c.name(), &us)) {
+        return Ok(r);
+    }
+    let r = instantiate_level_params(c.r#type(), c.level_params().clone(), us.clone());
+    let entry = Prod::new(us, r.clone());
+    m.state().update(|s| {
+        let mut o = s.into_obj();
+        {
+            let mut sm = o.make_mut().expect("Core.State: a constructor");
+            let cache = Cache::from_obj(sm.take(CACHE));
+            let mut co = cache.into_obj();
+            {
+                let mut cm = co.make_mut().expect("Core.Cache: a constructor");
+                let t = LevelCache::from_obj(cm.take(0)).insert(c.name().clone(), entry);
+                cm.set(0, t.into_obj());
+            }
+            sm.set(CACHE, co);
+        }
+        State::from_obj(o)
+    });
+    Ok(r)
+}
+/// `Core.State.cache`'s field index.
+const CACHE: usize = 5;
+/// `Core.instantiateValueLevelParams c us allowOpaque`, cached by name; a constant without a value
+/// is reported by the original.
+pub fn instantiate_value_level_params(
+    m: &mut CoreM<'_>,
+    c: &ConstantInfo,
+    us: List<Level>,
+    allow_opaque: bool,
+) -> CoreResult<Expr> {
+    let name = slean_data::vocab::declaration::ci_name(c);
+    if let Some(r) = m.with_state(|s| cached(s.cache().inst_level_value(), &name, &us)) {
+        return Ok(r);
+    }
+    let Some(v) = slean_data::vocab::declaration::value_q(c.clone(), allow_opaque)
+        .get()
+        .cloned()
+    else {
+        return crate::exports::lean_corem::originals::instantiate_value_level_params(
+            m,
+            c,
+            us,
+            allow_opaque,
+        );
+    };
+    let lps = slean_data::vocab::declaration::level_params(c);
+    let r = instantiate_level_params(&v, lps, us.clone());
+    let entry = Prod::new(us, r.clone());
+    m.state().update(|s| {
+        let mut o = s.into_obj();
+        {
+            let mut sm = o.make_mut().expect("Core.State: a constructor");
+            let mut co = sm.take(CACHE);
+            {
+                let mut cm = co.make_mut().expect("Core.Cache: a constructor");
+                let t = LevelCache::from_obj(cm.take(1)).insert(name.clone(), entry);
+                cm.set(1, t.into_obj());
+            }
+            sm.set(CACHE, co);
+        }
+        State::from_obj(o)
+    });
+    Ok(r)
+}
+/// `logMessageKind kind`: `true` the first time `kind` is logged.
+pub fn log_message_kind(m: &mut CoreM<'_>, kind: Name) -> CoreResult<bool> {
+    let kind = &kind;
+    if m.with_state(|s| s.messages().logged_kinds().contains(quick_cmp, kind)) {
+        return Ok(false);
+    }
+    // `modify fun s => { s with messages.loggedKinds := s.messages.loggedKinds.insert kind }`, the
+    // log and its kinds taken out of the state so that the insert updates them in place.
+    m.state().update(|s| {
+        let mut o = s.into_obj();
+        {
+            let mut sm = o.make_mut().expect("Core.State: a constructor");
+            let mut lo = sm.take(MESSAGES);
+            {
+                let mut lm = lo.make_mut().expect("MessageLog: a constructor");
+                let kinds = TreeSet::<Name>::from_obj(lm.take(LOGGED_KINDS))
+                    .insert(quick_cmp, kind.clone());
+                lm.set(LOGGED_KINDS, kinds.into_obj());
+            }
+            sm.set(MESSAGES, lo);
+        }
+        State::from_obj(o)
+    });
+    Ok(true)
+}
+/// `Core.State.messages`' and `MessageLog.loggedKinds`' field indices.
+const MESSAGES: usize = 7;
+const LOGGED_KINDS: usize = 2;
