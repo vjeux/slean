@@ -4,6 +4,217 @@
 //! and its initializers, so the module swaps whole (spec 016).
 
 lean_obj::export! {
+    module lake_build_infos = "Lake.Build.Infos";
+    initializers runtime_initialize_Lake_Build_Infos, meta_initialize_Lake_Build_Infos, initialize_Lake_Build_Infos;
+    imports [
+        Lake_Build_Info: runtime_initialize_Lake_Build_Info, initialize_Lake_Build_Info;
+        Lake_Config_LeanExe: runtime_initialize_Lake_Config_LeanExe, initialize_Lake_Config_LeanExe;
+        Lake_Config_ExternLib: runtime_initialize_Lake_Config_ExternLib, initialize_Lake_Config_ExternLib;
+        Lake_Config_InputFile: runtime_initialize_Lake_Config_InputFile, initialize_Lake_Config_InputFile;
+        Lake_Build_Data: runtime_initialize_Lake_Build_Data, initialize_Lake_Build_Data;
+    ];
+    phases runtime [runtime_initialize_Lake_Build_Info, runtime_initialize_Lake_Config_LeanExe, runtime_initialize_Lake_Config_ExternLib, runtime_initialize_Lake_Config_InputFile] meta [runtime_initialize_Lake_Build_Data];
+    forward [
+        l_Lake_ConfigTarget_key(O, O) -> O; // Lake.ConfigTarget.key def (@& TObject, @& Object) : Object
+        l_Lake_ConfigTarget_key___boxed(O, O) -> O; // Lake.ConfigTarget.key (boxed)
+        l_Lake_ConfigTarget_key___redArg(O) -> O; // Lake.ConfigTarget.key._redArg def (@& Object) : Object
+        l_Lake_ConfigTarget_key___redArg___boxed(O) -> O; // Lake.ConfigTarget.key._redArg (boxed)
+        l_Lake_ExternLib_dynlibBuildKey(O) -> O; // Lake.ExternLib.dynlibBuildKey def (@& Object) : Object
+        l_Lake_ExternLib_dynlibBuildKey___boxed(O) -> O; // Lake.ExternLib.dynlibBuildKey (boxed)
+        l_Lake_ExternLib_facetCore(O, O) -> O; // Lake.ExternLib.facetCore def (TObject, Object) : Object
+        l_Lake_ExternLib_sharedBuildKey(O) -> O; // Lake.ExternLib.sharedBuildKey def (@& Object) : Object
+        l_Lake_ExternLib_sharedBuildKey___boxed(O) -> O; // Lake.ExternLib.sharedBuildKey (boxed)
+        l_Lake_ExternLib_staticBuildKey(O) -> O; // Lake.ExternLib.staticBuildKey def (@& Object) : Object
+        l_Lake_ExternLib_staticBuildKey___boxed(O) -> O; // Lake.ExternLib.staticBuildKey (boxed)
+        l_Lake_InputDir_facetCore(O, O) -> O; // Lake.InputDir.facetCore def (TObject, Object) : Object
+        l_Lake_InputFile_facetCore(O, O) -> O; // Lake.InputFile.facetCore def (TObject, Object) : Object
+        l_Lake_LeanExe_exeBuildKey(O) -> O; // Lake.LeanExe.exeBuildKey def (@& Object) : Object
+        l_Lake_LeanExe_exeBuildKey___boxed(O) -> O; // Lake.LeanExe.exeBuildKey (boxed)
+        l_Lake_LeanExe_facetCore(O, O) -> O; // Lake.LeanExe.facetCore def (TObject, Object) : Object
+        l_Lake_LeanLib_facet(O, O) -> O; // Lake.LeanLib.facet def (TObject, Object) : Object
+        l_Lake_LeanLib_facetCore(O, O) -> O; // Lake.LeanLib.facetCore def (TObject, Object) : Object
+        l_Lake_LeanLib_modules(O) -> O; // Lake.LeanLib.modules def (Object) : Object
+        l_Lake_Module_dynlib(O) -> O; // Lake.Module.dynlib def (Object) : Object
+        l_Lake_Module_facet(O, O) -> O; // Lake.Module.facet def (TObject, Object) : Object
+        l_Lake_Module_facetCore(O, O) -> O; // Lake.Module.facetCore def (TObject, Object) : Object
+        l_Lake_Module_imports(O) -> O; // Lake.Module.imports def (Object) : Object
+        l_Lake_Module_input(O) -> O; // Lake.Module.input def (Object) : Object
+        l_Lake_Module_key(O) -> O; // Lake.Module.key def (Object) : Object
+        l_Lake_Module_precompileImports(O) -> O; // Lake.Module.precompileImports def (Object) : Object
+        l_Lake_Module_presetup(O) -> O; // Lake.Module.presetup def (Object) : Object
+        l_Lake_Module_transImports(O) -> O; // Lake.Module.transImports def (Object) : Object
+        l_Lake_Package_defaultModules(O) -> O; // Lake.Package.defaultModules def (Object) : Object
+        l_Lake_Package_deps(O) -> O; // Lake.Package.deps def (Object) : Object
+        l_Lake_Package_facet(O, O) -> O; // Lake.Package.facet def (TObject, Object) : Object
+        l_Lake_Package_facetCore(O, O) -> O; // Lake.Package.facetCore def (TObject, Object) : Object
+        l_Lake_Package_target(O, O) -> O; // Lake.Package.target def (TObject, Object) : Object
+        l_Lake_Package_transDeps(O) -> O; // Lake.Package.transDeps def (Object) : Object
+    ];
+    aliases [l_Lake_LeanLib_modulesFacet, l_Lake_Module_dynlibFacet, l_Lake_Module_importsFacet, l_Lake_Module_inputFacet, l_Lake_Module_precompileImportsFacet, l_Lake_Module_presetupFacet, l_Lake_Module_transImportsFacet, l_Lake_Package_defaultModulesFacet, l_Lake_Package_depsFacet, l_Lake_Package_transDepsFacet, l_Lake_instDataKindExternLib, l_Lake_instDataKindInputDir, l_Lake_instDataKindInputFile, l_Lake_instDataKindLeanExe, l_Lake_instDataKindLeanLib, l_Lake_instDataKindModule, l_Lake_instDataKindPackage];
+    globals [];
+    scalar_globals [];
+    port "Lake.ExternLib.dynlib" = crate::build::infos::extern_lib_dynlib {
+        fn l_Lake_ExternLib_dynlib(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.ExternLib.shared" = crate::build::infos::extern_lib_shared {
+        fn l_Lake_ExternLib_shared(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.ExternLib.static" = crate::build::infos::extern_lib_static {
+        fn l_Lake_ExternLib_static(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.InputDir.default" = crate::build::infos::input_dir_default {
+        fn l_Lake_InputDir_default(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.InputFile.default" = crate::build::infos::input_file_default {
+        fn l_Lake_InputFile_default(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.LeanExe.exe" = crate::build::infos::lean_exe_exe {
+        fn l_Lake_LeanExe_exe(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.LeanLib.default" = crate::build::infos::lean_lib_default {
+        fn l_Lake_LeanLib_default(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.LeanLib.elabArts" = crate::build::infos::lean_lib_elab_arts {
+        fn l_Lake_LeanLib_elabArts(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.LeanLib.extraDep" = crate::build::infos::lean_lib_extra_dep {
+        fn l_Lake_LeanLib_extraDep(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.LeanLib.irArts" = crate::build::infos::lean_lib_ir_arts {
+        fn l_Lake_LeanLib_irArts(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.LeanLib.leanArts" = crate::build::infos::lean_lib_lean_arts {
+        fn l_Lake_LeanLib_leanArts(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.LeanLib.shared" = crate::build::infos::lean_lib_shared {
+        fn l_Lake_LeanLib_shared(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.LeanLib.staticExport" = crate::build::infos::lean_lib_static_export {
+        fn l_Lake_LeanLib_staticExport(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.LeanLib.static" = crate::build::infos::lean_lib_static {
+        fn l_Lake_LeanLib_static(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Module.bc" = crate::build::infos::module_bc {
+        fn l_Lake_Module_bc(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Module.bco" = crate::build::infos::module_bco {
+        fn l_Lake_Module_bco(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Module.c" = crate::build::infos::module_c {
+        fn l_Lake_Module_c(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Module.coExport" = crate::build::infos::module_co_export {
+        fn l_Lake_Module_coExport(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Module.co" = crate::build::infos::module_co {
+        fn l_Lake_Module_co(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Module.coNoExport" = crate::build::infos::module_co_no_export {
+        fn l_Lake_Module_coNoExport(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Module.depHash" = crate::build::infos::module_dep_hash {
+        fn l_Lake_Module_depHash(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Module.deps" = crate::build::infos::module_deps {
+        fn l_Lake_Module_deps(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Module.depTrace" = crate::build::infos::module_dep_trace {
+        fn l_Lake_Module_depTrace(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Module.elabArts" = crate::build::infos::module_elab_arts {
+        fn l_Lake_Module_elabArts(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Module.exportInfo" = crate::build::infos::module_export_info {
+        fn l_Lake_Module_exportInfo(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Module.header" = crate::build::infos::module_header {
+        fn l_Lake_Module_header(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Module.ilean" = crate::build::infos::module_ilean {
+        fn l_Lake_Module_ilean(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Module.importAllArts" = crate::build::infos::module_import_all_arts {
+        fn l_Lake_Module_importAllArts(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Module.importArts" = crate::build::infos::module_import_arts {
+        fn l_Lake_Module_importArts(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Module.importInfo" = crate::build::infos::module_import_info {
+        fn l_Lake_Module_importInfo(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Module.irArts" = crate::build::infos::module_ir_arts {
+        fn l_Lake_Module_irArts(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Module.ir" = crate::build::infos::module_ir {
+        fn l_Lake_Module_ir(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Module.irSig" = crate::build::infos::module_ir_sig {
+        fn l_Lake_Module_irSig(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Module.leanArts" = crate::build::infos::module_lean_arts {
+        fn l_Lake_Module_leanArts(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Module.lean" = crate::build::infos::module_lean {
+        fn l_Lake_Module_lean(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Module.linkInfoExport" = crate::build::infos::module_link_info_export {
+        fn l_Lake_Module_linkInfoExport(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Module.linkInfoNoExport" = crate::build::infos::module_link_info_no_export {
+        fn l_Lake_Module_linkInfoNoExport(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Module.ltar" = crate::build::infos::module_ltar {
+        fn l_Lake_Module_ltar(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Module.metaExportInfo" = crate::build::infos::module_meta_export_info {
+        fn l_Lake_Module_metaExportInfo(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Module.oExport" = crate::build::infos::module_o_export {
+        fn l_Lake_Module_oExport(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Module.olean" = crate::build::infos::module_olean {
+        fn l_Lake_Module_olean(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Module.oleanPrivate" = crate::build::infos::module_olean_private {
+        fn l_Lake_Module_oleanPrivate(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Module.oleanServer" = crate::build::infos::module_olean_server {
+        fn l_Lake_Module_oleanServer(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Module.o" = crate::build::infos::module_o {
+        fn l_Lake_Module_o(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Module.oNoExport" = crate::build::infos::module_o_no_export {
+        fn l_Lake_Module_oNoExport(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Module.setup" = crate::build::infos::module_setup {
+        fn l_Lake_Module_setup(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Package.buildCache" = crate::build::infos::package_build_cache {
+        fn l_Lake_Package_buildCache(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Package.extraDep" = crate::build::infos::package_extra_dep {
+        fn l_Lake_Package_extraDep(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Package.gitHubRelease" = crate::build::infos::package_git_hub_release {
+        fn l_Lake_Package_gitHubRelease(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Package.optBuildCache" = crate::build::infos::package_opt_build_cache {
+        fn l_Lake_Package_optBuildCache(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Package.optGitHubRelease" = crate::build::infos::package_opt_git_hub_release {
+        fn l_Lake_Package_optGitHubRelease(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Package.optReservoirBarrel" = crate::build::infos::package_opt_reservoir_barrel {
+        fn l_Lake_Package_optReservoirBarrel(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Package.reservoirBarrel" = crate::build::infos::package_reservoir_barrel {
+        fn l_Lake_Package_reservoirBarrel(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+}
+
+lean_obj::export! {
     module lake_build_key = "Lake.Build.Key";
     initializers runtime_initialize_Lake_Build_Key, meta_initialize_Lake_Build_Key, initialize_Lake_Build_Key;
     imports [
@@ -75,6 +286,29 @@ lean_obj::export! {
     }
     port "Lake.PartialBuildKey.parse" = crate::build::key::parse {
         fn l_Lake_PartialBuildKey_parse(x0: lean_obj::LString) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Obj>;
+    }
+}
+
+lean_obj::export! {
+    module lake_build_moduleartifacts = "Lake.Build.ModuleArtifacts";
+    initializers runtime_initialize_Lake_Build_ModuleArtifacts, meta_initialize_Lake_Build_ModuleArtifacts, initialize_Lake_Build_ModuleArtifacts;
+    imports [
+        Lake_Config_Artifact: runtime_initialize_Lake_Config_Artifact, initialize_Lake_Config_Artifact;
+        Lake_Util_JsonObject: runtime_initialize_Lake_Util_JsonObject, initialize_Lake_Util_JsonObject;
+    ];
+    phases runtime [runtime_initialize_Lake_Config_Artifact, runtime_initialize_Lake_Util_JsonObject] meta [];
+    forward [
+        l_Lake_ModuleOutputDescrs_fromJson_x3f(O) -> O; // Lake.ModuleOutputDescrs.fromJson? def (TObject) : Object
+        l_Lake_ModuleOutputDescrs_toJson(O) -> O; // Lake.ModuleOutputDescrs.toJson def (Object) : TObject
+    ];
+    aliases [l_Lake_instFromJsonModuleOutputDescrs, l_Lake_instToJsonModuleOutputDescrs];
+    globals [];
+    scalar_globals [];
+    port "Lake.ModuleOutputDescrs.oleanParts" = crate::build::module_artifacts::olean_parts {
+        fn l_Lake_ModuleOutputDescrs_oleanParts(x0: lean_obj::Obj) -> lean_obj::LArray<lean_obj::Obj>;
+    }
+    port "Lake.ModuleOutputArtifacts.descrs" = crate::build::module_artifacts::descrs {
+        fn l_Lake_ModuleOutputArtifacts_descrs(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
@@ -3078,5 +3312,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lake_build_key, lake_build_trace, lake_config_artifact, lake_config_cache, lake_config_dependency, lake_config_env, lake_config_facetconfig, lake_config_glob, lake_config_installpath, lake_config_kinds, lake_config_lang, lake_config_leanconfig, lake_config_leanexe, lake_config_leanlib, lake_config_leanlibconfig, lake_config_module, lake_config_outformat, lake_config_package, lake_config_pattern, lake_config_workspace, lake_toml_data_datetime, lake_toml_data_value, lake_util_casing, lake_util_cycle, lake_util_date, lake_util_error, lake_util_exit, lake_util_filepath, lake_util_git, lake_util_io, lake_util_log, lake_util_name, lake_util_nativelib, lake_util_opaque, lake_util_proc, lake_util_string, lake_util_url, lake_util_version];
+    entry_points [lake_build_infos, lake_build_key, lake_build_moduleartifacts, lake_build_trace, lake_config_artifact, lake_config_cache, lake_config_dependency, lake_config_env, lake_config_facetconfig, lake_config_glob, lake_config_installpath, lake_config_kinds, lake_config_lang, lake_config_leanconfig, lake_config_leanexe, lake_config_leanlib, lake_config_leanlibconfig, lake_config_module, lake_config_outformat, lake_config_package, lake_config_pattern, lake_config_workspace, lake_toml_data_datetime, lake_toml_data_value, lake_util_casing, lake_util_cycle, lake_util_date, lake_util_error, lake_util_exit, lake_util_filepath, lake_util_git, lake_util_io, lake_util_log, lake_util_name, lake_util_nativelib, lake_util_opaque, lake_util_proc, lake_util_string, lake_util_url, lake_util_version];
 }
