@@ -417,3 +417,10 @@ Lean.Doc.Parser.blocks1Fn = safe::doc_entries::blocks1_fn
 Lean.Doc.Parser.documentFn = safe::doc_entries::document_fn
 Lean.Doc.Parser.metadataBlockFn = safe::doc_entries::metadata_block_fn
 _private.Lean.DocString.Parser.0.Lean.Doc.Parser.earlyStopErrorFn = safe::doc_entries::early_stop_error_fn
+# Lean.DocString.Parser part 9 (the Verso switches):
+Lean.Doc.Parser.ifVersoFn = safe::doc_entries::if_verso_fn
+Lean.Doc.Parser.ifVerso = safe::doc_entries::if_verso
+Lean.Doc.Parser.ifVersoModuleDocsFn = safe::doc_entries::if_verso_module_docs_fn
+Lean.Doc.Parser.ifVersoModuleDocs = safe::doc_entries::if_verso_module_docs
+Lean.Doc.Parser.withoutVersoSyntax = safe::doc_entries::without_verso_syntax
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.isGrowableVersoDelimiter = safe::doc_entries::is_growable_verso_delimiter

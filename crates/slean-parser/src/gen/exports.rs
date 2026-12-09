@@ -58,10 +58,6 @@ lean_obj::export! {
         l_Lean_Doc_Parser_UnorderedListType_plus_elim___boxed(O, O, O, O) -> O; // Lean.Doc.Parser.UnorderedListType.plus.elim (boxed)
         l_Lean_Doc_Parser_UnorderedListType_plus_elim___redArg(O) -> O; // Lean.Doc.Parser.UnorderedListType.plus.elim._redArg def (@& TObject) : TObject
         l_Lean_Doc_Parser_UnorderedListType_plus_elim___redArg___boxed(O) -> O; // Lean.Doc.Parser.UnorderedListType.plus.elim._redArg (boxed)
-        l_Lean_Doc_Parser_ifVerso(O, O) -> O; // Lean.Doc.Parser.ifVerso def (Object, Object) : Object
-        l_Lean_Doc_Parser_ifVersoFn(O, O, O, O) -> O; // Lean.Doc.Parser.ifVersoFn def (Object, Object, Object, Object) : Object
-        l_Lean_Doc_Parser_ifVersoModuleDocs(O, O) -> O; // Lean.Doc.Parser.ifVersoModuleDocs def (Object, Object) : Object
-        l_Lean_Doc_Parser_ifVersoModuleDocsFn(O, O, O, O) -> O; // Lean.Doc.Parser.ifVersoModuleDocsFn def (Object, Object, Object, Object) : Object
         l_Lean_Doc_Parser_ifVersoModuleDocs_formatter(O, O, O, O, O, O) -> O; // Lean.Doc.Parser.ifVersoModuleDocs.formatter def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Doc_Parser_ifVersoModuleDocs_formatter___boxed(O, O, O, O, O, O, O) -> O; // Lean.Doc.Parser.ifVersoModuleDocs.formatter (boxed)
         l_Lean_Doc_Parser_ifVersoModuleDocs_parenthesizer(O, O, O, O, O, O) -> O; // Lean.Doc.Parser.ifVersoModuleDocs.parenthesizer def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -93,7 +89,6 @@ lean_obj::export! {
         l_Lean_Doc_Parser_metadataContents_parenthesizer___boxed(O, O, O, O, O) -> O; // Lean.Doc.Parser.metadataContents.parenthesizer (boxed)
         l_Lean_Doc_Parser_skipFn___redArg(O) -> O; // Lean.Doc.Parser.skipFn._redArg def (@& Object) : Object
         l_Lean_Doc_Parser_skipFn___redArg___boxed(O) -> O; // Lean.Doc.Parser.skipFn._redArg (boxed)
-        l_Lean_Doc_Parser_withoutVersoSyntax(O) -> O; // Lean.Doc.Parser.withoutVersoSyntax def (Object) : Object
         l_Lean_Doc_Parser_withoutVersoSyntax_formatter(O, O, O, O, O) -> O; // Lean.Doc.Parser.withoutVersoSyntax.formatter def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Doc_Parser_withoutVersoSyntax_formatter___boxed(O, O, O, O, O, O) -> O; // Lean.Doc.Parser.withoutVersoSyntax.formatter (boxed)
         l_Lean_Doc_Parser_withoutVersoSyntax_parenthesizer(O, O, O, O, O) -> O; // Lean.Doc.Parser.withoutVersoSyntax.parenthesizer def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -611,6 +606,25 @@ lean_obj::export! {
     }
     port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.earlyStopErrorFn" = crate::safe::doc_entries::early_stop_error_fn {
         fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_earlyStopErrorFn(x0: lean_types::lean::doc_string::parser::BlockCtxt, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
+    port "Lean.Doc.Parser.ifVersoFn" = crate::safe::doc_entries::if_verso_fn {
+        fn l_Lean_Doc_Parser_ifVersoFn(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_types::lean::parser::types::ParserContext, x3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
+    port "Lean.Doc.Parser.ifVerso" = crate::safe::doc_entries::if_verso {
+        fn l_Lean_Doc_Parser_ifVerso(x0: lean_types::lean::parser::types::Parser, x1: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser;
+    }
+    port "Lean.Doc.Parser.ifVersoModuleDocsFn" = crate::safe::doc_entries::if_verso_module_docs_fn {
+        fn l_Lean_Doc_Parser_ifVersoModuleDocsFn(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_types::lean::parser::types::ParserContext, x3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
+    port "Lean.Doc.Parser.ifVersoModuleDocs" = crate::safe::doc_entries::if_verso_module_docs {
+        fn l_Lean_Doc_Parser_ifVersoModuleDocs(x0: lean_types::lean::parser::types::Parser, x1: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser;
+    }
+    port "Lean.Doc.Parser.withoutVersoSyntax" = crate::safe::doc_entries::without_verso_syntax {
+        fn l_Lean_Doc_Parser_withoutVersoSyntax(x0: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser;
+    }
+    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.isGrowableVersoDelimiter" = crate::safe::doc_entries::is_growable_verso_delimiter {
+        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_isGrowableVersoDelimiter(x0: char) -> bool;
+        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_isGrowableVersoDelimiter___boxed;
     }
 }
 

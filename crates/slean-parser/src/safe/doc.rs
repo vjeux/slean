@@ -4881,3 +4881,87 @@ pub fn document_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Parse
     let top = stack_back(s.stx_stack());
     push_syntax(pop_syntax(s), set_start_leading(&pos(start), top))
 }
+
+// ---------------------------------------------------------------------------------------------
+// Part 9: the Verso switches (lines 2160-2300)
+
+use lean_types::lean::data::kv_map::DataValueView;
+use lean_types::lean::parser::types::{Parser, ParserApi, ParserInfo};
+
+/// `isGrowableVersoDelimiter ch`.
+pub fn is_growable_verso_delimiter(ch: u32) -> bool {
+    matches!(char::from_u32(ch), Some('*' | '_' | '`' | ':' | '#'))
+}
+
+fn options_bool(c: &ParserContext, path: &[&str]) -> Option<bool> {
+    let name = path
+        .iter()
+        .fold(Name::anonymous(), |p, s| Name::str(p, ls(s)));
+    let opts = c
+        .to_parser_context_core()
+        .to_parser_module_context()
+        .options()
+        .clone();
+    lean_calls::lean::data::options::find_q(&opts, &name)
+        .get()
+        .map(|v| matches!(v.view(), DataValueView::OfBool { v: true }))
+}
+
+/// `ifVersoFn ifVerso ifNotVerso`: by the `doc.verso` option.
+pub fn if_verso_fn(
+    if_verso: &Closure,
+    if_not: &Closure,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    if options_bool(c, &["doc", "verso"]).unwrap_or(false) {
+        run(if_verso, c, s)
+    } else {
+        run(if_not, c, s)
+    }
+}
+
+/// `ifVersoModuleDocsFn ifVerso ifNotVerso`: by `doc.verso.module`, else `doc.verso`.
+pub fn if_verso_module_docs_fn(
+    if_verso: &Closure,
+    if_not: &Closure,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let use_verso = match options_bool(c, &["doc", "verso", "module"]) {
+        Some(b) => b,
+        None => options_bool(c, &["doc", "verso"]).unwrap_or(false),
+    };
+    if use_verso {
+        run(if_verso, c, s)
+    } else {
+        run(if_not, c, s)
+    }
+}
+
+/// `ifVerso ifVerso ifNotVerso`.
+pub fn if_verso(a: &Parser, b2: &Parser) -> Parser {
+    let info: ParserInfo = b::orelse_info(a.info(), b2.info());
+    b::mk_parser(
+        info,
+        super::imports::if_verso_fn_pap(a.r#fn().clone(), b2.r#fn().clone()),
+    )
+}
+
+/// `ifVersoModuleDocs ifVerso ifNotVerso`.
+pub fn if_verso_module_docs(a: &Parser, b2: &Parser) -> Parser {
+    let info: ParserInfo = b::orelse_info(a.info(), b2.info());
+    b::mk_parser(
+        info,
+        super::imports::if_verso_module_docs_fn_pap(a.r#fn().clone(), b2.r#fn().clone()),
+    )
+}
+
+/// `withoutVersoSyntax p`: `p` with `doc.verso` off.
+pub fn without_verso_syntax(p: &Parser) -> Parser {
+    let f = super::imports::without_verso_lam_pap();
+    b::mk_parser(
+        p.info().clone(),
+        super::imports::adapt_uncacheable_context_fn_pap(f.into_obj(), p.r#fn().clone()),
+    )
+}

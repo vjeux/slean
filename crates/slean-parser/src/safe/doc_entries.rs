@@ -757,3 +757,32 @@ block_entries! {
     /// `earlyStopErrorFn`.
     early_stop_error_fn => d::early_stop_error_fn;
 }
+
+// Part 9.
+
+use lean_types::lean::parser::types::Parser;
+
+/// `ifVersoFn`.
+pub fn if_verso_fn(a: Obj, b: Obj, c: ParserContext, s: ParserState) -> ParserState {
+    d::if_verso_fn(&cl(&a), &cl(&b), &c, s)
+}
+/// `ifVerso`.
+pub fn if_verso(a: Parser, b: Parser) -> Parser {
+    d::if_verso(&a, &b)
+}
+/// `ifVersoModuleDocsFn`.
+pub fn if_verso_module_docs_fn(a: Obj, b: Obj, c: ParserContext, s: ParserState) -> ParserState {
+    d::if_verso_module_docs_fn(&cl(&a), &cl(&b), &c, s)
+}
+/// `ifVersoModuleDocs`.
+pub fn if_verso_module_docs(a: Parser, b: Parser) -> Parser {
+    d::if_verso_module_docs(&a, &b)
+}
+/// `withoutVersoSyntax`.
+pub fn without_verso_syntax(p: Parser) -> Parser {
+    d::without_verso_syntax(&p)
+}
+/// `isGrowableVersoDelimiter`.
+pub fn is_growable_verso_delimiter(ch: char) -> bool {
+    d::is_growable_verso_delimiter(ch as u32)
+}

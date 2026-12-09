@@ -109,3 +109,14 @@ lean_obj::import! {
     /// `skipFn` (`Lean.Doc.Parser`) as compiled Lean passes it: the closure of its boxed form.
     pub pap fn doc_skip_fn_pap() -> lean_obj::closure::Closure = "l_Lean_Doc_Parser_skipFn___boxed" / 2;
 }
+
+lean_obj::import! {
+    /// `ifVersoFn ifVerso ifNotVerso` as compiled `ifVerso` builds it.
+    pub pap fn if_verso_fn_pap(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Doc_Parser_ifVersoFn" / 4;
+    /// `ifVersoModuleDocsFn ifVerso ifNotVerso` as compiled `ifVersoModuleDocs` builds it.
+    pub pap fn if_verso_module_docs_fn_pap(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Doc_Parser_ifVersoModuleDocsFn" / 4;
+    /// `withoutVersoSyntax`'s context adaptation (a static closure).
+    pub pap fn without_verso_lam_pap() -> lean_obj::closure::Closure = "l_Lean_Doc_Parser_withoutVersoSyntax___lam__0" / 1;
+    /// `adaptUncacheableContextFn f p` as compiled code builds it.
+    pub pap fn adapt_uncacheable_context_fn_pap(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_adaptUncacheableContextFn" / 4;
+}
