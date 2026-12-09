@@ -156,7 +156,7 @@ pub fn throw_nested_tactic_ex<T>(
 }
 
 /// `mvarId.isAssigned`.
-fn is_assigned(m: &mut MetaM<'_>, mvar_id: &MVarId) -> bool {
+pub fn is_assigned(m: &mut MetaM<'_>, mvar_id: &MVarId) -> bool {
     m.get_expr_mvar_assignment(mvar_id).is_some()
 }
 

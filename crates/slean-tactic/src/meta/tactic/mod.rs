@@ -3,6 +3,7 @@
 pub mod apply;
 pub mod assert;
 pub mod assumption;
+pub mod backtrack;
 pub mod cases;
 pub mod cleanup;
 pub mod clear;

@@ -25,6 +25,7 @@ pub mod infer_type;
 pub mod injective;
 pub mod instances;
 pub mod int_inst_testers;
+pub mod iterator;
 pub mod k_abstract;
 pub mod let_to_have;
 pub mod lit_values;
