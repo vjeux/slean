@@ -4,6 +4,74 @@
 //! and its initializers, so the module swaps whole (spec 016).
 
 lean_obj::export! {
+    module lean_meta_sym_alphasharecommon = "Lean.Meta.Sym.AlphaShareCommon";
+    initializers runtime_initialize_Lean_Meta_Sym_AlphaShareCommon, meta_initialize_Lean_Meta_Sym_AlphaShareCommon, initialize_Lean_Meta_Sym_AlphaShareCommon;
+    imports [
+        Lean_Meta_Sym_ExprPtr: runtime_initialize_Lean_Meta_Sym_ExprPtr, initialize_Lean_Meta_Sym_ExprPtr;
+        Lean_Environment: runtime_initialize_Lean_Environment, initialize_Lean_Environment;
+        Init_Grind_Util: runtime_initialize_Init_Grind_Util, initialize_Init_Grind_Util;
+        Lean_ReducibilityAttrs: runtime_initialize_Lean_ReducibilityAttrs, initialize_Lean_ReducibilityAttrs;
+        Lean_ProjFns: runtime_initialize_Lean_ProjFns, initialize_Lean_ProjFns;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_ExprPtr, runtime_initialize_Lean_Environment, runtime_initialize_Init_Grind_Util, runtime_initialize_Lean_ReducibilityAttrs, runtime_initialize_Lean_ProjFns] meta [];
+    forward [
+    ];
+    aliases [l_Lean_Meta_Sym_instBEqAlphaKey, l_Lean_Meta_Sym_instHashableAlphaKey];
+    globals [l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_dummy];
+    scalar_globals [];
+    port "Lean.Meta.Sym.isGrindGadget" = crate::alpha_share_common_safe::is_grind_gadget {
+        fn l_Lean_Meta_Sym_isGrindGadget(x0: &lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Meta_Sym_isGrindGadget___boxed;
+    }
+    port "Lean.Meta.Sym.isUnfoldReducibleCandidate" = crate::alpha_share_common_safe::is_unfold_reducible_candidate {
+        fn l_Lean_Meta_Sym_isUnfoldReducibleCandidate(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Meta_Sym_isUnfoldReducibleCandidate___boxed;
+    }
+    port "Lean.Meta.Sym.shareCommonAlpha" = crate::alpha_share_common_safe::share_common_alpha value_only {
+        fn l_Lean_Meta_Sym_shareCommonAlpha(x0: lean_types::lean::expr::Expr, x1: lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::meta::sym::expr_ptr::ExprPtr, lean_types::lean::expr::Expr>, x2: &lean_types::lean::meta::sym::alpha_share_common::Context, x3: lean_types::lean::meta::sym::alpha_share_common::AlphaShareCommonState) -> lean_types::init::prelude::Result<lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::meta::sym::expr_ptr::ExprPtr, lean_types::lean::expr::Expr>, lean_types::lean::meta::sym::alpha_share_common::AlphaShareCommonState, lean_types::lean::expr::Expr>;
+        boxed l_Lean_Meta_Sym_shareCommonAlpha___boxed;
+    }
+    port "Lean.Meta.Sym.shareCommonAlphaInc" = crate::alpha_share_common_safe::share_common_alpha_inc value_only {
+        fn l_Lean_Meta_Sym_shareCommonAlphaInc(x0: lean_types::lean::expr::Expr, x1: &lean_types::lean::meta::sym::alpha_share_common::Context, x2: lean_types::lean::meta::sym::alpha_share_common::AlphaShareCommonState) -> lean_types::init::prelude::Result<lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::meta::sym::expr_ptr::ExprPtr, lean_types::lean::expr::Expr>, lean_types::lean::meta::sym::alpha_share_common::AlphaShareCommonState, lean_types::lean::expr::Expr>;
+        boxed l_Lean_Meta_Sym_shareCommonAlphaInc___boxed;
+    }
+    port "_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.shareCommonAlphaInc.go" = crate::alpha_share_common_safe::share_common_alpha_inc_go value_only {
+        fn l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_shareCommonAlphaInc_go(x0: lean_types::lean::expr::Expr, x1: &lean_types::lean::meta::sym::alpha_share_common::Context, x2: lean_types::lean::meta::sym::alpha_share_common::AlphaShareCommonState) -> lean_types::init::prelude::Result<lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::meta::sym::expr_ptr::ExprPtr, lean_types::lean::expr::Expr>, lean_types::lean::meta::sym::alpha_share_common::AlphaShareCommonState, lean_types::lean::expr::Expr>;
+        boxed l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_shareCommonAlphaInc_go___boxed;
+    }
+    port "_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.alphaHash" = crate::alpha_share_common_safe::alpha_hash {
+        fn l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_alphaHash(x0: &lean_types::lean::expr::Expr) -> u64;
+        boxed l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_alphaHash___boxed;
+    }
+    port "_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.alphaEq" = crate::alpha_share_common_safe::alpha_eq {
+        fn l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_alphaEq(x0: &lean_types::lean::expr::Expr, x1: &lean_types::lean::expr::Expr) -> bool;
+        boxed l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_alphaEq___boxed;
+    }
+    port "_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.hashChild" = crate::alpha_share_common_safe::hash_child {
+        fn l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_hashChild(x0: &lean_types::lean::expr::Expr) -> u64;
+        boxed l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_hashChild___boxed;
+    }
+    port "_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.go" = crate::alpha_share_common_safe::go value_only {
+        fn l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_go(x0: lean_types::lean::expr::Expr, x1: &lean_types::lean::meta::sym::alpha_share_common::Context, x2: lean_types::lean::meta::sym::alpha_share_common::SymState) -> lean_types::init::prelude::Result<lean_obj::Obj, lean_types::lean::meta::sym::alpha_share_common::SymState, lean_types::lean::expr::Expr>;
+        boxed l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_go___boxed;
+    }
+    port "_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.save" = crate::alpha_share_common_safe::save value_only {
+        fn l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_save(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: &lean_types::lean::meta::sym::alpha_share_common::Context, x3: lean_types::lean::meta::sym::alpha_share_common::SymState) -> lean_types::init::prelude::Result<lean_obj::Obj, lean_types::lean::meta::sym::alpha_share_common::SymState, lean_types::lean::expr::Expr>;
+        boxed l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_save___boxed;
+        red_arg l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_save___redArg(x0, x1, x3);
+    }
+    port "_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.saveInc" = crate::alpha_share_common_safe::save_inc value_only {
+        fn l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_saveInc(x0: lean_types::lean::expr::Expr, x1: &lean_types::lean::meta::sym::alpha_share_common::Context, x2: lean_types::lean::meta::sym::alpha_share_common::AlphaShareCommonState) -> lean_types::init::prelude::Result<lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::meta::sym::expr_ptr::ExprPtr, lean_types::lean::expr::Expr>, lean_types::lean::meta::sym::alpha_share_common::AlphaShareCommonState, lean_types::lean::expr::Expr>;
+        boxed l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_saveInc___boxed;
+        red_arg l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_saveInc___redArg(x0, x2);
+    }
+    port "_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.isReducible" = crate::alpha_share_common_safe::is_reducible {
+        fn l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_isReducible(x0: lean_types::lean::meta::sym::alpha_share_common::Context, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_isReducible___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_meta_sym_arith_poly = "Lean.Meta.Sym.Arith.Poly";
     initializers runtime_initialize_Lean_Meta_Sym_Arith_Poly, meta_initialize_Lean_Meta_Sym_Arith_Poly, initialize_Lean_Meta_Sym_Arith_Poly;
     imports [
@@ -469,5 +537,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_meta_sym_arith_poly, lean_meta_sym_arith_toexpr, lean_meta_sym_arith_varrename, lean_meta_sym_eta, lean_meta_sym_exprptr, lean_meta_sym_infertype, lean_meta_sym_instantiatemvarss, lean_meta_sym_isclass, lean_meta_sym_litvalues, lean_meta_sym_maxfvar, lean_meta_sym_offset, lean_meta_sym_simp_discrtree];
+    entry_points [lean_meta_sym_alphasharecommon, lean_meta_sym_arith_poly, lean_meta_sym_arith_toexpr, lean_meta_sym_arith_varrename, lean_meta_sym_eta, lean_meta_sym_exprptr, lean_meta_sym_infertype, lean_meta_sym_instantiatemvarss, lean_meta_sym_isclass, lean_meta_sym_litvalues, lean_meta_sym_maxfvar, lean_meta_sym_offset, lean_meta_sym_simp_discrtree];
 }

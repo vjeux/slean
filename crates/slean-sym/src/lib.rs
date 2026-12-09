@@ -9,7 +9,6 @@
 #[path = "gen/exports.rs"]
 pub mod exports;
 
-pub mod alpha_share_common;
 pub mod alpha_share_common_safe;
 pub mod arith;
 pub mod eta;
@@ -28,7 +27,5 @@ pub mod simp;
 
 /// The entry points of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
-    let mut v = exports::entry_points();
-    v.extend(alpha_share_common::entry_points());
-    v
+    exports::entry_points()
 }
