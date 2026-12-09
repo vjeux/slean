@@ -31,6 +31,7 @@ pub mod parse_imports_fast;
 pub mod pre_definition {
     pub mod structural {
         pub mod basic;
+        pub mod ind_group_info;
     }
 }
 pub mod rec_app_syntax;
