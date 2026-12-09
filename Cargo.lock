@@ -1096,6 +1096,7 @@ dependencies = [
  "slean-parser",
  "slean-pp",
  "slean-rt",
+ "slean-simp",
  "slean-sym",
  "slean-tactic",
 ]

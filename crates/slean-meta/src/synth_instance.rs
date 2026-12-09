@@ -1434,7 +1434,7 @@ fn check_hit(
 }
 
 /// `Core.withOptionsUnrestricted f x` seen from `MetaM`.
-pub(crate) fn with_options_unrestricted_meta<R>(
+pub fn with_options_unrestricted_meta<R>(
     m: &mut MetaM<'_>,
     f: impl FnOnce(Options) -> Options,
     k: &dyn Fn(&mut MetaM<'_>) -> R,

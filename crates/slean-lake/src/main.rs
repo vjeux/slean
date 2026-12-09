@@ -33,6 +33,7 @@ fn run(argc: c_int, argv: *mut *mut c_char) -> i32 {
     std::hint::black_box(slean_frontend::parser_entry_points());
     // And the tactics track's ports (Lake elaborates lakefiles, whose tactics they run).
     std::hint::black_box(slean_frontend::tactic_entry_points());
+    std::hint::black_box(slean_frontend::simp_entry_points());
     // And the compiler ports (Lake compiles lakefiles' definitions).
     std::hint::black_box(slean_frontend::compiler_entry_points());
     // And Lake's own ports.

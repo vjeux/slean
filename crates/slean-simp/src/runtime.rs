@@ -3,6 +3,7 @@
 //! context, updating the state, and running `MetaM` code inside `SimpM`.
 
 pub use lean_types::init::meta_types::{SimpConfig, SimpConfigApi};
+use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
 pub use lean_types::lean::meta::tactic::simp::types::{
     Context, ContextApi, Methods, MethodsApi, Result as SimpResult, ResultApi, State, StateApi,
     Step, StepApi,
@@ -29,6 +30,18 @@ pub trait SimpOps<'a> {
     fn with_simp_ctx<R>(&mut self, ctx: &Context, f: impl FnOnce(&mut SimpM<'_>) -> R) -> R;
     /// `withReader (fun _ => methods.toMethodsRef) x`.
     fn with_methods<R>(&mut self, methods: &Methods, f: impl FnOnce(&mut SimpM<'_>) -> R) -> R;
+    /// `withIncRecDepth x`.
+    fn with_inc_rec_depth<T>(
+        &mut self,
+        f: impl FnOnce(&mut SimpM<'_>) -> MetaResult<T>,
+    ) -> MetaResult<T>;
+    /// `withNewMCtxDepth x` (`withNewMCtxDepthImp`: the metavariable context and the postponed
+    /// constraints put back afterwards, whatever happens).
+    fn with_new_mctx_depth<T>(
+        &mut self,
+        allow_level_assignments: bool,
+        f: impl FnOnce(&mut SimpM<'_>) -> T,
+    ) -> T;
 }
 
 impl<'a> SimpOps<'a> for SimpM<'a> {
@@ -58,5 +71,69 @@ impl<'a> SimpOps<'a> for SimpM<'a> {
         use lean_obj::monad::MonadHandle;
         let mut m = lean_obj::monad::ReaderLayer::new(methods, self.inner_mut().reborrow());
         f(&mut m)
+    }
+    fn with_inc_rec_depth<T>(
+        &mut self,
+        f: impl FnOnce(&mut SimpM<'_>) -> MetaResult<T>,
+    ) -> MetaResult<T> {
+        use slean_core::rt::core_m::CoreOps;
+        let core = self.meta_m().inner();
+        let ctx = core.ctx();
+        let curr = ctx.curr_rec_depth().to_small().unwrap_or(usize::MAX);
+        let max = ctx
+            .to_cold()
+            .max_rec_depth()
+            .to_small()
+            .unwrap_or(usize::MAX);
+        if curr == max {
+            return Err(slean_core::rt::core_m::max_rec_depth_error(core.ref_()));
+        }
+        let new_ctx = ctx
+            .clone()
+            .with_curr_rec_depth(lean_obj::Nat::small(curr + 1));
+        let mut m =
+            self.map_inner(|sl| sl.map_inner(|meta| meta.map_inner(|core| core.rebind(&new_ctx))));
+        f(&mut m)
+    }
+    fn with_new_mctx_depth<T>(
+        &mut self,
+        allow_level_assignments: bool,
+        f: impl FnOnce(&mut SimpM<'_>) -> T,
+    ) -> T {
+        use lean_types::lean::meta::basic::StateApi as _;
+        let (saved_mctx, saved_postponed) = self
+            .meta_m()
+            .with_state(|s| (s.mctx().clone(), s.postponed().clone()));
+        self.meta_m().state().update(|s| {
+            let mctx = s.mctx().clone();
+            s.with_mctx(slean_meta::imports::metavar_context_inc_depth(
+                mctx,
+                allow_level_assignments,
+            ))
+            .with_postponed(slean_core::rt::imports::persistent_array_empty())
+        });
+        let r = f(self);
+        self.meta_m()
+            .state()
+            .update(|s| s.with_mctx(saved_mctx).with_postponed(saved_postponed));
+        r
+    }
+}
+
+/// `SimpM` as a traced monad (its `MetaM` layer's message context), for `withTraceNode`.
+pub struct SimpTrace<'m, 'a>(pub &'m mut SimpM<'a>);
+
+impl<'a> slean_core::rt::trace::TraceM<'a> for SimpTrace<'_, 'a> {
+    fn trace_core(&self) -> &slean_core::rt::core_m::CoreM<'a> {
+        self.0.inner().inner().inner()
+    }
+    fn trace_core_mut(&mut self) -> &mut slean_core::rt::core_m::CoreM<'a> {
+        self.0.inner_mut().inner_mut().inner_mut()
+    }
+    fn add_message_context(
+        &mut self,
+        msg: lean_types::lean::message::MessageData,
+    ) -> MetaResult<lean_types::lean::message::MessageData> {
+        <MetaM<'a> as slean_core::rt::trace::TraceM<'a>>::add_message_context(self.0.meta_m(), msg)
     }
 }

@@ -5,6 +5,8 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+# src/main.rs is the port of Simp/Main.lean, not a binary.
+autobins = false
 
 [dependencies]
 slean-rt = { path = "../slean-rt" }

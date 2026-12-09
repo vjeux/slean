@@ -44,7 +44,6 @@ Lean.Meta.Sym.DSimp.DSimpM
 Lean.Meta.Sym.Simp.SimpM
 Lean.Meta.Sym.Canon
 Lean.Meta.HaveTelescope
-Lean.Meta.ACLt
 Lean.Meta.Tactic.Grind.Types
 Lean.Meta.Tactic.Grind.Simp
 Lean.Meta.Tactic.Grind.VarRename
@@ -142,7 +141,6 @@ Lean.ToExpr
 # Elaborator core's DiscrTree queries: isRecCore, getReducibilityStatusCore, Name.quickLt,
 # isMatcherAppCore?, getFunInfoNArgs.
 Lean.MonadEnv
-Lean.ReducibilityAttrs
 Lean.Data.Name
 Lean.Meta.Match.MatcherInfo
 Lean.Meta.FunInfo
@@ -210,7 +208,6 @@ Lean.Meta.Sym.SynthInstance
 Lean.Meta.Tactic.Grind.Util
 Lean.Meta.Tactic.Util
 Lean.Meta.Tactic.Clear
-Lean.Meta.Transform
 Lean.Data.Format
 Lean.PrettyPrinter.Delaborator.Options
 # Frontend's batch 3 (slean-elab: Lean.Elab.ParseImportsFast, Lean.Elab.Import, Lean.Language.Basic,
@@ -288,6 +285,13 @@ Lean.Meta.Tactic.Grind.Arith.ModelUtil
 Lean.Meta.Tactic.Grind.Arith.Cutsat.Model
 Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC
 Lean.Meta.Eqns
+Lean.Meta.Tactic.Simp.SimpTheorems
+Lean.Meta.Tactic.Simp.SimpCongrTheorems
+Lean.Meta.Tactic.Simp.Simproc
+Lean.Meta.ACLt
+Lean.DefEqAttrib
+Lean.Meta.Transform
+Lean.ReducibilityAttrs
 Lean.ResolveName
 Lean.Meta.Tactic.Cases
 Lean.Meta.Tactic.Induction
