@@ -365,9 +365,19 @@ pub fn read_lock(
     let Some(sha) = out.split_whitespace().next() else {
         return Ok(None);
     };
-    let mut f: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
-    f.extend(["fetch", "-q", remote, LOCK_REF]);
-    git_out(dir, &f)?;
+    // The lock commit itself, unless we already have it. Released between the two reads, the
+    // ref is gone: the lock is free.
+    if git_out(dir, &["cat-file", "-e", sha]).is_err() {
+        let mut f: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
+        f.extend(["fetch", "-q", remote, LOCK_REF]);
+        if let Err(e) = git_out(dir, &f) {
+            let again = git_out(dir, &a)?;
+            if again.trim().is_empty() {
+                return Ok(None);
+            }
+            return Err(e);
+        }
+    }
     let msg = git_out(dir, &["log", "-1", "--format=%B", sha])?;
     Ok(Some(parse_lock_message(&msg, sha)))
 }
@@ -436,6 +446,12 @@ fn unix_now() -> u64 {
         .unwrap_or(0)
 }
 
+/// Whether a push-lock error is final: a free lock whose push git still refused (permissions, a
+/// protected branch). Everything else (network errors, a lock released mid-read) is retried.
+pub fn is_permanent_lock_error(e: &str) -> bool {
+    e.starts_with("push: cannot take the push lock")
+}
+
 /// Waits (up to `max_wait` seconds, re-reading every 10 s) for the push lock and takes it.
 pub fn acquire(
     dir: &Path,
@@ -446,9 +462,26 @@ pub fn acquire(
 ) -> Result<String, String> {
     let start = unix_now();
     let mut last_holder = String::new();
+    let mut transient = 0;
     loop {
         let now = unix_now();
-        match try_acquire(dir, remote, auth, holder, LOCK_LEASE_SECS, now)? {
+        let attempt = match try_acquire(dir, remote, auth, holder, LOCK_LEASE_SECS, now) {
+            Ok(a) => a,
+            // A free lock we can't take won't become takable by waiting.
+            Err(e) if is_permanent_lock_error(&e) => return Err(e),
+            // A network error (an HTTP 502 from ls-remote, a fetch cut off): read again.
+            Err(e) => {
+                transient += 1;
+                if transient > 12 {
+                    return Err(format!("push: reading the push lock kept failing: {e}"));
+                }
+                eprintln!("push: reading the push lock failed, retrying in 10 s: {e}");
+                std::thread::sleep(std::time::Duration::from_secs(10));
+                continue;
+            }
+        };
+        transient = 0;
+        match attempt {
             Ok(commit) => return Ok(commit),
             Err((who, until)) => {
                 if who != last_holder {
@@ -530,6 +563,18 @@ mod lock_tests {
             .unwrap()
             .unwrap();
         let taken = try_acquire(&b, "origin", &[], "pusher b", 600, now).unwrap();
+        // A network error while reading the lock is retried; only a free lock git refuses is final.
+        assert!(!is_permanent_lock_error(
+            "git ls-remote origin refs/heads/push-lock: The requested URL returned error: 502"
+        ));
+        assert!(!is_permanent_lock_error(
+            "git fetch -q origin refs/heads/push-lock: fatal: couldn't find remote ref refs/heads/push-lock"
+        ));
+        assert!(is_permanent_lock_error(
+            "push: cannot take the push lock (refs/heads/push-lock): denied"
+        ));
+        // Every pusher reads the same holder.
+        assert!(read_lock(&a, "origin", &[]).unwrap().is_some());
         assert!(taken.is_ok(), "{taken:?}");
         assert_eq!(
             parse_lock_message("push-lock: frontend until 123\n", "x"),
