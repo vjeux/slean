@@ -19,5 +19,6 @@ pub mod pretty_printer;
 pub mod reducibility_attrs;
 pub mod reserved_name_action;
 pub mod runtime;
+pub mod syntax;
 pub mod to_expr;
 pub mod util;

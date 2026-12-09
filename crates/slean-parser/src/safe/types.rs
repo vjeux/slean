@@ -667,3 +667,25 @@ pub fn init_cache_for_input(input: &LString) -> ParserCache {
         HashMapExt::empty(),
     )
 }
+
+/// `c.substring b e`: `{ str := c.inputString, startPos := b, stopPos := min e c.endPos }`.
+pub fn input_substring(
+    c: &InputContext,
+    b: usize,
+    e: usize,
+) -> lean_types::init::prelude::SubstringRaw {
+    use lean_types::init::prelude::{SubstringRaw, SubstringRawApi};
+    SubstringRaw::mk(
+        c.input_string().clone(),
+        pos(b),
+        pos(e.min(pos_usize(c.end_pos()))),
+    )
+}
+
+/// `c.mkEmptySubstringAt p`.
+pub fn mk_empty_substring_at(
+    c: &InputContext,
+    p: usize,
+) -> lean_types::init::prelude::SubstringRaw {
+    input_substring(c, p, p)
+}
