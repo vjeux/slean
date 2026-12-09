@@ -40,7 +40,7 @@ After an edit, slean re-elaborates only the commands the edit can affect. Each c
 | FR6 | `volatile_results_are_not_cached` | unit |
 | FR7 | `verifying_traces_cut_off_on_unread_changes` | unit |
 | FR8 | `oracle heartbeats`; `oracle lean-tests` | integration |
-| FR9 | TODO: an oracle corpus that records the file before and after the edit and runs `slean-record-report` (by hand on main: 104 of 275 reused, because the parser's scoped activations are recorded as frameless writes and recordExtraModUseCore reads extraModUses whole; 195 with the parser's activations unrecorded) | corpus |
+| FR9 | TODO: an oracle corpus that records the file before and after the edit and runs `slean-record-report` (by hand on main: 196 of 275 reused, and recording the unedited file twice reuses all 275; the other 78 depend on extraModUses read whole by recordExtraModUseCore's `contains`, which a lean-patch keying it by entry would make precise) | corpus |
 | FR10 | `name_keys_are_the_databases`; `name_fps_match_the_database` | unit |
 
 ## Decision log
