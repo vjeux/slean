@@ -597,3 +597,7 @@ Lean.Elab.Term.elabWaitIfTypeMVar = builtin_term::elab_wait_if_type_mvar
 Lean.Elab.Term.elabWaitIfTypeContainsMVar = builtin_term::elab_wait_if_type_contains_mvar
 Lean.Elab.Term.elabWaitIfContainsMVar = builtin_term::elab_wait_if_contains_mvar
 Lean.Elab.Term.elabLetMVar = builtin_term::elab_let_mvar
+Lean.Elab.Term.elabWithAnnotateTerm = builtin_term::elab_with_annotate_term
+Lean.Elab.Term.elabNamedPatternErr = builtin_term::elab_named_pattern_err
+Lean.Elab.Term.elabWithDeclName = builtin_term::elab_with_decl_name
+Lean.Elab.Term.elabBadCDot = builtin_term::elab_bad_cdot

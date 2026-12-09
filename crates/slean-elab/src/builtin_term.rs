@@ -751,3 +751,114 @@ pub fn elab_let_mvar(
     let body = tem::elab_term(m, b, expected_type_q, true, true)?;
     Ok(lean_calls::lean::elab::term::term_elab_m::mk_save_info_annotation(body))
 }
+
+// ---------------------------------------------------------------------------------------------
+// `with_annotate_term`, `with_decl_name%`, named-pattern and cdot errors.
+
+static WITH_ANNOTATE_TERM: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "withAnnotateTerm"]));
+
+/// `elabWithAnnotateTerm`: `with_annotate_term stx e`: `e` with term info on `stx`.
+pub fn elab_with_annotate_term(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> Result<Expr> {
+    if !lean_calls::init::prelude::is_of_kind(stx.clone(), WITH_ANNOTATE_TERM.get()) {
+        return unsupported();
+    }
+    let (s, e) = (arg(&stx, 1), arg(&stx, 2));
+    let et = expected_type_q.clone();
+    let x = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+        0,
+        move |m, _| {
+            tem::elab_term(m, e.clone(), et.clone(), true, true)
+                .map(lean_obj::Value::into_obj)
+                .map_err(|e| e.into_obj())
+        },
+    );
+    tem::with_term_info_context_prime(
+        m,
+        Name::anonymous(),
+        s,
+        lean_obj::Value::into_obj(x),
+        expected_type_q,
+        LOption::none(),
+        false,
+        false,
+    )
+}
+
+/// `elabNamedPatternErr`: `x@e` outside a pattern.
+pub fn elab_named_pattern_err(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    _expected_type_q: &LOption<Expr>,
+) -> Result<Expr> {
+    let msg = MessageData::compose(
+        text(
+            "`<identifier>@<term>` is a named pattern and can only be used in pattern matching contexts",
+        ),
+        lean_calls::lean::message::indent_d(lean_calls::lean::message::of_syntax(stx)),
+    );
+    throw_error(m, msg)
+}
+
+/// `elabWithDeclName`: `with_decl_name% [?]id e`: `e` elaborated as if in the declaration `id`
+/// (prefixed by the current namespace with `?`).
+pub fn elab_with_decl_name(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> Result<Expr> {
+    use lean_types::lean::core_m::ContextApi as _;
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+    let id = lean_calls::init::prelude::get_id(&arg(&stx, 2));
+    let id = if lean_calls::init::meta::defs::is_none(&arg(&stx, 1)) {
+        id
+    } else {
+        let ns = m.inner().inner().ctx().to_cold().curr_namespace().clone();
+        lean_calls::init::prelude::name_append(ns, id)
+    };
+    let e = arg(&stx, 3);
+    let (e2, et) = (e.clone(), expected_type_q);
+    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+        0,
+        move |m, _| {
+            let ctx = m.ctx().clone().with_decl_name_q(LOption::some(id.clone()));
+            let (e3, et3) = (e2.clone(), et.clone());
+            m.with_ctx(&ctx, move |m| tem::elab_term(m, e3, et3, true, true))
+                .map(lean_obj::Value::into_obj)
+                .map_err(|e| e.into_obj())
+        },
+    );
+    let r = lean_calls::lean::elab::builtin_term::with_macro_expansion_at_elab_with_decl_name(
+        m,
+        stx,
+        e,
+        lean_obj::Value::into_obj(k),
+    )?;
+    Ok(Expr::from_obj(r))
+}
+
+/// `elabBadCDot`: `·` outside parentheses (with dot completion info for `.`).
+pub fn elab_bad_cdot(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> Result<Expr> {
+    use lean_types::lean::elab::info_tree::types::{CompletionInfo, CompletionInfoApi};
+    use lean_types::lean::meta::basic::ContextApi as _;
+    let atom = lean_calls::lean::syntax::get_atom_val(&arg(&stx, 0));
+    if atom.as_str() == "." {
+        let lctx = m.inner().ctx().lctx().clone();
+        let info = CompletionInfo::dot_id(stx, Name::anonymous(), lctx, expected_type_q);
+        lean_calls::lean::elab::builtin_term::add_completion_info_at_elab_completion(m, info)?;
+    }
+    throw_error(
+        m,
+        text(
+            "invalid occurrence of `·` notation, it must be surrounded by parentheses (e.g. `(· + 1)`)",
+        ),
+    )
+}
