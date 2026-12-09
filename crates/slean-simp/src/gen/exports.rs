@@ -32,6 +32,346 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_meta_tactic_simp_builtinsimprocs_bitvec = "Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec";
+    initializers runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec, meta_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec;
+    imports [
+        Lean_Meta_Tactic_Simp_BuiltinSimprocs_Int: runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Int, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Int;
+        Init_Data_BitVec_Lemmas: runtime_initialize_Init_Data_BitVec_Lemmas, initialize_Init_Data_BitVec_Lemmas;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Int, runtime_initialize_Init_Data_BitVec_Lemmas] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "BitVec.reduceNeg" = crate::builtin_simprocs::bitvec::exports::reduce_neg {
+        fn l_BitVec_reduceNeg(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceNeg___boxed;
+        red_arg l_BitVec_reduceNeg___redArg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceNeg___redArg___boxed;
+    }
+    port "BitVec.reduceNot" = crate::builtin_simprocs::bitvec::exports::reduce_not {
+        fn l_BitVec_reduceNot(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceNot___boxed;
+        red_arg l_BitVec_reduceNot___redArg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceNot___redArg___boxed;
+    }
+    port "BitVec.reduceAbs" = crate::builtin_simprocs::bitvec::exports::reduce_abs {
+        fn l_BitVec_reduceAbs(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceAbs___boxed;
+        red_arg l_BitVec_reduceAbs___redArg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceAbs___redArg___boxed;
+    }
+    port "BitVec.reduceAnd" = crate::builtin_simprocs::bitvec::exports::reduce_and {
+        fn l_BitVec_reduceAnd(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceAnd___boxed;
+        red_arg l_BitVec_reduceAnd___redArg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceAnd___redArg___boxed;
+    }
+    port "BitVec.reduceOr" = crate::builtin_simprocs::bitvec::exports::reduce_or {
+        fn l_BitVec_reduceOr(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceOr___boxed;
+        red_arg l_BitVec_reduceOr___redArg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceOr___redArg___boxed;
+    }
+    port "BitVec.reduceXOr" = crate::builtin_simprocs::bitvec::exports::reduce_x_or {
+        fn l_BitVec_reduceXOr(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceXOr___boxed;
+        red_arg l_BitVec_reduceXOr___redArg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceXOr___redArg___boxed;
+    }
+    port "BitVec.reduceAdd" = crate::builtin_simprocs::bitvec::exports::reduce_add {
+        fn l_BitVec_reduceAdd(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceAdd___boxed;
+        red_arg l_BitVec_reduceAdd___redArg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceAdd___redArg___boxed;
+    }
+    port "BitVec.reduceMul" = crate::builtin_simprocs::bitvec::exports::reduce_mul {
+        fn l_BitVec_reduceMul(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceMul___boxed;
+        red_arg l_BitVec_reduceMul___redArg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceMul___redArg___boxed;
+    }
+    port "BitVec.reduceSub" = crate::builtin_simprocs::bitvec::exports::reduce_sub {
+        fn l_BitVec_reduceSub(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceSub___boxed;
+        red_arg l_BitVec_reduceSub___redArg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceSub___redArg___boxed;
+    }
+    port "BitVec.reduceDiv" = crate::builtin_simprocs::bitvec::exports::reduce_div {
+        fn l_BitVec_reduceDiv(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceDiv___boxed;
+        red_arg l_BitVec_reduceDiv___redArg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceDiv___redArg___boxed;
+    }
+    port "BitVec.reduceMod" = crate::builtin_simprocs::bitvec::exports::reduce_mod {
+        fn l_BitVec_reduceMod(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceMod___boxed;
+        red_arg l_BitVec_reduceMod___redArg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceMod___redArg___boxed;
+    }
+    port "BitVec.reduceUMod" = crate::builtin_simprocs::bitvec::exports::reduce_u_mod {
+        fn l_BitVec_reduceUMod(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceUMod___boxed;
+        red_arg l_BitVec_reduceUMod___redArg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceUMod___redArg___boxed;
+    }
+    port "BitVec.reduceUDiv" = crate::builtin_simprocs::bitvec::exports::reduce_u_div {
+        fn l_BitVec_reduceUDiv(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceUDiv___boxed;
+        red_arg l_BitVec_reduceUDiv___redArg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceUDiv___redArg___boxed;
+    }
+    port "BitVec.reduceSMTUDiv" = crate::builtin_simprocs::bitvec::exports::reduce_smt_u_div {
+        fn l_BitVec_reduceSMTUDiv(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceSMTUDiv___boxed;
+        red_arg l_BitVec_reduceSMTUDiv___redArg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceSMTUDiv___redArg___boxed;
+    }
+    port "BitVec.reduceSMod" = crate::builtin_simprocs::bitvec::exports::reduce_s_mod {
+        fn l_BitVec_reduceSMod(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceSMod___boxed;
+        red_arg l_BitVec_reduceSMod___redArg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceSMod___redArg___boxed;
+    }
+    port "BitVec.reduceSRem" = crate::builtin_simprocs::bitvec::exports::reduce_s_rem {
+        fn l_BitVec_reduceSRem(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceSRem___boxed;
+        red_arg l_BitVec_reduceSRem___redArg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceSRem___redArg___boxed;
+    }
+    port "BitVec.reduceSDiv" = crate::builtin_simprocs::bitvec::exports::reduce_s_div {
+        fn l_BitVec_reduceSDiv(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceSDiv___boxed;
+        red_arg l_BitVec_reduceSDiv___redArg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceSDiv___redArg___boxed;
+    }
+    port "BitVec.reduceSMTSDiv" = crate::builtin_simprocs::bitvec::exports::reduce_smt_s_div {
+        fn l_BitVec_reduceSMTSDiv(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceSMTSDiv___boxed;
+        red_arg l_BitVec_reduceSMTSDiv___redArg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceSMTSDiv___redArg___boxed;
+    }
+    port "BitVec.reduceGetLsb" = crate::builtin_simprocs::bitvec::exports::reduce_get_lsb {
+        fn l_BitVec_reduceGetLsb(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceGetLsb___boxed;
+        red_arg l_BitVec_reduceGetLsb___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceGetLsb___redArg___boxed;
+    }
+    port "BitVec.reduceGetMsb" = crate::builtin_simprocs::bitvec::exports::reduce_get_msb {
+        fn l_BitVec_reduceGetMsb(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceGetMsb___boxed;
+        red_arg l_BitVec_reduceGetMsb___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceGetMsb___redArg___boxed;
+    }
+    port "BitVec.reduceClz" = crate::builtin_simprocs::bitvec::exports::reduce_clz {
+        fn l_BitVec_reduceClz(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceClz___boxed;
+        red_arg l_BitVec_reduceClz___redArg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceClz___redArg___boxed;
+    }
+    port "BitVec.reduceCpop" = crate::builtin_simprocs::bitvec::exports::reduce_cpop {
+        fn l_BitVec_reduceCpop(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceCpop___boxed;
+        red_arg l_BitVec_reduceCpop___redArg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceCpop___redArg___boxed;
+    }
+    port "BitVec.reduceGetElem" = crate::builtin_simprocs::bitvec::exports::reduce_get_elem {
+        fn l_BitVec_reduceGetElem(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceGetElem___boxed;
+        red_arg l_BitVec_reduceGetElem___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceGetElem___redArg___boxed;
+    }
+    port "BitVec.reduceShiftLeft" = crate::builtin_simprocs::bitvec::exports::reduce_shift_left {
+        fn l_BitVec_reduceShiftLeft(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceShiftLeft___boxed;
+        red_arg l_BitVec_reduceShiftLeft___redArg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceShiftLeft___redArg___boxed;
+    }
+    port "BitVec.reduceUShiftRight" = crate::builtin_simprocs::bitvec::exports::reduce_u_shift_right {
+        fn l_BitVec_reduceUShiftRight(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceUShiftRight___boxed;
+        red_arg l_BitVec_reduceUShiftRight___redArg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceUShiftRight___redArg___boxed;
+    }
+    port "BitVec.reduceSShiftRight" = crate::builtin_simprocs::bitvec::exports::reduce_s_shift_right {
+        fn l_BitVec_reduceSShiftRight(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceSShiftRight___boxed;
+        red_arg l_BitVec_reduceSShiftRight___redArg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceSShiftRight___redArg___boxed;
+    }
+    port "BitVec.reduceHShiftLeft" = crate::builtin_simprocs::bitvec::exports::reduce_h_shift_left {
+        fn l_BitVec_reduceHShiftLeft(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceHShiftLeft___boxed;
+        red_arg l_BitVec_reduceHShiftLeft___redArg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceHShiftLeft___redArg___boxed;
+    }
+    port "BitVec.reduceHShiftLeft'" = crate::builtin_simprocs::bitvec::exports::reduce_h_shift_left_prime {
+        fn l_BitVec_reduceHShiftLeft_x27(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceHShiftLeft_x27___boxed;
+        red_arg l_BitVec_reduceHShiftLeft_x27___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceHShiftLeft_x27___redArg___boxed;
+    }
+    port "BitVec.reduceHShiftRight" = crate::builtin_simprocs::bitvec::exports::reduce_h_shift_right {
+        fn l_BitVec_reduceHShiftRight(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceHShiftRight___boxed;
+        red_arg l_BitVec_reduceHShiftRight___redArg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceHShiftRight___redArg___boxed;
+    }
+    port "BitVec.reduceHShiftRight'" = crate::builtin_simprocs::bitvec::exports::reduce_h_shift_right_prime {
+        fn l_BitVec_reduceHShiftRight_x27(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceHShiftRight_x27___boxed;
+        red_arg l_BitVec_reduceHShiftRight_x27___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceHShiftRight_x27___redArg___boxed;
+    }
+    port "BitVec.reduceRotateLeft" = crate::builtin_simprocs::bitvec::exports::reduce_rotate_left {
+        fn l_BitVec_reduceRotateLeft(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceRotateLeft___boxed;
+        red_arg l_BitVec_reduceRotateLeft___redArg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceRotateLeft___redArg___boxed;
+    }
+    port "BitVec.reduceRotateRight" = crate::builtin_simprocs::bitvec::exports::reduce_rotate_right {
+        fn l_BitVec_reduceRotateRight(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceRotateRight___boxed;
+        red_arg l_BitVec_reduceRotateRight___redArg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceRotateRight___redArg___boxed;
+    }
+    port "BitVec.reduceAppend" = crate::builtin_simprocs::bitvec::exports::reduce_append {
+        fn l_BitVec_reduceAppend(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceAppend___boxed;
+        red_arg l_BitVec_reduceAppend___redArg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceAppend___redArg___boxed;
+    }
+    port "BitVec.reduceCast" = crate::builtin_simprocs::bitvec::exports::reduce_cast {
+        fn l_BitVec_reduceCast(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceCast___boxed;
+        red_arg l_BitVec_reduceCast___redArg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceCast___redArg___boxed;
+    }
+    port "BitVec.reduceToNat" = crate::builtin_simprocs::bitvec::exports::reduce_to_nat {
+        fn l_BitVec_reduceToNat(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceToNat___boxed;
+        red_arg l_BitVec_reduceToNat___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceToNat___redArg___boxed;
+    }
+    port "BitVec.reduceToInt" = crate::builtin_simprocs::bitvec::exports::reduce_to_int {
+        fn l_BitVec_reduceToInt(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceToInt___boxed;
+        red_arg l_BitVec_reduceToInt___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceToInt___redArg___boxed;
+    }
+    port "BitVec.reduceOfInt" = crate::builtin_simprocs::bitvec::exports::reduce_of_int {
+        fn l_BitVec_reduceOfInt(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceOfInt___boxed;
+        red_arg l_BitVec_reduceOfInt___redArg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceOfInt___redArg___boxed;
+    }
+    port "BitVec.reduceOfNatClamp" = crate::builtin_simprocs::bitvec::exports::reduce_of_nat_clamp {
+        fn l_BitVec_reduceOfNatClamp(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceOfNatClamp___boxed;
+        red_arg l_BitVec_reduceOfNatClamp___redArg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceOfNatClamp___redArg___boxed;
+    }
+    port "BitVec.reduceOfNat" = crate::builtin_simprocs::bitvec::exports::reduce_of_nat {
+        fn l_BitVec_reduceOfNat(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceOfNat___boxed;
+        red_arg l_BitVec_reduceOfNat___redArg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceOfNat___redArg___boxed;
+    }
+    port "BitVec.isValue" = crate::builtin_simprocs::bitvec::exports::is_value {
+        fn l_BitVec_isValue(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_isValue___boxed;
+        red_arg l_BitVec_isValue___redArg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_isValue___redArg___boxed;
+    }
+    port "BitVec.reduceEq" = crate::builtin_simprocs::bitvec::exports::reduce_eq {
+        fn l_BitVec_reduceEq(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceEq___boxed;
+        red_arg l_BitVec_reduceEq___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceEq___redArg___boxed;
+    }
+    port "BitVec.reduceNe" = crate::builtin_simprocs::bitvec::exports::reduce_ne {
+        fn l_BitVec_reduceNe(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceNe___boxed;
+        red_arg l_BitVec_reduceNe___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceNe___redArg___boxed;
+    }
+    port "BitVec.reduceBEq" = crate::builtin_simprocs::bitvec::exports::reduce_beq {
+        fn l_BitVec_reduceBEq(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceBEq___boxed;
+        red_arg l_BitVec_reduceBEq___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceBEq___redArg___boxed;
+    }
+    port "BitVec.reduceBNe" = crate::builtin_simprocs::bitvec::exports::reduce_bne {
+        fn l_BitVec_reduceBNe(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceBNe___boxed;
+        red_arg l_BitVec_reduceBNe___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceBNe___redArg___boxed;
+    }
+    port "BitVec.reduceLT" = crate::builtin_simprocs::bitvec::exports::reduce_lt {
+        fn l_BitVec_reduceLT(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceLT___boxed;
+        red_arg l_BitVec_reduceLT___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceLT___redArg___boxed;
+    }
+    port "BitVec.reduceLE" = crate::builtin_simprocs::bitvec::exports::reduce_le {
+        fn l_BitVec_reduceLE(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceLE___boxed;
+        red_arg l_BitVec_reduceLE___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceLE___redArg___boxed;
+    }
+    port "BitVec.reduceGT" = crate::builtin_simprocs::bitvec::exports::reduce_gt {
+        fn l_BitVec_reduceGT(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceGT___boxed;
+        red_arg l_BitVec_reduceGT___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceGT___redArg___boxed;
+    }
+    port "BitVec.reduceGE" = crate::builtin_simprocs::bitvec::exports::reduce_ge {
+        fn l_BitVec_reduceGE(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceGE___boxed;
+        red_arg l_BitVec_reduceGE___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceGE___redArg___boxed;
+    }
+    port "BitVec.reduceULT" = crate::builtin_simprocs::bitvec::exports::reduce_ult {
+        fn l_BitVec_reduceULT(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceULT___boxed;
+        red_arg l_BitVec_reduceULT___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceULT___redArg___boxed;
+    }
+    port "BitVec.reduceULE" = crate::builtin_simprocs::bitvec::exports::reduce_ule {
+        fn l_BitVec_reduceULE(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceULE___boxed;
+        red_arg l_BitVec_reduceULE___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceULE___redArg___boxed;
+    }
+    port "BitVec.reduceSLT" = crate::builtin_simprocs::bitvec::exports::reduce_slt {
+        fn l_BitVec_reduceSLT(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceSLT___boxed;
+        red_arg l_BitVec_reduceSLT___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceSLT___redArg___boxed;
+    }
+    port "BitVec.reduceSLE" = crate::builtin_simprocs::bitvec::exports::reduce_sle {
+        fn l_BitVec_reduceSLE(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceSLE___boxed;
+        red_arg l_BitVec_reduceSLE___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceSLE___redArg___boxed;
+    }
+    port "BitVec.reduceSetWidth'" = crate::builtin_simprocs::bitvec::exports::reduce_set_width_prime {
+        fn l_BitVec_reduceSetWidth_x27(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceSetWidth_x27___boxed;
+        red_arg l_BitVec_reduceSetWidth_x27___redArg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceSetWidth_x27___redArg___boxed;
+    }
+    port "BitVec.reduceShiftLeftZeroExtend" = crate::builtin_simprocs::bitvec::exports::reduce_shift_left_zero_extend {
+        fn l_BitVec_reduceShiftLeftZeroExtend(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceShiftLeftZeroExtend___boxed;
+        red_arg l_BitVec_reduceShiftLeftZeroExtend___redArg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceShiftLeftZeroExtend___redArg___boxed;
+    }
+    port "BitVec.reduceExtractLsb'" = crate::builtin_simprocs::bitvec::exports::reduce_extract_lsb_prime {
+        fn l_BitVec_reduceExtractLsb_x27(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceExtractLsb_x27___boxed;
+        red_arg l_BitVec_reduceExtractLsb_x27___redArg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceExtractLsb_x27___redArg___boxed;
+    }
+    port "BitVec.reduceExtractLsb" = crate::builtin_simprocs::bitvec::exports::reduce_extract_lsb {
+        fn l_BitVec_reduceExtractLsb(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceExtractLsb___boxed;
+        red_arg l_BitVec_reduceExtractLsb___redArg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceExtractLsb___redArg___boxed;
+    }
+    port "BitVec.reduceReplicate" = crate::builtin_simprocs::bitvec::exports::reduce_replicate {
+        fn l_BitVec_reduceReplicate(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceReplicate___boxed;
+        red_arg l_BitVec_reduceReplicate___redArg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceReplicate___redArg___boxed;
+    }
+    port "BitVec.reduceSetWidth" = crate::builtin_simprocs::bitvec::exports::reduce_set_width {
+        fn l_BitVec_reduceSetWidth(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceSetWidth___boxed;
+        red_arg l_BitVec_reduceSetWidth___redArg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceSetWidth___redArg___boxed;
+    }
+    port "BitVec.reduceZeroExtend" = crate::builtin_simprocs::bitvec::exports::reduce_zero_extend {
+        fn l_BitVec_reduceZeroExtend(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceZeroExtend___boxed;
+        red_arg l_BitVec_reduceZeroExtend___redArg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceZeroExtend___redArg___boxed;
+    }
+    port "BitVec.reduceSignExtend" = crate::builtin_simprocs::bitvec::exports::reduce_sign_extend {
+        fn l_BitVec_reduceSignExtend(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceSignExtend___boxed;
+        red_arg l_BitVec_reduceSignExtend___redArg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceSignExtend___redArg___boxed;
+    }
+    port "BitVec.reduceAllOnes" = crate::builtin_simprocs::bitvec::exports::reduce_all_ones {
+        fn l_BitVec_reduceAllOnes(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceAllOnes___boxed;
+        red_arg l_BitVec_reduceAllOnes___redArg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceAllOnes___redArg___boxed;
+    }
+    port "BitVec.reduceBitVecOfFin" = crate::builtin_simprocs::bitvec::exports::reduce_bit_vec_of_fin {
+        fn l_BitVec_reduceBitVecOfFin(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceBitVecOfFin___boxed;
+        red_arg l_BitVec_reduceBitVecOfFin___redArg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceBitVecOfFin___redArg___boxed;
+    }
+    port "BitVec.reduceBitVecToFin" = crate::builtin_simprocs::bitvec::exports::reduce_bit_vec_to_fin {
+        fn l_BitVec_reduceBitVecToFin(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceBitVecToFin___boxed;
+        red_arg l_BitVec_reduceBitVecToFin___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceBitVecToFin___redArg___boxed;
+    }
+    port "BitVec.reduceShiftLeftShiftLeft" = crate::builtin_simprocs::bitvec::exports::reduce_shift_left_shift_left {
+        fn l_BitVec_reduceShiftLeftShiftLeft(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceShiftLeftShiftLeft___boxed;
+        red_arg l_BitVec_reduceShiftLeftShiftLeft___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceShiftLeftShiftLeft___redArg___boxed;
+    }
+    port "BitVec.reduceShiftRightShiftRight" = crate::builtin_simprocs::bitvec::exports::reduce_shift_right_shift_right {
+        fn l_BitVec_reduceShiftRightShiftRight(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_BitVec_reduceShiftRightShiftRight___boxed;
+        red_arg l_BitVec_reduceShiftRightShiftRight___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_BitVec_reduceShiftRightShiftRight___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_meta_tactic_simp_builtinsimprocs_char = "Lean.Meta.Tactic.Simp.BuiltinSimprocs.Char";
     initializers runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Char, meta_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Char, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Char;
     imports [
@@ -1688,8 +2028,6 @@ lean_obj::export! {
         l_Lean_Meta_Simp_mainCore(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.mainCore def (Object, Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_Simp_mainCore___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.mainCore (boxed)
         l_Lean_Meta_Simp_main___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.main (boxed)
-        l_Lean_Meta_Simp_simpHaveTelescope(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.simpHaveTelescope def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_simpHaveTelescope___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.simpHaveTelescope (boxed)
         l_Lean_Meta_Simp_simpImpl___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.simpImpl (boxed)
         l_Lean_Meta_Simp_throwCongrHypothesisFailed(O, O, O, O, O) -> O; // Lean.Meta.Simp.throwCongrHypothesisFailed def (Erased, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_Simp_throwCongrHypothesisFailed___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.Simp.throwCongrHypothesisFailed (boxed)
@@ -1817,6 +2155,10 @@ lean_obj::export! {
         fn l_Lean_Meta_Simp_foldRawNatLit(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaSimpM<'_>;
         boxed l_Lean_Meta_Simp_foldRawNatLit___boxed;
         red_arg l_Lean_Meta_Simp_foldRawNatLit___redArg(x0, x2 borrowed, void) boxed l_Lean_Meta_Simp_foldRawNatLit___redArg___boxed;
+    }
+    port "Lean.Meta.Simp.simpHaveTelescope" = crate::have_telescope::exports::simp_have_telescope {
+        fn l_Lean_Meta_Simp_simpHaveTelescope(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Result via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Meta_Simp_simpHaveTelescope___boxed;
     }
 }
 
@@ -2636,5 +2978,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_meta_tactic_simp_builtinsimprocs_array, lean_meta_tactic_simp_builtinsimprocs_char, lean_meta_tactic_simp_builtinsimprocs_core, lean_meta_tactic_simp_builtinsimprocs_ctoridx, lean_meta_tactic_simp_builtinsimprocs_fin, lean_meta_tactic_simp_builtinsimprocs_int, lean_meta_tactic_simp_builtinsimprocs_list, lean_meta_tactic_simp_builtinsimprocs_nat, lean_meta_tactic_simp_builtinsimprocs_sint, lean_meta_tactic_simp_builtinsimprocs_string, lean_meta_tactic_simp_builtinsimprocs_uint, lean_meta_tactic_simp_builtinsimprocs_util, lean_meta_tactic_simp_main, lean_meta_tactic_simp_rewrite, lean_meta_tactic_simp_simpall, lean_meta_tactic_simp_simpcongrtheorems, lean_meta_tactic_simp_simptheorems, lean_meta_tactic_simp_simproc, lean_meta_tactic_simp_types];
+    entry_points [lean_meta_tactic_simp_builtinsimprocs_array, lean_meta_tactic_simp_builtinsimprocs_bitvec, lean_meta_tactic_simp_builtinsimprocs_char, lean_meta_tactic_simp_builtinsimprocs_core, lean_meta_tactic_simp_builtinsimprocs_ctoridx, lean_meta_tactic_simp_builtinsimprocs_fin, lean_meta_tactic_simp_builtinsimprocs_int, lean_meta_tactic_simp_builtinsimprocs_list, lean_meta_tactic_simp_builtinsimprocs_nat, lean_meta_tactic_simp_builtinsimprocs_sint, lean_meta_tactic_simp_builtinsimprocs_string, lean_meta_tactic_simp_builtinsimprocs_uint, lean_meta_tactic_simp_builtinsimprocs_util, lean_meta_tactic_simp_main, lean_meta_tactic_simp_rewrite, lean_meta_tactic_simp_simpall, lean_meta_tactic_simp_simpcongrtheorems, lean_meta_tactic_simp_simptheorems, lean_meta_tactic_simp_simproc, lean_meta_tactic_simp_types];
 }

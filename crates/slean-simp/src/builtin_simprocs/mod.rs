@@ -3,6 +3,7 @@
 //! what the `let_expr`/`match_expr` and literal helpers the simprocs share expand to.
 
 pub mod array;
+pub mod bitvec;
 pub mod char;
 pub mod core;
 pub mod ctor_idx;

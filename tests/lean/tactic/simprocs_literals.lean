@@ -1,6 +1,6 @@
 /-!
 spec 001 FR1 (same messages), spec 004 FR9: the literal-folding simprocs of `BuiltinSimprocs`
-(Nat, Int, UInt*, Int*, `ite`/`dite`, constructor disequalities, `List.replicate`, `Array`
+(Nat, Int, UInt*, Int*, BitVec, `ite`/`dite`, constructor disequalities, `List.replicate`, `Array`
 lookups) on the edges of their semantics: wrapping, division and remainder by zero, shifts past
 the width, signed rounding, `MIN / -1`, conversions of big and negative numbers. Each `example`
 either closes or reports the goal `simp` leaves, so any difference in a fold shows.
@@ -146,3 +146,37 @@ example : Nat.log2 1000 = 9 := by simp
 example : Nat.powMod 3 200 7 = 2 := by simp
 example : (3 : Nat) ∣ 12 := by simp
 example : ¬ ((5 : Int) ∣ 12) := by simp
+
+example : (5#8) + 255#8 = 4#8 := by simp
+example : (5#8) - 7#8 = 254#8 := by simp
+example : -(1#4) = 15#4 := by simp
+example : ~~~(0#4) = 15#4 := by simp
+example : (13#8) * 20#8 = 4#8 := by simp
+example : (13#8) / 0#8 = 0#8 := by simp
+example : (13#8) % 0#8 = 13#8 := by simp
+example : BitVec.sdiv (250#8) (3#8) = 254#8 := by simp
+example : BitVec.smod (250#8) (3#8) = 0#8 := by simp
+example : BitVec.smod (251#8) (3#8) = 1#8 := by simp
+example : BitVec.srem (250#8) (3#8) = 0#8 := by simp
+example : BitVec.srem (251#8) (3#8) = 254#8 := by simp
+example : (12#8) &&& 10#8 = 8#8 := by simp
+example : (1#8) <<< 3 = 8#8 := by simp
+example : (128#8) >>> 7 = 1#8 := by simp
+example : BitVec.sshiftRight (128#8) 7 = 255#8 := by simp
+example : BitVec.rotateLeft (129#8) 1 = 3#8 := by simp
+example : (3#4) ++ (1#4) = 49#8 := by simp
+example : (200#8).toNat = 200 := by simp
+example : (200#8).toInt = -56 := by simp
+example : BitVec.ofInt 8 (-1) = 255#8 := by simp
+example : BitVec.ofNat 4 20 = 4#4 := by simp
+example : (5#8) < 7#8 := by simp
+example : BitVec.slt (200#8) (5#8) = true := by simp
+example : (5#8).getLsbD 0 = true := by simp
+example : (5#8).getMsbD 0 = false := by simp
+example : BitVec.extractLsb' 2 3 (0b11100#5) = 7#3 := by simp
+example : BitVec.signExtend 8 (8#4) = 248#8 := by simp
+example : BitVec.zeroExtend 8 (8#4) = 8#8 := by simp
+example : BitVec.allOnes 3 = 7#3 := by simp
+example : BitVec.replicate 2 (2#2) = 10#4 := by simp
+example : BitVec.clz (1#8) = 7#8 := by simp
+example (x : BitVec 8) : x <<< 2 <<< 3 = x <<< 5 := by simp

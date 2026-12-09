@@ -33,7 +33,7 @@ const STATE_CACHE: usize = 0;
 
 type Cache = SMap<Expr, SimpResult>;
 
-fn trace_debug(m: &mut SimpM<'_>, msg: impl FnOnce() -> MessageData) -> R<()> {
+pub(crate) fn trace_debug(m: &mut SimpM<'_>, msg: impl FnOnce() -> MessageData) -> R<()> {
     if is_tracing_enabled_for(m.meta_m().inner(), C_DEBUG_SIMP.get()) {
         add_trace(m.meta_m(), C_DEBUG_SIMP.get(), msg())?;
     }
@@ -199,7 +199,7 @@ fn reduce_proj_fn_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
 }
 
 /// `opt.get opts` for a `Bool` option.
-fn option_bool(
+pub(crate) fn option_bool(
     opts: &Options,
     opt: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>,
 ) -> bool {
@@ -914,7 +914,7 @@ fn simp_let_body(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
         unreachable!("simpLet: a let")
     };
     if nondep {
-        return lc::meta::tactic::simp::main::simp_have_telescope(m, e.clone());
+        return crate::have_telescope::simp_have_telescope(m, e);
     }
     let e = if m.simp_ctx().config().let_to_have() {
         let e_new = lc::meta::let_to_have::let_to_have(m.meta_m(), e.clone())?;
@@ -925,7 +925,7 @@ fn simp_let_body(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
                     slean_core::rt::message::indent_expr(&e_new)
                 )
             })?;
-            return lc::meta::tactic::simp::main::simp_have_telescope(m, e_new);
+            return crate::have_telescope::simp_have_telescope(m, &e_new);
         }
         e_new
     } else {

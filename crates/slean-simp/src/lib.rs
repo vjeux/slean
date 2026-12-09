@@ -7,6 +7,7 @@
 #![allow(special_module_name)]
 
 pub mod builtin_simprocs;
+pub mod have_telescope;
 pub mod main;
 pub mod rewrite;
 pub mod runtime;

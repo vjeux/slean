@@ -311,6 +311,9 @@ pub fn mk_lambda_fvars(
 
 /// `Lean.Meta.abstractMVars e levels`.
 pub fn abstract_mvars(m: &mut MetaM<'_>, e: Expr, levels: bool) -> MetaResult<AbstractMVarsResult> {
+    if slean_leanobj::port::enabled("Lean.Meta.AbstractMVars") {
+        return crate::abstract_mvars::abstract_mvars(m, e, levels);
+    }
     lc::meta::abstract_m_vars::abstract_m_vars(m, e, levels)
 }
 
@@ -319,6 +322,9 @@ pub fn open_abstract_mvars_result(
     m: &mut MetaM<'_>,
     a: AbstractMVarsResult,
 ) -> MetaResult<Prod<LArray<Expr>, Prod<LArray<Boxed<BinderInfo>>, Expr>>> {
+    if slean_leanobj::port::enabled("Lean.Meta.AbstractMVars") {
+        return crate::abstract_mvars::open_abstract_mvars_result(m, &a);
+    }
     lc::meta::abstract_m_vars::open_abstract_m_vars_result(m, a)
 }
 
