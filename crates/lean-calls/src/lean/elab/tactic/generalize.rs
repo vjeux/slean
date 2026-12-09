@@ -2,7 +2,7 @@
 // `Lean.Elab.Tactic.Generalize`: 3 imports.
 lean_obj::import! {
     /// `Lean.Elab.Tactic.evalGeneralize`
-    pub fn eval_generalize(a0: lean_types::init::prelude::Syntax, a1: &lean_types::lean::elab::tactic::basic::Context, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::elab::term::term_elab_m::TacticState>, a3: &lean_types::lean::elab::term::term_elab_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::elab::term::term_elab_m::TermState>, a5: &lean_types::lean::meta::basic::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a7: &lean_types::lean::core_m::Context, a8: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_evalGeneralize";
+    pub fn eval_generalize(m: &mut lean_types::monad::TacticM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_evalGeneralize"(a0, m..8);
     /// `_private.Lean.Elab.Tactic.Generalize.0.Lean.Elab.Tactic.evalGeneralize._regBuiltin.Lean.Elab.Tactic.evalGeneralize.declRange_3`
     pub fn decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Generalize_0__Lean_Elab_Tactic_evalGeneralize___regBuiltin_Lean_Elab_Tactic_evalGeneralize_declRange__3";
     /// `_private.Lean.Elab.Tactic.Generalize.0.Lean.Elab.Tactic.evalGeneralize._regBuiltin.Lean.Elab.Tactic.evalGeneralize_1`

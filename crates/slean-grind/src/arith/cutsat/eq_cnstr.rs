@@ -18,7 +18,7 @@ use super::util::{
 };
 use super::var::{mk_var, to_poly};
 use crate::handles::{
-    Res, config, meta, report_issue, sym, throw_error, trace, with_inc_rec_depth,
+    Res, config, meta, panic_m, report_issue, sym, throw_error, trace, with_inc_rec_depth,
 };
 use lean_calls::init::data::int::linear as poly_ops;
 use lean_calls::lean::data::persistent_array::set as parray_set;
@@ -550,7 +550,11 @@ fn propagate_nonlinear_mul(g: &mut GoalM<'_>, x: &Nat) -> Res<bool> {
     if n > 1 {
         return Ok(false);
     }
-    let a = a.expect("propagateNonlinearMul: one unknown factor");
+    let Some(a) = a else {
+        return panic_m(
+            "PANIC at _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.propagateNonlinearMul Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr:205:23: unreachable code has been reached",
+        );
+    };
     let y = mk_var(g, a.clone())?;
     let p = Poly::add(int(1), x.clone(), Poly::add(k.neg(), y, Poly::num(int(0))));
     eq_assert(g, EqCnstr::mk(p, EqCnstrProof::mul(LOption::some(a), cs)))?;
@@ -749,7 +753,11 @@ fn update_elim_eqs(g: &mut GoalM<'_>, a: &Int, x: &Nat, c: &EqCnstr, y: &Nat) ->
     if inconsistent(g)? {
         return Ok(());
     }
-    assert!(x != y, "assertion violation: x != y");
+    if x == y {
+        return panic_m(
+            "PANIC at _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.updateElimEqs Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr:298:2: assertion violation: x != y\n  ",
+        );
+    }
     let Some(c2) = at(super::util::elim_eqs(&get(g)?), idx(y)).get().cloned() else {
         return Ok(());
     };

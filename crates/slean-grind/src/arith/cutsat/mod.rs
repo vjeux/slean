@@ -2,9 +2,11 @@
 
 pub mod dvd_cnstr;
 pub mod eq_cnstr;
+pub mod inv;
 pub mod le_cnstr;
 pub mod nat;
 pub mod norm;
+pub mod reorder_vars;
 pub mod util;
 pub mod var;
 pub mod var_rename;

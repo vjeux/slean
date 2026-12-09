@@ -439,7 +439,7 @@ pub fn get_occurs_of(g: &mut GoalM<'_>, x: &Nat) -> Res<VarSet> {
     Ok(at(occurs(&get(g)?), idx(x)))
 }
 
-fn nat_cmp(a: &Nat, b: &Nat) -> std::cmp::Ordering {
+pub fn nat_cmp(a: &Nat, b: &Nat) -> std::cmp::Ordering {
     a.cmp(b)
 }
 

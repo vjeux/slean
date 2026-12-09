@@ -1,0 +1,412 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/ReorderVars.lean` (Copyright
+//! Amazon.com, Inc. or its affiliates, Apache 2.0): cutsat's variable order, by decreasing cost
+//! of the constraints' coefficients, applied by renaming every stored constraint and asserting
+//! it again.
+//!
+//! Safe code over lean-types handles and lean-containers, calling compiled Lean through
+//! lean-calls; written for export! (`ports.pending.txt` until the batch's landing gate).
+
+use super::dvd_cnstr;
+use super::eq_cnstr::{diseq_assert, diseq_norm, eq_norm};
+use super::inv::check_invariants;
+use super::le_cnstr;
+use super::util::{at, eliminated, get, modify, vars};
+use crate::handles::{Res, trace};
+use lean_calls::lean::data::persistent_array::map as parray_map;
+use lean_calls::lean::data::persistent_hash_map::map as phashmap_map;
+use lean_calls::lean::meta::sym::expr_ptr::{INST_B_EQ_EXPR_PTR, INST_HASHABLE_EXPR_PTR};
+use lean_containers::{PersistentArrayExt, PersistentHashMapExt, TreeSetExt};
+use lean_obj::closure::Closure;
+use lean_obj::{Int, LArray, Nat, Obj, Value};
+use lean_types::init::data::int::linear::{Poly, PolyView};
+use lean_types::lean::data::persistent_array::PersistentArray;
+use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::expr::Expr;
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
+use lean_types::lean::meta::tactic::grind::arith::cutsat::reorder_vars::VarInfo;
+use lean_types::lean::meta::tactic::grind::arith::cutsat::types::{
+    DiseqCnstr, DiseqCnstrProof, DvdCnstr, DvdCnstrProof, EqCnstr, EqCnstrProof, LeCnstr,
+    LeCnstrProof,
+};
+use lean_types::lean_std::data::tree_set::basic::TreeSet;
+use lean_types::monad::GoalM;
+use lean_types::prelude::*;
+use lean_types::{List, Option as LOption, Prod};
+use slean_core::m;
+use slean_core::rt::message::{format_text, of_format, of_list, of_text};
+use slean_sym::name;
+
+name! {
+    CLS_REORDER = "grind.lia.reorder",
+    CLS_SEARCH_REORDER = "grind.debug.lia.search.reorder",
+}
+
+/// The `Array VarInfo` of `collectVarInfo`, as plain counters.
+#[derive(Clone)]
+struct Info {
+    lower: Nat,
+    upper: Nat,
+    dvd: Nat,
+}
+
+impl Default for Info {
+    fn default() -> Self {
+        Info {
+            lower: Nat::small(0),
+            upper: Nat::small(0),
+            dvd: Nat::small(0),
+        }
+    }
+}
+
+fn nat_max(a: Nat, b: &Nat) -> Nat {
+    if a >= *b { a } else { b.clone() }
+}
+
+fn nat_min(a: &Nat, b: &Nat) -> Nat {
+    if a <= b { a.clone() } else { b.clone() }
+}
+
+/// `collectVarInfo` (private): each variable's largest lower, upper and divisibility
+/// coefficients over the non-eliminated variables' constraints.
+fn collect_var_info(g: &mut GoalM<'_>) -> Res<Vec<Info>> {
+    let s = get(g)?;
+    let n = PersistentArrayExt::size(vars(&s));
+    let mut infos = vec![Info::default(); n];
+    let lowers = PersistentArray::<PersistentArray<LeCnstr>>::cast_ref(s.lowers()).clone();
+    let uppers = PersistentArray::<PersistentArray<LeCnstr>>::cast_ref(s.uppers()).clone();
+    let dvds = PersistentArray::<LOption<DvdCnstr>>::cast_ref(s.dvds()).clone();
+    drop(s);
+    fn visit_poly(infos: &mut [Info], p: &Poly) {
+        let mut p = p;
+        while let PolyView::Add {
+            k: a,
+            v: x,
+            p: rest,
+        } = p.view()
+        {
+            if let Some(info) = x.to_small().and_then(|i| infos.get_mut(i)) {
+                let abs = a.nat_abs();
+                if *a < Int::from_i64(0) {
+                    info.lower = nat_max(abs, &info.lower);
+                } else {
+                    info.upper = nat_max(abs, &info.upper);
+                }
+            }
+            p = rest;
+        }
+    }
+    for x in 0..n {
+        let xn = Nat::small(x);
+        if eliminated(g, &xn)? {
+            continue;
+        }
+        for cs in [at(&lowers, x), at(&uppers, x)] {
+            let cs: Vec<LeCnstr> = cs.foldl(Vec::new(), |mut v, c| {
+                v.push(c.clone());
+                v
+            });
+            for c in cs {
+                visit_poly(&mut infos, c.p());
+            }
+        }
+        if let Some(c) = at(&dvds, x).get() {
+            let d = c.d().nat_abs();
+            infos[x].dvd = nat_max(d, &infos[x].dvd);
+        }
+    }
+    Ok(infos)
+}
+
+/// `cost₁ info`: `max dvd (min lower upper)`.
+pub fn cost1(info: &VarInfo) -> Nat {
+    cost1_of(&Info {
+        lower: info.max_lower_coeff().clone(),
+        upper: info.max_upper_coeff().clone(),
+        dvd: info.max_dvd_coeff().clone(),
+    })
+}
+
+fn cost1_of(i: &Info) -> Nat {
+    nat_max(i.dvd.clone(), &nat_min(&i.lower, &i.upper))
+}
+
+/// `cost₂ info`: `max dvd (max lower upper)`.
+pub fn cost2(info: &VarInfo) -> Nat {
+    cost2_of(&Info {
+        lower: info.max_lower_coeff().clone(),
+        upper: info.max_upper_coeff().clone(),
+        dvd: info.max_dvd_coeff().clone(),
+    })
+}
+
+fn cost2_of(i: &Info) -> Nat {
+    nat_max(i.dvd.clone(), &nat_max(i.lower.clone(), &i.upper))
+}
+
+/// `sortVars infos` (private): decreasing `cost₁`, then decreasing `cost₂`, then the original
+/// order (a total order, so any sort gives Lean's `qsort` result).
+fn sort_vars(infos: &[Info]) -> Vec<usize> {
+    let mut r: Vec<usize> = (0..infos.len()).collect();
+    r.sort_by(|&x, &y| {
+        cost1_of(&infos[y])
+            .cmp(&cost1_of(&infos[x]))
+            .then_with(|| cost2_of(&infos[y]).cmp(&cost2_of(&infos[x])))
+            .then(x.cmp(&y))
+    });
+    r
+}
+
+/// `mkPermInv perm` (private).
+fn mk_perm_inv(perm: &[usize]) -> Vec<usize> {
+    let mut inv = vec![0; perm.len()];
+    for (i, &p) in perm.iter().enumerate() {
+        if p < inv.len() {
+            inv[p] = i;
+        }
+    }
+    inv
+}
+
+fn to_nats(v: &[usize]) -> LArray<Nat> {
+    LArray::from_vec(v.iter().map(|&i| Nat::small(i)).collect())
+}
+
+/// `old2new[x]!` (`0` out of bounds, after Lean's panic, which no caller reaches).
+fn renamed(old2new: &LArray<Nat>, x: &Nat) -> Nat {
+    x.to_small()
+        .and_then(|i| old2new.get(i).cloned())
+        .unwrap_or_else(|| Nat::small(0))
+}
+
+/// `Poly.reorder p old2new`.
+pub fn poly_reorder(p: Poly, old2new: &LArray<Nat>) -> Poly {
+    let mut mons = Vec::new();
+    let mut q = &p;
+    let k = loop {
+        match q.view() {
+            PolyView::Num { k } => break k.clone(),
+            PolyView::Add {
+                k: a,
+                v: x,
+                p: rest,
+            } => {
+                mons.push((a.clone(), renamed(old2new, x)));
+                q = rest;
+            }
+        }
+    };
+    mons.into_iter()
+        .rev()
+        .fold(Poly::num(k), |acc, (a, x)| Poly::add(a, x, acc))
+}
+
+/// `DvdCnstr.reorder c old2new`.
+pub fn dvd_reorder(c: DvdCnstr, old2new: &LArray<Nat>) -> DvdCnstr {
+    let p = poly_reorder(c.p().clone(), old2new);
+    let c2 = c.clone().with_p(p).with_h(DvdCnstrProof::reorder(c));
+    dvd_cnstr::norm(c2)
+}
+
+/// `EqCnstr.reorder c old2new`.
+pub fn eq_reorder(c: EqCnstr, old2new: &LArray<Nat>) -> EqCnstr {
+    let p = poly_reorder(c.p().clone(), old2new);
+    eq_norm(EqCnstr::mk(p, EqCnstrProof::reorder(c)))
+}
+
+/// `LeCnstr.reorder c old2new`.
+pub fn le_reorder(c: LeCnstr, old2new: &LArray<Nat>) -> LeCnstr {
+    let p = poly_reorder(c.p().clone(), old2new);
+    le_cnstr::norm(LeCnstr::mk(p, LeCnstrProof::reorder(c)))
+}
+
+/// `DiseqCnstr.reorder c old2new`.
+pub fn diseq_reorder(c: DiseqCnstr, old2new: &LArray<Nat>) -> DiseqCnstr {
+    let p = poly_reorder(c.p().clone(), old2new);
+    diseq_norm(DiseqCnstr::mk(p, DiseqCnstrProof::reorder(c)))
+}
+
+/// `reorderVarMap m new2old` for a known element type.
+fn reorder_var_map<T: Value>(
+    m: &PersistentArray<T>,
+    new2old: &[usize],
+    default: impl Fn() -> T,
+) -> PersistentArray<T> {
+    new2old.iter().fold(PersistentArray::empty(), |r, &j| {
+        let v = if j < PersistentArrayExt::size(m) {
+            at(m, j)
+        } else {
+            default()
+        };
+        r.push(v)
+    })
+}
+
+fn all<T: Value>(a: &PersistentArray<T>) -> Vec<T> {
+    a.foldl(Vec::new(), |mut v, c| {
+        v.push(c.clone());
+        v
+    })
+}
+
+/// `pm.map f` with `ExprPtr` keys (structure kept, as Lean's `PersistentHashMap.map`).
+fn map_expr_ptr_values(
+    pm: PersistentHashMap<ExprPtr, Nat>,
+    f: impl Fn(&Nat) -> Nat + 'static,
+) -> PersistentHashMap<ExprPtr, Nat> {
+    let f = Closure::from_fn(1, move |args: Vec<Obj>| {
+        let [x]: [Obj; 1] = args.try_into().expect("map applies f to one value");
+        f(Nat::cast_ref(&x)).into_obj()
+    });
+    phashmap_map(
+        INST_B_EQ_EXPR_PTR.get(),
+        INST_HASHABLE_EXPR_PTR.get(),
+        pm,
+        f.into_obj(),
+    )
+}
+
+/// `a.map fun _ => v` of a persistent array (structure kept).
+fn map_const<T: Value, U: Value>(a: PersistentArray<T>, v: U) -> PersistentArray<U> {
+    let f = Closure::from_fn(1, move |_args: Vec<Obj>| v.clone().into_obj());
+    parray_map(f.into_obj(), a)
+}
+
+fn nat_list_msg(v: &[usize]) -> lean_types::lean::message::MessageData {
+    let msgs: Vec<_> = v
+        .iter()
+        .map(|i| of_format(format_text(lean_obj::LString::new(&i.to_string()))))
+        .collect();
+    of_list(List::from_vec(msgs))
+}
+
+/// `reorderVars`: the variables renamed by `cmp`'s order when a variable is out of place (any
+/// on the first reordering, one with `cost₁ > 1` afterwards).
+pub fn reorder_vars(g: &mut GoalM<'_>) -> Res<()> {
+    let s = get(g)?;
+    let n = PersistentArrayExt::size(vars(&s));
+    if n == 0 {
+        return Ok(());
+    }
+    drop(s);
+    let infos = collect_var_info(g)?;
+    let new2old = sort_vars(&infos);
+    let old2new = mk_perm_inv(&new2old);
+    let s = get(g)?;
+    let history = PersistentArray::<Obj>::cast_ref(s.vars_history()).clone();
+    let first_time = PersistentArrayExt::size(&history) == 0;
+    let needed = (0..n).any(|x| {
+        old2new.get(x).copied().unwrap_or(0) != x
+            && (first_time || cost1_of(&infos[x]) > Nat::small(1))
+    });
+    if !needed {
+        return Ok(());
+    }
+    let epoch = PersistentArrayExt::size(&history) + 1;
+    drop(s);
+    trace(g, CLS_REORDER.get(), |_| {
+        Ok(m!(
+            "reordering variables, epoch: ",
+            of_text(&epoch.to_string())
+        ))
+    })?;
+    check_invariants(g)?;
+    let s = get(g)?;
+    let o2n = to_nats(&old2new);
+    let dvds: Vec<DvdCnstr> = all(PersistentArray::<LOption<DvdCnstr>>::cast_ref(s.dvds()))
+        .into_iter()
+        .filter_map(|c| c.get().cloned())
+        .map(|c| dvd_reorder(c, &o2n))
+        .collect();
+    let mut ineqs: Vec<LeCnstr> = Vec::new();
+    for css in [s.lowers(), s.uppers()] {
+        for cs in all(PersistentArray::<PersistentArray<LeCnstr>>::cast_ref(css)) {
+            ineqs.extend(all(&cs));
+        }
+    }
+    let ineqs: Vec<LeCnstr> = ineqs.into_iter().map(|c| le_reorder(c, &o2n)).collect();
+    let mut diseqs: Vec<DiseqCnstr> = Vec::new();
+    for cs in all(PersistentArray::<PersistentArray<DiseqCnstr>>::cast_ref(
+        s.diseqs(),
+    )) {
+        diseqs.extend(all(&cs));
+    }
+    let diseqs: Vec<DiseqCnstr> = diseqs.into_iter().map(|c| diseq_reorder(c, &o2n)).collect();
+    drop(s);
+    let (n2o, o2n2) = (new2old.clone(), o2n.clone());
+    modify(g, move |s| {
+        let vs = PersistentArray::<Expr>::cast_ref(s.vars()).clone();
+        let new_vars = reorder_var_map(&vs, &n2o, || Expr::bvar(Nat::small(0)));
+        let var_map = PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.var_map()).clone();
+        let o = o2n2.clone();
+        let new_var_map = map_expr_ptr_values(var_map.clone(), move |x| renamed(&o, x));
+        let history = PersistentArray::<Obj>::cast_ref(s.vars_history())
+            .clone()
+            .push(Prod::new(vs.into_obj(), var_map.into_obj()).into_obj());
+        let o = o2n2.clone();
+        let nat_def = map_expr_ptr_values(
+            PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.nat_def()).clone(),
+            move |x| renamed(&o, x),
+        );
+        let dvds = map_const(
+            PersistentArray::<LOption<DvdCnstr>>::cast_ref(s.dvds()).clone(),
+            LOption::<DvdCnstr>::none(),
+        );
+        let lowers = map_const(
+            PersistentArray::<PersistentArray<LeCnstr>>::cast_ref(s.lowers()).clone(),
+            PersistentArray::<LeCnstr>::empty(),
+        );
+        let uppers = map_const(
+            PersistentArray::<PersistentArray<LeCnstr>>::cast_ref(s.uppers()).clone(),
+            PersistentArray::<LeCnstr>::empty(),
+        );
+        let diseqs = map_const(
+            PersistentArray::<PersistentArray<DiseqCnstr>>::cast_ref(s.diseqs()).clone(),
+            PersistentArray::<DiseqCnstr>::empty(),
+        );
+        let eqs = PersistentArray::<LOption<EqCnstr>>::cast_ref(s.elim_eqs()).clone();
+        let eqs = reorder_var_map(&eqs, &n2o, LOption::none);
+        let o = o2n2.clone();
+        let f = Closure::from_fn(1, move |args: Vec<Obj>| {
+            let [c]: [Obj; 1] = args.try_into().expect("map applies f to one value");
+            match LOption::<EqCnstr>::cast_ref(&c).get() {
+                Some(c) => LOption::some(eq_reorder(c.clone(), &o)).into_obj(),
+                None => LOption::<EqCnstr>::none().into_obj(),
+            }
+        });
+        let eqs: PersistentArray<LOption<EqCnstr>> = parray_map(f.into_obj(), eqs);
+        let stack = List::from_vec(s.elim_stack().iter().map(|x| renamed(&o2n2, x)).collect());
+        let occurs = map_const(
+            PersistentArray::<TreeSet<Nat>>::cast_ref(s.occurs()).clone(),
+            TreeSet::<Nat>::empty(),
+        );
+        s.with_vars(new_vars.into_obj())
+            .with_var_map(new_var_map.into_obj())
+            .with_vars_history(history.into_obj())
+            .with_nat_def(nat_def.into_obj())
+            .with_dvds(dvds.into_obj())
+            .with_lowers(lowers.into_obj())
+            .with_uppers(uppers.into_obj())
+            .with_diseqs(diseqs.into_obj())
+            .with_elim_eqs(eqs.into_obj())
+            .with_elim_stack(stack)
+            .with_occurs(occurs.into_obj())
+            .with_diseq_splits(PersistentHashMap::<ExprPtr, Nat>::empty().into_obj())
+    });
+    for c in dvds {
+        dvd_cnstr::assert(g, c)?;
+    }
+    for c in ineqs {
+        le_cnstr::assert(g, c)?;
+    }
+    for c in diseqs {
+        diseq_assert(g, c)?;
+    }
+    trace(g, CLS_SEARCH_REORDER.get(), |_| {
+        Ok(m!("new2old: ", nat_list_msg(&new2old)))
+    })?;
+    trace(g, CLS_SEARCH_REORDER.get(), |_| {
+        Ok(m!("old2new: ", nat_list_msg(&old2new)))
+    })?;
+    check_invariants(g)
+}

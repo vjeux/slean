@@ -119,3 +119,42 @@ pub fn with_inc_rec_depth<R>(
         .with_curr_rec_depth(curr.add(&lean_obj::Nat::small(1)));
     with_core_ctx(g, &deeper, x)
 }
+
+/// `panic! msg` (`assert!`, `unreachable!`) in a monadic do-block: Lean's panic message
+/// (`PANIC at <decl> <module>:<line>:<col>: <msg>`, the compiled code's literal), then the
+/// monad's `default`, which for the `EIO`-based monads throws `default : Exception`.
+pub fn panic_m<T>(msg: &str) -> Res<T> {
+    let none = lean_types::init::prelude::Inhabited::mk(lean_obj::Obj::boxed(0));
+    let _ = lean_calls::init::prelude::panic::<lean_obj::Obj>(&none, lean_obj::LString::new(msg));
+    Err(lean_calls::lean::exception::INST_INHABITED_EXCEPTION
+        .get()
+        .default()
+        .clone())
+}
+
+/// `get` of `GoalM`: the goal.
+pub fn get_goal(g: &mut GoalM<'_>) -> lean_types::lean::meta::tactic::grind::types::Goal {
+    g.with_state(|goal| goal.clone())
+}
+
+/// `getENode e`: `e`'s E-node (`Goal.getENode`, an error when `e` is not internalized).
+pub fn get_enode(
+    g: &mut GoalM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> Res<lean_types::lean::meta::tactic::grind::types::ENode> {
+    let goal = get_goal(g);
+    lean_calls::lean::meta::tactic::grind::types::goal_get_e_node(meta(g), &goal, e)
+}
+
+/// `trace_goal[cls] msg`: `updateLastTag` before the trace when `cls` is enabled.
+pub fn trace_goal(
+    g: &mut GoalM<'_>,
+    cls: &lean_types::init::prelude::Name,
+    msg: impl FnOnce(&mut GoalM<'_>) -> Res<lean_types::lean::message::MessageData>,
+) -> Res<()> {
+    if !is_tracing_enabled(g, cls) {
+        return Ok(());
+    }
+    lean_calls::lean::meta::tactic::grind::types::update_last_tag(g)?;
+    trace(g, cls, msg)
+}

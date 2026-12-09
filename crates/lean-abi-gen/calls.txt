@@ -139,3 +139,7 @@ Lean.Meta.BinderNameHint
 Lean.Meta.Tactic.Injection
 Lean.Elab.Tactic.Generalize
 Lean.Elab.Tactic.Injection
+Lean.Meta.Sym.ExprPtr
+Lean.Meta.Constructions.CtorIdx
+Lean.Meta.CtorIdxHInj
+Lean.Meta.Tactic.Grind.Diseq

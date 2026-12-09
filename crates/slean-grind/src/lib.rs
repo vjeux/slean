@@ -10,12 +10,15 @@ pub mod ac;
 pub mod arith;
 pub mod cast_like;
 pub mod check_result;
+pub mod ctor_idx;
+pub mod diseq;
 pub mod ematch_theorem_ptr;
 mod entry;
 pub mod handles;
 
 pub mod monad;
 pub mod order;
+pub mod proj;
 pub mod theorems;
 pub mod var_rename;
 
