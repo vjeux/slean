@@ -24,6 +24,7 @@ pub mod monad_env;
 pub mod original_const_kind;
 pub mod parser;
 pub mod pretty_printer;
+pub mod private_name;
 pub mod proj_fns;
 pub mod reducibility_attrs;
 pub mod reserved_name_action;

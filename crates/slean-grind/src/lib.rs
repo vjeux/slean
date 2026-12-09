@@ -7,10 +7,12 @@
 #![allow(clippy::missing_safety_doc, non_upper_case_globals)]
 
 pub mod ac;
+pub mod anchor;
 pub mod arith;
 pub mod beta;
 pub mod cast_like;
 pub mod check_result;
+pub mod ctor;
 pub mod ctor_idx;
 pub mod diseq;
 pub mod ematch_theorem_ptr;

@@ -14,6 +14,7 @@ pub mod expr_def_eq;
 pub mod fun_info;
 pub mod get_unfoldable_const;
 pub mod infer_type;
+pub mod injective;
 pub mod instances;
 pub mod int_inst_testers;
 pub mod k_abstract;

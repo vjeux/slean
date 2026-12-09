@@ -200,3 +200,6 @@ Lean.Elab.InfoTree.Util
 Lean.Util.Sorry
 Lean.ErrorExplanation
 Lean.PrettyPrinter
+Lean.Meta.Injective
+Lean.PrivateName
+Lean.Meta.Tactic.Grind.MarkNestedSubsingletons
