@@ -43,13 +43,19 @@ unsafe fn step(r: *mut lean_object) -> *mut lean_object {
     }
 }
 
-/// spec 016 FR5: a compiled caller passes `box(0)` (or a static object) for a state slot the
-/// callee does not use; check mode neither snapshots, compares nor restores it.
+/// spec 016 FR5: a compiled caller passes a placeholder for a state slot the callee does not use
+/// (`box(0)`, a small unboxed value such as 2, or a static object); check mode neither reads,
+/// snapshots, compares nor restores it.
 #[test]
 fn placeholder_cells_are_skipped() {
     unsafe {
         let r = lean_st_mk_ref(state(5));
-        let c = compare(&[lean_box(0), r], &[], || step(r), || step(r));
+        let c = compare(
+            &[lean_box(0), 2usize as *mut lean_object, r],
+            &[8usize as *mut lean_object],
+            || step(r),
+            || step(r),
+        );
         assert!(c.mismatches.is_empty(), "{:?}", c.mismatches);
         assert_eq!(lean_unbox(lean_ctor_get(c.result, 0)), 5);
         lean_dec(c.result);

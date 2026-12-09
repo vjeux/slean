@@ -210,13 +210,16 @@ pub fn signature(
                         continue;
                     }
                     // An abbreviation of a function type (`Tactic := Syntax → TacticM Unit`,
-                    // `TermElab`, `CommandElab`): its binders are the declaration's own, and the
-                    // monad comes after them. A known monad, or a monad's building block, is not
-                    // one (`ReaderT ρ m α` unfolds to a function type too).
+                    // `TermElab`, `CommandElab`), whose binders are the declaration's own and the
+                    // monad comes after them, or of a monad's application (`Formatter :=
+                    // FormatterM Unit`). A known monad, or a monad's building block, is not one
+                    // (`ReaderT ρ m α` unfolds to a function type too).
                     if let Some(n) = name.as_deref()
                         && !is_monad(n)
                         && let Some(next) = unfold_step(tdb, st, e)
-                        && matches!(st.expr_view(next), ExprView::Pi(..))
+                        && (matches!(st.expr_view(next), ExprView::Pi(..))
+                            || crate::calls::head_const(st, next)
+                                .is_some_and(|m| is_monad(&tdb.name(m))))
                     {
                         e = next;
                         continue;

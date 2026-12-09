@@ -894,14 +894,130 @@ macro_rules! module_init {
 /// binary lacks it.
 pub fn set_original_global(symbol: &str, value: *mut lean_object) {
     let name = CString::new(format!("slean_lean_{symbol}")).unwrap();
-    // SAFETY: RTLD_DEFAULT searches the executable, which is linked with -rdynamic.
-    let p = unsafe { dlsym(std::ptr::null_mut(), name.as_ptr()) };
-    if p.is_null() {
-        eprintln!("slean: the original of {symbol} (slean_lean_{symbol}) is not linked");
-        std::process::abort();
+    // SAFETY: RTLD_DEFAULT searches the executable, which is linked with -rdynamic; the symbol,
+    // once found, is a `lean_object*` variable.
+    unsafe {
+        let p = dlsym(std::ptr::null_mut(), name.as_ptr());
+        if p.is_null() {
+            eprintln!("slean: the original of {symbol} (slean_lean_{symbol}) is not linked");
+            std::process::abort();
+        }
+        *(p as *mut *mut lean_object) = value;
     }
-    // SAFETY: the symbol is a `lean_object*` variable.
-    unsafe { *(p as *mut *mut lean_object) = value };
+}
+
+/// The object constants `init!` steps store (module, symbol, address of the Rust static), for
+/// [`check_registrations`].
+static INIT_CONSTANTS: std::sync::Mutex<Vec<(&'static str, &'static str, usize)>> =
+    std::sync::Mutex::new(Vec::new());
+
+/// Records a constant that `module`'s `init!` steps store into the Rust static at `rust_static`
+/// (a `lean_object*` static) and into the original's storage.
+pub fn register_init_constant(module: &'static str, symbol: &'static str, rust_static: usize) {
+    INIT_CONSTANTS
+        .lock()
+        .unwrap()
+        .push((module, symbol, rust_static));
+}
+
+/// spec 016 FR23: whether registrations reach the ports, as a report (`Err` with a violation).
+///
+/// - Closures: registrations pass closed terms, `static const` closure objects whose function is
+///   bound at link time. Every such object of the executable whose function is a Rust-defined
+///   entry point must point at the Rust definition, never at the original's `slean_lean_`
+///   alias. A scan that finds none over Rust-defined entries fails too.
+/// - Constants: every object constant an `init!` step stored must be the same non-null object in
+///   the Rust static and in the original's storage, which registrations read.
+pub fn check_registrations() -> Result<String, String> {
+    let syms = exe_symbols();
+    let u32_at = |b: &[u8], o: usize| u32::from_le_bytes(b[o..o + 4].try_into().unwrap()) as usize;
+    let u64_at = |b: &[u8], o: usize| u64::from_le_bytes(b[o..o + 8].try_into().unwrap());
+    let name_of = |e: &[u8]| -> &[u8] {
+        let start = u32_at(e, 0);
+        let len = syms.strtab[start..]
+            .iter()
+            .position(|&b| b == 0)
+            .unwrap_or(0);
+        &syms.strtab[start..start + len]
+    };
+    // Function symbols by name (STT_FUNC = 2), at their run-time addresses.
+    let mut functions: crate::fx::FxHashMap<&[u8], usize> = Default::default();
+    for e in syms.symtab.chunks_exact(24) {
+        if e[4] & 0xf == 2 && u64_at(e, 8) != 0 {
+            functions.insert(name_of(e), (u64_at(e, 8) as usize).wrapping_add(syms.bias));
+        }
+    }
+    // The originals of Rust-defined entry points (their `slean_lean_` aliases) and the Rust
+    // definitions, by address.
+    let mut originals: crate::fx::FxHashMap<usize, &[u8]> = Default::default();
+    let mut rust: crate::fx::FxHashMap<usize, &[u8]> = Default::default();
+    for (&name, &addr) in &functions {
+        if let Some(entry) = name.strip_prefix(b"slean_lean_")
+            && let Some(&r) = functions.get(entry)
+            && r != addr
+        {
+            originals.insert(addr, entry);
+            rust.insert(r, entry);
+        }
+    }
+    let consts = INIT_CONSTANTS.lock().unwrap().clone();
+    let (mut reach, mut to_originals) = (0usize, Vec::new());
+    let (mut same, mut differ) = (0usize, Vec::new());
+    // SAFETY: each scanned symbol is a Lean closed term (`l_…_value`, STT_OBJECT = 1, at least a
+    // header and a function pointer long) in the executable's loaded data, so its header byte 7
+    // (`m_tag`) and, for a closure (tag 245), its `m_fun` word are readable; each registered
+    // constant's address is a `lean_object*` static (`register_init_constant`'s contract).
+    unsafe {
+        for e in syms.symtab.chunks_exact(24) {
+            let name = name_of(e);
+            if e[4] & 0xf != 1
+                || u64_at(e, 8) == 0
+                || u64_at(e, 16) < 16
+                || !name.starts_with(b"l_")
+                || !name.ends_with(b"_value")
+            {
+                continue;
+            }
+            let addr = (u64_at(e, 8) as usize).wrapping_add(syms.bias);
+            if *((addr + 7) as *const u8) != 245 {
+                continue;
+            }
+            let fun = *((addr + 8) as *const usize);
+            if let Some(entry) = originals.get(&fun) {
+                to_originals.push(format!(
+                    "{} -> slean_lean_{}",
+                    String::from_utf8_lossy(name),
+                    String::from_utf8_lossy(entry)
+                ));
+            } else if rust.contains_key(&fun) {
+                reach += 1;
+            }
+        }
+        for &(module, symbol, at) in &consts {
+            let r = *(at as *const *mut lean_object);
+            let o = original_global(symbol);
+            if !r.is_null() && r == o {
+                same += 1;
+            } else {
+                differ.push(format!("{module}: {symbol}: Rust {r:p}, original {o:p}"));
+            }
+        }
+    }
+    let shown = |v: &[String]| v.iter().take(20).cloned().collect::<Vec<_>>().join("; ");
+    let report = format!(
+        "closures: {reach} closed terms over Rust-defined entry points reach the Rust definitions, {} reach originals{}{}; constants: {same} init! constants are the same object in both storages, {} differ{}{}",
+        to_originals.len(),
+        if to_originals.is_empty() { "" } else { ": " },
+        shown(&to_originals),
+        differ.len(),
+        if differ.is_empty() { "" } else { ": " },
+        shown(&differ),
+    );
+    if to_originals.is_empty() && differ.is_empty() && (reach > 0 || originals.is_empty()) {
+        Ok(format!("registrations ok: {report}"))
+    } else {
+        Err(format!("registrations FAILED: {report}"))
+    }
 }
 
 /// The evaluator of a nullary declaration's IR body (slean-ir's interpreter), which a binary

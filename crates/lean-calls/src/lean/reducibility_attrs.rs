@@ -216,7 +216,7 @@ lean_obj::import! {
     /// `Lean.setReducibilityStatus`
     pub fn set_reducibility_status<T0: lean_obj::Value>(inst1: lean_types::lean::environment::MonadEnv<T0>, decl_name2: lean_types::init::prelude::Name, s3: u8) -> T0 = "l_Lean_setReducibilityStatus"(_, inst1, decl_name2, s3);
     /// `_private.Lean.ReducibilityAttrs.0.Lean.addAttr`
-    pub fn add_attr(status0: u8, decl_name1: lean_types::init::prelude::Name, stx2: lean_types::init::prelude::Syntax, attr_kind3: u8, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_ReducibilityAttrs_0__Lean_addAttr";
+    pub fn add_attr(m: &mut lean_types::monad::CoreM<'_>, status0: u8, decl_name1: lean_types::init::prelude::Name, stx2: lean_types::init::prelude::Syntax, attr_kind3: u8) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_ReducibilityAttrs_0__Lean_addAttr"(status0, decl_name1, stx2, attr_kind3, m..2);
     /// `Lean.isInstanceReducible`
     pub fn is_instance_reducible<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>, decl_name3: lean_types::init::prelude::Name) -> T0 = "l_Lean_isInstanceReducible"(_, inst1, inst2, decl_name3);
     /// `Lean.getReducibilityStatusCore`

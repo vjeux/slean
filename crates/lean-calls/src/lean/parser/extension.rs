@@ -226,7 +226,7 @@ lean_obj::import! {
     /// `Lean.Parser.addBuiltinTrailingParser`
     pub fn add_builtin_trailing_parser(cat_name0: lean_types::init::prelude::Name, decl_name1: lean_types::init::prelude::Name, p2: lean_types::lean::parser::types::Parser, prio3: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Parser_addBuiltinTrailingParser";
     /// `Lean.Parser.addToken`
-    pub fn add_token(tk0: lean_obj::LString, kind1: u8, a2: &lean_types::lean::core_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_addToken";
+    pub fn add_token(m: &mut lean_types::monad::CoreM<'_>, tk0: lean_obj::LString, kind1: u8) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_addToken"(tk0, kind1, m..2);
     /// `Lean.Parser.mkParserOfConstantUnsafe`
     pub fn mk_parser_of_constant_unsafe(const_name0: lean_types::init::prelude::Name, compile_parser_descr1: lean_obj::Obj, a2: &lean_types::lean::environment::Context) -> core::result::Result<lean_types::Prod<lean_types::Boxed<bool>, lean_types::lean::parser::types::Parser>, lean_types::init::system::io_error::Error> = "l_Lean_Parser_mkParserOfConstantUnsafe";
     /// `Lean.Parser.ParserExtension.Entry.ctorElim`
@@ -292,7 +292,7 @@ lean_obj::import! {
     /// `Lean.Parser.ParserExtension.OLeanEntry.ctorElim`
     pub fn o_lean_entry_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::parser::extension::OLeanEntry, k4: lean_obj::Obj) -> T0 = "l_Lean_Parser_ParserExtension_OLeanEntry_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `_private.Lean.Parser.Extension.0.Lean.Parser.ParserAttribute.add`
-    pub fn parser_attribute_add(_attr_name0: &lean_types::init::prelude::Name, cat_name1: lean_types::init::prelude::Name, decl_name2: lean_types::init::prelude::Name, stx3: lean_types::init::prelude::Syntax, attr_kind4: u8, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Parser_Extension_0__Lean_Parser_ParserAttribute_add";
+    pub fn parser_attribute_add(m: &mut lean_types::monad::CoreM<'_>, _attr_name0: &lean_types::init::prelude::Name, cat_name1: lean_types::init::prelude::Name, decl_name2: lean_types::init::prelude::Name, stx3: lean_types::init::prelude::Syntax, attr_kind4: u8) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Parser_Extension_0__Lean_Parser_ParserAttribute_add"(_attr_name0, cat_name1, decl_name2, stx3, attr_kind4, m..2);
     /// `Lean.Parser.declareTrailingBuiltinParser`
     pub fn declare_trailing_builtin_parser(m: &mut lean_types::monad::CoreM<'_>, cat_name0: lean_types::init::prelude::Name, decl_name1: lean_types::init::prelude::Name, prio2: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_declareTrailingBuiltinParser"(cat_name0, decl_name1, prio2, m..2);
     /// `Lean.Parser.ensureConstantParserAlias`
@@ -326,7 +326,7 @@ lean_obj::import! {
     /// `Lean.Parser.commandParser`
     pub fn command_parser(rbp0: lean_obj::Nat) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_commandParser";
     /// `_private.Lean.Parser.Extension.0.Lean.Parser.BuiltinParserAttribute.add`
-    pub fn builtin_parser_attribute_add(attr_name0: lean_types::init::prelude::Name, cat_name1: lean_types::init::prelude::Name, decl_name2: lean_types::init::prelude::Name, stx3: lean_types::init::prelude::Syntax, kind4: u8, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Parser_Extension_0__Lean_Parser_BuiltinParserAttribute_add";
+    pub fn builtin_parser_attribute_add(m: &mut lean_types::monad::CoreM<'_>, attr_name0: lean_types::init::prelude::Name, cat_name1: lean_types::init::prelude::Name, decl_name2: lean_types::init::prelude::Name, stx3: lean_types::init::prelude::Syntax, kind4: u8) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Parser_Extension_0__Lean_Parser_BuiltinParserAttribute_add"(attr_name0, cat_name1, decl_name2, stx3, kind4, m..2);
     /// `_private.Lean.Parser.Extension.0.Lean.Parser.addBuiltinParserCategory`
     pub fn add_builtin_parser_category(cat_name0: lean_types::init::prelude::Name, decl_name1: lean_types::init::prelude::Name, behavior2: u8) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Extension_0__Lean_Parser_addBuiltinParserCategory";
     /// `Lean.Parser.runParserCategory`
@@ -352,7 +352,7 @@ lean_obj::import! {
     /// `Lean.Parser.categoryParserFnImpl`
     pub fn category_parser_fn_impl(cat_name0: lean_types::init::prelude::Name, a1: lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_categoryParserFnImpl";
     /// `Lean.Parser.runParserAttributeHooks`
-    pub fn run_parser_attribute_hooks(cat_name0: lean_types::init::prelude::Name, decl_name1: lean_types::init::prelude::Name, builtin2: bool, a3: &lean_types::lean::core_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_runParserAttributeHooks";
+    pub fn run_parser_attribute_hooks(m: &mut lean_types::monad::CoreM<'_>, cat_name0: lean_types::init::prelude::Name, decl_name1: lean_types::init::prelude::Name, builtin2: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_runParserAttributeHooks"(cat_name0, decl_name1, builtin2, m..2);
     /// `Lean.Parser.getConstAlias`
     pub fn get_const_alias<T0: lean_obj::Value>(map_ref1: &lean_obj::Obj, alias_name2: lean_types::init::prelude::Name) -> core::result::Result<T0, lean_types::init::system::io_error::Error> = "l_Lean_Parser_getConstAlias"(_, map_ref1, alias_name2);
     /// `_private.Lean.Parser.Extension.0.Lean.Parser.addParserCategoryCore`

@@ -40,6 +40,9 @@ structure NameFn where
   f : Name → Name
 instance : Inhabited NameFn := ⟨⟨id⟩⟩
 @[extern "l_SleanAbi_papNameAppend"] opaque papNameAppend : Name → NameFn
+/-- The startup check of registrations (spec 016 FR23): closed terms over ported functions reach
+the Rust definitions, and `init!` constants are the same object in both storages. -/
+@[extern "l_SleanAbi_registrations"] opaque registrations : Unit → String
 end SleanAbi
 
 /-- `rust` and `lean` return the same value, or throw exceptions with the same message. -/
@@ -119,6 +122,10 @@ def tests : MetaM Bool := do
   ok := (← check "export! native Float argument and result" (SleanAbi.nativeHalf 3.0 == 1.5)) && ok
   ok := (← check "import! pap: a closure over a compiled function, applied by Lean"
     ((SleanAbi.papNameAppend `a).f `b.c == `a.b.c)) && ok
+  let r := SleanAbi.registrations ()
+  IO.println r
+  ok := (← check "registrations reach the ports (spec 016 FR23)"
+    (r.startsWith "registrations ok")) && ok
   return ok
 
 def main : IO UInt32 := do

@@ -748,8 +748,9 @@ fn init_step_list(input: ParseStream) -> syn::Result<Vec<InitStep>> {
             let decl: LitStr = inner.parse()?;
             let mut boxed = None;
             let mut scalar = None;
-            if peek_kw(&inner, "box") {
-                inner.parse::<Ident>()?;
+            // `box` is a reserved word: not an identifier.
+            if inner.peek(Token![box]) {
+                inner.parse::<Token![box]>()?;
                 let t = parse_cty(&inner)?;
                 boxed = Some((t, inner.parse::<LitInt>()?));
             } else if inner.peek(Ident) {
@@ -1673,9 +1674,29 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
             let rest_syms: Vec<&Ident> = rest.iter().map(|(g, _)| *g).collect();
             let rest_names: Vec<String> = rest.iter().map(|(g, _)| g.to_string()).collect();
             let rest_paths: Vec<&Path> = rest.iter().map(|(_, p)| *p).collect();
+            // The object constants the steps store, registered first for the startup check (spec
+            // 016 FR23): a step that never runs leaves its constant null, which the check reports.
+            let registered: Vec<&Ident> = rs
+                .iter()
+                .chain(ms)
+                .filter_map(|s| match s {
+                    InitStep::Constant {
+                        sym, scalar: None, ..
+                    } => Some(sym),
+                    _ => None,
+                })
+                .collect();
+            let registered_names: Vec<String> = registered.iter().map(|g| g.to_string()).collect();
             let rt_steps = steps_body(rs)?;
             (
                 quote! {
+                    #(
+                        ::slean_leanobj::port::register_init_constant(
+                            MODULE,
+                            #registered_names,
+                            &raw const #registered as usize,
+                        );
+                    )*
                     #({
                         let v = ::lean_obj::ffi::into_raw(#rest_paths());
                         lean_mark_persistent(v);
@@ -1884,6 +1905,41 @@ mod tests {
             }"#,
         );
         assert!(s.contains("into_boxed (e as u8)"), "{s}");
+    }
+
+    /// spec 016 FR22: `init_steps` parse, a `_boxed_const_` constant's `box T n` included (`box`
+    /// is a reserved word), and the boxed literal is built natively.
+    #[test]
+    fn init_steps_parse_boxed_literals() {
+        use syn::parse::Parser as _;
+        let steps = init_step_list
+            .parse2(quote::quote!([
+                init l_f -> l_g,
+                constant l_c "M.c" box u32 125,
+                constant l_s "M.s" u8,
+                constant l_o "M.o"
+            ]))
+            .expect("init_steps parse");
+        assert!(matches!(
+            &steps[1],
+            InitStep::Constant { boxed: Some((CTy::U32, n)), .. } if n.base10_digits() == "125"
+        ));
+        assert!(matches!(
+            &steps[2],
+            InitStep::Constant {
+                scalar: Some(CTy::U8),
+                boxed: None,
+                ..
+            }
+        ));
+        assert!(matches!(
+            &steps[3],
+            InitStep::Constant {
+                scalar: None,
+                boxed: None,
+                ..
+            }
+        ));
     }
 
     /// spec 016 FR5: a handle's compared state cells go to `monadic`, its contexts to neither.

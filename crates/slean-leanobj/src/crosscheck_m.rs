@@ -79,6 +79,12 @@ pub unsafe fn compare(
 ) -> Checked {
     unsafe {
         let refs = &live_refs!(refs);
+        // Placeholders in owned slots are not objects either; only objects are counted.
+        let owned = &owned
+            .iter()
+            .copied()
+            .filter(|&o| (o as usize) >= 4096 && (o as usize) & 7 == 0)
+            .collect::<Vec<*mut lean_object>>();
         let snapshot: Vec<*mut lean_object> = refs.iter().map(|&r| lean_st_ref_get(r)).collect();
         for &o in owned {
             lean_inc(o);
@@ -335,15 +341,21 @@ pub unsafe fn monadic_cells(
 const LEAN_REF: u8 = 253;
 
 /// The slot values among `$cells` that are `ST.Ref` objects, as a `Vec`. Compiled callers pass a
-/// placeholder for a state slot the callee does not use (`box(0)`, or a static object), which is
-/// neither snapshotted, compared nor restored. Expands inside the caller's `unsafe` block: each
-/// non-scalar value must be a live or static object, whose header is readable.
+/// placeholder for a state slot the callee does not use (`box(0)`, a small unboxed value, or a
+/// static object), which is neither snapshotted, compared nor restored. Only an aligned address
+/// above the first page can be an object, and only an object's header is read. Expands inside
+/// the caller's `unsafe` block: each such value must be a live or static object.
 macro_rules! live_refs {
     ($cells:expr) => {
         $cells
             .iter()
             .copied()
-            .filter(|&r| !r.is_null() && !lean_is_scalar(r) && lean_ptr_tag(r) == LEAN_REF)
+            .filter(|&r| {
+                (r as usize) >= 4096
+                    && (r as usize) & 7 == 0
+                    && !lean_is_scalar(r)
+                    && lean_ptr_tag(r) == LEAN_REF
+            })
             .collect::<Vec<*mut lean_object>>()
     };
 }

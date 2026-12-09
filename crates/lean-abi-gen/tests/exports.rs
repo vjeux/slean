@@ -101,4 +101,10 @@ fn transformers_and_abbreviations_get_handles() {
         tactic.contains("pub fn eval_tactic(m: &mut lean_types::monad::TacticM<'_>, stx0: lean_types::init::prelude::Syntax)"),
         "{tactic}"
     );
+    // `AttrM := CoreM`, an abbreviation of a monad's application.
+    let ext = imports("Lean.Parser.Extension", &mut st);
+    assert!(
+        ext.contains("pub fn add_token(m: &mut lean_types::monad::CoreM<'_>, tk0: lean_obj::LString, kind1: u8)"),
+        "{ext}"
+    );
 }
