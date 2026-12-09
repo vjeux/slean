@@ -257,7 +257,7 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
     ("slean-lake", 362),
     ("slean-meta", 324),
     ("slean-parser", 328),
-    ("slean-sym", 100),
+    ("slean-sym", 67),
 ];
 
 /// Tier-3 crates: their lib.rs MUST say `#![forbid(unsafe_code)]` (spec 003 FR1).

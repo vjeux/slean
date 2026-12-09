@@ -29,6 +29,5 @@ pub mod simp;
 pub fn entry_points() -> Vec<*const ()> {
     let mut v = exports::entry_points();
     v.extend(alpha_share_common::entry_points());
-    v.extend(simp::discr_tree::entry_points());
     v
 }

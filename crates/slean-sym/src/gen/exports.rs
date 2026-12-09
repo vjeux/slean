@@ -216,8 +216,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Expr] meta [];
     forward [
-        l_Lean_Meta_Sym_hashPtrExpr(O) -> u64; // Lean.Meta.Sym.hashPtrExpr def (@& Object) : UInt64
-        l_Lean_Meta_Sym_hashPtrExpr___boxed(O) -> O; // Lean.Meta.Sym.hashPtrExpr (boxed)
         l_Lean_Meta_Sym_hashPtrExpr_unsafe__1(O) -> u64; // Lean.Meta.Sym.hashPtrExpr.unsafe_1 def (@& Object) : UInt64
         l_Lean_Meta_Sym_hashPtrExpr_unsafe__1___boxed(O) -> O; // Lean.Meta.Sym.hashPtrExpr.unsafe_1 (boxed)
         l_Lean_Meta_Sym_instBEqExprPtr___lam__0___boxed(O, O) -> O; // Lean.Meta.Sym.instBEqExprPtr._lam_0 (boxed)
@@ -229,6 +227,10 @@ lean_obj::export! {
     port "Lean.Meta.Sym.isSameExpr" = crate::expr_ptr::is_same_expr {
         fn l_Lean_Meta_Sym_isSameExpr(x0: &lean_types::lean::expr::Expr, x1: &lean_types::lean::expr::Expr) -> bool;
         boxed l_Lean_Meta_Sym_isSameExpr___boxed;
+    }
+    port "Lean.Meta.Sym.hashPtrExpr" = crate::expr_ptr::hash_ptr_expr {
+        fn l_Lean_Meta_Sym_hashPtrExpr(x0: &lean_types::lean::expr::Expr) -> u64;
+        boxed l_Lean_Meta_Sym_hashPtrExpr___boxed;
     }
 }
 
@@ -432,5 +434,40 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_meta_sym_arith_poly, lean_meta_sym_arith_toexpr, lean_meta_sym_arith_varrename, lean_meta_sym_eta, lean_meta_sym_exprptr, lean_meta_sym_infertype, lean_meta_sym_instantiatemvarss, lean_meta_sym_isclass, lean_meta_sym_litvalues, lean_meta_sym_maxfvar, lean_meta_sym_offset];
+    module lean_meta_sym_simp_discrtree = "Lean.Meta.Sym.Simp.DiscrTree";
+    initializers runtime_initialize_Lean_Meta_Sym_Simp_DiscrTree, meta_initialize_Lean_Meta_Sym_Simp_DiscrTree, initialize_Lean_Meta_Sym_Simp_DiscrTree;
+    imports [
+        Lean_Meta_Sym_Pattern: runtime_initialize_Lean_Meta_Sym_Pattern, initialize_Lean_Meta_Sym_Pattern;
+        Lean_Meta_DiscrTree_Util: runtime_initialize_Lean_Meta_DiscrTree_Util, initialize_Lean_Meta_DiscrTree_Util;
+        Lean_Meta_Sym_Offset: runtime_initialize_Lean_Meta_Sym_Offset, initialize_Lean_Meta_Sym_Offset;
+        Lean_Meta_Sym_Eta: runtime_initialize_Lean_Meta_Sym_Eta, initialize_Lean_Meta_Sym_Eta;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_Pattern, runtime_initialize_Lean_Meta_DiscrTree_Util, runtime_initialize_Lean_Meta_Sym_Offset, runtime_initialize_Lean_Meta_Sym_Eta, runtime_initialize_Init_Omega] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [l___private_Lean_Meta_Sym_Simp_DiscrTree_0__Lean_Meta_Sym_initCapacity];
+    scalar_globals [];
+    port "Lean.Meta.Sym.Pattern.mkDiscrTreeKeys" = crate::simp::discr_tree::mk_discr_tree_keys {
+        fn l_Lean_Meta_Sym_Pattern_mkDiscrTreeKeys(x0: lean_types::lean::meta::sym::pattern::Pattern) -> lean_obj::LArray<lean_types::lean::meta::discr_tree::types::Key>;
+    }
+    port "Lean.Meta.Sym.insertPattern" = crate::simp::discr_tree::insert_pattern {
+        fn l_Lean_Meta_Sym_insertPattern(x0: _ O, x1: lean_types::init::prelude::BEq<lean_obj::Obj>, x2: lean_types::lean::meta::discr_tree::types::DiscrTree<lean_obj::Obj>, x3: lean_types::lean::meta::sym::pattern::Pattern, x4: lean_obj::Obj) -> lean_types::lean::meta::discr_tree::types::DiscrTree<lean_obj::Obj>;
+        red_arg l_Lean_Meta_Sym_insertPattern___redArg(x1, x2, x3, x4);
+    }
+    port "Lean.Meta.Sym.getMatch" = crate::simp::discr_tree::get_match {
+        fn l_Lean_Meta_Sym_getMatch(x0: _ O, x1: &lean_types::lean::metavar_context::MetavarContext, x2: &lean_types::lean::meta::discr_tree::types::DiscrTree<lean_obj::Obj>, x3: &lean_types::lean::expr::Expr) -> lean_obj::LArray<lean_obj::Obj>;
+        boxed l_Lean_Meta_Sym_getMatch___boxed;
+        red_arg l_Lean_Meta_Sym_getMatch___redArg(x1 borrowed, x2 borrowed, x3 borrowed) boxed l_Lean_Meta_Sym_getMatch___redArg___boxed;
+    }
+    port "Lean.Meta.Sym.getMatchWithExtra" = crate::simp::discr_tree::get_match_with_extra {
+        fn l_Lean_Meta_Sym_getMatchWithExtra(x0: _ O, x1: &lean_types::lean::metavar_context::MetavarContext, x2: &lean_types::lean::meta::discr_tree::types::DiscrTree<lean_obj::Obj>, x3: &lean_types::lean::expr::Expr) -> lean_obj::LArray<lean_types::Prod<lean_obj::Obj, lean_obj::Nat>>;
+        boxed l_Lean_Meta_Sym_getMatchWithExtra___boxed;
+        red_arg l_Lean_Meta_Sym_getMatchWithExtra___redArg(x1 borrowed, x2 borrowed, x3 borrowed) boxed l_Lean_Meta_Sym_getMatchWithExtra___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    entry_points [lean_meta_sym_arith_poly, lean_meta_sym_arith_toexpr, lean_meta_sym_arith_varrename, lean_meta_sym_eta, lean_meta_sym_exprptr, lean_meta_sym_infertype, lean_meta_sym_instantiatemvarss, lean_meta_sym_isclass, lean_meta_sym_litvalues, lean_meta_sym_maxfvar, lean_meta_sym_offset, lean_meta_sym_simp_discrtree];
 }
