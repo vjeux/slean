@@ -323,9 +323,17 @@ pub fn module_skeleton(tdb: &TypeDb, env: &FileEnv, st: &mut Local, decls: &[Dec
 }
 
 /// `module`'s compiled declarations as `lean_obj::import!` items (lean-calls, SAFETY.md tier 2):
-/// the same declarations and names as [`module_skeleton`], typed with lean-types' handles.
-pub fn module_imports(tdb: &TypeDb, env: &FileEnv, st: &mut Local, decls: &[Decl]) -> Skeleton {
-    let mut sk = module_render(tdb, env, st, decls, Render::Import);
+/// the same declarations and names as [`module_skeleton`], typed with lean-types' handles. An
+/// extern whose C function is in `inline` (lean.h's `static inline` functions,
+/// [`lean_h_inline_functions`]) has no symbol to link and is skipped.
+pub fn module_imports(
+    tdb: &TypeDb,
+    env: &FileEnv,
+    st: &mut Local,
+    decls: &[Decl],
+    inline: &rustc_hash::FxHashSet<String>,
+) -> Skeleton {
+    let mut sk = module_render(tdb, env, st, decls, Render::Import(inline));
     if sk.functions > 0 {
         sk.code = format!("lean_obj::import! {{\n{}}}\n", sk.code);
     }
@@ -336,10 +344,27 @@ pub fn module_imports(tdb: &TypeDb, env: &FileEnv, st: &mut Local, decls: &[Decl
     sk
 }
 
+/// The functions lean.h defines `static inline` (`static inline lean_object * lean_ctor_get(`):
+/// compiled code inlines them, so no symbol exists to import.
+pub fn lean_h_inline_functions(lean_h: &str) -> rustc_hash::FxHashSet<String> {
+    lean_h
+        .lines()
+        .filter_map(|l| {
+            let rest = l.trim_start().strip_prefix("static inline ")?;
+            let open = rest.find('(')?;
+            let name = rest[..open]
+                .trim_end()
+                .rsplit(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                .next()?;
+            (!name.is_empty()).then(|| name.to_string())
+        })
+        .collect()
+}
+
 #[derive(Clone, Copy)]
-enum Render {
+enum Render<'a> {
     Skeleton,
-    Import,
+    Import(&'a rustc_hash::FxHashSet<String>),
 }
 
 fn module_render(
@@ -347,7 +372,7 @@ fn module_render(
     env: &FileEnv,
     st: &mut Local,
     decls: &[Decl],
-    render: Render,
+    render: Render<'_>,
 ) -> Skeleton {
     let mut sk = Skeleton::default();
     // Names first, so that colliding ones are told apart by their namespace.
@@ -399,7 +424,7 @@ fn module_render(
         };
         let rendered = match render {
             Render::Skeleton => function(tdb, env, st, d, &sig, &name),
-            Render::Import if d.params().is_empty() && matches!(d, Decl::Fdecl { .. }) => {
+            Render::Import(_) if d.params().is_empty() && matches!(d, Decl::Fdecl { .. }) => {
                 match global_item(tdb, env, st, d, &sig, &name) {
                     Ok(item) => {
                         sk.globals.push_str(&item);
@@ -408,7 +433,7 @@ fn module_render(
                     Err(why) => Err(why),
                 }
             }
-            Render::Import => import_item(tdb, env, st, d, &sig, &name),
+            Render::Import(inline) => import_item(tdb, env, st, d, &sig, &name, inline),
         };
         match rendered {
             Ok(code) => {
@@ -517,6 +542,7 @@ fn import_item(
     d: &Decl,
     sig: &Signature,
     name: &str,
+    inline: &rustc_hash::FxHashSet<String>,
 ) -> Result<String, String> {
     let arity = d.params().len() as u32;
     let lean = d.name().to_string();
@@ -531,6 +557,9 @@ fn import_item(
         },
         _ => (env.export_name(d.name()).unwrap_or_else(|| env.symbol_stem(d.name())), false),
     };
+    if extern_c && inline.contains(&symbol) {
+        return Err("an extern whose C function lean.h defines static inline (no symbol)".into());
+    }
     if d.params().is_empty() && matches!(d, Decl::Fdecl { .. }) {
         return Err("a constant (a global, for global!)".into());
     }
@@ -836,4 +865,32 @@ fn function(
     let _ = writeln!(s, "    {decode}");
     let _ = writeln!(s, "}}\n");
     Ok(s)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 016 FR20: the functions lean.h defines `static inline` (return types with pointers
+    /// included) are found, so that lean-calls skips the externs they implement; declarations
+    /// with a symbol (`LEAN_EXPORT`) are not.
+    #[test]
+    fn lean_h_inline_functions_are_found() {
+        let h = "static inline bool lean_is_scalar(lean_object * o) { return true; }\n\
+                 static inline lean_object * lean_ctor_get(b_lean_obj_arg o, unsigned i) {\n\
+                 static inline uint8_t* lean_ctor_scalar_cptr(lean_object * o) {\n\
+                 LEAN_EXPORT lean_object * lean_nat_big_add(lean_object * a1, lean_object * a2);\n\
+                 static inline unsigned lean_get_max_ctor_tag(void) { return 244; }\n";
+        let found = lean_h_inline_functions(h);
+        for f in [
+            "lean_is_scalar",
+            "lean_ctor_get",
+            "lean_ctor_scalar_cptr",
+            "lean_get_max_ctor_tag",
+        ] {
+            assert!(found.contains(f), "{f}: {found:?}");
+        }
+        assert!(!found.contains("lean_nat_big_add"), "{found:?}");
+        assert_eq!(found.len(), 4, "{found:?}");
+    }
 }

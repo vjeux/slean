@@ -781,9 +781,19 @@ fn write_calls(sysroot: &std::path::Path) -> Result<(), String> {
     let mut items: BTreeMap<Vec<String>, String> = BTreeMap::new();
     let mut children: BTreeMap<Vec<String>, BTreeSet<String>> = BTreeMap::new();
     let (mut functions, mut skipped) = (0, 0);
+    // lean.h's `static inline` functions have no symbol: externs implemented by one are skipped.
+    let lean_h = search[0]
+        .parent()
+        .and_then(|lib| lib.parent())
+        .map(|root| root.join("include").join("lean").join("lean.h"))
+        .ok_or("the toolchain has no include/lean/lean.h")?;
+    let inline = lean_abi_gen::calls::skeleton::lean_h_inline_functions(
+        &std::fs::read_to_string(&lean_h).map_err(|e| format!("{}: {e}", lean_h.display()))?,
+    );
     for m in &modules {
         let ir = lean_abi_gen::calls::module_ir(&search, m)?;
-        let sk = lean_abi_gen::calls::skeleton::module_imports(&tdb, &env, &mut st, &ir.decls);
+        let sk =
+            lean_abi_gen::calls::skeleton::module_imports(&tdb, &env, &mut st, &ir.decls, &inline);
         functions += sk.functions;
         skipped += sk.skipped.len();
         let path: Vec<String> = lean_abi_gen::types::module_path(m)

@@ -113,3 +113,7 @@ Lean.Meta.Match.MatcherInfo
 Lean.Meta.FunInfo
 Lean.Elab.Exception
 Lean.Elab.Tactic.Basic
+# Frontend (lean::runtime: its externs implemented by lean.h's static inline functions are skipped).
+Lean.Runtime
+# Build.
+Init.Meta
