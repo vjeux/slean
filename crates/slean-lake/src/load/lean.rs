@@ -6,6 +6,7 @@
 
 use lean_obj::Obj;
 
+pub mod elab;
 pub mod eval;
 
 lean_obj::import! {
