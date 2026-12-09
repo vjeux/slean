@@ -69,3 +69,9 @@ Mathlib.Topology.EMetricSpace.BoundedVariation
 Mathlib.Topology.Semicontinuity.Michael
 # 2026-12-09: Sym.SymM mkSharedExprs (natZExpr built as a raw literal instead of mkNatLit 0; grind)
 Mathlib.Tactic.Translate.Reorder
+# 2026-12-09: LCNF.SpecInfo, Meta.Basic/ExprDefEq/Offset (outputs differ on d886263f)
+Mathlib.Data.Fin.Fin2
+Mathlib.Data.PFunctor.Univariate.M
+Mathlib.Tactic.CategoryTheory.Coherence.Normalize
+Mathlib.Tactic.CategoryTheory.Coherence.PureCoherence
+Mathlib.Tactic.Widget.StringDiagram

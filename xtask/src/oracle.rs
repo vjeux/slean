@@ -1189,9 +1189,12 @@ pub const CANARY_FILE: &str = "crates/slean-oracle/data/mathlib-canary.txt";
 
 /// The modules of the canary file: one per line, `#` comments and blank lines skipped.
 pub fn canary_modules(text: &str) -> Vec<String> {
+    // The file merges by union (two pushes can append the same module): each module once.
+    let mut seen = std::collections::BTreeSet::new();
     text.lines()
         .map(str::trim)
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .filter(|l| seen.insert(l.to_string()))
         .map(str::to_string)
         .collect()
 }
@@ -1207,6 +1210,11 @@ mod tests {
         assert_eq!(
             canary_modules("# why\nMathlib.A\n\n  Mathlib.B.C \n# more\n"),
             vec!["Mathlib.A", "Mathlib.B.C"]
+        );
+        // The file merges by union: a module two pushes both appended runs once.
+        assert_eq!(
+            canary_modules("Mathlib.A\nMathlib.B\nMathlib.A\n"),
+            vec!["Mathlib.A", "Mathlib.B"]
         );
         let text = std::fs::read_to_string(repo_root().join(CANARY_FILE)).unwrap();
         let mods = canary_modules(&text);

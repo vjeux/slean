@@ -424,9 +424,14 @@ pub fn measure_sides(
             out[k].id
         );
         let (setup, mut spec, expected) = run_specs(ctx, item, s == 1)?;
+        // SLEAN_PERF_LOG_TAG: concurrent measurements of one item (`perf --rust-bisect`) each
+        // need their own logs and `perf stat` output.
+        let tag = std::env::var("SLEAN_PERF_LOG_TAG")
+            .map(|t| format!("-{t}"))
+            .unwrap_or_default();
         let log = ctx.log(
             "perf",
-            &format!("{}-{}-{side}-{}", out[k].corpus, out[k].id, round + 1),
+            &format!("{}-{}-{side}-{}{tag}", out[k].corpus, out[k].id, round + 1),
         );
         std::fs::create_dir_all(log.parent().unwrap()).map_err(|e| e.to_string())?;
         let mut failed = None;

@@ -4,3 +4,4 @@ porting/batches.tsv merge=union
 crates/lean-abi-gen/calls.txt merge=union
 crates/lean-abi-gen/calls-aux.txt merge=union
 crates/*/ports.txt merge=union
+crates/slean-oracle/data/mathlib-canary.txt merge=union

@@ -72,6 +72,24 @@ struct PerfArgs {
     /// The oracle's work directory (default: $SLEAN_ORACLE_DIR, or ~/.cache/slean-oracle).
     #[arg(long)]
     work_dir: Option<PathBuf>,
+    /// Which Rust ports cost instructions on the selected items (spec 040 FR24): every port but
+    /// a group on, measured against every port on, groups split down to single modules.
+    #[arg(long)]
+    rust_bisect: bool,
+    /// `--rust-bisect`: how many groups each group splits into.
+    #[arg(long, default_value_t = 8)]
+    bisect_fanout: usize,
+    /// `--rust-bisect`: configurations measured at once.
+    #[arg(long, default_value_t = 8)]
+    bisect_parallel: usize,
+    /// `--rust-bisect`: a port is named when it costs more than this share (percent) of the
+    /// instructions with every port on.
+    #[arg(long, default_value_t = 0.5)]
+    bisect_threshold: f64,
+    /// Don't compute the measured slean's port progress (it reads the git history of every
+    /// ported module; `--rust-bisect`'s measurements skip it).
+    #[arg(long)]
+    no_port_progress: bool,
 }
 
 fn git(args: &[&str]) -> String {
@@ -97,7 +115,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let load = slean_oracle::machine::refuse_if_busy(
         "timing measurements",
         "would include other jobs' noise",
-        a.busy_ok,
+        // --rust-bisect compares instruction counts only, which other jobs do not change.
+        a.busy_ok || a.rust_bisect,
     )?;
     if let Some(l) = load {
         eprintln!("perf: 1-minute load at the start: {l:.2}");
@@ -105,6 +124,39 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let work = work_dir(a.work_dir);
     std::fs::create_dir_all(&work).map_err(|e| format!("{}: {e}", work.display()))?;
     let work = work.canonicalize().map_err(|e| e.to_string())?;
+    if a.rust_bisect {
+        let bin = match &a.slean {
+            Some(p) => p.clone(),
+            None => build_slean()?,
+        };
+        let mut args: Vec<String> = vec![];
+        for (flag, values) in [
+            ("--corpus", &a.corpus),
+            ("--filter", &a.filter),
+            ("--exclude", &a.exclude),
+            ("--mode", &a.mode),
+        ] {
+            for v in values {
+                args.push(flag.to_string());
+                args.push(v.clone());
+            }
+        }
+        if a.full {
+            args.push("--full".into());
+        }
+        args.push("--slean".into());
+        args.push(bin.display().to_string());
+        args.push("--work-dir".into());
+        args.push(work.display().to_string());
+        return crate::perf_bisect::main(
+            &bin,
+            &args,
+            &work,
+            a.bisect_fanout,
+            a.bisect_parallel,
+            a.bisect_threshold,
+        );
+    }
     let reference = Reference::locate(None, false, &work.join("logs"))?;
     let slean = if a.reference_only {
         None
@@ -194,7 +246,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         !a.slean_only,
     )?;
     // Port progress of the measured slean (the share of Lean's implementation in Rust).
-    if let Some(sl) = &ctx.slean {
+    // (`--no-port-progress`: skipped; it reads the git history of every ported module.)
+    if let Some(sl) = ctx.slean.as_ref().filter(|_| !a.no_port_progress) {
         let src = work.join("src").join("lean4");
         slean_oracle::fetch::git_checkout(
             corpora::lean_tests::URL,

@@ -26,6 +26,7 @@ mod lint_exceptions;
 mod nightly;
 mod oracle;
 mod perf;
+mod perf_bisect;
 mod port_reach;
 mod port_skeleton;
 mod porting;
