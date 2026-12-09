@@ -709,41 +709,64 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     // whose functions Rust replaces is compiled again with those functions declared weak
     // (`#pragma weak`), which clang treats as interposable: no interprocedural assumptions and no
     // inlining of them; the module's other code is compiled as before (spec 002 DEC-8, FR9).
-    let weak_candidates: Vec<(&Unit, Vec<String>)> = units
+    // With `--asan`, the replaced zero-initialized globals (their storage dead once Rust's copy
+    // is the one every caller binds to) are left out of ASan's instrumentation by an ignorelist
+    // (`global:<symbol>`): instrumented, the C copy registers with ASan under the same name as the
+    // Rust global and every process stops on an odr-violation.
+    let asan = args.has("asan");
+    type Weak<'a> = (&'a Unit, Vec<String>, Vec<String>);
+    let weak_candidates: Vec<Weak> = units
         .iter()
         .filter(|u| SLEAN_PACKAGES.contains(&u.package) || u.package == "Lake")
-        .map(|u| -> Result<Option<(&Unit, Vec<String>)>, String> {
+        .map(|u| -> Result<Option<Weak>, String> {
             let defs = crate::symbols::object_definitions(&u.o)?;
             let locations = crate::symbols::object_symbol_locations(&u.o)?;
-            let functions: Vec<String> = defs
-                .iter()
-                .filter(|s| replaced.contains(*s))
-                .filter(|s| locations.get(*s).is_some_and(|(_, _, function)| *function))
-                .cloned()
-                .collect();
-            Ok((!functions.is_empty()).then_some((u, functions)))
+            let replaced_kind = |function: bool| -> Vec<String> {
+                defs.iter()
+                    .filter(|s| replaced.contains(*s))
+                    .filter(|s| locations.get(*s).is_some_and(|(_, _, f)| *f == function))
+                    .cloned()
+                    .collect()
+            };
+            let functions = replaced_kind(true);
+            let globals = if asan {
+                replaced_kind(false)
+            } else {
+                Vec::new()
+            };
+            Ok((!functions.is_empty() || !globals.is_empty()).then_some((u, functions, globals)))
         })
         .collect::<Result<Vec<_>, String>>()?
         .into_iter()
         .flatten()
         .collect();
-    let weak_results = util::par_map(&weak_candidates, jobs, |(u, functions)| {
+    let weak_results = util::par_map(&weak_candidates, jobs, |(u, functions, globals)| {
         let h = lib_dir.join("orig").join(format!("{}.weak.h", u.module));
         let o = lib_dir.join("orig").join(format!("{}.weak.o", u.module));
+        let ignore = lib_dir
+            .join("orig")
+            .join(format!("{}.asan-ignore.txt", u.module));
         let header: String = functions
             .iter()
             .map(|s| format!("#pragma weak {s}\n"))
             .collect();
-        if std::fs::read_to_string(&h).ok().as_deref() != Some(header.as_str()) {
-            std::fs::write(&h, &header).map_err(|e| format!("{}: {e}", h.display()))?;
+        let ignored = asan_ignorelist(globals);
+        for (path, text) in [(&h, &header), (&ignore, &ignored)] {
+            if std::fs::read_to_string(path).ok().as_deref() != Some(text.as_str()) {
+                std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+            }
         }
-        let fresh = match (mtime(&o), mtime(&u.o), mtime(&h)) {
-            (Some(o), Some(plain), Some(h)) => o > plain && o > h,
+        let fresh = match (mtime(&o), mtime(&u.o), mtime(&h), mtime(&ignore)) {
+            (Some(o), Some(plain), Some(h), Some(i)) => o > plain && o > h && o > i,
             _ => false,
         };
         if !fresh {
-            let output = Command::new(&cc)
-                .args(&flags)
+            let mut cmd = Command::new(&cc);
+            cmd.args(&flags);
+            if !globals.is_empty() {
+                cmd.arg(format!("-fsanitize-ignorelist={}", ignore.display()));
+            }
+            let output = cmd
                 .arg("-include")
                 .arg(&h)
                 .arg("-c")
@@ -1307,9 +1330,42 @@ pub fn cpp_usage(args: impl Iterator<Item = String>) -> Result<(), String> {
     Ok(())
 }
 
+/// An AddressSanitizer ignorelist leaving `globals` uninstrumented (spec 002 FR15).
+fn asan_ignorelist(globals: &[String]) -> String {
+    globals.iter().map(|s| format!("global:{s}\n")).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::resolve_cc_in;
+
+    /// spec 002 FR15: an `--asan` weak compile leaves the replaced zero-initialized globals out of
+    /// ASan's instrumentation (no ODR indicator), so their dead C storage does not register next to
+    /// the Rust global of the same name; the module's other globals stay instrumented.
+    #[test]
+    fn asan_ignorelist_leaves_replaced_globals_uninstrumented() {
+        let dir = std::env::temp_dir().join(format!("slean-asan-ignore-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let c = dir.join("m.c");
+        std::fs::write(&c, "int l_replaced;\nint l_kept;\n").unwrap();
+        let ignore = dir.join("ignore.txt");
+        std::fs::write(&ignore, super::asan_ignorelist(&["l_replaced".to_string()])).unwrap();
+        let o = dir.join("m.o");
+        let status = std::process::Command::new("clang")
+            .arg("-fsanitize=address")
+            .arg(format!("-fsanitize-ignorelist={}", ignore.display()))
+            .arg("-c")
+            .arg(&c)
+            .arg("-o")
+            .arg(&o)
+            .status()
+            .unwrap();
+        assert!(status.success());
+        let defs = crate::symbols::object_definitions(&o).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(defs.contains("__odr_asan_gen_l_kept"));
+        assert!(!defs.contains("__odr_asan_gen_l_replaced"));
+    }
 
     /// spec 002 FR15: a bare compiler name resolves past a Lean toolchain's `bin` (`leanc` beside
     /// it: its clang has no system headers); without one, the first on `PATH` wins; a path stays.
