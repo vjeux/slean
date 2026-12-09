@@ -406,3 +406,44 @@ pub fn synthesize_using_default_prio(
         Ok(false)
     })
 }
+
+/// `TacticMVarKind.logError tacticCode kind`: the error for an auto-param tactic block that did
+/// not synthesize its value.
+pub fn tactic_mvar_kind_log_error(
+    m: &mut TermM<'_>,
+    tactic_code: &Syntax,
+    kind: lean_types::lean::elab::term::term_elab_m::TacticMVarKind,
+) -> TermResult<()> {
+    use lean_calls::lean::message::{of_name, string_to_message_data};
+    use lean_types::lean::elab::term::term_elab_m::TacticMVarKindView;
+    use lean_types::lean::message::{MessageData, MessageDataApi};
+    let text = |s: &str| string_to_message_data(lean_obj::LString::new(s));
+    let msg = match kind.view() {
+        TacticMVarKindView::AutoParam { arg_name } => MessageData::compose(
+            MessageData::compose(
+                text("could not synthesize default value for parameter '"),
+                of_name(arg_name.clone()),
+            ),
+            text("' using tactics"),
+        ),
+        TacticMVarKindView::FieldAutoParam {
+            field_name,
+            struct_name,
+        } => MessageData::compose(
+            MessageData::compose(
+                MessageData::compose(
+                    MessageData::compose(
+                        text("could not synthesize default value for field '"),
+                        of_name(field_name.clone()),
+                    ),
+                    text("' of '"),
+                ),
+                of_name(struct_name.clone()),
+            ),
+            text("' using tactics"),
+        ),
+        _ => return Ok(()),
+    };
+    lean_calls::lean::elab::synthetic_m_vars::term_log_error_at(m, tactic_code, msg)?;
+    Ok(())
+}
