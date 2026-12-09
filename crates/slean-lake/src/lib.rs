@@ -1,7 +1,9 @@
 //! Ports of Lake's modules (`src/lake/Lake`), one Rust module per Lean module, for slean's
-//! `lake` (LAKE.md). A ported module defines the compiled module's required C symbols on Lean's
-//! objects; `cargo xtask slean` links the original under `slean_lean_<symbol>` for `SLEAN_RUST`
-//! and `SLEAN_RUST_CHECK` (slean-leanobj's `port`).
+//! `lake` (LAKE.md), on lean-obj's safe API (SAFETY.md tier 3). Their C entries are generated
+//! `lean_obj::export!` invocations (`gen/exports.rs`, from `ports.txt`); `cargo xtask slean` links
+//! the originals under `slean_lean_<symbol>` for `SLEAN_RUST` and `SLEAN_RUST_CHECK`.
+
+#![forbid(unsafe_code)]
 
 pub mod build;
 pub mod config;
@@ -15,7 +17,5 @@ pub mod exports;
 /// Every entry point of the ported modules, referenced from `lake` so the linker keeps them:
 /// the interpreter finds them by name.
 pub fn entry_points() -> Vec<*const ()> {
-    let mut v = exports::entry_points();
-    v.extend(build::trace_entry_points());
-    v
+    exports::entry_points()
 }

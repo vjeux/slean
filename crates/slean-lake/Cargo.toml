@@ -22,6 +22,7 @@ slean-leanobj = { path = "../slean-leanobj" }
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
 lean-calls = { path = "../lean-calls" }
+slean-rt-std = { path = "../slean-rt-std" }
 # API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
 slean-rt = { path = "../slean-rt" }
 # Only with `coverage` (`cargo xtask slean --coverage`), as for `slean-cli`.
