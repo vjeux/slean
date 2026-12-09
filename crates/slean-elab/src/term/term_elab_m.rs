@@ -1512,3 +1512,105 @@ fn with_term_info_context_r(
         move |m| mk_partial_term_info(m, elaborator, stx, expected_type_q, LOption::none()),
     )
 }
+
+/// `useImplicitLambda stx expectedType?`: whether `stx` gets implicit lambdas for an expected
+/// type `{a : α} → β` or `[a : α] → β` (normalized), or must postpone (a local without type).
+pub fn use_implicit_lambda(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> TermResult<lean_types::lean::elab::term::term_elab_m::UseImplicitLambdaResult> {
+    use lean_types::lean::elab::term::term_elab_m::{
+        UseImplicitLambdaResult as R, UseImplicitLambdaResultApi,
+    };
+    use lean_types::lean::expr::BinderInfo;
+    if lean_calls::lean::elab::term::term_elab_m::block_implicit_lambda(stx.clone()) {
+        return Ok(R::no());
+    }
+    let Some(expected_type) = expected_type_q.get().cloned() else {
+        return Ok(R::no());
+    };
+    if has_no_implicit_lambda_annotation(&expected_type) {
+        return Ok(R::no());
+    }
+    let expected_type = lean_calls::lean::meta::basic::whnf_forall(m.inner_mut(), expected_type)?;
+    let ExprView::ForallE { binder_info, .. } = expected_type.view() else {
+        return Ok(R::no());
+    };
+    if !matches!(binder_info, BinderInfo::Implicit | BinderInfo::InstImplicit) {
+        return Ok(R::no());
+    }
+    if let Some(x) = lean_calls::lean::elab::term::term_elab_m::is_local_ident_q(m, stx)?
+        .get()
+        .cloned()
+    {
+        let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), x)?;
+        if is_mvar_app(m, ty)? {
+            return Ok(R::postpone());
+        }
+    }
+    Ok(R::yes(expected_type))
+}
+
+/// `elabTerm stx expectedType? catchExPostpone implicitLambda`: `stx` elaborated at its own
+/// reference.
+pub fn elab_term(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+    catch_ex_postpone: bool,
+    implicit_lambda: bool,
+) -> TermResult<Expr> {
+    with_ref(m, &stx.clone(), |m| {
+        lean_calls::lean::elab::term::term_elab_m::elab_term_aux(
+            m,
+            expected_type_q,
+            catch_ex_postpone,
+            implicit_lambda,
+            stx,
+        )
+    })
+}
+
+/// `elabTermEnsuringType stx expectedType? catchExPostpone implicitLambda errorMsgHeader?`:
+/// `stx` elaborated and coerced to the expected type; a failed coercion becomes `sorry` when
+/// errors may.
+pub fn elab_term_ensuring_type(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+    catch_ex_postpone: bool,
+    implicit_lambda: bool,
+    error_msg_header_q: LOption<LString>,
+) -> TermResult<Expr> {
+    use lean_types::lean::exception::ExceptionView;
+    let e = elab_term(
+        m,
+        stx.clone(),
+        expected_type_q.clone(),
+        catch_ex_postpone,
+        implicit_lambda,
+    )?;
+    let ty = expected_type_q.clone();
+    try_catch(
+        m,
+        |m| {
+            with_ref(m, &stx, |m| {
+                lean_calls::lean::elab::term::term_elab_m::ensure_has_type(
+                    m,
+                    ty,
+                    e,
+                    error_msg_header_q,
+                    LOption::none(),
+                )
+            })
+        },
+        |m, ex| {
+            if m.ctx().err_to_sorry() && matches!(ex.view(), ExceptionView::Error { .. }) {
+                with_ref(m, &stx, |m| exception_to_sorry(m, ex, expected_type_q))
+            } else {
+                Err(ex)
+            }
+        },
+    )
+}
