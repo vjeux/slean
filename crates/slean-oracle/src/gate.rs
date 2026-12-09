@@ -1,10 +1,12 @@
 //! The landing gate (spec 004 FR2): a port lands only after the corpus passes both with the
 //! ports switched on (plain mode: what users run) and in check mode (every call of a ported
-//! function runs the original too and compares the results and, with
-//! `SLEAN_CHECK_HEARTBEATS=1`, the heartbeats). Check mode keeps the original's results, so it
-//! alone can hide a crash of the port; plain mode alone can't name the function that differs.
-//! A ported call charging more heartbeats than the original is reported (function, call, both
-//! counts), not failed: heartbeat parity is deferred until after the port (spec 001 FR5, DEC-6).
+//! function runs the original too and compares the results). Check mode keeps the original's
+//! results, so it alone can hide a crash of the port; plain mode alone can't name the function
+//! that differs.
+//! Heartbeats are not compared per call (`SLEAN_CHECK_HEARTBEATS` stays off): heartbeat parity is
+//! deferred until after the port (spec 001 FR5, DEC-6), and logging every call's difference made
+//! check-mode logs grow to gigabytes per test. A log that has them anyway is still read: overcharges
+//! are reported, never failing.
 
 use crate::corpus::Status;
 use crate::slean::{RUST_CHECK_ENV, RUST_CHECK_LOG_ENV};
@@ -24,10 +26,7 @@ pub fn landing_gate_passes(check_logs: &Path, checked: &str) -> Vec<GatePass> {
         ("plain".to_string(), vec![], None),
         (
             "check".to_string(),
-            vec![
-                (RUST_CHECK_ENV.to_string(), checked.to_string()),
-                (CHECK_HEARTBEATS_ENV.to_string(), "1".to_string()),
-            ],
+            vec![(RUST_CHECK_ENV.to_string(), checked.to_string())],
             Some((RUST_CHECK_LOG_ENV.to_string(), check_logs.to_path_buf())),
         ),
     ]
@@ -182,11 +181,7 @@ mod tests {
                 .1
                 .contains(&(RUST_CHECK_ENV.to_string(), "all".to_string()))
         );
-        assert!(
-            passes[1]
-                .1
-                .contains(&(CHECK_HEARTBEATS_ENV.to_string(), "1".to_string()))
-        );
+        assert!(!passes[1].1.iter().any(|(k, _)| k == CHECK_HEARTBEATS_ENV));
         assert_eq!(
             passes[1].2,
             Some((RUST_CHECK_LOG_ENV.to_string(), PathBuf::from("/tmp/checks")))
