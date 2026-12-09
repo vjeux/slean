@@ -476,3 +476,293 @@ pub mod entries4 {
         super::delab_mvar(m)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Application support: argument records, explicit mode, motives, field notation, over-application
+
+use lean_types::lean::pretty_printer::delaborator::builtins::{AppImplicitArg, AppImplicitArgView};
+
+/// `AppImplicitArg.canUnexpand`.
+pub fn app_implicit_arg_can_unexpand(a: &AppImplicitArg) -> bool {
+    !matches!(a.view(), AppImplicitArgView::Named { .. })
+}
+
+/// `AppImplicitArg.syntax?`.
+pub fn app_implicit_arg_syntax_q(a: &AppImplicitArg) -> Option<Syntax> {
+    match a.view() {
+        AppImplicitArgView::Skip => None,
+        AppImplicitArgView::Regular { s } => Some(s.raw().clone()),
+        AppImplicitArgView::Optional { s, .. } => Some(s.raw().clone()),
+        AppImplicitArgView::Named { s } => Some(s.raw().clone()),
+    }
+}
+
+/// `useAppExplicit numArgs paramKinds`: whether the application must print in explicit mode.
+pub fn use_app_explicit(
+    m: &mut DelabM<'_>,
+    num_args: usize,
+    kinds: &[ParamKind],
+) -> Result<bool, Exception> {
+    let opts = crate::delab_basic::get_options_at_curr_pos(m)?;
+    if crate::delab_options::get_pp_explicit(&opts) {
+        return Ok(true);
+    }
+    let block = crate::delab_basic::with_bounded_app_fn(m, num_args, |m| {
+        crate::delab_basic::with_mdatas_options(m, |m| {
+            let opts = crate::delab_basic::get_options_at_curr_pos(m)?;
+            Ok(crate::delab_options::get_pp_analysis_block_implicit(&opts))
+        })
+    })?;
+    if block {
+        return Ok(true);
+    }
+    if kinds.len() < num_args {
+        return Ok(true);
+    }
+    if num_args < kinds.len()
+        && matches!(
+            kinds[num_args].b_info(),
+            BinderInfo::Implicit | BinderInfo::InstImplicit
+        )
+    {
+        return Ok(true);
+    }
+    if kinds[num_args.min(kinds.len())..]
+        .iter()
+        .any(|p| p.b_info() == BinderInfo::Default && !is_regular_explicit(p))
+    {
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+/// `shouldShowMotive motive opts`.
+pub fn should_show_motive(
+    m: &mut lean_types::monad::MetaM<'_>,
+    motive: &Expr,
+    opts: &lean_types::lean::data::options::Options,
+) -> Result<bool, Exception> {
+    use lean_calls::lean::pretty_printer::delaborator::top_down_analyze as tda;
+    if crate::delab_options::get_pp_motives_all(opts) {
+        return Ok(true);
+    }
+    if crate::delab_options::get_pp_motives_pi(opts) && tda::returns_pi(m, motive.clone())? {
+        return Ok(true);
+    }
+    Ok(crate::delab_options::get_pp_motives_non_const(opts) && tda::is_non_const_fun(m, motive)?)
+}
+
+/// `appFieldNotationCandidate?`: the argument index and field for field notation, if any.
+pub fn app_field_notation_candidate_q(
+    m: &mut DelabM<'_>,
+) -> Result<Option<(usize, Name)>, Exception> {
+    use lean_types::ProdApi;
+    let e = get_expr(m);
+    if !matches!(e.view(), ExprView::App { .. }) {
+        return Ok(None);
+    }
+    let opts = crate::delab_basic::get_options_at_curr_pos(m)?;
+    let generalized = crate::delab_options::get_pp_field_notation_generalized(&opts);
+    let f = lean_calls::lean::expr::get_app_fn(&e);
+    let args = lean_calls::lean::expr::get_app_args(e.clone());
+    let cand =
+        lean_calls::lean::pretty_printer::delaborator::field_notation::field_notation_candidate_q(
+            m.inner_mut(),
+            f,
+            args,
+            generalized,
+        )?;
+    let Some(p) = cand.get() else {
+        return Ok(None);
+    };
+    let (field, idx) = (p.fst().clone(), p.snd().clone());
+    let n = lean_calls::lean::expr::get_app_num_args(&e);
+    if idx >= n {
+        return Ok(None);
+    }
+    let obj = lean_calls::lean::expr::get_arg_bang(&e, &idx, &n);
+    if lean_calls::lean::expr::is_raw_nat_lit(&obj)
+        || lean_calls::lean::expr::is_app_of_arity(&obj, &name(&["OfNat", "ofNat"]), Nat::small(3))
+        || lean_calls::lean::expr::is_app_of_arity(
+            &obj,
+            &name(&["OfScientific", "ofScientific"]),
+            Nat::small(5),
+        )
+    {
+        return Ok(None);
+    }
+    if matches!(
+        lean_calls::lean::expr::get_app_fn(&obj).view(),
+        ExprView::Mvar { .. }
+    ) {
+        return Ok(None);
+    }
+    Ok(Some((idx.to_small().unwrap_or(usize::MAX), field)))
+}
+
+/// `withOverApp arity x`: `x` for exactly `arity` arguments; further arguments go through the
+/// application delaborator with `x` as the head.
+pub fn with_over_app(m: &mut DelabM<'_>, arity: usize, x: Obj) -> Result<TSyntax, Exception> {
+    let n = lean_calls::lean::expr::get_app_num_args(&get_expr(m))
+        .to_small()
+        .unwrap_or(usize::MAX);
+    if n < arity {
+        return failure(m);
+    }
+    let run = |m: &mut DelabM<'_>, d: &Obj| {
+        lean_obj::closure::Closure::from_obj(d.clone())
+            .call(m, Vec::new())
+            .map(TSyntax::from_obj)
+            .map_err(Exception::from_obj)
+    };
+    if n == arity {
+        return run(m, &x);
+    }
+    let head = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::DelabFamily>(
+        1,
+        move |m, args| {
+            let insert_explicit = args[0].unbox().unwrap_or(0) != 0;
+            let r = if insert_explicit {
+                failure(m)
+            } else {
+                let stx = lean_obj::closure::Closure::from_obj(x.clone())
+                    .call(m, Vec::new())
+                    .map(TSyntax::from_obj)
+                    .map_err(Exception::from_obj);
+                stx.and_then(|s| crate::delab_basic::annotate_term_info_unless_annotated(m, s))
+            };
+            r.map(|s| s.into_obj()).map_err(|e| e.into_obj())
+        },
+    );
+    lean_calls::lean::pretty_printer::delaborator::builtins::delab_app_core(
+        m,
+        Nat::small(n - arity),
+        head.into_obj(),
+        false,
+    )
+}
+
+/// `delabDelayedAssignedMVar`: a delayed-assigned metavariable application prints as the pending
+/// metavariable.
+pub fn delab_delayed_assigned_mvar(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
+    use lean_types::lean::metavar_context::DelayedMetavarAssignmentApi;
+    let opts = crate::delab_basic::get_options_at_curr_pos(m)?;
+    if crate::delab_options::get_pp_mvars_delayed(&opts) {
+        return failure(m);
+    }
+    let head = lean_calls::lean::expr::get_app_fn(&get_expr(m));
+    let ExprView::Mvar { mvar_id } = head.view() else {
+        return failure(m);
+    };
+    let mvar_id = mvar_id.clone();
+    use lean_types::lean::meta::basic::StateApi as _;
+    let mctx = m.inner().with_state(|s| s.mctx().clone());
+    let Some(decl) =
+        lean_calls::lean::metavar_context::get_delayed_m_var_assignment_core_q(&mctx, &mvar_id)
+            .get()
+            .cloned()
+    else {
+        return failure(m);
+    };
+    let arity = decl.fvars().len();
+    let x = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::DelabFamily>(
+        0,
+        move |m, _| {
+            delayed_body(m, &decl)
+                .map(|s| s.into_obj())
+                .map_err(|e| e.into_obj())
+        },
+    );
+    with_over_app(m, arity, x.into_obj())
+}
+
+fn delayed_body(
+    m: &mut DelabM<'_>,
+    decl: &lean_types::lean::metavar_context::DelayedMetavarAssignment,
+) -> Result<TSyntax, Exception> {
+    use lean_types::lean::metavar_context::DelayedMetavarAssignmentApi;
+    let e = get_expr(m);
+    if !crate::delab_mvar::check_delayed_mvar_assignment(m.inner_mut(), &e, decl)? {
+        return failure(m);
+    }
+    let pending = crate::delab_mvar::get_delayed_mvar_id_pending(
+        m.inner_mut(),
+        decl.mvar_id_pending().clone(),
+    )?;
+    let descr = crate::delab_mvar::mk_describe_mvar(m, pending.clone(), true)?;
+    let opts = crate::delab_basic::get_options_at_curr_pos(m)?;
+    let cond = crate::delab_options::get_pp_mvars_with_type(&opts);
+    with_type_ascription(
+        m,
+        |m| {
+            let stx = crate::delab_mvar::delab_mvar_aux(m, &pending)?;
+            let stx = crate::delab_basic::annotate_cur_pos(m, stx)?;
+            let pos = crate::delab_basic::get_pos(m);
+            let e = get_expr(m);
+            crate::delab_basic::add_delab_term_info(
+                m,
+                pos,
+                stx.raw().clone(),
+                e,
+                false,
+                lean_types::Option::none(),
+                lean_types::Option::none(),
+                lean_types::Option::some(descr),
+                true,
+            );
+            Ok(stx)
+        },
+        cond,
+    )
+}
+
+/// Port entries of the application support.
+pub mod entries5 {
+    use super::*;
+
+    /// `AppImplicitArg.canUnexpand`.
+    pub fn app_implicit_arg_can_unexpand(a: &AppImplicitArg) -> bool {
+        super::app_implicit_arg_can_unexpand(a)
+    }
+    /// `AppImplicitArg.syntax?`.
+    pub fn app_implicit_arg_syntax_q(a: AppImplicitArg) -> lean_types::Option<Syntax> {
+        match super::app_implicit_arg_syntax_q(&a) {
+            Some(s) => lean_types::Option::some(s),
+            None => lean_types::Option::none(),
+        }
+    }
+    /// `useAppExplicit`.
+    pub fn use_app_explicit(
+        m: &mut DelabM<'_>,
+        num_args: Nat,
+        kinds: LArray<ParamKind>,
+    ) -> Result<bool, Exception> {
+        let v: Vec<ParamKind> = kinds.iter().cloned().collect();
+        super::use_app_explicit(m, num_args.to_small().unwrap_or(usize::MAX), &v)
+    }
+    /// `shouldShowMotive`.
+    pub fn should_show_motive(
+        m: &mut lean_types::monad::MetaM<'_>,
+        motive: Expr,
+        opts: &lean_types::lean::data::options::Options,
+    ) -> Result<bool, Exception> {
+        super::should_show_motive(m, &motive, opts)
+    }
+    /// `appFieldNotationCandidate?`.
+    pub fn app_field_notation_candidate_q(
+        m: &mut DelabM<'_>,
+    ) -> Result<lean_types::Option<lean_types::Prod<Nat, Name>>, Exception> {
+        Ok(match super::app_field_notation_candidate_q(m)? {
+            Some((i, f)) => lean_types::Option::some(lean_types::Prod::new(Nat::small(i), f)),
+            None => lean_types::Option::none(),
+        })
+    }
+    /// `withOverApp`.
+    pub fn with_over_app(m: &mut DelabM<'_>, arity: &Nat, x: Obj) -> Result<TSyntax, Exception> {
+        super::with_over_app(m, arity.to_small().unwrap_or(usize::MAX), x)
+    }
+    /// `delabDelayedAssignedMVar`.
+    pub fn delab_delayed_assigned_mvar(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
+        super::delab_delayed_assigned_mvar(m)
+    }
+}

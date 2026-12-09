@@ -972,3 +972,132 @@ pub mod entries5 {
         super::delab_level(m, l, prec)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// SubExpr navigation (Delaborator/SubExpr.lean) and per-mdata options (Builtins.lean)
+
+fn pow4(n: usize) -> Nat {
+    (0..n).fold(Nat::small(1), |a, _| a.mul(&Nat::small(4)))
+}
+
+/// Runs `x` with the subexpression replaced by `e` at `pos`.
+pub fn with_sub_expr_at<T>(
+    m: &mut DelabM<'_>,
+    e: Expr,
+    pos: Nat,
+    x: impl FnOnce(&mut DelabM<'_>) -> R<T>,
+) -> R<T> {
+    use lean_types::lean::sub_expr::SubExpr;
+    let ctx = m.ctx().clone().with_sub_expr(SubExpr::mk(e, pos));
+    m.with_ctx(&ctx, |m| x(m))
+}
+
+/// `withAppFn x`.
+pub fn with_app_fn<T>(m: &mut DelabM<'_>, x: impl FnOnce(&mut DelabM<'_>) -> R<T>) -> R<T> {
+    let f = lean_calls::lean::expr::app_fn_bang(&get_expr(m));
+    descend(m, f, 0, x)
+}
+
+/// `withAppArg x`.
+pub fn with_app_arg<T>(m: &mut DelabM<'_>, x: impl FnOnce(&mut DelabM<'_>) -> R<T>) -> R<T> {
+    let a = lean_calls::lean::expr::app_arg_bang(&get_expr(m));
+    descend(m, a, 1, x)
+}
+
+fn num_args(e: &Expr) -> usize {
+    lean_calls::lean::expr::get_app_num_args(e)
+        .to_small()
+        .unwrap_or(usize::MAX)
+}
+
+/// `withBoundedAppFn maxArgs xf`.
+pub fn with_bounded_app_fn<T>(
+    m: &mut DelabM<'_>,
+    max_args: usize,
+    x: impl FnOnce(&mut DelabM<'_>) -> R<T>,
+) -> R<T> {
+    let e = get_expr(m);
+    let n = max_args.min(num_args(&e));
+    let pos = get_pos(m).mul(&pow4(n));
+    let f = lean_calls::lean::expr::get_bounded_app_fn(Nat::small(n), &e);
+    with_sub_expr_at(m, f, pos, x)
+}
+
+/// `withNaryFn x`.
+pub fn with_nary_fn<T>(m: &mut DelabM<'_>, x: impl FnOnce(&mut DelabM<'_>) -> R<T>) -> R<T> {
+    let e = get_expr(m);
+    let pos = get_pos(m).mul(&pow4(num_args(&e)));
+    with_sub_expr_at(m, lean_calls::lean::expr::get_app_fn(&e), pos, x)
+}
+
+/// `withNaryArg argIdx x`.
+pub fn with_nary_arg<T>(
+    m: &mut DelabM<'_>,
+    idx: usize,
+    x: impl FnOnce(&mut DelabM<'_>) -> R<T>,
+) -> R<T> {
+    let e = get_expr(m);
+    let e2 = e.clone();
+    let args = lean_calls::lean::expr::get_app_args(e);
+    let n = args.len();
+    let pos = get_pos(m)
+        .mul(&pow4(n.saturating_sub(idx)))
+        .add(&Nat::small(1));
+    // callers pass an index below the argument count
+    let arg = match args.get(idx) {
+        Some(a) => a.clone(),
+        None => lean_calls::lean::expr::get_arg_bang(&e2, &Nat::small(idx), &Nat::small(n)),
+    };
+    with_sub_expr_at(m, arg, pos, x)
+}
+
+/// `withMDataExpr x` at an `mdata` node: its expression, at the same position.
+pub fn with_mdata_expr<T>(m: &mut DelabM<'_>, x: impl FnOnce(&mut DelabM<'_>) -> R<T>) -> R<T> {
+    let e = get_expr(m);
+    let ExprView::Mdata { expr, .. } = e.view() else {
+        // `withMDataExpr` is only called at an `mdata` node
+        return x(m);
+    };
+    let inner = expr.clone();
+    let pos = get_pos(m);
+    with_sub_expr_at(m, inner, pos, x)
+}
+
+/// `withMDataOptions x`: the `pp.*` entries of an `mdata` node become options at this position.
+pub fn with_mdata_options<T>(m: &mut DelabM<'_>, x: impl FnOnce(&mut DelabM<'_>) -> R<T>) -> R<T> {
+    use lean_types::lean::data::kv_map::KVMapApi;
+    let e = get_expr(m);
+    let ExprView::Mdata { data_0: data, .. } = e.view() else {
+        return x(m);
+    };
+    let pos = get_pos(m);
+    let cmp = |a: &Nat, b: &Nat| a.cmp(b);
+    let pp = name(&["pp"]);
+    let mut per_pos: TreeMap<Nat, Options> = m.ctx().options_per_pos().clone();
+    for kv in data.entries().iter() {
+        use lean_types::ProdApi;
+        let (k, v) = (kv.fst().clone(), kv.snd().clone());
+        if lean_calls::lean::data::name::is_prefix_of(&pp, &k) {
+            let opts = per_pos
+                .get(cmp, &pos)
+                .cloned()
+                .unwrap_or_else(|| lean_calls::lean::data::options::EMPTY.get().clone());
+            per_pos = per_pos.insert(
+                cmp,
+                pos.clone(),
+                lean_calls::lean::data::options::insert(opts, k, v),
+            );
+        }
+    }
+    let ctx = m.ctx().clone().with_options_per_pos(per_pos);
+    m.with_ctx(&ctx, |m| with_mdata_expr(m, x))
+}
+
+/// `withMDatasOptions x`: `withMDataOptions` through every `mdata` layer.
+pub fn with_mdatas_options<T>(m: &mut DelabM<'_>, x: impl FnOnce(&mut DelabM<'_>) -> R<T>) -> R<T> {
+    if lean_calls::lean::expr::is_m_data(&get_expr(m)) {
+        with_mdata_options(m, |m| with_mdatas_options(m, x))
+    } else {
+        x(m)
+    }
+}
