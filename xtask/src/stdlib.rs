@@ -10,7 +10,7 @@
 
 use crate::symbols::Library;
 use crate::util::{self, Args};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::SystemTime;
@@ -659,6 +659,88 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     }
     let mut ported: BTreeSet<&str> = BTreeSet::new();
     let mut originals = Vec::new();
+    // Callers in a module's own C are compiled seeing its originals' bodies, and clang optimizes
+    // the calls against them: an argument the original ignores is left undefined at the call site
+    // (and facts about the original's result could be propagated), while the call reaches the
+    // Rust definition every caller binds to, which then reads garbage: check mode's state
+    // snapshots read every slot, and a port may read context its original did not. So a module
+    // whose functions Rust replaces is compiled again with those functions declared weak
+    // (`#pragma weak`), which clang treats as interposable: no interprocedural assumptions and no
+    // inlining of them; the module's other code is compiled as before (spec 002 DEC-8, FR9).
+    let weak_candidates: Vec<(&Unit, Vec<String>)> = units
+        .iter()
+        .filter(|u| SLEAN_PACKAGES.contains(&u.package) || u.package == "Lake")
+        .map(|u| -> Result<Option<(&Unit, Vec<String>)>, String> {
+            let defs = crate::symbols::object_definitions(&u.o)?;
+            let locations = crate::symbols::object_symbol_locations(&u.o)?;
+            let functions: Vec<String> = defs
+                .iter()
+                .filter(|s| replaced.contains(*s))
+                .filter(|s| locations.get(*s).is_some_and(|(_, _, function)| *function))
+                .cloned()
+                .collect();
+            Ok((!functions.is_empty()).then_some((u, functions)))
+        })
+        .collect::<Result<Vec<_>, String>>()?
+        .into_iter()
+        .flatten()
+        .collect();
+    let weak_results = util::par_map(&weak_candidates, jobs, |(u, functions)| {
+        let h = lib_dir.join("orig").join(format!("{}.weak.h", u.module));
+        let o = lib_dir.join("orig").join(format!("{}.weak.o", u.module));
+        let header: String = functions
+            .iter()
+            .map(|s| format!("#pragma weak {s}\n"))
+            .collect();
+        if std::fs::read_to_string(&h).ok().as_deref() != Some(header.as_str()) {
+            std::fs::write(&h, &header).map_err(|e| format!("{}: {e}", h.display()))?;
+        }
+        let fresh = match (mtime(&o), mtime(&u.o), mtime(&h)) {
+            (Some(o), Some(plain), Some(h)) => o > plain && o > h,
+            _ => false,
+        };
+        if !fresh {
+            let output = Command::new(&cc)
+                .args(&flags)
+                .arg("-include")
+                .arg(&h)
+                .arg("-c")
+                .arg(&u.c)
+                .arg("-o")
+                .arg(&o)
+                .output()
+                .map_err(|e| format!("{cc}: {e}"))?;
+            if !output.status.success() {
+                let _ = std::fs::remove_file(&o);
+                return Err(format!(
+                    "{} (replaced functions weak):\n{}",
+                    u.c.display(),
+                    String::from_utf8_lossy(&output.stderr)
+                ));
+            }
+        }
+        // Every replaced function must have come out weak, or its callers were compiled against
+        // its body.
+        let weak = crate::symbols::object_weak_definitions(&o)?;
+        let strong: Vec<&str> = functions
+            .iter()
+            .filter(|s| !weak.contains(*s))
+            .map(String::as_str)
+            .collect();
+        if !strong.is_empty() {
+            return Err(format!(
+                "{}: replaced functions still strong after `#pragma weak`: {}",
+                o.display(),
+                strong.join(" ")
+            ));
+        }
+        Ok((u.module.clone(), o))
+    });
+    let mut weak_objects: BTreeMap<String, PathBuf> = BTreeMap::new();
+    for r in weak_results {
+        let (module, o) = r?;
+        weak_objects.insert(module, o);
+    }
     // Lake's ported modules' originals: only slean's `lake` links Lake.
     let mut lake_originals = Vec::new();
     // Every partly defined module, reported together.
@@ -768,8 +850,10 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         // port's initializer aliases) and common symbols are renamed instead, the module's
         // references with them, so the original's code reads its own initialized storage before
         // the port's initializer has run.
-        let locations = crate::symbols::object_symbol_locations(&u.o)?;
-        let zeroed = crate::symbols::object_data_symbols(&u.o)?;
+        // The module compiled with its replaced functions weak (above).
+        let obj = weak_objects.get(&u.module).unwrap_or(&u.o);
+        let locations = crate::symbols::object_symbol_locations(obj)?;
+        let zeroed = crate::symbols::object_data_symbols(obj)?;
         let mut renamed = String::new();
         let mut args = vec![format!("--redefine-syms={}", map.display())];
         for s in defs.iter().filter(|s| replaced.contains(*s)) {
@@ -790,7 +874,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         std::fs::write(&opts, args.join("\n")).map_err(|e| e.to_string())?;
         let status = Command::new("objcopy")
             .arg(format!("@{}", opts.display()))
-            .arg(&u.o)
+            .arg(obj)
             .arg(&orig)
             .status()
             .map_err(|e| format!("objcopy: {e}"))?;
