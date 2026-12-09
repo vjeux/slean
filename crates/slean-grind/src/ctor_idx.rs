@@ -2,8 +2,7 @@
 //! Apache 2.0): `T.ctorIdx a` propagated upward once `a`'s class holds a constructor
 //! application (cf. the `reduceCtorIdx` simproc).
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; written for
-//! export! (`ports.pending.txt` until the batch's landing gate).
+//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from export!.
 
 use crate::handles::{Res, core, meta, panic_m, sym};
 use lean_calls::lean::environment::contains_on_branch;

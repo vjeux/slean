@@ -4,7 +4,7 @@
 //! disequalities, storage as bounds, and the inequalities the core propagates.
 //!
 //! Safe code over lean-types handles and lean-containers, calling compiled Lean through
-//! lean-calls; written for export! (`ports.pending.txt` until the batch's landing gate).
+//! lean-calls; entries from export!.
 
 use super::nat::nat_to_int;
 use super::norm::to_linear_expr;

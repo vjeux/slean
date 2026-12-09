@@ -4,7 +4,7 @@
 //! nonnegative parts.
 //!
 //! Safe code over lean-types handles and lean-containers, calling compiled Lean through
-//! lean-calls; written for export! (`ports.pending.txt` until the batch's landing gate).
+//! lean-calls; entries from export!.
 
 use super::util::{get, modify};
 use crate::handles::{Res, meta, sym};

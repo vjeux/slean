@@ -4,7 +4,7 @@
 //! triviality tests.
 //!
 //! Safe code over lean-types handles and lean-containers, calling compiled Lean through
-//! lean-calls; written for export! (`ports.pending.txt` until the batch's landing gate).
+//! lean-calls; entries from export!.
 
 use crate::arith::util::{is_int_type, is_nat_type, quote_if_arith_term, shrink};
 use crate::handles::{Res, config, meta, throw_error};

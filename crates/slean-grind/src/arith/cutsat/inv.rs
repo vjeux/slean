@@ -3,8 +3,7 @@
 //! `assert!`. A violation prints Lean's panic message (the compiled code's literal) and throws
 //! the default exception, as the panic's `default` action does.
 //!
-//! Safe code over lean-types handles and lean-containers; written for export!
-//! (`ports.pending.txt` until the batch's landing gate).
+//! Safe code over lean-types handles and lean-containers; entries from export!.
 
 use super::util::{
     at, elim_eqs, eliminated, get, get_occurs_of, idx, inconsistent, nat_cmp, poly_is_sorted,

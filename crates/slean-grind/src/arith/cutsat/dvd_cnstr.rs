@@ -4,7 +4,7 @@
 //! on the same variable), and propagates `∣` facts on `Int` and `Nat` from the core.
 //!
 //! Safe code over lean-types handles and lean-containers, calling compiled Lean through
-//! lean-calls; written for export! (`ports.pending.txt` until the batch's landing gate).
+//! lean-calls; entries from export!.
 
 use super::util::{
     at, dvd_is_trivial, dvd_pp, dvd_satisfied, dvd_throw_unexpected, eq_pp, get, get_var, idx,
@@ -370,4 +370,9 @@ pub fn entry_propagate_int_dvd(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 /// `propagateNatDvd`'s C entry signature.
 pub fn entry_propagate_nat_dvd(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     propagate_nat_dvd(g, &e)
+}
+
+/// `propagateDvd`'s C entry signature.
+pub fn entry_propagate_dvd(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    propagate_dvd(g, &e)
 }

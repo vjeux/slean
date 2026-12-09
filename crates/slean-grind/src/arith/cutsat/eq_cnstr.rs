@@ -5,7 +5,7 @@
 //! `Int`, `Nat` and embedded-type terms.
 //!
 //! Safe code over lean-types handles and lean-containers, calling compiled Lean through
-//! lean-calls; written for export! (`ports.pending.txt` until the batch's landing gate).
+//! lean-calls; entries from export!.
 
 use super::le_cnstr::{self, is_neg_eq};
 use super::nat::{is_nat_term, mk_nat_var, nat_to_int};

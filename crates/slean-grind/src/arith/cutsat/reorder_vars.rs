@@ -4,7 +4,7 @@
 //! it again.
 //!
 //! Safe code over lean-types handles and lean-containers, calling compiled Lean through
-//! lean-calls; written for export! (`ports.pending.txt` until the batch's landing gate).
+//! lean-calls; entries from export!.
 
 use super::dvd_cnstr;
 use super::eq_cnstr::{diseq_assert, diseq_norm, eq_norm};

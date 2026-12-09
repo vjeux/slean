@@ -3,8 +3,7 @@
 //! `getDiseqFor?`, which looks the equality up in the goal's congruence table (hashed through
 //! the E-graph), stays Lean's and is called through lean-calls.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; written for
-//! export! (`ports.pending.txt` until the batch's landing gate).
+//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from export!.
 
 use crate::handles::{Res, panic_m, throw_error};
 use lean_calls::lean::meta::app_builder::mk_of_eq_false_core;

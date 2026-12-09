@@ -2,8 +2,7 @@
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): `Int` terms converted inside cutsat to
 //! `Int.Internal.Linear.Expr` (terms of other types reach cutsat after the preprocessor ran).
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; written for
-//! export! (`ports.pending.txt` until the batch's landing gate).
+//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from export!.
 
 use super::var::mk_var;
 use crate::handles::{Res, meta, sym};
