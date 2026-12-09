@@ -130,6 +130,26 @@ lean_obj::export! {
         fn l___private_Lean_Elab_App_0__Lean_Elab_Term_hasOptAutoParams(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Elab_App_0__Lean_Elab_Term_hasOptAutoParams___boxed;
     }
+    port "_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.findNamedArgDependsOn?" = crate::app::find_named_arg_depends_on_q {
+        fn l___private_Lean_Elab_App_0__Lean_Elab_Term_ElabAppArgs_findNamedArgDependsOn_x3f(x0: lean_types::lean::expr::Expr, x1: lean_types::List<lean_types::lean::elab::arg::NamedArg>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::lean::elab::arg::NamedArg> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_App_0__Lean_Elab_Term_ElabAppArgs_findNamedArgDependsOn_x3f___boxed;
+    }
+    port "_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.getResultingTypeCore?" = crate::app::get_resulting_type_core_q {
+        fn l___private_Lean_Elab_App_0__Lean_Elab_Term_ElabAppArgs_getResultingTypeCore_x3f(x0: bool, x1: bool, x2: &lean_obj::Nat, x3: lean_obj::Nat, x4: lean_obj::Nat, x5: lean_types::List<lean_types::lean::elab::arg::NamedArg>, x6: lean_types::lean::expr::Expr, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_App_0__Lean_Elab_Term_ElabAppArgs_getResultingTypeCore_x3f___boxed;
+    }
+    port "_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.getResultingTypeCore?.main'" = crate::app::get_resulting_type_core_q_main_prime {
+        fn l___private_Lean_Elab_App_0__Lean_Elab_Term_ElabAppArgs_getResultingTypeCore_x3f_main_x27(x0: bool, x1: bool, x2: &lean_obj::Nat, x3: lean_obj::Nat, x4: lean_obj::Nat, x5: lean_types::List<lean_types::lean::elab::arg::NamedArg>, x6: lean_types::lean::expr::Expr, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_App_0__Lean_Elab_Term_ElabAppArgs_getResultingTypeCore_x3f_main_x27___boxed;
+    }
+    port "_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.getResultingTypeCore?.finalize'" = crate::app::get_resulting_type_core_q_finalize_prime {
+        fn l___private_Lean_Elab_App_0__Lean_Elab_Term_ElabAppArgs_getResultingTypeCore_x3f_finalize_x27(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_App_0__Lean_Elab_Term_ElabAppArgs_getResultingTypeCore_x3f_finalize_x27___boxed;
+    }
+    port "_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.shouldPropagateExpectedTypeFor" = crate::app::should_propagate_expected_type_for {
+        fn l___private_Lean_Elab_App_0__Lean_Elab_Term_ElabAppArgs_shouldPropagateExpectedTypeFor(x0: lean_types::lean::elab::arg::Arg) -> bool;
+        boxed l___private_Lean_Elab_App_0__Lean_Elab_Term_ElabAppArgs_shouldPropagateExpectedTypeFor___boxed;
+    }
 }
 
 lean_obj::export! {
