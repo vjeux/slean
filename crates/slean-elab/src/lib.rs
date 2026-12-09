@@ -13,6 +13,7 @@ pub mod command {
     pub mod with_weak_namespace;
 }
 pub mod config;
+pub mod decl_modifiers;
 pub mod decl_util;
 pub mod declaration_range;
 pub mod error_utils;

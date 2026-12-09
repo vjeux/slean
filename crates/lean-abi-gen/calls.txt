@@ -192,7 +192,6 @@ Lean.Elab.ParseImportsFast
 Lean.Data.NameMap.Basic
 Lean.DeprecatedModule
 Lean.Util.Path
-Lean.Compiler.ModPkgExt
 Lean.Elab.Import
 Lean.Language.Basic
 # Frontend batch 3: Lean.Elab.InfoTree.{Basic,InlayHints,Util} ports (callees and their own specializations)
