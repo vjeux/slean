@@ -1723,12 +1723,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_App, runtime_initialize_Lean_Elab_BuiltinNotation] meta [];
     forward [
-        l_Lean_Elab_Term_Op_elabBinRel(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.Op.elabBinRel def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_Op_elabBinRelCore(u8, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.Op.elabBinRelCore def (UInt8, TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_Op_elabBinRelCore___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.Op.elabBinRelCore (boxed)
-        l_Lean_Elab_Term_Op_elabBinRelNoProp(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.Op.elabBinRelNoProp def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_Op_elabBinRelNoProp___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.Op.elabBinRelNoProp (boxed)
-        l_Lean_Elab_Term_Op_elabBinRel___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.Op.elabBinRel (boxed)
         l_Lean_Elab_Term_elabForIn(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabForIn def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Term_elabForIn___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabForIn (boxed)
         l_Lean_Elab_Term_elabForIn_x27(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabForIn' def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -1800,6 +1794,22 @@ lean_obj::export! {
     port "Lean.Elab.Term.Op.elabDefaultOrNonempty" = crate::extra::elab_default_or_nonempty {
         fn l_Lean_Elab_Term_Op_elabDefaultOrNonempty(x0: &lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
         boxed l_Lean_Elab_Term_Op_elabDefaultOrNonempty___boxed;
+    }
+    port "_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.elabBinRelCore.toBoolIfNecessary" = crate::extra::elab_bin_rel_core_to_bool_if_necessary {
+        fn l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_elabBinRelCore_toBoolIfNecessary(x0: bool, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_elabBinRelCore_toBoolIfNecessary___boxed;
+    }
+    port "Lean.Elab.Term.Op.elabBinRelCore" = crate::extra::elab_bin_rel_core {
+        fn l_Lean_Elab_Term_Op_elabBinRelCore(x0: bool, x1: lean_types::init::prelude::Syntax, x2: lean_types::Option<lean_types::lean::expr::Expr>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_Op_elabBinRelCore___boxed;
+    }
+    port "Lean.Elab.Term.Op.elabBinRel" = crate::extra::elab_bin_rel {
+        fn l_Lean_Elab_Term_Op_elabBinRel(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_Op_elabBinRel___boxed;
+    }
+    port "Lean.Elab.Term.Op.elabBinRelNoProp" = crate::extra::elab_bin_rel_no_prop {
+        fn l_Lean_Elab_Term_Op_elabBinRelNoProp(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_Op_elabBinRelNoProp___boxed;
     }
 }
 

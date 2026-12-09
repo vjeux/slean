@@ -572,3 +572,7 @@ Lean.Elab.Term.Op.elabLeftact = extra::elab_leftact
 Lean.Elab.Term.Op.elabRightact = extra::elab_rightact
 Lean.Elab.Term.Op.elabUnOp = extra::elab_un_op
 Lean.Elab.Term.Op.elabDefaultOrNonempty = extra::elab_default_or_nonempty
+_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.elabBinRelCore.toBoolIfNecessary = extra::elab_bin_rel_core_to_bool_if_necessary
+Lean.Elab.Term.Op.elabBinRelCore = extra::elab_bin_rel_core
+Lean.Elab.Term.Op.elabBinRel = extra::elab_bin_rel
+Lean.Elab.Term.Op.elabBinRelNoProp = extra::elab_bin_rel_no_prop

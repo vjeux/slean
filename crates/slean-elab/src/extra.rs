@@ -17,7 +17,7 @@ use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::monad::{MetaM, TermFamily, TermM};
 use lean_types::prelude::*;
-use lean_types::{ListApi, Option as LOption, OptionApi};
+use lean_types::{List, ListApi, Option as LOption, OptionApi};
 
 type Result<T> = core::result::Result<T, Exception>;
 
@@ -594,4 +594,158 @@ pub fn elab_default_or_nonempty(
             .map(|_| unreachable!("throwError returns no value"));
     }
     lean_calls::lean::meta::sorry::mk_labeled_sorry(m.inner_mut(), expected_type, false, true)
+}
+
+static ELAB_BINREL: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Elab", "binrel"]));
+static BOOL: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Bool"]));
+
+fn bool_const() -> Expr {
+    Expr::r#const(BOOL.get().clone(), List::from_vec(vec![]))
+}
+
+/// `withNewMCtxDepth <| isDefEq t (mkSort Level.zero)`: whether `t` is `Prop` without assigning
+/// outer metavariables.
+fn is_prop_at_new_depth(m: &mut TermM<'_>, t: Expr) -> Result<bool> {
+    use lean_types::lean::level::{Level, LevelApi};
+    let k = action(move |m| {
+        let b = lean_calls::lean::meta::basic::is_expr_def_eq(
+            m.inner_mut(),
+            t,
+            Expr::sort(Level::zero()),
+        )?;
+        Ok(Obj::boxed(b as usize))
+    });
+    let r =
+        lean_calls::lean::elab::extra::with_new_mctx_depth_at_to_bool_if_necessary(m, k, false)?;
+    Ok(r.unbox() == Some(1))
+}
+
+/// `elabBinRelCore.toBoolIfNecessary noProp e`: with `noProp`, a proposition coerced to `Bool`.
+pub fn elab_bin_rel_core_to_bool_if_necessary(
+    m: &mut TermM<'_>,
+    no_prop: bool,
+    e: Expr,
+) -> Result<Expr> {
+    if no_prop {
+        let t = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e.clone())?;
+        if is_prop_at_new_depth(m, t)? {
+            return lean_calls::lean::elab::term::term_elab_m::ensure_has_type(
+                m,
+                LOption::some(bool_const()),
+                e,
+                LOption::none(),
+                LOption::none(),
+            );
+        }
+    }
+    Ok(e)
+}
+
+/// `elabBinRelCore noProp stx expectedType?`: `binrel% R x y` (and `binrel_no_prop%`): `R x y`
+/// with both sides elaborated as one `binop%` tree, without the expected type.
+pub fn elab_bin_rel_core(
+    m: &mut TermM<'_>,
+    no_prop: bool,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> Result<Expr> {
+    use lean_calls::init::prelude::get_arg;
+    let arg = |i: u64| get_arg(&stx, &Nat::from_u64(i));
+    let f_stx = arg(1);
+    let Some(f) = tem::resolve_id_q(m, f_stx.clone(), LString::new("term"), false)?
+        .get()
+        .cloned()
+    else {
+        let id = lean_calls::init::prelude::get_id(&f_stx);
+        return lean_calls::lean::elab::extra::throw_unknown_constant_at_extra(m, &f_stx, id)
+            .map(|_| unreachable!("throwUnknownConstantAt returns no value"));
+    };
+    let (lhs_stx, rhs_stx) = (arg(2), arg(3));
+    let k = action(move |m| {
+        let lhs = {
+            let l = lhs_stx.clone();
+            tem::with_ref(m, &lhs_stx, move |m| {
+                lean_calls::lean::elab::extra::to_tree(m, l)
+            })?
+        };
+        let rhs = {
+            let r = rhs_stx.clone();
+            tem::with_ref(m, &rhs_stx, move |m| {
+                lean_calls::lean::elab::extra::to_tree(m, r)
+            })?
+        };
+        let tree = Tree::binop(
+            stx.clone(),
+            BinOpKind::Regular,
+            f.clone(),
+            lhs.clone(),
+            rhs.clone(),
+        );
+        let r = lean_calls::lean::elab::extra::analyze(m, tree.clone(), LOption::none())?;
+        let r2 = r.clone();
+        slean_core::rt::trace::trace(m, ELAB_BINREL.get(), move || analyze_msg(&r2))?;
+        let Some(max_type) = r.max_q().get().cloned().filter(|_| !r.has_uncomparable()) else {
+            let lhs = to_expr_core(m, lhs)?;
+            let rhs = to_expr_core(m, rhs)?;
+            let lhs = tem::with_ref(m, &lhs_stx, |m| {
+                elab_bin_rel_core_to_bool_if_necessary(m, no_prop, lhs)
+            })?;
+            let rhs = tem::with_ref(m, &rhs_stx, |m| {
+                elab_bin_rel_core_to_bool_if_necessary(m, no_prop, rhs)
+            })?;
+            let lhs_type = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), lhs.clone())?;
+            let rhs = tem::with_ref(m, &rhs_stx, |m| {
+                lean_calls::lean::elab::term::term_elab_m::ensure_has_type(
+                    m,
+                    LOption::some(lhs_type),
+                    rhs,
+                    LOption::none(),
+                    LOption::none(),
+                )
+            })?;
+            let e = crate::app::elab_app_args(
+                m,
+                f,
+                LArray::new(),
+                LArray::from_vec(vec![Arg::expr(lhs), Arg::expr(rhs)]),
+                expected_type_q,
+                false,
+                false,
+                false,
+            )?;
+            return Ok(e.into_obj());
+        };
+        let mut max_type = max_type;
+        if no_prop && is_prop_at_new_depth(m, max_type.clone())? {
+            max_type = bool_const();
+        }
+        let tree = apply_coe(m, tree, max_type, true)?;
+        let result = to_expr_core(m, tree)?;
+        let res2 = result.clone();
+        slean_core::rt::trace::trace(m, ELAB_BINREL.get(), move || {
+            MessageData::compose(text("result: "), lean_calls::lean::message::of_expr(res2))
+        })?;
+        Ok(result.into_obj())
+    });
+    Ok(Expr::from_obj(
+        crate::synthetic_m_vars::with_synthesize_light_imp(m, k)?,
+    ))
+}
+
+/// `elabBinRel` (`elabBinRelCore false`).
+pub fn elab_bin_rel(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> Result<Expr> {
+    elab_bin_rel_core(m, false, stx, expected_type_q)
+}
+
+/// `elabBinRelNoProp` (`elabBinRelCore true`).
+pub fn elab_bin_rel_no_prop(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> Result<Expr> {
+    elab_bin_rel_core(m, true, stx, expected_type_q)
 }
