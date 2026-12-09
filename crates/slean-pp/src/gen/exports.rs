@@ -85,18 +85,10 @@ lean_obj::export! {
         l_Lean_PrettyPrinter_Delaborator_OmissionReason_proof_elim___redArg(O, O) -> O; // Lean.PrettyPrinter.Delaborator.OmissionReason.proof.elim._redArg def (TObject, TObject) : TObject
         l_Lean_PrettyPrinter_Delaborator_OmissionReason_string_elim(O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.OmissionReason.string.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_PrettyPrinter_Delaborator_OmissionReason_string_elim___redArg(O, O) -> O; // Lean.PrettyPrinter.Delaborator.OmissionReason.string.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_delabLevel(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabLevel def (TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_delabLevel___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabLevel (boxed)
         l_Lean_PrettyPrinter_Delaborator_failure(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.failure def (Erased, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_Delaborator_failure___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.failure (boxed)
         l_Lean_PrettyPrinter_Delaborator_failure___redArg() -> O; // Lean.PrettyPrinter.Delaborator.failure._redArg def (Void) : Object
         l_Lean_PrettyPrinter_Delaborator_failure___redArg___boxed(O) -> O; // Lean.PrettyPrinter.Delaborator.failure._redArg (boxed)
-        l_Lean_PrettyPrinter_Delaborator_getPPOption(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.getPPOption def (Erased, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_getPPOption___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.getPPOption (boxed)
-        l_Lean_PrettyPrinter_Delaborator_getPPOption___redArg(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.getPPOption._redArg def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_getPPOption___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.getPPOption._redArg (boxed)
-        l_Lean_PrettyPrinter_Delaborator_getUnusedName(O, O, u8, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.getUnusedName def (@& TObject, @& Object, UInt8, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_getUnusedName___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.getUnusedName (boxed)
         l_Lean_PrettyPrinter_Delaborator_instInhabitedDelabM(O) -> O; // Lean.PrettyPrinter.Delaborator.instInhabitedDelabM def (Erased) : Object
         l_Lean_PrettyPrinter_Delaborator_instInhabitedDelabM___redArg() -> O; // Lean.PrettyPrinter.Delaborator.instInhabitedDelabM._redArg def (Void) : Object
         l_Lean_PrettyPrinter_Delaborator_instInhabitedDelabM___redArg___boxed(O) -> O; // Lean.PrettyPrinter.Delaborator.instInhabitedDelabM._redArg (boxed)
@@ -105,28 +97,14 @@ lean_obj::export! {
         l_Lean_PrettyPrinter_Delaborator_instOrElseDelabM(O) -> O; // Lean.PrettyPrinter.Delaborator.instOrElseDelabM def (Erased) : Object
         l_Lean_PrettyPrinter_Delaborator_instOrElseDelabM___redArg() -> O; // Lean.PrettyPrinter.Delaborator.instOrElseDelabM._redArg def (Void) : Object
         l_Lean_PrettyPrinter_Delaborator_instOrElseDelabM___redArg___boxed(O) -> O; // Lean.PrettyPrinter.Delaborator.instOrElseDelabM._redArg (boxed)
-        l_Lean_PrettyPrinter_Delaborator_mkAnnotatedIdent(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.mkAnnotatedIdent def (TObject, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_mkAnnotatedIdent___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.mkAnnotatedIdent (boxed)
         l_Lean_PrettyPrinter_Delaborator_orElse(O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.orElse def (Erased, Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_Delaborator_orElse___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.orElse (boxed)
         l_Lean_PrettyPrinter_Delaborator_orElse___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.orElse._redArg def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_Delaborator_orElse___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.orElse._redArg (boxed)
-        l_Lean_PrettyPrinter_Delaborator_whenNotPPOption(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.whenNotPPOption def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_whenNotPPOption___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.whenNotPPOption (boxed)
-        l_Lean_PrettyPrinter_Delaborator_whenPPOption(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.whenPPOption def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_whenPPOption___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.whenPPOption (boxed)
         l_Lean_PrettyPrinter_Delaborator_withBindingBodyUnusedName(O, O, u8, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.withBindingBodyUnusedName def (Erased, Object, UInt8, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_Delaborator_withBindingBodyUnusedName___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.withBindingBodyUnusedName (boxed)
         l_Lean_PrettyPrinter_Delaborator_withBindingBodyUnusedName___redArg(O, u8, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.withBindingBodyUnusedName._redArg def (Object, UInt8, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_Delaborator_withBindingBodyUnusedName___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.withBindingBodyUnusedName._redArg (boxed)
-        l_Lean_PrettyPrinter_Delaborator_withIncDepth(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.withIncDepth def (Erased, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_withIncDepth___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.withIncDepth (boxed)
-        l_Lean_PrettyPrinter_Delaborator_withIncDepth___redArg(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.withIncDepth._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_withIncDepth___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.withIncDepth._redArg (boxed)
-        l_Lean_PrettyPrinter_Delaborator_withOptionAtCurrPos(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.withOptionAtCurrPos def (Erased, TObject, Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_withOptionAtCurrPos___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.withOptionAtCurrPos (boxed)
-        l_Lean_PrettyPrinter_Delaborator_withOptionAtCurrPos___redArg(O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.withOptionAtCurrPos._redArg def (TObject, Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_withOptionAtCurrPos___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.withOptionAtCurrPos._redArg (boxed)
         l_Lean_PrettyPrinter_delab(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.delab def (Object, TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_delabCore(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.delabCore def (Erased, Object, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_delabCore___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.delabCore (boxed)
@@ -222,6 +200,41 @@ lean_obj::export! {
         fn l_Lean_PrettyPrinter_Delaborator_shouldOmitProof(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio bool via lean_types::monad::DelabM<'_>;
         boxed l_Lean_PrettyPrinter_Delaborator_shouldOmitProof___boxed;
     }
+    port "Lean.PrettyPrinter.Delaborator.getUnusedName" = crate::delab_basic::entries5::get_unused_name {
+        fn l_Lean_PrettyPrinter_Delaborator_getUnusedName(x0: &lean_types::init::prelude::Name, x1: &lean_types::lean::expr::Expr, x2: bool, x3: &lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::init::prelude::Name via lean_types::monad::DelabM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_getUnusedName___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.mkAnnotatedIdent" = crate::delab_basic::entries5::mk_annotated_ident {
+        fn l_Lean_PrettyPrinter_Delaborator_mkAnnotatedIdent(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_mkAnnotatedIdent___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.withOptionAtCurrPos" = crate::delab_basic::entries5::with_option_at_curr_pos {
+        fn l_Lean_PrettyPrinter_Delaborator_withOptionAtCurrPos(x0: _ O, x1: lean_types::init::prelude::Name, x2: lean_types::lean::data::kv_map::DataValue, x3: lean_obj::Obj, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::DelabM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_withOptionAtCurrPos___boxed;
+        red_arg l_Lean_PrettyPrinter_Delaborator_withOptionAtCurrPos___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_PrettyPrinter_Delaborator_withOptionAtCurrPos___redArg___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.getPPOption" = crate::delab_basic::entries5::get_pp_option {
+        fn l_Lean_PrettyPrinter_Delaborator_getPPOption(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::DelabM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_getPPOption___boxed;
+        red_arg l_Lean_PrettyPrinter_Delaborator_getPPOption___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_PrettyPrinter_Delaborator_getPPOption___redArg___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.whenPPOption" = crate::delab_basic::entries5::when_pp_option {
+        fn l_Lean_PrettyPrinter_Delaborator_whenPPOption(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_whenPPOption___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.whenNotPPOption" = crate::delab_basic::entries5::when_not_pp_option {
+        fn l_Lean_PrettyPrinter_Delaborator_whenNotPPOption(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_whenNotPPOption___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.withIncDepth" = crate::delab_basic::entries5::with_inc_depth {
+        fn l_Lean_PrettyPrinter_Delaborator_withIncDepth(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::DelabM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_withIncDepth___boxed;
+        red_arg l_Lean_PrettyPrinter_Delaborator_withIncDepth___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_PrettyPrinter_Delaborator_withIncDepth___redArg___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.delabLevel" = crate::delab_basic::entries5::delab_level {
+        fn l_Lean_PrettyPrinter_Delaborator_delabLevel(x0: lean_types::lean::level::Level, x1: &lean_obj::Nat, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_delabLevel___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -239,8 +252,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_PrettyPrinter_Delaborator_Basic, runtime_initialize_Lean_PrettyPrinter_Delaborator_Metavariable, runtime_initialize_Lean_Meta_CoeAttr, runtime_initialize_Lean_Meta_Structure, runtime_initialize_Lean_PrettyPrinter_Formatter, runtime_initialize_Lean_PrettyPrinter_Parenthesizer] meta [runtime_initialize_Lean_Parser_Command, runtime_initialize_Lean_PrettyPrinter_Delaborator_DeclWithSig];
     forward [
-        l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_canUnexpand(O) -> u8; // Lean.PrettyPrinter.Delaborator.AppImplicitArg.canUnexpand def (@& TObject) : UInt8
-        l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_canUnexpand___boxed(O) -> O; // Lean.PrettyPrinter.Delaborator.AppImplicitArg.canUnexpand (boxed)
         l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_ctorElim(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.AppImplicitArg.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
         l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.AppImplicitArg.ctorElim (boxed)
         l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_ctorElim___redArg(O, O) -> O; // Lean.PrettyPrinter.Delaborator.AppImplicitArg.ctorElim._redArg def (TObject, TObject) : TObject
@@ -252,11 +263,6 @@ lean_obj::export! {
         l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_regular_elim___redArg(O, O) -> O; // Lean.PrettyPrinter.Delaborator.AppImplicitArg.regular.elim._redArg def (TObject, TObject) : TObject
         l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_skip_elim(O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.AppImplicitArg.skip.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_skip_elim___redArg(O, O) -> O; // Lean.PrettyPrinter.Delaborator.AppImplicitArg.skip.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_syntax_x3f(O) -> O; // Lean.PrettyPrinter.Delaborator.AppImplicitArg.syntax? def (TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_appFieldNotationCandidate_x3f(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.appFieldNotationCandidate? def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_appFieldNotationCandidate_x3f___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.appFieldNotationCandidate? (boxed)
-        l_Lean_PrettyPrinter_Delaborator_coeDelaborator(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.coeDelaborator def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_coeDelaborator___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.coeDelaborator (boxed)
         l_Lean_PrettyPrinter_Delaborator_delabApp(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabApp def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_Delaborator_delabAppCore(O, O, u8, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabAppCore def (TObject, Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_Delaborator_delabAppCore___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabAppCore (boxed)
@@ -267,18 +273,12 @@ lean_obj::export! {
         l_Lean_PrettyPrinter_Delaborator_delabAppMatch(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabAppMatch def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_Delaborator_delabAppMatch___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabAppMatch (boxed)
         l_Lean_PrettyPrinter_Delaborator_delabApp___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabApp (boxed)
-        l_Lean_PrettyPrinter_Delaborator_delabCond(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabCond def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_delabCond___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabCond (boxed)
         l_Lean_PrettyPrinter_Delaborator_delabConst(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabConst def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_Delaborator_delabConstWithSignature(u8, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabConstWithSignature def (UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_Delaborator_delabConstWithSignature___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabConstWithSignature (boxed)
         l_Lean_PrettyPrinter_Delaborator_delabConst___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabConst (boxed)
         l_Lean_PrettyPrinter_Delaborator_delabDIte(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabDIte def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_Delaborator_delabDIte___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabDIte (boxed)
-        l_Lean_PrettyPrinter_Delaborator_delabDelayedAssignedMVar(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabDelayedAssignedMVar def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_delabDelayedAssignedMVar___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabDelayedAssignedMVar (boxed)
-        l_Lean_PrettyPrinter_Delaborator_delabDivRatCore(u8, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabDivRatCore def (UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_delabDivRatCore___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabDivRatCore (boxed)
         l_Lean_PrettyPrinter_Delaborator_delabDo(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabDo def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_Delaborator_delabDoElems(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabDoElems def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_Delaborator_delabDoElems___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabDoElems (boxed)
@@ -291,12 +291,6 @@ lean_obj::export! {
         l_Lean_PrettyPrinter_Delaborator_delabForallWithSignature(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabForallWithSignature def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_Delaborator_delabForallWithSignature___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabForallWithSignature (boxed)
         l_Lean_PrettyPrinter_Delaborator_delabForall___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabForall (boxed)
-        l_Lean_PrettyPrinter_Delaborator_delabHAndThen(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabHAndThen def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_delabHAndThen___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabHAndThen (boxed)
-        l_Lean_PrettyPrinter_Delaborator_delabHDiv(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabHDiv def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_delabHDiv___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabHDiv (boxed)
-        l_Lean_PrettyPrinter_Delaborator_delabHOrElse(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabHOrElse def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_delabHOrElse___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabHOrElse (boxed)
         l_Lean_PrettyPrinter_Delaborator_delabLam(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabLam def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_Delaborator_delabLam___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabLam (boxed)
         l_Lean_PrettyPrinter_Delaborator_delabLazyBinop(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabLazyBinop def (TObject, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -307,24 +301,10 @@ lean_obj::export! {
         l_Lean_PrettyPrinter_Delaborator_delabMData___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabMData (boxed)
         l_Lean_PrettyPrinter_Delaborator_delabMProdMk(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabMProdMk def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_Delaborator_delabMProdMk___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabMProdMk (boxed)
-        l_Lean_PrettyPrinter_Delaborator_delabMVar(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabMVar def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_delabMVar___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabMVar (boxed)
         l_Lean_PrettyPrinter_Delaborator_delabNameMkNum(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabNameMkNum def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_Delaborator_delabNameMkNum___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabNameMkNum (boxed)
         l_Lean_PrettyPrinter_Delaborator_delabNameMkStr(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabNameMkStr def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_Delaborator_delabNameMkStr___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabNameMkStr (boxed)
-        l_Lean_PrettyPrinter_Delaborator_delabNamedPattern(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabNamedPattern def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_delabNamedPattern___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabNamedPattern (boxed)
-        l_Lean_PrettyPrinter_Delaborator_delabNeg(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabNeg def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_delabNegIntCore(u8, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabNegIntCore def (UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_delabNegIntCore___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabNegIntCore (boxed)
-        l_Lean_PrettyPrinter_Delaborator_delabNeg___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabNeg (boxed)
-        l_Lean_PrettyPrinter_Delaborator_delabOfNat(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabOfNat def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_delabOfNatCore(u8, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabOfNatCore def (UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_delabOfNatCore___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabOfNatCore (boxed)
-        l_Lean_PrettyPrinter_Delaborator_delabOfNat___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabOfNat (boxed)
-        l_Lean_PrettyPrinter_Delaborator_delabOfScientific(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabOfScientific def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_delabOfScientific___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabOfScientific (boxed)
         l_Lean_PrettyPrinter_Delaborator_delabPProdMk(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabPProdMk def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_Delaborator_delabPProdMkCore(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabPProdMkCore def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_Delaborator_delabPProdMkCore___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabPProdMkCore (boxed)
@@ -351,12 +331,6 @@ lean_obj::export! {
         l_Lean_PrettyPrinter_Delaborator_delabRoi___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabRoi (boxed)
         l_Lean_PrettyPrinter_Delaborator_delabRoo(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabRoo def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_Delaborator_delabRoo___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabRoo (boxed)
-        l_Lean_PrettyPrinter_Delaborator_delabSeq(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabSeq def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_delabSeqLeft(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabSeqLeft def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_delabSeqLeft___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabSeqLeft (boxed)
-        l_Lean_PrettyPrinter_Delaborator_delabSeqRight(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabSeqRight def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_delabSeqRight___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabSeqRight (boxed)
-        l_Lean_PrettyPrinter_Delaborator_delabSeq___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabSeq (boxed)
         l_Lean_PrettyPrinter_Delaborator_delabSigma(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabSigma def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_Delaborator_delabSigmaCore(u8, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabSigmaCore def (UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_Delaborator_delabSigmaCore___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabSigmaCore (boxed)
@@ -367,10 +341,6 @@ lean_obj::export! {
         l_Lean_PrettyPrinter_Delaborator_delabStructureInstance___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabStructureInstance (boxed)
         l_Lean_PrettyPrinter_Delaborator_getParamKinds(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.getParamKinds def (Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_Delaborator_getParamKinds___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.getParamKinds (boxed)
-        l_Lean_PrettyPrinter_Delaborator_shouldShowMotive(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.shouldShowMotive def (Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_shouldShowMotive___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.shouldShowMotive (boxed)
-        l_Lean_PrettyPrinter_Delaborator_useAppExplicit(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.useAppExplicit def (TObject, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_useAppExplicit___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.useAppExplicit (boxed)
         l_Lean_PrettyPrinter_Delaborator_withFnRefWhenTagAppFns(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.withFnRefWhenTagAppFns def (Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_Delaborator_withFnRefWhenTagAppFns___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.withFnRefWhenTagAppFns (boxed)
         l_Lean_PrettyPrinter_Delaborator_withMDataOptions(O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.withMDataOptions def (Erased, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -381,10 +351,6 @@ lean_obj::export! {
         l_Lean_PrettyPrinter_Delaborator_withMDatasOptions___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.withMDatasOptions (boxed)
         l_Lean_PrettyPrinter_Delaborator_withMDatasOptions___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.withMDatasOptions._redArg def (TObject, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_Delaborator_withMDatasOptions___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.withMDatasOptions._redArg (boxed)
-        l_Lean_PrettyPrinter_Delaborator_withOverApp(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.withOverApp def (@& TObject, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_withOverApp___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.withOverApp (boxed)
-        l_Lean_PrettyPrinter_Delaborator_withTypeAscription(O, u8, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.withTypeAscription def (Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_withTypeAscription___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.withTypeAscription (boxed)
     ];
     aliases [l_Lean_PrettyPrinter_Delaborator_instInhabitedParamKind, l_Lean_PrettyPrinter_Delaborator_instInhabitedParamKind_default];
     globals [l_Lean_PrettyPrinter_Delaborator_instInhabitedAppImplicitArg, l_Lean_PrettyPrinter_Delaborator_instInhabitedAppImplicitArg_default];
@@ -425,6 +391,101 @@ lean_obj::export! {
     port "Lean.PrettyPrinter.Delaborator.needsExplicit" = crate::delab_builtins::entries3::needs_explicit {
         fn l_Lean_PrettyPrinter_Delaborator_needsExplicit(x0: &lean_types::lean::expr::Expr, x1: lean_obj::Nat, x2: lean_obj::LArray<lean_types::lean::pretty_printer::delaborator::builtins::ParamKind>) -> bool;
         boxed l_Lean_PrettyPrinter_Delaborator_needsExplicit___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.withTypeAscription" = crate::delab_builtins::entries4::with_type_ascription {
+        fn l_Lean_PrettyPrinter_Delaborator_withTypeAscription(x0: lean_obj::Obj, x1: bool, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_withTypeAscription___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.delabMVar" = crate::delab_builtins::entries4::delab_mvar {
+        fn l_Lean_PrettyPrinter_Delaborator_delabMVar(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_delabMVar___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.AppImplicitArg.canUnexpand" = crate::delab_builtins::entries5::app_implicit_arg_can_unexpand {
+        fn l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_canUnexpand(x0: &lean_types::lean::pretty_printer::delaborator::builtins::AppImplicitArg) -> bool;
+        boxed l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_canUnexpand___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.AppImplicitArg.syntax?" = crate::delab_builtins::entries5::app_implicit_arg_syntax_q {
+        fn l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_syntax_x3f(x0: lean_types::lean::pretty_printer::delaborator::builtins::AppImplicitArg) -> lean_types::Option<lean_types::init::prelude::Syntax>;
+    }
+    port "Lean.PrettyPrinter.Delaborator.useAppExplicit" = crate::delab_builtins::entries5::use_app_explicit {
+        fn l_Lean_PrettyPrinter_Delaborator_useAppExplicit(x0: lean_obj::Nat, x1: lean_obj::LArray<lean_types::lean::pretty_printer::delaborator::builtins::ParamKind>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio bool via lean_types::monad::DelabM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_useAppExplicit___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.shouldShowMotive" = crate::delab_builtins::entries5::should_show_motive {
+        fn l_Lean_PrettyPrinter_Delaborator_shouldShowMotive(x0: lean_types::lean::expr::Expr, x1: &lean_types::lean::data::options::Options, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_shouldShowMotive___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.appFieldNotationCandidate?" = crate::delab_builtins::entries5::app_field_notation_candidate_q {
+        fn l_Lean_PrettyPrinter_Delaborator_appFieldNotationCandidate_x3f(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::Prod<lean_obj::Nat, lean_types::init::prelude::Name>> via lean_types::monad::DelabM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_appFieldNotationCandidate_x3f___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.withOverApp" = crate::delab_builtins::entries5::with_over_app {
+        fn l_Lean_PrettyPrinter_Delaborator_withOverApp(x0: &lean_obj::Nat, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_withOverApp___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.delabDelayedAssignedMVar" = crate::delab_builtins::entries5::delab_delayed_assigned_mvar {
+        fn l_Lean_PrettyPrinter_Delaborator_delabDelayedAssignedMVar(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_delabDelayedAssignedMVar___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.delabOfNatCore" = crate::delab_builtins::entries6::delab_of_nat_core {
+        fn l_Lean_PrettyPrinter_Delaborator_delabOfNatCore(x0: bool, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_delabOfNatCore___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.delabNegIntCore" = crate::delab_builtins::entries6::delab_neg_int_core {
+        fn l_Lean_PrettyPrinter_Delaborator_delabNegIntCore(x0: bool, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_delabNegIntCore___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.delabDivRatCore" = crate::delab_builtins::entries6::delab_div_rat_core {
+        fn l_Lean_PrettyPrinter_Delaborator_delabDivRatCore(x0: bool, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_delabDivRatCore___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.delabOfNat" = crate::delab_builtins::entries6::delab_of_nat {
+        fn l_Lean_PrettyPrinter_Delaborator_delabOfNat(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_delabOfNat___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.delabNeg" = crate::delab_builtins::entries6::delab_neg {
+        fn l_Lean_PrettyPrinter_Delaborator_delabNeg(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_delabNeg___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.delabHDiv" = crate::delab_builtins::entries6::delab_h_div {
+        fn l_Lean_PrettyPrinter_Delaborator_delabHDiv(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_delabHDiv___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.delabOfScientific" = crate::delab_builtins::entries6::delab_of_scientific {
+        fn l_Lean_PrettyPrinter_Delaborator_delabOfScientific(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_delabOfScientific___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.delabCond" = crate::delab_builtins::entries7::delab_cond {
+        fn l_Lean_PrettyPrinter_Delaborator_delabCond(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_delabCond___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.delabNamedPattern" = crate::delab_builtins::entries7::delab_named_pattern {
+        fn l_Lean_PrettyPrinter_Delaborator_delabNamedPattern(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_delabNamedPattern___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.coeDelaborator" = crate::delab_builtins::entries8::coe_delaborator {
+        fn l_Lean_PrettyPrinter_Delaborator_coeDelaborator(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_coeDelaborator___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.delabHOrElse" = crate::delab_builtins::entries8::delab_h_or_else {
+        fn l_Lean_PrettyPrinter_Delaborator_delabHOrElse(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_delabHOrElse___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.delabHAndThen" = crate::delab_builtins::entries8::delab_h_and_then {
+        fn l_Lean_PrettyPrinter_Delaborator_delabHAndThen(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_delabHAndThen___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.delabSeq" = crate::delab_builtins::entries8::delab_seq {
+        fn l_Lean_PrettyPrinter_Delaborator_delabSeq(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_delabSeq___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.delabSeqLeft" = crate::delab_builtins::entries8::delab_seq_left {
+        fn l_Lean_PrettyPrinter_Delaborator_delabSeqLeft(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_delabSeqLeft___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.delabSeqRight" = crate::delab_builtins::entries8::delab_seq_right {
+        fn l_Lean_PrettyPrinter_Delaborator_delabSeqRight(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_delabSeqRight___boxed;
     }
 }
 

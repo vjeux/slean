@@ -1,9 +1,0 @@
-# Ported declarations waiting for their batch's landing gate (spec 004 FR3).
-_private.Lean.DocString.Markdown.0.Lean.Doc.midLineSpecial = safe::markdown::entries2::mid_line_special
-_private.Lean.DocString.Markdown.0.Lean.Doc.markerPrefixSpecial = safe::markdown::entries2::marker_prefix_special
-_private.Lean.DocString.Markdown.0.Lean.Doc.trimLeft.go = safe::markdown::entries2::trim_left_go
-_private.Lean.DocString.Markdown.0.Lean.Doc.trimLeft = safe::markdown::entries2::trim_left
-_private.Lean.DocString.Markdown.0.Lean.Doc.trimRight.go = safe::markdown::entries2::trim_right_go
-_private.Lean.DocString.Markdown.0.Lean.Doc.trimRight = safe::markdown::entries2::trim_right
-_private.Lean.DocString.Markdown.0.Lean.Doc.trim = safe::markdown::entries2::trim
-_private.Lean.DocString.Markdown.0.Lean.Doc.foldEntries = safe::markdown::entries2::fold_entries

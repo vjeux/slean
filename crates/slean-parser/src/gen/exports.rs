@@ -323,7 +323,6 @@ lean_obj::export! {
         l___private_Lean_DocString_Markdown_0__Lean_Doc_blockRendererForUnsafe___boxed(O, O, O, O) -> O; // _private.Lean.DocString.Markdown.0.Lean.Doc.blockRendererForUnsafe (boxed)
         l___private_Lean_DocString_Markdown_0__Lean_Doc_inlineRendererForUnsafe(O, O, O) -> O; // _private.Lean.DocString.Markdown.0.Lean.Doc.inlineRendererForUnsafe def (@& TObject, @& Object, @& TObject, Void) : Object
         l___private_Lean_DocString_Markdown_0__Lean_Doc_inlineRendererForUnsafe___boxed(O, O, O, O) -> O; // _private.Lean.DocString.Markdown.0.Lean.Doc.inlineRendererForUnsafe (boxed)
-        l___private_Lean_DocString_Markdown_0__Lean_Doc_trim(O, O) -> O; // _private.Lean.DocString.Markdown.0.Lean.Doc.trim def (Erased, Object) : Object
     ];
     aliases [l_Lean_Doc_MarkdownM_instInhabitedInlineCtx, l_Lean_Doc_MarkdownM_instInhabitedInlineCtx_default, l_Lean_Doc_instInhabitedMdRendererState, l_Lean_Doc_instInhabitedMdRendererState_default, l_Lean_Doc_instMarkdownInlineEmpty];
     globals [l_Lean_Doc_docBlockMdExt, l_Lean_Doc_docInlineMdExt, l_Lean_Doc_instMarkdownBlockElabInlineElabBlock, l_Lean_Doc_instMarkdownInlineElabInline, l_Lean_Doc_instToMarkdownSnippet, l_Lean_Doc_instToMarkdownVersoDocString, l_Lean_Doc_mdRendererHeartbeats, l_Lean_Doc_partMarkdown___redArg___closed__0___boxed__const__1, l___private_Lean_DocString_Markdown_0__Lean_Doc_builtinBlockMdRenderers, l___private_Lean_DocString_Markdown_0__Lean_Doc_builtinInlineMdRenderers, l___private_Lean_DocString_Markdown_0__Lean_Doc_markerPrefixSpecial___closed__0___boxed__const__1, l___private_Lean_DocString_Markdown_0__Lean_Doc_midLineSpecial___closed__2___boxed__const__1];
@@ -369,6 +368,38 @@ lean_obj::export! {
     }
     port "_private.Lean.DocString.Markdown.0.Lean.Doc.codeBlockLines" = crate::safe::markdown::entries::code_block_lines {
         fn l___private_Lean_DocString_Markdown_0__Lean_Doc_codeBlockLines(x0: lean_obj::LString) -> lean_obj::LArray<lean_obj::LString>;
+    }
+    port "_private.Lean.DocString.Markdown.0.Lean.Doc.midLineSpecial" = crate::safe::markdown::entries2::mid_line_special {
+        fn l___private_Lean_DocString_Markdown_0__Lean_Doc_midLineSpecial(x0: char, x1: &lean_types::Option<lean_types::Boxed<u32>>) -> bool;
+        boxed l___private_Lean_DocString_Markdown_0__Lean_Doc_midLineSpecial___boxed;
+    }
+    port "_private.Lean.DocString.Markdown.0.Lean.Doc.markerPrefixSpecial" = crate::safe::markdown::entries2::marker_prefix_special {
+        fn l___private_Lean_DocString_Markdown_0__Lean_Doc_markerPrefixSpecial(x0: &lean_types::Option<lean_types::Boxed<u32>>, x1: char, x2: &lean_types::Option<lean_types::Boxed<u32>>) -> bool;
+        boxed l___private_Lean_DocString_Markdown_0__Lean_Doc_markerPrefixSpecial___boxed;
+    }
+    port "_private.Lean.DocString.Markdown.0.Lean.Doc.trimLeft.go" = crate::safe::markdown::entries2::trim_left_go {
+        fn l___private_Lean_DocString_Markdown_0__Lean_Doc_trimLeft_go(x0: _ O, x1: lean_types::List<lean_types::lean::doc_string::types::Inline<lean_obj::Obj>>) -> lean_types::Prod<lean_obj::LString, lean_types::lean::doc_string::types::Inline<lean_obj::Obj>>;
+        red_arg l___private_Lean_DocString_Markdown_0__Lean_Doc_trimLeft_go___redArg(x1);
+    }
+    port "_private.Lean.DocString.Markdown.0.Lean.Doc.trimLeft" = crate::safe::markdown::entries2::trim_left {
+        fn l___private_Lean_DocString_Markdown_0__Lean_Doc_trimLeft(x0: _ O, x1: lean_types::lean::doc_string::types::Inline<lean_obj::Obj>) -> lean_types::Prod<lean_obj::LString, lean_types::lean::doc_string::types::Inline<lean_obj::Obj>>;
+        red_arg l___private_Lean_DocString_Markdown_0__Lean_Doc_trimLeft___redArg(x1);
+    }
+    port "_private.Lean.DocString.Markdown.0.Lean.Doc.trimRight.go" = crate::safe::markdown::entries2::trim_right_go {
+        fn l___private_Lean_DocString_Markdown_0__Lean_Doc_trimRight_go(x0: _ O, x1: lean_obj::LArray<lean_types::lean::doc_string::types::Inline<lean_obj::Obj>>) -> lean_types::Prod<lean_types::lean::doc_string::types::Inline<lean_obj::Obj>, lean_obj::LString>;
+        red_arg l___private_Lean_DocString_Markdown_0__Lean_Doc_trimRight_go___redArg(x1);
+    }
+    port "_private.Lean.DocString.Markdown.0.Lean.Doc.trimRight" = crate::safe::markdown::entries2::trim_right {
+        fn l___private_Lean_DocString_Markdown_0__Lean_Doc_trimRight(x0: _ O, x1: lean_types::lean::doc_string::types::Inline<lean_obj::Obj>) -> lean_types::Prod<lean_types::lean::doc_string::types::Inline<lean_obj::Obj>, lean_obj::LString>;
+        red_arg l___private_Lean_DocString_Markdown_0__Lean_Doc_trimRight___redArg(x1);
+    }
+    port "_private.Lean.DocString.Markdown.0.Lean.Doc.trim" = crate::safe::markdown::entries2::trim {
+        fn l___private_Lean_DocString_Markdown_0__Lean_Doc_trim(x0: _ O, x1: lean_types::lean::doc_string::types::Inline<lean_obj::Obj>) -> lean_types::Prod<lean_obj::LString, lean_types::Prod<lean_types::lean::doc_string::types::Inline<lean_obj::Obj>, lean_obj::LString>>;
+        red_arg l___private_Lean_DocString_Markdown_0__Lean_Doc_trim___redArg(x1);
+    }
+    port "_private.Lean.DocString.Markdown.0.Lean.Doc.foldEntries" = crate::safe::markdown::entries2::fold_entries {
+        fn l___private_Lean_DocString_Markdown_0__Lean_Doc_foldEntries(x0: lean_obj::Obj, x1: &lean_obj::LArray<lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Name>>>) -> lean_obj::Obj;
+        boxed l___private_Lean_DocString_Markdown_0__Lean_Doc_foldEntries___boxed;
     }
 }
 

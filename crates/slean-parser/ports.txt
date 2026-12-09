@@ -560,3 +560,12 @@ _private.Lean.Parser.Extension.0.Lean.Parser.addParserCategoryCore = safe::exten
 _private.Lean.Parser.Extension.0.Lean.Parser.addTokenConfig = safe::extension::ext_entries4::add_token_config
 _private.Lean.Parser.Extension.0.Lean.Parser.addTrailingParserAux = safe::extension::ext_entries4::add_trailing_parser_aux
 Lean.Parser.throwUnknownParserCategory = safe::extension::ext_entries4::throw_unknown_parser_category
+# Markdown whitespace and registry helpers (batch switched on after its landing gate):
+_private.Lean.DocString.Markdown.0.Lean.Doc.midLineSpecial = safe::markdown::entries2::mid_line_special
+_private.Lean.DocString.Markdown.0.Lean.Doc.markerPrefixSpecial = safe::markdown::entries2::marker_prefix_special
+_private.Lean.DocString.Markdown.0.Lean.Doc.trimLeft.go = safe::markdown::entries2::trim_left_go
+_private.Lean.DocString.Markdown.0.Lean.Doc.trimLeft = safe::markdown::entries2::trim_left
+_private.Lean.DocString.Markdown.0.Lean.Doc.trimRight.go = safe::markdown::entries2::trim_right_go
+_private.Lean.DocString.Markdown.0.Lean.Doc.trimRight = safe::markdown::entries2::trim_right
+_private.Lean.DocString.Markdown.0.Lean.Doc.trim = safe::markdown::entries2::trim
+_private.Lean.DocString.Markdown.0.Lean.Doc.foldEntries = safe::markdown::entries2::fold_entries
