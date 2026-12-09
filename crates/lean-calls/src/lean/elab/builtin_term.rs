@@ -341,3 +341,22 @@ lean_obj::import! {
     #[slot]
     pub fn elab_let_m_var_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinTerm_0__Lean_Elab_Term_elabLetMVar___regBuiltin_Lean_Elab_Term_elabLetMVar__1";
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.getExprMVarAssignment?._at_.Lean.Elab.Term.elabSyntheticHole.spec_0` (calls-aux.txt)
+    pub fn get_expr_mvar_assignment_q_at_elab_synthetic_hole(m: &mut lean_types::monad::TermM<'_>, mvar_id: &lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_getExprMVarAssignment_x3f___at___00Lean_Elab_Term_elabSyntheticHole_spec__0"(mvar_id, m..6);
+    /// `Lean.MVarId.isDelayedAssigned._at_.Lean.Elab.Term.elabSyntheticHole.spec_1` (calls-aux.txt)
+    pub fn is_delayed_assigned_at_elab_synthetic_hole(m: &mut lean_types::monad::TermM<'_>, mvar_id: &lean_types::lean::expr::MVarId) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_MVarId_isDelayedAssigned___at___00Lean_Elab_Term_elabSyntheticHole_spec__1"(mvar_id, m..6);
+    /// `Lean.MVarId.assign._at_.Lean.Elab.Term.elabSyntheticHole.spec_2` (calls-aux.txt)
+    pub fn assign_at_elab_synthetic_hole(m: &mut lean_types::monad::TermM<'_>, mvar_id: lean_types::lean::expr::MVarId, val: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_MVarId_assign___at___00Lean_Elab_Term_elabSyntheticHole_spec__2"(mvar_id, val, m..6);
+    /// `Lean.MetavarContext.isWellFormed._at_.Lean.Elab.Term.elabSyntheticHole.spec_4` (calls-aux.txt)
+    pub fn is_well_formed_at_elab_synthetic_hole(m: &mut lean_types::monad::TermM<'_>, lctx: &lean_types::lean::local_context::LocalContext, e: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_MetavarContext_isWellFormed___at___00Lean_Elab_Term_elabSyntheticHole_spec__4"(lctx, e, m..6);
+    /// `Lean.Meta.withLCtx._at_.Lean.Elab.Term.elabSyntheticHole.spec_5._redArg` (calls-aux.txt)
+    pub fn with_lctx_at_elab_synthetic_hole(m: &mut lean_types::monad::TermM<'_>, lctx: lean_types::lean::local_context::LocalContext, local_insts: lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>, k: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_withLCtx___at___00Lean_Elab_Term_elabSyntheticHole_spec__5___redArg"(lctx, local_insts, k, m..6);
+    /// `Lean.logWarning._at_.Lean.Elab.Term.elabOmission.spec_0` (calls-aux.txt)
+    pub fn log_warning_at_elab_omission(m: &mut lean_types::monad::TermM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logWarning___at___00Lean_Elab_Term_elabOmission_spec__0"(msg, m..6);
+    /// `Lean.throwError._at_._private.Lean.Elab.BuiltinTerm.0.Lean.Elab.Term.getMVarFromUserName.spec_0._redArg` (calls-aux.txt)
+    pub fn throw_error_at_get_mvar_from_user_name<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_throwError___at___00__private_Lean_Elab_BuiltinTerm_0__Lean_Elab_Term_getMVarFromUserName_spec__0___redArg"(msg, m..4);
+    /// `Lean.instantiateMVars._at_._private.Lean.Elab.BuiltinTerm.0.Lean.Elab.Term.getMVarFromUserName.spec_1` (calls-aux.txt)
+    pub fn instantiate_mvars_at_get_mvar_from_user_name(m: &mut lean_types::monad::MetaM<'_>, e: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_instantiateMVars___at___00__private_Lean_Elab_BuiltinTerm_0__Lean_Elab_Term_getMVarFromUserName_spec__1"(e, m..4);
+}

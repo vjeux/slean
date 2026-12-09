@@ -477,3 +477,277 @@ pub fn elab_ensure_expected_type(
         LOption::some(msg),
     )
 }
+
+// ---------------------------------------------------------------------------------------------
+// Synthetic holes and the metavariable-waiting notations.
+
+static WAIT_IF_TYPE_MVAR: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "waitIfTypeMVar"]));
+static WAIT_IF_TYPE_CONTAINS_MVAR: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "waitIfTypeContainsMVar"]));
+static WAIT_IF_CONTAINS_MVAR: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "waitIfContainsMVar"]));
+static LET_MVAR: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "letMVar"]));
+
+fn unsupported<T>() -> Result<T> {
+    Err(crate::exception::unsupported_syntax_exception())
+}
+
+fn quoted_mvar_msg(prefix: &str, n: Name, suffix: &str) -> MessageData {
+    MessageData::compose(
+        MessageData::compose(text(prefix), lean_calls::lean::message::of_name(n)),
+        text(suffix),
+    )
+}
+
+/// `elabSyntheticHole`: `?x` (the metavariable named `x`, reused when its context allows) and
+/// `?_`.
+pub fn elab_synthetic_hole(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> Result<Expr> {
+    use lean_types::lean::meta::basic::{ContextApi as _, StateApi as _};
+    use lean_types::lean::metavar_context::{MetavarDeclApi as _, MetavarKind};
+    let a = arg(&stx, 1);
+    let user_name = if lean_calls::init::prelude::is_ident(&a) {
+        lean_calls::init::prelude::get_id(&a)
+    } else {
+        Name::anonymous()
+    };
+    let mk_new_hole = |m: &mut TermM<'_>| -> Result<Expr> {
+        let kind = if m.ctx().in_pattern() {
+            MetavarKind::Natural
+        } else {
+            MetavarKind::SyntheticOpaque
+        };
+        let mvar = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+            m.inner_mut(),
+            expected_type_q.clone(),
+            kind as u8,
+            user_name.clone(),
+        )?;
+        tem::register_mvar_error_hole_info(m, mvar_id_of(&mvar), stx.clone())?;
+        Ok(mvar)
+    };
+    if lean_calls::lean::data::name::is_anonymous(&user_name) || m.ctx().in_pattern() {
+        return mk_new_hole(m);
+    }
+    let mctx = m.inner().with_state(|s| s.mctx().clone());
+    let Some(mvar_id) = lean_calls::lean::metavar_context::find_user_name_q(&mctx, &user_name)
+        .get()
+        .cloned()
+    else {
+        return mk_new_hole(m);
+    };
+    let mvar = Expr::mvar(mvar_id.clone());
+    let decl = lean_calls::lean::elab::term::term_elab_m::get_m_var_decl(m, mvar_id.clone())?;
+    let lctx = m.inner().ctx().lctx().clone();
+    if lean_calls::lean::local_context::is_sub_prefix_of(
+        decl.lctx(),
+        &lctx,
+        &lean_obj::LArray::new(),
+    ) {
+        return Ok(mvar);
+    }
+    match lean_calls::lean::elab::builtin_term::get_expr_mvar_assignment_q_at_elab_synthetic_hole(
+        m, &mvar_id,
+    )?
+    .get()
+    .cloned()
+    {
+        Some(val) => {
+            let val = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, val)?;
+            if lean_calls::lean::elab::builtin_term::is_well_formed_at_elab_synthetic_hole(
+                m,
+                &lctx,
+                val.clone(),
+            )? {
+                return Ok(val);
+            }
+            let msg = MessageData::compose(
+                text(
+                    "synthetic hole has already been defined and assigned to value incompatible with the current context",
+                ),
+                indent_expr(val),
+            );
+            let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+                0,
+                move |m, _| {
+                    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg.clone())
+                        .map_err(|e| e.into_obj())
+                },
+            );
+            let r = lean_calls::lean::elab::builtin_term::with_lctx_at_elab_synthetic_hole(
+                m,
+                decl.lctx().clone(),
+                decl.local_instances().clone(),
+                lean_obj::Value::into_obj(k),
+            )?;
+            Ok(Expr::from_obj(r))
+        }
+        None => {
+            if lean_calls::lean::elab::builtin_term::is_delayed_assigned_at_elab_synthetic_hole(
+                m, &mvar_id,
+            )? {
+                return throw_error(
+                    m,
+                    text(
+                        "synthetic hole has already been defined and delayed-assigned with an incompatible local context",
+                    ),
+                );
+            }
+            if lean_calls::lean::local_context::is_sub_prefix_of(
+                &lctx,
+                decl.lctx(),
+                &lean_obj::LArray::new(),
+            ) {
+                let mvar_new = mk_new_hole(m)?;
+                lean_calls::lean::elab::builtin_term::assign_at_elab_synthetic_hole(
+                    m,
+                    mvar_id,
+                    mvar_new.clone(),
+                )?;
+                return Ok(mvar_new);
+            }
+            throw_error(
+                m,
+                text("synthetic hole has already been defined with an incompatible local context"),
+            )
+        }
+    }
+}
+
+/// `elabOmission`: `⋯`, elaborated like `_` after a warning.
+pub fn elab_omission(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> Result<Expr> {
+    let msg = text(
+        "The '⋯' token is used by the pretty printer to indicate omitted terms, and it should not be used directly. \
+         It logs this warning and then elaborates like '_'.\n\n\
+         The presence of '⋯' in pretty printing output is controlled by the 'pp.maxSteps', 'pp.deepTerms' and 'pp.proofs' options. \
+         These options can be further adjusted using 'pp.deepTerms.threshold' and 'pp.proofs.threshold'. \
+         If this '⋯' was copied from the Infoview, the hover there for the original '⋯' explains which of these options led to the omission.",
+    );
+    lean_calls::lean::elab::builtin_term::log_warning_at_elab_omission(m, msg)?;
+    elab_hole(m, stx, expected_type_q)
+}
+
+/// `getMVarFromUserName ident`: the instantiated metavariable named `ident`.
+pub fn get_mvar_from_user_name(
+    m: &mut lean_types::monad::MetaM<'_>,
+    ident: &Syntax,
+) -> Result<Expr> {
+    use lean_types::lean::meta::basic::StateApi as _;
+    let id = lean_calls::init::prelude::get_id(ident);
+    let mctx = m.with_state(|s| s.mctx().clone());
+    match lean_calls::lean::metavar_context::find_user_name_q(&mctx, &id)
+        .get()
+        .cloned()
+    {
+        None => {
+            let msg = quoted_mvar_msg("unknown metavariable `?", id, "`");
+            lean_calls::lean::elab::builtin_term::throw_error_at_get_mvar_from_user_name::<Expr>(
+                m, msg,
+            )
+        }
+        Some(mvar_id) => {
+            lean_calls::lean::elab::builtin_term::instantiate_mvars_at_get_mvar_from_user_name(
+                m,
+                Expr::mvar(mvar_id),
+            )
+        }
+    }
+}
+
+/// `elabWaitIfTypeMVar`: `wait_if_type_mvar% ?n; b`.
+pub fn elab_wait_if_type_mvar(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> Result<Expr> {
+    if !lean_calls::init::prelude::is_of_kind(stx.clone(), WAIT_IF_TYPE_MVAR.get()) {
+        return unsupported();
+    }
+    let (n, b) = (arg(&stx, 2), arg(&stx, 4));
+    let mv = get_mvar_from_user_name(m.inner_mut(), &n)?;
+    let t = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), mv)?;
+    tem::try_postpone_if_mvar(m, t)?;
+    tem::elab_term(m, b, expected_type_q, true, true)
+}
+
+/// `elabWaitIfTypeContainsMVar`: `wait_if_type_contains_mvar% ?n; b`.
+pub fn elab_wait_if_type_contains_mvar(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> Result<Expr> {
+    if !lean_calls::init::prelude::is_of_kind(stx.clone(), WAIT_IF_TYPE_CONTAINS_MVAR.get()) {
+        return unsupported();
+    }
+    let (n, b) = (arg(&stx, 2), arg(&stx, 4));
+    let mv = get_mvar_from_user_name(m.inner_mut(), &n)?;
+    let t = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), mv)?;
+    let t = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, t)?;
+    if t.has_expr_mvar() {
+        tem::try_postpone(m)?;
+    }
+    tem::elab_term(m, b, expected_type_q, true, true)
+}
+
+/// `elabWaitIfContainsMVar`: `wait_if_contains_mvar% ?n; b`.
+pub fn elab_wait_if_contains_mvar(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> Result<Expr> {
+    if !lean_calls::init::prelude::is_of_kind(stx.clone(), WAIT_IF_CONTAINS_MVAR.get()) {
+        return unsupported();
+    }
+    let (n, b) = (arg(&stx, 2), arg(&stx, 4));
+    if get_mvar_from_user_name(m.inner_mut(), &n)?.has_expr_mvar() {
+        tem::try_postpone(m)?;
+    }
+    tem::elab_term(m, b, expected_type_q, true, true)
+}
+
+/// `elabLetMVar`: `let_mvar% ?n := e; b`: a synthetic opaque metavariable named `n`, assigned
+/// `e`, then `b`.
+pub fn elab_let_mvar(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> Result<Expr> {
+    use lean_types::lean::meta::basic::StateApi as _;
+    use lean_types::lean::metavar_context::MetavarKind;
+    if !lean_calls::init::prelude::is_of_kind(stx.clone(), LET_MVAR.get()) {
+        return unsupported();
+    }
+    let (n, e, b) = (arg(&stx, 2), arg(&stx, 4), arg(&stx, 6));
+    let id = lean_calls::init::prelude::get_id(&n);
+    let mctx = m.inner().with_state(|s| s.mctx().clone());
+    if lean_calls::lean::metavar_context::find_user_name_q(&mctx, &id)
+        .get()
+        .is_some()
+    {
+        let msg = quoted_mvar_msg(
+            "invalid `let_mvar%`, metavariable `?",
+            id,
+            "` has already been used",
+        );
+        return throw_error(m, msg);
+    }
+    let e = tem::elab_term(m, e, LOption::none(), true, true)?;
+    let t = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e.clone())?;
+    let mvar = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+        m.inner_mut(),
+        LOption::some(t),
+        MetavarKind::SyntheticOpaque as u8,
+        id,
+    )?;
+    lean_calls::lean::elab::builtin_term::assign_at_elab_synthetic_hole(m, mvar_id_of(&mvar), e)?;
+    let body = tem::elab_term(m, b, expected_type_q, true, true)?;
+    Ok(lean_calls::lean::elab::term::term_elab_m::mk_save_info_annotation(body))
+}
