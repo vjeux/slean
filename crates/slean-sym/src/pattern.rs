@@ -46,6 +46,7 @@ type Res<T> = Result<T, Exception>;
 
 name! {
     UVAR_PREFIX = "_uvar",
+    EQ = "Eq",
     HADD = "HAdd.hAdd",
 }
 
@@ -1771,4 +1772,433 @@ pub fn entry_is_def_eq_s(
 /// `isDefEqTypes α β`.
 pub fn entry_is_def_eq_types(m: &mut MetaM<'_>, a: Expr, b: Expr) -> Res<bool> {
     is_def_eq_types(m, a, b)
+}
+
+// ----- Building patterns (`mkPatternFrom*`)
+
+/// `uvarPrefix`'s `i`th universe variable, `_uvar.i`.
+fn uvar(i: usize) -> Name {
+    Name::num(UVAR_PREFIX.get().clone(), Nat::from_u64(i as u64))
+}
+
+/// A Lean list from a vector.
+fn list_of<T: Value + Clone>(v: Vec<T>) -> lean_types::List<T> {
+    let mut l = lean_types::List::nil();
+    for x in v.into_iter().rev() {
+        l = lean_types::List::cons(x, l);
+    }
+    l
+}
+
+/// `getConstInfo declName` in `MetaM`.
+fn get_const_info(
+    m: &mut MetaM<'_>,
+    decl_name: &Name,
+) -> Res<lean_types::lean::declaration::ConstantInfo> {
+    let env = m.inner().env();
+    match slean_meta::imports::environment_find_q(&env, decl_name) {
+        Some(info) => Ok(info),
+        None => slean_meta::imports::throw_unknown_constant(m, decl_name.clone()),
+    }
+}
+
+/// `preprocessDeclPattern declName zetaReduceLHSOnly`: the theorem's type with its universe
+/// parameters renamed `_uvar.i`, preprocessed and its levels normalized.
+pub fn preprocess_decl_pattern(
+    m: &mut MetaM<'_>,
+    decl_name: &Name,
+    zeta_reduce_lhs_only: bool,
+) -> Res<(Vec<Name>, Expr)> {
+    let info = get_const_info(m, decl_name)?;
+    let cv = lean_calls::lean::declaration::to_constant_val(&info);
+    let n = cv.level_params().iter().count();
+    let level_params: Vec<Name> = (0..n).map(uvar).collect();
+    let us = list_of(
+        level_params
+            .iter()
+            .map(|p| Level::param(p.clone()))
+            .collect(),
+    );
+    let ty = slean_meta::imports::instantiate_type_level_params(m, cv, us)?;
+    let ty = crate::proof_inst_info::preprocess_type(m, ty, zeta_reduce_lhs_only, false)?;
+    let ty = lean_calls::lean::meta::sym::util::normalize_levels(m.inner_mut(), ty)?;
+    Ok((level_params, ty))
+}
+
+/// `preprocessExprPattern e levelParams₀ zetaReduceLHSOnly`.
+pub fn preprocess_expr_pattern(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+    level_params0: &lean_types::List<Name>,
+    zeta_reduce_lhs_only: bool,
+) -> Res<(Vec<Name>, Expr)> {
+    let ty = slean_meta::imports::infer_type(m, e.clone())?;
+    let n = level_params0.iter().count();
+    let level_params: Vec<Name> = (0..n).map(uvar).collect();
+    let us = list_of(
+        level_params
+            .iter()
+            .map(|p| Level::param(p.clone()))
+            .collect(),
+    );
+    let ty = slean_meta::imports::expr_instantiate_level_params(&ty, level_params0, &us);
+    let ty = crate::proof_inst_info::preprocess_type(m, ty, zeta_reduce_lhs_only, false)?;
+    let ty = lean_calls::lean::meta::sym::util::normalize_levels(m.inner_mut(), ty)?;
+    Ok((level_params, ty))
+}
+
+/// `mkCheckTypeMask pattern numPatternVars`: the pattern variables whose type must be checked
+/// (those not only arguments of applications).
+pub fn mk_check_type_mask(pattern: &Expr, num_pattern_vars: usize) -> Vec<bool> {
+    fn go(e: &Expr, offset: usize, is_arg: bool, mask: &mut Vec<bool>) {
+        match e.view() {
+            ExprView::App { r#fn: f, arg: a } => {
+                go(a, offset, true, mask);
+                go(f, offset, is_arg, mask);
+            }
+            ExprView::LetE { .. } => {
+                lean_panic(
+                    "PANIC at _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.mkCheckTypeMask.go Lean.Meta.Sym.Pattern:168:18: unreachable code has been reached",
+                );
+                // The panic's value is the default function, which returns an empty array.
+                mask.clear();
+            }
+            ExprView::Mdata { expr, .. } => go(expr, offset, is_arg, mask),
+            ExprView::ForallE {
+                binder_type, body, ..
+            }
+            | ExprView::Lam {
+                binder_type, body, ..
+            } => {
+                go(body, offset + 1, false, mask);
+                go(binder_type, offset, false, mask);
+            }
+            ExprView::Bvar { de_bruijn_index } => {
+                let idx = bvar_idx(de_bruijn_index);
+                if idx >= offset && !is_arg {
+                    let idx = idx - offset;
+                    let n = mask.len();
+                    let i = n.saturating_sub(idx).saturating_sub(1);
+                    if i < n {
+                        mask[i] = true;
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut mask = vec![false; num_pattern_vars];
+    go(pattern, 0, false, &mut mask);
+    mask
+}
+
+/// `mkProofInstInfoMapFor pattern`: the proof/instance information of the functions of the
+/// pattern that have a proof or instance argument.
+fn mk_proof_inst_info_map_for(
+    m: &mut MetaM<'_>,
+    pattern: &Expr,
+) -> Res<AssocList<Name, ProofInstInfo>> {
+    let mut fn_infos = AssocList::<Name, ProofInstInfo>::nil();
+    for decl_name in get_used_constants(pattern) {
+        if let Some(info) =
+            crate::proof_inst_info::mk_proof_inst_info_q(m, decl_name.clone())?.get()
+        {
+            fn_infos = AssocList::cons(decl_name, info.clone(), fn_infos);
+        }
+    }
+    Ok(fn_infos)
+}
+
+/// `e.getUsedConstants`: the constants of `e`, each once.
+fn get_used_constants(e: &Expr) -> Vec<Name> {
+    fn visit(e: &Expr, seen: &mut std::collections::HashSet<usize>, out: &mut Vec<Name>) {
+        if !seen.insert(e.obj().addr()) {
+            return;
+        }
+        match e.view() {
+            ExprView::Const { decl_name, .. } => {
+                if !out.contains(decl_name) {
+                    out.push(decl_name.clone());
+                }
+            }
+            ExprView::App { r#fn, arg } => {
+                visit(r#fn, seen, out);
+                visit(arg, seen, out);
+            }
+            ExprView::Lam {
+                binder_type, body, ..
+            }
+            | ExprView::ForallE {
+                binder_type, body, ..
+            } => {
+                visit(binder_type, seen, out);
+                visit(body, seen, out);
+            }
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => {
+                visit(r#type, seen, out);
+                visit(value, seen, out);
+                visit(body, seen, out);
+            }
+            ExprView::Mdata { expr, .. } => visit(expr, seen, out),
+            ExprView::Proj { r#struct, .. } => visit(r#struct, seen, out),
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    visit(e, &mut std::collections::HashSet::new(), &mut out);
+    out
+}
+
+/// `mkPatternCore type levelParams varTypes pattern`.
+pub fn mk_pattern_core(
+    m: &mut MetaM<'_>,
+    ty: &Expr,
+    level_params: &[Name],
+    var_types: Vec<Expr>,
+    pattern: Expr,
+) -> Res<Pattern> {
+    let fn_infos = mk_proof_inst_info_map_for(m, &pattern)?;
+    let mask = mk_check_type_mask(&pattern, var_types.len());
+    let check_type_mask = if mask.iter().all(|b| !b) {
+        LOption::none()
+    } else {
+        LOption::some(LArray::from_vec(
+            mask.into_iter().map(lean_types::Boxed::new).collect(),
+        ))
+    };
+    let n = var_types.len();
+    let var_infos =
+        m.forall_telescope_aux_aux(false, Some(n), ty.clone(), false, false, |m, xs, _| {
+            crate::proof_inst_info::mk_proof_inst_arg_info_q(m, xs)
+        })?;
+    Ok(Pattern::mk(
+        list_of(level_params.to_vec()),
+        LArray::from_vec(var_types),
+        var_infos,
+        pattern,
+        fn_infos,
+        check_type_mask,
+    ))
+}
+
+/// `mkPatternFromType levelParams type num?`: at most `num?` leading `∀`s stripped.
+pub fn mk_pattern_from_type(
+    m: &mut MetaM<'_>,
+    level_params: &[Name],
+    ty: &Expr,
+    num: Option<usize>,
+) -> Res<Pattern> {
+    let num = num.unwrap_or(10_000_000);
+    let mut var_types = Vec::new();
+    let mut p = ty.clone();
+    while var_types.len() < num {
+        let ExprView::ForallE {
+            binder_type, body, ..
+        } = p.view()
+        else {
+            break;
+        };
+        var_types.push(binder_type.clone());
+        let b = body.clone();
+        p = b;
+    }
+    mk_pattern_core(m, ty, level_params, var_types, p)
+}
+
+/// `mkPatternFromDecl declName num?`.
+pub fn mk_pattern_from_decl(
+    m: &mut MetaM<'_>,
+    decl_name: &Name,
+    num: Option<usize>,
+) -> Res<Pattern> {
+    let (level_params, ty) = preprocess_decl_pattern(m, decl_name, false)?;
+    mk_pattern_from_type(m, &level_params, &ty, num)
+}
+
+/// `mkPatternFromExpr e levelParams num?`.
+pub fn mk_pattern_from_expr(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+    level_params: &lean_types::List<Name>,
+    num: Option<usize>,
+) -> Res<Pattern> {
+    let (level_params, ty) = preprocess_expr_pattern(m, e, level_params, false)?;
+    mk_pattern_from_type(m, &level_params, &ty, num)
+}
+
+/// `mkPatternFromTypeWithKey levelParams type selectKey`: every leading `∀` stripped, the
+/// pattern the key `selectKey` extracts from the remaining type.
+pub fn mk_pattern_from_type_with_key<A>(
+    m: &mut MetaM<'_>,
+    level_params: &[Name],
+    ty: &Expr,
+    select_key: impl FnOnce(&mut MetaM<'_>, &Expr) -> Res<(Expr, A)>,
+) -> Res<(Pattern, A)> {
+    let mut var_types = Vec::new();
+    let mut p = ty.clone();
+    while let ExprView::ForallE {
+        binder_type, body, ..
+    } = p.view()
+    {
+        var_types.push(binder_type.clone());
+        let b = body.clone();
+        p = b;
+    }
+    let (key, a) = select_key(m, &p)?;
+    let pattern = mk_pattern_core(m, ty, level_params, var_types, key)?;
+    Ok((pattern, a))
+}
+
+/// `mkPatternFromDeclWithKey declName selectKey zetaReduceLHSOnly`.
+pub fn mk_pattern_from_decl_with_key<A>(
+    m: &mut MetaM<'_>,
+    decl_name: &Name,
+    select_key: impl FnOnce(&mut MetaM<'_>, &Expr) -> Res<(Expr, A)>,
+    zeta_reduce_lhs_only: bool,
+) -> Res<(Pattern, A)> {
+    let (level_params, ty) = preprocess_decl_pattern(m, decl_name, zeta_reduce_lhs_only)?;
+    mk_pattern_from_type_with_key(m, &level_params, &ty, select_key)
+}
+
+/// `mkPatternFromExprWithKey e levelParams selectKey zetaReduceLHSOnly`.
+pub fn mk_pattern_from_expr_with_key<A>(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+    level_params: &lean_types::List<Name>,
+    select_key: impl FnOnce(&mut MetaM<'_>, &Expr) -> Res<(Expr, A)>,
+    zeta_reduce_lhs_only: bool,
+) -> Res<(Pattern, A)> {
+    let (level_params, ty) = preprocess_expr_pattern(m, e, level_params, zeta_reduce_lhs_only)?;
+    mk_pattern_from_type_with_key(m, &level_params, &ty, select_key)
+}
+
+/// `mkEqPatternFromDecl declName`: the pattern of the left-hand side of an equational
+/// theorem, and its right-hand side.
+pub fn mk_eq_pattern_from_decl(m: &mut MetaM<'_>, decl_name: &Name) -> Res<(Pattern, Expr)> {
+    mk_pattern_from_decl_with_key(
+        m,
+        decl_name,
+        |m, ty| {
+            let (f, args) = spine(ty);
+            match app_of(&f, &args, EQ.get(), 3) {
+                Some([_, lhs, rhs]) => Ok((lhs.clone(), rhs.clone())),
+                _ => {
+                    let msg = slean_core::m!(
+                        "conclusion is not an equality",
+                        slean_core::rt::message::indent_expr(ty)
+                    );
+                    slean_meta::imports::throw_error_meta(m, msg)
+                }
+            }
+        },
+        true,
+    )
+}
+
+/// `mkPatternFromDecl declName num?` (the compiled signature's argument forms).
+pub fn entry_mk_pattern_from_decl(
+    m: &mut MetaM<'_>,
+    decl_name: Name,
+    num: &LOption<Nat>,
+) -> Res<Pattern> {
+    let num = num
+        .get()
+        .map(|n| n.to_u64().map_or(usize::MAX, |v| v as usize));
+    mk_pattern_from_decl(m, &decl_name, num)
+}
+
+/// `mkPatternFromExpr e levelParams num?` (the compiled signature's argument forms).
+pub fn entry_mk_pattern_from_expr(
+    m: &mut MetaM<'_>,
+    e: Expr,
+    level_params: lean_types::List<Name>,
+    num: &LOption<Nat>,
+) -> Res<Pattern> {
+    let num = num
+        .get()
+        .map(|n| n.to_u64().map_or(usize::MAX, |v| v as usize));
+    mk_pattern_from_expr(m, &e, &level_params, num)
+}
+
+/// `mkEqPatternFromDecl declName` (the compiled signature's argument forms).
+pub fn entry_mk_eq_pattern_from_decl(
+    m: &mut MetaM<'_>,
+    decl_name: Name,
+) -> Res<lean_types::Prod<Pattern, Expr>> {
+    let (p, rhs) = mk_eq_pattern_from_decl(m, &decl_name)?;
+    Ok(lean_types::Prod::new(p, rhs))
+}
+
+/// `preprocessDeclPattern declName zetaReduceLHSOnly` (the compiled signature's forms).
+pub fn entry_preprocess_decl_pattern(
+    m: &mut MetaM<'_>,
+    decl_name: Name,
+    zeta_reduce_lhs_only: bool,
+) -> Res<lean_types::Prod<lean_types::List<Name>, Expr>> {
+    let (ps, ty) = preprocess_decl_pattern(m, &decl_name, zeta_reduce_lhs_only)?;
+    Ok(lean_types::Prod::new(list_of(ps), ty))
+}
+
+/// `preprocessExprPattern e levelParams₀ zetaReduceLHSOnly` (the compiled signature's forms).
+pub fn entry_preprocess_expr_pattern(
+    m: &mut MetaM<'_>,
+    e: Expr,
+    level_params0: lean_types::List<Name>,
+    zeta_reduce_lhs_only: bool,
+) -> Res<lean_types::Prod<lean_types::List<Name>, Expr>> {
+    let (ps, ty) = preprocess_expr_pattern(m, &e, &level_params0, zeta_reduce_lhs_only)?;
+    Ok(lean_types::Prod::new(list_of(ps), ty))
+}
+
+/// `mkCheckTypeMask pattern numPatternVars` (the compiled signature's forms).
+pub fn entry_mk_check_type_mask(
+    pattern: &Expr,
+    num_pattern_vars: Nat,
+) -> LArray<lean_types::Boxed<bool>> {
+    let n = num_pattern_vars.to_u64().map_or(usize::MAX, |v| v as usize);
+    LArray::from_vec(
+        mk_check_type_mask(pattern, n)
+            .into_iter()
+            .map(lean_types::Boxed::new)
+            .collect(),
+    )
+}
+
+/// `mkPatternCore type levelParams varTypes pattern` (the compiled signature's forms).
+pub fn entry_mk_pattern_core(
+    m: &mut MetaM<'_>,
+    ty: Expr,
+    level_params: lean_types::List<Name>,
+    var_types: LArray<Expr>,
+    pattern: Expr,
+) -> Res<Pattern> {
+    let ps: Vec<Name> = level_params.iter().cloned().collect();
+    mk_pattern_core(m, &ty, &ps, var_types.iter().cloned().collect(), pattern)
+}
+
+/// `mkProofInstInfoMapFor pattern` (the compiled signature's forms).
+pub fn entry_mk_proof_inst_info_map_for(
+    m: &mut MetaM<'_>,
+    pattern: Expr,
+) -> Res<AssocList<Name, ProofInstInfo>> {
+    mk_proof_inst_info_map_for(m, &pattern)
+}
+
+/// `mkPatternFromType levelParams type num?` (the compiled signature's forms).
+pub fn entry_mk_pattern_from_type(
+    m: &mut MetaM<'_>,
+    level_params: lean_types::List<Name>,
+    ty: Expr,
+    num: &LOption<Nat>,
+) -> Res<Pattern> {
+    let ps: Vec<Name> = level_params.iter().cloned().collect();
+    let num = num
+        .get()
+        .map(|n| n.to_u64().map_or(usize::MAX, |v| v as usize));
+    mk_pattern_from_type(m, &ps, &ty, num)
 }

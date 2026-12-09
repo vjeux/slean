@@ -2,6 +2,7 @@
 
 pub mod app;
 pub mod d_simp_m;
+pub mod eval_ground;
 pub mod forall;
 pub mod lambda;
 pub mod r#let;

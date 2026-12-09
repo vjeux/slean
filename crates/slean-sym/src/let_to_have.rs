@@ -595,7 +595,7 @@ pub fn let_to_have(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
         );
     }
     without_exporting(s, |s| {
-        with_new_mctx_depth(s, |s| {
+        crate::sym_m::with_new_mctx_depth_sym(s, |s| {
             with_tracking_zeta_delta(s, |s| {
                 // `withTransparency .all`, then `withConfig` (the monad-generic
                 // `withInferTypeConfig`), then `withLCtx (← getLCtx) {}`.
@@ -676,23 +676,6 @@ fn without_exporting<R>(s: &mut SymM<'_>, x: impl FnOnce(&mut SymM<'_>) -> Res<R
     modify_env(s, |env| {
         lean_calls::lean::environment::set_exporting(env, old)
     });
-    r
-}
-
-/// `withNewMCtxDepth x` in `SymM` (`allowLevelAssignments := false`).
-fn with_new_mctx_depth<R>(s: &mut SymM<'_>, x: impl FnOnce(&mut SymM<'_>) -> Res<R>) -> Res<R> {
-    let m = meta(s);
-    let (saved_mctx, saved_postponed) =
-        m.with_state(|ms| (ms.mctx().clone(), ms.postponed().clone()));
-    m.state().update(|ms| {
-        let mc = ms.mctx().clone();
-        ms.with_mctx(slean_meta::imports::metavar_context_inc_depth(mc, false))
-            .with_postponed(slean_core::rt::imports::persistent_array_empty())
-    });
-    let r = x(s);
-    meta(s)
-        .state()
-        .update(|ms| ms.with_mctx(saved_mctx).with_postponed(saved_postponed));
     r
 }
 

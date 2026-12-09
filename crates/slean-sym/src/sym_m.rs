@@ -657,3 +657,24 @@ pub fn profileit_sym<T: lean_obj::Value>(
         decl,
     )
 }
+
+/// `withNewMCtxDepth x` in `SymM` (`allowLevelAssignments := false`): `x` one metavariable
+/// depth deeper, the metavariable context and the postponed constraints restored afterwards.
+pub(crate) fn with_new_mctx_depth_sym<R>(
+    s: &mut SymM<'_>,
+    x: impl FnOnce(&mut SymM<'_>) -> Res<R>,
+) -> Res<R> {
+    let m = meta(s);
+    let (saved_mctx, saved_postponed) =
+        m.with_state(|ms| (ms.mctx().clone(), ms.postponed().clone()));
+    m.state().update(|ms| {
+        let mc = ms.mctx().clone();
+        ms.with_mctx(slean_meta::imports::metavar_context_inc_depth(mc, false))
+            .with_postponed(slean_core::rt::imports::persistent_array_empty())
+    });
+    let r = x(s);
+    meta(s)
+        .state()
+        .update(|ms| ms.with_mctx(saved_mctx).with_postponed(saved_postponed));
+    r
+}

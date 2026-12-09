@@ -23,6 +23,7 @@ pub mod d_simp;
 pub mod eta;
 pub mod expr_match;
 pub mod expr_ptr;
+pub mod grind;
 pub mod infer_type;
 pub mod instantiate_mvars_s;
 pub mod instantiate_s;
