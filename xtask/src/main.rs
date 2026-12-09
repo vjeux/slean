@@ -22,6 +22,7 @@ mod lean_scan;
 mod lint_exceptions;
 mod oracle;
 mod perf;
+mod port_reach;
 mod port_skeleton;
 mod porting;
 mod prepush;
@@ -130,6 +131,7 @@ fn main() {
         Some("layout-fields") => layout_fields::run(args),
         Some("downstream-summary") => downstream_summary::run(args),
         Some("port-skeleton") => port_skeleton::run(args),
+        Some("port-reach") => port_reach::run(&args.collect::<Vec<_>>()),
         Some("elab-prof") => elab_prof::run(args),
         Some("tactic-prof") => tactic_prof::run(args),
         Some("kbench") => kbench::run(args),
