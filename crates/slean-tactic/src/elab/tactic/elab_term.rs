@@ -760,19 +760,22 @@ pub mod exports {
         super::eval_apply(t, &stx)
     }
 
-    pub fn eval_with_reducible(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+    pub fn eval_with_reducible(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::init_ports();
-        super::eval_with_reducible(t, &stx)
+        super::eval_with_reducible(t, stx)
     }
 
-    pub fn eval_with_reducible_and_instances(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+    pub fn eval_with_reducible_and_instances(
+        t: &mut TacticM<'_>,
+        stx: &Syntax,
+    ) -> TacticResult<()> {
         crate::init_ports();
-        super::eval_with_reducible_and_instances(t, &stx)
+        super::eval_with_reducible_and_instances(t, stx)
     }
 
-    pub fn eval_with_unfolding_all(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+    pub fn eval_with_unfolding_all(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::init_ports();
-        super::eval_with_unfolding_all(t, &stx)
+        super::eval_with_unfolding_all(t, stx)
     }
 
     pub fn elab_as_fvar(
@@ -784,8 +787,8 @@ pub mod exports {
         super::elab_as_fvar(t, &stx, opt(&user_name))
     }
 
-    pub fn eval_with_unfolding_none(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+    pub fn eval_with_unfolding_none(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::init_ports();
-        super::eval_with_unfolding_none(t, &stx)
+        super::eval_with_unfolding_none(t, stx)
     }
 }

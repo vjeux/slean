@@ -22,6 +22,7 @@ pub mod r#match;
 pub mod match_util;
 pub mod nat_inst_testers;
 pub mod offset;
+pub mod recursor_info;
 pub mod sorry;
 pub mod sym;
 pub mod synth_instance;

@@ -101,16 +101,30 @@ fn rotate_right(xs: Vec<MVarId>, n: usize) -> Vec<MVarId> {
 /// `evalRotateLeft`: `rotate_left n`.
 pub fn eval_rotate_left(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let n = get_opt_rotation(&syntax::arg(stx, 1));
-    let gs: Vec<MVarId> = t.get_goals().iter().cloned().collect();
-    t.set_goals(List::from_vec(rotate_left(gs, n)));
+    let goals = t.get_goals();
+    let gs: Vec<MVarId> = goals.iter().cloned().collect();
+    // `rotateLeft` returns the list itself when it has at most one element.
+    let new = if gs.len() <= 1 {
+        goals
+    } else {
+        List::from_vec(rotate_left(gs, n))
+    };
+    t.set_goals(new);
     Ok(())
 }
 
 /// `evalRotateRight`: `rotate_right n`.
 pub fn eval_rotate_right(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let n = get_opt_rotation(&syntax::arg(stx, 1));
-    let gs: Vec<MVarId> = t.get_goals().iter().cloned().collect();
-    t.set_goals(List::from_vec(rotate_right(gs, n)));
+    let goals = t.get_goals();
+    let gs: Vec<MVarId> = goals.iter().cloned().collect();
+    // `rotateRight` returns the list itself when it has at most one element.
+    let new = if gs.len() <= 1 {
+        goals
+    } else {
+        List::from_vec(rotate_right(gs, n))
+    };
+    t.set_goals(new);
     Ok(())
 }
 
@@ -421,36 +435,42 @@ pub mod exports {
     use super::*;
 
     macro_rules! tactic_exports {
-        ($($name:ident),* $(,)?) => {
+        (borrowed: $($b:ident),* ; owned: $($o:ident),* $(,)?) => {
             $(
-                pub fn $name(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+                pub fn $b(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                     crate::init_ports();
-                    super::$name(t, &stx)
+                    super::$b(t, stx)
+                }
+            )*
+            $(
+                pub fn $o(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+                    crate::init_ports();
+                    super::$o(t, &stx)
                 }
             )*
         };
     }
 
     tactic_exports!(
-        eval_done,
+        borrowed: eval_done,
         eval_rotate_left,
         eval_rotate_right,
         eval_any_goals,
-        eval_choice,
         eval_skip,
         eval_fail_if_success,
         eval_assumption,
         eval_contradiction,
         eval_refl,
+        eval_subst_vars,
+        eval_first,
+        eval_left,
+        eval_right;
+        owned: eval_choice,
         eval_intros,
         eval_revert,
         eval_clear,
         eval_subst,
-        eval_subst_vars,
-        eval_first,
         eval_fail,
-        eval_left,
-        eval_right,
     );
 
     pub fn eval_choice_aux(

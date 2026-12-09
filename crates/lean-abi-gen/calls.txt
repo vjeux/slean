@@ -160,3 +160,6 @@ Lean.Modifiers
 Lean.OriginalConstKind
 Lean.HeadIndex
 Init.Util
+Lean.Meta.RecursorInfo
+Lean.Meta.Constructions.SparseCasesOn
+Lean.Meta.Tactic.Acyclic

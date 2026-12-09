@@ -130,13 +130,13 @@ pub fn eval_injections(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
-    pub fn eval_injection(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+    pub fn eval_injection(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::init_ports();
-        super::eval_injection(t, &stx)
+        super::eval_injection(t, stx)
     }
 
-    pub fn eval_injections(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+    pub fn eval_injections(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::init_ports();
-        super::eval_injections(t, &stx)
+        super::eval_injections(t, stx)
     }
 }

@@ -45,6 +45,9 @@ pub fn init_ports() {
         meta::tactic::refl::init();
         meta::tactic::rewrite::init();
         meta::tactic::cleanup::init();
+        meta::tactic::unify_eq::init();
+        meta::tactic::induction::init();
+        meta::tactic::cases::init();
         syntax::init();
         elab::tactic::basic::init();
         elab::tactic::elab_term::init();

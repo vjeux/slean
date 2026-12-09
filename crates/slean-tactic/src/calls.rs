@@ -1062,3 +1062,66 @@ pub fn depends_on_fvar_set(
         mctx_calls::depends_on_pred(monad, mctx, e.clone(), pf.into_obj(), pm.into_obj());
     Ok(run_meta::<Obj>(m, act)?.unbox() == Some(1))
 }
+
+/// `mkAdd a b`.
+pub fn mk_add(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<Expr> {
+    app_builder::mk_add(m, a, b)
+}
+
+/// `synthInstance? type`.
+pub fn synth_instance_q(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<Option<Expr>> {
+    Ok(
+        lean_calls::lean::meta::synth_instance::synth_instance_q(
+            m,
+            ty,
+            lean_types::Option::none(),
+        )?
+        .get()
+        .cloned(),
+    )
+}
+
+/// `u.isZero`.
+pub fn level_is_zero(u: &lean_types::lean::level::Level) -> bool {
+    lean_calls::lean::level::is_zero(u)
+}
+
+/// `findLocalDeclDependsOn localDecl pf`: whether the declaration's type (or value) mentions a
+/// free variable satisfying `pf`, through assigned metavariables.
+pub fn find_local_decl_depends_on(
+    m: &mut MetaM<'_>,
+    d: &LocalDecl,
+    pf: &dyn Fn(&FVarId) -> bool,
+) -> MetaResult<bool> {
+    // The predicate's answers for this context's variables, so the closure owns its data.
+    let lctx = m.lctx().clone();
+    let answers: std::collections::HashSet<FVarId> = lctx_decls(&lctx)
+        .iter()
+        .filter_map(|d| {
+            let f = match d.view() {
+                lean_types::lean::local_context::LocalDeclView::Cdecl { fvar_id, .. }
+                | lean_types::lean::local_context::LocalDeclView::Ldecl { fvar_id, .. } => {
+                    fvar_id.clone()
+                }
+                _ => unreachable!(),
+            };
+            pf(&f).then_some(f)
+        })
+        .collect();
+    let answers = std::rc::Rc::new(answers);
+    let pf_obj = Closure::from_fn(1, move |mut args| {
+        let f = FVarId::from_obj(args.pop().expect("one argument"));
+        Obj::boxed(answers.contains(&f) as usize)
+    });
+    let pm = Closure::from_fn(1, |_| Obj::boxed(0));
+    let (monad, mctx) = meta_instances();
+    let act: Obj = mctx_calls::find_local_decl_depends_on(
+        monad,
+        mctx,
+        d.clone(),
+        pf_obj.into_obj(),
+        pm.into_obj(),
+        true,
+    );
+    Ok(run_meta::<Obj>(m, act)?.unbox() == Some(1))
+}
