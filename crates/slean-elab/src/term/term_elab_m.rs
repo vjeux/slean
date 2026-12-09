@@ -1190,3 +1190,175 @@ pub fn collect_unassigned_mvars(
     }
     Ok(result)
 }
+
+/// `ensureNoUnassignedMVars decl`: the unassigned metavariables of `decl` that have error infos
+/// logged as errors, and the command aborted when there were any.
+pub fn ensure_no_unassigned_mvars(
+    m: &mut TermM<'_>,
+    decl: lean_types::lean::declaration::Declaration,
+) -> TermResult<()> {
+    let pending = lean_calls::lean::meta::collect_m_vars::get_m_vars_at_decl(m.inner_mut(), decl)?;
+    if lean_calls::lean::elab::term::term_elab_m::log_unassigned_using_error_infos(
+        m,
+        &pending,
+        LOption::none(),
+    )? {
+        return Err(crate::exception::abort_command_exception());
+    }
+    Ok(())
+}
+
+/// `mkTermInfo`'s `Sum Info MVarId` as `withInfoContext'` takes it.
+fn info_or_hole(
+    r: lean_types::init::core::Sum<lean_types::lean::elab::info_tree::types::Info, MVarId>,
+) -> crate::info_tree::main::InfoOrHole {
+    use crate::info_tree::main::InfoOrHole;
+    use lean_types::init::core::SumView;
+    match r.view() {
+        SumView::Inl { val } => InfoOrHole::Info(val.clone()),
+        SumView::Inr { val } => InfoOrHole::Hole(val.clone()),
+        _ => unreachable!(),
+    }
+}
+
+/// `addTermInfo stx e expectedType? lctx? elaborator isBinder force isDisplayableTerm`: `e`'s
+/// term info node (or, in a pattern unless forced, `e` annotated with `stx`).
+#[allow(clippy::too_many_arguments)]
+pub fn add_term_info(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    e: Expr,
+    expected_type_q: LOption<Expr>,
+    lctx_q: LOption<lean_types::lean::local_context::LocalContext>,
+    elaborator: Name,
+    is_binder: bool,
+    force: bool,
+    is_displayable_term: bool,
+) -> TermResult<Expr> {
+    if m.ctx().in_pattern() && !force {
+        return Ok(lean_calls::lean::expr::mk_pattern_with_ref(e, stx));
+    }
+    let (stx2, e2, ty2, lctx2, el2) = (
+        stx.clone(),
+        e.clone(),
+        expected_type_q.clone(),
+        lctx_q.clone(),
+        elaborator.clone(),
+    );
+    crate::info_tree::main::with_info_context_(
+        m,
+        |_| Ok(()),
+        move |m, _| {
+            Ok(info_or_hole(mk_term_info(
+                m,
+                el2,
+                stx2,
+                e2,
+                ty2,
+                lctx2,
+                is_binder,
+                is_displayable_term,
+            )?))
+        },
+        move |m| mk_partial_term_info(m, elaborator, stx, expected_type_q, lctx_q),
+    )?;
+    Ok(e)
+}
+
+/// `addTermInfo' …`: `addTermInfo`, discarding its result.
+#[allow(clippy::too_many_arguments)]
+pub fn add_term_info_prime(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    e: Expr,
+    expected_type_q: LOption<Expr>,
+    lctx_q: LOption<lean_types::lean::local_context::LocalContext>,
+    elaborator: Name,
+    is_binder: bool,
+    is_displayable_term: bool,
+) -> TermResult<()> {
+    add_term_info(
+        m,
+        stx,
+        e,
+        expected_type_q,
+        lctx_q,
+        elaborator,
+        is_binder,
+        false,
+        is_displayable_term,
+    )?;
+    Ok(())
+}
+
+/// `withInfoContext' stx x mkInfo mkInfoOnError` in `TermElabM`: in a pattern, `x`'s value
+/// annotated with `stx`; otherwise `Elab.withInfoContext'`.
+pub fn with_info_context_prime(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    x: Obj,
+    mk_info: Obj,
+    mk_info_on_error: Obj,
+) -> TermResult<Expr> {
+    if m.ctx().in_pattern() {
+        let e = Expr::from_obj(run(m, &x)?);
+        return Ok(lean_calls::lean::expr::mk_pattern_with_ref(e, stx));
+    }
+    crate::info_tree::main::with_info_context_(
+        m,
+        |m| Ok(Expr::from_obj(run(m, &x)?)),
+        |m, e| {
+            let r = Closure::cast_ref(&mk_info)
+                .call(m, vec![e.clone().into_obj()])
+                .map_err(Exception::from_obj)?;
+            Ok(info_or_hole(lean_types::init::core::Sum::from_obj(r)))
+        },
+        |m| {
+            Ok(lean_types::lean::elab::info_tree::types::Info::from_obj(
+                run(m, &mk_info_on_error)?,
+            ))
+        },
+    )
+}
+
+/// `withTermInfoContext' elaborator stx x expectedType? lctx? isBinder isDisplayableTerm`: `x`
+/// under a term info node for `stx`.
+#[allow(clippy::too_many_arguments)]
+pub fn with_term_info_context_prime(
+    m: &mut TermM<'_>,
+    elaborator: Name,
+    stx: Syntax,
+    x: Obj,
+    expected_type_q: LOption<Expr>,
+    lctx_q: LOption<lean_types::lean::local_context::LocalContext>,
+    is_binder: bool,
+    is_displayable_term: bool,
+) -> TermResult<Expr> {
+    if m.ctx().in_pattern() {
+        let e = Expr::from_obj(run(m, &x)?);
+        return Ok(lean_calls::lean::expr::mk_pattern_with_ref(e, stx));
+    }
+    let (el2, stx2, ty2, lctx2) = (
+        elaborator.clone(),
+        stx.clone(),
+        expected_type_q.clone(),
+        lctx_q.clone(),
+    );
+    crate::info_tree::main::with_info_context_(
+        m,
+        |m| Ok(Expr::from_obj(run(m, &x)?)),
+        move |m, e| {
+            Ok(info_or_hole(mk_term_info(
+                m,
+                el2,
+                stx2,
+                e.clone(),
+                ty2,
+                lctx2,
+                is_binder,
+                is_displayable_term,
+            )?))
+        },
+        move |m| mk_partial_term_info(m, elaborator, stx, expected_type_q, lctx_q),
+    )
+}

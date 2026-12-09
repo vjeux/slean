@@ -179,3 +179,8 @@ pub fn mk_message_core(
 pub fn is_postpone_exception(ex: &Exception) -> bool {
     matches!(ex.view(), ExceptionView::Internal { id, .. } if same_id(id, POSTPONE_EXCEPTION_ID.get()))
 }
+
+/// `Exception.internal abortCommandExceptionId`: what `throwAbortCommand` throws.
+pub fn abort_command_exception() -> Exception {
+    internal(ABORT_COMMAND_EXCEPTION_ID.get())
+}
