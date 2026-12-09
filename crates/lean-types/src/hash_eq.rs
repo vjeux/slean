@@ -2,6 +2,7 @@
 //! FR8), through lean-obj's `HashEq`: a Lean hash map shared with compiled code must place keys
 //! where Lean does.
 
+use crate::ProdApi;
 use crate::init::prelude::{Name, NameApi, NameView, kinds as prelude_kinds};
 use crate::lean::expr::{ExprApi, kinds as expr_kinds};
 use crate::lean::level::{LevelApi, kinds as level_kinds};
@@ -77,3 +78,45 @@ impl HashEq for crate::lean::meta::sym::expr_ptr::kinds::ExprPtr {
 
 #[allow(dead_code)]
 fn _uses(_: &LString, _: &Nat) {}
+
+/// `lean_uint64_mix_hash` (Lean's `mixHash`; slean-rt-core's hash.rs has the same function).
+fn mix_hash(mut h: u64, mut k: u64) -> u64 {
+    const M: u64 = 0xc6a4a7935bd1e995;
+    k = k.wrapping_mul(M);
+    k ^= k >> 47;
+    k ^= M;
+    h ^= k;
+    h.wrapping_mul(M)
+}
+
+/// `instance : Hashable Int` (Init/Data/Hashable.lean): `ofNat n ↦ UInt64.ofNat (2 * n)`,
+/// `negSucc n ↦ UInt64.ofNat (2 * n + 1)`.
+fn int_hash(i: &lean_obj::Int) -> u64 {
+    let n = i.nat_abs();
+    let low = match n.to_u64() {
+        Some(n) => n,
+        None => n.limbs().and_then(|l| l.first().copied()).unwrap_or(0),
+    };
+    if *i < lean_obj::Int::from_i64(0) {
+        (low.wrapping_sub(1) << 1) | 1
+    } else {
+        low << 1
+    }
+}
+
+/// `Expr × Int` (grind cutsat's `divMod : PHashSet (Expr × Int)`): `instHashableProd`
+/// (`mixHash (hash a) (hash b)`) over `Expr.hash` and `Hashable Int`, and the derived `BEq`.
+impl HashEq for crate::containers::kinds::Prod<crate::lean::expr::Expr, lean_obj::Int> {
+    fn lean_hash(o: &Obj) -> u64 {
+        let p = crate::Prod::<crate::lean::expr::Expr, lean_obj::Int>::cast_ref(o);
+        mix_hash(
+            <expr_kinds::Expr as HashEq>::lean_hash(p.fst().obj()),
+            int_hash(p.snd()),
+        )
+    }
+    fn lean_beq(a: &Obj, b: &Obj) -> bool {
+        let a = crate::Prod::<crate::lean::expr::Expr, lean_obj::Int>::cast_ref(a);
+        let b = crate::Prod::<crate::lean::expr::Expr, lean_obj::Int>::cast_ref(b);
+        <expr_kinds::Expr as HashEq>::lean_beq(a.fst().obj(), b.fst().obj()) && a.snd() == b.snd()
+    }
+}
