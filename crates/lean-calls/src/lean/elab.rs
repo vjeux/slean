@@ -2,6 +2,7 @@
 pub mod app;
 pub mod binders;
 pub mod builtin_command;
+pub mod builtin_notation;
 pub mod builtin_term;
 pub mod command;
 pub mod decl_modifiers;

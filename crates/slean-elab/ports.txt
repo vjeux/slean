@@ -588,3 +588,5 @@ Lean.Elab.Term.elabExplicitUnivs = app::elab_explicit_univs
 _private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFnResolutions = app::elab_app_fn_resolutions
 _private.Lean.Elab.App.0.Lean.Elab.Term.getSuccesses = app::get_successes
 _private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFnId = app::elab_app_fn_id
+Lean.Elab.Term.elabTypeAscription = builtin_notation::elab_type_ascription
+_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.isSubstCandidate = builtin_notation::is_subst_candidate

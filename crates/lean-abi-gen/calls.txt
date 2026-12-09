@@ -507,3 +507,4 @@ Lean.Meta.Sym.Arith.EvalNum
 Lean.Meta.Tactic.Grind.MatchDiscrOnly
 Lean.Meta.CollectFVars
 Lean.Elab.Extra
+Lean.Elab.BuiltinNotation

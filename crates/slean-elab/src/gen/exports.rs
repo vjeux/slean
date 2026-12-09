@@ -856,8 +856,6 @@ lean_obj::export! {
         l_Lean_Elab_Term_elabSubst___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabSubst (boxed)
         l_Lean_Elab_Term_elabTrailingParserMacro(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabTrailingParserMacro def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Term_elabTrailingParserMacro___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabTrailingParserMacro (boxed)
-        l_Lean_Elab_Term_elabTypeAscription(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabTypeAscription def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_elabTypeAscription___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabTypeAscription (boxed)
         l_Lean_Elab_Term_elabUnsafe(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabUnsafe def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Term_elabUnsafe___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabUnsafe (boxed)
         l_Lean_Elab_Term_expandAssert(O, O, O) -> O; // Lean.Elab.Term.expandAssert def (TObject, @& Object, Object) : Object
@@ -933,6 +931,14 @@ lean_obj::export! {
     port "Lean.Elab.Term.elabNoindex" = crate::builtin_notation::elab_noindex {
         fn l_Lean_Elab_Term_elabNoindex(x0: &lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
         boxed l_Lean_Elab_Term_elabNoindex___boxed;
+    }
+    port "Lean.Elab.Term.elabTypeAscription" = crate::builtin_notation::elab_type_ascription {
+        fn l_Lean_Elab_Term_elabTypeAscription(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_elabTypeAscription___boxed;
+    }
+    port "_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.isSubstCandidate" = crate::builtin_notation::is_subst_candidate {
+        fn l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_isSubstCandidate(x0: &lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_isSubstCandidate___boxed;
     }
 }
 

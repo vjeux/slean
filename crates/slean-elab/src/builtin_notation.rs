@@ -224,3 +224,66 @@ pub fn elab_noindex(
     let e = elab_term(m, arg(stx, 1), expected_type_q, true, true)?;
     Ok(lean_calls::lean::meta::discr_tree::basic::mk_noindex_annotation(e))
 }
+
+static TERM_HYGIENIC_LPAREN: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "hygienicLParen"]));
+
+/// `elabTypeAscription`: `(e : type)` (`e` elaborated against `type`) and `(e :)` (`e`
+/// elaborated without postponing, then checked against the expected type).
+pub fn elab_type_ascription(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> TermResult<Expr> {
+    use lean_calls::init::prelude::{matches_ident, matches_null};
+    let unsupported = || Err(crate::exception::unsupported_syntax_exception());
+    if !is_of_kind(&stx, TERM_TYPE_ASCRIPTION.get()) {
+        return unsupported();
+    }
+    let lparen = arg(&stx, 0);
+    if !is_of_kind(&lparen, TERM_HYGIENIC_LPAREN.get()) {
+        return unsupported();
+    }
+    let hygiene = arg(&lparen, 1);
+    if !is_of_kind(&hygiene, HYGIENE_INFO.get())
+        || !matches_ident(&arg(&hygiene, 0), &Name::anonymous())
+    {
+        return unsupported();
+    }
+    let e = arg(&stx, 1);
+    let ty = arg(&stx, 3);
+    if matches_null(ty.clone(), &Nat::from_u64(1)) {
+        let ty_stx = arg(&ty, 0);
+        let ty = crate::synthetic_m_vars::with_synthesize(m, |m| elab_type(m, ty_stx), 0)?;
+        let e = elab_term(m, e, LOption::some(ty.clone()), true, true)?;
+        ensure_has_type(m, LOption::some(ty), e, LOption::none(), LOption::none())
+    } else if matches_null(ty, &Nat::from_u64(0)) {
+        let e = crate::synthetic_m_vars::with_synthesize(
+            m,
+            |m| elab_term(m, e, LOption::none(), true, true),
+            1,
+        )?;
+        ensure_has_type(m, expected_type_q, e, LOption::none(), LOption::none())
+    } else {
+        unsupported()
+    }
+}
+
+/// `isSubstCandidate lhs rhs`: `lhs` is a free variable `rhs` does not depend on.
+pub fn is_subst_candidate(
+    m: &mut lean_types::monad::MetaM<'_>,
+    lhs: &Expr,
+    rhs: Expr,
+) -> TermResult<bool> {
+    use lean_types::lean::expr::ExprView;
+    let ExprView::Fvar { fvar_id } = lhs.view() else {
+        return Ok(false);
+    };
+    Ok(
+        !lean_calls::lean::elab::builtin_notation::expr_depends_on_at_is_subst_candidate(
+            m,
+            rhs,
+            fvar_id.clone(),
+        )?,
+    )
+}
