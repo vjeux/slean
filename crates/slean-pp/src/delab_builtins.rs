@@ -618,28 +618,14 @@ pub fn with_over_app(m: &mut DelabM<'_>, arity: usize, x: Obj) -> Result<TSyntax
     if n == arity {
         return run(m, &x);
     }
-    let head = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::DelabFamily>(
-        1,
-        move |m, args| {
-            let insert_explicit = args[0].unbox().unwrap_or(0) != 0;
-            let r = if insert_explicit {
-                failure(m)
-            } else {
-                let stx = lean_obj::closure::Closure::from_obj(x.clone())
-                    .call(m, Vec::new())
-                    .map(TSyntax::from_obj)
-                    .map_err(Exception::from_obj);
-                stx.and_then(|s| crate::delab_basic::annotate_term_info_unless_annotated(m, s))
-            };
-            r.map(|s| s.into_obj()).map_err(|e| e.into_obj())
-        },
-    );
-    lean_calls::lean::pretty_printer::delaborator::builtins::delab_app_core(
-        m,
-        Nat::small(n - arity),
-        head.into_obj(),
-        false,
-    )
+    let mut head = move |m: &mut DelabM<'_>, insert_explicit: bool| -> RS {
+        if insert_explicit {
+            return failure(m);
+        }
+        let stx = run(m, &x)?;
+        crate::delab_basic::annotate_term_info_unless_annotated(m, stx)
+    };
+    delab_app_core(m, n - arity, &mut head, false)
 }
 
 /// `delabDelayedAssignedMVar`: a delayed-assigned metavariable application prints as the pending
@@ -1176,19 +1162,10 @@ pub fn coe_delaborator(m: &mut DelabM<'_>) -> RS {
         return coe_delab_head(m, &info, 0, false);
     }
     let nargs = n.sub(info.num_args()).to_small().unwrap_or(usize::MAX);
-    let head = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::DelabFamily>(
-        1,
-        move |m, args| {
-            let insert_explicit = args[0].unbox().unwrap_or(0) != 0;
-            coe_delab_head(m, &info, nargs, insert_explicit)
-                .map(|s| s.into_obj())
-                .map_err(|e| e.into_obj())
-        },
-    );
-    lean_calls::lean::pretty_printer::delaborator::builtins::delab_app_core(
+    delab_app_core(
         m,
-        Nat::small(nargs),
-        head.into_obj(),
+        nargs,
+        &mut |m, insert_explicit| coe_delab_head(m, &info, nargs, insert_explicit),
         false,
     )
 }

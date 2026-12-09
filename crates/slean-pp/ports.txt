@@ -331,3 +331,10 @@ Lean.PrettyPrinter.Delaborator.delabPProdMk = delab_builtins::entries18::delab_p
 Lean.PrettyPrinter.Delaborator.delabMProdMk = delab_builtins::entries18::delab_m_prod_mk
 Lean.PrettyPrinter.Delaborator.delabConst = delab_builtins::entries19::delab_const
 Lean.PrettyPrinter.Delaborator.withFnRefWhenTagAppFns = delab_builtins::entries20::with_fn_ref_when_tag_app_fns
+# Delaborator: the application delaborator, structure instances (batch switched on after its landing gate):
+_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.stripParentProjections = delab_builtins::entries21::strip_parent_projections
+Lean.PrettyPrinter.Delaborator.delabAppExplicitCore = delab_builtins::entries21::delab_app_explicit_core
+Lean.PrettyPrinter.Delaborator.delabAppImplicitCore = delab_builtins::entries21::delab_app_implicit_core
+Lean.PrettyPrinter.Delaborator.delabAppCore = delab_builtins::entries21::delab_app_core
+Lean.PrettyPrinter.Delaborator.delabApp = delab_builtins::entries21::delab_app
+Lean.PrettyPrinter.Delaborator.delabStructureInstance = delab_builtins::entries22::delab_structure_instance
