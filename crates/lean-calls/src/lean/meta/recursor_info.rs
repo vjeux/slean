@@ -30,50 +30,73 @@
 // skipped `Lean.Meta.RecursorUnivLevelPos.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `Lean.Meta.RecursorInfo.isMinor`
+    #[slot]
     pub fn is_minor(info0: &lean_types::lean::meta::recursor_info::RecursorInfo, pos1: &lean_obj::Nat) -> bool = "l_Lean_Meta_RecursorInfo_isMinor";
     /// `_private.Lean.Meta.RecursorInfo.0.Lean.Meta.getNumParams`
+    #[slot]
     pub fn get_num_params(xs0: &lean_obj::LArray<lean_types::lean::expr::Expr>, motive1: &lean_types::lean::expr::Expr, i2: lean_obj::Nat) -> lean_obj::Nat = "l___private_Lean_Meta_RecursorInfo_0__Lean_Meta_getNumParams";
     /// `Lean.Meta.RecursorInfo.motivePos`
+    #[slot]
     pub fn motive_pos(info0: &lean_types::lean::meta::recursor_info::RecursorInfo) -> lean_obj::Nat = "l_Lean_Meta_RecursorInfo_motivePos";
     /// `_private.Lean.Meta.RecursorInfo.0.Lean.Meta.checkMotiveResultType`
+    #[slot]
     pub fn check_motive_result_type(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name, motive_args1: &lean_obj::LArray<lean_types::lean::expr::Expr>, motive_result_type2: &lean_types::lean::expr::Expr, motive_type_params3: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_RecursorInfo_0__Lean_Meta_checkMotiveResultType"(decl_name0, motive_args1, motive_result_type2, motive_type_params3, m..4);
     /// `_private.Lean.Meta.RecursorInfo.0.Lean.Meta.getMajorPosDepElim`
+    #[slot]
     pub fn get_major_pos_dep_elim(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name, major_pos_q1: lean_types::Option<lean_obj::Nat>, xs2: &lean_obj::LArray<lean_types::lean::expr::Expr>, motive_args3: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Prod<lean_obj::Nat, lean_types::Boxed<bool>>>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_RecursorInfo_0__Lean_Meta_getMajorPosDepElim"(decl_name0, major_pos_q1, xs2, motive_args3, m..4);
     /// `Lean.Meta.RecursorInfo.numIndices`
+    #[slot]
     pub fn num_indices(info0: &lean_types::lean::meta::recursor_info::RecursorInfo) -> lean_obj::Nat = "l_Lean_Meta_RecursorInfo_numIndices";
     /// `Lean.Meta.Attribute.Recursor.getMajorPos`
+    #[slot]
     pub fn get_major_pos(m: &mut lean_types::monad::CoreM<'_>, stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Nat, lean_types::lean::exception::Exception> = "l_Lean_Meta_Attribute_Recursor_getMajorPos"(stx0, m..2);
     /// `Lean.Meta.RecursorUnivLevelPos.majorType.elim`
+    #[slot]
     pub fn major_type_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::recursor_info::RecursorUnivLevelPos, major_type3: lean_obj::Obj) -> T0 = "l_Lean_Meta_RecursorUnivLevelPos_majorType_elim"(_, t1, _, major_type3);
     /// `_private.Lean.Meta.RecursorInfo.0.Lean.Meta.getMotiveLevel`
+    #[slot]
     pub fn get_motive_level(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name, motive_result_type1: &lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::level::Level, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_RecursorInfo_0__Lean_Meta_getMotiveLevel"(decl_name0, motive_result_type1, m..4);
     /// `Lean.Meta.RecursorInfo.numParams`
+    #[slot]
     pub fn num_params(info0: &lean_types::lean::meta::recursor_info::RecursorInfo) -> lean_obj::Nat = "l_Lean_Meta_RecursorInfo_numParams";
     /// `Lean.Meta.RecursorInfo.firstIndexPos`
+    #[slot]
     pub fn first_index_pos(info0: &lean_types::lean::meta::recursor_info::RecursorInfo) -> lean_obj::Nat = "l_Lean_Meta_RecursorInfo_firstIndexPos";
     /// `_private.Lean.Meta.RecursorInfo.0.Lean.Meta.mkRecursorInfoCore`
+    #[slot]
     pub fn mk_recursor_info_core(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name, major_pos_q1: lean_types::Option<lean_obj::Nat>) -> core::result::Result<lean_types::lean::meta::recursor_info::RecursorInfo, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_RecursorInfo_0__Lean_Meta_mkRecursorInfoCore"(decl_name0, major_pos_q1, m..4);
     /// `Lean.Meta.mkRecursorInfo`
+    #[slot]
     pub fn mk_recursor_info(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name, major_pos_q1: lean_types::Option<lean_obj::Nat>) -> core::result::Result<lean_types::lean::meta::recursor_info::RecursorInfo, lean_types::lean::exception::Exception> = "l_Lean_Meta_mkRecursorInfo"(decl_name0, major_pos_q1, m..4);
     /// `Lean.Meta.RecursorInfo.numMinors`
+    #[slot]
     pub fn num_minors(info0: &lean_types::lean::meta::recursor_info::RecursorInfo) -> lean_obj::Nat = "l_Lean_Meta_RecursorInfo_numMinors";
     /// `Lean.Meta.getMajorPos?`
+    #[slot]
     pub fn get_major_pos_q(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> lean_types::Option<lean_obj::Nat> = "l_Lean_Meta_getMajorPos_x3f";
     /// `_private.Lean.Meta.RecursorInfo.0.Lean.Meta.getMajorPosIfAuxRecursor?`
+    #[slot]
     pub fn get_major_pos_if_aux_recursor_q(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name, major_pos_q1: lean_types::Option<lean_obj::Nat>) -> core::result::Result<lean_types::Option<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_RecursorInfo_0__Lean_Meta_getMajorPosIfAuxRecursor_x3f"(decl_name0, major_pos_q1, m..4);
     /// `_private.Lean.Meta.RecursorInfo.0.Lean.Meta.getIndicesPos`
+    #[slot]
     pub fn get_indices_pos(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name, xs1: &lean_obj::LArray<lean_types::lean::expr::Expr>, major_pos2: &lean_obj::Nat, num_indices3: &lean_obj::Nat, iargs4: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::List<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_RecursorInfo_0__Lean_Meta_getIndicesPos"(decl_name0, xs1, major_pos2, num_indices3, iargs4, m..4);
     /// `_private.Lean.Meta.RecursorInfo.0.Lean.Meta.getProduceMotiveAndRecursive`
+    #[slot]
     pub fn get_produce_motive_and_recursive(m: &mut lean_types::monad::MetaM<'_>, xs0: &lean_obj::LArray<lean_types::lean::expr::Expr>, num_params1: &lean_obj::Nat, num_indices2: &lean_obj::Nat, major_pos3: &lean_obj::Nat, motive4: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Prod<lean_types::List<lean_types::Boxed<bool>>, lean_types::Boxed<bool>>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_RecursorInfo_0__Lean_Meta_getProduceMotiveAndRecursive"(xs0, num_params1, num_indices2, major_pos3, motive4, m..4);
     /// `_private.Lean.Meta.RecursorInfo.0.Lean.Meta.getUnivLevelPos`
+    #[slot]
     pub fn get_univ_level_pos(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name, lparams1: &lean_types::List<lean_types::init::prelude::Name>, motive_lvl2: &lean_types::lean::level::Level, ilevels3: lean_types::List<lean_types::lean::level::Level>) -> core::result::Result<lean_types::List<lean_types::lean::meta::recursor_info::RecursorUnivLevelPos>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_RecursorInfo_0__Lean_Meta_getUnivLevelPos"(decl_name0, lparams1, motive_lvl2, ilevels3, m..4);
     /// `_private.Lean.Meta.RecursorInfo.0.Lean.Meta.checkMotive`
+    #[slot]
     pub fn check_motive(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name, motive1: &lean_types::lean::expr::Expr, motive_args2: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_RecursorInfo_0__Lean_Meta_checkMotive"(decl_name0, motive1, motive_args2, m..4);
     /// `Lean.Meta.RecursorUnivLevelPos.motive.elim`
+    #[slot]
     pub fn motive_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::recursor_info::RecursorUnivLevelPos, motive3: T0) -> T0 = "l_Lean_Meta_RecursorUnivLevelPos_motive_elim"(_, t1, _, motive3);
     /// `Lean.Meta.RecursorUnivLevelPos.ctorElim`
+    #[slot]
     pub fn ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::meta::recursor_info::RecursorUnivLevelPos, k4: lean_obj::Obj) -> T0 = "l_Lean_Meta_RecursorUnivLevelPos_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `_private.Lean.Meta.RecursorInfo.0.Lean.Meta.getParamsPos`
+    #[slot]
     pub fn get_params_pos(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name, xs1: &lean_obj::LArray<lean_types::lean::expr::Expr>, num_params2: &lean_obj::Nat, iargs3: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::List<lean_types::Option<lean_obj::Nat>>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_RecursorInfo_0__Lean_Meta_getParamsPos"(decl_name0, xs1, num_params2, iargs3, m..4);
 }
 lean_obj::global! {

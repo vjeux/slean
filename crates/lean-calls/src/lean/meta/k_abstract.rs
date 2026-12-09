@@ -2,7 +2,9 @@
 // `Lean.Meta.KAbstract`: 2 imports.
 lean_obj::import! {
     /// `Lean.Meta.kabstract`
+    #[slot]
     pub fn kabstract(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr, p1: lean_types::lean::expr::Expr, occs2: lean_types::init::meta_types::Occurrences) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_kabstract"(e0, p1, occs2, m..4);
     /// `_private.Lean.Meta.KAbstract.0.Lean.Meta.kabstract.visit`
+    #[slot]
     pub fn visit(p0: lean_types::lean::expr::Expr, occs1: &lean_types::init::meta_types::Occurrences, p_head_idx2: &lean_types::lean::head_index::HeadIndex, p_num_args3: &lean_obj::Nat, e4: lean_types::lean::expr::Expr, offset5: lean_obj::Nat, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Nat>, a7: &lean_types::lean::meta::basic::Context, a8: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a9: &lean_types::lean::core_m::Context, a10: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_KAbstract_0__Lean_Meta_kabstract_visit";
 }

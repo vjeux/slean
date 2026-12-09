@@ -2,31 +2,45 @@
 // `Lean.Meta.Tactic.Grind.Arith.Linear.Inv`: 14 imports.
 lean_obj::import! {
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.Inv.0.Lean.Meta.Grind.Arith.Linear.checkVars`
+    #[slot]
     pub fn check_vars(m: &mut lean_types::monad::LinearM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Inv_0__Lean_Meta_Grind_Arith_Linear_checkVars"(m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.Inv.0.Lean.Meta.Grind.Arith.Linear.checkStructInvs`
+    #[slot]
     pub fn check_struct_invs(m: &mut lean_types::monad::LinearM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Inv_0__Lean_Meta_Grind_Arith_Linear_checkStructInvs"(m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.Inv.0.Lean.Grind.Linarith.Poly.isSorted.go`
+    #[slot]
     pub fn is_sorted_go(a0: lean_types::Option<lean_obj::Nat>, a1: &lean_types::init::grind::ordered::linarith::Poly) -> bool = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Inv_0__Lean_Grind_Linarith_Poly_isSorted_go";
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.Inv.0.Lean.Grind.Linarith.Poly.checkOccs`
+    #[slot]
     pub fn check_occs(m: &mut lean_types::monad::LinearM<'_>, p0: &lean_types::init::grind::ordered::linarith::Poly) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Inv_0__Lean_Grind_Linarith_Poly_checkOccs"(p0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.Inv.0.Lean.Grind.Linarith.Poly.isSorted`
+    #[slot]
     pub fn is_sorted(p0: &lean_types::init::grind::ordered::linarith::Poly) -> bool = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Inv_0__Lean_Grind_Linarith_Poly_isSorted";
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.Inv.0.Lean.Grind.Linarith.Poly.checkOccs.go`
+    #[slot]
     pub fn check_occs_go(m: &mut lean_types::monad::LinearM<'_>, y0: &lean_obj::Nat, p1: &lean_types::init::grind::ordered::linarith::Poly) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Inv_0__Lean_Grind_Linarith_Poly_checkOccs_go"(y0, p1, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.Inv.0.Lean.Grind.Linarith.Poly.checkNoElimVars`
+    #[slot]
     pub fn check_no_elim_vars(m: &mut lean_types::monad::LinearM<'_>, p0: &lean_types::init::grind::ordered::linarith::Poly) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Inv_0__Lean_Grind_Linarith_Poly_checkNoElimVars"(p0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.Inv.0.Lean.Grind.Linarith.Poly.checkCoeffs`
+    #[slot]
     pub fn check_coeffs(a0: &lean_types::init::grind::ordered::linarith::Poly) -> bool = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Inv_0__Lean_Grind_Linarith_Poly_checkCoeffs";
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.Inv.0.Lean.Grind.Linarith.Poly.checkCnstrOf`
+    #[slot]
     pub fn check_cnstr_of(m: &mut lean_types::monad::LinearM<'_>, p0: &lean_types::init::grind::ordered::linarith::Poly, x1: &lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Inv_0__Lean_Grind_Linarith_Poly_checkCnstrOf"(p0, x1, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.Inv.0.Lean.Meta.Grind.Arith.Linear.checkDiseqCnstrs`
+    #[slot]
     pub fn check_diseq_cnstrs(m: &mut lean_types::monad::LinearM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Inv_0__Lean_Meta_Grind_Arith_Linear_checkDiseqCnstrs"(m..11);
     /// `Lean.Meta.Grind.Arith.Linear.checkInvariants`
+    #[slot]
     pub fn check_invariants(m: &mut lean_types::monad::GoalM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_checkInvariants"(m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.Inv.0.Lean.Meta.Grind.Arith.Linear.checkUppers`
+    #[slot]
     pub fn check_uppers(m: &mut lean_types::monad::LinearM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Inv_0__Lean_Meta_Grind_Arith_Linear_checkUppers"(m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.Inv.0.Lean.Meta.Grind.Arith.Linear.checkLeCnstrs`
+    #[slot]
     pub fn check_le_cnstrs(m: &mut lean_types::monad::LinearM<'_>, css0: &lean_obj::Obj, is_lower1: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Inv_0__Lean_Meta_Grind_Arith_Linear_checkLeCnstrs"(css0, is_lower1, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.Inv.0.Lean.Meta.Grind.Arith.Linear.checkLowers`
+    #[slot]
     pub fn check_lowers(m: &mut lean_types::monad::LinearM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Inv_0__Lean_Meta_Grind_Arith_Linear_checkLowers"(m..11);
 }

@@ -13,20 +13,28 @@
 // skipped `_private.Lean.Hygiene.0.Lean.initFn._closed_0._@.Lean.Hygiene.3990390237._hygCtx._hyg.4`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.Unhygienic.run`
+    #[slot]
     pub fn run<T0: lean_obj::Value>(x1: lean_obj::Obj) -> T0 = "l_Lean_Unhygienic_run"(_, x1);
     /// `_private.Lean.Hygiene.0.Lean.mkInaccessibleUserNameAux`
+    #[slot]
     pub fn mk_inaccessible_user_name_aux(unicode0: bool, name1: lean_types::init::prelude::Name, idx2: lean_obj::Nat) -> lean_types::init::prelude::Name = "l___private_Lean_Hygiene_0__Lean_mkInaccessibleUserNameAux";
     /// `Lean.getSanitizeNames`
+    #[slot]
     pub fn get_sanitize_names(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getSanitizeNames";
     /// `_private.Lean.Hygiene.0.Lean.sanitizeSyntaxAux`
+    #[slot]
     pub fn sanitize_syntax_aux(a0: lean_types::init::prelude::Syntax, a1: lean_types::lean::hygiene::NameSanitizerState) -> lean_obj::Obj = "l___private_Lean_Hygiene_0__Lean_sanitizeSyntaxAux";
     /// `Lean.sanitizeSyntax`
+    #[slot]
     pub fn sanitize_syntax(stx0: lean_types::init::prelude::Syntax, a1: lean_types::lean::hygiene::NameSanitizerState) -> lean_obj::Obj = "l_Lean_sanitizeSyntax";
     /// `_private.Lean.Hygiene.0.Lean.mkInaccessibleUserName`
+    #[slot]
     pub fn mk_inaccessible_user_name(unicode0: bool, a1: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name = "l___private_Lean_Hygiene_0__Lean_mkInaccessibleUserName";
     /// `Lean.sanitizeName`
+    #[slot]
     pub fn sanitize_name(user_name0: lean_types::init::prelude::Name, a1: lean_types::lean::hygiene::NameSanitizerState) -> lean_obj::Obj = "l_Lean_sanitizeName";
     /// `_private.Lean.Hygiene.0.Lean.mkFreshInaccessibleUserName`
+    #[slot]
     pub fn mk_fresh_inaccessible_user_name(user_name0: lean_types::init::prelude::Name, idx1: lean_obj::Nat, a2: lean_types::lean::hygiene::NameSanitizerState) -> lean_obj::Obj = "l___private_Lean_Hygiene_0__Lean_mkFreshInaccessibleUserName";
 }
 lean_obj::global! {

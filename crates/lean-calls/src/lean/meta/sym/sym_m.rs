@@ -50,108 +50,160 @@
 // skipped `Lean.Meta.Sym.CongrInfo.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `Lean.Meta.Sym.CongrInfo.interlaced.elim`
+    #[slot]
     pub fn interlaced_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::sym::sym_m::CongrInfo, interlaced3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Sym_CongrInfo_interlaced_elim"(_, t1, _, interlaced3);
     /// `Lean.Meta.Sym.share`
+    #[slot]
     pub fn share(m: &mut lean_types::monad::SymM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_share"(e0, m..6);
     /// `Lean.Meta.Sym.getFalseExpr`
+    #[slot]
     pub fn get_false_expr(m: &mut lean_types::monad::SymM<'_>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_getFalseExpr"(m..6);
     /// `Lean.Meta.Sym.isFalseExpr`
+    #[slot]
     pub fn is_false_expr(m: &mut lean_types::monad::SymM<'_>, e0: &lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_isFalseExpr"(e0, m..6);
     /// `Lean.Meta.Sym.instInhabitedSymM`
+    #[slot]
     pub fn inst_inhabited_sym_m() -> lean_types::init::prelude::Inhabited<lean_obj::Obj> = "l_Lean_Meta_Sym_instInhabitedSymM"(_);
     /// `Lean.Meta.Sym.reportIssueIfVerbose`
+    #[slot]
     pub fn report_issue_if_verbose(m: &mut lean_types::monad::SymM<'_>, msg0: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_reportIssueIfVerbose"(msg0, m..6);
     /// `Lean.Meta.Sym.CongrInfo.fixedPrefix.elim`
+    #[slot]
     pub fn fixed_prefix_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::sym::sym_m::CongrInfo, fixed_prefix3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Sym_CongrInfo_fixedPrefix_elim"(_, t1, _, fixed_prefix3);
     /// `Lean.Meta.Sym.isUnfoldReducibleTarget`
+    #[slot]
     pub fn is_unfold_reducible_target(m: &mut lean_types::monad::CoreM<'_>, e0: &lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_isUnfoldReducibleTarget"(e0, m..2);
     /// `Lean.Meta.Sym.getIssues`
+    #[slot]
     pub fn get_issues(m: &mut lean_types::monad::SymM<'_>) -> core::result::Result<lean_types::List<lean_types::lean::message::MessageData>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_getIssues"(m..6);
     /// `_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.expandReportIssueMacro`
+    #[slot]
     pub fn expand_report_issue_macro(s0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::TSyntax> = "l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_expandReportIssueMacro";
     /// `Lean.Meta.Sym.shareCommon`
+    #[slot]
     pub fn share_common(m: &mut lean_types::monad::SymM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_shareCommon"(e0, m..6);
     /// `Lean.Meta.Sym.isDebugEnabled`
+    #[slot]
     pub fn is_debug_enabled(m: &mut lean_types::monad::SymM<'_>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_isDebugEnabled"(m..6);
     /// `Lean.Meta.Sym.isBoolFalseExpr`
+    #[slot]
     pub fn is_bool_false_expr(m: &mut lean_types::monad::SymM<'_>, e0: &lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_isBoolFalseExpr"(e0, m..6);
     /// `Lean.Meta.Sym.instInhabitedSymExtension.default`
+    #[slot]
     pub fn inst_inhabited_sym_extension_default<T0: lean_obj::Value>() -> lean_types::lean::meta::sym::sym_m::SymExtension<T0> = "l_Lean_Meta_Sym_instInhabitedSymExtension_default"(_);
     /// `Lean.Meta.Sym.foldProjs`
+    #[slot]
     pub fn fold_projs(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_foldProjs"(e0, m..4);
     /// `_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.repairAndShare`
+    #[slot]
     pub fn repair_and_share(m: &mut lean_types::monad::SymM<'_>, e0: lean_types::lean::expr::Expr, cache1: lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::meta::sym::expr_ptr::ExprPtr, lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_repairAndShare"(e0, cache1, m..6);
     /// `Lean.Meta.Sym.shareCommonWithoutChecks`
+    #[slot]
     pub fn share_common_without_checks(m: &mut lean_types::monad::SymM<'_>, e0: lean_types::lean::expr::Expr, cache1: lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::meta::sym::expr_ptr::ExprPtr, lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_shareCommonWithoutChecks"(e0, cache1, m..6);
     /// `Lean.Meta.Sym.runShareCommonM`
+    #[slot]
     pub fn run_share_common_m<T0: lean_obj::Value>(m: &mut lean_types::monad::SymM<'_>, k1: lean_obj::Obj, ctx2: lean_types::lean::meta::sym::alpha_share_common::Context) -> core::result::Result<lean_types::init::prelude::Except<lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::meta::sym::expr_ptr::ExprPtr, lean_types::lean::expr::Expr>, T0>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_runShareCommonM"(_, k1, ctx2, m..6);
     /// `Lean.Meta.Sym.getBoolTrueExpr`
+    #[slot]
     pub fn get_bool_true_expr(m: &mut lean_types::monad::SymM<'_>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_getBoolTrueExpr"(m..6);
     /// `Lean.Meta.Sym.registerSymExtension`
+    #[slot]
     pub fn register_sym_extension<T0: lean_obj::Value>(mk_initial1: lean_obj::Obj) -> core::result::Result<lean_types::lean::meta::sym::sym_m::SymExtension<T0>, lean_types::init::system::io_error::Error> = "l_Lean_Meta_Sym_registerSymExtension"(_, mk_initial1);
     /// `Lean.Meta.Sym.SymM.run`
+    #[slot]
     pub fn run<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, x1: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_SymM_run"(_, x1, m..4);
     /// `Lean.Meta.Sym.CongrInfo.none.elim`
+    #[slot]
     pub fn none_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::sym::sym_m::CongrInfo, none3: T0) -> T0 = "l_Lean_Meta_Sym_CongrInfo_none_elim"(_, t1, _, none3);
     /// `Lean.Meta.Sym.isBoolTrueExpr`
+    #[slot]
     pub fn is_bool_true_expr(m: &mut lean_types::monad::SymM<'_>, e0: &lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_isBoolTrueExpr"(e0, m..6);
     /// `Lean.Meta.Sym.shareCommonInc`
+    #[slot]
     pub fn share_common_inc(m: &mut lean_types::monad::SymM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_shareCommonInc"(e0, m..6);
     /// `Lean.Meta.Sym.withoutFoldProjsCheck`
+    #[slot]
     pub fn without_fold_projs_check<T0: lean_obj::Value>(inst2: lean_types::init::prelude::MonadWithReaderOf<T0>, x3: T0) -> T0 = "l_Lean_Meta_Sym_withoutFoldProjsCheck"(_, _, inst2, x3);
     /// `_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.registerSymExtension.unsafe_1`
+    #[slot]
     pub fn unsafe_1<T0: lean_obj::Value>(ext1: &lean_types::lean::meta::sym::sym_m::SymExtension<T0>) -> lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj> = "l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_registerSymExtension_unsafe__1"(_, ext1);
     /// `Lean.Meta.Sym.getIntExpr`
+    #[slot]
     pub fn get_int_expr(m: &mut lean_types::monad::SymM<'_>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_getIntExpr"(m..6);
     /// `Lean.Meta.Sym.unfoldReducible`
+    #[slot]
     pub fn unfold_reducible(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_unfoldReducible"(e0, m..4);
     /// `_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.SymExtension.getStateCoreImpl`
+    #[slot]
     pub fn get_state_core_impl<T0: lean_obj::Value>(ext1: &lean_types::lean::meta::sym::sym_m::SymExtension<T0>, extensions2: &lean_obj::LArray<lean_obj::Obj>) -> core::result::Result<T0, lean_types::init::system::io_error::Error> = "l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_SymExtension_getStateCoreImpl"(_, ext1, extensions2);
     /// `Lean.Meta.Sym.getSharedExprs`
+    #[slot]
     pub fn get_shared_exprs(m: &mut lean_types::monad::SymM<'_>) -> core::result::Result<lean_types::lean::meta::sym::sym_m::SharedExprs, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_getSharedExprs"(m..6);
     /// `Lean.Meta.Sym.getTrueExpr`
+    #[slot]
     pub fn get_true_expr(m: &mut lean_types::monad::SymM<'_>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_getTrueExpr"(m..6);
     /// `Lean.Meta.Sym.reportIssue`
+    #[slot]
     pub fn report_issue(m: &mut lean_types::monad::SymM<'_>, msg0: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_reportIssue"(msg0, m..6);
     /// `Lean.Meta.Sym.CongrInfo.congrTheorem.elim`
+    #[slot]
     pub fn congr_theorem_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::sym::sym_m::CongrInfo, congr_theorem3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Sym_CongrInfo_congrTheorem_elim"(_, t1, _, congr_theorem3);
     /// `Lean.Meta.Sym.unfoldReducibleStep`
+    #[slot]
     pub fn unfold_reducible_step(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::transform::TransformStep, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_unfoldReducibleStep"(e0, m..4);
     /// `Lean.Meta.Sym.getNatZeroExpr`
+    #[slot]
     pub fn get_nat_zero_expr(m: &mut lean_types::monad::SymM<'_>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_getNatZeroExpr"(m..6);
     /// `Lean.Meta.Sym.isTrueExpr`
+    #[slot]
     pub fn is_true_expr(m: &mut lean_types::monad::SymM<'_>, e0: &lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_isTrueExpr"(e0, m..6);
     /// `Lean.Meta.Sym.withNewIssueContext`
+    #[slot]
     pub fn with_new_issue_context<T0: lean_obj::Value>(m: &mut lean_types::monad::SymM<'_>, x1: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_withNewIssueContext"(_, x1, m..6);
     /// `Lean.Meta.Sym.getOrderingEqExpr`
+    #[slot]
     pub fn get_ordering_eq_expr(m: &mut lean_types::monad::SymM<'_>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_getOrderingEqExpr"(m..6);
     /// `_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.repairShareViolation`
+    #[slot]
     pub fn repair_share_violation(m: &mut lean_types::monad::SymM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_repairShareViolation"(e0, m..6);
     /// `Lean.Meta.Sym.getConfig`
+    #[slot]
     pub fn get_config(m: &mut lean_types::monad::SymM<'_>) -> core::result::Result<lean_types::lean::meta::sym::sym_m::Config, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_getConfig"(m..6);
     /// `Lean.Meta.Sym.expandReportDbgIssueMacro`
+    #[slot]
     pub fn expand_report_dbg_issue_macro(s0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::TSyntax> = "l_Lean_Meta_Sym_expandReportDbgIssueMacro";
     /// `_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.checkedShareCtx`
+    #[slot]
     pub fn checked_share_ctx(m: &mut lean_types::monad::SymM<'_>) -> core::result::Result<lean_types::lean::meta::sym::alpha_share_common::Context, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_checkedShareCtx"(m..6);
     /// `Lean.Meta.Sym.isDefEqI`
+    #[slot]
     pub fn is_def_eq_i(m: &mut lean_types::monad::SymM<'_>, s0: lean_types::lean::expr::Expr, t1: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_isDefEqI"(s0, t1, m..6);
     /// `Lean.Meta.Sym.instInhabitedSymExtension`
+    #[slot]
     pub fn inst_inhabited_sym_extension<T0: lean_obj::Value>() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::sym_m::SymExtension<T0>> = "l_Lean_Meta_Sym_instInhabitedSymExtension"(_);
     /// `_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.SymExtension.modifyStateImpl`
+    #[slot]
     pub fn modify_state_impl<T0: lean_obj::Value>(m: &mut lean_types::monad::SymM<'_>, ext1: &lean_types::lean::meta::sym::sym_m::SymExtension<T0>, f2: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_SymExtension_modifyStateImpl"(_, ext1, f2, m..6);
     /// `Lean.Meta.Sym.SymExtensions.mkInitialStates`
+    #[slot]
     pub fn mk_initial_states() -> core::result::Result<lean_obj::LArray<lean_obj::Obj>, lean_types::init::system::io_error::Error> = "l_Lean_Meta_Sym_SymExtensions_mkInitialStates";
     /// `Lean.Meta.Sym.SymExtension.getState`
+    #[slot]
     pub fn get_state<T0: lean_obj::Value>(m: &mut lean_types::monad::SymM<'_>, ext1: &lean_types::lean::meta::sym::sym_m::SymExtension<T0>) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_SymExtension_getState"(_, ext1, m..6);
     /// `_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.mkSharedExprs`
+    #[slot]
     pub fn mk_shared_exprs(a0: &lean_types::lean::meta::sym::alpha_share_common::Context, a1: lean_types::lean::meta::sym::alpha_share_common::AlphaShareCommonState) -> lean_types::init::prelude::Result<lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::meta::sym::expr_ptr::ExprPtr, lean_types::lean::expr::Expr>, lean_types::lean::meta::sym::alpha_share_common::AlphaShareCommonState, lean_types::lean::meta::sym::sym_m::SharedExprs> = "l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_mkSharedExprs";
     /// `Lean.Meta.Sym.CongrInfo.ctorElim`
+    #[slot]
     pub fn ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::meta::sym::sym_m::CongrInfo, k4: lean_obj::Obj) -> T0 = "l_Lean_Meta_Sym_CongrInfo_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Meta.Sym.withoutShareCommonChecks`
+    #[slot]
     pub fn without_share_common_checks<T0: lean_obj::Value>(inst2: lean_types::init::prelude::MonadWithReaderOf<T0>, x3: T0) -> T0 = "l_Lean_Meta_Sym_withoutShareCommonChecks"(_, _, inst2, x3);
     /// `Lean.Meta.Sym.getBoolFalseExpr`
+    #[slot]
     pub fn get_bool_false_expr(m: &mut lean_types::monad::SymM<'_>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_getBoolFalseExpr"(m..6);
     /// `Lean.Meta.Sym.reportDbgIssue`
+    #[slot]
     pub fn report_dbg_issue(m: &mut lean_types::monad::SymM<'_>, msg0: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_reportDbgIssue"(msg0, m..6);
 }
 lean_obj::global! {

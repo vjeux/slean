@@ -37,16 +37,22 @@
 // skipped `_private.Lean.Compiler.ExportAttr.0.Lean.initFn._closed_5._@.Lean.Compiler.ExportAttr.1307678936._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `_private.Lean.Compiler.ExportAttr.0.Lean.isValidCppName`
+    #[slot]
     pub fn is_valid_cpp_name(a0: lean_types::init::prelude::Name) -> bool = "l___private_Lean_Compiler_ExportAttr_0__Lean_isValidCppName";
     /// `Lean.getExportNameFor?`
+    #[slot]
     pub fn get_export_name_for_q(env0: lean_types::lean::environment::LeanEnvironment, n1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name> = "lean_get_export_name_for";
     /// `_private.Lean.Compiler.ExportAttr.0.Lean.exportAttr._regBuiltin.Lean.exportAttr.declRange_3`
+    #[slot]
     pub fn decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Compiler_ExportAttr_0__Lean_exportAttr___regBuiltin_Lean_exportAttr_declRange__3";
     /// `Lean.isExport`
+    #[slot]
     pub fn is_export(env0: lean_types::lean::environment::LeanEnvironment, n1: lean_types::init::prelude::Name) -> bool = "l_Lean_isExport";
     /// `_private.Lean.Compiler.ExportAttr.0.Lean.isValidCppId`
+    #[slot]
     pub fn is_valid_cpp_id(id0: lean_obj::LString) -> bool = "l___private_Lean_Compiler_ExportAttr_0__Lean_isValidCppId";
     /// `_private.Lean.Compiler.ExportAttr.0.Lean.exportAttr._regBuiltin.Lean.exportAttr.docString_1`
+    #[slot]
     pub fn doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Compiler_ExportAttr_0__Lean_exportAttr___regBuiltin_Lean_exportAttr_docString__1";
 }
 lean_obj::global! {

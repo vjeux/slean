@@ -8,170 +8,253 @@
 // skipped `Lean.Meta.Tactic.BVDecide.Normalize.Target.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.markInterestingStructure`
+    #[slot]
     pub fn mark_interesting_structure(m: &mut lean_types::monad::PreProcessM<'_>, n0: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_markInterestingStructure"(n0, m..11);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.getTypeAnalysis`
+    #[slot]
     pub fn get_type_analysis(m: &mut lean_types::monad::PreProcessM<'_>) -> core::result::Result<lean_types::lean::meta::tactic::bv_decide::normalize::basic::TypeAnalysis, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_getTypeAnalysis"(m..11);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.mapIdxHyps`
+    #[slot]
     pub fn map_idx_hyps<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, T0>, inst3: lean_types::lean::exception::MonadError<T0>, inst4: &lean_types::lean::metavar_context::MonadMCtx<T0>, inst5: lean_types::lean::util::trace::MonadTrace<T0>, inst6: lean_types::lean::data::options::MonadOptions<T0>, inst7: lean_types::lean::message::AddMessageContext<T0>, inst8: &lean_types::lean::meta::sym::alpha_share_builder::MonadShareCommon<T0>, f9: lean_obj::Obj) -> T0 = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_mapIdxHyps"(_, inst1, inst2, inst3, inst4, inst5, inst6, inst7, inst8, f9);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.HypSource.ctorElim`
+    #[slot]
     pub fn hyp_source_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource, k4: lean_obj::Obj) -> T0 = "l_Lean_Meta_Tactic_BVDecide_Normalize_HypSource_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Basic.0.Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.mapSimpHyps.go`
+    #[slot]
     pub fn map_simp_hyps_go(methods0: lean_types::lean::meta::sym::simp::simp_m::Methods, config1: lean_types::lean::meta::sym::simp::simp_m::Config, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Obj>, a3: &lean_types::lean::meta::tactic::bv_decide::normalize::basic::PreProcessContext, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::bv_decide::normalize::basic::PreProcessState>, a5: &lean_obj::Obj, a6: &lean_types::lean::meta::tactic::grind::types::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::types::GrindState>, a8: &lean_types::lean::meta::sym::sym_m::Context, a9: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::sym::sym_m::SymState>, a10: &lean_types::lean::meta::basic::Context, a11: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a12: &lean_types::lean::core_m::Context, a13: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Basic_0__Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_mapSimpHyps_go";
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.mapHyps`
+    #[slot]
     pub fn map_hyps<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, T0>, inst3: lean_types::lean::exception::MonadError<T0>, inst4: &lean_types::lean::metavar_context::MonadMCtx<T0>, inst5: lean_types::lean::util::trace::MonadTrace<T0>, inst6: lean_types::lean::data::options::MonadOptions<T0>, inst7: lean_types::lean::message::AddMessageContext<T0>, inst8: &lean_types::lean::meta::sym::alpha_share_builder::MonadShareCommon<T0>, f9: lean_obj::Obj) -> T0 = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_mapHyps"(_, inst1, inst2, inst3, inst4, inst5, inst6, inst7, inst8, f9);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.Target.isGrind`
+    #[slot]
     pub fn is_grind(a0: &lean_types::lean::meta::tactic::bv_decide::normalize::basic::Target) -> bool = "l_Lean_Meta_Tactic_BVDecide_Normalize_Target_isGrind";
     /// `Lean.Meta.Tactic.BVDecide.Normalize.Mode.restrictedTypes`
+    #[slot]
     pub fn restricted_types(a0: &lean_types::lean::meta::tactic::bv_decide::normalize::basic::Mode) -> lean_types::Option<lean_obj::LArray<lean_types::init::prelude::Name>> = "l_Lean_Meta_Tactic_BVDecide_Normalize_Mode_restrictedTypes";
     /// `Lean.Meta.Tactic.BVDecide.Normalize.instBEqHypSource.beq`
+    #[slot]
     pub fn beq(x0: &lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource, x1: &lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource) -> bool = "l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqHypSource_beq";
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.getHyps`
+    #[slot]
     pub fn get_hyps(m: &mut lean_types::monad::PreProcessM<'_>) -> core::result::Result<lean_obj::LArray<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_getHyps"(m..11);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.DSimpCacheId.set`
+    #[slot]
     pub fn d_simp_cache_id_set(a0: u8, a1: lean_obj::Obj, a2: lean_types::lean::meta::tactic::grind::bv_decide::types::Caches) -> lean_types::lean::meta::tactic::grind::bv_decide::types::Caches = "l_Lean_Meta_Tactic_BVDecide_Normalize_DSimpCacheId_set";
     /// `Lean.Meta.Tactic.BVDecide.Normalize.MatchKind.getEnumInfo`
+    #[slot]
     pub fn get_enum_info(a0: &lean_types::lean::meta::tactic::bv_decide::normalize::basic::MatchKind) -> lean_types::lean::declaration::InductiveVal = "l_Lean_Meta_Tactic_BVDecide_Normalize_MatchKind_getEnumInfo";
     /// `Lean.Meta.Tactic.BVDecide.Normalize.SimpCacheId.set`
+    #[slot]
     pub fn simp_cache_id_set(a0: u8, a1: lean_obj::Obj, a2: lean_types::lean::meta::tactic::grind::bv_decide::types::Caches) -> lean_types::lean::meta::tactic::grind::bv_decide::types::Caches = "l_Lean_Meta_Tactic_BVDecide_Normalize_SimpCacheId_set";
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.markInterestingMatcher`
+    #[slot]
     pub fn mark_interesting_matcher(m: &mut lean_types::monad::PreProcessM<'_>, n0: lean_types::init::prelude::Name, k1: lean_types::lean::meta::tactic::bv_decide::normalize::basic::MatchKind) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_markInterestingMatcher"(n0, k1, m..11);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.getTargetMVarId`
+    #[slot]
     pub fn get_target_m_var_id(m: &mut lean_types::monad::PreProcessM<'_>) -> core::result::Result<lean_types::lean::expr::MVarId, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_getTargetMVarId"(m..11);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.MatchKind.enumWithDefault.elim`
+    #[slot]
     pub fn enum_with_default_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::bv_decide::normalize::basic::MatchKind, enum_with_default3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Tactic_BVDecide_Normalize_MatchKind_enumWithDefault_elim"(_, t1, _, enum_with_default3);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.Target.isMVar`
+    #[slot]
     pub fn is_m_var(a0: &lean_types::lean::meta::tactic::bv_decide::normalize::basic::Target) -> bool = "l_Lean_Meta_Tactic_BVDecide_Normalize_Target_isMVar";
     /// `Lean.Meta.Tactic.BVDecide.Normalize.withDoneResult`
+    #[slot]
     pub fn with_done_result<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, x2: T0) -> T0 = "l_Lean_Meta_Tactic_BVDecide_Normalize_withDoneResult"(_, inst1, x2);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.Mode.isPush`
+    #[slot]
     pub fn is_push(a0: &lean_types::lean::meta::tactic::bv_decide::normalize::basic::Mode) -> bool = "l_Lean_Meta_Tactic_BVDecide_Normalize_Mode_isPush";
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.dropPassCaches`
+    #[slot]
     pub fn drop_pass_caches(m: &mut lean_types::monad::PreProcessM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_dropPassCaches"(m..11);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.getCaches`
+    #[slot]
     pub fn get_caches(m: &mut lean_types::monad::PreProcessM<'_>) -> core::result::Result<lean_types::lean::meta::tactic::grind::bv_decide::types::Caches, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_getCaches"(m..11);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.DSimpCacheId.rewrite.elim`
+    #[slot]
     pub fn rewrite_elim<T0: lean_obj::Value>(t1: u8, rewrite3: &T0) -> T0 = "l_Lean_Meta_Tactic_BVDecide_Normalize_DSimpCacheId_rewrite_elim"(_, t1, _, rewrite3);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.Hyp.applyDSimpResult`
+    #[slot]
     pub fn apply_d_simp_result(m: &mut lean_types::monad::SymM<'_>, hyp0: lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp, result1: &lean_types::lean::meta::sym::d_simp::d_simp_m::Result) -> core::result::Result<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_Hyp_applyDSimpResult"(hyp0, result1, m..6);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.modifyTypeAnalysis`
+    #[slot]
     pub fn modify_type_analysis(m: &mut lean_types::monad::PreProcessM<'_>, f0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_modifyTypeAnalysis"(f0, m..11);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.HypSource.grind.elim`
+    #[slot]
     pub fn grind_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource, grind3: T0) -> T0 = "l_Lean_Meta_Tactic_BVDecide_Normalize_HypSource_grind_elim"(_, t1, _, grind3);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHypSource.go`
+    #[slot]
     pub fn inst_to_message_data_hyp_source_go(s0: lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource) -> lean_types::lean::message::MessageData = "l_Lean_Meta_Tactic_BVDecide_Normalize_instToMessageDataHypSource_go";
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.flatMapHyps`
+    #[slot]
     pub fn flat_map_hyps<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::util::trace::MonadTrace<T0>, inst3: lean_types::lean::data::options::MonadOptions<T0>, inst4: lean_types::lean::message::AddMessageContext<T0>, inst5: lean_types::init::prelude::MonadRef<T0>, inst6: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, T0>, f7: lean_obj::Obj) -> T0 = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_flatMapHyps"(_, inst1, inst2, inst3, inst4, inst5, inst6, f7);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.instHashableHypSource.hash`
+    #[slot]
     pub fn hash(x0: &lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource) -> u64 = "l_Lean_Meta_Tactic_BVDecide_Normalize_instHashableHypSource_hash";
     /// `Lean.Meta.Tactic.BVDecide.Normalize.SimpCacheId.get`
+    #[slot]
     pub fn simp_cache_id_get(a0: u8, a1: &lean_types::lean::meta::tactic::grind::bv_decide::types::Caches) -> lean_obj::Obj = "l_Lean_Meta_Tactic_BVDecide_Normalize_SimpCacheId_get";
     /// `Lean.Meta.Tactic.BVDecide.Normalize.SimpCacheId.ac.elim`
+    #[slot]
     pub fn ac_elim<T0: lean_obj::Value>(t1: u8, ac3: &T0) -> T0 = "l_Lean_Meta_Tactic_BVDecide_Normalize_SimpCacheId_ac_elim"(_, t1, _, ac3);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.HypSource.andFlattened.elim`
+    #[slot]
     pub fn and_flattened_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource, and_flattened3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Tactic_BVDecide_Normalize_HypSource_andFlattened_elim"(_, t1, _, and_flattened3);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Basic.0.Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.mapDSimpHyps.go`
+    #[slot]
     pub fn map_d_simp_hyps_go(methods0: lean_types::lean::meta::sym::d_simp::d_simp_m::Methods, config1: lean_types::lean::meta::sym::d_simp::d_simp_m::Config, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Obj>, a3: &lean_types::lean::meta::tactic::bv_decide::normalize::basic::PreProcessContext, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::bv_decide::normalize::basic::PreProcessState>, a5: &lean_obj::Obj, a6: &lean_types::lean::meta::tactic::grind::types::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::types::GrindState>, a8: &lean_types::lean::meta::sym::sym_m::Context, a9: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::sym::sym_m::SymState>, a10: &lean_types::lean::meta::basic::Context, a11: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a12: &lean_types::lean::core_m::Context, a13: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Basic_0__Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_mapDSimpHyps_go";
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Basic.0.Lean.Meta.Tactic.BVDecide.Normalize.Pass.fixpointPipeline.go`
+    #[slot]
     pub fn fixpoint_pipeline_go(m: &mut lean_types::monad::PreProcessM<'_>, passes0: &lean_types::List<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Pass>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Basic_0__Lean_Meta_Tactic_BVDecide_Normalize_Pass_fixpointPipeline_go"(passes0, m..11);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.getRestrictedTypes`
+    #[slot]
     pub fn get_restricted_types(m: &mut lean_types::monad::PreProcessM<'_>) -> core::result::Result<lean_types::Option<lean_obj::LArray<lean_types::init::prelude::Name>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_getRestrictedTypes"(m..11);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.forHyps`
+    #[slot]
     pub fn for_hyps<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, T0>, inst3: &lean_types::lean::exception::MonadError<T0>, f4: lean_obj::Obj) -> T0 = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_forHyps"(_, inst1, inst2, inst3, f4);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.Target.mvarIdTarget.elim`
+    #[slot]
     pub fn mvar_id_target_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::bv_decide::normalize::basic::Target, mvar_id_target3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Tactic_BVDecide_Normalize_Target_mvarIdTarget_elim"(_, t1, _, mvar_id_target3);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.getTarget`
+    #[slot]
     pub fn get_target(m: &mut lean_types::monad::PreProcessM<'_>) -> core::result::Result<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Target, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_getTarget"(m..11);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.setCaches`
+    #[slot]
     pub fn set_caches(m: &mut lean_types::monad::PreProcessM<'_>, caches0: lean_types::lean::meta::tactic::grind::bv_decide::types::Caches) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_setCaches"(caches0, m..11);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.dsimpHyp`
+    #[slot]
     pub fn dsimp_hyp(m: &mut lean_types::monad::PreProcessM<'_>, cache_id0: u8, methods1: lean_types::lean::meta::sym::d_simp::d_simp_m::Methods, config2: lean_types::lean::meta::sym::d_simp::d_simp_m::Config, hyp3: lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp) -> core::result::Result<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_dsimpHyp"(cache_id0, methods1, config2, hyp3, m..11);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.Pass.fixpointPipeline`
+    #[slot]
     pub fn fixpoint_pipeline(m: &mut lean_types::monad::PreProcessM<'_>, passes0: &lean_types::List<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Pass>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_Pass_fixpointPipeline"(passes0, m..11);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.getConfig`
+    #[slot]
     pub fn get_config(m: &mut lean_types::monad::PreProcessM<'_>) -> core::result::Result<lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_getConfig"(m..11);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.markUninterestingConst`
+    #[slot]
     pub fn mark_uninteresting_const(m: &mut lean_types::monad::PreProcessM<'_>, n0: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_markUninterestingConst"(n0, m..11);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.Target.grindTarget.elim`
+    #[slot]
     pub fn grind_target_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::bv_decide::normalize::basic::Target, grind_target3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Tactic_BVDecide_Normalize_Target_grindTarget_elim"(_, t1, _, grind_target3);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.Mode.adjustConfig`
+    #[slot]
     pub fn adjust_config(mode0: &lean_types::lean::meta::tactic::bv_decide::normalize::basic::Mode, config1: lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig) -> lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig = "l_Lean_Meta_Tactic_BVDecide_Normalize_Mode_adjustConfig";
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.simpHyps`
+    #[slot]
     pub fn simp_hyps(m: &mut lean_types::monad::PreProcessM<'_>, cache_id0: u8, methods1: lean_types::lean::meta::sym::simp::simp_m::Methods, config2: lean_types::lean::meta::sym::simp::simp_m::Config) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_simpHyps"(cache_id0, methods1, config2, m..11);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.dsimpHyps`
+    #[slot]
     pub fn dsimp_hyps(m: &mut lean_types::monad::PreProcessM<'_>, cache_id0: u8, methods1: lean_types::lean::meta::sym::d_simp::d_simp_m::Methods, config2: lean_types::lean::meta::sym::d_simp::d_simp_m::Config) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_dsimpHyps"(cache_id0, methods1, config2, m..11);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.Pass.run`
+    #[slot]
     pub fn pass_run(m: &mut lean_types::monad::PreProcessM<'_>, pass0: lean_types::lean::meta::tactic::bv_decide::normalize::basic::Pass) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_Pass_run"(pass0, m..11);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.run`
+    #[slot]
     pub fn pre_process_m_run<T0: lean_obj::Value>(m: &mut lean_types::monad::GrindM<'_>, ctx1: lean_types::lean::meta::tactic::bv_decide::normalize::basic::PreProcessContext, target2: lean_types::lean::meta::tactic::bv_decide::normalize::basic::Target, x3: lean_obj::Obj) -> core::result::Result<lean_types::Prod<T0, lean_types::lean::meta::tactic::bv_decide::normalize::basic::PreProcessState>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_run"(_, ctx1, target2, x3, m..9);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.pushHyp`
+    #[slot]
     pub fn push_hyp(m: &mut lean_types::monad::PreProcessM<'_>, hyp0: lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_pushHyp"(hyp0, m..11);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.lookupInterestingStructure`
+    #[slot]
     pub fn lookup_interesting_structure(m: &mut lean_types::monad::PreProcessM<'_>, n0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_types::Boxed<bool>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_lookupInterestingStructure"(n0, m..11);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.Target.mvarId`
+    #[slot]
     pub fn mvar_id(a0: &lean_types::lean::meta::tactic::bv_decide::normalize::basic::Target) -> lean_types::lean::expr::MVarId = "l_Lean_Meta_Tactic_BVDecide_Normalize_Target_mvarId";
     /// `Lean.Meta.Tactic.BVDecide.TacticContext.preProcessContext`
+    #[slot]
     pub fn pre_process_context(ctx0: lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext) -> lean_types::lean::meta::tactic::bv_decide::normalize::basic::PreProcessContext = "l_Lean_Meta_Tactic_BVDecide_TacticContext_preProcessContext";
     /// `Lean.Meta.Tactic.BVDecide.Normalize.Target.ctorElim`
+    #[slot]
     pub fn target_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::meta::tactic::bv_decide::normalize::basic::Target, k4: lean_obj::Obj) -> T0 = "l_Lean_Meta_Tactic_BVDecide_Normalize_Target_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.HypSource.enumDomain.elim`
+    #[slot]
     pub fn enum_domain_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource, enum_domain3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Tactic_BVDecide_Normalize_HypSource_enumDomain_elim"(_, t1, _, enum_domain3);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.simpHyp`
+    #[slot]
     pub fn simp_hyp(m: &mut lean_types::monad::PreProcessM<'_>, cache_id0: u8, methods1: lean_types::lean::meta::sym::simp::simp_m::Methods, config2: lean_types::lean::meta::sym::simp::simp_m::Config, hyp3: lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp) -> core::result::Result<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_simpHyp"(cache_id0, methods1, config2, hyp3, m..11);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.HypSource.structureProjection.elim`
+    #[slot]
     pub fn structure_projection_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource, structure_projection3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Tactic_BVDecide_Normalize_HypSource_structureProjection_elim"(_, t1, _, structure_projection3);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.DSimpCacheId.get`
+    #[slot]
     pub fn d_simp_cache_id_get(a0: u8, a1: &lean_types::lean::meta::tactic::grind::bv_decide::types::Caches) -> lean_obj::Obj = "l_Lean_Meta_Tactic_BVDecide_Normalize_DSimpCacheId_get";
     /// `Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHypSource.stripFlatten`
+    #[slot]
     pub fn strip_flatten(s0: &lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource) -> lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource = "l_Lean_Meta_Tactic_BVDecide_Normalize_instToMessageDataHypSource_stripFlatten";
     /// `Lean.Meta.Tactic.BVDecide.Normalize.HypSource.lctx.elim`
+    #[slot]
     pub fn lctx_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource, lctx3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Tactic_BVDecide_Normalize_HypSource_lctx_elim"(_, t1, _, lctx3);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.Hyp.applySimpResult`
+    #[slot]
     pub fn apply_simp_result(m: &mut lean_types::monad::SymM<'_>, hyp0: lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp, result1: lean_types::lean::meta::sym::simp::simp_m::Result) -> core::result::Result<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_Hyp_applySimpResult"(hyp0, result1, m..6);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.run'`
+    #[slot]
     pub fn run_prime<T0: lean_obj::Value>(m: &mut lean_types::monad::GrindM<'_>, ctx1: lean_types::lean::meta::tactic::bv_decide::normalize::basic::PreProcessContext, target2: lean_types::lean::meta::tactic::bv_decide::normalize::basic::Target, x3: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_run_x27"(_, ctx1, target2, x3, m..9);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.MatchKind.ctorElim`
+    #[slot]
     pub fn match_kind_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::meta::tactic::bv_decide::normalize::basic::MatchKind, k4: lean_obj::Obj) -> T0 = "l_Lean_Meta_Tactic_BVDecide_Normalize_MatchKind_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.mapSimpHyps`
+    #[slot]
     pub fn map_simp_hyps(m: &mut lean_types::monad::PreProcessM<'_>, methods0: lean_types::lean::meta::sym::simp::simp_m::Methods, config1: lean_types::lean::meta::sym::simp::simp_m::Config) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_mapSimpHyps"(methods0, config1, m..11);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.mapDSimpHyps`
+    #[slot]
     pub fn map_d_simp_hyps(m: &mut lean_types::monad::PreProcessM<'_>, methods0: lean_types::lean::meta::sym::d_simp::d_simp_m::Methods, config1: lean_types::lean::meta::sym::d_simp::d_simp_m::Config) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_mapDSimpHyps"(methods0, config1, m..11);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.isPushMode`
+    #[slot]
     pub fn is_push_mode(m: &mut lean_types::monad::PreProcessM<'_>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_isPushMode"(m..11);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.addHyps`
+    #[slot]
     pub fn add_hyps(m: &mut lean_types::monad::PreProcessM<'_>, hyps0: lean_obj::LArray<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_addHyps"(hyps0, m..11);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.DSimpCacheId.ctorElim`
+    #[slot]
     pub fn d_simp_cache_id_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l_Lean_Meta_Tactic_BVDecide_Normalize_DSimpCacheId_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.SimpCacheId.ctorElim`
+    #[slot]
     pub fn simp_cache_id_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l_Lean_Meta_Tactic_BVDecide_Normalize_SimpCacheId_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.Mode.solve.elim`
+    #[slot]
     pub fn solve_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::bv_decide::normalize::basic::Mode, solve3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Tactic_BVDecide_Normalize_Mode_solve_elim"(_, t1, _, solve3);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.Mode.push.elim`
+    #[slot]
     pub fn push_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::bv_decide::normalize::basic::Mode, push3: T0) -> T0 = "l_Lean_Meta_Tactic_BVDecide_Normalize_Mode_push_elim"(_, t1, _, push3);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.HypSource.cegar.elim`
+    #[slot]
     pub fn cegar_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource, cegar3: T0) -> T0 = "l_Lean_Meta_Tactic_BVDecide_Normalize_HypSource_cegar_elim"(_, t1, _, cegar3);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.setTarget`
+    #[slot]
     pub fn set_target(m: &mut lean_types::monad::PreProcessM<'_>, target0: lean_types::lean::meta::tactic::bv_decide::normalize::basic::Target) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_setTarget"(target0, m..11);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.Mode.ctorElim`
+    #[slot]
     pub fn mode_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::meta::tactic::bv_decide::normalize::basic::Mode, k4: lean_obj::Obj) -> T0 = "l_Lean_Meta_Tactic_BVDecide_Normalize_Mode_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.SimpCacheId.rewrite.elim`
+    #[slot]
     pub fn rewrite_elim_<T0: lean_obj::Value>(t1: u8, rewrite3: &T0) -> T0 = "l_Lean_Meta_Tactic_BVDecide_Normalize_SimpCacheId_rewrite_elim"(_, t1, _, rewrite3);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.didChange`
+    #[slot]
     pub fn did_change(m: &mut lean_types::monad::PreProcessM<'_>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_didChange"(m..11);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.MatchKind.simpleEnum.elim`
+    #[slot]
     pub fn simple_enum_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::bv_decide::normalize::basic::MatchKind, simple_enum3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Tactic_BVDecide_Normalize_MatchKind_simpleEnum_elim"(_, t1, _, simple_enum3);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.markInterestingEnum`
+    #[slot]
     pub fn mark_interesting_enum(m: &mut lean_types::monad::PreProcessM<'_>, n0: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_markInterestingEnum"(n0, m..11);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.closeTarget`
+    #[slot]
     pub fn close_target(m: &mut lean_types::monad::PreProcessM<'_>, false_proof0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_closeTarget"(false_proof0, m..11);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessContext.new`
+    #[slot]
     pub fn new(mode0: lean_types::lean::meta::tactic::bv_decide::normalize::basic::Mode, config1: lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig, keep_caches2: &lean_types::Option<lean_types::Boxed<bool>>) -> lean_types::lean::meta::tactic::bv_decide::normalize::basic::PreProcessContext = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessContext_new";
     /// `Lean.Meta.Tactic.BVDecide.Normalize.DSimpCacheId.reduction.elim`
+    #[slot]
     pub fn reduction_elim<T0: lean_obj::Value>(t1: u8, reduction3: &T0) -> T0 = "l_Lean_Meta_Tactic_BVDecide_Normalize_DSimpCacheId_reduction_elim"(_, t1, _, reduction3);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.setDidChange`
+    #[slot]
     pub fn set_did_change(m: &mut lean_types::monad::PreProcessM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_setDidChange"(m..11);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.withGrindGoal`
+    #[slot]
     pub fn with_grind_goal<T0: lean_obj::Value>(m: &mut lean_types::monad::PreProcessM<'_>, x1: lean_obj::Obj) -> core::result::Result<lean_types::Option<T0>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_withGrindGoal"(_, x1, m..11);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.resetDidChange`
+    #[slot]
     pub fn reset_did_change(m: &mut lean_types::monad::PreProcessM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_PreProcessM_resetDidChange"(m..11);
 }
 lean_obj::global! {

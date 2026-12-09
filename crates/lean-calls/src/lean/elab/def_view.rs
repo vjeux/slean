@@ -42,44 +42,64 @@
 // skipped `Lean.Elab.instInhabitedDefKind.default`: a scalar constant (global! holds objects)
 lean_obj::import! {
     /// `Lean.Elab.Command.mkDefViewOfExample`
+    #[slot]
     pub fn mk_def_view_of_example(modifiers0: lean_types::lean::elab::decl_modifiers::Modifiers, stx1: lean_types::init::prelude::Syntax) -> lean_types::lean::elab::def_view::DefView = "l_Lean_Elab_Command_mkDefViewOfExample";
     /// `Lean.Elab.Command.mkDefViewOfInstance`
+    #[slot]
     pub fn mk_def_view_of_instance(m: &mut lean_types::monad::CommandM<'_>, modifiers0: lean_types::lean::elab::decl_modifiers::Modifiers, stx1: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::lean::elab::def_view::DefView, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_mkDefViewOfInstance"(modifiers0, stx1, m..2);
     /// `Lean.Elab.DefKind.isExample`
+    #[slot]
     pub fn is_example(a0: u8) -> bool = "l_Lean_Elab_DefKind_isExample";
     /// `Lean.Elab.DefKind.instance.elim`
+    #[slot]
     pub fn instance_elim<T0: lean_obj::Value>(t1: u8, instance3: &T0) -> T0 = "l_Lean_Elab_DefKind_instance_elim"(_, t1, _, instance3);
     /// `Lean.Elab.DefKind.isTheorem`
+    #[slot]
     pub fn is_theorem(a0: u8) -> bool = "l_Lean_Elab_DefKind_isTheorem";
     /// `Lean.Elab.Command.mkDefViewOfAbbrev`
+    #[slot]
     pub fn mk_def_view_of_abbrev(modifiers0: lean_types::lean::elab::decl_modifiers::Modifiers, stx1: lean_types::init::prelude::Syntax) -> lean_types::lean::elab::def_view::DefView = "l_Lean_Elab_Command_mkDefViewOfAbbrev";
     /// `Lean.Elab.DefView.markDefEq`
+    #[slot]
     pub fn mark_def_eq(view0: lean_types::lean::elab::def_view::DefView) -> lean_types::lean::elab::def_view::DefView = "l_Lean_Elab_DefView_markDefEq";
     /// `Lean.Elab.Command.isDefLike`
+    #[slot]
     pub fn is_def_like(stx0: lean_types::init::prelude::Syntax) -> bool = "l_Lean_Elab_Command_isDefLike";
     /// `Lean.Elab.DefView.isInstance`
+    #[slot]
     pub fn is_instance(view0: &lean_types::lean::elab::def_view::DefView) -> bool = "l_Lean_Elab_DefView_isInstance";
     /// `Lean.Elab.Command.mkDefView`
+    #[slot]
     pub fn mk_def_view(m: &mut lean_types::monad::CommandM<'_>, modifiers0: lean_types::lean::elab::decl_modifiers::Modifiers, stx1: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::lean::elab::def_view::DefView, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_mkDefView"(modifiers0, stx1, m..2);
     /// `Lean.Elab.Command.mkDefViewOfOpaque`
+    #[slot]
     pub fn mk_def_view_of_opaque(m: &mut lean_types::monad::CommandM<'_>, modifiers0: lean_types::lean::elab::decl_modifiers::Modifiers, stx1: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::lean::elab::def_view::DefView, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_mkDefViewOfOpaque"(modifiers0, stx1, m..2);
     /// `Lean.Elab.instBEqDefKind.beq`
+    #[slot]
     pub fn beq(x0: u8, y1: u8) -> bool = "l_Lean_Elab_instBEqDefKind_beq";
     /// `Lean.Elab.DefKind.def.elim`
+    #[slot]
     pub fn def_elim<T0: lean_obj::Value>(t1: u8, def3: &T0) -> T0 = "l_Lean_Elab_DefKind_def_elim"(_, t1, _, def3);
     /// `Lean.Elab.DefKind.theorem.elim`
+    #[slot]
     pub fn theorem_elim<T0: lean_obj::Value>(t1: u8, theorem3: &T0) -> T0 = "l_Lean_Elab_DefKind_theorem_elim"(_, t1, _, theorem3);
     /// `Lean.Elab.DefKind.ctorElim`
+    #[slot]
     pub fn ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l_Lean_Elab_DefKind_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Elab.DefKind.abbrev.elim`
+    #[slot]
     pub fn abbrev_elim<T0: lean_obj::Value>(t1: u8, abbrev3: &T0) -> T0 = "l_Lean_Elab_DefKind_abbrev_elim"(_, t1, _, abbrev3);
     /// `Lean.Elab.Command.mkDefViewOfTheorem`
+    #[slot]
     pub fn mk_def_view_of_theorem(modifiers0: lean_types::lean::elab::decl_modifiers::Modifiers, stx1: lean_types::init::prelude::Syntax) -> lean_types::lean::elab::def_view::DefView = "l_Lean_Elab_Command_mkDefViewOfTheorem";
     /// `Lean.Elab.DefKind.example.elim`
+    #[slot]
     pub fn example_elim<T0: lean_obj::Value>(t1: u8, example3: &T0) -> T0 = "l_Lean_Elab_DefKind_example_elim"(_, t1, _, example3);
     /// `Lean.Elab.DefKind.opaque.elim`
+    #[slot]
     pub fn opaque_elim<T0: lean_obj::Value>(t1: u8, opaque3: &T0) -> T0 = "l_Lean_Elab_DefKind_opaque_elim"(_, t1, _, opaque3);
     /// `Lean.Elab.Command.mkDefViewOfDef`
+    #[slot]
     pub fn mk_def_view_of_def(modifiers0: lean_types::lean::elab::decl_modifiers::Modifiers, stx1: lean_types::init::prelude::Syntax) -> lean_types::lean::elab::def_view::DefView = "l_Lean_Elab_Command_mkDefViewOfDef";
 }
 lean_obj::global! {

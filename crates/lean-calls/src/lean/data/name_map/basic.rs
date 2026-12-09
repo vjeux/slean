@@ -5,52 +5,76 @@
 // skipped `Lean.NameMap.instRepr._aux_1`: an auxiliary declaration (`_aux_1`)
 lean_obj::import! {
     /// `Lean.NameSet.ofList`
+    #[slot]
     pub fn of_list(l0: &lean_types::List<lean_types::init::prelude::Name>) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name> = "l_Lean_NameSet_ofList";
     /// `Lean.MacroScopesView.isSuffixOf`
+    #[slot]
     pub fn is_suffix_of(v10: &lean_types::init::prelude::MacroScopesView, v21: &lean_types::init::prelude::MacroScopesView) -> bool = "l_Lean_MacroScopesView_isSuffixOf";
     /// `Lean.NameHashSet.filter`
+    #[slot]
     pub fn name_hash_set_filter(f0: lean_obj::Obj, s1: lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::init::prelude::Name>) -> lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::init::prelude::Name> = "l_Lean_NameHashSet_filter";
     /// `Lean.NameHashSet.contains`
+    #[slot]
     pub fn name_hash_set_contains(s0: &lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::init::prelude::Name>, n1: &lean_types::init::prelude::Name) -> bool = "l_Lean_NameHashSet_contains";
     /// `Lean.NameMap.instInsertProdName`
+    #[slot]
     pub fn inst_insert_prod_name() -> lean_types::init::core::Insert<lean_obj::Obj> = "l_Lean_NameMap_instInsertProdName"(_);
     /// `Lean.NameMap.find?`
+    #[slot]
     pub fn find_q<T0: lean_obj::Value>(m1: &lean_obj::Obj, n2: &lean_types::init::prelude::Name) -> lean_types::Option<T0> = "l_Lean_NameMap_find_x3f"(_, m1, n2);
     /// `Lean.NameSet.instForInNameOfMonad`
+    #[slot]
     pub fn inst_for_in_name_of_monad<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>) -> lean_types::init::core::ForIn<T0, lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>> = "l_Lean_NameSet_instForInNameOfMonad"(_, inst1);
     /// `Lean.NameMap.instEmptyCollection`
+    #[slot]
     pub fn name_map_inst_empty_collection() -> lean_types::init::core::EmptyCollection<lean_obj::Obj> = "l_Lean_NameMap_instEmptyCollection"(_);
     /// `Lean.NameSet.append`
+    #[slot]
     pub fn append(s0: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, t1: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name> = "l_Lean_NameSet_append";
     /// `Lean.NameSet.ofArray`
+    #[slot]
     pub fn of_array(l0: &lean_obj::LArray<lean_types::init::prelude::Name>) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name> = "l_Lean_NameSet_ofArray";
     /// `Lean.NameMap.instRepr`
+    #[slot]
     pub fn inst_repr<T0: lean_obj::Value>(inst1: lean_types::init::data::repr::Repr<T0>) -> lean_types::init::data::repr::Repr<lean_obj::Obj> = "l_Lean_NameMap_instRepr"(_, inst1);
     /// `Lean.NameSet.insert`
+    #[slot]
     pub fn name_set_insert(s0: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, n1: lean_types::init::prelude::Name) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name> = "l_Lean_NameSet_insert";
     /// `Lean.NameMap.instInhabited`
+    #[slot]
     pub fn name_map_inst_inhabited() -> lean_types::init::prelude::Inhabited<lean_obj::Obj> = "l_Lean_NameMap_instInhabited"(_);
     /// `Lean.MacroScopesView.isPrefixOf`
+    #[slot]
     pub fn is_prefix_of(v10: &lean_types::init::prelude::MacroScopesView, v21: &lean_types::init::prelude::MacroScopesView) -> bool = "l_Lean_MacroScopesView_isPrefixOf";
     /// `Lean.NameSSet.insert`
+    #[slot]
     pub fn name_s_set_insert(s0: lean_obj::Obj, n1: lean_types::init::prelude::Name) -> lean_obj::Obj = "l_Lean_NameSSet_insert";
     /// `Lean.NameSet.contains`
+    #[slot]
     pub fn name_set_contains(s0: &lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, n1: &lean_types::init::prelude::Name) -> bool = "l_Lean_NameSet_contains";
     /// `Lean.NameHashSet.insert`
+    #[slot]
     pub fn name_hash_set_insert(s0: lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::init::prelude::Name>, n1: lean_types::init::prelude::Name) -> lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::init::prelude::Name> = "l_Lean_NameHashSet_insert";
     /// `Lean.NameSet.filter`
+    #[slot]
     pub fn name_set_filter(f0: lean_obj::Obj, s1: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name> = "l_Lean_NameSet_filter";
     /// `Lean.mkNameMap`
+    #[slot]
     pub fn mk_name_map() -> lean_obj::Obj = "l_Lean_mkNameMap"(_);
     /// `Lean.NameSSet.contains`
+    #[slot]
     pub fn name_s_set_contains(s0: lean_obj::Obj, n1: lean_types::init::prelude::Name) -> bool = "l_Lean_NameSSet_contains";
     /// `Lean.NameMap.contains`
+    #[slot]
     pub fn name_map_contains(m1: &lean_obj::Obj, n2: &lean_types::init::prelude::Name) -> bool = "l_Lean_NameMap_contains"(_, m1, n2);
     /// `Lean.NameMap.filter`
+    #[slot]
     pub fn name_map_filter(f1: lean_obj::Obj, m2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_NameMap_filter"(_, f1, m2);
     /// `Lean.NameMap.insert`
+    #[slot]
     pub fn name_map_insert<T0: lean_obj::Value>(m1: lean_obj::Obj, n2: lean_types::init::prelude::Name, a3: T0) -> lean_types::lean_std::data::tree_map::basic::TreeMap<lean_types::init::prelude::Name, T0> = "l_Lean_NameMap_insert"(_, m1, n2, a3);
     /// `Lean.NameMap.instForInProdNameOfMonad`
+    #[slot]
     pub fn inst_for_in_prod_name_of_monad<T1: lean_obj::Value>(inst2: lean_types::init::prelude::Monad<T1>) -> lean_types::init::core::ForIn<T1, lean_obj::Obj> = "l_Lean_NameMap_instForInProdNameOfMonad"(_, _, inst2);
 }
 lean_obj::global! {

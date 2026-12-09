@@ -2,90 +2,133 @@
 // `Lean.Meta.Tactic.Grind.Internalize`: 43 imports.
 lean_obj::import! {
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.checkAndAddSplitCandidate`
+    #[slot]
     pub fn check_and_add_split_candidate(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_checkAndAddSplitCandidate"(e0, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.activateTheoremsCore`
+    #[slot]
     pub fn activate_theorems_core<T0: lean_obj::Value>(m: &mut lean_types::monad::GoalM<'_>, inst1: lean_types::lean::meta::tactic::grind::theorems::TheoremLike<T0>, decl_name2: lean_types::init::prelude::Name, get_thms3: lean_obj::Obj, set_thms4: lean_obj::Obj, reinsert_thm5: lean_obj::Obj, activate_thm6: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_activateTheoremsCore"(_, inst1, decl_name2, get_thms3, set_thms4, reinsert_thm5, activate_thm6, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.mkDefaultSplitInfo`
+    #[slot]
     pub fn mk_default_split_info(m: &mut lean_types::monad::GrindM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::grind::types::SplitInfo, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_mkDefaultSplitInfo"(e0, m..9);
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.propagateEtaStruct`
+    #[slot]
     pub fn propagate_eta_struct(m: &mut lean_types::monad::GoalM<'_>, a0: lean_types::lean::expr::Expr, generation1: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_propagateEtaStruct"(a0, generation1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizePattern.go`
+    #[slot]
     pub fn internalize_pattern_go(m: &mut lean_types::monad::GoalM<'_>, generation0: lean_obj::Nat, origin1: &lean_types::lean::meta::tactic::grind::theorems::Origin, pattern2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_internalizePattern_go"(generation0, origin1, pattern2, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.activateTheoremPatterns`
+    #[slot]
     pub fn activate_theorem_patterns(m: &mut lean_types::monad::GoalM<'_>, f_name0: lean_types::init::prelude::Name, generation1: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_activateTheoremPatterns"(f_name0, generation1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.activateTheoremsForConstsIn`
+    #[slot]
     pub fn activate_theorems_for_consts_in(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr, generation1: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_activateTheoremsForConstsIn"(e0, generation1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeMatchCond.internalizeSimpleMatchCondImp`
+    #[slot]
     pub fn internalize_simple_match_cond_imp(m: &mut lean_types::monad::GoalM<'_>, match_cond0: lean_types::lean::expr::Expr, generation1: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_internalizeMatchCond_internalizeSimpleMatchCondImp"(match_cond0, generation1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.activateTheorems`
+    #[slot]
     pub fn activate_theorems(m: &mut lean_types::monad::GoalM<'_>, decl_name0: lean_types::init::prelude::Name, generation1: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_activateTheorems"(decl_name0, generation1, m..10);
     /// `Lean.Meta.Grind.activateTheorem`
+    #[slot]
     pub fn activate_theorem(m: &mut lean_types::monad::GoalM<'_>, thm0: lean_types::lean::meta::tactic::grind::extension::EMatchTheorem, generation1: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_activateTheorem"(thm0, generation1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.mkENode'`
+    #[slot]
     pub fn mk_e_node_prime(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr, generation1: lean_obj::Nat, fun_cc2: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_mkENode_x27"(e0, generation1, fun_cc2, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.addCongrTable.isEqCongrSymm`
+    #[slot]
     pub fn is_eq_congr_symm(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr, e_1: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_addCongrTable_isEqCongrSymm"(e0, e_1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.addMatchEqns`
+    #[slot]
     pub fn add_match_eqns(m: &mut lean_types::monad::GoalM<'_>, f0: lean_types::lean::expr::Expr, generation1: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_addMatchEqns"(f0, generation1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.addCongrTable.swapCgrRepr`
+    #[slot]
     pub fn swap_cgr_repr(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr, e_1: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_addCongrTable_swapCgrRepr"(e0, e_1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.mkEMatchTheoremWithKind'?`
+    #[slot]
     pub fn mk_e_match_theorem_with_kind_prime_q(m: &mut lean_types::monad::MetaM<'_>, origin0: lean_types::lean::meta::tactic::grind::theorems::Origin, level_params1: lean_obj::LArray<lean_types::init::prelude::Name>, proof2: lean_types::lean::expr::Expr, kind3: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, sym_prios4: lean_types::lean::meta::tactic::grind::extension::SymbolPriorities) -> core::result::Result<lean_types::Option<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_mkEMatchTheoremWithKind_x27_x3f"(origin0, level_params1, proof2, kind3, sym_prios4, m..4);
     /// `Lean.Meta.Grind.addCongrTable`
+    #[slot]
     pub fn add_congr_table(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_addCongrTable"(e0, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.isCongruentCheck`
+    #[slot]
     pub fn is_congruent_check(m: &mut lean_types::monad::GoalM<'_>, e10: lean_types::lean::expr::Expr, e21: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_isCongruentCheck"(e10, e21, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.addSplitCandidatesForExt`
+    #[slot]
     pub fn add_split_candidates_for_ext(m: &mut lean_types::monad::GoalM<'_>, arg0: lean_types::lean::expr::Expr, generation1: lean_obj::Nat, parent_q2: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_addSplitCandidatesForExt"(arg0, generation1, parent_q2, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.isCongruentCheck.go`
+    #[slot]
     pub fn is_congruent_check_go(m: &mut lean_types::monad::GoalM<'_>, e10: lean_types::lean::expr::Expr, e21: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_isCongruentCheck_go"(e10, e21, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeImpl.internalizeArgs.traverse`
+    #[slot]
     pub fn traverse(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr, generation1: lean_obj::Nat, curr2: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_internalizeImpl_internalizeArgs_traverse"(e0, generation1, curr2, m..10 owned(0, 1, 2, 3, 4, 5, 6, 7, 8, 9));
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.extParentsToIgnore`
+    #[slot]
     pub fn ext_parents_to_ignore(decl_name0: &lean_types::init::prelude::Name) -> bool = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_extParentsToIgnore";
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.useFunCongrAtFn`
+    #[slot]
     pub fn use_fun_congr_at_fn(m: &mut lean_types::monad::GrindM<'_>, f0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_useFunCongrAtFn"(f0, m..9);
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.pushCastHEqs`
+    #[slot]
     pub fn push_cast_h_eqs(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_pushCastHEqs"(e0, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.isNonParametricLitValue`
+    #[slot]
     pub fn is_non_parametric_lit_value(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_isNonParametricLitValue"(e0, m..4);
     /// `Lean.Meta.Grind.updateIndicesFound`
+    #[slot]
     pub fn update_indices_found(m: &mut lean_types::monad::GoalM<'_>, k0: lean_types::lean::head_index::HeadIndex) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_updateIndicesFound"(k0, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.addSplitCandidatesForFunext`
+    #[slot]
     pub fn add_split_candidates_for_funext(m: &mut lean_types::monad::GoalM<'_>, arg0: lean_types::lean::expr::Expr, generation1: lean_obj::Nat, parent_q2: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_addSplitCandidatesForFunext"(arg0, generation1, parent_q2, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.updateAppMap`
+    #[slot]
     pub fn update_app_map(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_updateAppMap"(e0, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.tryEta`
+    #[slot]
     pub fn try_eta(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr, generation1: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_tryEta"(e0, generation1, m..10);
     /// `Lean.Meta.Grind.activateInjectiveTheorem`
+    #[slot]
     pub fn activate_injective_theorem(m: &mut lean_types::monad::GoalM<'_>, inj_thm0: lean_types::lean::meta::tactic::grind::extension::InjectiveTheorem, generation1: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_activateInjectiveTheorem"(inj_thm0, generation1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeOfNatFinBitVecLiteral`
+    #[slot]
     pub fn internalize_of_nat_fin_bit_vec_literal(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr, generation1: lean_obj::Nat, parent_q2: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_internalizeOfNatFinBitVecLiteral"(e0, generation1, parent_q2, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.addSplitCandidatesForExt.found`
+    #[slot]
     pub fn found(m: &mut lean_types::monad::GoalM<'_>, arg0: lean_types::lean::expr::Expr, generation1: lean_obj::Nat, f2: lean_types::lean::expr::Expr, i3: lean_obj::Nat, r_type4: lean_types::lean::expr::Expr, parent5: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_addSplitCandidatesForExt_found"(arg0, generation1, f2, i3, r_type4, parent5, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeImpl.internalizeArgs`
+    #[slot]
     pub fn internalize_args(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr, generation1: lean_obj::Nat, f2: lean_types::lean::expr::Expr, args3: &lean_obj::LArray<lean_types::lean::expr::Expr>, fun_cc4: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_internalizeImpl_internalizeArgs"(e0, generation1, f2, args3, fun_cc4, m..10 owned(0, 1, 2, 3, 4, 5, 6, 7, 8, 9));
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.isOfNatFinBitVecLiteral`
+    #[slot]
     pub fn is_of_nat_fin_bit_vec_literal(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_isOfNatFinBitVecLiteral"(e0, m..4);
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeImpl`
+    #[slot]
     pub fn internalize_impl(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr, generation1: lean_obj::Nat, parent_q2: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "lean_grind_internalize"(e0, generation1, parent_q2, m..10 owned(0, 1, 2, 3, 4, 5, 6, 7, 8, 9));
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.addDefaultSplitCandidate`
+    #[slot]
     pub fn add_default_split_candidate(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_addDefaultSplitCandidate"(e0, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.useFunCongrAtDecl`
+    #[slot]
     pub fn use_fun_congr_at_decl(m: &mut lean_types::monad::GrindM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_useFunCongrAtDecl"(decl_name0, m..9);
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeMatchCond`
+    #[slot]
     pub fn internalize_match_cond(m: &mut lean_types::monad::GoalM<'_>, match_cond0: lean_types::lean::expr::Expr, generation1: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_internalizeMatchCond"(match_cond0, generation1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeNonParametricLiteral`
+    #[slot]
     pub fn internalize_non_parametric_literal(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr, generation1: lean_obj::Nat, parent_q2: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_internalizeNonParametricLiteral"(e0, generation1, parent_q2, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.activateInjectiveTheorems`
+    #[slot]
     pub fn activate_injective_theorems(m: &mut lean_types::monad::GoalM<'_>, decl_name0: lean_types::init::prelude::Name, generation1: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_activateInjectiveTheorems"(decl_name0, generation1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizePattern`
+    #[slot]
     pub fn internalize_pattern(m: &mut lean_types::monad::GoalM<'_>, pattern0: lean_types::lean::expr::Expr, generation1: lean_obj::Nat, origin2: &lean_types::lean::meta::tactic::grind::theorems::Origin) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_internalizePattern"(pattern0, generation1, origin2, m..10);
     /// `Lean.Meta.Grind.isMorallyIff`
+    #[slot]
     pub fn is_morally_iff(e0: lean_types::lean::expr::Expr) -> bool = "l_Lean_Meta_Grind_isMorallyIff";
     /// `Lean.Meta.Grind.preprocessTheorem`
+    #[slot]
     pub fn preprocess_theorem(m: &mut lean_types::monad::GoalM<'_>, thm0: lean_types::lean::meta::tactic::grind::extension::EMatchTheorem, generation1: lean_obj::Nat) -> core::result::Result<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_preprocessTheorem"(thm0, generation1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeImpl.go`
+    #[slot]
     pub fn internalize_impl_go(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr, generation1: lean_obj::Nat, parent_q2: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_internalizeImpl_go"(e0, generation1, parent_q2, m..10 owned(0, 1, 2, 3, 4, 5, 6, 7, 8, 9));
 }
 lean_obj::global! {

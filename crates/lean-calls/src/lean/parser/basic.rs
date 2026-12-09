@@ -20,522 +20,781 @@
 // skipped `Lean.Parser.OrElseOnAntiquotBehavior.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `Lean.Parser.checkPrec`
+    #[slot]
     pub fn check_prec(prec0: lean_obj::Nat) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_checkPrec";
     /// `Lean.Parser.binNumberFn`
+    #[slot]
     pub fn bin_number_fn(start_pos0: lean_types::init::prelude::PosRaw, include_whitespace1: bool, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_binNumberFn";
     /// `Lean.Parser.isQuotableCharDefault`
+    #[slot]
     pub fn is_quotable_char_default(c0: u32) -> bool = "l_Lean_Parser_isQuotableCharDefault";
     /// `Lean.Parser.ParserState.keepLatest`
+    #[slot]
     pub fn keep_latest(s0: lean_types::lean::parser::types::ParserState, start_stack_size1: &lean_obj::Nat) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_ParserState_keepLatest";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.recover'._regBuiltin.Lean.Parser.recover'.docString_1`
+    #[slot]
     pub fn recover_prime_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Basic_0__Lean_Parser_recover_x27___regBuiltin_Lean_Parser_recover_x27_docString__1";
     /// `Lean.Parser.checkColEq`
+    #[slot]
     pub fn check_col_eq(error_msg0: lean_obj::LString) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_checkColEq";
     /// `Lean.Parser.quotedCharFn`
+    #[slot]
     pub fn quoted_char_fn(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_quotedCharFn";
     /// `Lean.Parser.ParserState.keepTop`
+    #[slot]
     pub fn keep_top(s0: lean_types::lean::parser::types::SyntaxStack, start_stack_size1: &lean_obj::Nat) -> lean_types::lean::parser::types::SyntaxStack = "l_Lean_Parser_ParserState_keepTop";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.withAntiquot._regBuiltin.Lean.Parser.withAntiquot.docString_1`
+    #[slot]
     pub fn with_antiquot_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Basic_0__Lean_Parser_withAntiquot___regBuiltin_Lean_Parser_withAntiquot_docString__1";
     /// `Lean.Parser.identFnAux`
+    #[slot]
     pub fn ident_fn_aux(start_pos0: lean_types::init::prelude::PosRaw, tk1: &lean_types::Option<lean_obj::LString>, r2: lean_types::init::prelude::Name, include_whitespace3: bool, a4: lean_types::lean::parser::types::ParserContext, a5: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_identFnAux";
     /// `Lean.Parser.runLongestMatchParser`
+    #[slot]
     pub fn run_longest_match_parser(left_q0: lean_types::Option<lean_types::init::prelude::Syntax>, start_lhs_prec1: lean_obj::Nat, p2: lean_obj::Obj, a3: lean_types::lean::parser::types::ParserContext, a4: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_runLongestMatchParser";
     /// `Lean.Parser.decQuotDepth`
+    #[slot]
     pub fn dec_quot_depth(p0: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_decQuotDepth";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.mkResult`
+    #[slot]
     pub fn mk_result(s0: lean_types::lean::parser::types::ParserState, ini_sz1: &lean_obj::Nat) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_Parser_Basic_0__Lean_Parser_mkResult";
     /// `Lean.Parser.checkLineEqFn`
+    #[slot]
     pub fn check_line_eq_fn(error_msg0: lean_obj::LString, a1: lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_checkLineEqFn";
     /// `Lean.Parser.error`
+    #[slot]
     pub fn error(msg0: lean_obj::LString) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_error";
     /// `Lean.Parser.ParserState.keepNewError`
+    #[slot]
     pub fn keep_new_error(s0: lean_types::lean::parser::types::ParserState, old_stack_size1: &lean_obj::Nat) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_ParserState_keepNewError";
     /// `Lean.Parser.sepByElemParser`
+    #[slot]
     pub fn sep_by_elem_parser(p0: lean_types::lean::parser::types::Parser, sep1: lean_obj::LString) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_sepByElemParser";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.decimalNumberFn.parseOptDot`
+    #[slot]
     pub fn parse_opt_dot(c0: &lean_types::lean::parser::types::ParserContext, s1: lean_types::lean::parser::types::ParserState) -> lean_types::Prod<lean_types::lean::parser::types::ParserState, lean_types::Boxed<bool>> = "l___private_Lean_Parser_Basic_0__Lean_Parser_decimalNumberFn_parseOptDot";
     /// `Lean.Parser.orelseFn`
+    #[slot]
     pub fn orelse_fn(p0: lean_obj::Obj, q1: lean_obj::Obj, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_orelseFn";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.errorAtSavedPos._regBuiltin.Lean.Parser.errorAtSavedPos.docString_1`
+    #[slot]
     pub fn error_at_saved_pos_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Basic_0__Lean_Parser_errorAtSavedPos___regBuiltin_Lean_Parser_errorAtSavedPos_docString__1";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.mergeForbiddenTks`
+    #[slot]
     pub fn merge_forbidden_tks(init0: lean_obj::LArray<lean_obj::LString>, tks1: &lean_obj::LArray<lean_obj::LString>) -> lean_obj::LArray<lean_obj::LString> = "l___private_Lean_Parser_Basic_0__Lean_Parser_mergeForbiddenTks";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.rawStrLitFnAux.errorUnterminated`
+    #[slot]
     pub fn error_unterminated(start_pos0: lean_types::init::prelude::PosRaw, s1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_Parser_Basic_0__Lean_Parser_rawStrLitFnAux_errorUnterminated";
     /// `Lean.Parser.leadingParserAux`
+    #[slot]
     pub fn leading_parser_aux(kind0: lean_types::init::prelude::Name, tables1: lean_types::lean::parser::basic::PrattParsingTables, behavior2: u8, a3: lean_types::lean::parser::types::ParserContext, a4: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_leadingParserAux";
     /// `Lean.Parser.optionalInfo`
+    #[slot]
     pub fn optional_info(p0: lean_types::lean::parser::types::ParserInfo) -> lean_types::lean::parser::types::ParserInfo = "l_Lean_Parser_optionalInfo";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.isToken`
+    #[slot]
     pub fn is_token(id_start_pos0: &lean_types::init::prelude::PosRaw, id_stop_pos1: &lean_types::init::prelude::PosRaw, tk2: &lean_types::Option<lean_obj::LString>) -> bool = "l___private_Lean_Parser_Basic_0__Lean_Parser_isToken";
     /// `Lean.Parser.checkPrecFn`
+    #[slot]
     pub fn check_prec_fn(prec0: &lean_obj::Nat, a1: &lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_checkPrecFn";
     /// `Lean.Parser.symbolInfo`
+    #[slot]
     pub fn symbol_info(sym0: lean_obj::LString) -> lean_types::lean::parser::types::ParserInfo = "l_Lean_Parser_symbolInfo";
     /// `Lean.Parser.rawFn`
+    #[slot]
     pub fn raw_fn(p0: lean_obj::Obj, trailing_ws1: bool, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_rawFn";
     /// `Lean.Parser.andthenInfo`
+    #[slot]
     pub fn andthen_info(p0: lean_types::lean::parser::types::ParserInfo, q1: lean_types::lean::parser::types::ParserInfo) -> lean_types::lean::parser::types::ParserInfo = "l_Lean_Parser_andthenInfo";
     /// `Lean.Parser.leadingNode`
+    #[slot]
     pub fn leading_node(n0: lean_types::init::prelude::Name, prec1: lean_obj::Nat, p2: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_leadingNode";
     /// `Lean.Parser.categoryParser`
+    #[slot]
     pub fn category_parser(cat_name0: lean_types::init::prelude::Name, prec1: lean_obj::Nat) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_categoryParser";
     /// `Lean.Parser.quotedStringFn`
+    #[slot]
     pub fn quoted_string_fn(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_quotedStringFn";
     /// `Lean.Parser.recover`
+    #[slot]
     pub fn recover(parser0: lean_types::lean::parser::types::Parser, handler1: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_recover";
     /// `Lean.Parser.manyAux`
+    #[slot]
     pub fn many_aux(p0: lean_obj::Obj, a1: lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_manyAux";
     /// `Lean.Parser.mkIdResult`
+    #[slot]
     pub fn mk_id_result(start_pos0: lean_types::init::prelude::PosRaw, tk1: &lean_types::Option<lean_obj::LString>, val2: lean_types::init::prelude::Name, include_whitespace3: bool, a4: lean_types::lean::parser::types::ParserContext, a5: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_mkIdResult";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkColEq._regBuiltin.Lean.Parser.checkColEq.docString_1`
+    #[slot]
     pub fn check_col_eq_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Basic_0__Lean_Parser_checkColEq___regBuiltin_Lean_Parser_checkColEq_docString__1";
     /// `Lean.Parser.checkWsBeforeFn`
+    #[slot]
     pub fn check_ws_before_fn(error_msg0: lean_obj::LString, a1: &lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_checkWsBeforeFn";
     /// `Lean.Parser.sepBy1NoAntiquot`
+    #[slot]
     pub fn sep_by1_no_antiquot(p0: lean_types::lean::parser::types::Parser, sep1: lean_types::lean::parser::types::Parser, allow_trailing_sep2: bool) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_sepBy1NoAntiquot";
     /// `Lean.Parser.fieldIdxFn`
+    #[slot]
     pub fn field_idx_fn(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_fieldIdxFn";
     /// `Lean.Parser.nonReservedSymbol`
+    #[slot]
     pub fn non_reserved_symbol(sym0: lean_obj::LString, include_ident1: bool) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_nonReservedSymbol";
     /// `Lean.Parser.recover'`
+    #[slot]
     pub fn recover_prime(parser0: lean_types::lean::parser::types::Parser, handler1: lean_obj::Obj) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_recover_x27";
     /// `Lean.Parser.sepBy1Fn`
+    #[slot]
     pub fn sep_by1_fn(allow_trailing_sep0: bool, p1: lean_obj::Obj, sep2: lean_obj::Obj, a3: lean_types::lean::parser::types::ParserContext, a4: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_sepBy1Fn";
     /// `Lean.Parser.andthenFn`
+    #[slot]
     pub fn andthen_fn(p0: lean_obj::Obj, q1: lean_obj::Obj, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_andthenFn";
     /// `Lean.Parser.mkAtomicInfo`
+    #[slot]
     pub fn mk_atomic_info(k0: lean_obj::LString) -> lean_types::lean::parser::types::ParserInfo = "l_Lean_Parser_mkAtomicInfo";
     /// `Lean.Parser.checkLinebreakBefore`
+    #[slot]
     pub fn check_linebreak_before(error_msg0: lean_obj::LString) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_checkLinebreakBefore";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.orelse._regBuiltin.Lean.Parser.orelse.docString_1`
+    #[slot]
     pub fn orelse_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Basic_0__Lean_Parser_orelse___regBuiltin_Lean_Parser_orelse_docString__1";
     /// `Lean.Parser.setLhsPrecFn`
+    #[slot]
     pub fn set_lhs_prec_fn(prec0: lean_obj::Nat, a1: &lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_setLhsPrecFn";
     /// `Lean.Parser.nonReservedSymbolFn`
+    #[slot]
     pub fn non_reserved_symbol_fn(sym0: lean_obj::LString, a1: lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_nonReservedSymbolFn";
     /// `Lean.Parser.instDecidableEqRecoveryContext.decEq`
+    #[slot]
     pub fn dec_eq(x0: &lean_types::lean::parser::basic::RecoveryContext, x1: &lean_types::lean::parser::basic::RecoveryContext) -> bool = "l_Lean_Parser_instDecidableEqRecoveryContext_decEq";
     /// `Lean.Parser.orelse`
+    #[slot]
     pub fn orelse(p0: lean_types::lean::parser::types::Parser, q1: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_orelse";
     /// `Lean.Parser.sepByInfo`
+    #[slot]
     pub fn sep_by_info(p0: lean_types::lean::parser::types::ParserInfo, sep1: lean_types::lean::parser::types::ParserInfo) -> lean_types::lean::parser::types::ParserInfo = "l_Lean_Parser_sepByInfo";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.lookahead._regBuiltin.Lean.Parser.lookahead.docString_1`
+    #[slot]
     pub fn lookahead_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Basic_0__Lean_Parser_lookahead___regBuiltin_Lean_Parser_lookahead_docString__1";
     /// `Lean.Parser.mkAntiquotSplice`
+    #[slot]
     pub fn mk_antiquot_splice(kind0: lean_types::init::prelude::Name, p1: lean_types::lean::parser::types::Parser, suffix2: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_mkAntiquotSplice";
     /// `Lean.Parser.indexed`
+    #[slot]
     pub fn indexed<T0: lean_obj::Value>(map1: &lean_obj::Obj, c2: lean_types::lean::parser::types::ParserContext, s3: lean_types::lean::parser::types::ParserState, behavior4: u8) -> lean_types::Prod<lean_types::lean::parser::types::ParserState, lean_types::List<T0>> = "l_Lean_Parser_indexed"(_, map1, c2, s3, behavior4);
     /// `Lean.Parser.trailingNodeAux`
+    #[slot]
     pub fn trailing_node_aux(n0: lean_types::init::prelude::Name, p1: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_trailingNodeAux";
     /// `Lean.Parser.isIdCont`
+    #[slot]
     pub fn is_id_cont(a0: &lean_types::lean::parser::types::ParserContext, a1: &lean_types::lean::parser::types::ParserState) -> bool = "l_Lean_Parser_isIdCont";
     /// `Lean.Parser.longestMatchStep`
+    #[slot]
     pub fn longest_match_step(left_q0: lean_types::Option<lean_types::init::prelude::Syntax>, start_size1: &lean_obj::Nat, start_lhs_prec2: lean_obj::Nat, start_pos3: lean_types::init::prelude::PosRaw, prev_prio4: lean_obj::Nat, prio5: lean_obj::Nat, p6: lean_obj::Obj, a7: lean_types::lean::parser::types::ParserContext, a8: lean_types::lean::parser::types::ParserState) -> lean_types::Prod<lean_types::lean::parser::types::ParserState, lean_obj::Nat> = "l_Lean_Parser_longestMatchStep";
     /// `Lean.Parser.setExpected`
+    #[slot]
     pub fn set_expected(expected0: lean_types::List<lean_obj::LString>, a1: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_setExpected";
     /// `Lean.Parser.withoutInfo`
+    #[slot]
     pub fn without_info(p0: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_withoutInfo";
     /// `Lean.Syntax.foldArgsM`
+    #[slot]
     pub fn fold_args_m<T0: lean_obj::Value, T2: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, s3: &lean_types::init::prelude::Syntax, f4: lean_obj::Obj, b5: T2) -> T0 = "l_Lean_Syntax_foldArgsM"(_, inst1, _, s3, f4, b5);
     /// `Lean.Parser.longestMatchMkResult`
+    #[slot]
     pub fn longest_match_mk_result(start_size0: &lean_obj::Nat, s1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_longestMatchMkResult";
     /// `Lean.Parser.many1Fn`
+    #[slot]
     pub fn many1_fn(p0: lean_obj::Obj, a1: lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_many1Fn";
     /// `Lean.Parser.mkTokenAndFixPos`
+    #[slot]
     pub fn mk_token_and_fix_pos(start_pos0: lean_types::init::prelude::PosRaw, tk1: &lean_types::Option<lean_obj::LString>, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_mkTokenAndFixPos";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.rawStrLitFnAux.initState`
+    #[slot]
     pub fn init_state(start_pos0: lean_types::init::prelude::PosRaw, num1: lean_obj::Nat, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_Parser_Basic_0__Lean_Parser_rawStrLitFnAux_initState";
     /// `Lean.Parser.rawCh`
+    #[slot]
     pub fn raw_ch(c0: u32, trailing_ws1: bool) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_rawCh";
     /// `Lean.Parser.sepByNoAntiquot`
+    #[slot]
     pub fn sep_by_no_antiquot(p0: lean_types::lean::parser::types::Parser, sep1: lean_types::lean::parser::types::Parser, allow_trailing_sep2: bool) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_sepByNoAntiquot";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.notFollowedBy._regBuiltin.Lean.Parser.notFollowedBy.docString_1`
+    #[slot]
     pub fn not_followed_by_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Basic_0__Lean_Parser_notFollowedBy___regBuiltin_Lean_Parser_notFollowedBy_docString__1";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkNoWsBefore._regBuiltin.Lean.Parser.checkNoWsBefore.docString_1`
+    #[slot]
     pub fn check_no_ws_before_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Basic_0__Lean_Parser_checkNoWsBefore___regBuiltin_Lean_Parser_checkNoWsBefore_docString__1";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkLineEq._regBuiltin.Lean.Parser.checkLineEq.docString_1`
+    #[slot]
     pub fn check_line_eq_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Basic_0__Lean_Parser_checkLineEq___regBuiltin_Lean_Parser_checkLineEq_docString__1";
     /// `Lean.Parser.hexNumberFn`
+    #[slot]
     pub fn hex_number_fn(start_pos0: lean_types::init::prelude::PosRaw, include_whitespace1: bool, kind2: lean_types::init::prelude::Name, a3: lean_types::lean::parser::types::ParserContext, a4: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_hexNumberFn";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkColGt._regBuiltin.Lean.Parser.checkColGt.docString_1`
+    #[slot]
     pub fn check_col_gt_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Basic_0__Lean_Parser_checkColGt___regBuiltin_Lean_Parser_checkColGt_docString__1";
     /// `Lean.Parser.instReprRecoveryContext.repr`
+    #[slot]
     pub fn inst_repr_recovery_context_repr(x0: lean_types::lean::parser::basic::RecoveryContext, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Parser_instReprRecoveryContext_repr";
     /// `Lean.Parser.errorAtSavedPos`
+    #[slot]
     pub fn error_at_saved_pos(msg0: lean_obj::LString, delta1: bool) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_errorAtSavedPos";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.updateTokenCache`
+    #[slot]
     pub fn update_token_cache(start_pos0: lean_types::init::prelude::PosRaw, s1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_Parser_Basic_0__Lean_Parser_updateTokenCache";
     /// `Lean.Parser.orelseInfo`
+    #[slot]
     pub fn orelse_info(p0: lean_types::lean::parser::types::ParserInfo, q1: lean_types::lean::parser::types::ParserInfo) -> lean_types::lean::parser::types::ParserInfo = "l_Lean_Parser_orelseInfo";
     /// `Lean.Parser.lookaheadFn`
+    #[slot]
     pub fn lookahead_fn(p0: lean_obj::Obj, a1: lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_lookaheadFn";
     /// `Lean.Parser.LeadingIdentBehavior.both.elim`
+    #[slot]
     pub fn both_elim<T0: lean_obj::Value>(t1: u8, both3: &T0) -> T0 = "l_Lean_Parser_LeadingIdentBehavior_both_elim"(_, t1, _, both3);
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.withAntiquotAcceptLhs._regBuiltin.Lean.Parser.withAntiquotAcceptLhs.docString_1`
+    #[slot]
     pub fn with_antiquot_accept_lhs_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Basic_0__Lean_Parser_withAntiquotAcceptLhs___regBuiltin_Lean_Parser_withAntiquotAcceptLhs_docString__1";
     /// `Lean.Parser.hygieneInfoFn`
+    #[slot]
     pub fn hygiene_info_fn(a0: &lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_hygieneInfoFn";
     /// `Lean.Parser.symbolNoAntiquot`
+    #[slot]
     pub fn symbol_no_antiquot(sym0: lean_obj::LString) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_symbolNoAntiquot";
     /// `Lean.Parser.withPosition`
+    #[slot]
     pub fn with_position(a0: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_withPosition";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.pickNonNone`
+    #[slot]
     pub fn pick_non_none(stack0: lean_types::lean::parser::types::SyntaxStack) -> lean_types::init::prelude::Syntax = "l___private_Lean_Parser_Basic_0__Lean_Parser_pickNonNone";
     /// `Lean.Parser.optionalNoAntiquot`
+    #[slot]
     pub fn optional_no_antiquot(p0: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_optionalNoAntiquot";
     /// `Lean.Parser.dbgTraceState`
+    #[slot]
     pub fn dbg_trace_state(label0: lean_obj::LString, a1: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_dbgTraceState";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.finishCommentBlock.eoi`
+    #[slot]
     pub fn finish_comment_block_eoi(push_missing_on_error0: bool, s1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_Parser_Basic_0__Lean_Parser_finishCommentBlock_eoi";
     /// `Lean.Parser.charLitFnAux`
+    #[slot]
     pub fn char_lit_fn_aux(start_pos0: lean_types::init::prelude::PosRaw, a1: lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_charLitFnAux";
     /// `Lean.Parser.nonReservedSymbolNoAntiquot`
+    #[slot]
     pub fn non_reserved_symbol_no_antiquot(sym0: lean_obj::LString, include_ident1: bool) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_nonReservedSymbolNoAntiquot";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkNoImmediateColon._regBuiltin.Lean.Parser.checkNoImmediateColon.docString_1`
+    #[slot]
     pub fn check_no_immediate_colon_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Basic_0__Lean_Parser_checkNoImmediateColon___regBuiltin_Lean_Parser_checkNoImmediateColon_docString__1";
     /// `Lean.Parser.nonReservedSymbolInfo`
+    #[slot]
     pub fn non_reserved_symbol_info(sym0: lean_obj::LString, include_ident1: bool) -> lean_types::lean::parser::types::ParserInfo = "l_Lean_Parser_nonReservedSymbolInfo";
     /// `Lean.Parser.sepBy1Info`
+    #[slot]
     pub fn sep_by1_info(p0: lean_types::lean::parser::types::ParserInfo, sep1: lean_types::lean::parser::types::ParserInfo) -> lean_types::lean::parser::types::ParserInfo = "l_Lean_Parser_sepBy1Info";
     /// `Lean.Parser.charLitFn`
+    #[slot]
     pub fn char_lit_fn(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_charLitFn";
     /// `Lean.Parser.trailingNodeFn`
+    #[slot]
     pub fn trailing_node_fn(n0: lean_types::init::prelude::Name, p1: lean_obj::Obj, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_trailingNodeFn";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.isHexDigit`
+    #[slot]
     pub fn is_hex_digit(c0: u32) -> bool = "l___private_Lean_Parser_Basic_0__Lean_Parser_isHexDigit";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.withoutPosition._regBuiltin.Lean.Parser.withoutPosition.docString_1`
+    #[slot]
     pub fn without_position_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Basic_0__Lean_Parser_withoutPosition___regBuiltin_Lean_Parser_withoutPosition_docString__1";
     /// `Lean.Parser.numberFnAux`
+    #[slot]
     pub fn number_fn_aux(include_whitespace0: bool, a1: lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_numberFnAux";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkLinebreakBefore._regBuiltin.Lean.Parser.checkLinebreakBefore.docString_1`
+    #[slot]
     pub fn check_linebreak_before_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Basic_0__Lean_Parser_checkLinebreakBefore___regBuiltin_Lean_Parser_checkLinebreakBefore_docString__1";
     /// `Lean.Parser.mergeOrElseErrors`
+    #[slot]
     pub fn merge_or_else_errors(s0: lean_types::lean::parser::types::ParserState, error11: lean_types::lean::parser::types::Error, ini_pos2: &lean_types::init::prelude::PosRaw, merge_errors3: bool) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_mergeOrElseErrors";
     /// `Lean.Parser.longestMatchFnAux`
+    #[slot]
     pub fn longest_match_fn_aux(left_q0: lean_types::Option<lean_types::init::prelude::Syntax>, start_size1: &lean_obj::Nat, start_lhs_prec2: lean_obj::Nat, start_pos3: lean_types::init::prelude::PosRaw, prev_prio4: lean_obj::Nat, ps5: lean_types::List<lean_types::Prod<lean_types::lean::parser::types::Parser, lean_obj::Nat>>, a6: lean_types::lean::parser::types::ParserContext, a7: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_longestMatchFnAux";
     /// `Lean.Parser.takeDigitsFn`
+    #[slot]
     pub fn take_digits_fn(is_digit0: lean_obj::Obj, expecting1: lean_obj::LString, need_digit2: bool, a3: &lean_types::lean::parser::types::ParserContext, a4: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_takeDigitsFn";
     /// `Lean.Parser.instBEqOrElseOnAntiquotBehavior.beq`
+    #[slot]
     pub fn inst_b_eq_or_else_on_antiquot_behavior_beq(x0: u8, y1: u8) -> bool = "l_Lean_Parser_instBEqOrElseOnAntiquotBehavior_beq";
     /// `Lean.Parser.quotedCharCoreFn`
+    #[slot]
     pub fn quoted_char_core_fn(is_quotable0: lean_obj::Obj, in_string1: bool, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_quotedCharCoreFn";
     /// `Lean.Parser.withAntiquotSuffixSplice`
+    #[slot]
     pub fn with_antiquot_suffix_splice(kind0: lean_types::init::prelude::Name, p1: lean_types::lean::parser::types::Parser, suffix2: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_withAntiquotSuffixSplice";
     /// `Lean.Parser.withAntiquotFn`
+    #[slot]
     pub fn with_antiquot_fn(antiquot_p0: lean_obj::Obj, p1: lean_obj::Obj, antiquot_behavior2: u8, a3: lean_types::lean::parser::types::ParserContext, a4: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_withAntiquotFn";
     /// `Lean.Parser.manyFn`
+    #[slot]
     pub fn many_fn(p0: lean_obj::Obj, a1: lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_manyFn";
     /// `Lean.Parser.trailingNode`
+    #[slot]
     pub fn trailing_node(n0: lean_types::init::prelude::Name, prec1: lean_obj::Nat, lhs_prec2: lean_obj::Nat, p3: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_trailingNode";
     /// `Lean.Parser.tokenFn`
+    #[slot]
     pub fn token_fn(expected0: lean_types::List<lean_obj::LString>, a1: lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_tokenFn";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.rawStrLitFnAux.closingState`
+    #[slot]
     pub fn closing_state(start_pos0: lean_types::init::prelude::PosRaw, num1: &lean_obj::Nat, closing_num2: lean_obj::Nat, a3: lean_types::lean::parser::types::ParserContext, a4: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_Parser_Basic_0__Lean_Parser_rawStrLitFnAux_closingState";
     /// `Lean.Parser.strLitFnAux`
+    #[slot]
     pub fn str_lit_fn_aux(start_pos0: lean_types::init::prelude::PosRaw, include_whitespace1: bool, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_strLitFnAux";
     /// `Lean.Parser.sepBy1`
+    #[slot]
     pub fn sep_by1(p0: lean_types::lean::parser::types::Parser, sep1: lean_obj::LString, psep2: lean_types::lean::parser::types::Parser, allow_trailing_sep3: bool) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_sepBy1";
     /// `Lean.Parser.notFollowedBy`
+    #[slot]
     pub fn not_followed_by(p0: lean_types::lean::parser::types::Parser, msg1: lean_obj::LString) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_notFollowedBy";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.withForbidden._regBuiltin.Lean.Parser.withForbidden.docString_1`
+    #[slot]
     pub fn with_forbidden_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Basic_0__Lean_Parser_withForbidden___regBuiltin_Lean_Parser_withForbidden_docString__1";
     /// `Lean.Parser.symbol`
+    #[slot]
     pub fn symbol(sym0: lean_obj::LString) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_symbol";
     /// `Lean.Parser.satisfyFn`
+    #[slot]
     pub fn satisfy_fn(p0: lean_obj::Obj, error_msg1: lean_obj::LString, a2: &lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_satisfyFn";
     /// `Lean.Parser.checkTailWs`
+    #[slot]
     pub fn check_tail_ws(prev0: &lean_types::init::prelude::Syntax) -> bool = "l_Lean_Parser_checkTailWs";
     /// `Lean.Syntax.forArgsM`
+    #[slot]
     pub fn for_args_m<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, s2: &lean_types::init::prelude::Syntax, f3: lean_obj::Obj) -> T0 = "l_Lean_Syntax_forArgsM"(_, inst1, s2, f3);
     /// `Lean.Parser.hexnumFn`
+    #[slot]
     pub fn hexnum_fn(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_hexnumFn";
     /// `Lean.Parser.ParserState.keepPrevError`
+    #[slot]
     pub fn keep_prev_error(s0: lean_types::lean::parser::types::ParserState, old_stack_size1: &lean_obj::Nat, old_stop_pos2: lean_types::init::prelude::PosRaw, old_error3: lean_types::Option<lean_types::lean::parser::types::Error>, old_lhs_prec4: lean_obj::Nat) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_ParserState_keepPrevError";
     /// `Lean.Parser.checkNoWsBefore`
+    #[slot]
     pub fn check_no_ws_before(error_msg0: lean_obj::LString) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_checkNoWsBefore";
     /// `Lean.Parser.takeUntilFn`
+    #[slot]
     pub fn take_until_fn(p0: lean_obj::Obj, a1: &lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_takeUntilFn";
     /// `Lean.Parser.instBEqLeadingIdentBehavior.beq`
+    #[slot]
     pub fn inst_b_eq_leading_ident_behavior_beq(x0: u8, y1: u8) -> bool = "l_Lean_Parser_instBEqLeadingIdentBehavior_beq";
     /// `Lean.Parser.numLitFn`
+    #[slot]
     pub fn num_lit_fn(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_numLitFn";
     /// `Lean.Parser.withAntiquot`
+    #[slot]
     pub fn with_antiquot(antiquot_p0: lean_types::lean::parser::types::Parser, p1: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_withAntiquot";
     /// `Lean.Parser.finishCommentBlock`
+    #[slot]
     pub fn finish_comment_block(push_missing_on_error0: bool, nesting1: lean_obj::Nat, a2: &lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_finishCommentBlock";
     /// `Lean.Parser.nodeInfo`
+    #[slot]
     pub fn node_info(n0: lean_types::init::prelude::Name, p1: lean_types::lean::parser::types::ParserInfo) -> lean_types::lean::parser::types::ParserInfo = "l_Lean_Parser_nodeInfo";
     /// `Lean.Parser.withPositionAfterLinebreak`
+    #[slot]
     pub fn with_position_after_linebreak(a0: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_withPositionAfterLinebreak";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.tokenFnAux`
+    #[slot]
     pub fn token_fn_aux(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_Parser_Basic_0__Lean_Parser_tokenFnAux";
     /// `Lean.Parser.isRawStrLitStart`
+    #[slot]
     pub fn is_raw_str_lit_start(c0: &lean_types::lean::parser::types::ParserContext, i1: lean_types::init::prelude::PosRaw) -> bool = "l_Lean_Parser_isRawStrLitStart";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.mkAntiquotSplice._regBuiltin.Lean.Parser.mkAntiquotSplice.docString_1`
+    #[slot]
     pub fn mk_antiquot_splice_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Basic_0__Lean_Parser_mkAntiquotSplice___regBuiltin_Lean_Parser_mkAntiquotSplice_docString__1";
     /// `Lean.Parser.withResultOfFn`
+    #[slot]
     pub fn with_result_of_fn(p0: lean_obj::Obj, f1: lean_obj::Obj, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_withResultOfFn";
     /// `Lean.Parser.checkStackTopFn`
+    #[slot]
     pub fn check_stack_top_fn(p0: lean_obj::Obj, msg1: lean_obj::LString, a2: &lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_checkStackTopFn";
     /// `Lean.Parser.checkLhsPrecFn`
+    #[slot]
     pub fn check_lhs_prec_fn(prec0: &lean_obj::Nat, a1: &lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_checkLhsPrecFn";
     /// `Lean.Parser.nodeWithAntiquot`
+    #[slot]
     pub fn node_with_antiquot(name0: lean_obj::LString, kind1: lean_types::init::prelude::Name, p2: lean_types::lean::parser::types::Parser, anonymous3: bool) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_nodeWithAntiquot";
     /// `Lean.Parser.satisfySymbolFn`
+    #[slot]
     pub fn satisfy_symbol_fn(p0: lean_obj::Obj, expected1: lean_types::List<lean_obj::LString>, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_satisfySymbolFn";
     /// `Lean.Parser.strLitFn`
+    #[slot]
     pub fn str_lit_fn(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_strLitFn";
     /// `Lean.Parser.LeadingIdentBehavior.symbol.elim`
+    #[slot]
     pub fn symbol_elim<T0: lean_obj::Value>(t1: u8, symbol3: &T0) -> T0 = "l_Lean_Parser_LeadingIdentBehavior_symbol_elim"(_, t1, _, symbol3);
     /// `Lean.Parser.many1NoAntiquot`
+    #[slot]
     pub fn many1_no_antiquot(a0: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_many1NoAntiquot";
     /// `Lean.Parser.node`
+    #[slot]
     pub fn node(n0: lean_types::init::prelude::Name, p1: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_node";
     /// `Lean.Parser.chFn`
+    #[slot]
     pub fn ch_fn(c0: u32, trailing_ws1: bool, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_chFn";
     /// `Lean.Syntax.foldArgs`
+    #[slot]
     pub fn fold_args<T0: lean_obj::Value>(s1: &lean_types::init::prelude::Syntax, f2: lean_obj::Obj, b3: T0) -> T0 = "l_Lean_Syntax_foldArgs"(_, s1, f2, b3);
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.sepByFnAux`
+    #[slot]
     pub fn sep_by_fn_aux(p0: lean_obj::Obj, sep1: lean_obj::Obj, allow_trailing_sep2: bool, ini_sz3: &lean_obj::Nat, p_opt4: bool, a5: lean_types::lean::parser::types::ParserContext, a6: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_Parser_Basic_0__Lean_Parser_sepByFnAux";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.decimalNumberFn.parseOptExp`
+    #[slot]
     pub fn parse_opt_exp(start_pos0: lean_types::init::prelude::PosRaw, c1: &lean_types::lean::parser::types::ParserContext, s2: lean_types::lean::parser::types::ParserState, has_bare_dot3: bool) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_Parser_Basic_0__Lean_Parser_decimalNumberFn_parseOptExp";
     /// `Lean.Parser.OrElseOnAntiquotBehavior.ctorElim`
+    #[slot]
     pub fn or_else_on_antiquot_behavior_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l_Lean_Parser_OrElseOnAntiquotBehavior_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.isIdFirstOrBeginEscape`
+    #[slot]
     pub fn is_id_first_or_begin_escape(c0: u32) -> bool = "l___private_Lean_Parser_Basic_0__Lean_Parser_isIdFirstOrBeginEscape";
     /// `Lean.Parser.withForbidden`
+    #[slot]
     pub fn with_forbidden(tk0: lean_obj::LString, p1: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_withForbidden";
     /// `Lean.Parser.andthen`
+    #[slot]
     pub fn andthen(p0: lean_types::lean::parser::types::Parser, q1: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_andthen";
     /// `Lean.Parser.takeWhile1Fn`
+    #[slot]
     pub fn take_while1_fn(p0: lean_obj::Obj, error_msg1: lean_obj::LString, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_takeWhile1Fn";
     /// `Lean.Parser.nodeFn`
+    #[slot]
     pub fn node_fn(n0: lean_types::init::prelude::Name, p1: lean_obj::Obj, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_nodeFn";
     /// `Lean.Parser.peekTokenAux`
+    #[slot]
     pub fn peek_token_aux(c0: lean_types::lean::parser::types::ParserContext, s1: lean_types::lean::parser::types::ParserState) -> lean_types::Prod<lean_types::lean::parser::types::ParserState, lean_types::init::prelude::Except<lean_types::lean::parser::types::ParserState, lean_types::init::prelude::Syntax>> = "l_Lean_Parser_peekTokenAux";
     /// `Lean.Parser.checkColGe`
+    #[slot]
     pub fn check_col_ge(error_msg0: lean_obj::LString) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_checkColGe";
     /// `Lean.Parser.atomic`
+    #[slot]
     pub fn atomic(a0: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_atomic";
     /// `Lean.Parser.errorFn`
+    #[slot]
     pub fn error_fn(msg0: lean_obj::LString, a1: &lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_errorFn";
     /// `Lean.Parser.instDecidableEqRecoveryContext`
+    #[slot]
     pub fn inst_decidable_eq_recovery_context(a0: &lean_types::lean::parser::basic::RecoveryContext, b1: &lean_types::lean::parser::basic::RecoveryContext) -> bool = "l_Lean_Parser_instDecidableEqRecoveryContext";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.withPosition._regBuiltin.Lean.Parser.withPosition.docString_1`
+    #[slot]
     pub fn with_position_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Basic_0__Lean_Parser_withPosition___regBuiltin_Lean_Parser_withPosition_docString__1";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.addQuotDepth`
+    #[slot]
     pub fn add_quot_depth(i0: lean_obj::Int, p1: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l___private_Lean_Parser_Basic_0__Lean_Parser_addQuotDepth";
     /// `Lean.Parser.nameLitFn`
+    #[slot]
     pub fn name_lit_fn(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_nameLitFn";
     /// `Lean.Parser.unicodeSymbolFn`
+    #[slot]
     pub fn unicode_symbol_fn(sym0: lean_obj::LString, ascii_sym1: lean_obj::LString, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_unicodeSymbolFn";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkColGe._regBuiltin.Lean.Parser.checkColGe.docString_1`
+    #[slot]
     pub fn check_col_ge_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Basic_0__Lean_Parser_checkColGe___regBuiltin_Lean_Parser_checkColGe_docString__1";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.rawStrLitFnAux.normalState`
+    #[slot]
     pub fn normal_state(start_pos0: lean_types::init::prelude::PosRaw, num1: &lean_obj::Nat, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_Parser_Basic_0__Lean_Parser_rawStrLitFnAux_normalState";
     /// `Lean.Parser.tokenAntiquotFn`
+    #[slot]
     pub fn token_antiquot_fn(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_tokenAntiquotFn";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.rawAux`
+    #[slot]
     pub fn raw_aux(start_pos0: lean_types::init::prelude::PosRaw, trailing_ws1: bool, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_Parser_Basic_0__Lean_Parser_rawAux";
     /// `Lean.Parser.TokenMap.instInhabited`
+    #[slot]
     pub fn inst_inhabited() -> lean_types::init::prelude::Inhabited<lean_obj::Obj> = "l_Lean_Parser_TokenMap_instInhabited"(_);
     /// `Lean.Parser.scientificLitFn`
+    #[slot]
     pub fn scientific_lit_fn(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_scientificLitFn";
     /// `Lean.Parser.leadingParser`
+    #[slot]
     pub fn leading_parser(kind0: lean_types::init::prelude::Name, tables1: lean_types::lean::parser::basic::PrattParsingTables, behavior2: u8, antiquot_parser3: lean_obj::Obj, a4: lean_types::lean::parser::types::ParserContext, a5: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_leadingParser";
     /// `Lean.Parser.symbolFnAux`
+    #[slot]
     pub fn symbol_fn_aux(sym0: lean_obj::LString, error_msg1: lean_obj::LString, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_symbolFnAux";
     /// `Lean.Parser.sepByFn`
+    #[slot]
     pub fn sep_by_fn(allow_trailing_sep0: bool, p1: lean_obj::Obj, sep2: lean_obj::Obj, a3: lean_types::lean::parser::types::ParserContext, a4: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_sepByFn";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.withoutForbidden._regBuiltin.Lean.Parser.withoutForbidden.docString_1`
+    #[slot]
     pub fn without_forbidden_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Basic_0__Lean_Parser_withoutForbidden___regBuiltin_Lean_Parser_withoutForbidden_docString__1";
     /// `Lean.Parser.ParserState.replaceLongest`
+    #[slot]
     pub fn replace_longest(s0: lean_types::lean::parser::types::ParserState, start_stack_size1: &lean_obj::Nat) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_ParserState_replaceLongest";
     /// `Lean.Parser.tokenWithAntiquot`
+    #[slot]
     pub fn token_with_antiquot(a0: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_tokenWithAntiquot";
     /// `Lean.Parser.symbolFn`
+    #[slot]
     pub fn symbol_fn(sym0: lean_obj::LString, a1: lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_symbolFn";
     /// `Lean.Parser.trailingLoopStep`
+    #[slot]
     pub fn trailing_loop_step(tables0: lean_types::lean::parser::basic::PrattParsingTables, left1: lean_types::init::prelude::Syntax, ps2: lean_types::List<lean_types::Prod<lean_types::lean::parser::types::Parser, lean_obj::Nat>>, a3: lean_types::lean::parser::types::ParserContext, a4: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_trailingLoopStep";
     /// `Lean.Parser.orelseFnCore`
+    #[slot]
     pub fn orelse_fn_core(p0: lean_obj::Obj, q1: lean_obj::Obj, antiquot_behavior2: u8, a3: lean_types::lean::parser::types::ParserContext, a4: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_orelseFnCore";
     /// `Lean.Parser.incQuotDepth`
+    #[slot]
     pub fn inc_quot_depth(p0: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_incQuotDepth";
     /// `Lean.Parser.withAntiquotSpliceAndSuffix`
+    #[slot]
     pub fn with_antiquot_splice_and_suffix(kind0: lean_types::init::prelude::Name, p1: lean_types::lean::parser::types::Parser, suffix2: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_withAntiquotSpliceAndSuffix";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.longestMatchFnAux.parse`
+    #[slot]
     pub fn longest_match_fn_aux_parse(left_q0: lean_types::Option<lean_types::init::prelude::Syntax>, start_size1: &lean_obj::Nat, start_lhs_prec2: lean_obj::Nat, start_pos3: lean_types::init::prelude::PosRaw, prev_prio4: lean_obj::Nat, ps5: lean_types::List<lean_types::Prod<lean_types::lean::parser::types::Parser, lean_obj::Nat>>, a6: lean_types::lean::parser::types::ParserContext, a7: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_Parser_Basic_0__Lean_Parser_longestMatchFnAux_parse";
     /// `Lean.Parser.recoverFn`
+    #[slot]
     pub fn recover_fn(p0: lean_obj::Obj, recover1: lean_obj::Obj, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_recoverFn";
     /// `Lean.Parser.noFirstTokenInfo`
+    #[slot]
     pub fn no_first_token_info(info0: lean_types::lean::parser::types::ParserInfo) -> lean_types::lean::parser::types::ParserInfo = "l_Lean_Parser_noFirstTokenInfo";
     /// `Lean.Parser.unicodeSymbol`
+    #[slot]
     pub fn unicode_symbol(sym0: lean_obj::LString, ascii_sym1: lean_obj::LString, preserve_for_pp2: bool) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_unicodeSymbol";
     /// `Lean.Parser.checkStackTop`
+    #[slot]
     pub fn check_stack_top(p0: lean_obj::Obj, msg1: lean_obj::LString) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_checkStackTop";
     /// `Lean.Parser.unicodeSymbolInfo`
+    #[slot]
     pub fn unicode_symbol_info(sym0: lean_obj::LString, ascii_sym1: lean_obj::LString) -> lean_types::lean::parser::types::ParserInfo = "l_Lean_Parser_unicodeSymbolInfo";
     /// `Lean.Parser.checkLhsPrec`
+    #[slot]
     pub fn check_lhs_prec(prec0: lean_obj::Nat) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_checkLhsPrec";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.atomic._regBuiltin.Lean.Parser.atomic.docString_1`
+    #[slot]
     pub fn atomic_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Basic_0__Lean_Parser_atomic___regBuiltin_Lean_Parser_atomic_docString__1";
     /// `Lean.Parser.dbgTraceStateFn`
+    #[slot]
     pub fn dbg_trace_state_fn(label0: lean_obj::LString, p1: lean_obj::Obj, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_dbgTraceStateFn";
     /// `Lean.Parser.longestMatchFn`
+    #[slot]
     pub fn longest_match_fn(left_q0: lean_types::Option<lean_types::init::prelude::Syntax>, a1: lean_types::List<lean_types::Prod<lean_types::lean::parser::types::Parser, lean_obj::Nat>>, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_longestMatchFn";
     /// `Lean.Parser.TokenMap.instForInProdNameListOfMonad`
+    #[slot]
     pub fn inst_for_in_prod_name_list_of_monad<T0: lean_obj::Value>(inst2: lean_types::init::prelude::Monad<T0>) -> lean_types::init::core::ForIn<T0, lean_obj::Obj> = "l_Lean_Parser_TokenMap_instForInProdNameListOfMonad"(_, _, inst2);
     /// `Lean.Parser.instBEqRecoveryContext.beq`
+    #[slot]
     pub fn inst_b_eq_recovery_context_beq(x0: &lean_types::lean::parser::basic::RecoveryContext, x1: &lean_types::lean::parser::basic::RecoveryContext) -> bool = "l_Lean_Parser_instBEqRecoveryContext_beq";
     /// `Lean.Parser.withForbiddens`
+    #[slot]
     pub fn with_forbiddens(tks0: lean_obj::LArray<lean_obj::LString>, p1: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_withForbiddens"(tks0, p1, _);
     /// `Lean.Parser.prattParser`
+    #[slot]
     pub fn pratt_parser(kind0: lean_types::init::prelude::Name, tables1: lean_types::lean::parser::basic::PrattParsingTables, behavior2: u8, antiquot_parser3: lean_obj::Obj, a4: lean_types::lean::parser::types::ParserContext, a5: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_prattParser";
     /// `Lean.Parser.withResultOf`
+    #[slot]
     pub fn with_result_of(p0: lean_types::lean::parser::types::Parser, f1: lean_obj::Obj) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_withResultOf";
     /// `Lean.Parser.unicodeSymbolFnAux`
+    #[slot]
     pub fn unicode_symbol_fn_aux(sym0: lean_obj::LString, ascii_sym1: lean_obj::LString, expected2: lean_types::List<lean_obj::LString>, a3: lean_types::lean::parser::types::ParserContext, a4: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_unicodeSymbolFnAux";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkWsBefore._regBuiltin.Lean.Parser.checkWsBefore.docString_1`
+    #[slot]
     pub fn check_ws_before_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Basic_0__Lean_Parser_checkWsBefore___regBuiltin_Lean_Parser_checkWsBefore_docString__1";
     /// `Lean.Parser.checkLineEq`
+    #[slot]
     pub fn check_line_eq(error_msg0: lean_obj::LString) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_checkLineEq";
     /// `Lean.Parser.expectTokenFn`
+    #[slot]
     pub fn expect_token_fn(k0: &lean_types::init::prelude::Name, desc1: lean_obj::LString, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_expectTokenFn";
     /// `Lean.Parser.atomicFn`
+    #[slot]
     pub fn atomic_fn(p0: lean_obj::Obj, a1: lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_atomicFn";
     /// `Lean.Parser.LeadingIdentBehavior.ctorElim`
+    #[slot]
     pub fn leading_ident_behavior_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l_Lean_Parser_LeadingIdentBehavior_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Parser.sepBy`
+    #[slot]
     pub fn sep_by(p0: lean_types::lean::parser::types::Parser, sep1: lean_obj::LString, psep2: lean_types::lean::parser::types::Parser, allow_trailing_sep3: bool) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_sepBy";
     /// `Lean.Parser.errorAtSavedPosFn`
+    #[slot]
     pub fn error_at_saved_pos_fn(msg0: lean_obj::LString, delta1: bool, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_errorAtSavedPosFn";
     /// `Lean.Parser.identFn`
+    #[slot]
     pub fn ident_fn(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_identFn";
     /// `Lean.Parser.checkNoWsBeforeFn`
+    #[slot]
     pub fn check_no_ws_before_fn(error_msg0: lean_obj::LString, a1: &lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_checkNoWsBeforeFn";
     /// `Lean.Parser.checkWsBefore`
+    #[slot]
     pub fn check_ws_before(error_msg0: lean_obj::LString) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_checkWsBefore";
     /// `Lean.Parser.TokenMap.instEmptyCollection`
+    #[slot]
     pub fn inst_empty_collection() -> lean_types::init::core::EmptyCollection<lean_obj::Obj> = "l_Lean_Parser_TokenMap_instEmptyCollection"(_);
     /// `Lean.Parser.instReprLeadingIdentBehavior.repr`
+    #[slot]
     pub fn inst_repr_leading_ident_behavior_repr(x0: u8, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Parser_instReprLeadingIdentBehavior_repr";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.decimalNumberFn.parseScientific`
+    #[slot]
     pub fn parse_scientific(start_pos0: lean_types::init::prelude::PosRaw, include_whitespace1: bool, c2: lean_types::lean::parser::types::ParserContext, s3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_Parser_Basic_0__Lean_Parser_decimalNumberFn_parseScientific";
     /// `Lean.Parser.identEqFn`
+    #[slot]
     pub fn ident_eq_fn(id0: lean_types::init::prelude::Name, a1: lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_identEqFn";
     /// `Lean.Parser.lookahead`
+    #[slot]
     pub fn lookahead(a0: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_lookahead";
     /// `Lean.Parser.rawIdentFn`
+    #[slot]
     pub fn raw_ident_fn(include_whitespace0: bool, a1: lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_rawIdentFn";
     /// `Lean.Parser.unicodeSymbolNoAntiquot`
+    #[slot]
     pub fn unicode_symbol_no_antiquot(sym0: lean_obj::LString, ascii_sym1: lean_obj::LString, preserve_for_pp2: bool) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_unicodeSymbolNoAntiquot";
     /// `Lean.Parser.withAntiquotAcceptLhs`
+    #[slot]
     pub fn with_antiquot_accept_lhs(antiquot_p0: lean_types::lean::parser::types::Parser, p1: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_withAntiquotAcceptLhs";
     /// `Lean.Parser.trailingLoop`
+    #[slot]
     pub fn trailing_loop(tables0: lean_types::lean::parser::basic::PrattParsingTables, c1: lean_types::lean::parser::types::ParserContext, s2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_trailingLoop";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.withForbiddens._regBuiltin.Lean.Parser.withForbiddens.docString_1`
+    #[slot]
     pub fn with_forbiddens_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Basic_0__Lean_Parser_withForbiddens___regBuiltin_Lean_Parser_withForbiddens_docString__1";
     /// `Lean.Parser.invalidLongestMatchParser`
+    #[slot]
     pub fn invalid_longest_match_parser(s0: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_invalidLongestMatchParser";
     /// `Lean.Parser.ParserState.mergeErrors`
+    #[slot]
     pub fn merge_errors(s0: lean_types::lean::parser::types::ParserState, old_stack_size1: &lean_obj::Nat, old_error2: lean_types::lean::parser::types::Error) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_ParserState_mergeErrors";
     /// `Lean.Parser.checkTailLinebreak`
+    #[slot]
     pub fn check_tail_linebreak(prev0: &lean_types::init::prelude::Syntax) -> bool = "l_Lean_Parser_checkTailLinebreak";
     /// `Lean.Parser.mkAntiquot`
+    #[slot]
     pub fn mk_antiquot(name0: lean_obj::LString, kind1: lean_types::init::prelude::Name, anonymous2: bool, is_pseudo_kind3: bool) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_mkAntiquot";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.withAntiquotSuffixSpliceFn`
+    #[slot]
     pub fn with_antiquot_suffix_splice_fn(kind0: lean_types::init::prelude::Name, suffix1: lean_obj::Obj, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_Parser_Basic_0__Lean_Parser_withAntiquotSuffixSpliceFn";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.recover._regBuiltin.Lean.Parser.recover.docString_1`
+    #[slot]
     pub fn recover_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Basic_0__Lean_Parser_recover___regBuiltin_Lean_Parser_recover_docString__1";
     /// `Lean.Parser.withoutForbidden`
+    #[slot]
     pub fn without_forbidden(p0: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_withoutForbidden";
     /// `Lean.Parser.notFollowedByFn`
+    #[slot]
     pub fn not_followed_by_fn(p0: lean_obj::Obj, msg1: &lean_obj::LString, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_notFollowedByFn";
     /// `Lean.Parser.checkColEqFn`
+    #[slot]
     pub fn check_col_eq_fn(error_msg0: lean_obj::LString, a1: lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_checkColEqFn";
     /// `Lean.Parser.many1Unbox`
+    #[slot]
     pub fn many1_unbox(p0: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_many1Unbox";
     /// `Lean.Parser.checkColGeFn`
+    #[slot]
     pub fn check_col_ge_fn(error_msg0: lean_obj::LString, a1: lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_checkColGeFn";
     /// `Lean.Parser.takeWhileFn`
+    #[slot]
     pub fn take_while_fn(p0: lean_obj::Obj, a1: &lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_takeWhileFn";
     /// `Lean.Parser.setExpectedFn`
+    #[slot]
     pub fn set_expected_fn(expected0: lean_types::List<lean_obj::LString>, p1: lean_obj::Obj, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_setExpectedFn";
     /// `Lean.Parser.rawStrLitFnAux`
+    #[slot]
     pub fn raw_str_lit_fn_aux(start_pos0: lean_types::init::prelude::PosRaw, a1: lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_rawStrLitFnAux";
     /// `Lean.Parser.withResultOfInfo`
+    #[slot]
     pub fn with_result_of_info(p0: lean_types::lean::parser::types::ParserInfo) -> lean_types::lean::parser::types::ParserInfo = "l_Lean_Parser_withResultOfInfo";
     /// `Lean.Parser.peekToken`
+    #[slot]
     pub fn peek_token(c0: lean_types::lean::parser::types::ParserContext, s1: lean_types::lean::parser::types::ParserState) -> lean_types::Prod<lean_types::lean::parser::types::ParserState, lean_types::init::prelude::Except<lean_types::lean::parser::types::ParserState, lean_types::init::prelude::Syntax>> = "l_Lean_Parser_peekToken";
     /// `Lean.Parser.LeadingIdentBehavior.default.elim`
+    #[slot]
     pub fn default_elim<T0: lean_obj::Value>(t1: u8, default3: &T0) -> T0 = "l_Lean_Parser_LeadingIdentBehavior_default_elim"(_, t1, _, default3);
     /// `Lean.Parser.eoiFn`
+    #[slot]
     pub fn eoi_fn(a0: &lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_eoiFn";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.strAux.parse`
+    #[slot]
     pub fn str_aux_parse(sym0: &lean_obj::LString, error_msg1: lean_obj::LString, j2: lean_types::init::prelude::PosRaw, c3: &lean_types::lean::parser::types::ParserContext, s4: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_Parser_Basic_0__Lean_Parser_strAux_parse";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.identFnAux.parse`
+    #[slot]
     pub fn ident_fn_aux_parse(start_pos0: lean_types::init::prelude::PosRaw, tk1: &lean_types::Option<lean_obj::LString>, include_whitespace2: bool, r3: lean_types::init::prelude::Name, c4: lean_types::lean::parser::types::ParserContext, s5: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_Parser_Basic_0__Lean_Parser_identFnAux_parse";
     /// `Lean.Parser.whitespace`
+    #[slot]
     pub fn whitespace(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_whitespace";
     /// `Lean.Parser.setLhsPrec`
+    #[slot]
     pub fn set_lhs_prec(prec0: lean_obj::Nat) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_setLhsPrec";
     /// `Lean.Parser.checkTailNoWs`
+    #[slot]
     pub fn check_tail_no_ws(prev0: &lean_types::init::prelude::Syntax) -> bool = "l_Lean_Parser_checkTailNoWs";
     /// `Lean.Parser.identEq`
+    #[slot]
     pub fn ident_eq(id0: lean_types::init::prelude::Name) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_identEq";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.nameLitAux`
+    #[slot]
     pub fn name_lit_aux(start_pos0: lean_types::init::prelude::PosRaw, a1: lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_Parser_Basic_0__Lean_Parser_nameLitAux";
     /// `Lean.Parser.checkColGtFn`
+    #[slot]
     pub fn check_col_gt_fn(error_msg0: lean_obj::LString, a1: lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_checkColGtFn";
     /// `Lean.Parser.manyNoAntiquot`
+    #[slot]
     pub fn many_no_antiquot(p0: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_manyNoAntiquot";
     /// `Lean.Parser.strAux`
+    #[slot]
     pub fn str_aux(sym0: &lean_obj::LString, error_msg1: lean_obj::LString, j2: lean_types::init::prelude::PosRaw, a3: &lean_types::lean::parser::types::ParserContext, a4: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_strAux";
     /// `Lean.Parser.hexDigitFn`
+    #[slot]
     pub fn hex_digit_fn(a0: &lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_hexDigitFn";
     /// `Lean.Parser.anyOfFn`
+    #[slot]
     pub fn any_of_fn(a0: lean_types::List<lean_types::lean::parser::types::Parser>, a1: lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_anyOfFn";
     /// `Lean.Parser.ParserContext.mkEmptySubstringAt`
+    #[slot]
     pub fn mk_empty_substring_at(c0: &lean_types::lean::parser::types::ParserContext, p1: lean_types::init::prelude::PosRaw) -> lean_types::init::prelude::SubstringRaw = "l_Lean_Parser_ParserContext_mkEmptySubstringAt";
     /// `Lean.Parser.TokenMap.insert`
+    #[slot]
     pub fn insert<T0: lean_obj::Value>(map1: lean_obj::Obj, k2: lean_types::init::prelude::Name, v3: T0) -> lean_obj::Obj = "l_Lean_Parser_TokenMap_insert"(_, map1, k2, v3);
     /// `Lean.Parser.stringGapFn`
+    #[slot]
     pub fn string_gap_fn(seen_newline0: bool, a1: &lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_stringGapFn";
     /// `Lean.Parser.OrElseOnAntiquotBehavior.takeLongest.elim`
+    #[slot]
     pub fn take_longest_elim<T0: lean_obj::Value>(t1: u8, take_longest3: &T0) -> T0 = "l_Lean_Parser_OrElseOnAntiquotBehavior_takeLongest_elim"(_, t1, _, take_longest3);
     /// `Lean.Parser.mkNodeToken`
+    #[slot]
     pub fn mk_node_token(n0: lean_types::init::prelude::Name, start_pos1: lean_types::init::prelude::PosRaw, include_whitespace2: bool, a3: lean_types::lean::parser::types::ParserContext, a4: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_mkNodeToken";
     /// `Lean.Parser.withoutPosition`
+    #[slot]
     pub fn without_position(p0: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_withoutPosition";
     /// `Lean.Parser.checkColGt`
+    #[slot]
     pub fn check_col_gt(error_msg0: lean_obj::LString) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_checkColGt";
     /// `Lean.Parser.OrElseOnAntiquotBehavior.acceptLhs.elim`
+    #[slot]
     pub fn accept_lhs_elim<T0: lean_obj::Value>(t1: u8, accept_lhs3: &T0) -> T0 = "l_Lean_Parser_OrElseOnAntiquotBehavior_acceptLhs_elim"(_, t1, _, accept_lhs3);
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.mkAntiquot._regBuiltin.Lean.Parser.mkAntiquot.docString_1`
+    #[slot]
     pub fn mk_antiquot_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Basic_0__Lean_Parser_mkAntiquot___regBuiltin_Lean_Parser_mkAntiquot_docString__1";
     /// `Lean.Parser.octalNumberFn`
+    #[slot]
     pub fn octal_number_fn(start_pos0: lean_types::init::prelude::PosRaw, include_whitespace1: bool, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_octalNumberFn";
     /// `Lean.Parser.categoryParserFn`
+    #[slot]
     pub fn category_parser_fn(cat_name0: lean_types::init::prelude::Name, a1: lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_categoryParserFn";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.sepByFnAux.parse`
+    #[slot]
     pub fn sep_by_fn_aux_parse(p0: lean_obj::Obj, sep1: lean_obj::Obj, allow_trailing_sep2: bool, ini_sz3: &lean_obj::Nat, p_opt4: bool, c5: lean_types::lean::parser::types::ParserContext, s6: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_Parser_Basic_0__Lean_Parser_sepByFnAux_parse";
     /// `Lean.Parser.OrElseOnAntiquotBehavior.merge.elim`
+    #[slot]
     pub fn merge_elim<T0: lean_obj::Value>(t1: u8, merge3: &T0) -> T0 = "l_Lean_Parser_OrElseOnAntiquotBehavior_merge_elim"(_, t1, _, merge3);
     /// `Lean.Parser.nonReservedSymbolFnAux`
+    #[slot]
     pub fn non_reserved_symbol_fn_aux(sym0: lean_obj::LString, error_msg1: lean_obj::LString, a2: lean_types::lean::parser::types::ParserContext, a3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_nonReservedSymbolFnAux";
     /// `Lean.Parser.suppressInsideQuot`
+    #[slot]
     pub fn suppress_inside_quot(a0: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_suppressInsideQuot";
     /// `Lean.Parser.optionalFn`
+    #[slot]
     pub fn optional_fn(p0: lean_obj::Obj, a1: lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_optionalFn";
     /// `Lean.Parser.decimalNumberFn`
+    #[slot]
     pub fn decimal_number_fn(start_pos0: lean_types::init::prelude::PosRaw, include_whitespace1: bool, c2: lean_types::lean::parser::types::ParserContext, s3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_decimalNumberFn";
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.withAntiquotSuffixSplice._regBuiltin.Lean.Parser.withAntiquotSuffixSplice.docString_1`
+    #[slot]
     pub fn with_antiquot_suffix_splice_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Basic_0__Lean_Parser_withAntiquotSuffixSplice___regBuiltin_Lean_Parser_withAntiquotSuffixSplice_docString__1";
     /// `Lean.Parser.termParser`
+    #[slot]
     pub fn term_parser(prec0: lean_obj::Nat) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_termParser";
     /// `Lean.Parser.checkLinebreakBeforeFn`
+    #[slot]
     pub fn check_linebreak_before_fn(error_msg0: lean_obj::LString, a1: &lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_checkLinebreakBeforeFn";
 }
 lean_obj::global! {

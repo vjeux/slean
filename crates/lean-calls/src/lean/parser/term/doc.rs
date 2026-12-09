@@ -74,14 +74,19 @@
 // skipped `Std.DTreeMap.Internal.Impl.foldl._at_._private.Lean.Parser.Term.Doc.0.Lean.Parser.Term.Doc.initFn.«_@».Lean.Parser.Term.Doc.383197578._hygCtx._hyg.2.spec_0`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.Parser.Term.Doc.addRecommendedSpelling`
+    #[slot]
     pub fn add_recommended_spelling(env0: lean_types::lean::environment::LeanEnvironment, rec1: lean_types::lean::parser::term::doc::RecommendedSpelling, names2: lean_obj::LArray<lean_types::init::prelude::Name>) -> lean_types::lean::environment::LeanEnvironment = "l_Lean_Parser_Term_Doc_addRecommendedSpelling";
     /// `_private.Lean.Parser.Term.Doc.0.Lean.Parser.Term.Doc.getRecommendedSpellingString.indentLine`
+    #[slot]
     pub fn indent_line(str0: lean_obj::LString) -> lean_obj::LString = "l___private_Lean_Parser_Term_Doc_0__Lean_Parser_Term_Doc_getRecommendedSpellingString_indentLine";
     /// `_private.Lean.Parser.Term.Doc.0.Lean.Parser.Term.Doc.getRecommendedSpellingString.bullet`
+    #[slot]
     pub fn bullet(spelling0: lean_types::lean::parser::term::doc::RecommendedSpelling) -> lean_obj::LString = "l___private_Lean_Parser_Term_Doc_0__Lean_Parser_Term_Doc_getRecommendedSpellingString_bullet";
     /// `Lean.Parser.Term.Doc.getRecommendedSpellingString`
+    #[slot]
     pub fn get_recommended_spelling_string(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> lean_obj::LString = "l_Lean_Parser_Term_Doc_getRecommendedSpellingString";
     /// `Lean.Parser.Term.Doc.getRecommendedSpellingsForName`
+    #[slot]
     pub fn get_recommended_spellings_for_name(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> lean_obj::LArray<lean_types::lean::parser::term::doc::RecommendedSpelling> = "l_Lean_Parser_Term_Doc_getRecommendedSpellingsForName";
 }
 lean_obj::global! {

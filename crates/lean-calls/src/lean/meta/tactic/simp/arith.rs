@@ -5,5 +5,6 @@ pub mod util;
 // `Lean.Meta.Tactic.Simp.Arith`: 1 imports.
 lean_obj::import! {
     /// `Lean.Meta.Simp.Arith.parentIsTarget`
+    #[slot]
     pub fn parent_is_target(parent_q0: lean_types::Option<lean_types::lean::expr::Expr>) -> bool = "l_Lean_Meta_Simp_Arith_parentIsTarget";
 }

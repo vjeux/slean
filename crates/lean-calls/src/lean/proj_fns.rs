@@ -38,26 +38,37 @@
 // skipped `_private.Lean.ProjFns.0.Lean.initFn._lam_0._@.Lean.ProjFns.2425873161._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.instReprProjectionFunctionInfo.repr`
+    #[slot]
     pub fn inst_repr_projection_function_info_repr(x0: lean_types::lean::proj_fns::ProjectionFunctionInfo, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_instReprProjectionFunctionInfo_repr";
     /// `Lean.getAuxParentProjectionInfo?`
+    #[slot]
     pub fn lean_get_aux_parent_projection_info_q<T0: lean_obj::Value>(inst1: lean_types::lean::environment::MonadEnv<T0>, inst2: lean_types::init::prelude::Monad<T0>, decl_name3: lean_types::init::prelude::Name) -> T0 = "l_Lean_getAuxParentProjectionInfo_x3f"(_, inst1, inst2, decl_name3);
     /// `Lean.isProjectionFn`
+    #[slot]
     pub fn lean_is_projection_fn<T0: lean_obj::Value>(inst1: lean_types::lean::environment::MonadEnv<T0>, inst2: lean_types::init::prelude::Monad<T0>, decl_name3: lean_types::init::prelude::Name) -> T0 = "l_Lean_isProjectionFn"(_, inst1, inst2, decl_name3);
     /// `Lean.Environment.getAuxParentProjectionInfo?`
+    #[slot]
     pub fn environment_get_aux_parent_projection_info_q(env0: lean_types::lean::environment::LeanEnvironment, proj_name1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::proj_fns::AuxParentProjectionInfo> = "l_Lean_Environment_getAuxParentProjectionInfo_x3f";
     /// `Lean.instReprAuxParentProjectionInfo.repr`
+    #[slot]
     pub fn inst_repr_aux_parent_projection_info_repr(x0: lean_types::lean::proj_fns::AuxParentProjectionInfo, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_instReprAuxParentProjectionInfo_repr";
     /// `Lean.Environment.isProjectionFn`
+    #[slot]
     pub fn environment_is_projection_fn(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> bool = "l_Lean_Environment_isProjectionFn";
     /// `Lean.addAuxParentProjectionInfo`
+    #[slot]
     pub fn add_aux_parent_projection_info(env0: lean_types::lean::environment::LeanEnvironment, proj_name1: lean_types::init::prelude::Name, num_params2: lean_obj::Nat, from_class3: bool) -> lean_types::lean::environment::LeanEnvironment = "l_Lean_addAuxParentProjectionInfo";
     /// `Lean.getProjectionFnInfo?`
+    #[slot]
     pub fn lean_get_projection_fn_info_q<T0: lean_obj::Value>(inst1: lean_types::lean::environment::MonadEnv<T0>, inst2: lean_types::init::prelude::Monad<T0>, decl_name3: lean_types::init::prelude::Name) -> T0 = "l_Lean_getProjectionFnInfo_x3f"(_, inst1, inst2, decl_name3);
     /// `Lean.addProjectionFnInfo`
+    #[slot]
     pub fn add_projection_fn_info(env0: lean_types::lean::environment::LeanEnvironment, proj_name1: lean_types::init::prelude::Name, ctor_name2: lean_types::init::prelude::Name, num_params3: lean_obj::Nat, i4: lean_obj::Nat, from_class5: bool) -> lean_types::lean::environment::LeanEnvironment = "l_Lean_addProjectionFnInfo";
     /// `Lean.Environment.getProjectionStructureName?`
+    #[slot]
     pub fn get_projection_structure_name_q(env0: lean_types::lean::environment::LeanEnvironment, proj_name1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name> = "l_Lean_Environment_getProjectionStructureName_x3f";
     /// `Lean.Environment.getProjectionFnInfo?`
+    #[slot]
     pub fn environment_get_projection_fn_info_q(env0: lean_types::lean::environment::LeanEnvironment, proj_name1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::proj_fns::ProjectionFunctionInfo> = "l_Lean_Environment_getProjectionFnInfo_x3f";
 }
 lean_obj::global! {

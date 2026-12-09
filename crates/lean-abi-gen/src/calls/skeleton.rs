@@ -747,6 +747,19 @@ fn global_item(
 
 /// One `import!` item: the safe signature, the C symbol and the C argument list in compiled
 /// order (spec 016's plan.md).
+/// spec 016 FR26: whether the module being rendered is one being ported (not `Init` or `Std`),
+/// whose imports get slots (`#[slot]`); set by the generator per module.
+static SLOT_MODULE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Sets whether the next module's imports get slots ([`SLOT_MODULE`]).
+pub fn set_slot_module(on: bool) {
+    SLOT_MODULE.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn is_slot_module() -> bool {
+    SLOT_MODULE.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 fn import_item(
     tdb: &TypeDb,
     env: &FileEnv,
@@ -913,8 +926,13 @@ fn import_item(
     } else {
         format!("({})", call.join(", "))
     };
+    let slot = if is_slot_module() {
+        "    #[slot]\n"
+    } else {
+        ""
+    };
     Ok(format!(
-        "    /// `{lean}`\n    pub fn {name}{generics}({}) -> {ret_ty} = \"{symbol}\"{call};\n",
+        "    /// `{lean}`\n{slot}    pub fn {name}{generics}({}) -> {ret_ty} = \"{symbol}\"{call};\n",
         rust_params.join(", ")
     ))
 }

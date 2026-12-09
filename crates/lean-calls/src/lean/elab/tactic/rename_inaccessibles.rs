@@ -2,5 +2,6 @@
 // `Lean.Elab.Tactic.RenameInaccessibles`: 1 imports.
 lean_obj::import! {
     /// `Lean.Elab.Tactic.renameInaccessibles`
+    #[slot]
     pub fn rename_inaccessibles(m: &mut lean_types::monad::TermM<'_>, mvar_id0: lean_types::lean::expr::MVarId, hs1: lean_obj::Obj) -> core::result::Result<lean_types::lean::expr::MVarId, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_renameInaccessibles"(mvar_id0, hs1, m..6);
 }

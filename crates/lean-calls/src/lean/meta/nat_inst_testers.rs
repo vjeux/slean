@@ -2,53 +2,78 @@
 // `Lean.Meta.NatInstTesters`: 25 imports.
 lean_obj::import! {
     /// `Lean.Meta.Structural.isInstHAndNat`
+    #[slot]
     pub fn is_inst_h_and_nat(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Structural_isInstHAndNat"(e0, m..4);
     /// `Lean.Meta.DefEq.isInstHAddNat`
+    #[slot]
     pub fn def_eq_is_inst_h_add_nat(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_DefEq_isInstHAddNat"(e0, m..4);
     /// `Lean.Meta.Structural.isInstModNat`
+    #[slot]
     pub fn is_inst_mod_nat(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Structural_isInstModNat"(e0, m..4);
     /// `Lean.Meta.Structural.isInstDivNat`
+    #[slot]
     pub fn is_inst_div_nat(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Structural_isInstDivNat"(e0, m..4);
     /// `Lean.Meta.Structural.isInstHModNat`
+    #[slot]
     pub fn is_inst_h_mod_nat(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Structural_isInstHModNat"(e0, m..4);
     /// `Lean.Meta.DefEq.isInstLTNat`
+    #[slot]
     pub fn def_eq_is_inst_lt_nat(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_DefEq_isInstLTNat"(e0, m..4);
     /// `Lean.Meta.Structural.isInstDvdNat`
+    #[slot]
     pub fn is_inst_dvd_nat(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Structural_isInstDvdNat"(e0, m..4);
     /// `Lean.Meta.DefEq.isInstHMulNat`
+    #[slot]
     pub fn def_eq_is_inst_h_mul_nat(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_DefEq_isInstHMulNat"(e0, m..4);
     /// `Lean.Meta.Structural.isInstHSubNat`
+    #[slot]
     pub fn is_inst_h_sub_nat(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Structural_isInstHSubNat"(e0, m..4);
     /// `Lean.Meta.DefEq.isInstMulNat`
+    #[slot]
     pub fn def_eq_is_inst_mul_nat(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_DefEq_isInstMulNat"(e0, m..4);
     /// `Lean.Meta.Structural.isInstOfNatNat`
+    #[slot]
     pub fn is_inst_of_nat_nat(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Structural_isInstOfNatNat"(e0, m..4);
     /// `Lean.Meta.Structural.isInstAndOpNat`
+    #[slot]
     pub fn is_inst_and_op_nat(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Structural_isInstAndOpNat"(e0, m..4);
     /// `Lean.Meta.DefEq.isInstLENat`
+    #[slot]
     pub fn def_eq_is_inst_le_nat(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_DefEq_isInstLENat"(e0, m..4);
     /// `Lean.Meta.Structural.isInstPowNat`
+    #[slot]
     pub fn is_inst_pow_nat(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Structural_isInstPowNat"(e0, m..4);
     /// `Lean.Meta.Structural.isInstSubNat`
+    #[slot]
     pub fn is_inst_sub_nat(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Structural_isInstSubNat"(e0, m..4);
     /// `Lean.Meta.Structural.isInstHAddNat`
+    #[slot]
     pub fn structural_is_inst_h_add_nat(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Structural_isInstHAddNat"(e0, m..4);
     /// `Lean.Meta.Structural.isInstHDivNat`
+    #[slot]
     pub fn is_inst_h_div_nat(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Structural_isInstHDivNat"(e0, m..4);
     /// `Lean.Meta.Structural.isInstAddNat`
+    #[slot]
     pub fn structural_is_inst_add_nat(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Structural_isInstAddNat"(e0, m..4);
     /// `Lean.Meta.Structural.isInstHMulNat`
+    #[slot]
     pub fn structural_is_inst_h_mul_nat(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Structural_isInstHMulNat"(e0, m..4);
     /// `Lean.Meta.Structural.isInstLENat`
+    #[slot]
     pub fn structural_is_inst_le_nat(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Structural_isInstLENat"(e0, m..4);
     /// `Lean.Meta.Structural.isInstHPowNat`
+    #[slot]
     pub fn is_inst_h_pow_nat(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Structural_isInstHPowNat"(e0, m..4);
     /// `Lean.Meta.DefEq.isInstAddNat`
+    #[slot]
     pub fn def_eq_is_inst_add_nat(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_DefEq_isInstAddNat"(e0, m..4);
     /// `Lean.Meta.Structural.isInstNatPowNat`
+    #[slot]
     pub fn is_inst_nat_pow_nat(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Structural_isInstNatPowNat"(e0, m..4);
     /// `Lean.Meta.Structural.isInstMulNat`
+    #[slot]
     pub fn structural_is_inst_mul_nat(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Structural_isInstMulNat"(e0, m..4);
     /// `Lean.Meta.Structural.isInstLTNat`
+    #[slot]
     pub fn structural_is_inst_lt_nat(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Structural_isInstLTNat"(e0, m..4);
 }

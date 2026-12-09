@@ -78,344 +78,514 @@
 // skipped `_private.Lean.Parser.Extra.0.Lean.initFn._closed_47._@.Lean.Parser.Extra.2431976320._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.Parser.many1.formatter`
+    #[slot]
     pub fn many1_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_many1_formatter"(_0, m..4);
     /// `Lean.Parser.rawIdent.parenthesizer`
+    #[slot]
     pub fn raw_ident_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_rawIdent_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Extra.0.Lean.Parser.ppRealGroup._regBuiltin.Lean.Parser.ppRealGroup.docString_1`
+    #[slot]
     pub fn pp_real_group_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Extra_0__Lean_Parser_ppRealGroup___regBuiltin_Lean_Parser_ppRealGroup_docString__1";
     /// `Lean.Parser.charLit.formatter`
+    #[slot]
     pub fn char_lit_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_charLit_formatter"(m..4);
     /// `Lean.Parser.optional.parenthesizer`
+    #[slot]
     pub fn optional_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_optional_parenthesizer"(_0, m..4);
     /// `Lean.Parser.ppHardSpace.parenthesizer`
+    #[slot]
     pub fn pp_hard_space_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_ppHardSpace_parenthesizer"(m..4);
     /// `Lean.Parser.rawIdent.formatter`
+    #[slot]
     pub fn raw_ident_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_rawIdent_formatter"(m..4);
     /// `Lean.Parser.withCache.parenthesizer`
+    #[slot]
     pub fn with_cache_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: &lean_types::init::prelude::Name, _1: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_withCache_parenthesizer"(_0, _1, m..4);
     /// `Lean.Parser.ppRealGroup.parenthesizer`
+    #[slot]
     pub fn pp_real_group_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_ppRealGroup_parenthesizer"(_0, m..4);
     /// `_private.Lean.Parser.Extra.0.Lean.Parser.many1._regBuiltin.Lean.Parser.many1.docString_1`
+    #[slot]
     pub fn many1_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Extra_0__Lean_Parser_many1___regBuiltin_Lean_Parser_many1_docString__1";
     /// `Lean.Parser.adaptCacheableContext.formatter`
+    #[slot]
     pub fn adapt_cacheable_context_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: &lean_obj::Obj, _1: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_adaptCacheableContext_formatter"(_0, _1, m..4);
     /// `Lean.ppLine.formatter`
+    #[slot]
     pub fn pp_line_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_ppLine_formatter"(m..4);
     /// `Lean.Parser.manyIndent`
+    #[slot]
     pub fn many_indent(p0: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_manyIndent";
     /// `Lean.Parser.mkAntiquot.parenthesizer`
+    #[slot]
     pub fn mk_antiquot_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::LString, _1: lean_types::init::prelude::Name, _2: bool, _3: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_mkAntiquot_parenthesizer"(_0, _1, _2, _3, m..4);
     /// `_private.Lean.Parser.Extra.0.Lean.Parser.nameLit._regBuiltin.Lean.Parser.nameLit.docString_1`
+    #[slot]
     pub fn name_lit_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Extra_0__Lean_Parser_nameLit___regBuiltin_Lean_Parser_nameLit_docString__1";
     /// `Lean.Parser.many.parenthesizer`
+    #[slot]
     pub fn many_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_many_parenthesizer"(_0, m..4);
     /// `Lean.ppSpace.formatter`
+    #[slot]
     pub fn pp_space_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_ppSpace_formatter"(m..4);
     /// `Lean.Parser.sepByIndent.formatter`
+    #[slot]
     pub fn sep_by_indent_formatter(m: &mut lean_types::monad::FormatterM<'_>, p0: lean_obj::Obj, _sep1: &lean_obj::LString, p_sep2: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_sepByIndent_formatter"(p0, _sep1, p_sep2, m..4);
     /// `Lean.Parser.group.parenthesizer`
+    #[slot]
     pub fn group_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_group_parenthesizer"(_0, m..4);
     /// `Lean.Parser.notSymbol`
+    #[slot]
     pub fn not_symbol(s0: lean_obj::LString) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_notSymbol";
     /// `Lean.Parser.optional`
+    #[slot]
     pub fn optional(p0: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_optional";
     /// `Lean.Parser.nameLit.formatter`
+    #[slot]
     pub fn name_lit_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_nameLit_formatter"(m..4);
     /// `Lean.Parser.hygieneInfo.parenthesizer`
+    #[slot]
     pub fn hygiene_info_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_hygieneInfo_parenthesizer"(m..4);
     /// `Lean.Parser.ppDedent.parenthesizer`
+    #[slot]
     pub fn pp_dedent_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_ppDedent_parenthesizer"(_0, m..4);
     /// `Lean.Parser.ppLine.parenthesizer`
+    #[slot]
     pub fn pp_line_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_ppLine_parenthesizer"(m..4);
     /// `Lean.Parser.sepByElemParser.parenthesizer`
+    #[slot]
     pub fn sep_by_elem_parser_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::Obj, _1: lean_obj::LString) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_sepByElemParser_parenthesizer"(_0, _1, m..4);
     /// `Lean.Parser.withOpen.formatter`
+    #[slot]
     pub fn with_open_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_withOpen_formatter"(_0, m..4);
     /// `Lean.Parser.withOpenDecl.parenthesizer`
+    #[slot]
     pub fn with_open_decl_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_withOpenDecl_parenthesizer"(_0, m..4);
     /// `Lean.Parser.withPositionAfterLinebreak.formatter`
+    #[slot]
     pub fn with_position_after_linebreak_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_withPositionAfterLinebreak_formatter"(_0, m..4);
     /// `Lean.Parser.incQuotDepth.formatter`
+    #[slot]
     pub fn inc_quot_depth_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_incQuotDepth_formatter"(_0, m..4);
     /// `Lean.Parser.sepBy1.formatter`
+    #[slot]
     pub fn sep_by1_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: lean_obj::Obj, _1: lean_obj::LString, _2: lean_obj::Obj, _3: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_sepBy1_formatter"(_0, _1, _2, _3, m..4);
     /// `Lean.Parser.decQuotDepth.parenthesizer`
+    #[slot]
     pub fn dec_quot_depth_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_decQuotDepth_parenthesizer"(_0, m..4);
     /// `Lean.Parser.withAntiquotSpliceAndSuffix.parenthesizer`
+    #[slot]
     pub fn with_antiquot_splice_and_suffix_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_types::init::prelude::Name, _1: lean_obj::Obj, _2: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_withAntiquotSpliceAndSuffix_parenthesizer"(_0, _1, _2, m..4);
     /// `Lean.Parser.withForbidden.formatter`
+    #[slot]
     pub fn with_forbidden_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: &lean_obj::LString, _1: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_withForbidden_formatter"(_0, _1, m..4);
     /// `Lean.Parser.ppAllowUngrouped.parenthesizer`
+    #[slot]
     pub fn pp_allow_ungrouped_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_ppAllowUngrouped_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Extra.0.Lean.Parser.strLit._regBuiltin.Lean.Parser.strLit.docString_1`
+    #[slot]
     pub fn str_lit_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Extra_0__Lean_Parser_strLit___regBuiltin_Lean_Parser_strLit_docString__1";
     /// `Lean.Parser.withCache.formatter`
+    #[slot]
     pub fn with_cache_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: &lean_types::init::prelude::Name, _1: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_withCache_formatter"(_0, _1, m..4);
     /// `Lean.Parser.sepByIndent.parenthesizer`
+    #[slot]
     pub fn sep_by_indent_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::Obj, _1: lean_obj::LString, _2: lean_obj::Obj, _3: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_sepByIndent_parenthesizer"(_0, _1, _2, _3, m..4);
     /// `Lean.Parser.antiquotNestedExpr.formatter`
+    #[slot]
     pub fn antiquot_nested_expr_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_antiquotNestedExpr_formatter"(m..4);
     /// `Lean.Parser.sepBy.formatter`
+    #[slot]
     pub fn sep_by_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: lean_obj::Obj, _1: lean_obj::LString, _2: lean_obj::Obj, _3: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_sepBy_formatter"(_0, _1, _2, _3, m..4);
     /// `Lean.Parser.sepBy.parenthesizer`
+    #[slot]
     pub fn sep_by_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::Obj, _1: lean_obj::LString, _2: lean_obj::Obj, _3: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_sepBy_parenthesizer"(_0, _1, _2, _3, m..4);
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.addQuotDepth.parenthesizer`
+    #[slot]
     pub fn add_quot_depth_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: &lean_obj::Int, _1: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Parser_Basic_0__Lean_Parser_addQuotDepth_parenthesizer"(_0, _1, m..4);
     /// `Lean.Parser.setExpected.formatter`
+    #[slot]
     pub fn set_expected_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: &lean_types::List<lean_obj::LString>, _1: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_setExpected_formatter"(_0, _1, m..4);
     /// `Lean.Parser.group`
+    #[slot]
     pub fn group(p0: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_group";
     /// `_private.Lean.Parser.Extra.0.Lean.Parser.group._regBuiltin.Lean.Parser.group.docString_1`
+    #[slot]
     pub fn group_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Extra_0__Lean_Parser_group___regBuiltin_Lean_Parser_group_docString__1";
     /// `Lean.Parser.notSymbol.formatter`
+    #[slot]
     pub fn not_symbol_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: &lean_obj::LString) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_notSymbol_formatter"(_0, m..4);
     /// `Lean.Parser.ppGroup`
+    #[slot]
     pub fn pp_group(p0: &lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_ppGroup";
     /// `Lean.Parser.strLit.formatter`
+    #[slot]
     pub fn str_lit_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_strLit_formatter"(m..4);
     /// `Lean.Parser.leadingNode.formatter`
+    #[slot]
     pub fn leading_node_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: lean_types::init::prelude::Name, _1: &lean_obj::Nat, _2: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_leadingNode_formatter"(_0, _1, _2, m..4);
     /// `Lean.Parser.ident.parenthesizer`
+    #[slot]
     pub fn ident_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_ident_parenthesizer"(m..4);
     /// `Lean.Parser.setExpected.parenthesizer`
+    #[slot]
     pub fn set_expected_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: &lean_types::List<lean_obj::LString>, _1: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_setExpected_parenthesizer"(_0, _1, m..4);
     /// `Lean.Parser.many1.parenthesizer`
+    #[slot]
     pub fn many1_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_many1_parenthesizer"(_0, m..4);
     /// `Lean.Parser.commandParser.parenthesizer`
+    #[slot]
     pub fn command_parser_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_commandParser_parenthesizer"(_0, m..4);
     /// `Lean.Parser.commandParser.formatter`
+    #[slot]
     pub fn command_parser_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: &lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_commandParser_formatter"(_0, m..4);
     /// `Lean.Parser.withoutPosition.parenthesizer`
+    #[slot]
     pub fn without_position_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_withoutPosition_parenthesizer"(_0, m..4);
     /// `Lean.Parser.ppRealFill.parenthesizer`
+    #[slot]
     pub fn pp_real_fill_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_ppRealFill_parenthesizer"(_0, m..4);
     /// `_private.Lean.Parser.Extra.0.Lean.Parser.many1Indent._regBuiltin.Lean.Parser.many1Indent.docString_1`
+    #[slot]
     pub fn many1_indent_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Extra_0__Lean_Parser_many1Indent___regBuiltin_Lean_Parser_many1Indent_docString__1";
     /// `Lean.Parser.many1Indent.formatter`
+    #[slot]
     pub fn many1_indent_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_many1Indent_formatter"(_0, m..4);
     /// `Lean.ppRealGroup.formatter`
+    #[slot]
     pub fn pp_real_group_formatter(m: &mut lean_types::monad::FormatterM<'_>, p0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_ppRealGroup_formatter"(p0, m..4);
     /// `Lean.Parser.withOpen.parenthesizer`
+    #[slot]
     pub fn with_open_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_withOpen_parenthesizer"(_0, m..4);
     /// `_private.Lean.Parser.Extra.0.Lean.Parser.ppRealFill._regBuiltin.Lean.Parser.ppRealFill.docString_1`
+    #[slot]
     pub fn pp_real_fill_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Extra_0__Lean_Parser_ppRealFill___regBuiltin_Lean_Parser_ppRealFill_docString__1";
     /// `_private.Lean.Parser.Extra.0.Lean.Parser.hexnum._regBuiltin.Lean.Parser.hexnum.docString_1`
+    #[slot]
     pub fn hexnum_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Extra_0__Lean_Parser_hexnum___regBuiltin_Lean_Parser_hexnum_docString__1";
     /// `Lean.Parser.identWithPartialTrailingDot.parenthesizer`
+    #[slot]
     pub fn ident_with_partial_trailing_dot_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_identWithPartialTrailingDot_parenthesizer"(m..4);
     /// `Lean.Parser.numLit.parenthesizer`
+    #[slot]
     pub fn num_lit_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_numLit_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Extra.0.Lean.Parser.ppIndent._regBuiltin.Lean.Parser.ppIndent.docString_1`
+    #[slot]
     pub fn pp_indent_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Extra_0__Lean_Parser_ppIndent___regBuiltin_Lean_Parser_ppIndent_docString__1";
     /// `_private.Lean.Parser.Extra.0.Lean.Parser.many._regBuiltin.Lean.Parser.many.docString_1`
+    #[slot]
     pub fn many_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Extra_0__Lean_Parser_many___regBuiltin_Lean_Parser_many_docString__1";
     /// `Lean.ppHardSpace.formatter`
+    #[slot]
     pub fn pp_hard_space_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_ppHardSpace_formatter"(m..4);
     /// `Lean.Parser.manyIndent.parenthesizer`
+    #[slot]
     pub fn many_indent_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_manyIndent_parenthesizer"(_0, m..4);
     /// `Lean.Parser.sepBy1Indent.parenthesizer`
+    #[slot]
     pub fn sep_by1_indent_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::Obj, _1: lean_obj::LString, _2: lean_obj::Obj, _3: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_sepBy1Indent_parenthesizer"(_0, _1, _2, _3, m..4);
     /// `Lean.Parser.ppHardLineUnlessUngrouped.parenthesizer`
+    #[slot]
     pub fn pp_hard_line_unless_ungrouped_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_ppHardLineUnlessUngrouped_parenthesizer"(m..4);
     /// `Lean.ppDedentIfGrouped.formatter`
+    #[slot]
     pub fn pp_dedent_if_grouped_formatter(m: &mut lean_types::monad::FormatterM<'_>, p0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_ppDedentIfGrouped_formatter"(p0, m..4);
     /// `_private.Lean.Parser.Extra.0.Lean.Parser.ppHardSpace._regBuiltin.Lean.Parser.ppHardSpace.docString_1`
+    #[slot]
     pub fn pp_hard_space_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Extra_0__Lean_Parser_ppHardSpace___regBuiltin_Lean_Parser_ppHardSpace_docString__1";
     /// `Lean.Parser.symbol.formatter`
+    #[slot]
     pub fn symbol_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: lean_obj::LString) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_symbol_formatter"(_0, m..4);
     /// `_private.Lean.Parser.Extra.0.Lean.Parser.ppLine._regBuiltin.Lean.Parser.ppLine.docString_1`
+    #[slot]
     pub fn pp_line_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Extra_0__Lean_Parser_ppLine___regBuiltin_Lean_Parser_ppLine_docString__1";
     /// `Lean.Parser.withResetCache.parenthesizer`
+    #[slot]
     pub fn with_reset_cache_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_withResetCache_parenthesizer"(_0, m..4);
     /// `Lean.Parser.nameLit.parenthesizer`
+    #[slot]
     pub fn name_lit_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_nameLit_parenthesizer"(m..4);
     /// `Lean.Parser.suppressInsideQuot.formatter`
+    #[slot]
     pub fn suppress_inside_quot_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_suppressInsideQuot_formatter"(_0, m..4);
     /// `_private.Lean.Parser.Extra.0.Lean.Parser.optional._regBuiltin.Lean.Parser.optional.docString_1`
+    #[slot]
     pub fn optional_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Extra_0__Lean_Parser_optional___regBuiltin_Lean_Parser_optional_docString__1";
     /// `_private.Lean.Parser.Extra.0.Lean.Parser.numLit._regBuiltin.Lean.Parser.numLit.docString_1`
+    #[slot]
     pub fn num_lit_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Extra_0__Lean_Parser_numLit___regBuiltin_Lean_Parser_numLit_docString__1";
     /// `_private.Lean.Parser.Extra.0.Lean.Parser.hygieneInfo._regBuiltin.Lean.Parser.hygieneInfo.docString_1`
+    #[slot]
     pub fn hygiene_info_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Extra_0__Lean_Parser_hygieneInfo___regBuiltin_Lean_Parser_hygieneInfo_docString__1";
     /// `Lean.Parser.antiquotExpr.parenthesizer`
+    #[slot]
     pub fn antiquot_expr_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_antiquotExpr_parenthesizer"(m..4);
     /// `Lean.Parser.scientificLit.formatter`
+    #[slot]
     pub fn scientific_lit_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_scientificLit_formatter"(m..4);
     /// `Lean.Parser.suppressInsideQuot.parenthesizer`
+    #[slot]
     pub fn suppress_inside_quot_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_suppressInsideQuot_parenthesizer"(_0, m..4);
     /// `Lean.Parser.many.formatter`
+    #[slot]
     pub fn many_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_many_formatter"(_0, m..4);
     /// `Lean.Parser.withResetCache.formatter`
+    #[slot]
     pub fn with_reset_cache_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_withResetCache_formatter"(_0, m..4);
     /// `Lean.Parser.nonReservedSymbol.parenthesizer`
+    #[slot]
     pub fn non_reserved_symbol_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::LString, _1: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_nonReservedSymbol_parenthesizer"(_0, _1, m..4);
     /// `Lean.Parser.withAntiquotSpliceAndSuffix.formatter`
+    #[slot]
     pub fn with_antiquot_splice_and_suffix_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: lean_types::init::prelude::Name, _1: lean_obj::Obj, _2: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_withAntiquotSpliceAndSuffix_formatter"(_0, _1, _2, m..4);
     /// `Lean.Parser.adaptCacheableContext.parenthesizer`
+    #[slot]
     pub fn adapt_cacheable_context_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: &lean_obj::Obj, _1: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_adaptCacheableContext_parenthesizer"(_0, _1, m..4);
     /// `Lean.Parser.charLit.parenthesizer`
+    #[slot]
     pub fn char_lit_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_charLit_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Extra.0.Lean.Parser.ppDedent._regBuiltin.Lean.Parser.ppDedent.docString_1`
+    #[slot]
     pub fn pp_dedent_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Extra_0__Lean_Parser_ppDedent___regBuiltin_Lean_Parser_ppDedent_docString__1";
     /// `Lean.Parser.hygieneInfo.formatter`
+    #[slot]
     pub fn hygiene_info_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_hygieneInfo_formatter"(m..4);
     /// `_private.Lean.Parser.Extra.0.Lean.Parser.mkAntiquot._regBuiltin.Lean.Parser.antiquotNestedExpr.parenthesizer_35`
+    #[slot]
     pub fn parenthesizer_35() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Extra_0__Lean_Parser_mkAntiquot___regBuiltin_Lean_Parser_antiquotNestedExpr_parenthesizer__35";
     /// `Lean.Parser.withSetOptionValue.formatter`
+    #[slot]
     pub fn with_set_option_value_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_withSetOptionValue_formatter"(_0, m..4);
     /// `_private.Lean.Parser.Extra.0.Lean.Parser.mkAntiquot._regBuiltin.Lean.Parser.antiquotNestedExpr.formatter_15`
+    #[slot]
     pub fn formatter_15() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Extra_0__Lean_Parser_mkAntiquot___regBuiltin_Lean_Parser_antiquotNestedExpr_formatter__15";
     /// `_private.Lean.Parser.Extra.0.Lean.Parser.ppGroup._regBuiltin.Lean.Parser.ppGroup.docString_1`
+    #[slot]
     pub fn pp_group_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Extra_0__Lean_Parser_ppGroup___regBuiltin_Lean_Parser_ppGroup_docString__1";
     /// `Lean.Parser.symbol.parenthesizer`
+    #[slot]
     pub fn symbol_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::LString) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_symbol_parenthesizer"(_0, m..4);
     /// `Lean.Parser.withForbidden.parenthesizer`
+    #[slot]
     pub fn with_forbidden_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: &lean_obj::LString, _1: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_withForbidden_parenthesizer"(_0, _1, m..4);
     /// `Lean.Parser.evalInsideQuot.parenthesizer`
+    #[slot]
     pub fn eval_inside_quot_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: &lean_types::init::prelude::Name, _1: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_evalInsideQuot_parenthesizer"(_0, _1, m..4);
     /// `_private.Lean.Parser.Extra.0.Lean.Parser.ppSpace._regBuiltin.Lean.Parser.ppSpace.docString_1`
+    #[slot]
     pub fn pp_space_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Extra_0__Lean_Parser_ppSpace___regBuiltin_Lean_Parser_ppSpace_docString__1";
     /// `Lean.Parser.ident.formatter`
+    #[slot]
     pub fn ident_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_ident_formatter"(m..4);
     /// `Lean.Parser.ppRealFill`
+    #[slot]
     pub fn pp_real_fill(a0: &lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_ppRealFill";
     /// `Lean.Parser.nodeWithAntiquot.parenthesizer`
+    #[slot]
     pub fn node_with_antiquot_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::LString, _1: lean_types::init::prelude::Name, _2: lean_obj::Obj, _3: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_nodeWithAntiquot_parenthesizer"(_0, _1, _2, _3, m..4);
     /// `Lean.Parser.evalInsideQuot.formatter`
+    #[slot]
     pub fn eval_inside_quot_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: &lean_types::init::prelude::Name, _1: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_evalInsideQuot_formatter"(_0, _1, m..4);
     /// `Lean.Parser.ppIndent`
+    #[slot]
     pub fn pp_indent(a0: &lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_ppIndent";
     /// `Lean.Parser.many`
+    #[slot]
     pub fn many(p0: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_many";
     /// `Lean.ppDedent.formatter`
+    #[slot]
     pub fn pp_dedent_formatter(m: &mut lean_types::monad::FormatterM<'_>, p0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_ppDedent_formatter"(p0, m..4);
     /// `Lean.Parser.sepBy1Indent.formatter`
+    #[slot]
     pub fn sep_by1_indent_formatter(m: &mut lean_types::monad::FormatterM<'_>, p0: lean_obj::Obj, _sep1: &lean_obj::LString, p_sep2: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_sepBy1Indent_formatter"(p0, _sep1, p_sep2, m..4);
     /// `Lean.Parser.withSetOptionValue.parenthesizer`
+    #[slot]
     pub fn with_set_option_value_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_withSetOptionValue_parenthesizer"(_0, m..4);
     /// `Lean.Parser.antiquotNestedExpr.parenthesizer`
+    #[slot]
     pub fn antiquot_nested_expr_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_antiquotNestedExpr_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Extra.0.Lean.Parser.ppHardLineUnlessUngrouped._regBuiltin.Lean.Parser.ppHardLineUnlessUngrouped.docString_1`
+    #[slot]
     pub fn pp_hard_line_unless_ungrouped_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Extra_0__Lean_Parser_ppHardLineUnlessUngrouped___regBuiltin_Lean_Parser_ppHardLineUnlessUngrouped_docString__1";
     /// `Lean.Parser.withPosition.formatter`
+    #[slot]
     pub fn with_position_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_withPosition_formatter"(_0, m..4);
     /// `Lean.Parser.patternIgnore.formatter`
+    #[slot]
     pub fn pattern_ignore_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_patternIgnore_formatter"(_0, m..4);
     /// `Lean.Parser.termParser.formatter`
+    #[slot]
     pub fn term_parser_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: &lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_termParser_formatter"(_0, m..4);
     /// `Lean.Parser.optional.formatter`
+    #[slot]
     pub fn optional_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_optional_formatter"(_0, m..4);
     /// `Lean.Parser.unicodeSymbol.formatter`
+    #[slot]
     pub fn unicode_symbol_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: lean_obj::LString, _1: lean_obj::LString, _2: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_unicodeSymbol_formatter"(_0, _1, _2, m..4);
     /// `Lean.Parser.many1Indent`
+    #[slot]
     pub fn many1_indent(p0: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_many1Indent";
     /// `Lean.Parser.manyIndent.formatter`
+    #[slot]
     pub fn many_indent_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_manyIndent_formatter"(_0, m..4);
     /// `Lean.Parser.withoutForbidden.formatter`
+    #[slot]
     pub fn without_forbidden_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_withoutForbidden_formatter"(_0, m..4);
     /// `Lean.Parser.sepByElemParser.formatter`
+    #[slot]
     pub fn sep_by_elem_parser_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: lean_obj::Obj, _1: lean_obj::LString) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_sepByElemParser_formatter"(_0, _1, m..4);
     /// `Lean.Parser.atomic.formatter`
+    #[slot]
     pub fn atomic_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_atomic_formatter"(_0, m..4);
     /// `Lean.Parser.ppGroup.parenthesizer`
+    #[slot]
     pub fn pp_group_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_ppGroup_parenthesizer"(_0, m..4);
     /// `_private.Lean.Parser.Extra.0.Lean.Parser.charLit._regBuiltin.Lean.Parser.charLit.docString_1`
+    #[slot]
     pub fn char_lit_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Extra_0__Lean_Parser_charLit___regBuiltin_Lean_Parser_charLit_docString__1";
     /// `Lean.Parser.decQuotDepth.formatter`
+    #[slot]
     pub fn dec_quot_depth_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_decQuotDepth_formatter"(_0, m..4);
     /// `Lean.Parser.ppIndent.parenthesizer`
+    #[slot]
     pub fn pp_indent_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_ppIndent_parenthesizer"(_0, m..4);
     /// `Lean.ppHardLineUnlessUngrouped.formatter`
+    #[slot]
     pub fn pp_hard_line_unless_ungrouped_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_ppHardLineUnlessUngrouped_formatter"(m..4);
     /// `Lean.Parser.withoutPosition.formatter`
+    #[slot]
     pub fn without_position_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_withoutPosition_formatter"(_0, m..4);
     /// `_private.Lean.Parser.Extra.0.Lean.Parser.ppDedentIfGrouped._regBuiltin.Lean.Parser.ppDedentIfGrouped.docString_1`
+    #[slot]
     pub fn pp_dedent_if_grouped_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Extra_0__Lean_Parser_ppDedentIfGrouped___regBuiltin_Lean_Parser_ppDedentIfGrouped_docString__1";
     /// `Lean.Parser.unicodeSymbol.parenthesizer`
+    #[slot]
     pub fn unicode_symbol_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::LString, _1: lean_obj::LString, _2: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_unicodeSymbol_parenthesizer"(_0, _1, _2, m..4);
     /// `Lean.Parser.identWithPartialTrailingDot.formatter`
+    #[slot]
     pub fn ident_with_partial_trailing_dot_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_identWithPartialTrailingDot_formatter"(m..4);
     /// `_private.Lean.Parser.Extra.0.Lean.Parser.ppAllowUngrouped._regBuiltin.Lean.Parser.ppAllowUngrouped.docString_1`
+    #[slot]
     pub fn pp_allow_ungrouped_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Extra_0__Lean_Parser_ppAllowUngrouped___regBuiltin_Lean_Parser_ppAllowUngrouped_docString__1";
     /// `Lean.Parser.sepBy1Indent`
+    #[slot]
     pub fn sep_by1_indent(p0: lean_types::lean::parser::types::Parser, sep1: lean_obj::LString, psep2: lean_types::lean::parser::types::Parser, allow_trailing_sep3: bool) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_sepBy1Indent";
     /// `Lean.Parser.patternIgnore`
+    #[slot]
     pub fn pattern_ignore(a0: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_patternIgnore";
     /// `Lean.Parser.dbgTraceState.parenthesizer`
+    #[slot]
     pub fn dbg_trace_state_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: &lean_obj::LString, _1: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_dbgTraceState_parenthesizer"(_0, _1, m..4);
     /// `Lean.Parser.ppSpace.parenthesizer`
+    #[slot]
     pub fn pp_space_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_ppSpace_parenthesizer"(m..4);
     /// `Lean.Parser.many1`
+    #[slot]
     pub fn many1(p0: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_many1";
     /// `Lean.Parser.antiquotExpr.formatter`
+    #[slot]
     pub fn antiquot_expr_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_antiquotExpr_formatter"(m..4);
     /// `Lean.Parser.mkAntiquotSplice.parenthesizer`
+    #[slot]
     pub fn mk_antiquot_splice_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_types::init::prelude::Name, _1: lean_obj::Obj, _2: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_mkAntiquotSplice_parenthesizer"(_0, _1, _2, m..4);
     /// `Lean.Parser.termParser.parenthesizer`
+    #[slot]
     pub fn term_parser_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_termParser_parenthesizer"(_0, m..4);
     /// `_private.Lean.Parser.Basic.0.Lean.Parser.addQuotDepth.formatter`
+    #[slot]
     pub fn add_quot_depth_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: &lean_obj::Int, _1: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Parser_Basic_0__Lean_Parser_addQuotDepth_formatter"(_0, _1, m..4);
     /// `Lean.Parser.ppRealGroup`
+    #[slot]
     pub fn pp_real_group(a0: &lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_ppRealGroup";
     /// `Lean.Parser.ppDedent`
+    #[slot]
     pub fn pp_dedent(a0: &lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_ppDedent";
     /// `_private.Lean.Parser.Extra.0.Lean.Parser.ident._regBuiltin.Lean.Parser.ident.docString_1`
+    #[slot]
     pub fn ident_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Extra_0__Lean_Parser_ident___regBuiltin_Lean_Parser_ident_docString__1";
     /// `Lean.Parser.many1Indent.parenthesizer`
+    #[slot]
     pub fn many1_indent_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_many1Indent_parenthesizer"(_0, m..4);
     /// `Lean.Parser.mkAntiquotSplice.formatter`
+    #[slot]
     pub fn mk_antiquot_splice_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: lean_types::init::prelude::Name, _1: lean_obj::Obj, _2: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_mkAntiquotSplice_formatter"(_0, _1, _2, m..4);
     /// `_private.Lean.Parser.Extra.0.Lean.Parser.patternIgnore._regBuiltin.Lean.Parser.patternIgnore.docString_1`
+    #[slot]
     pub fn pattern_ignore_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Extra_0__Lean_Parser_patternIgnore___regBuiltin_Lean_Parser_patternIgnore_docString__1";
     /// `_private.Lean.Parser.Extra.0.Lean.Parser.manyIndent._regBuiltin.Lean.Parser.manyIndent.docString_1`
+    #[slot]
     pub fn many_indent_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Extra_0__Lean_Parser_manyIndent___regBuiltin_Lean_Parser_manyIndent_docString__1";
     /// `Lean.Parser.sepByIndent`
+    #[slot]
     pub fn sep_by_indent(p0: lean_types::lean::parser::types::Parser, sep1: lean_obj::LString, psep2: lean_types::lean::parser::types::Parser, allow_trailing_sep3: bool) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_sepByIndent";
     /// `Lean.Parser.ppDedentIfGrouped`
+    #[slot]
     pub fn pp_dedent_if_grouped(a0: &lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_ppDedentIfGrouped";
     /// `Lean.ppRealFill.formatter`
+    #[slot]
     pub fn pp_real_fill_formatter(m: &mut lean_types::monad::FormatterM<'_>, p0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_ppRealFill_formatter"(p0, m..4);
     /// `Lean.Parser.nodeWithAntiquot.formatter`
+    #[slot]
     pub fn node_with_antiquot_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: lean_obj::LString, _1: lean_types::init::prelude::Name, _2: lean_obj::Obj, _3: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_nodeWithAntiquot_formatter"(_0, _1, _2, _3, m..4);
     /// `Lean.Parser.withSetOption.parenthesizer`
+    #[slot]
     pub fn with_set_option_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_withSetOption_parenthesizer"(_0, m..4);
     /// `Lean.Parser.incQuotDepth.parenthesizer`
+    #[slot]
     pub fn inc_quot_depth_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_incQuotDepth_parenthesizer"(_0, m..4);
     /// `Lean.Parser.mkAntiquot.formatter`
+    #[slot]
     pub fn mk_antiquot_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: lean_obj::LString, _1: lean_types::init::prelude::Name, _2: bool, _3: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_mkAntiquot_formatter"(_0, _1, _2, _3, m..4);
     /// `Lean.Parser.withSetOption.formatter`
+    #[slot]
     pub fn with_set_option_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_withSetOption_formatter"(_0, m..4);
     /// `Lean.ppIndent.formatter`
+    #[slot]
     pub fn pp_indent_formatter(m: &mut lean_types::monad::FormatterM<'_>, p0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_ppIndent_formatter"(p0, m..4);
     /// `Lean.Parser.strLit.parenthesizer`
+    #[slot]
     pub fn str_lit_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_strLit_parenthesizer"(m..4);
     /// `Lean.Parser.group.formatter`
+    #[slot]
     pub fn group_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_group_formatter"(_0, m..4);
     /// `Lean.Parser.numLit.formatter`
+    #[slot]
     pub fn num_lit_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_numLit_formatter"(m..4);
     /// `Lean.Parser.withOpenDecl.formatter`
+    #[slot]
     pub fn with_open_decl_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_withOpenDecl_formatter"(_0, m..4);
     /// `Lean.Parser.sepBy1.parenthesizer`
+    #[slot]
     pub fn sep_by1_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::Obj, _1: lean_obj::LString, _2: lean_obj::Obj, _3: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_sepBy1_parenthesizer"(_0, _1, _2, _3, m..4);
     /// `Lean.Parser.notSymbol.parenthesizer`
+    #[slot]
     pub fn not_symbol_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: &lean_obj::LString) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_notSymbol_parenthesizer"(_0, m..4);
     /// `Lean.ppAllowUngrouped.formatter`
+    #[slot]
     pub fn pp_allow_ungrouped_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_ppAllowUngrouped_formatter"(m..4);
     /// `Lean.Parser.ppDedentIfGrouped.parenthesizer`
+    #[slot]
     pub fn pp_dedent_if_grouped_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_ppDedentIfGrouped_parenthesizer"(_0, m..4);
     /// `_private.Lean.Parser.Extra.0.Lean.Parser.scientificLit._regBuiltin.Lean.Parser.scientificLit.docString_1`
+    #[slot]
     pub fn scientific_lit_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Extra_0__Lean_Parser_scientificLit___regBuiltin_Lean_Parser_scientificLit_docString__1";
     /// `Lean.Parser.patternIgnore.parenthesizer`
+    #[slot]
     pub fn pattern_ignore_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_patternIgnore_parenthesizer"(_0, m..4);
     /// `Lean.Parser.withoutForbidden.parenthesizer`
+    #[slot]
     pub fn without_forbidden_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_withoutForbidden_parenthesizer"(_0, m..4);
     /// `Lean.Parser.dbgTraceState.formatter`
+    #[slot]
     pub fn dbg_trace_state_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: &lean_obj::LString, _1: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_dbgTraceState_formatter"(_0, _1, m..4);
     /// `Lean.Parser.scientificLit.parenthesizer`
+    #[slot]
     pub fn scientific_lit_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_scientificLit_parenthesizer"(m..4);
     /// `Lean.Parser.ppGroup.formatter`
+    #[slot]
     pub fn pp_group_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_ppGroup_formatter"(_0, m..4);
     /// `Lean.Parser.nonReservedSymbol.formatter`
+    #[slot]
     pub fn non_reserved_symbol_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: lean_obj::LString, _1: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_nonReservedSymbol_formatter"(_0, _1, m..4);
 }
 lean_obj::global! {

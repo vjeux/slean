@@ -37,44 +37,64 @@
 // skipped `Lean.NoConfusionInfo.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `Lean.mkBelowName`
+    #[slot]
     pub fn mk_below_name(ind_decl_name0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name = "l_Lean_mkBelowName";
     /// `Lean.markAuxRecursor`
+    #[slot]
     pub fn mark_aux_recursor(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> lean_types::lean::environment::LeanEnvironment = "l_Lean_markAuxRecursor";
     /// `Lean.markSparseCasesOn`
+    #[slot]
     pub fn mark_sparse_cases_on(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> lean_types::lean::environment::LeanEnvironment = "l_Lean_markSparseCasesOn";
     /// `Lean.isCasesOnLike`
+    #[slot]
     pub fn is_cases_on_like(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> bool = "l_Lean_isCasesOnLike";
     /// `Lean.NoConfusionInfo.perCtor.elim`
+    #[slot]
     pub fn per_ctor_elim<T0: lean_obj::Value>(t1: lean_types::lean::aux_recursor::NoConfusionInfo, per_ctor3: lean_obj::Obj) -> T0 = "l_Lean_NoConfusionInfo_perCtor_elim"(_, t1, _, per_ctor3);
     /// `Lean.mkCasesOnName`
+    #[slot]
     pub fn mk_cases_on_name(ind_decl_name0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name = "l_Lean_mkCasesOnName";
     /// `Lean.mkRecOnName`
+    #[slot]
     pub fn mk_rec_on_name(ind_decl_name0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name = "l_Lean_mkRecOnName";
     /// `Lean.isAuxRecursor`
+    #[slot]
     pub fn is_aux_recursor(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> bool = "l_Lean_isAuxRecursor";
     /// `Lean.isSparseCasesOn`
+    #[slot]
     pub fn is_sparse_cases_on(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> bool = "l_Lean_isSparseCasesOn";
     /// `Lean.isNoConfusion`
+    #[slot]
     pub fn is_no_confusion(env0: lean_types::lean::environment::LeanEnvironment, n1: lean_types::init::prelude::Name) -> bool = "l_Lean_isNoConfusion";
     /// `Lean.mkBRecOnName`
+    #[slot]
     pub fn mk_b_rec_on_name(ind_decl_name0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name = "l_Lean_mkBRecOnName";
     /// `Lean.isBRecOnRecursor`
+    #[slot]
     pub fn is_b_rec_on_recursor(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> bool = "l_Lean_isBRecOnRecursor";
     /// `Lean.isRecOnRecursor`
+    #[slot]
     pub fn is_rec_on_recursor(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> bool = "l_Lean_isRecOnRecursor";
     /// `Lean.markNoConfusion`
+    #[slot]
     pub fn mark_no_confusion(env0: lean_types::lean::environment::LeanEnvironment, n1: lean_types::init::prelude::Name, info2: lean_types::lean::aux_recursor::NoConfusionInfo) -> lean_types::lean::environment::LeanEnvironment = "l_Lean_markNoConfusion";
     /// `Lean.NoConfusionInfo.ctorElim`
+    #[slot]
     pub fn ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::aux_recursor::NoConfusionInfo, k4: lean_obj::Obj) -> T0 = "l_Lean_NoConfusionInfo_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.NoConfusionInfo.regular.elim`
+    #[slot]
     pub fn regular_elim<T0: lean_obj::Value>(t1: lean_types::lean::aux_recursor::NoConfusionInfo, regular3: lean_obj::Obj) -> T0 = "l_Lean_NoConfusionInfo_regular_elim"(_, t1, _, regular3);
     /// `Lean.isAuxRecursorWithSuffix`
+    #[slot]
     pub fn is_aux_recursor_with_suffix(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name, suffix2: lean_obj::LString) -> bool = "l_Lean_isAuxRecursorWithSuffix";
     /// `Lean.NoConfusionInfo.arity`
+    #[slot]
     pub fn arity(a0: &lean_types::lean::aux_recursor::NoConfusionInfo) -> lean_obj::Nat = "l_Lean_NoConfusionInfo_arity";
     /// `Lean.getNoConfusionInfo`
+    #[slot]
     pub fn get_no_confusion_info(env0: lean_types::lean::environment::LeanEnvironment, n1: lean_types::init::prelude::Name) -> lean_types::lean::aux_recursor::NoConfusionInfo = "l_Lean_getNoConfusionInfo";
     /// `Lean.isCasesOnRecursor`
+    #[slot]
     pub fn is_cases_on_recursor(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> bool = "l_Lean_isCasesOnRecursor";
 }
 lean_obj::global! {

@@ -177,33 +177,48 @@
 // skipped `_private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.initFn._closed_14._@.Lean.Elab.Tactic.Ext.2565641293._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `_private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.realizeExtTheorem`
+    #[slot]
     pub fn realize_ext_theorem(m: &mut lean_types::monad::TermM<'_>, struct_name0: lean_types::init::prelude::Name, flat1: bool) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_Ext_0__Lean_Elab_Tactic_Ext_realizeExtTheorem"(struct_name0, flat1, m..6);
     /// `_private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.evalApplyExtTheorem._regBuiltin._private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.evalApplyExtTheorem_1`
+    #[slot]
     pub fn eval_apply_ext_theorem_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Ext_0__Lean_Elab_Tactic_Ext_evalApplyExtTheorem___regBuiltin___private_Lean_Elab_Tactic_Ext_0__Lean_Elab_Tactic_Ext_evalApplyExtTheorem__1";
     /// `_private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.evalApplyExtTheorem`
+    #[slot]
     pub fn eval_apply_ext_theorem(m: &mut lean_types::monad::TacticM<'_>, a0: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_Ext_0__Lean_Elab_Tactic_Ext_evalApplyExtTheorem"(a0, m..8);
     /// `_private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.evalApplyExtTheorem._regBuiltin._private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.evalApplyExtTheorem.docString_3`
+    #[slot]
     pub fn doc_string_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Ext_0__Lean_Elab_Tactic_Ext_evalApplyExtTheorem___regBuiltin___private_Lean_Elab_Tactic_Ext_0__Lean_Elab_Tactic_Ext_evalApplyExtTheorem_docString__3";
     /// `Lean.Elab.Tactic.Ext.extCore`
+    #[slot]
     pub fn ext_core(m: &mut lean_types::monad::TermM<'_>, g0: lean_types::lean::expr::MVarId, pats1: lean_types::List<lean_types::init::prelude::TSyntax>, depth2: &lean_obj::Nat, fail_if_unchanged3: bool) -> core::result::Result<lean_types::Prod<lean_obj::Nat, lean_obj::LArray<lean_types::Prod<lean_types::lean::expr::MVarId, lean_types::List<lean_types::init::prelude::TSyntax>>>>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Ext_extCore"(g0, pats1, depth2, fail_if_unchanged3, m..6);
     /// `_private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.withExt1`
+    #[slot]
     pub fn with_ext1<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, T0>, g3: lean_types::lean::expr::MVarId, pats4: lean_types::List<lean_types::init::prelude::TSyntax>, k5: lean_obj::Obj) -> T0 = "l___private_Lean_Elab_Tactic_Ext_0__Lean_Elab_Tactic_Ext_withExt1"(_, inst1, inst2, g3, pats4, k5);
     /// `_private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.realizeExtIffTheorem`
+    #[slot]
     pub fn realize_ext_iff_theorem(m: &mut lean_types::monad::TermM<'_>, ext_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_Ext_0__Lean_Elab_Tactic_Ext_realizeExtIffTheorem"(ext_name0, m..6);
     /// `Lean.Elab.Tactic.Ext.applyExtTheoremAt`
+    #[slot]
     pub fn apply_ext_theorem_at(m: &mut lean_types::monad::MetaM<'_>, goal0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::List<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Ext_applyExtTheoremAt"(goal0, m..4);
     /// `_private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.tryIntros`
+    #[slot]
     pub fn try_intros<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, T0>, g3: lean_types::lean::expr::MVarId, pats4: lean_types::List<lean_types::init::prelude::TSyntax>, k5: lean_obj::Obj) -> T0 = "l___private_Lean_Elab_Tactic_Ext_0__Lean_Elab_Tactic_Ext_tryIntros"(_, inst1, inst2, g3, pats4, k5);
     /// `_private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.evalExt._regBuiltin._private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.evalExt_1`
+    #[slot]
     pub fn eval_ext_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Ext_0__Lean_Elab_Tactic_Ext_evalExt___regBuiltin___private_Lean_Elab_Tactic_Ext_0__Lean_Elab_Tactic_Ext_evalExt__1";
     /// `_private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.evalExt`
+    #[slot]
     pub fn eval_ext(m: &mut lean_types::monad::TacticM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_Ext_0__Lean_Elab_Tactic_Ext_evalExt"(a0, m..8);
     /// `_private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.withExtN`
+    #[slot]
     pub fn with_ext_n<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, T0>, inst3: lean_types::init::prelude::MonadExcept<T0>, g4: lean_types::lean::expr::MVarId, pats5: lean_types::List<lean_types::init::prelude::TSyntax>, k6: lean_obj::Obj, depth7: &lean_obj::Nat, fail_if_unchanged8: bool) -> T0 = "l___private_Lean_Elab_Tactic_Ext_0__Lean_Elab_Tactic_Ext_withExtN"(_, inst1, inst2, inst3, g4, pats5, k6, depth7, fail_if_unchanged8);
     /// `_private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.mkExtIffType`
+    #[slot]
     pub fn mk_ext_iff_type(m: &mut lean_types::monad::MetaM<'_>, ext_thm_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_Ext_0__Lean_Elab_Tactic_Ext_mkExtIffType"(ext_thm_name0, m..4);
     /// `_private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.withExtHyps`
+    #[slot]
     pub fn with_ext_hyps<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, r_struct1: lean_types::init::prelude::Name, flat2: bool, k3: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_Ext_0__Lean_Elab_Tactic_Ext_withExtHyps"(_, r_struct1, flat2, k3, m..4);
     /// `_private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.mkExtType`
+    #[slot]
     pub fn mk_ext_type(m: &mut lean_types::monad::MetaM<'_>, struct_name0: lean_types::init::prelude::Name, flat1: bool) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_Ext_0__Lean_Elab_Tactic_Ext_mkExtType"(struct_name0, flat1, m..4);
 }

@@ -2,36 +2,52 @@
 // `Lean.Elab.PreDefinition.Structural.FindRecArg`: 16 imports.
 lean_obj::import! {
     /// `Lean.Elab.Structural.allCombinations`
+    #[slot]
     pub fn all_combinations<T0: lean_obj::Value>(xss1: &lean_obj::LArray<lean_obj::LArray<T0>>) -> lean_types::Option<lean_obj::LArray<lean_obj::LArray<T0>>> = "l_Lean_Elab_Structural_allCombinations"(_, xss1);
     /// `_private.Lean.Elab.PreDefinition.Structural.FindRecArg.0.Lean.Elab.Structural.dedup`
+    #[slot]
     pub fn dedup<T0: lean_obj::Value, T1: lean_obj::Value>(inst2: lean_types::init::prelude::Monad<T0>, eq3: lean_obj::Obj, xs4: lean_obj::LArray<T1>) -> T0 = "l___private_Lean_Elab_PreDefinition_Structural_FindRecArg_0__Lean_Elab_Structural_dedup"(_, _, inst2, eq3, xs4);
     /// `Lean.Elab.Structural.getRecArgInfo`
+    #[slot]
     pub fn get_rec_arg_info(m: &mut lean_types::monad::MetaM<'_>, fn_name0: lean_types::init::prelude::Name, fixed_param_perm1: lean_obj::LArray<lean_types::Option<lean_obj::Nat>>, xs2: &lean_obj::LArray<lean_types::lean::expr::Expr>, i3: lean_obj::Nat) -> core::result::Result<lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo, lean_types::lean::exception::Exception> = "l_Lean_Elab_Structural_getRecArgInfo"(fn_name0, fixed_param_perm1, xs2, i3, m..4);
     /// `Lean.Elab.Structural.tryCandidates`
+    #[slot]
     pub fn try_candidates<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, fn_names1: &lean_obj::LArray<lean_types::init::prelude::Name>, xs2: lean_obj::LArray<lean_types::lean::expr::Expr>, values3: lean_obj::LArray<lean_types::lean::expr::Expr>, candidates4: lean_types::lean::elab::pre_definition::structural::find_rec_arg::RecArgCandidates, k5: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Elab_Structural_tryCandidates"(_, fn_names1, xs2, values3, candidates4, k5, m..4);
     /// `Lean.Elab.Structural.inductiveGroups`
+    #[slot]
     pub fn inductive_groups(m: &mut lean_types::monad::MetaM<'_>, rec_arg_infos0: lean_obj::LArray<lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo>) -> core::result::Result<lean_obj::LArray<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Structural_inductiveGroups"(rec_arg_infos0, m..4);
     /// `Lean.Elab.Structural.getRecArgInfos`
+    #[slot]
     pub fn get_rec_arg_infos(m: &mut lean_types::monad::MetaM<'_>, fn_name0: lean_types::init::prelude::Name, fixed_param_perm1: lean_obj::LArray<lean_types::Option<lean_obj::Nat>>, xs2: lean_obj::LArray<lean_types::lean::expr::Expr>, value3: lean_types::lean::expr::Expr, term_measure_q4: lean_types::Option<lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure>) -> core::result::Result<lean_types::Prod<lean_obj::LArray<lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo>, lean_types::lean::message::MessageData>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Structural_getRecArgInfos"(fn_name0, fixed_param_perm1, xs2, value3, term_measure_q4, m..4);
     /// `Lean.Elab.Structural.findRecArgCandidates`
+    #[slot]
     pub fn find_rec_arg_candidates(m: &mut lean_types::monad::MetaM<'_>, fn_names0: &lean_obj::LArray<lean_types::init::prelude::Name>, fixed_param_perms1: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, xs2: lean_obj::LArray<lean_types::lean::expr::Expr>, values3: lean_obj::LArray<lean_types::lean::expr::Expr>, term_measure_qs4: lean_obj::LArray<lean_types::Option<lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure>>) -> core::result::Result<lean_types::lean::elab::pre_definition::structural::find_rec_arg::RecArgCandidates, lean_types::lean::exception::Exception> = "l_Lean_Elab_Structural_findRecArgCandidates"(fn_names0, fixed_param_perms1, xs2, values3, term_measure_qs4, m..4);
     /// `_private.Lean.Elab.PreDefinition.Structural.FindRecArg.0.Lean.Elab.Structural.hasBadIndexDep?`
+    #[slot]
     pub fn has_bad_index_dep_q(m: &mut lean_types::monad::MetaM<'_>, ys0: &lean_obj::LArray<lean_types::lean::expr::Expr>, indices1: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_PreDefinition_Structural_FindRecArg_0__Lean_Elab_Structural_hasBadIndexDep_x3f"(ys0, indices1, m..4);
     /// `Lean.Elab.Structural.prettyParameterSet`
+    #[slot]
     pub fn pretty_parameter_set(m: &mut lean_types::monad::MetaM<'_>, fn_names0: &lean_obj::LArray<lean_types::init::prelude::Name>, xs1: lean_obj::LArray<lean_types::lean::expr::Expr>, values2: lean_obj::LArray<lean_types::lean::expr::Expr>, rec_arg_infos3: lean_obj::LArray<lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo>) -> core::result::Result<lean_types::lean::message::MessageData, lean_types::lean::exception::Exception> = "l_Lean_Elab_Structural_prettyParameterSet"(fn_names0, xs1, values2, rec_arg_infos3, m..4);
     /// `_private.Lean.Elab.PreDefinition.Structural.FindRecArg.0.Lean.Elab.Structural.hasBadParamDep?`
+    #[slot]
     pub fn has_bad_param_dep_q(m: &mut lean_types::monad::MetaM<'_>, ys0: &lean_obj::LArray<lean_types::lean::expr::Expr>, ind_params1: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_PreDefinition_Structural_FindRecArg_0__Lean_Elab_Structural_hasBadParamDep_x3f"(ys0, ind_params1, m..4);
     /// `Lean.Elab.Structural.argsInGroup`
+    #[slot]
     pub fn args_in_group(m: &mut lean_types::monad::MetaM<'_>, group0: lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst, xs1: lean_obj::LArray<lean_types::lean::expr::Expr>, value2: lean_types::lean::expr::Expr, rec_arg_infos3: &lean_obj::LArray<lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo>) -> core::result::Result<lean_obj::LArray<lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Structural_argsInGroup"(group0, xs1, value2, rec_arg_infos3, m..4);
     /// `_private.Lean.Elab.PreDefinition.Structural.FindRecArg.0.Lean.Elab.Structural.getIndexMinPos`
+    #[slot]
     pub fn get_index_min_pos(xs0: &lean_obj::LArray<lean_types::lean::expr::Expr>, indices1: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> lean_obj::Nat = "l___private_Lean_Elab_PreDefinition_Structural_FindRecArg_0__Lean_Elab_Structural_getIndexMinPos";
     /// `Lean.Elab.Structural.prettyParam`
+    #[slot]
     pub fn pretty_param(m: &mut lean_types::monad::MetaM<'_>, xs0: &lean_obj::LArray<lean_types::lean::expr::Expr>, i1: &lean_obj::Nat) -> core::result::Result<lean_types::lean::message::MessageData, lean_types::lean::exception::Exception> = "l_Lean_Elab_Structural_prettyParam"(xs0, i1, m..4);
     /// `Lean.Elab.Structural.nonIndicesFirst`
+    #[slot]
     pub fn non_indices_first(rec_arg_infos0: &lean_obj::LArray<lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo>) -> lean_obj::LArray<lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo> = "l_Lean_Elab_Structural_nonIndicesFirst";
     /// `Lean.Elab.Structural.prettyRecArg`
+    #[slot]
     pub fn pretty_rec_arg(m: &mut lean_types::monad::MetaM<'_>, xs0: lean_obj::LArray<lean_types::lean::expr::Expr>, value1: lean_types::lean::expr::Expr, rec_arg_info2: lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo) -> core::result::Result<lean_types::lean::message::MessageData, lean_types::lean::exception::Exception> = "l_Lean_Elab_Structural_prettyRecArg"(xs0, value1, rec_arg_info2, m..4);
     /// `_private.Lean.Elab.PreDefinition.Structural.FindRecArg.0.Lean.Elab.Structural.allCombinations.go`
+    #[slot]
     pub fn go<T0: lean_obj::Value>(xss1: &lean_obj::LArray<lean_obj::LArray<T0>>, i2: &lean_obj::Nat, acc3: lean_obj::LArray<T0>) -> lean_obj::LArray<lean_obj::LArray<T0>> = "l___private_Lean_Elab_PreDefinition_Structural_FindRecArg_0__Lean_Elab_Structural_allCombinations_go"(_, xss1, i2, acc3);
 }
 lean_obj::global! {

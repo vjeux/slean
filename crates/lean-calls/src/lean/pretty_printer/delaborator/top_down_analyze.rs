@@ -126,154 +126,229 @@
 // skipped `_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._closed_0._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.4125211731._hygCtx._hyg.4`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.analyzeMData`
+    #[slot]
     pub fn analyze_m_data(a0: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState>, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_analyzeMData";
     /// `Lean.getPPAnalyzeCheckInstances`
+    #[slot]
     pub fn get_pp_analyze_check_instances(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPAnalyzeCheckInstances";
     /// `Lean.getPPAnalyzeTrustId`
+    #[slot]
     pub fn get_pp_analyze_trust_id(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPAnalyzeTrustId";
     /// `_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.analyzeAppStaged`
+    #[slot]
     pub fn analyze_app_staged(f0: lean_types::lean::expr::Expr, args1: lean_obj::LArray<lean_types::lean::expr::Expr>, a2: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState>, a4: &lean_types::lean::meta::basic::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_analyzeAppStaged";
     /// `_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyzeAppStagedCore.collectTrivialBottomUps`
+    #[slot]
     pub fn collect_trivial_bottom_ups(a0: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppContext, a1: lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppState, a2: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState>, a4: &lean_types::lean::meta::basic::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Prod<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppState>, lean_types::lean::exception::Exception> = "l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyzeAppStagedCore_collectTrivialBottomUps";
     /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.isHBinOp`
+    #[slot]
     pub fn is_h_bin_op(e0: &lean_types::lean::expr::Expr) -> bool = "l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_isHBinOp";
     /// `Lean.PrettyPrinter.Delaborator.returnsPi`
+    #[slot]
     pub fn returns_pi(m: &mut lean_types::monad::MetaM<'_>, motive0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_returnsPi"(motive0, m..4);
     /// `Lean.PrettyPrinter.Delaborator.isSimpleHOFun`
+    #[slot]
     pub fn is_simple_ho_fun(m: &mut lean_types::monad::MetaM<'_>, motive0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_isSimpleHOFun"(motive0, m..4);
     /// `_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.analyzeLam`
+    #[slot]
     pub fn analyze_lam(a0: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState>, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_analyzeLam";
     /// `_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.typeUnknown`
+    #[slot]
     pub fn type_unknown(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_typeUnknown"(e0, m..4);
     /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze`
+    #[slot]
     pub fn top_down_analyze_analyze(parent_is_app0: bool, a1: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze";
     /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.inspectOutParams`
+    #[slot]
     pub fn inspect_out_params(arg0: lean_types::lean::expr::Expr, mvar1: lean_types::lean::expr::Expr, a2: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState>, a4: &lean_types::lean::meta::basic::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_inspectOutParams";
     /// `_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyzeAppStagedCore.checkOutParams`
+    #[slot]
     pub fn check_out_params(a0: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppContext, a1: lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppState, a2: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState>, a4: &lean_types::lean::meta::basic::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Prod<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppState>, lean_types::lean::exception::Exception> = "l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyzeAppStagedCore_checkOutParams";
     /// `Lean.PrettyPrinter.Delaborator.isType2Type`
+    #[slot]
     pub fn is_type2_type(m: &mut lean_types::monad::MetaM<'_>, motive0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_isType2Type"(motive0, m..4);
     /// `Lean.PrettyPrinter.Delaborator.isNonConstFun`
+    #[slot]
     pub fn is_non_const_fun(m: &mut lean_types::monad::MetaM<'_>, motive0: &lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_isNonConstFun"(motive0, m..4);
     /// `_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyzeAppStagedCore.analyzeFn`
+    #[slot]
     pub fn analyze_fn(a0: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppContext, a1: lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppState, a2: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState>, a4: &lean_types::lean::meta::basic::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Prod<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppState>, lean_types::lean::exception::Exception> = "l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyzeAppStagedCore_analyzeFn";
     /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.hasLevelMVarAtCurrDepth`
+    #[slot]
     pub fn has_level_m_var_at_curr_depth(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_hasLevelMVarAtCurrDepth"(e0, m..4);
     /// `Lean.PrettyPrinter.Delaborator.topDownAnalyze`
+    #[slot]
     pub fn top_down_analyze(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_types::lean::data::options::Options>, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_topDownAnalyze"(e0, m..4);
     /// `Lean.getPPAnalysisNamedArg`
+    #[slot]
     pub fn get_pp_analysis_named_arg(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPAnalysisNamedArg";
     /// `_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.analyzePi`
+    #[slot]
     pub fn analyze_pi(a0: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState>, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_analyzePi";
     /// `_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.valUnknown`
+    #[slot]
     pub fn val_unknown(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_valUnknown"(e0, m..4);
     /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.isFunLike`
+    #[slot]
     pub fn is_fun_like(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_isFunLike"(e0, m..4);
     /// `_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyzeAppStagedCore.annotateNamedArg`
+    #[slot]
     pub fn annotate_named_arg(n0: lean_types::init::prelude::Name, a1: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppContext, a2: lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppState, a3: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState>, a5: &lean_types::lean::meta::basic::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a7: &lean_types::lean::core_m::Context, a8: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Prod<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppState>, lean_types::lean::exception::Exception> = "l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyzeAppStagedCore_annotateNamedArg";
     /// `Lean.getPPAnalyzeTypeAscriptions`
+    #[slot]
     pub fn get_pp_analyze_type_ascriptions(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPAnalyzeTypeAscriptions";
     /// `_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.inspectOutParams.inspectAux`
+    #[slot]
     pub fn inspect_aux(f_type0: lean_types::lean::expr::Expr, m_type1: lean_types::lean::expr::Expr, i2: lean_obj::Nat, args3: &lean_obj::LArray<lean_types::lean::expr::Expr>, mvars4: &lean_obj::LArray<lean_types::lean::expr::Expr>, a5: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState>, a7: &lean_types::lean::meta::basic::Context, a8: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a9: &lean_types::lean::core_m::Context, a10: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_inspectOutParams_inspectAux";
     /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.nameNotRoundtrippable`
+    #[slot]
     pub fn name_not_roundtrippable(n0: &lean_types::init::prelude::Name) -> bool = "l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_nameNotRoundtrippable";
     /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.canBottomUp`
+    #[slot]
     pub fn can_bottom_up(e0: lean_types::lean::expr::Expr, mvar_q1: lean_types::Option<lean_types::lean::expr::Expr>, fuel2: &lean_obj::Nat, a3: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState>, a5: &lean_types::lean::meta::basic::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a7: &lean_types::lean::core_m::Context, a8: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_canBottomUp";
     /// `_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.analyzeApp`
+    #[slot]
     pub fn analyze_app(a0: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState>, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_analyzeApp";
     /// `Lean.getPPAnalyzeKnowsType`
+    #[slot]
     pub fn get_pp_analyze_knows_type(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPAnalyzeKnowsType";
     /// `_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyzeAppStagedCore.hBinOpHeuristic`
+    #[slot]
     pub fn h_bin_op_heuristic(a0: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppContext, a1: lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppState, a2: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState>, a4: &lean_types::lean::meta::basic::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Prod<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppState>, lean_types::lean::exception::Exception> = "l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyzeAppStagedCore_hBinOpHeuristic";
     /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.annotateBoolAt`
+    #[slot]
     pub fn annotate_bool_at(n0: lean_types::init::prelude::Name, pos1: lean_obj::Nat, a2: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState>, a4: &lean_types::lean::meta::basic::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_annotateBoolAt";
     /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.isDefEqAssigning`
+    #[slot]
     pub fn is_def_eq_assigning(m: &mut lean_types::monad::MetaM<'_>, t0: lean_types::lean::expr::Expr, s1: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_isDefEqAssigning"(t0, s1, m..4);
     /// `_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyzeAppStagedCore.analyzeArg`
+    #[slot]
     pub fn analyze_arg(i0: lean_obj::Nat, a1: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppContext, a2: lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppState, a3: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState>, a5: &lean_types::lean::meta::basic::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a7: &lean_types::lean::core_m::Context, a8: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Prod<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppState>, lean_types::lean::exception::Exception> = "l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyzeAppStagedCore_analyzeArg";
     /// `Lean.PrettyPrinter.Delaborator.isStructureInstance`
+    #[slot]
     pub fn is_structure_instance(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_isStructureInstance"(e0, m..4);
     /// `_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyzeAppStagedCore.collectBottomUps`
+    #[slot]
     pub fn collect_bottom_ups(a0: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppContext, a1: lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppState, a2: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState>, a4: &lean_types::lean::meta::basic::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Prod<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppState>, lean_types::lean::exception::Exception> = "l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyzeAppStagedCore_collectBottomUps";
     /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.isSubstLike`
+    #[slot]
     pub fn is_subst_like(e0: &lean_types::lean::expr::Expr) -> bool = "l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_isSubstLike";
     /// `Lean.getPPAnalyzeOmitMax`
+    #[slot]
     pub fn get_pp_analyze_omit_max(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPAnalyzeOmitMax";
     /// `_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.maybeAddBlockImplicit`
+    #[slot]
     pub fn maybe_add_block_implicit(a0: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState>, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_maybeAddBlockImplicit";
     /// `Lean.getPPAnalyzeTrustOfScientific`
+    #[slot]
     pub fn get_pp_analyze_trust_of_scientific(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPAnalyzeTrustOfScientific";
     /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.hasMVarAtCurrDepth`
+    #[slot]
     pub fn has_m_var_at_curr_depth(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_hasMVarAtCurrDepth"(e0, m..4);
     /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.annotateBool`
+    #[slot]
     pub fn annotate_bool(n0: lean_types::init::prelude::Name, a1: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_annotateBool";
     /// `Lean.getPPAnalyzeExplicitHoles`
+    #[slot]
     pub fn get_pp_analyze_explicit_holes(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPAnalyzeExplicitHoles";
     /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyzeAppStagedCore`
+    #[slot]
     pub fn analyze_app_staged_core(a0: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppContext, a1: lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppState, a2: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState>, a4: &lean_types::lean::meta::basic::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Prod<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppState>, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyzeAppStagedCore";
     /// `_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.nameNotRoundtrippable.containsNum`
+    #[slot]
     pub fn contains_num(x0: &lean_types::init::prelude::Name) -> bool = "l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_nameNotRoundtrippable_containsNum";
     /// `_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyzeAppStagedCore.collectHigherOrders`
+    #[slot]
     pub fn collect_higher_orders(a0: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppContext, a1: lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppState, a2: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState>, a4: &lean_types::lean::meta::basic::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Prod<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppState>, lean_types::lean::exception::Exception> = "l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyzeAppStagedCore_collectHigherOrders";
     /// `Lean.getPPAnalyzeTrustSubtypeMk`
+    #[slot]
     pub fn get_pp_analyze_trust_subtype_mk(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPAnalyzeTrustSubtypeMk";
     /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.isHigherOrder`
+    #[slot]
     pub fn is_higher_order(m: &mut lean_types::monad::MetaM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_isHigherOrder"(r_type0, m..4);
     /// `Lean.getPPAnalysisBlockImplicit`
+    #[slot]
     pub fn get_pp_analysis_block_implicit(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPAnalysisBlockImplicit";
     /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.mvarName`
+    #[slot]
     pub fn mvar_name(m: &mut lean_types::monad::MetaM<'_>, mvar0: &lean_types::lean::expr::Expr) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_mvarName"(mvar0, m..4);
     /// `Lean.getPPAnalysisNoDot`
+    #[slot]
     pub fn get_pp_analysis_no_dot(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPAnalysisNoDot";
     /// `Lean.getPPAnalysisSkip`
+    #[slot]
     pub fn get_pp_analysis_skip(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPAnalysisSkip";
     /// `_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyzeAppStagedCore.applyFunBinderHeuristic.core`
+    #[slot]
     pub fn core(args0: lean_obj::LArray<lean_types::lean::expr::Expr>, mvars1: lean_obj::LArray<lean_types::lean::expr::Expr>, b_infos2: lean_obj::LArray<lean_types::Boxed<lean_types::lean::expr::BinderInfo>>, arg_idx3: lean_obj::Nat, mvar_type4: lean_types::lean::expr::Expr, a5: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppContext, a6: lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppState, a7: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext, a8: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState>, a9: &lean_types::lean::meta::basic::Context, a10: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a11: &lean_types::lean::core_m::Context, a12: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Prod<lean_types::Boxed<bool>, lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppState>, lean_types::lean::exception::Exception> = "l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyzeAppStagedCore_applyFunBinderHeuristic_core";
     /// `_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyzeAppStagedCore.applyFunBinderHeuristic`
+    #[slot]
     pub fn apply_fun_binder_heuristic(a0: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppContext, a1: lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppState, a2: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState>, a4: &lean_types::lean::meta::basic::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Prod<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppState>, lean_types::lean::exception::Exception> = "l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyzeAppStagedCore_applyFunBinderHeuristic";
     /// `Lean.PrettyPrinter.Delaborator.isIdLike`
+    #[slot]
     pub fn is_id_like(arg0: &lean_types::lean::expr::Expr) -> bool = "l_Lean_PrettyPrinter_Delaborator_isIdLike";
     /// `Lean.getPPAnalysisHole`
+    #[slot]
     pub fn get_pp_analysis_hole(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPAnalysisHole";
     /// `Lean.getPPAnalyzeTrustSubst`
+    #[slot]
     pub fn get_pp_analyze_trust_subst(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPAnalyzeTrustSubst";
     /// `Lean.getPPAnalysisNeedsType`
+    #[slot]
     pub fn get_pp_analysis_needs_type(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPAnalysisNeedsType";
     /// `Lean.getPPAnalyze`
+    #[slot]
     pub fn get_pp_analyze(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPAnalyze";
     /// `_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.analyzeConst`
+    #[slot]
     pub fn analyze_const(a0: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState>, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_analyzeConst";
     /// `Lean.getPPAnalyzeTrustKnownFOType2TypeHOFuns`
+    #[slot]
     pub fn get_pp_analyze_trust_known_fo_type2_type_ho_funs(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPAnalyzeTrustKnownFOType2TypeHOFuns";
     /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.containsBadMax`
+    #[slot]
     pub fn contains_bad_max(a0: &lean_types::lean::level::Level) -> bool = "l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_containsBadMax";
     /// `_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.analyzeProj`
+    #[slot]
     pub fn analyze_proj(a0: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState>, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_analyzeProj";
     /// `_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.analyzeFVar`
+    #[slot]
     pub fn analyze_f_var(a0: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState>, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_analyzeFVar";
     /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.checkKnowsType`
+    #[slot]
     pub fn check_knows_type(a0: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState>, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_checkKnowsType";
     /// `Lean.getPPAnalysisLetVarType`
+    #[slot]
     pub fn get_pp_analysis_let_var_type(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPAnalysisLetVarType";
     /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.withKnowing`
+    #[slot]
     pub fn with_knowing<T0: lean_obj::Value>(knows_type1: bool, knows_level2: bool, x3: lean_obj::Obj, a4: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState>, a6: &lean_types::lean::meta::basic::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a8: &lean_types::lean::core_m::Context, a9: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_withKnowing"(_, knows_type1, knows_level2, x3, a4, a5, a6, a7, a8, a9);
     /// `Lean.getPPAnalyzeTrustOfNat`
+    #[slot]
     pub fn get_pp_analyze_trust_of_nat(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPAnalyzeTrustOfNat";
     /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.isTrivialBottomUp`
+    #[slot]
     pub fn is_trivial_bottom_up(e0: &lean_types::lean::expr::Expr, a1: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_isTrivialBottomUp";
     /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.tryUnify`
+    #[slot]
     pub fn try_unify(e10: lean_types::lean::expr::Expr, e21: lean_types::lean::expr::Expr, a2: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState>, a4: &lean_types::lean::meta::basic::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_tryUnify";
     /// `Lean.PrettyPrinter.Delaborator.isFOLike`
+    #[slot]
     pub fn is_fo_like(m: &mut lean_types::monad::MetaM<'_>, motive0: &lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_isFOLike"(motive0, m..4);
     /// `_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyzeAppStagedCore.maybeSetExplicit`
+    #[slot]
     pub fn maybe_set_explicit(a0: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppContext, a1: lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppState, a2: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState>, a4: &lean_types::lean::meta::basic::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Prod<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::AppState>, lean_types::lean::exception::Exception> = "l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyzeAppStagedCore_maybeSetExplicit";
     /// `_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.analyzeSort`
+    #[slot]
     pub fn analyze_sort(a0: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState>, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_analyzeSort";
     /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.replaceLPsWithVars`
+    #[slot]
     pub fn replace_l_ps_with_vars(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_replaceLPsWithVars"(e0, m..4);
     /// `_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.analyzeLet`
+    #[slot]
     pub fn analyze_let(a0: &lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState>, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_analyzeLet";
     /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.checkpointDefEq`
+    #[slot]
     pub fn checkpoint_def_eq(m: &mut lean_types::monad::MetaM<'_>, t0: lean_types::lean::expr::Expr, s1: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_checkpointDefEq"(t0, s1, m..4);
 }
 lean_obj::global! {

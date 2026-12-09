@@ -57,16 +57,22 @@
 // skipped `Lean.Compiler.LCNF.CacheAuxDeclResult.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `Lean.Compiler.LCNF.CacheAuxDeclResult.alreadyCached.elim`
+    #[slot]
     pub fn already_cached_elim<T0: lean_obj::Value>(t1: lean_types::lean::compiler::lcnf::aux_decl_cache::CacheAuxDeclResult, already_cached3: lean_obj::Obj) -> T0 = "l_Lean_Compiler_LCNF_CacheAuxDeclResult_alreadyCached_elim"(_, t1, _, already_cached3);
     /// `Lean.Compiler.LCNF.CacheAuxDeclResult.new.elim`
+    #[slot]
     pub fn new_elim<T0: lean_obj::Value>(t1: lean_types::lean::compiler::lcnf::aux_decl_cache::CacheAuxDeclResult, new3: T0) -> T0 = "l_Lean_Compiler_LCNF_CacheAuxDeclResult_new_elim"(_, t1, _, new3);
     /// `Lean.Compiler.LCNF.CacheAuxDeclResult.ctorElim`
+    #[slot]
     pub fn ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::compiler::lcnf::aux_decl_cache::CacheAuxDeclResult, k4: lean_obj::Obj) -> T0 = "l_Lean_Compiler_LCNF_CacheAuxDeclResult_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Compiler.LCNF.instHashableAuxDeclCacheKey.hash`
+    #[slot]
     pub fn hash(x0: &lean_types::lean::compiler::lcnf::aux_decl_cache::AuxDeclCacheKey) -> u64 = "l_Lean_Compiler_LCNF_instHashableAuxDeclCacheKey_hash";
     /// `Lean.Compiler.LCNF.instBEqAuxDeclCacheKey.beq`
+    #[slot]
     pub fn beq(x0: &lean_types::lean::compiler::lcnf::aux_decl_cache::AuxDeclCacheKey, x1: &lean_types::lean::compiler::lcnf::aux_decl_cache::AuxDeclCacheKey) -> bool = "l_Lean_Compiler_LCNF_instBEqAuxDeclCacheKey_beq";
     /// `Lean.Compiler.LCNF.cacheAuxDecl`
+    #[slot]
     pub fn cache_aux_decl(m: &mut lean_types::monad::CompilerM<'_>, pu0: u8, decl1: lean_types::lean::compiler::lcnf::basic::Decl) -> core::result::Result<lean_types::lean::compiler::lcnf::aux_decl_cache::CacheAuxDeclResult, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_cacheAuxDecl"(pu0, decl1, m..4);
 }
 lean_obj::global! {

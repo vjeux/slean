@@ -2,18 +2,25 @@
 // `Lean.Meta.Tactic.Grind.Arith.CommRing.NonCommSemiringM`: 7 imports.
 lean_obj::import! {
     /// `Lean.Meta.Grind.Arith.CommRing.NonCommSemiringM.run`
+    #[slot]
     pub fn run<T0: lean_obj::Value>(m: &mut lean_types::monad::GoalM<'_>, semiring_id1: lean_obj::Nat, x2: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_NonCommSemiringM_run"(_, semiring_id1, x2, m..10);
     /// `Lean.Meta.Grind.Arith.CommRing.NonCommSemiringM.getSemiring`
+    #[slot]
     pub fn get_semiring(m: &mut lean_types::monad::NonCommSemiringM<'_>) -> core::result::Result<lean_types::lean::meta::sym::arith::types::Semiring, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_NonCommSemiringM_getSemiring"(m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.NonCommSemiringM.getSemiringState`
+    #[slot]
     pub fn get_semiring_state(m: &mut lean_types::monad::NonCommSemiringM<'_>) -> core::result::Result<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringState, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_NonCommSemiringM_getSemiringState"(m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.NonCommSemiringM.modifySemiring`
+    #[slot]
     pub fn modify_semiring(m: &mut lean_types::monad::NonCommSemiringM<'_>, f0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_NonCommSemiringM_modifySemiring"(f0, m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.NonCommSemiringM.modifySemiringState`
+    #[slot]
     pub fn modify_semiring_state(m: &mut lean_types::monad::NonCommSemiringM<'_>, f0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_NonCommSemiringM_modifySemiringState"(f0, m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.getTermNonCommSemiringId?`
+    #[slot]
     pub fn get_term_non_comm_semiring_id_q(m: &mut lean_types::monad::GoalM<'_>, e0: &lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_getTermNonCommSemiringId_x3f"(e0, m..10);
     /// `Lean.Meta.Grind.Arith.CommRing.setTermNonCommSemiringId`
+    #[slot]
     pub fn set_term_non_comm_semiring_id(m: &mut lean_types::monad::NonCommSemiringM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_setTermNonCommSemiringId"(e0, m..11);
 }
 lean_obj::global! {

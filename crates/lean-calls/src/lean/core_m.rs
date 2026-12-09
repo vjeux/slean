@@ -119,198 +119,295 @@
 // skipped `Lean.Core.wrapAsyncAsSnapshot._auto_1`: an auxiliary declaration (`_auto_1`)
 lean_obj::import! {
     /// `Lean.OptionFlags.smartUnfolding`
+    #[slot]
     pub fn smart_unfolding(f0: u16) -> bool = "l_Lean_OptionFlags_smartUnfolding";
     /// `_private.Lean.CoreM.0.Lean.DeclNameGenerator.mkUniqueName.isConflict`
+    #[slot]
     pub fn is_conflict(env0: lean_types::lean::environment::LeanEnvironment, n1: lean_types::init::prelude::Name) -> bool = "l___private_Lean_CoreM_0__Lean_DeclNameGenerator_mkUniqueName_isConflict";
     /// `_private.Lean.CoreM.0.Lean.Core.withCurrHeartbeatsImp`
+    #[slot]
     pub fn with_curr_heartbeats_imp<T0: lean_obj::Value>(m: &mut lean_types::monad::CoreM<'_>, x1: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_CoreM_0__Lean_Core_withCurrHeartbeatsImp"(_, x1, m..2);
     /// `Lean.Exception.isMaxHeartbeat`
+    #[slot]
     pub fn is_max_heartbeat(ex0: lean_types::lean::exception::Exception) -> bool = "l_Lean_Exception_isMaxHeartbeat";
     /// `Lean.Core.instInhabitedCoreM`
+    #[slot]
     pub fn inst_inhabited_core_m() -> lean_types::init::prelude::Inhabited<lean_obj::Obj> = "l_Lean_Core_instInhabitedCoreM"(_);
     /// `Lean.Core.getMaxHeartbeats`
+    #[slot]
     pub fn get_max_heartbeats(opts0: &lean_types::lean::data::options::Options) -> lean_obj::Nat = "l_Lean_Core_getMaxHeartbeats";
     /// `Lean.Core.instMonadOptionsCoreM.checkedOptions`
+    #[slot]
     pub fn checked_options(ctx0: &lean_types::lean::core_m::Context) -> lean_types::lean::data::options::Options = "l_Lean_Core_instMonadOptionsCoreM_checkedOptions";
     /// `Lean.traceBlock`
+    #[slot]
     pub fn trace_block<T0: lean_obj::Value>(m: &mut lean_types::monad::CoreM<'_>, tag1: lean_obj::LString, t2: lean_types::Task<T0>) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_traceBlock"(_, tag1, t2, m..2);
     /// `Lean.Core.getAndEmptyMessageLog`
+    #[slot]
     pub fn get_and_empty_message_log(m: &mut lean_types::monad::CoreM<'_>) -> core::result::Result<lean_types::lean::message::MessageLog, lean_types::lean::exception::Exception> = "l_Lean_Core_getAndEmptyMessageLog"(m..2);
     /// `Lean.Core.withOptionsUnrestricted`
+    #[slot]
     pub fn with_options_unrestricted<T0: lean_obj::Value>(m: &mut lean_types::monad::CoreM<'_>, f1: lean_obj::Obj, x2: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Core_withOptionsUnrestricted"(_, f1, x2, m..2);
     /// `Lean.Core.instantiateTypeLevelParams`
+    #[slot]
     pub fn instantiate_type_level_params(m: &mut lean_types::monad::CoreM<'_>, c0: lean_types::lean::declaration::ConstantVal, us1: lean_types::List<lean_types::lean::level::Level>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Core_instantiateTypeLevelParams"(c0, us1, m..2);
     /// `Lean.Core.withCurrHeartbeats`
+    #[slot]
     pub fn with_curr_heartbeats<T0: lean_obj::Value>(inst2: lean_types::init::prelude::Monad<T0>, inst3: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, T0>, x4: T0) -> T0 = "l_Lean_Core_withCurrHeartbeats"(_, _, inst2, inst3, x4);
     /// `Lean.Core.CoreM.run`
+    #[slot]
     pub fn run<T0: lean_obj::Value>(x1: lean_obj::Obj, ctx2: lean_types::lean::core_m::Context, s3: lean_types::lean::core_m::State) -> core::result::Result<lean_types::Prod<T0, lean_types::lean::core_m::State>, lean_types::lean::exception::Exception> = "l_Lean_Core_CoreM_run"(_, x1, ctx2, s3);
     /// `Lean.getRecordedOption`
+    #[slot]
     pub fn get_recorded_option<T0: lean_obj::Value>(m: &mut lean_types::monad::CoreM<'_>, inst1: lean_types::lean::data::kv_map::Value<T0>, opt2: lean_types::lean::data::options::Option<T0>) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_getRecordedOption"(_, inst1, opt2, m..2);
     /// `Lean.Core.withIncRecDepth`
+    #[slot]
     pub fn with_inc_rec_depth<T0: lean_obj::Value>(inst2: lean_types::init::prelude::Monad<T0>, inst3: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, T0>, x4: T0) -> T0 = "l_Lean_Core_withIncRecDepth"(_, _, inst2, inst3, x4);
     /// `Lean.Core.checkSystem`
+    #[slot]
     pub fn check_system(m: &mut lean_types::monad::CoreM<'_>, module_name0: lean_obj::LString) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Core_checkSystem"(module_name0, m..2);
     /// `_private.Lean.CoreM.0.Lean.recordOptionAccess`
+    #[slot]
     pub fn record_option_access(m: &mut lean_types::monad::CoreM<'_>, name0: lean_types::init::prelude::Name, value1: &lean_types::Option<lean_types::lean::data::kv_map::DataValue>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_CoreM_0__Lean_recordOptionAccess"(name0, value1, m..2);
     /// `_private.Lean.CoreM.0.Lean.OptionFlags.flag`
+    #[slot]
     pub fn flag(b0: bool, mask1: u16) -> u16 = "l___private_Lean_CoreM_0__Lean_OptionFlags_flag";
     /// `Lean.OptionFlags.ofOptions`
+    #[slot]
     pub fn of_options(opts0: &lean_types::lean::data::options::Options) -> u16 = "l_Lean_OptionFlags_ofOptions";
     /// `Lean.compileDecl`
+    #[slot]
     pub fn compile_decl(m: &mut lean_types::monad::CoreM<'_>, decl0: lean_types::lean::declaration::Declaration, log_errors1: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_compileDecl"(decl0, log_errors1, m..2);
     /// `Lean.Core.Context.setOptions`
+    #[slot]
     pub fn set_options(ctx0: lean_types::lean::core_m::Context, options1: lean_types::lean::data::options::Options) -> lean_types::lean::core_m::Context = "l_Lean_Core_Context_setOptions";
     /// `Lean.logMessageKind`
+    #[slot]
     pub fn log_message_kind(m: &mut lean_types::monad::CoreM<'_>, kind0: lean_types::init::prelude::Name) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_logMessageKind"(kind0, m..2);
     /// `Lean.Core.saveState`
+    #[slot]
     pub fn save_state(m: &mut lean_types::monad::CoreM<'_>) -> core::result::Result<lean_types::lean::core_m::SavedState, lean_types::lean::exception::Exception> = "l_Lean_Core_saveState"(m..2);
     /// `Lean.Core.mapError`
+    #[slot]
     pub fn map_error<T0: lean_obj::Value>(inst2: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, T0>, inst3: lean_types::init::prelude::Monad<T0>, x4: T0, f5: lean_obj::Obj) -> T0 = "l_Lean_Core_mapError"(_, _, inst2, inst3, x4, f5);
     /// `_private.Lean.CoreM.0.Lean.compileDecls.doCompile`
+    #[slot]
     pub fn do_compile(m: &mut lean_types::monad::CoreM<'_>, decls0: lean_obj::LArray<lean_types::init::prelude::Name>, log_errors1: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_CoreM_0__Lean_compileDecls_doCompile"(decls0, log_errors1, m..2);
     /// `Lean.Core.instantiateValueLevelParams`
+    #[slot]
     pub fn instantiate_value_level_params(m: &mut lean_types::monad::CoreM<'_>, c0: &lean_types::lean::declaration::ConstantInfo, us1: lean_types::List<lean_types::lean::level::Level>, allow_opaque2: bool) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Core_instantiateValueLevelParams"(c0, us1, allow_opaque2, m..2);
     /// `Lean.Core.wrapAsyncAsSnapshot`
+    #[slot]
     pub fn wrap_async_as_snapshot(m: &mut lean_types::monad::CoreM<'_>, act1: lean_obj::Obj, cancel_tk_q2: lean_types::Option<lean_types::init::system::cancel_token::CancelToken>, desc3: lean_obj::LString) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Core_wrapAsyncAsSnapshot"(_, act1, cancel_tk_q2, desc3, m..2);
     /// `_private.Lean.CoreM.0.Lean.Core.mkFreshNameImp`
+    #[slot]
     pub fn mk_fresh_name_imp(m: &mut lean_types::monad::CoreM<'_>, n0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l___private_Lean_CoreM_0__Lean_Core_mkFreshNameImp"(n0, m..2);
     /// `Lean.Core.tryCatchRuntimeEx`
+    #[slot]
     pub fn try_catch_runtime_ex<T0: lean_obj::Value>(m: &mut lean_types::monad::CoreM<'_>, x1: lean_obj::Obj, h2: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Core_tryCatchRuntimeEx"(_, x1, h2, m..2);
     /// `_private.Lean.CoreM.0.Lean.checkUnsupported`
+    #[slot]
     pub fn check_unsupported<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>, inst3: lean_types::lean::exception::MonadError<T0>, decl4: lean_types::lean::declaration::Declaration) -> T0 = "l___private_Lean_CoreM_0__Lean_checkUnsupported"(_, inst1, inst2, inst3, decl4);
     /// `Lean.catchInternalId`
+    #[slot]
     pub fn catch_internal_id<T0: lean_obj::Value>(inst2: &lean_types::init::prelude::Monad<T0>, inst3: lean_types::init::prelude::MonadExcept<T0>, id4: lean_types::lean::internal_exception_id::InternalExceptionId, x5: T0, h6: lean_obj::Obj) -> T0 = "l_Lean_catchInternalId"(_, _, inst2, inst3, id4, x5, h6);
     /// `Lean.catchInternalIds`
+    #[slot]
     pub fn catch_internal_ids<T0: lean_obj::Value>(inst2: &lean_types::init::prelude::Monad<T0>, inst3: lean_types::init::prelude::MonadExcept<T0>, ids4: lean_types::List<lean_types::lean::internal_exception_id::InternalExceptionId>, x5: T0, h6: lean_obj::Obj) -> T0 = "l_Lean_catchInternalIds"(_, _, inst2, inst3, ids4, x5, h6);
     /// `Lean.Core.checkInterrupted`
+    #[slot]
     pub fn check_interrupted(m: &mut lean_types::monad::CoreM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Core_checkInterrupted"(m..2);
     /// `Lean.mkArrowN`
+    #[slot]
     pub fn mk_arrow_n(m: &mut lean_types::monad::CoreM<'_>, ds0: &lean_obj::LArray<lean_types::lean::expr::Expr>, e1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_mkArrowN"(ds0, e1, m..2);
     /// `Lean.Core.CoreM.run'`
+    #[slot]
     pub fn run_prime<T0: lean_obj::Value>(x1: lean_obj::Obj, ctx2: lean_types::lean::core_m::Context, s3: lean_types::lean::core_m::State) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Core_CoreM_run_x27"(_, x1, ctx2, s3);
     /// `Lean.OptionFlags.diag`
+    #[slot]
     pub fn diag(f0: u16) -> bool = "l_Lean_OptionFlags_diag";
     /// `Lean.withSetOption`
+    #[slot]
     pub fn with_set_option<T0: lean_obj::Value, T1: lean_obj::Value>(inst3: lean_types::init::prelude::MonadFunctorT<lean_obj::Obj, T0>, inst4: lean_types::lean::data::kv_map::Value<T1>, opt5: lean_types::lean::data::options::Option<T1>, v6: T1, a7: T0) -> T0 = "l_Lean_withSetOption"(_, _, _, inst3, inst4, opt5, v6, a7);
     /// `Lean.enableRealizationsForConst`
+    #[slot]
     pub fn enable_realizations_for_const(m: &mut lean_types::monad::CoreM<'_>, n0: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_enableRealizationsForConst"(n0, m..2);
     /// `Lean.DeclNameGenerator.mkChild`
+    #[slot]
     pub fn mk_child(g0: lean_types::lean::core_m::DeclNameGenerator) -> lean_types::Prod<lean_types::lean::core_m::DeclNameGenerator, lean_types::lean::core_m::DeclNameGenerator> = "l_Lean_DeclNameGenerator_mkChild";
     /// `Lean.OptionFlags.throwOnStuckAfterApp`
+    #[slot]
     pub fn throw_on_stuck_after_app(f0: u16) -> bool = "l_Lean_OptionFlags_throwOnStuckAfterApp";
     /// `Lean.OptionFlags.respectTransparencyInstanceSearchTypes`
+    #[slot]
     pub fn respect_transparency_instance_search_types(f0: u16) -> bool = "l_Lean_OptionFlags_respectTransparencyInstanceSearchTypes";
     /// `Lean.withSetOptionByName`
+    #[slot]
     pub fn with_set_option_by_name<T0: lean_obj::Value, T1: lean_obj::Value>(inst3: lean_types::init::prelude::MonadFunctorT<lean_obj::Obj, T0>, inst4: lean_types::lean::data::kv_map::Value<T1>, name5: lean_types::init::prelude::Name, v6: T1, a7: T0) -> T0 = "l_Lean_withSetOptionByName"(_, _, _, inst3, inst4, name5, v6, a7);
     /// `Lean.Core.modifyRecordedDeps`
+    #[slot]
     pub fn modify_recorded_deps(m: &mut lean_types::monad::CoreM<'_>, f0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Core_modifyRecordedDeps"(f0, m..2);
     /// `_private.Lean.CoreM.0.Lean.DeclNameGenerator.idxs`
+    #[slot]
     pub fn idxs(g0: &lean_types::lean::core_m::DeclNameGenerator) -> lean_types::List<lean_obj::Nat> = "l___private_Lean_CoreM_0__Lean_DeclNameGenerator_idxs";
     /// `_private.Lean.CoreM.0.Lean.DeclNameGenerator.mkUniqueName.curr`
+    #[slot]
     pub fn curr(env0: &lean_types::lean::environment::LeanEnvironment, g1: &lean_types::lean::core_m::DeclNameGenerator, base2: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name = "l___private_Lean_CoreM_0__Lean_DeclNameGenerator_mkUniqueName_curr";
     /// `Lean.getOptionFlags`
+    #[slot]
     pub fn get_option_flags<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::init::prelude::MonadReaderOf<T0>) -> T0 = "l_Lean_getOptionFlags"(_, inst1, inst2);
     /// `Lean.Core.setMessageLog`
+    #[slot]
     pub fn set_message_log(m: &mut lean_types::monad::CoreM<'_>, messages0: lean_types::lean::message::MessageLog) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Core_setMessageLog"(messages0, m..2);
     /// `Lean.compileDecls`
+    #[slot]
     pub fn compile_decls(m: &mut lean_types::monad::CoreM<'_>, decls0: lean_obj::LArray<lean_types::init::prelude::Name>, log_errors1: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_compileDecls"(decls0, log_errors1, m..2);
     /// `_private.Lean.CoreM.0.Lean.mapErrorImp`
+    #[slot]
     pub fn map_error_imp<T0: lean_obj::Value>(m: &mut lean_types::monad::CoreM<'_>, x1: lean_obj::Obj, f2: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_CoreM_0__Lean_mapErrorImp"(_, x1, f2, m..2);
     /// `Lean.Core.prependError`
+    #[slot]
     pub fn prepend_error<T0: lean_obj::Value>(inst2: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, T0>, inst3: lean_types::init::prelude::Monad<T0>, msg4: lean_types::lean::message::MessageData, x5: T0) -> T0 = "l_Lean_Core_prependError"(_, _, inst2, inst3, msg4, x5);
     /// `Lean.Core.SavedState.restore`
+    #[slot]
     pub fn restore(m: &mut lean_types::monad::CoreM<'_>, b0: &lean_types::lean::core_m::SavedState) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Core_SavedState_restore"(b0, m..2);
     /// `Lean.Core.CoreM.toIO`
+    #[slot]
     pub fn to_io<T0: lean_obj::Value>(x1: lean_obj::Obj, ctx2: lean_types::lean::core_m::Context, s3: lean_types::lean::core_m::State) -> core::result::Result<lean_types::Prod<T0, lean_types::lean::core_m::State>, lean_types::init::system::io_error::Error> = "l_Lean_Core_CoreM_toIO"(_, x1, ctx2, s3);
     /// `Lean.instHashableOptionFlags.hash`
+    #[slot]
     pub fn hash(x0: u16) -> u64 = "l_Lean_instHashableOptionFlags_hash";
     /// `Lean.instBEqOptionFlags.beq`
+    #[slot]
     pub fn beq(x0: u16, x1: u16) -> bool = "l_Lean_instBEqOptionFlags_beq";
     /// `Lean.Core.mkFreshUserName`
+    #[slot]
     pub fn mk_fresh_user_name(m: &mut lean_types::monad::CoreM<'_>, n0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_Core_mkFreshUserName"(n0, m..2);
     /// `Lean.OptionFlags.respectTransparencyTypes`
+    #[slot]
     pub fn respect_transparency_types(f0: u16) -> bool = "l_Lean_OptionFlags_respectTransparencyTypes";
     /// `_private.Lean.CoreM.0.Lean.Core.withConsistentCtx`
+    #[slot]
     pub fn with_consistent_ctx<T0: lean_obj::Value>(m: &mut lean_types::monad::CoreM<'_>, x1: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_CoreM_0__Lean_Core_withConsistentCtx"(_, x1, m..2);
     /// `Lean.Core.getMessageLog`
+    #[slot]
     pub fn get_message_log(m: &mut lean_types::monad::CoreM<'_>) -> core::result::Result<lean_types::lean::message::MessageLog, lean_types::lean::exception::Exception> = "l_Lean_Core_getMessageLog"(m..2);
     /// `Lean.Core.tryCatch`
+    #[slot]
     pub fn try_catch<T0: lean_obj::Value>(m: &mut lean_types::monad::CoreM<'_>, x1: lean_obj::Obj, h2: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Core_tryCatch"(_, x1, h2, m..2);
     /// `Lean.Core.modifyInstLevelValueCache`
+    #[slot]
     pub fn modify_inst_level_value_cache(m: &mut lean_types::monad::CoreM<'_>, f0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Core_modifyInstLevelValueCache"(f0, m..2);
     /// `Lean.Core.mkSnapshot?`
+    #[slot]
     pub fn mk_snapshot_q(output0: lean_obj::LString, ctx1: lean_types::lean::core_m::Context, st2: lean_types::lean::core_m::State, desc3: lean_obj::LString) -> lean_types::Option<lean_types::lean::language::basic::SnapshotTree> = "l_Lean_Core_mkSnapshot_x3f";
     /// `Lean.instMonadRuntimeExceptionStateRefT'`
+    #[slot]
     pub fn inst_monad_runtime_exception_state_ref_t_prime<T0: lean_obj::Value>(inst3: lean_types::lean::core_m::MonadRuntimeException<T0>) -> lean_types::lean::core_m::MonadRuntimeException<lean_obj::Obj> = "l_Lean_instMonadRuntimeExceptionStateRefT_x27"(_, _, _, inst3);
     /// `Lean.OptionFlags.implicitBump`
+    #[slot]
     pub fn implicit_bump(f0: u16) -> bool = "l_Lean_OptionFlags_implicitBump";
     /// `Lean.Core.checkMaxHeartbeats`
+    #[slot]
     pub fn check_max_heartbeats(m: &mut lean_types::monad::CoreM<'_>, module_name0: lean_obj::LString) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Core_checkMaxHeartbeats"(module_name0, m..2);
     /// `Lean.Core.checkMaxHeartbeatsCore`
+    #[slot]
     pub fn check_max_heartbeats_core(m: &mut lean_types::monad::CoreM<'_>, module_name0: lean_obj::LString, option_name1: lean_types::init::prelude::Name, max2: &lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Core_checkMaxHeartbeatsCore"(module_name0, option_name1, max2, m..2);
     /// `Lean.Core.modifyCache`
+    #[slot]
     pub fn modify_cache(m: &mut lean_types::monad::CoreM<'_>, f0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Core_modifyCache"(f0, m..2);
     /// `Lean.mkAuxDeclName`
+    #[slot]
     pub fn mk_aux_decl_name<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>, inst3: lean_types::lean::core_m::MonadDeclNameGenerator<T0>, kind4: lean_types::init::prelude::Name) -> T0 = "l_Lean_mkAuxDeclName"(_, inst1, inst2, inst3, kind4);
     /// `Lean.Core.modifyInstLevelTypeCache`
+    #[slot]
     pub fn modify_inst_level_type_cache(m: &mut lean_types::monad::CoreM<'_>, f0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Core_modifyInstLevelTypeCache"(f0, m..2);
     /// `Lean.Core.resetMessageLog`
+    #[slot]
     pub fn reset_message_log(m: &mut lean_types::monad::CoreM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Core_resetMessageLog"(m..2);
     /// `Lean.mkArrow`
+    #[slot]
     pub fn mk_arrow(m: &mut lean_types::monad::CoreM<'_>, d0: lean_types::lean::expr::Expr, b1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_mkArrow"(d0, b1, m..2);
     /// `Lean.instMonadDeclNameGeneratorOfMonadLift`
+    #[slot]
     pub fn inst_monad_decl_name_generator_of_monad_lift<T0: lean_obj::Value, T1: lean_obj::Value>(inst2: lean_types::init::prelude::MonadLift<T1>, inst3: lean_types::lean::core_m::MonadDeclNameGenerator<T0>) -> lean_types::lean::core_m::MonadDeclNameGenerator<T1> = "l_Lean_instMonadDeclNameGeneratorOfMonadLift"(_, _, inst2, inst3);
     /// `Lean.Core.throwMaxHeartbeat`
+    #[slot]
     pub fn throw_max_heartbeat(m: &mut lean_types::monad::CoreM<'_>, module_name0: lean_types::init::prelude::Name, option_name1: lean_types::init::prelude::Name, max2: &lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Core_throwMaxHeartbeat"(module_name0, option_name1, max2, m..2);
     /// `Lean.OptionFlags.reducibleClassField`
+    #[slot]
     pub fn reducible_class_field(f0: u16) -> bool = "l_Lean_OptionFlags_reducibleClassField";
     /// `Lean.Core.withFreshMacroScope`
+    #[slot]
     pub fn with_fresh_macro_scope<T0: lean_obj::Value>(m: &mut lean_types::monad::CoreM<'_>, x1: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Core_withFreshMacroScope"(_, x1, m..2);
     /// `Lean.mapCoreM`
+    #[slot]
     pub fn map_core_m<T0: lean_obj::Value>(inst1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, T0>, inst2: lean_types::init::prelude::Monad<T0>, f3: lean_obj::Obj, x5: T0) -> T0 = "l_Lean_mapCoreM"(_, inst1, inst2, f3, _, x5);
     /// `Lean.OptionFlags.lazyWhnfCore`
+    #[slot]
     pub fn lazy_whnf_core(f0: u16) -> bool = "l_Lean_OptionFlags_lazyWhnfCore";
     /// `Lean.Core.liftIOCore`
+    #[slot]
     pub fn lift_io_core<T0: lean_obj::Value>(m: &mut lean_types::monad::CoreM<'_>, x1: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Core_liftIOCore"(_, x1, m..2);
     /// `Lean.Core.CoreM.toIO'`
+    #[slot]
     pub fn to_io_prime<T0: lean_obj::Value>(x1: lean_obj::Obj, ctx2: lean_types::lean::core_m::Context, s3: lean_types::lean::core_m::State) -> core::result::Result<T0, lean_types::init::system::io_error::Error> = "l_Lean_Core_CoreM_toIO_x27"(_, x1, ctx2, s3);
     /// `Lean.Core.logSnapshotTask`
+    #[slot]
     pub fn log_snapshot_task(m: &mut lean_types::monad::CoreM<'_>, task0: lean_types::lean::language::basic::SnapshotTask<lean_types::lean::language::basic::SnapshotTree>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Core_logSnapshotTask"(task0, m..2);
     /// `Lean.DeclNameGenerator.mkUniqueName`
+    #[slot]
     pub fn mk_unique_name(env0: lean_types::lean::environment::LeanEnvironment, g1: lean_types::lean::core_m::DeclNameGenerator, infix2: lean_types::init::prelude::Name) -> lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean::core_m::DeclNameGenerator> = "l_Lean_DeclNameGenerator_mkUniqueName";
     /// `Lean.Core.withRestoreOrSaveFull`
+    #[slot]
     pub fn with_restore_or_save_full<T0: lean_obj::Value>(m: &mut lean_types::monad::CoreM<'_>, reusable_result_q1: lean_types::Option<lean_types::Prod<T0, lean_types::lean::core_m::SavedState>>, act2: lean_obj::Obj) -> core::result::Result<lean_types::Prod<T0, lean_types::lean::core_m::SavedState>, lean_types::lean::exception::Exception> = "l_Lean_Core_withRestoreOrSaveFull"(_, reusable_result_q1, act2, m..2);
     /// `Lean.ImportM.runCoreM`
+    #[slot]
     pub fn run_core_m<T0: lean_obj::Value>(x1: lean_obj::Obj, a2: &lean_types::lean::environment::Context) -> core::result::Result<T0, lean_types::init::system::io_error::Error> = "l_Lean_ImportM_runCoreM"(_, x1, a2);
     /// `Lean.DeclNameGenerator.next`
+    #[slot]
     pub fn next(g0: lean_types::lean::core_m::DeclNameGenerator) -> lean_types::lean::core_m::DeclNameGenerator = "l_Lean_DeclNameGenerator_next";
     /// `_private.Lean.CoreM.0.Lean.compileDeclsImpl`
+    #[slot]
     pub fn compile_decls_impl(m: &mut lean_types::monad::CoreM<'_>, decl_names0: lean_obj::LArray<lean_types::init::prelude::Name>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_CoreM_0__Lean_compileDeclsImpl"(decl_names0, m..2);
     /// `Lean.OptionFlags.respectTransparency`
+    #[slot]
     pub fn respect_transparency(f0: u16) -> bool = "l_Lean_OptionFlags_respectTransparency";
     /// `Lean.Exception.isRuntime`
+    #[slot]
     pub fn is_runtime(ex0: lean_types::lean::exception::Exception) -> bool = "l_Lean_Exception_isRuntime";
     /// `Lean.withDeclNameForAuxNaming`
+    #[slot]
     pub fn with_decl_name_for_aux_naming<T0: lean_obj::Value>(inst2: lean_types::init::prelude::Monad<T0>, inst3: lean_types::init::control::except::MonadFinally<T0>, inst4: lean_types::lean::core_m::MonadDeclNameGenerator<T0>, name5: lean_types::init::prelude::Name, x6: T0) -> T0 = "l_Lean_withDeclNameForAuxNaming"(_, _, inst2, inst3, inst4, name5, x6);
     /// `Lean.Core.instMonadWithOptionsCoreM.reportViolation`
+    #[slot]
     pub fn report_violation(a0: lean_types::lean::data::options::Options) -> lean_types::lean::data::options::Options = "l_Lean_Core_instMonadWithOptionsCoreM_reportViolation";
     /// `Lean.withAtLeastMaxRecDepth`
+    #[slot]
     pub fn with_at_least_max_rec_depth<T0: lean_obj::Value>(inst2: lean_types::init::prelude::MonadFunctorT<lean_obj::Obj, T0>, max3: lean_obj::Nat, a4: T0) -> T0 = "l_Lean_withAtLeastMaxRecDepth"(_, _, inst2, max3, a4);
     /// `Lean.isDiagnosticsEnabled`
+    #[slot]
     pub fn is_diagnostics_enabled(m: &mut lean_types::monad::CoreM<'_>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_isDiagnosticsEnabled"(m..2);
     /// `Lean.instMonadRuntimeExceptionReaderT`
+    #[slot]
     pub fn inst_monad_runtime_exception_reader_t<T0: lean_obj::Value>(inst2: lean_types::lean::core_m::MonadRuntimeException<T0>) -> lean_types::lean::core_m::MonadRuntimeException<lean_obj::Obj> = "l_Lean_instMonadRuntimeExceptionReaderT"(_, _, inst2);
     /// `Lean.DeclNameGenerator.ofPrefix`
+    #[slot]
     pub fn of_prefix(name_prefix0: lean_types::init::prelude::Name) -> lean_types::lean::core_m::DeclNameGenerator = "l_Lean_DeclNameGenerator_ofPrefix";
     /// `Lean.getDiag`
+    #[slot]
     pub fn get_diag(opts0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getDiag";
     /// `Lean.OptionFlags.lazyProjDelta`
+    #[slot]
     pub fn lazy_proj_delta(f0: u16) -> bool = "l_Lean_OptionFlags_lazyProjDelta";
     /// `Lean.Core.getAndEmptySnapshotTasks`
+    #[slot]
     pub fn get_and_empty_snapshot_tasks(m: &mut lean_types::monad::CoreM<'_>) -> core::result::Result<lean_obj::LArray<lean_types::lean::language::basic::SnapshotTask<lean_types::lean::language::basic::SnapshotTree>>, lean_types::lean::exception::Exception> = "l_Lean_Core_getAndEmptySnapshotTasks"(m..2);
     /// `Lean.recordExtGenAccess`
+    #[slot]
     pub fn record_ext_gen_access<T0: lean_obj::Value>(m: &mut lean_types::monad::CoreM<'_>, ext1: lean_types::lean::environment::EnvExtension<T0>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_recordExtGenAccess"(_, ext1, m..2);
     /// `Lean.Core.wrapAsync`
+    #[slot]
     pub fn wrap_async(m: &mut lean_types::monad::CoreM<'_>, act2: lean_obj::Obj, cancel_tk_q3: lean_types::Option<lean_types::init::system::cancel_token::CancelToken>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Core_wrapAsync"(_, _, act2, cancel_tk_q3, m..2);
 }
 lean_obj::global! {

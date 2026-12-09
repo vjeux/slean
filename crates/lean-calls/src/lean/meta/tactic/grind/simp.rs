@@ -2,27 +2,39 @@
 // `Lean.Meta.Tactic.Grind.Simp`: 12 imports.
 lean_obj::import! {
     /// `_private.Lean.Meta.Tactic.Grind.Simp.0.Lean.Meta.Grind.symDSimpCore`
+    #[slot]
     pub fn sym_d_simp_core(m: &mut lean_types::monad::GrindM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Simp_0__Lean_Meta_Grind_symDSimpCore"(e0, m..9);
     /// `_private.Lean.Meta.Tactic.Grind.Simp.0.Lean.Meta.Grind.legacySimpCore`
+    #[slot]
     pub fn legacy_simp_core(m: &mut lean_types::monad::GrindM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Result, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Simp_0__Lean_Meta_Grind_legacySimpCore"(e0, m..9);
     /// `Lean.Meta.Grind.symNorm`
+    #[slot]
     pub fn sym_norm(m: &mut lean_types::monad::SymM<'_>, e0: lean_types::lean::expr::Expr, methods1: lean_types::lean::meta::sym::simp::simp_m::Methods, dmethods2: lean_types::lean::meta::sym::d_simp::d_simp_m::Methods, s3: lean_types::lean::meta::sym::simp::simp_m::State, ds4: lean_types::lean::meta::sym::d_simp::d_simp_m::State) -> core::result::Result<lean_types::Prod<lean_types::lean::meta::tactic::simp::types::Result, lean_types::Prod<lean_types::lean::meta::sym::simp::simp_m::State, lean_types::lean::meta::sym::d_simp::d_simp_m::State>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_symNorm"(e0, methods1, dmethods2, s3, ds4, m..6);
     /// `Lean.Meta.Grind.pushNewFact`
+    #[slot]
     pub fn push_new_fact(m: &mut lean_types::monad::GoalM<'_>, proof0: lean_types::lean::expr::Expr, generation1: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_pushNewFact"(proof0, generation1, m..10);
     /// `Lean.Meta.Grind.preprocessLight`
+    #[slot]
     pub fn preprocess_light(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_preprocessLight"(e0, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Simp.0.Lean.Meta.Grind.symSimpCore`
+    #[slot]
     pub fn sym_simp_core(m: &mut lean_types::monad::GrindM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Result, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Simp_0__Lean_Meta_Grind_symSimpCore"(e0, m..9);
     /// `Lean.Meta.Grind.preprocessImpl`
+    #[slot]
     pub fn preprocess_impl(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Result, lean_types::lean::exception::Exception> = "lean_grind_preprocess"(e0, m..10 owned(0, 1, 2, 3, 4, 5, 6, 7, 8, 9));
     /// `Lean.Meta.Grind.dsimpCore`
+    #[slot]
     pub fn dsimp_core(m: &mut lean_types::monad::GrindM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_dsimpCore"(e0, m..9);
     /// `Lean.Meta.Grind.pushNewFact'`
+    #[slot]
     pub fn push_new_fact_prime(m: &mut lean_types::monad::GoalM<'_>, prop0: lean_types::lean::expr::Expr, proof1: lean_types::lean::expr::Expr, generation2: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_pushNewFact_x27"(prop0, proof1, generation2, m..10);
     /// `Lean.Meta.Grind.simpCore`
+    #[slot]
     pub fn simp_core(m: &mut lean_types::monad::GrindM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Result, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_simpCore"(e0, m..9);
     /// `_private.Lean.Meta.Tactic.Grind.Simp.0.Lean.Meta.Grind.legacyDSimpCore`
+    #[slot]
     pub fn legacy_d_simp_core(m: &mut lean_types::monad::GrindM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Simp_0__Lean_Meta_Grind_legacyDSimpCore"(e0, m..9);
     /// `Lean.Meta.Grind.isLegacyNormalizer`
+    #[slot]
     pub fn is_legacy_normalizer(m: &mut lean_types::monad::CoreM<'_>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_isLegacyNormalizer"(m..2);
 }

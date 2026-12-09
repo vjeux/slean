@@ -2,18 +2,25 @@
 // `Lean.Meta.Tactic.Grind.Arith.CommRing.PP`: 7 imports.
 lean_obj::import! {
     /// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.ppDiseqs?`
+    #[slot]
     pub fn pp_diseqs_q(a0: lean_types::lean::meta::tactic::grind::arith::comm_ring::pp::RingInfo, a1: &lean_types::lean::meta::basic::Context, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a3: &lean_types::lean::core_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Prod<lean_types::Option<lean_types::lean::message::MessageData>, lean_types::lean::meta::tactic::grind::arith::comm_ring::pp::RingInfo>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_PP_0__Lean_Meta_Grind_Arith_CommRing_ppDiseqs_x3f";
     /// `Lean.Meta.Grind.Arith.CommRing.pp?`
+    #[slot]
     pub fn pp_q(m: &mut lean_types::monad::MetaM<'_>, goal0: &lean_types::lean::meta::tactic::grind::types::Goal, rings1: &lean_obj::LArray<lean_types::lean::meta::sym::arith::types::CommRing>) -> core::result::Result<lean_types::Option<lean_types::lean::message::MessageData>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_pp_x3f"(goal0, rings1, m..4);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.ppRing?`
+    #[slot]
     pub fn pp_ring_q(a0: lean_types::lean::meta::tactic::grind::arith::comm_ring::pp::RingInfo, a1: &lean_types::lean::meta::basic::Context, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a3: &lean_types::lean::core_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Prod<lean_types::Option<lean_types::lean::message::MessageData>, lean_types::lean::meta::tactic::grind::arith::comm_ring::pp::RingInfo>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_PP_0__Lean_Meta_Grind_Arith_CommRing_ppRing_x3f";
     /// `Lean.Meta.Grind.Arith.CommRing.addThresholdMessage`
+    #[slot]
     pub fn add_threshold_message(goal0: &lean_types::lean::meta::tactic::grind::types::Goal, c1: lean_types::init::grind::config::Config, msgs2: lean_obj::LArray<lean_types::lean::message::MessageData>) -> core::result::Result<lean_obj::LArray<lean_types::lean::message::MessageData>, lean_types::init::system::io_error::Error> = "l_Lean_Meta_Grind_Arith_CommRing_addThresholdMessage";
     /// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.push`
+    #[slot]
     pub fn push(msgs0: lean_obj::LArray<lean_types::lean::message::MessageData>, msg_q1: lean_types::Option<lean_types::lean::message::MessageData>) -> lean_obj::LArray<lean_types::lean::message::MessageData> = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_PP_0__Lean_Meta_Grind_Arith_CommRing_push";
     /// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.ppBasis?`
+    #[slot]
     pub fn pp_basis_q(a0: lean_types::lean::meta::tactic::grind::arith::comm_ring::pp::RingInfo, a1: &lean_types::lean::meta::basic::Context, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a3: &lean_types::lean::core_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Prod<lean_types::Option<lean_types::lean::message::MessageData>, lean_types::lean::meta::tactic::grind::arith::comm_ring::pp::RingInfo>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_PP_0__Lean_Meta_Grind_Arith_CommRing_ppBasis_x3f";
     /// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.toOption`
+    #[slot]
     pub fn to_option(cls0: lean_types::init::prelude::Name, header1: &lean_types::Thunk<lean_types::lean::message::MessageData>, msgs2: lean_obj::LArray<lean_types::lean::message::MessageData>) -> lean_types::Option<lean_types::lean::message::MessageData> = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_PP_0__Lean_Meta_Grind_Arith_CommRing_toOption";
 }
 lean_obj::global! {

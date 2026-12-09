@@ -2,5 +2,6 @@
 // `Lean.Meta.Tactic.Grind.Arith.Cutsat.Norm`: 1 imports.
 lean_obj::import! {
     /// `Lean.Meta.Grind.Arith.Cutsat.toLinearExpr`
+    #[slot]
     pub fn to_linear_expr(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr, generation1: lean_obj::Nat) -> core::result::Result<lean_types::init::data::int::linear::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_toLinearExpr"(e0, generation1, m..10);
 }

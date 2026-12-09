@@ -13,6 +13,7 @@
 // skipped `_private.Lean.Util.SafeExponentiation.0.Lean.initFn._closed_2._@.Lean.Util.SafeExponentiation.3025597618._hygCtx._hyg.4`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.checkExponent`
+    #[slot]
     pub fn check_exponent(m: &mut lean_types::monad::CoreM<'_>, n0: lean_obj::Nat, warning1: bool) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_checkExponent"(n0, warning1, m..2);
 }
 lean_obj::global! {

@@ -7,10 +7,13 @@
 // skipped `_private.Lean.Modifiers.0.Lean.initFn._closed_0._@.Lean.Modifiers.2938752216._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.addProtected`
+    #[slot]
     pub fn add_protected(env0: lean_types::lean::environment::LeanEnvironment, n1: lean_types::init::prelude::Name) -> lean_types::lean::environment::LeanEnvironment = "l_Lean_addProtected";
     /// `Lean.mkPrivateName`
+    #[slot]
     pub fn mk_private_name(env0: &lean_types::lean::environment::LeanEnvironment, n1: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name = "l_Lean_mkPrivateName";
     /// `Lean.isProtected`
+    #[slot]
     pub fn is_protected(env0: lean_types::lean::environment::LeanEnvironment, n1: lean_types::init::prelude::Name) -> bool = "l_Lean_isProtected";
 }
 lean_obj::global! {

@@ -56,6 +56,7 @@
 // skipped `Lean.PersistentHashMap.insert._at_.Lean.Compiler.LCNF.CacheExtension.register._at_._private.Lean.Compiler.LCNF.BaseTypes.0.Lean.Compiler.LCNF.initFn.«_@».Lean.Compiler.LCNF.BaseTypes.124699504._hygCtx._hyg.2.spec_0.spec_0._redArg`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.Compiler.LCNF.getOtherDeclBaseType`
+    #[slot]
     pub fn get_other_decl_base_type(m: &mut lean_types::monad::CoreM<'_>, decl_name0: lean_types::init::prelude::Name, us1: lean_types::List<lean_types::lean::level::Level>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_getOtherDeclBaseType"(decl_name0, us1, m..2);
 }
 lean_obj::global! {

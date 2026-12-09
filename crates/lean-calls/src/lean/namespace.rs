@@ -123,10 +123,13 @@
 // skipped `Std.DHashMap.Internal.AssocList.Const.alter._at_.Std.DHashMap.Internal.Raw₀.Const.alter._at_._private.Lean.Namespace.0.Lean.initFn.«_@».Lean.Namespace.2944694996._hygCtx._hyg.2.spec_1.spec_5._lam_0._boxed`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.Environment.getNamespaces`
+    #[slot]
     pub fn get_namespaces(env0: lean_types::lean::environment::LeanEnvironment) -> lean_types::init::data::iterators::basic::Iter<lean_obj::Obj, lean_types::init::prelude::Name> = "l_Lean_Environment_getNamespaces";
     /// `Lean.Environment.registerNamespace`
+    #[slot]
     pub fn register_namespace(env0: lean_types::lean::environment::LeanEnvironment, n1: lean_types::init::prelude::Name) -> lean_types::lean::environment::LeanEnvironment = "l_Lean_Environment_registerNamespace";
     /// `Lean.Environment.isNamespace`
+    #[slot]
     pub fn is_namespace(env0: lean_types::lean::environment::LeanEnvironment, n1: &lean_types::init::prelude::Name) -> bool = "l_Lean_Environment_isNamespace";
 }
 lean_obj::global! {

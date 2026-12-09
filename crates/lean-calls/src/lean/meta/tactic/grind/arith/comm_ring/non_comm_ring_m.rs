@@ -2,18 +2,25 @@
 // `Lean.Meta.Tactic.Grind.Arith.CommRing.NonCommRingM`: 7 imports.
 lean_obj::import! {
     /// `Lean.Meta.Grind.Arith.CommRing.NonCommRingM.getRingState`
+    #[slot]
     pub fn get_ring_state(m: &mut lean_types::monad::NonCommRingM<'_>) -> core::result::Result<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingState, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_NonCommRingM_getRingState"(m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.NonCommRingM.run`
+    #[slot]
     pub fn run<T0: lean_obj::Value>(m: &mut lean_types::monad::GoalM<'_>, ring_id1: lean_obj::Nat, x2: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_NonCommRingM_run"(_, ring_id1, x2, m..10);
     /// `Lean.Meta.Grind.Arith.CommRing.setTermNonCommRingId`
+    #[slot]
     pub fn set_term_non_comm_ring_id(m: &mut lean_types::monad::NonCommRingM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_setTermNonCommRingId"(e0, m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.NonCommRingM.modifyRing`
+    #[slot]
     pub fn modify_ring(m: &mut lean_types::monad::NonCommRingM<'_>, f0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_NonCommRingM_modifyRing"(f0, m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.NonCommRingM.modifyRingState`
+    #[slot]
     pub fn modify_ring_state(m: &mut lean_types::monad::NonCommRingM<'_>, f0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_NonCommRingM_modifyRingState"(f0, m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.NonCommRingM.getRing`
+    #[slot]
     pub fn get_ring(m: &mut lean_types::monad::NonCommRingM<'_>) -> core::result::Result<lean_types::lean::meta::sym::arith::types::Ring, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_NonCommRingM_getRing"(m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.getTermNonCommRingId?`
+    #[slot]
     pub fn get_term_non_comm_ring_id_q(m: &mut lean_types::monad::GoalM<'_>, e0: &lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_getTermNonCommRingId_x3f"(e0, m..10);
 }
 lean_obj::global! {

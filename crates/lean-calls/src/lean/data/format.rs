@@ -23,14 +23,19 @@
 // skipped `_private.Lean.Data.Format.0.Lean.Std.Format.initFn.«_@».Lean.Data.Format.3484694372._hygCtx._hyg.4._boxed`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.Std.Format.getUnicode`
+    #[slot]
     pub fn get_unicode(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_Std_Format_getUnicode";
     /// `Lean.Std.Format.getIndent`
+    #[slot]
     pub fn get_indent(o0: &lean_types::lean::data::options::Options) -> lean_obj::Nat = "l_Lean_Std_Format_getIndent";
     /// `Lean.Std.Format.getWidth`
+    #[slot]
     pub fn get_width(o0: &lean_types::lean::data::options::Options) -> lean_obj::Nat = "l_Lean_Std_Format_getWidth";
     /// `Lean.formatKVMap`
+    #[slot]
     pub fn format_kv_map(m0: lean_types::lean::data::kv_map::KVMap) -> lean_types::init::data::format::basic::Format = "l_Lean_formatKVMap";
     /// `Lean.Std.Format.pretty'`
+    #[slot]
     pub fn pretty_prime(f0: lean_types::init::data::format::basic::Format, o1: &lean_types::lean::data::options::Options) -> lean_obj::LString = "l_Lean_Std_Format_pretty_x27";
 }
 lean_obj::global! {

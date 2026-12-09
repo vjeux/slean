@@ -2,17 +2,24 @@
 // `Lean.Meta.Tactic.Unfold`: 7 imports.
 lean_obj::import! {
     /// `Lean.Meta.unfold`
+    #[slot]
     pub fn unfold(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr, decl_name1: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Result, lean_types::lean::exception::Exception> = "l_Lean_Meta_unfold"(e0, decl_name1, m..4);
     /// `Lean.Meta.zetaDeltaTarget`
+    #[slot]
     pub fn zeta_delta_target(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, decl_f_var_id1: lean_types::lean::expr::FVarId) -> core::result::Result<lean_types::lean::expr::MVarId, lean_types::lean::exception::Exception> = "l_Lean_Meta_zetaDeltaTarget"(mvar_id0, decl_f_var_id1, m..4);
     /// `Lean.Meta.zetaDeltaLocalDecl`
+    #[slot]
     pub fn zeta_delta_local_decl(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, fvar_id1: lean_types::lean::expr::FVarId, decl_f_var_id2: lean_types::lean::expr::FVarId) -> core::result::Result<lean_types::lean::expr::MVarId, lean_types::lean::exception::Exception> = "l_Lean_Meta_zetaDeltaLocalDecl"(mvar_id0, fvar_id1, decl_f_var_id2, m..4);
     /// `Lean.Meta.unfoldLocalDecl`
+    #[slot]
     pub fn unfold_local_decl(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, fvar_id1: lean_types::lean::expr::FVarId, decl_name2: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::expr::MVarId, lean_types::lean::exception::Exception> = "l_Lean_Meta_unfoldLocalDecl"(mvar_id0, fvar_id1, decl_name2, m..4);
     /// `_private.Lean.Meta.Tactic.Unfold.0.Lean.Meta.getSimpUnfoldContext`
+    #[slot]
     pub fn get_simp_unfold_context(m: &mut lean_types::monad::MetaM<'_>) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Context, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Unfold_0__Lean_Meta_getSimpUnfoldContext"(m..4);
     /// `_private.Lean.Meta.Tactic.Unfold.0.Lean.Meta.unfold.pre`
+    #[slot]
     pub fn pre(m: &mut lean_types::monad::MetaSimpM<'_>, unfold_thm0: lean_types::init::prelude::Name, e1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Step, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Unfold_0__Lean_Meta_unfold_pre"(unfold_thm0, e1, m..7);
     /// `Lean.Meta.unfoldTarget`
+    #[slot]
     pub fn unfold_target(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, decl_name1: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::expr::MVarId, lean_types::lean::exception::Exception> = "l_Lean_Meta_unfoldTarget"(mvar_id0, decl_name1, m..4);
 }

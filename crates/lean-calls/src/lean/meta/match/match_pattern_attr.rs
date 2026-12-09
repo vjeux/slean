@@ -81,10 +81,13 @@
 // skipped `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.Meta.Match.MatchPatternAttr.0.Lean.initFn.«_@».Lean.Meta.Match.MatchPatternAttr.2799799417._hygCtx._hyg.2.spec_0.spec_0.spec_2.spec_5.spec_6.spec_7._redArg._closed_12`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `_private.Lean.Meta.Match.MatchPatternAttr.0.Lean.matchPatternAttr._regBuiltin.Lean.matchPatternAttr.docString_1`
+    #[slot]
     pub fn doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Meta_Match_MatchPatternAttr_0__Lean_matchPatternAttr___regBuiltin_Lean_matchPatternAttr_docString__1";
     /// `_private.Lean.Meta.Match.MatchPatternAttr.0.Lean.matchPatternAttr._regBuiltin.Lean.matchPatternAttr.declRange_3`
+    #[slot]
     pub fn decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Meta_Match_MatchPatternAttr_0__Lean_matchPatternAttr___regBuiltin_Lean_matchPatternAttr_declRange__3";
     /// `Lean.hasMatchPatternAttribute`
+    #[slot]
     pub fn has_match_pattern_attribute(env0: lean_types::lean::environment::LeanEnvironment, n1: lean_types::init::prelude::Name) -> bool = "l_Lean_hasMatchPatternAttribute";
 }
 lean_obj::global! {

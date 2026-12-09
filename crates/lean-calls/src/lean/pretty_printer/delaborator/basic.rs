@@ -199,98 +199,145 @@
 // skipped `Lean.PrettyPrinter.Delaborator._aux_Lean_PrettyPrinter_Delaborator_Basic___macroRules_Lean_PrettyPrinter_Delaborator_attrApp_delab__1`: an auxiliary declaration (`_aux_Lean_PrettyPrinter_Delaborator_Basic___macroRules_Lean_PrettyPrinter_Delaborator_attrApp_delab__1`)
 lean_obj::import! {
     /// `Lean.PrettyPrinter.Delaborator.withBindingBodyUnusedName`
+    #[slot]
     pub fn with_binding_body_unused_name<T0: lean_obj::Value>(m: &mut lean_types::monad::DelabM<'_>, d1: lean_obj::Obj, preserve_name2: bool, avoid3: &lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_withBindingBodyUnusedName"(_, d1, preserve_name2, avoid3, m..6);
     /// `_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.addTermInfo.mkTermInfo`
+    #[slot]
     pub fn mk_term_info(m: &mut lean_types::monad::DelabM<'_>, stx0: lean_types::init::prelude::Syntax, e1: lean_types::lean::expr::Expr, is_binder2: bool) -> core::result::Result<lean_types::lean::elab::info_tree::types::TermInfo, lean_types::lean::exception::Exception> = "l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_addTermInfo_mkTermInfo"(stx0, e1, is_binder2, m..6);
     /// `Lean.PrettyPrinter.delab`
+    #[slot]
     pub fn pretty_printer_delab(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr, options_per_pos1: lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_types::lean::data::options::Options>) -> core::result::Result<lean_types::init::prelude::TSyntax, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_delab"(e0, options_per_pos1, m..4);
     /// `Lean.PrettyPrinter.Delaborator.getPPOption`
+    #[slot]
     pub fn get_pp_option<T0: lean_obj::Value>(m: &mut lean_types::monad::DelabM<'_>, opt1: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_getPPOption"(_, opt1, m..6);
     /// `_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.delabAttribute._regBuiltin.Lean.PrettyPrinter.Delaborator.delabAttribute.declRange_3`
+    #[slot]
     pub fn delab_attribute_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_delabAttribute___regBuiltin_Lean_PrettyPrinter_Delaborator_delabAttribute_declRange__3";
     /// `_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.delabAttribute._regBuiltin.Lean.PrettyPrinter.Delaborator.delabAttribute.docString_1`
+    #[slot]
     pub fn delab_attribute_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_delabAttribute___regBuiltin_Lean_PrettyPrinter_Delaborator_delabAttribute_docString__1";
     /// `Lean.PrettyPrinter.Delaborator.instInhabitedDelabM`
+    #[slot]
     pub fn inst_inhabited_delab_m() -> lean_types::init::prelude::Inhabited<lean_obj::Obj> = "l_Lean_PrettyPrinter_Delaborator_instInhabitedDelabM"(_);
     /// `Lean.PrettyPrinter.Delaborator.OmissionReason.toString`
+    #[slot]
     pub fn to_string(a0: &lean_types::lean::pretty_printer::delaborator::basic::OmissionReason) -> lean_obj::LString = "l_Lean_PrettyPrinter_Delaborator_OmissionReason_toString";
     /// `Lean.PrettyPrinter.Delaborator.OmissionReason.deep.elim`
+    #[slot]
     pub fn deep_elim<T0: lean_obj::Value>(t1: lean_types::lean::pretty_printer::delaborator::basic::OmissionReason, deep3: T0) -> T0 = "l_Lean_PrettyPrinter_Delaborator_OmissionReason_deep_elim"(_, t1, _, deep3);
     /// `Lean.PrettyPrinter.Delaborator.shouldOmitExpr`
+    #[slot]
     pub fn should_omit_expr(m: &mut lean_types::monad::DelabM<'_>, e0: &lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_shouldOmitExpr"(e0, m..6);
     /// `Lean.PrettyPrinter.Delaborator.OmissionReason.string.elim`
+    #[slot]
     pub fn string_elim<T0: lean_obj::Value>(t1: lean_types::lean::pretty_printer::delaborator::basic::OmissionReason, string3: lean_obj::Obj) -> T0 = "l_Lean_PrettyPrinter_Delaborator_OmissionReason_string_elim"(_, t1, _, string3);
     /// `Lean.PrettyPrinter.Delaborator.omission`
+    #[slot]
     pub fn omission(m: &mut lean_types::monad::DelabM<'_>, reason0: &lean_types::lean::pretty_printer::delaborator::basic::OmissionReason) -> core::result::Result<lean_types::init::prelude::TSyntax, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_omission"(reason0, m..6);
     /// `Lean.PrettyPrinter.Delaborator.annotateTermInfoUnlessAnnotated`
+    #[slot]
     pub fn annotate_term_info_unless_annotated(m: &mut lean_types::monad::DelabM<'_>, stx0: lean_types::init::prelude::TSyntax) -> core::result::Result<lean_types::init::prelude::TSyntax, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_annotateTermInfoUnlessAnnotated"(stx0, m..6);
     /// `Lean.PrettyPrinter.Delaborator.withAnnotateTermInfoUnlessAnnotated`
+    #[slot]
     pub fn with_annotate_term_info_unless_annotated(m: &mut lean_types::monad::DelabM<'_>, d0: lean_obj::Obj) -> core::result::Result<lean_types::init::prelude::TSyntax, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_withAnnotateTermInfoUnlessAnnotated"(d0, m..6);
     /// `Lean.PrettyPrinter.Delaborator.OmissionReason.maxSteps.elim`
+    #[slot]
     pub fn max_steps_elim<T0: lean_obj::Value>(t1: lean_types::lean::pretty_printer::delaborator::basic::OmissionReason, max_steps3: T0) -> T0 = "l_Lean_PrettyPrinter_Delaborator_OmissionReason_maxSteps_elim"(_, t1, _, max_steps3);
     /// `Lean.PrettyPrinter.Delaborator.shouldOmitProof`
+    #[slot]
     pub fn should_omit_proof(m: &mut lean_types::monad::DelabM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_shouldOmitProof"(e0, m..6);
     /// `Lean.PrettyPrinter.Delaborator.orElse`
+    #[slot]
     pub fn or_else<T0: lean_obj::Value>(m: &mut lean_types::monad::DelabM<'_>, d11: lean_obj::Obj, d22: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_orElse"(_, d11, d22, m..6);
     /// `Lean.PrettyPrinter.Delaborator.OmissionReason.proof.elim`
+    #[slot]
     pub fn proof_elim<T0: lean_obj::Value>(t1: lean_types::lean::pretty_printer::delaborator::basic::OmissionReason, proof3: T0) -> T0 = "l_Lean_PrettyPrinter_Delaborator_OmissionReason_proof_elim"(_, t1, _, proof3);
     /// `Lean.PrettyPrinter.Delaborator.getExprKind`
+    #[slot]
     pub fn get_expr_kind(m: &mut lean_types::monad::DelabM<'_>) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_getExprKind"(m..6);
     /// `Lean.PrettyPrinter.Delaborator.isShallowExpression`
+    #[slot]
     pub fn is_shallow_expression(threshold0: &lean_obj::Nat, e1: &lean_types::lean::expr::Expr) -> bool = "l_Lean_PrettyPrinter_Delaborator_isShallowExpression";
     /// `Lean.PrettyPrinter.Delaborator.addTermInfo`
+    #[slot]
     pub fn add_term_info(m: &mut lean_types::monad::DelabM<'_>, pos0: lean_obj::Nat, stx1: lean_types::init::prelude::Syntax, e2: lean_types::lean::expr::Expr, is_binder3: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_addTermInfo"(pos0, stx1, e2, is_binder3, m..6);
     /// `Lean.PrettyPrinter.Delaborator.instOrElseDelabM`
+    #[slot]
     pub fn inst_or_else_delab_m() -> lean_types::init::prelude::OrElse<lean_obj::Obj> = "l_Lean_PrettyPrinter_Delaborator_instOrElseDelabM"(_);
     /// `Lean.PrettyPrinter.Delaborator.addDelabTermInfo`
+    #[slot]
     pub fn add_delab_term_info(m: &mut lean_types::monad::DelabM<'_>, pos0: lean_obj::Nat, stx1: lean_types::init::prelude::Syntax, e2: lean_types::lean::expr::Expr, is_binder3: bool, location_q4: lean_types::Option<lean_types::lean::data::declaration_range::DeclarationLocation>, doc_string_q5: lean_types::Option<lean_obj::LString>, mk_doc_string_q6: lean_types::Option<lean_obj::Obj>, explicit7: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_addDelabTermInfo"(pos0, stx1, e2, is_binder3, location_q4, doc_string_q5, mk_doc_string_q6, explicit7, m..6);
     /// `Lean.PrettyPrinter.Delaborator.delab`
+    #[slot]
     pub fn delaborator_delab(m: &mut lean_types::monad::DelabM<'_>) -> core::result::Result<lean_types::init::prelude::TSyntax, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_delab"(m..6);
     /// `Lean.PrettyPrinter.Delaborator.getUnusedName`
+    #[slot]
     pub fn get_unused_name(m: &mut lean_types::monad::DelabM<'_>, suggestion0: &lean_types::init::prelude::Name, body1: &lean_types::lean::expr::Expr, preserve_name2: bool, avoid3: &lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_getUnusedName"(suggestion0, body1, preserve_name2, avoid3, m..6);
     /// `Lean.PrettyPrinter.Delaborator.withAnnotateTermInfo`
+    #[slot]
     pub fn with_annotate_term_info(m: &mut lean_types::monad::DelabM<'_>, d0: lean_obj::Obj) -> core::result::Result<lean_types::init::prelude::TSyntax, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_withAnnotateTermInfo"(d0, m..6);
     /// `_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.getUnusedName.bodyUsesSuggestion`
+    #[slot]
     pub fn body_uses_suggestion(body0: &lean_types::lean::expr::Expr, lctx1: lean_types::lean::local_context::LocalContext, suggestion_2: lean_types::init::prelude::Name) -> bool = "l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_getUnusedName_bodyUsesSuggestion";
     /// `Lean.PrettyPrinter.Delaborator.annotateTermInfo`
+    #[slot]
     pub fn annotate_term_info(m: &mut lean_types::monad::DelabM<'_>, stx0: lean_types::init::prelude::TSyntax) -> core::result::Result<lean_types::init::prelude::TSyntax, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_annotateTermInfo"(stx0, m..6);
     /// `Lean.PrettyPrinter.Delaborator.annotatePos`
+    #[slot]
     pub fn annotate_pos(pos0: lean_obj::Nat, stx1: lean_types::init::prelude::TSyntax) -> lean_types::init::prelude::TSyntax = "l_Lean_PrettyPrinter_Delaborator_annotatePos";
     /// `Lean.PrettyPrinter.delabCore`
+    #[slot]
     pub fn delab_core<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, e1: lean_types::lean::expr::Expr, options_per_pos2: lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_types::lean::data::options::Options>, delab3: lean_obj::Obj) -> core::result::Result<lean_types::Prod<T0, lean_obj::Obj>, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_delabCore"(_, e1, options_per_pos2, delab3, m..4);
     /// `Lean.PrettyPrinter.Delaborator.mkAnnotatedIdent`
+    #[slot]
     pub fn mk_annotated_ident(m: &mut lean_types::monad::DelabM<'_>, n0: lean_types::init::prelude::Name, e1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::init::prelude::TSyntax, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_mkAnnotatedIdent"(n0, e1, m..6);
     /// `Lean.PrettyPrinter.delabLevel`
+    #[slot]
     pub fn pretty_printer_delab_level(m: &mut lean_types::monad::MetaM<'_>, l0: lean_types::lean::level::Level, prec1: &lean_obj::Nat) -> core::result::Result<lean_types::init::prelude::TSyntax, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_delabLevel"(l0, prec1, m..4);
     /// `_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.appUnexpanderAttribute._regBuiltin.Lean.PrettyPrinter.Delaborator.appUnexpanderAttribute.docString_1`
+    #[slot]
     pub fn app_unexpander_attribute_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_appUnexpanderAttribute___regBuiltin_Lean_PrettyPrinter_Delaborator_appUnexpanderAttribute_docString__1";
     /// `Lean.PrettyPrinter.Delaborator.getOptionsAtCurrPos`
+    #[slot]
     pub fn get_options_at_curr_pos(m: &mut lean_types::monad::DelabM<'_>) -> core::result::Result<lean_types::lean::data::options::Options, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_getOptionsAtCurrPos"(m..6);
     /// `Lean.PrettyPrinter.Delaborator.withIncDepth`
+    #[slot]
     pub fn with_inc_depth<T0: lean_obj::Value>(m: &mut lean_types::monad::DelabM<'_>, act1: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_withIncDepth"(_, act1, m..6);
     /// `_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.appUnexpanderAttribute._regBuiltin.Lean.PrettyPrinter.Delaborator.appUnexpanderAttribute.declRange_3`
+    #[slot]
     pub fn app_unexpander_attribute_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_appUnexpanderAttribute___regBuiltin_Lean_PrettyPrinter_Delaborator_appUnexpanderAttribute_declRange__3";
     /// `Lean.PrettyPrinter.Delaborator.delabFor`
+    #[slot]
     pub fn delab_for(m: &mut lean_types::monad::DelabM<'_>, a0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::init::prelude::TSyntax, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_delabFor"(a0, m..6);
     /// `Lean.PrettyPrinter.Delaborator.delabLevel`
+    #[slot]
     pub fn delaborator_delab_level(m: &mut lean_types::monad::DelabM<'_>, l0: lean_types::lean::level::Level, prec1: &lean_obj::Nat) -> core::result::Result<lean_types::init::prelude::TSyntax, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_delabLevel"(l0, prec1, m..6);
     /// `Lean.PrettyPrinter.Delaborator.failure`
+    #[slot]
     pub fn failure<T0: lean_obj::Value>(m: &mut lean_types::monad::DelabM<'_>) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_failure"(_, m..6);
     /// `Lean.PrettyPrinter.Delaborator.OmissionReason.ctorElim`
+    #[slot]
     pub fn ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::pretty_printer::delaborator::basic::OmissionReason, k4: lean_obj::Obj) -> T0 = "l_Lean_PrettyPrinter_Delaborator_OmissionReason_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.PrettyPrinter.Delaborator.annotateCurPos`
+    #[slot]
     pub fn annotate_cur_pos(m: &mut lean_types::monad::DelabM<'_>, stx0: lean_types::init::prelude::TSyntax) -> core::result::Result<lean_types::init::prelude::TSyntax, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_annotateCurPos"(stx0, m..6);
     /// `Lean.PrettyPrinter.Delaborator.addFieldInfo`
+    #[slot]
     pub fn add_field_info(m: &mut lean_types::monad::DelabM<'_>, pos0: lean_obj::Nat, proj_name1: lean_types::init::prelude::Name, field_name2: lean_types::init::prelude::Name, stx3: lean_types::init::prelude::Syntax, val4: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_addFieldInfo"(pos0, proj_name1, field_name2, stx3, val4, m..6);
     /// `_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.addFieldInfo.mkFieldInfo`
+    #[slot]
     pub fn mk_field_info(m: &mut lean_types::monad::DelabM<'_>, proj_name0: lean_types::init::prelude::Name, field_name1: lean_types::init::prelude::Name, stx2: lean_types::init::prelude::Syntax, val3: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::elab::info_tree::types::FieldInfo, lean_types::lean::exception::Exception> = "l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_addFieldInfo_mkFieldInfo"(proj_name0, field_name1, stx2, val3, m..6);
     /// `Lean.PrettyPrinter.Delaborator.whenNotPPOption`
+    #[slot]
     pub fn when_not_pp_option(m: &mut lean_types::monad::DelabM<'_>, opt0: lean_obj::Obj, d1: lean_obj::Obj) -> core::result::Result<lean_types::init::prelude::TSyntax, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_whenNotPPOption"(opt0, d1, m..6);
     /// `Lean.PrettyPrinter.Delaborator.addOmissionInfo`
+    #[slot]
     pub fn add_omission_info(m: &mut lean_types::monad::DelabM<'_>, pos0: lean_obj::Nat, stx1: lean_types::init::prelude::Syntax, e2: lean_types::lean::expr::Expr, reason3: &lean_types::lean::pretty_printer::delaborator::basic::OmissionReason) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_addOmissionInfo"(pos0, stx1, e2, reason3, m..6);
     /// `Lean.PrettyPrinter.Delaborator.whenPPOption`
+    #[slot]
     pub fn when_pp_option(m: &mut lean_types::monad::DelabM<'_>, opt0: lean_obj::Obj, d1: lean_obj::Obj) -> core::result::Result<lean_types::init::prelude::TSyntax, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_whenPPOption"(opt0, d1, m..6);
     /// `Lean.PrettyPrinter.Delaborator.withOptionAtCurrPos`
+    #[slot]
     pub fn with_option_at_curr_pos<T0: lean_obj::Value>(m: &mut lean_types::monad::DelabM<'_>, k1: lean_types::init::prelude::Name, v2: lean_types::lean::data::kv_map::DataValue, x3: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_withOptionAtCurrPos"(_, k1, v2, x3, m..6);
 }
 lean_obj::global! {

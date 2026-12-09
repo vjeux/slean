@@ -21,16 +21,22 @@
 // skipped `_private.Lean.Util.Profile.0.Lean.initFn._closed_4._@.Lean.Util.Profile.3464325698._hygCtx._hyg.4`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.profileit`
+    #[slot]
     pub fn profileit<T0: lean_obj::Value>(category1: &lean_obj::LString, opts2: &lean_types::lean::data::options::Options, r_fn3: lean_obj::Obj, decl4: lean_types::init::prelude::Name) -> T0 = "lean_profileit";
     /// `Lean.profileitIOUnsafe`
+    #[slot]
     pub fn profileit_io_unsafe<T0: lean_obj::Value, T1: lean_obj::Value>(category2: &lean_obj::LString, opts3: &lean_types::lean::data::options::Options, act4: lean_obj::Obj, decl5: lean_types::init::prelude::Name) -> core::result::Result<T1, T0> = "l_Lean_profileitIOUnsafe"(_, _, category2, opts3, act4, decl5);
     /// `Lean.displayCumulativeProfilingTimes`
+    #[slot]
     pub fn display_cumulative_profiling_times() -> lean_obj::Obj = "lean_display_cumulative_profiling_times";
     /// `_private.Lean.Util.Profile.0.Lean.get_profiler`
+    #[slot]
     pub fn get_profiler(o0: lean_types::lean::data::options::Options) -> bool = "lean_get_profiler";
     /// `Lean.profiler.threshold.getSecs`
+    #[slot]
     pub fn get_secs(o0: lean_types::lean::data::options::Options) -> f64 = "lean_get_profiler_threshold";
     /// `Lean.profileitM`
+    #[slot]
     pub fn profileit_m<T0: lean_obj::Value>(inst2: lean_types::init::prelude::MonadFunctorT<lean_obj::Obj, T0>, category4: lean_obj::LString, opts5: lean_types::lean::data::options::Options, act6: T0, decl7: lean_types::init::prelude::Name) -> T0 = "l_Lean_profileitM"(_, _, inst2, _, category4, opts5, act6, decl7);
 }
 lean_obj::global! {

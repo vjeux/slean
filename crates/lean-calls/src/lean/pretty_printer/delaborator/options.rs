@@ -349,102 +349,151 @@
 // skipped `_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._closed_3._@.Lean.PrettyPrinter.Delaborator.Options.41206397._hygCtx._hyg.4`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.getPPMVarsAnonymous`
+    #[slot]
     pub fn get_ppm_vars_anonymous(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPMVarsAnonymous";
     /// `Lean.getPPNumericTypes`
+    #[slot]
     pub fn get_pp_numeric_types(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPNumericTypes";
     /// `Lean.getPPCoercionsTypes`
+    #[slot]
     pub fn get_pp_coercions_types(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPCoercionsTypes";
     /// `Lean.getPPMaxSteps`
+    #[slot]
     pub fn get_pp_max_steps(o0: &lean_types::lean::data::options::Options) -> lean_obj::Nat = "l_Lean_getPPMaxSteps";
     /// `Lean.getPPMotivesAll`
+    #[slot]
     pub fn get_pp_motives_all(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPMotivesAll";
     /// `Lean.getPPFunBinderTypes`
+    #[slot]
     pub fn get_pp_fun_binder_types(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPFunBinderTypes";
     /// `Lean.getPPFieldNotation`
+    #[slot]
     pub fn get_pp_field_notation(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPFieldNotation";
     /// `Lean.getPPStructureInstancesFlatten`
+    #[slot]
     pub fn get_pp_structure_instances_flatten(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPStructureInstancesFlatten";
     /// `Lean.getPPUnicodeFun`
+    #[slot]
     pub fn get_pp_unicode_fun(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPUnicodeFun";
     /// `Lean.getPPParens`
+    #[slot]
     pub fn get_pp_parens(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPParens";
     /// `Lean.getPPBeta`
+    #[slot]
     pub fn get_pp_beta(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPBeta";
     /// `Lean.getPPMVarsWithType`
+    #[slot]
     pub fn get_ppm_vars_with_type(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPMVarsWithType";
     /// `Lean.getPPProofsThreshold`
+    #[slot]
     pub fn get_pp_proofs_threshold(o0: &lean_types::lean::data::options::Options) -> lean_obj::Nat = "l_Lean_getPPProofsThreshold";
     /// `Lean.getPPStructureInstancesDefaults`
+    #[slot]
     pub fn get_pp_structure_instances_defaults(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPStructureInstancesDefaults";
     /// `Lean.getPPMVarsDelayed`
+    #[slot]
     pub fn get_ppm_vars_delayed(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPMVarsDelayed";
     /// `Lean.getPPSafeShadowing`
+    #[slot]
     pub fn get_pp_safe_shadowing(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPSafeShadowing";
     /// `Lean.getPPMotivesPi`
+    #[slot]
     pub fn get_pp_motives_pi(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPMotivesPi";
     /// `Lean.getPPInstantiateMVars`
+    #[slot]
     pub fn get_pp_instantiate_m_vars(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPInstantiateMVars";
     /// `Lean.getPPUniverses`
+    #[slot]
     pub fn get_pp_universes(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPUniverses";
     /// `Lean.getPPPiBinderNames`
+    #[slot]
     pub fn get_pp_pi_binder_names(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPPiBinderNames";
     /// `Lean.getPPFieldNotationGeneralized`
+    #[slot]
     pub fn get_pp_field_notation_generalized(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPFieldNotationGeneralized";
     /// `Lean.getPPFVarsAnonymous`
+    #[slot]
     pub fn get_ppf_vars_anonymous(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPFVarsAnonymous";
     /// `Lean.getPPInstances`
+    #[slot]
     pub fn get_pp_instances(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPInstances";
     /// `Lean.getPPNatLit`
+    #[slot]
     pub fn get_pp_nat_lit(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPNatLit";
     /// `Lean.getPPMatch`
+    #[slot]
     pub fn get_pp_match(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPMatch";
     /// `Lean.getPPStructureInstances`
+    #[slot]
     pub fn get_pp_structure_instances(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPStructureInstances";
     /// `Lean.getPPCoercions`
+    #[slot]
     pub fn get_pp_coercions(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPCoercions";
     /// `Lean.getPPInstanceTypes`
+    #[slot]
     pub fn get_pp_instance_types(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPInstanceTypes";
     /// `Lean.getPPMotivesNonConst`
+    #[slot]
     pub fn get_pp_motives_non_const(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPMotivesNonConst";
     /// `Lean.getPPNotation`
+    #[slot]
     pub fn get_pp_notation(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPNotation";
     /// `Lean.getPPPiBinderTypes`
+    #[slot]
     pub fn get_pp_pi_binder_types(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPPiBinderTypes";
     /// `Lean.getPPPrivateNames`
+    #[slot]
     pub fn get_pp_private_names(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPPrivateNames";
     /// `Lean.getPPPiBinderNamesHygienic`
+    #[slot]
     pub fn get_pp_pi_binder_names_hygienic(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPPiBinderNamesHygienic";
     /// `Lean.getPPMVarsLevels`
+    #[slot]
     pub fn get_ppm_vars_levels(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPMVarsLevels";
     /// `Lean.getPPFullNames`
+    #[slot]
     pub fn get_pp_full_names(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPFullNames";
     /// `Lean.getPPLetVarTypes`
+    #[slot]
     pub fn get_pp_let_var_types(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPLetVarTypes";
     /// `Lean.getPPUnicode`
+    #[slot]
     pub fn get_pp_unicode(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPUnicode";
     /// `Lean.getPPForalls`
+    #[slot]
     pub fn get_pp_foralls(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPForalls";
     /// `Lean.getPPStructureInstanceType`
+    #[slot]
     pub fn get_pp_structure_instance_type(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPStructureInstanceType";
     /// `Lean.getPPDeepTermsThreshold`
+    #[slot]
     pub fn get_pp_deep_terms_threshold(o0: &lean_types::lean::data::options::Options) -> lean_obj::Nat = "l_Lean_getPPDeepTermsThreshold";
     /// `Lean.getPPAll`
+    #[slot]
     pub fn get_pp_all(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPAll";
     /// `Lean.getPPExplicit`
+    #[slot]
     pub fn get_pp_explicit(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPExplicit";
     /// `Lean.getPPSorrySource`
+    #[slot]
     pub fn get_pp_sorry_source(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPSorrySource";
     /// `Lean.getPPProofs`
+    #[slot]
     pub fn get_pp_proofs(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPProofs";
     /// `Lean.getPPMData`
+    #[slot]
     pub fn get_ppm_data(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPMData";
     /// `Lean.getPPTagAppFns`
+    #[slot]
     pub fn get_pp_tag_app_fns(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPTagAppFns";
     /// `Lean.getPPMVars`
+    #[slot]
     pub fn get_ppm_vars(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPMVars";
     /// `Lean.getPPDeepTerms`
+    #[slot]
     pub fn get_pp_deep_terms(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPDeepTerms";
     /// `Lean.getPPProofsWithType`
+    #[slot]
     pub fn get_pp_proofs_with_type(o0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_getPPProofsWithType";
 }
 lean_obj::global! {

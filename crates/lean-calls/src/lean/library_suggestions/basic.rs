@@ -144,68 +144,100 @@
 // skipped `_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.ArgKind.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.ArgKind.value.elim`
+    #[slot]
     pub fn value_elim<T0: lean_obj::Value>(t1: u8, value3: &T0) -> T0 = "l___private_Lean_LibrarySuggestions_Basic_0__Lean_Expr_FoldRelevantConstantsImpl_ArgKind_value_elim"(_, t1, _, value3);
     /// `_private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.evalSuggestions._regBuiltin.Lean.LibrarySuggestions.evalSuggestions_1`
+    #[slot]
     pub fn eval_suggestions_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_LibrarySuggestions_Basic_0__Lean_LibrarySuggestions_evalSuggestions___regBuiltin_Lean_LibrarySuggestions_evalSuggestions__1";
     /// `Lean.LibrarySuggestions.Selector.maxSuggestions`
+    #[slot]
     pub fn max_suggestions(m: &mut lean_types::monad::MetaM<'_>, selector0: lean_obj::Obj, a1: lean_types::lean::expr::MVarId, a2: lean_types::lean::library_suggestions::basic::Config) -> core::result::Result<lean_obj::LArray<lean_types::lean::library_suggestions::basic::Suggestion>, lean_types::lean::exception::Exception> = "l_Lean_LibrarySuggestions_Selector_maxSuggestions"(selector0, a1, a2, m..4);
     /// `Lean.LibrarySuggestions.random`
+    #[slot]
     pub fn random(m: &mut lean_types::monad::MetaM<'_>, r_gen0: lean_types::init::data::random::StdGen, a1: &lean_types::lean::expr::MVarId, a2: &lean_types::lean::library_suggestions::basic::Config) -> core::result::Result<lean_obj::LArray<lean_types::lean::library_suggestions::basic::Suggestion>, lean_types::lean::exception::Exception> = "l_Lean_LibrarySuggestions_random"(r_gen0, a1, a2, m..4);
     /// `_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.ArgKind.ctorElim`
+    #[slot]
     pub fn ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l___private_Lean_LibrarySuggestions_Basic_0__Lean_Expr_FoldRelevantConstantsImpl_ArgKind_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.LibrarySuggestions.evalSuggestions`
+    #[slot]
     pub fn eval_suggestions(m: &mut lean_types::monad::TacticM<'_>, a0: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_LibrarySuggestions_evalSuggestions"(a0, m..8);
     /// `Lean.LibrarySuggestions.currentFile`
+    #[slot]
     pub fn current_file(m: &mut lean_types::monad::MetaM<'_>, a0: &lean_types::lean::expr::MVarId, a1: lean_types::lean::library_suggestions::basic::Config) -> core::result::Result<lean_obj::LArray<lean_types::lean::library_suggestions::basic::Suggestion>, lean_types::lean::exception::Exception> = "l_Lean_LibrarySuggestions_currentFile"(a0, a1, m..4);
     /// `_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.fold.visit`
+    #[slot]
     pub fn visit<T0: lean_obj::Value>(f1: lean_obj::Obj, e2: lean_types::lean::expr::Expr, acc3: T0, may_be_proof4: bool, a5: lean_types::lean::library_suggestions::basic::State, a6: &lean_types::lean::meta::basic::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a8: &lean_types::lean::core_m::Context, a9: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Prod<T0, lean_types::lean::library_suggestions::basic::State>, lean_types::lean::exception::Exception> = "l___private_Lean_LibrarySuggestions_Basic_0__Lean_Expr_FoldRelevantConstantsImpl_fold_visit"(_, f1, e2, acc3, may_be_proof4, a5, a6, a7, a8, a9);
     /// `_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.fold`
+    #[slot]
     pub fn fold<T0: lean_obj::Value>(f1: lean_obj::Obj, e2: lean_types::lean::expr::Expr, acc3: T0, a4: lean_types::lean::library_suggestions::basic::State, a5: &lean_types::lean::meta::basic::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a7: &lean_types::lean::core_m::Context, a8: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Prod<T0, lean_types::lean::library_suggestions::basic::State>, lean_types::lean::exception::Exception> = "l___private_Lean_LibrarySuggestions_Basic_0__Lean_Expr_FoldRelevantConstantsImpl_fold"(_, f1, e2, acc3, a4, a5, a6, a7, a8);
     /// `_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.argKinds`
+    #[slot]
     pub fn arg_kinds(m: &mut lean_types::monad::MetaM<'_>, r_fn0: lean_types::lean::expr::Expr, n1: lean_obj::Nat) -> core::result::Result<lean_obj::LArray<lean_types::Boxed<lean_types::lean::library_suggestions::basic::ArgKind>>, lean_types::lean::exception::Exception> = "l___private_Lean_LibrarySuggestions_Basic_0__Lean_Expr_FoldRelevantConstantsImpl_argKinds"(r_fn0, n1, m..4);
     /// `_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.ArgKind.instImplicit.elim`
+    #[slot]
     pub fn inst_implicit_elim<T0: lean_obj::Value>(t1: u8, inst_implicit3: &T0) -> T0 = "l___private_Lean_LibrarySuggestions_Basic_0__Lean_Expr_FoldRelevantConstantsImpl_ArgKind_instImplicit_elim"(_, t1, _, inst_implicit3);
     /// `Lean.LibrarySuggestions.elabSetLibrarySuggestions`
+    #[slot]
     pub fn elab_set_library_suggestions(m: &mut lean_types::monad::CommandM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_LibrarySuggestions_elabSetLibrarySuggestions"(a0, m..2);
     /// `Lean.MVarId.getConstants`
+    #[slot]
     pub fn get_constants(m: &mut lean_types::monad::MetaM<'_>, g0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, lean_types::lean::exception::Exception> = "l_Lean_MVarId_getConstants"(g0, m..4);
     /// `_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.foldUnsafe`
+    #[slot]
     pub fn fold_unsafe<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, e1: lean_types::lean::expr::Expr, init2: T0, f3: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_LibrarySuggestions_Basic_0__Lean_Expr_FoldRelevantConstantsImpl_foldUnsafe"(_, e1, init2, f3, m..4);
     /// `Lean.LibrarySuggestions.empty`
+    #[slot]
     pub fn empty(m: &mut lean_types::monad::MetaM<'_>, a0: &lean_types::lean::expr::MVarId, a1: &lean_types::lean::library_suggestions::basic::Config) -> core::result::Result<lean_obj::LArray<lean_types::lean::library_suggestions::basic::Suggestion>, lean_types::lean::exception::Exception> = "l_Lean_LibrarySuggestions_empty"(a0, a1, m..4);
     /// `Lean.LibrarySuggestions.select`
+    #[slot]
     pub fn select(m: &mut lean_types::monad::MetaM<'_>, m0: lean_types::lean::expr::MVarId, c1: lean_types::lean::library_suggestions::basic::Config) -> core::result::Result<lean_obj::LArray<lean_types::lean::library_suggestions::basic::Suggestion>, lean_types::lean::exception::Exception> = "l_Lean_LibrarySuggestions_select"(m0, c1, m..4);
     /// `Lean.MVarId.getRelevantConstants`
+    #[slot]
     pub fn get_relevant_constants(m: &mut lean_types::monad::MetaM<'_>, g0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, lean_types::lean::exception::Exception> = "l_Lean_MVarId_getRelevantConstants"(g0, m..4);
     /// `Lean.LibrarySuggestions.isDeniedPremise`
+    #[slot]
     pub fn is_denied_premise(env0: lean_types::lean::environment::LeanEnvironment, name1: lean_types::init::prelude::Name, allow_private2: bool) -> bool = "l_Lean_LibrarySuggestions_isDeniedPremise";
     /// `Lean.Expr.relevantConstantsAsSet`
+    #[slot]
     pub fn relevant_constants_as_set(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, lean_types::lean::exception::Exception> = "l_Lean_Expr_relevantConstantsAsSet"(e0, m..4);
     /// `Lean.LibrarySuggestions.Selector.filterGrindAnnotated`
+    #[slot]
     pub fn filter_grind_annotated(m: &mut lean_types::monad::MetaM<'_>, selector0: lean_obj::Obj, a1: lean_types::lean::expr::MVarId, a2: lean_types::lean::library_suggestions::basic::Config) -> core::result::Result<lean_obj::LArray<lean_types::lean::library_suggestions::basic::Suggestion>, lean_types::lean::exception::Exception> = "l_Lean_LibrarySuggestions_Selector_filterGrindAnnotated"(selector0, a1, a2, m..4);
     /// `_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.headKinds`
+    #[slot]
     pub fn head_kinds(r_fn0: lean_types::lean::expr::Expr, n1: lean_obj::Nat, a2: lean_types::lean::library_suggestions::basic::State, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Prod<lean_obj::LArray<lean_types::Boxed<lean_types::lean::library_suggestions::basic::ArgKind>>, lean_types::lean::library_suggestions::basic::State>, lean_types::lean::exception::Exception> = "l___private_Lean_LibrarySuggestions_Basic_0__Lean_Expr_FoldRelevantConstantsImpl_headKinds";
     /// `_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.ArgKind.proof.elim`
+    #[slot]
     pub fn proof_elim<T0: lean_obj::Value>(t1: u8, proof3: &T0) -> T0 = "l___private_Lean_LibrarySuggestions_Basic_0__Lean_Expr_FoldRelevantConstantsImpl_ArgKind_proof_elim"(_, t1, _, proof3);
     /// `Lean.LibrarySuggestions.getSelectorImpl`
+    #[slot]
     pub fn get_selector_impl(m: &mut lean_types::monad::MetaM<'_>) -> core::result::Result<lean_types::Option<lean_obj::Obj>, lean_types::lean::exception::Exception> = "l_Lean_LibrarySuggestions_getSelectorImpl"(m..4);
     /// `_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.relevantConstantsOfEachUnsafe`
+    #[slot]
     pub fn relevant_constants_of_each_unsafe(m: &mut lean_types::monad::MetaM<'_>, es0: &lean_obj::LArray<lean_types::lean::expr::Expr>, cancel_tk_q1: &lean_types::Option<lean_types::init::system::cancel_token::CancelToken>) -> core::result::Result<lean_obj::LArray<lean_obj::LArray<lean_types::init::prelude::Name>>, lean_types::lean::exception::Exception> = "l___private_Lean_LibrarySuggestions_Basic_0__Lean_Expr_FoldRelevantConstantsImpl_relevantConstantsOfEachUnsafe"(es0, cancel_tk_q1, m..4);
     /// `Lean.LibrarySuggestions.isDeniedModule`
+    #[slot]
     pub fn is_denied_module(env0: lean_types::lean::environment::LeanEnvironment, module_name1: lean_types::init::prelude::Name) -> bool = "l_Lean_LibrarySuggestions_isDeniedModule";
     /// `Lean.LibrarySuggestions.Selector.combine`
+    #[slot]
     pub fn combine(m: &mut lean_types::monad::MetaM<'_>, selector10: lean_obj::Obj, selector21: lean_obj::Obj, a2: lean_types::lean::expr::MVarId, a3: lean_types::lean::library_suggestions::basic::Config) -> core::result::Result<lean_obj::LArray<lean_types::lean::library_suggestions::basic::Suggestion>, lean_types::lean::exception::Exception> = "l_Lean_LibrarySuggestions_Selector_combine"(selector10, selector21, a2, a3, m..4);
     /// `Lean.LibrarySuggestions.Selector.postFilter`
+    #[slot]
     pub fn post_filter(m: &mut lean_types::monad::MetaM<'_>, selector0: lean_obj::Obj, a1: lean_types::lean::expr::MVarId, a2: lean_types::lean::library_suggestions::basic::Config) -> core::result::Result<lean_obj::LArray<lean_types::lean::library_suggestions::basic::Suggestion>, lean_types::lean::exception::Exception> = "l_Lean_LibrarySuggestions_Selector_postFilter"(selector0, a1, a2, m..4);
     /// `Lean.LibrarySuggestions.ppSelector`
+    #[slot]
     pub fn pp_selector(m: &mut lean_types::monad::MetaM<'_>, selector0: lean_obj::Obj, g1: &lean_types::lean::expr::MVarId, c2: lean_types::lean::library_suggestions::basic::Config) -> core::result::Result<lean_obj::LArray<lean_types::lean::library_suggestions::basic::Suggestion>, lean_types::lean::exception::Exception> = "l_Lean_LibrarySuggestions_ppSelector"(selector0, g1, c2, m..4);
     /// `_private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.elabSetLibrarySuggestions._regBuiltin.Lean.LibrarySuggestions.elabSetLibrarySuggestions_1`
+    #[slot]
     pub fn elab_set_library_suggestions_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_LibrarySuggestions_Basic_0__Lean_LibrarySuggestions_elabSetLibrarySuggestions___regBuiltin_Lean_LibrarySuggestions_elabSetLibrarySuggestions__1";
     /// `Lean.Expr.relevantConstants`
+    #[slot]
     pub fn relevant_constants(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::LArray<lean_types::init::prelude::Name>, lean_types::lean::exception::Exception> = "l_Lean_Expr_relevantConstants"(e0, m..4);
     /// `Lean.LibrarySuggestions.Selector.intersperse`
+    #[slot]
     pub fn intersperse(m: &mut lean_types::monad::MetaM<'_>, selector10: lean_obj::Obj, selector21: lean_obj::Obj, ratio2: f64, a3: lean_types::lean::expr::MVarId, a4: lean_types::lean::library_suggestions::basic::Config) -> core::result::Result<lean_obj::LArray<lean_types::lean::library_suggestions::basic::Suggestion>, lean_types::lean::exception::Exception> = "l_Lean_LibrarySuggestions_Selector_intersperse"(selector10, selector21, ratio2, a3, a4, m..4);
     /// `_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.ArgKind.unknown.elim`
+    #[slot]
     pub fn unknown_elim<T0: lean_obj::Value>(t1: u8, unknown3: &T0) -> T0 = "l___private_Lean_LibrarySuggestions_Basic_0__Lean_Expr_FoldRelevantConstantsImpl_ArgKind_unknown_elim"(_, t1, _, unknown3);
 }
 lean_obj::global! {

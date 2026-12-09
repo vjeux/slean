@@ -83,20 +83,28 @@
 // skipped `_private.Lean.Meta.Tactic.Ext.0.Lean.Meta.Ext.initFn.«_@».Lean.Meta.Tactic.Ext.3056382534._hygCtx._hyg.2._boxed`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.Meta.Ext.ExtTheorems.contains`
+    #[slot]
     pub fn contains(d0: &lean_types::lean::meta::tactic::ext::ExtTheorems, decl_name1: lean_types::init::prelude::Name) -> bool = "l_Lean_Meta_Ext_ExtTheorems_contains";
     /// `Lean.Meta.Ext.instBEqExtTheorem.beq`
+    #[slot]
     pub fn beq(x0: &lean_types::lean::meta::tactic::ext::ExtTheorem, x1: &lean_types::lean::meta::tactic::ext::ExtTheorem) -> bool = "l_Lean_Meta_Ext_instBEqExtTheorem_beq";
     /// `Lean.Meta.Ext.isExtTheorem`
+    #[slot]
     pub fn is_ext_theorem(m: &mut lean_types::monad::CoreM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Ext_isExtTheorem"(decl_name0, m..2);
     /// `Lean.Meta.Ext.ExtTheorems.erase`
+    #[slot]
     pub fn erase<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::exception::MonadError<T0>, d3: lean_types::lean::meta::tactic::ext::ExtTheorems, decl_name4: lean_types::init::prelude::Name) -> T0 = "l_Lean_Meta_Ext_ExtTheorems_erase"(_, inst1, inst2, d3, decl_name4);
     /// `Lean.Meta.Ext.instReprExtTheorem.repr`
+    #[slot]
     pub fn repr(x0: lean_types::lean::meta::tactic::ext::ExtTheorem, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Meta_Ext_instReprExtTheorem_repr";
     /// `Lean.Meta.Ext.getExtTheorems`
+    #[slot]
     pub fn get_ext_theorems(m: &mut lean_types::monad::MetaM<'_>, ty0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::LArray<lean_types::lean::meta::tactic::ext::ExtTheorem>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Ext_getExtTheorems"(ty0, m..4);
     /// `Lean.Meta.Ext.ExtTheorems.eraseCore`
+    #[slot]
     pub fn erase_core(d0: lean_types::lean::meta::tactic::ext::ExtTheorems, decl_name1: lean_types::init::prelude::Name) -> lean_types::lean::meta::tactic::ext::ExtTheorems = "l_Lean_Meta_Ext_ExtTheorems_eraseCore";
     /// `Lean.Meta.Ext.instHashableExtTheorem.hash`
+    #[slot]
     pub fn hash(x0: &lean_types::lean::meta::tactic::ext::ExtTheorem) -> u64 = "l_Lean_Meta_Ext_instHashableExtTheorem_hash";
 }
 lean_obj::global! {

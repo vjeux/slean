@@ -45,494 +45,739 @@
 // skipped `Lean.Compiler.LCNF.instInhabitedPurity`: a scalar constant (global! holds objects)
 lean_obj::import! {
     /// `Lean.Compiler.LCNF.LitValue.uint16.elim`
+    #[slot]
     pub fn uint16_elim<T0: lean_obj::Value>(t1: lean_types::lean::compiler::lcnf::basic::LitValue, uint163: lean_obj::Obj) -> T0 = "l_Lean_Compiler_LCNF_LitValue_uint16_elim"(_, t1, _, uint163);
     /// `Lean.Compiler.LCNF.instBEqLetDecl.beq`
+    #[slot]
     pub fn inst_b_eq_let_decl_beq(pu0: u8, x1: &lean_types::lean::compiler::lcnf::basic::LetDecl, x2: &lean_types::lean::compiler::lcnf::basic::LetDecl) -> bool = "l_Lean_Compiler_LCNF_instBEqLetDecl_beq";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateProjImp`
+    #[slot]
     pub fn update_proj_imp(pu0: u8, e1: lean_types::lean::compiler::lcnf::basic::LetValue, fvar_id_2: lean_types::lean::expr::FVarId) -> lean_types::lean::compiler::lcnf::basic::LetValue = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateProjImp";
     /// `Lean.Compiler.LCNF.instBEqFunDecl`
+    #[slot]
     pub fn inst_b_eq_fun_decl(pu0: u8) -> lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::basic::FunDecl> = "l_Lean_Compiler_LCNF_instBEqFunDecl";
     /// `Lean.Compiler.LCNF.instHashablePurity.hash`
+    #[slot]
     pub fn inst_hashable_purity_hash(x0: u8) -> u64 = "l_Lean_Compiler_LCNF_instHashablePurity_hash";
     /// `Lean.Compiler.LCNF.CodeDecl.inc.elim`
+    #[slot]
     pub fn inc_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::CodeDecl, inc4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_CodeDecl_inc_elim"(pu0, _, t2, _, inc4);
     /// `Lean.Compiler.LCNF.LitValue.nat.elim`
+    #[slot]
     pub fn nat_elim<T0: lean_obj::Value>(t1: lean_types::lean::compiler::lcnf::basic::LitValue, nat3: lean_obj::Obj) -> T0 = "l_Lean_Compiler_LCNF_LitValue_nat_elim"(_, t1, _, nat3);
     /// `Lean.Compiler.LCNF.LetValue.fap.elim`
+    #[slot]
     pub fn fap_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::LetValue, fap4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_LetValue_fap_elim"(pu0, _, t2, _, fap4);
     /// `Lean.Compiler.LCNF.instBEqParam.beq`
+    #[slot]
     pub fn inst_b_eq_param_beq(pu0: u8, x1: &lean_types::lean::compiler::lcnf::basic::Param, x2: &lean_types::lean::compiler::lcnf::basic::Param) -> bool = "l_Lean_Compiler_LCNF_instBEqParam_beq";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateUnboxImp`
+    #[slot]
     pub fn update_unbox_imp(pu0: u8, e1: lean_types::lean::compiler::lcnf::basic::LetValue, fvar_id_2: lean_types::lean::expr::FVarId) -> lean_types::lean::compiler::lcnf::basic::LetValue = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateUnboxImp";
     /// `Lean.Compiler.LCNF.Decl.noinlineAttr`
+    #[slot]
     pub fn noinline_attr(pu0: u8, decl1: &lean_types::lean::compiler::lcnf::basic::Decl) -> bool = "l_Lean_Compiler_LCNF_Decl_noinlineAttr";
     /// `Lean.Compiler.LCNF.Decl.alwaysInlineAttr`
+    #[slot]
     pub fn always_inline_attr(pu0: u8, decl1: &lean_types::lean::compiler::lcnf::basic::Decl) -> bool = "l_Lean_Compiler_LCNF_Decl_alwaysInlineAttr";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateSsetImp`
+    #[slot]
     pub fn update_sset_imp(pu0: u8, c1: lean_types::lean::compiler::lcnf::basic::Code, fvar_id_2: lean_types::lean::expr::FVarId, i_3: lean_obj::Nat, offset_4: lean_obj::Nat, y_5: lean_types::lean::expr::FVarId, ty_6: lean_types::lean::expr::Expr, k_7: lean_types::lean::compiler::lcnf::basic::Code) -> lean_types::lean::compiler::lcnf::basic::Code = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateSsetImp";
     /// `Lean.Compiler.LCNF.Code.ctorElim`
+    #[slot]
     pub fn code_ctor_elim<T1: lean_obj::Value>(pu0: u8, ctor_idx2: &lean_obj::Nat, t3: lean_types::lean::compiler::lcnf::basic::Code, k5: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_Code_ctorElim"(pu0, _, ctor_idx2, t3, _, k5);
     /// `Lean.Compiler.LCNF.instHashableArg.hash`
+    #[slot]
     pub fn inst_hashable_arg_hash(pu0: u8, x1: &lean_types::lean::compiler::lcnf::basic::Arg) -> u64 = "l_Lean_Compiler_LCNF_instHashableArg_hash";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Arg.updateTypeImp`
+    #[slot]
     pub fn update_type_imp(pu0: u8, arg1: lean_types::lean::compiler::lcnf::basic::Arg, type_2: lean_types::lean::expr::Expr) -> lean_types::lean::compiler::lcnf::basic::Arg = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_Arg_updateTypeImp";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateLetDeclCoreImp`
+    #[slot]
     pub fn update_let_decl_core_imp(pu0: u8, decl1: lean_types::lean::compiler::lcnf::basic::LetDecl, r_type2: lean_types::lean::expr::Expr, value3: lean_types::lean::compiler::lcnf::basic::LetValue) -> lean_types::lean::compiler::lcnf::basic::LetDecl = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateLetDeclCoreImp";
     /// `Lean.Compiler.LCNF.Arg.ctorElim`
+    #[slot]
     pub fn arg_ctor_elim<T1: lean_obj::Value>(pu0: u8, ctor_idx2: &lean_obj::Nat, t3: lean_types::lean::compiler::lcnf::basic::Arg, k5: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_Arg_ctorElim"(pu0, _, ctor_idx2, t3, _, k5);
     /// `Lean.Compiler.LCNF.Cases.resultType`
+    #[slot]
     pub fn result_type(pu0: u8, a1: &lean_types::lean::compiler::lcnf::basic::Cases) -> lean_types::lean::expr::Expr = "l_Lean_Compiler_LCNF_Cases_resultType";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.markRecDecls.visit`
+    #[slot]
     pub fn visit(pu0: u8, decls1: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl>, pu2: u8, code3: lean_types::lean::compiler::lcnf::basic::Code, a4: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>) -> lean_obj::Obj = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_markRecDecls_visit";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.instantiateValueLevelParams.instCode`
+    #[slot]
     pub fn inst_code(level_params0: lean_types::List<lean_types::init::prelude::Name>, us1: lean_types::List<lean_types::lean::level::Level>, code2: lean_types::lean::compiler::lcnf::basic::Code) -> lean_types::lean::compiler::lcnf::basic::Code = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_Code_instantiateValueLevelParams_instCode";
     /// `Lean.Compiler.LCNF.LetValue.isShared.elim`
+    #[slot]
     pub fn is_shared_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::LetValue, is_shared4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_LetValue_isShared_elim"(pu0, _, t2, _, is_shared4);
     /// `Lean.Compiler.LCNF.instInhabitedCodeDecl.default`
+    #[slot]
     pub fn inst_inhabited_code_decl_default(pu0: u8) -> lean_types::lean::compiler::lcnf::basic::CodeDecl = "l_Lean_Compiler_LCNF_instInhabitedCodeDecl_default";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.sizeLe.go`
+    #[slot]
     pub fn size_le_go(pu0: u8, n1: &lean_obj::Nat, c2: &lean_types::lean::compiler::lcnf::basic::Code, a3: lean_obj::Nat) -> lean_types::init::prelude::Result<lean_obj::Obj, lean_obj::Nat, lean_obj::Obj> = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_Code_sizeLe_go";
     /// `Lean.Compiler.LCNF.DeclValue.code.elim`
+    #[slot]
     pub fn code_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::DeclValue, code4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_DeclValue_code_elim"(pu0, _, t2, _, code4);
     /// `Lean.Compiler.LCNF.Code.isFun`
+    #[slot]
     pub fn is_fun(pu0: u8, a1: &lean_types::lean::compiler::lcnf::basic::Code) -> bool = "l_Lean_Compiler_LCNF_Code_isFun";
     /// `Lean.Compiler.LCNF.Code.collectUsed`
+    #[slot]
     pub fn code_collect_used(pu0: u8, code1: lean_types::lean::compiler::lcnf::basic::Code, s2: lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::FVarId>) -> lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::FVarId> = "l_Lean_Compiler_LCNF_Code_collectUsed";
     /// `Lean.Compiler.LCNF.instInhabitedArg.default`
+    #[slot]
     pub fn inst_inhabited_arg_default(pu0: u8) -> lean_types::lean::compiler::lcnf::basic::Arg = "l_Lean_Compiler_LCNF_instInhabitedArg_default";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateFapImp`
+    #[slot]
     pub fn update_fap_imp(pu0: u8, e1: lean_types::lean::compiler::lcnf::basic::LetValue, decl_name_2: lean_types::init::prelude::Name, args_3: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>) -> lean_types::lean::compiler::lcnf::basic::LetValue = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateFapImp";
     /// `Lean.Compiler.LCNF.Decl.instantiateParamsLevelParams`
+    #[slot]
     pub fn instantiate_params_level_params(pu0: u8, decl1: lean_types::lean::compiler::lcnf::basic::Decl, us2: lean_types::List<lean_types::lean::level::Level>) -> lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Param> = "l_Lean_Compiler_LCNF_Decl_instantiateParamsLevelParams";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateJmpImp`
+    #[slot]
     pub fn update_jmp_imp(pu0: u8, c1: lean_types::lean::compiler::lcnf::basic::Code, fvar_id_2: lean_types::lean::expr::FVarId, args_3: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>) -> lean_types::lean::compiler::lcnf::basic::Code = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateJmpImp";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateSetTagImp`
+    #[slot]
     pub fn update_set_tag_imp(pu0: u8, c1: lean_types::lean::compiler::lcnf::basic::Code, fvar_id_2: lean_types::lean::expr::FVarId, cidx_3: lean_obj::Nat, k_4: lean_types::lean::compiler::lcnf::basic::Code) -> lean_types::lean::compiler::lcnf::basic::Code = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateSetTagImp";
     /// `Lean.Compiler.LCNF.Arg.fvar.elim`
+    #[slot]
     pub fn fvar_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::Arg, fvar4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_Arg_fvar_elim"(pu0, _, t2, _, fvar4);
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.eqImp`
+    #[slot]
     pub fn eq_imp(pu0: u8, c11: &lean_types::lean::compiler::lcnf::basic::Code, c22: &lean_types::lean::compiler::lcnf::basic::Code) -> bool = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_eqImp";
     /// `Lean.Compiler.LCNF.instInhabitedLetValue`
+    #[slot]
     pub fn inst_inhabited_let_value(a0: u8) -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::basic::LetValue> = "l_Lean_Compiler_LCNF_instInhabitedLetValue";
     /// `Lean.Compiler.LCNF.LitValue.impureTypeScalarNumLit`
+    #[slot]
     pub fn impure_type_scalar_num_lit(e0: &lean_types::lean::expr::Expr, n1: &lean_obj::Nat) -> lean_types::lean::compiler::lcnf::basic::LitValue = "l_Lean_Compiler_LCNF_LitValue_impureTypeScalarNumLit";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.instantiateValueLevelParams.instAlt`
+    #[slot]
     pub fn inst_alt(level_params0: lean_types::List<lean_types::init::prelude::Name>, us1: lean_types::List<lean_types::lean::level::Level>, alt2: lean_types::lean::compiler::lcnf::basic::Alt) -> lean_types::lean::compiler::lcnf::basic::Alt = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_Code_instantiateValueLevelParams_instAlt";
     /// `Lean.Compiler.LCNF.collectUsedAtExpr`
+    #[slot]
     pub fn collect_used_at_expr(s0: lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::FVarId>, e1: lean_types::lean::expr::Expr) -> lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::FVarId> = "l_Lean_Compiler_LCNF_collectUsedAtExpr";
     /// `Lean.Compiler.LCNF.instBEqSignature`
+    #[slot]
     pub fn inst_b_eq_signature(pu0: u8) -> lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::basic::Signature> = "l_Lean_Compiler_LCNF_instBEqSignature";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.instantiateValueLevelParams.instExpr`
+    #[slot]
     pub fn inst_expr(level_params0: lean_types::List<lean_types::init::prelude::Name>, us1: lean_types::List<lean_types::lean::level::Level>, e2: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_Code_instantiateValueLevelParams_instExpr";
     /// `Lean.Compiler.LCNF.Code.inc.elim`
+    #[slot]
     pub fn inc_elim_<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::Code, inc4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_Code_inc_elim"(pu0, _, t2, _, inc4);
     /// `Lean.Compiler.LCNF.CodeDecl.ctorElim`
+    #[slot]
     pub fn code_decl_ctor_elim<T1: lean_obj::Value>(pu0: u8, ctor_idx2: &lean_obj::Nat, t3: lean_types::lean::compiler::lcnf::basic::CodeDecl, k5: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_CodeDecl_ctorElim"(pu0, _, ctor_idx2, t3, _, k5);
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateFunImp`
+    #[slot]
     pub fn update_fun_imp(pu0: u8, c1: lean_types::lean::compiler::lcnf::basic::Code, decl_2: lean_types::lean::compiler::lcnf::basic::FunDecl, k_3: lean_types::lean::compiler::lcnf::basic::Code) -> lean_types::lean::compiler::lcnf::basic::Code = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateFunImp";
     /// `Lean.Compiler.LCNF.instInhabitedCode`
+    #[slot]
     pub fn inst_inhabited_code(a0: u8) -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::basic::Code> = "l_Lean_Compiler_LCNF_instInhabitedCode";
     /// `Lean.Compiler.LCNF.LetValue.ctor.elim`
+    #[slot]
     pub fn ctor_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::LetValue, ctor4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_LetValue_ctor_elim"(pu0, _, t2, _, ctor4);
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateAltsImp`
+    #[slot]
     pub fn update_alts_imp(pu0: u8, c1: lean_types::lean::compiler::lcnf::basic::Code, alts2: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Alt>) -> lean_types::lean::compiler::lcnf::basic::Code = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateAltsImp";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateContImp`
+    #[slot]
     pub fn update_cont_imp(pu0: u8, c1: lean_types::lean::compiler::lcnf::basic::Code, k_2: lean_types::lean::compiler::lcnf::basic::Code) -> lean_types::lean::compiler::lcnf::basic::Code = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateContImp";
     /// `Lean.Compiler.LCNF.instBEqDeclValue`
+    #[slot]
     pub fn inst_b_eq_decl_value(pu0: u8) -> lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::basic::DeclValue> = "l_Lean_Compiler_LCNF_instBEqDeclValue";
     /// `Lean.Compiler.LCNF.instInhabitedFunDecl`
+    #[slot]
     pub fn inst_inhabited_fun_decl(a0: u8) -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::basic::FunDecl> = "l_Lean_Compiler_LCNF_instInhabitedFunDecl";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateDelImp`
+    #[slot]
     pub fn update_del_imp(pu0: u8, c1: lean_types::lean::compiler::lcnf::basic::Code, fvar_id_2: lean_types::lean::expr::FVarId, k_3: lean_types::lean::compiler::lcnf::basic::Code) -> lean_types::lean::compiler::lcnf::basic::Code = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateDelImp";
     /// `Lean.Compiler.LCNF.instBEqSignature.beq`
+    #[slot]
     pub fn inst_b_eq_signature_beq(pu0: u8, x1: &lean_types::lean::compiler::lcnf::basic::Signature, x2: &lean_types::lean::compiler::lcnf::basic::Signature) -> bool = "l_Lean_Compiler_LCNF_instBEqSignature_beq";
     /// `Lean.Compiler.LCNF.LetValue.uproj.elim`
+    #[slot]
     pub fn uproj_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::LetValue, uproj4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_LetValue_uproj_elim"(pu0, _, t2, _, uproj4);
     /// `Lean.Compiler.LCNF.Arg.toLetValue`
+    #[slot]
     pub fn to_let_value(pu0: u8, arg1: &lean_types::lean::compiler::lcnf::basic::Arg) -> lean_types::lean::compiler::lcnf::basic::LetValue = "l_Lean_Compiler_LCNF_Arg_toLetValue";
     /// `Lean.Compiler.LCNF.FunDecl.updateBinderName`
+    #[slot]
     pub fn update_binder_name(pu0: u8, a1: lean_types::lean::compiler::lcnf::basic::FunDecl, a2: lean_types::init::prelude::Name) -> lean_types::lean::compiler::lcnf::basic::FunDecl = "l_Lean_Compiler_LCNF_FunDecl_updateBinderName";
     /// `Lean.Compiler.LCNF.Cases.extractAlt!`
+    #[slot]
     pub fn extract_alt_bang(pu0: u8, cases1: lean_types::lean::compiler::lcnf::basic::Cases, ctor_name2: lean_types::init::prelude::Name) -> lean_types::Prod<lean_types::lean::compiler::lcnf::basic::Alt, lean_types::lean::compiler::lcnf::basic::Cases> = "l_Lean_Compiler_LCNF_Cases_extractAlt_x21";
     /// `Lean.Compiler.LCNF.CodeDecl.sset.elim`
+    #[slot]
     pub fn sset_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::CodeDecl, sset4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_CodeDecl_sset_elim"(pu0, _, t2, _, sset4);
     /// `Lean.Compiler.LCNF.Code.jp.elim`
+    #[slot]
     pub fn jp_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::Code, jp4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_Code_jp_elim"(pu0, _, t2, _, jp4);
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateCasesImp`
+    #[slot]
     pub fn update_cases_imp(pu0: u8, c1: lean_types::lean::compiler::lcnf::basic::Code, result_type2: lean_types::lean::expr::Expr, discr3: lean_types::lean::expr::FVarId, alts4: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Alt>) -> lean_types::lean::compiler::lcnf::basic::Code = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateCasesImp";
     /// `Lean.Compiler.LCNF.instBEqCtorInfo.beq`
+    #[slot]
     pub fn inst_b_eq_ctor_info_beq(x0: &lean_types::lean::compiler::lcnf::basic::CtorInfo, x1: &lean_types::lean::compiler::lcnf::basic::CtorInfo) -> bool = "l_Lean_Compiler_LCNF_instBEqCtorInfo_beq";
     /// `Lean.Compiler.LCNF.instBEqArg.beq`
+    #[slot]
     pub fn inst_b_eq_arg_beq(pu0: u8, x1: &lean_types::lean::compiler::lcnf::basic::Arg, x2: &lean_types::lean::compiler::lcnf::basic::Arg) -> bool = "l_Lean_Compiler_LCNF_instBEqArg_beq";
     /// `Lean.Compiler.LCNF.instInhabitedFunDecl.default_1`
+    #[slot]
     pub fn inst_inhabited_fun_decl_default_1(pu0: u8) -> lean_types::lean::compiler::lcnf::basic::FunDecl = "l_Lean_Compiler_LCNF_instInhabitedFunDecl_default__1";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.instantiateValueLevelParams.instLetDecl`
+    #[slot]
     pub fn inst_let_decl(level_params0: lean_types::List<lean_types::init::prelude::Name>, us1: lean_types::List<lean_types::lean::level::Level>, decl2: lean_types::lean::compiler::lcnf::basic::LetDecl) -> lean_types::lean::compiler::lcnf::basic::LetDecl = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_Code_instantiateValueLevelParams_instLetDecl";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateDecImp`
+    #[slot]
     pub fn update_dec_imp(pu0: u8, c1: lean_types::lean::compiler::lcnf::basic::Code, fvar_id_2: lean_types::lean::expr::FVarId, n_3: lean_obj::Nat, check_4: bool, persistent_5: bool, objs_q_6: lean_types::Option<lean_obj::Nat>, k_7: lean_types::lean::compiler::lcnf::basic::Code) -> lean_types::lean::compiler::lcnf::basic::Code = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateDecImp";
     /// `Lean.Compiler.LCNF.DeclValue.extern.elim`
+    #[slot]
     pub fn r_extern_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::DeclValue, r_extern4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_DeclValue_extern_elim"(pu0, _, t2, _, r_extern4);
     /// `Lean.Compiler.LCNF.Decl.instantiateTypeLevelParams`
+    #[slot]
     pub fn instantiate_type_level_params(pu0: u8, decl1: lean_types::lean::compiler::lcnf::basic::Decl, us2: lean_types::List<lean_types::lean::level::Level>) -> lean_types::lean::expr::Expr = "l_Lean_Compiler_LCNF_Decl_instantiateTypeLevelParams";
     /// `Lean.Compiler.LCNF.instInhabitedAlt`
+    #[slot]
     pub fn inst_inhabited_alt(a0: u8) -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::basic::Alt> = "l_Lean_Compiler_LCNF_instInhabitedAlt";
     /// `Lean.Compiler.LCNF.Alt.mapCodeM`
+    #[slot]
     pub fn alt_map_code_m<T0: lean_obj::Value>(pu1: u8, inst2: lean_types::init::prelude::Monad<T0>, alt3: lean_types::lean::compiler::lcnf::basic::Alt, f4: lean_obj::Obj) -> T0 = "l_Lean_Compiler_LCNF_Alt_mapCodeM"(_, pu1, inst2, alt3, f4);
     /// `Lean.Compiler.LCNF.LetValue.proj.elim`
+    #[slot]
     pub fn proj_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::LetValue, proj4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_LetValue_proj_elim"(pu0, _, t2, _, proj4);
     /// `Lean.Compiler.LCNF.Decl.getArity`
+    #[slot]
     pub fn decl_get_arity(pu0: u8, decl1: &lean_types::lean::compiler::lcnf::basic::Decl) -> lean_obj::Nat = "l_Lean_Compiler_LCNF_Decl_getArity";
     /// `Lean.Compiler.LCNF.instBEqArg`
+    #[slot]
     pub fn inst_b_eq_arg(pu0: u8) -> lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::basic::Arg> = "l_Lean_Compiler_LCNF_instBEqArg";
     /// `Lean.Compiler.LCNF.Code.unreach.elim`
+    #[slot]
     pub fn unreach_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::Code, unreach4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_Code_unreach_elim"(pu0, _, t2, _, unreach4);
     /// `Lean.Compiler.LCNF.Code.size`
+    #[slot]
     pub fn code_size(pu0: u8, c1: &lean_types::lean::compiler::lcnf::basic::Code) -> lean_obj::Nat = "l_Lean_Compiler_LCNF_Code_size";
     /// `Lean.Compiler.LCNF.DeclValue.mapCode`
+    #[slot]
     pub fn map_code(pu0: u8, f1: lean_obj::Obj, a2: lean_types::lean::compiler::lcnf::basic::DeclValue) -> lean_types::lean::compiler::lcnf::basic::DeclValue = "l_Lean_Compiler_LCNF_DeclValue_mapCode";
     /// `Lean.Compiler.LCNF.CodeDecl.collectUsed`
+    #[slot]
     pub fn code_decl_collect_used(pu0: u8, code_decl1: lean_types::lean::compiler::lcnf::basic::CodeDecl, s2: lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::FVarId>) -> lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::FVarId> = "l_Lean_Compiler_LCNF_CodeDecl_collectUsed";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateResetImp`
+    #[slot]
     pub fn update_reset_imp(pu0: u8, e1: lean_types::lean::compiler::lcnf::basic::LetValue, n_2: lean_obj::Nat, fvar_id_3: lean_types::lean::expr::FVarId) -> lean_types::lean::compiler::lcnf::basic::LetValue = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateResetImp";
     /// `Lean.Compiler.LCNF.LetValue.box.elim`
+    #[slot]
     pub fn r_box_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::LetValue, r_box4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_LetValue_box_elim"(pu0, _, t2, _, r_box4);
     /// `Lean.Compiler.LCNF.LetValue.ctorElim`
+    #[slot]
     pub fn let_value_ctor_elim<T1: lean_obj::Value>(pu0: u8, ctor_idx2: &lean_obj::Nat, t3: lean_types::lean::compiler::lcnf::basic::LetValue, k5: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_LetValue_ctorElim"(pu0, _, ctor_idx2, t3, _, k5);
     /// `Lean.Compiler.LCNF.CodeDecl.uset.elim`
+    #[slot]
     pub fn uset_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::CodeDecl, uset4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_CodeDecl_uset_elim"(pu0, _, t2, _, uset4);
     /// `Lean.Compiler.LCNF.instInhabitedDecl`
+    #[slot]
     pub fn inst_inhabited_decl(a0: u8) -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::basic::Decl> = "l_Lean_Compiler_LCNF_instInhabitedDecl";
     /// `Lean.Compiler.LCNF.instReprCtorInfo.repr`
+    #[slot]
     pub fn repr(x0: lean_types::lean::compiler::lcnf::basic::CtorInfo, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Compiler_LCNF_instReprCtorInfo_repr";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateFVarImp`
+    #[slot]
     pub fn let_value_update_f_var_imp(pu0: u8, e1: lean_types::lean::compiler::lcnf::basic::LetValue, fvar_id_2: lean_types::lean::expr::FVarId, args_3: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>) -> lean_types::lean::compiler::lcnf::basic::LetValue = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateFVarImp";
     /// `Lean.Compiler.LCNF.LetValue.lit.elim`
+    #[slot]
     pub fn lit_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::LetValue, lit4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_LetValue_lit_elim"(pu0, _, t2, _, lit4);
     /// `Lean.Compiler.LCNF.CodeDecl.fun.elim`
+    #[slot]
     pub fn fun_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::CodeDecl, fun4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_CodeDecl_fun_elim"(pu0, _, t2, _, fun4);
     /// `Lean.Compiler.LCNF.LetValue.sproj.elim`
+    #[slot]
     pub fn sproj_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::LetValue, sproj4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_LetValue_sproj_elim"(pu0, _, t2, _, sproj4);
     /// `Lean.Compiler.LCNF.FunDecl.binderName`
+    #[slot]
     pub fn binder_name(pu0: u8, a1: &lean_types::lean::compiler::lcnf::basic::FunDecl) -> lean_types::init::prelude::Name = "l_Lean_Compiler_LCNF_FunDecl_binderName";
     /// `Lean.Compiler.LCNF.FunDecl.toParam`
+    #[slot]
     pub fn to_param(pu0: u8, decl1: &lean_types::lean::compiler::lcnf::basic::FunDecl, borrow2: bool) -> lean_types::lean::compiler::lcnf::basic::Param = "l_Lean_Compiler_LCNF_FunDecl_toParam";
     /// `Lean.Compiler.LCNF.Purity.ofNat`
+    #[slot]
     pub fn of_nat(x0: &lean_obj::Nat) -> u8 = "l_Lean_Compiler_LCNF_Purity_ofNat";
     /// `Lean.Compiler.LCNF.Code.dec.elim`
+    #[slot]
     pub fn dec_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::Code, dec4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_Code_dec_elim"(pu0, _, t2, _, dec4);
     /// `Lean.Compiler.LCNF.instBEqLetValue`
+    #[slot]
     pub fn inst_b_eq_let_value(pu0: u8) -> lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::basic::LetValue> = "l_Lean_Compiler_LCNF_instBEqLetValue";
     /// `Lean.Compiler.LCNF.instDecidableEqPurity`
+    #[slot]
     pub fn inst_decidable_eq_purity(a0: u8, b1: u8) -> bool = "l_Lean_Compiler_LCNF_instDecidableEqPurity";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateArgsImp`
+    #[slot]
     pub fn update_args_imp(pu0: u8, e1: lean_types::lean::compiler::lcnf::basic::LetValue, args_2: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>) -> lean_types::lean::compiler::lcnf::basic::LetValue = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateArgsImp";
     /// `Lean.Compiler.LCNF.Code.isDecl`
+    #[slot]
     pub fn is_decl(pu0: u8, a1: &lean_types::lean::compiler::lcnf::basic::Code) -> bool = "l_Lean_Compiler_LCNF_Code_isDecl";
     /// `Lean.Compiler.LCNF.instInhabitedDecl.default`
+    #[slot]
     pub fn inst_inhabited_decl_default(pu0: u8) -> lean_types::lean::compiler::lcnf::basic::Decl = "l_Lean_Compiler_LCNF_instInhabitedDecl_default";
     /// `Lean.Compiler.LCNF.Code.jmp.elim`
+    #[slot]
     pub fn jmp_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::Code, jmp4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_Code_jmp_elim"(pu0, _, t2, _, jmp4);
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.eqCases`
+    #[slot]
     pub fn eq_cases(pu0: u8, c11: &lean_types::lean::compiler::lcnf::basic::Cases, c22: &lean_types::lean::compiler::lcnf::basic::Cases) -> bool = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_eqCases";
     /// `Lean.Compiler.LCNF.Alt.getParams`
+    #[slot]
     pub fn get_params(a0: &lean_types::lean::compiler::lcnf::basic::Alt) -> lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Param> = "l_Lean_Compiler_LCNF_Alt_getParams";
     /// `Lean.Compiler.LCNF.CodeDecl.let.elim`
+    #[slot]
     pub fn r_let_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::CodeDecl, r_let4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_CodeDecl_let_elim"(pu0, _, t2, _, r_let4);
     /// `Lean.Compiler.LCNF.CtorInfo.checkValid`
+    #[slot]
     pub fn check_valid(m: &mut lean_types::monad::CoreM<'_>, info0: lean_types::lean::compiler::lcnf::basic::CtorInfo) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_CtorInfo_checkValid"(info0, m..2);
     /// `Lean.Compiler.LCNF.Param.toArg`
+    #[slot]
     pub fn to_arg(pu0: u8, p1: &lean_types::lean::compiler::lcnf::basic::Param) -> lean_types::lean::compiler::lcnf::basic::Arg = "l_Lean_Compiler_LCNF_Param_toArg";
     /// `Lean.Compiler.LCNF.findExtEntry?`
+    #[slot]
     pub fn find_ext_entry_q<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value, T3: lean_obj::Value>(inst4: lean_types::init::prelude::Inhabited<T0>, env5: lean_types::lean::environment::LeanEnvironment, ext6: &lean_types::lean::environment::PersistentEnvExtension<T1, T2, T0>, decl_name7: lean_types::init::prelude::Name, find_at_sorted_q8: lean_obj::Obj, find_in_state_q9: lean_obj::Obj) -> lean_types::Option<T3> = "l_Lean_Compiler_LCNF_findExtEntry_x3f"(_, _, _, _, inst4, env5, ext6, decl_name7, find_at_sorted_q8, find_in_state_q9);
     /// `Lean.Compiler.LCNF.Code.sizeLe`
+    #[slot]
     pub fn size_le(pu0: u8, c1: &lean_types::lean::compiler::lcnf::basic::Code, n2: &lean_obj::Nat) -> bool = "l_Lean_Compiler_LCNF_Code_sizeLe";
     /// `Lean.Compiler.LCNF.instBEqLitValue.beq`
+    #[slot]
     pub fn inst_b_eq_lit_value_beq(x0: &lean_types::lean::compiler::lcnf::basic::LitValue, x1: &lean_types::lean::compiler::lcnf::basic::LitValue) -> bool = "l_Lean_Compiler_LCNF_instBEqLitValue_beq";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateConstImp`
+    #[slot]
     pub fn update_const_imp(pu0: u8, e1: lean_types::lean::compiler::lcnf::basic::LetValue, decl_name_2: lean_types::init::prelude::Name, us_3: lean_types::List<lean_types::lean::level::Level>, args_4: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>) -> lean_types::lean::compiler::lcnf::basic::LetValue = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateConstImp";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.eqAlt`
+    #[slot]
     pub fn eq_alt(pu0: u8, a11: &lean_types::lean::compiler::lcnf::basic::Alt, a22: &lean_types::lean::compiler::lcnf::basic::Alt) -> bool = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_eqAlt";
     /// `Lean.Compiler.LCNF.LitValue.uint64.elim`
+    #[slot]
     pub fn uint64_elim<T0: lean_obj::Value>(t1: lean_types::lean::compiler::lcnf::basic::LitValue, uint643: lean_obj::Obj) -> T0 = "l_Lean_Compiler_LCNF_LitValue_uint64_elim"(_, t1, _, uint643);
     /// `Lean.Compiler.LCNF.LetValue.fvar.elim`
+    #[slot]
     pub fn fvar_elim_<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::LetValue, fvar4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_LetValue_fvar_elim"(pu0, _, t2, _, fvar4);
     /// `Lean.Compiler.LCNF.Decl.inlineAttr`
+    #[slot]
     pub fn inline_attr(pu0: u8, decl1: &lean_types::lean::compiler::lcnf::basic::Decl) -> bool = "l_Lean_Compiler_LCNF_Decl_inlineAttr";
     /// `Lean.Compiler.LCNF.Decl.inlineable`
+    #[slot]
     pub fn inlineable(pu0: u8, decl1: &lean_types::lean::compiler::lcnf::basic::Decl) -> bool = "l_Lean_Compiler_LCNF_Decl_inlineable";
     /// `Lean.Compiler.LCNF.FunDecl.fvarId`
+    #[slot]
     pub fn fun_decl_fvar_id(pu0: u8, a1: &lean_types::lean::compiler::lcnf::basic::FunDecl) -> lean_types::lean::expr::FVarId = "l_Lean_Compiler_LCNF_FunDecl_fvarId";
     /// `Lean.Compiler.LCNF.DeclValue.isCodeAndM`
+    #[slot]
     pub fn is_code_and_m<T0: lean_obj::Value>(pu1: u8, inst2: lean_types::init::prelude::Monad<T0>, v3: lean_types::lean::compiler::lcnf::basic::DeclValue, f4: lean_obj::Obj) -> T0 = "l_Lean_Compiler_LCNF_DeclValue_isCodeAndM"(_, pu1, inst2, v3, f4);
     /// `Lean.Compiler.LCNF.instInhabitedLetValue.default`
+    #[slot]
     pub fn inst_inhabited_let_value_default(pu0: u8) -> lean_types::lean::compiler::lcnf::basic::LetValue = "l_Lean_Compiler_LCNF_instInhabitedLetValue_default";
     /// `Lean.Compiler.LCNF.FunDecl.type`
+    #[slot]
     pub fn fun_decl_r_type(pu0: u8, a1: &lean_types::lean::compiler::lcnf::basic::FunDecl) -> lean_types::lean::expr::Expr = "l_Lean_Compiler_LCNF_FunDecl_type";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.forM.go`
+    #[slot]
     pub fn for_m_go<T0: lean_obj::Value>(pu1: u8, inst2: lean_types::init::prelude::Monad<T0>, f3: lean_obj::Obj, c4: lean_types::lean::compiler::lcnf::basic::Code) -> T0 = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_Code_forM_go"(_, pu1, inst2, f3, c4);
     /// `Lean.Compiler.LCNF.Decl.isTemplateLike`
+    #[slot]
     pub fn is_template_like(m: &mut lean_types::monad::CoreM<'_>, pu0: u8, decl1: lean_types::lean::compiler::lcnf::basic::Decl) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_Decl_isTemplateLike"(pu0, decl1, m..2);
     /// `Lean.Compiler.LCNF.instInhabitedAlt.default_1`
+    #[slot]
     pub fn inst_inhabited_alt_default_1(pu0: u8) -> lean_types::lean::compiler::lcnf::basic::Alt = "l_Lean_Compiler_LCNF_instInhabitedAlt_default__1";
     /// `Lean.Compiler.LCNF.DeclValue.forCodeM`
+    #[slot]
     pub fn decl_value_for_code_m<T0: lean_obj::Value>(pu1: u8, inst2: lean_types::init::prelude::Monad<T0>, f3: lean_obj::Obj, a4: lean_types::lean::compiler::lcnf::basic::DeclValue) -> T0 = "l_Lean_Compiler_LCNF_DeclValue_forCodeM"(_, pu1, inst2, f3, a4);
     /// `Lean.Compiler.LCNF.CtorInfo.isRef`
+    #[slot]
     pub fn is_ref(info0: &lean_types::lean::compiler::lcnf::basic::CtorInfo) -> bool = "l_Lean_Compiler_LCNF_CtorInfo_isRef";
     /// `Lean.Compiler.LCNF.Code.cases.elim`
+    #[slot]
     pub fn cases_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::Code, cases4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_Code_cases_elim"(pu0, _, t2, _, cases4);
     /// `Lean.Compiler.LCNF.instHashableLetValue`
+    #[slot]
     pub fn inst_hashable_let_value(pu0: u8) -> lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::basic::LetValue> = "l_Lean_Compiler_LCNF_instHashableLetValue";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.collectArg`
+    #[slot]
     pub fn collect_arg(pu0: u8, arg1: lean_types::lean::compiler::lcnf::basic::Arg, s2: lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::FVarId>) -> lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::FVarId> = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_collectArg";
     /// `Lean.Compiler.LCNF.instHashableArg`
+    #[slot]
     pub fn inst_hashable_arg(pu0: u8) -> lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::basic::Arg> = "l_Lean_Compiler_LCNF_instHashableArg";
     /// `Lean.Compiler.LCNF.instInhabitedCases`
+    #[slot]
     pub fn inst_inhabited_cases(a0: u8) -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::basic::Cases> = "l_Lean_Compiler_LCNF_instInhabitedCases";
     /// `Lean.Compiler.LCNF.LitValue.toExpr`
+    #[slot]
     pub fn lit_value_to_expr(a0: lean_types::lean::compiler::lcnf::basic::LitValue) -> lean_types::lean::expr::Expr = "l_Lean_Compiler_LCNF_LitValue_toExpr";
     /// `Lean.Compiler.LCNF.markRecDecls`
+    #[slot]
     pub fn mark_rec_decls(pu0: u8, decls1: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl>) -> lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl> = "l_Lean_Compiler_LCNF_markRecDecls";
     /// `Lean.Compiler.LCNF.instBEqParam`
+    #[slot]
     pub fn inst_b_eq_param(pu0: u8) -> lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::basic::Param> = "l_Lean_Compiler_LCNF_instBEqParam";
     /// `Lean.Compiler.LCNF.DeclValue.size`
+    #[slot]
     pub fn decl_value_size(pu0: u8, a1: &lean_types::lean::compiler::lcnf::basic::DeclValue) -> lean_obj::Nat = "l_Lean_Compiler_LCNF_DeclValue_size";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.instantiateValueLevelParams.instArg`
+    #[slot]
     pub fn inst_arg(level_params0: lean_types::List<lean_types::init::prelude::Name>, us1: lean_types::List<lean_types::lean::level::Level>, arg2: lean_types::lean::compiler::lcnf::basic::Arg) -> lean_types::lean::compiler::lcnf::basic::Arg = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_Code_instantiateValueLevelParams_instArg";
     /// `Lean.Compiler.LCNF.instBEqCode`
+    #[slot]
     pub fn inst_b_eq_code(pu0: u8) -> lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::basic::Code> = "l_Lean_Compiler_LCNF_instBEqCode";
     /// `Lean.Compiler.LCNF.Decl.inlineIfReduceAttr`
+    #[slot]
     pub fn inline_if_reduce_attr(pu0: u8, decl1: &lean_types::lean::compiler::lcnf::basic::Decl) -> bool = "l_Lean_Compiler_LCNF_Decl_inlineIfReduceAttr";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateReuseImp`
+    #[slot]
     pub fn update_reuse_imp(pu0: u8, e1: lean_types::lean::compiler::lcnf::basic::LetValue, var_2: lean_types::lean::expr::FVarId, i_3: lean_types::lean::compiler::lcnf::basic::CtorInfo, update_header_4: bool, args_5: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>) -> lean_types::lean::compiler::lcnf::basic::LetValue = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateReuseImp";
     /// `Lean.Compiler.LCNF.instInhabitedParam.default`
+    #[slot]
     pub fn inst_inhabited_param_default(pu0: u8) -> lean_types::lean::compiler::lcnf::basic::Param = "l_Lean_Compiler_LCNF_instInhabitedParam_default";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateBoxImp`
+    #[slot]
     pub fn update_box_imp(pu0: u8, e1: lean_types::lean::compiler::lcnf::basic::LetValue, ty_2: lean_types::lean::expr::Expr, fvar_id_3: lean_types::lean::expr::FVarId) -> lean_types::lean::compiler::lcnf::basic::LetValue = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateBoxImp";
     /// `Lean.Compiler.LCNF.instBEqDecl`
+    #[slot]
     pub fn inst_b_eq_decl(pu0: u8) -> lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::basic::Decl> = "l_Lean_Compiler_LCNF_instBEqDecl";
     /// `Lean.Compiler.LCNF.instInhabitedArg`
+    #[slot]
     pub fn inst_inhabited_arg(a0: u8) -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::basic::Arg> = "l_Lean_Compiler_LCNF_instInhabitedArg";
     /// `Lean.Compiler.LCNF.CtorInfo.type`
+    #[slot]
     pub fn ctor_info_r_type(info0: &lean_types::lean::compiler::lcnf::basic::CtorInfo) -> lean_types::lean::expr::Expr = "l_Lean_Compiler_LCNF_CtorInfo_type";
     /// `Lean.Compiler.LCNF.CodeDecl.dec.elim`
+    #[slot]
     pub fn dec_elim_<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::CodeDecl, dec4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_CodeDecl_dec_elim"(pu0, _, t2, _, dec4);
     /// `Lean.Compiler.LCNF.Code.instantiateValueLevelParams`
+    #[slot]
     pub fn instantiate_value_level_params(code0: lean_types::lean::compiler::lcnf::basic::Code, level_params1: lean_types::List<lean_types::init::prelude::Name>, us2: lean_types::List<lean_types::lean::level::Level>) -> lean_types::lean::compiler::lcnf::basic::Code = "l_Lean_Compiler_LCNF_Code_instantiateValueLevelParams";
     /// `Lean.Compiler.LCNF.LetValue.erased.elim`
+    #[slot]
     pub fn erased_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::LetValue, erased4: T1) -> T1 = "l_Lean_Compiler_LCNF_LetValue_erased_elim"(pu0, _, t2, _, erased4);
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.instantiateValueLevelParams.instLevel`
+    #[slot]
     pub fn inst_level(level_params0: lean_types::List<lean_types::init::prelude::Name>, us1: lean_types::List<lean_types::lean::level::Level>, u2: lean_types::lean::level::Level) -> lean_types::lean::level::Level = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_Code_instantiateValueLevelParams_instLevel";
     /// `Lean.Compiler.LCNF.LitValue.uint8.elim`
+    #[slot]
     pub fn uint8_elim<T0: lean_obj::Value>(t1: lean_types::lean::compiler::lcnf::basic::LitValue, uint83: lean_obj::Obj) -> T0 = "l_Lean_Compiler_LCNF_LitValue_uint8_elim"(_, t1, _, uint83);
     /// `Lean.Compiler.LCNF.LetValue.reset.elim`
+    #[slot]
     pub fn reset_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::LetValue, reset4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_LetValue_reset_elim"(pu0, _, t2, _, reset4);
     /// `Lean.Compiler.LCNF.Purity.ctorElim`
+    #[slot]
     pub fn purity_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l_Lean_Compiler_LCNF_Purity_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.collectParams`
+    #[slot]
     pub fn collect_params(pu0: u8, ps1: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Param>, s2: lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::FVarId>) -> lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::FVarId> = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_collectParams";
     /// `Lean.Compiler.LCNF.LetValue.reuse.elim`
+    #[slot]
     pub fn reuse_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::LetValue, reuse4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_LetValue_reuse_elim"(pu0, _, t2, _, reuse4);
     /// `Lean.Compiler.LCNF.LetValue.toExpr`
+    #[slot]
     pub fn let_value_to_expr(pu0: u8, e1: lean_types::lean::compiler::lcnf::basic::LetValue) -> lean_types::lean::expr::Expr = "l_Lean_Compiler_LCNF_LetValue_toExpr";
     /// `Lean.Compiler.LCNF.hasLocalInst`
+    #[slot]
     pub fn has_local_inst(m: &mut lean_types::monad::CoreM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_hasLocalInst"(r_type0, m..2);
     /// `Lean.Compiler.LCNF.LetValue.const.elim`
+    #[slot]
     pub fn r_const_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::LetValue, r_const4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_LetValue_const_elim"(pu0, _, t2, _, r_const4);
     /// `Lean.Compiler.LCNF.instInhabitedDeclValue`
+    #[slot]
     pub fn inst_inhabited_decl_value(a0: u8) -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::basic::DeclValue> = "l_Lean_Compiler_LCNF_instInhabitedDeclValue";
     /// `Lean.Compiler.LCNF.instHashableLitValue.hash`
+    #[slot]
     pub fn inst_hashable_lit_value_hash(x0: &lean_types::lean::compiler::lcnf::basic::LitValue) -> u64 = "l_Lean_Compiler_LCNF_instHashableLitValue_hash";
     /// `Lean.Compiler.LCNF.Cases.alts`
+    #[slot]
     pub fn alts(pu0: u8, a1: &lean_types::lean::compiler::lcnf::basic::Cases) -> lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Alt> = "l_Lean_Compiler_LCNF_Cases_alts";
     /// `Lean.Compiler.LCNF.Alt.alt.elim`
+    #[slot]
     pub fn alt_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::Alt, alt4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_Alt_alt_elim"(pu0, _, t2, _, alt4);
     /// `Lean.Compiler.LCNF.instBEqDecl.beq`
+    #[slot]
     pub fn inst_b_eq_decl_beq(pu0: u8, x1: &lean_types::lean::compiler::lcnf::basic::Decl, x2: &lean_types::lean::compiler::lcnf::basic::Decl) -> bool = "l_Lean_Compiler_LCNF_instBEqDecl_beq";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateUnreachImp`
+    #[slot]
     pub fn update_unreach_imp(pu0: u8, c1: lean_types::lean::compiler::lcnf::basic::Code, type_2: lean_types::lean::expr::Expr) -> lean_types::lean::compiler::lcnf::basic::Code = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateUnreachImp";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateParamCoreImp`
+    #[slot]
     pub fn update_param_core_imp(pu0: u8, p1: lean_types::lean::compiler::lcnf::basic::Param, r_type2: lean_types::lean::expr::Expr) -> lean_types::lean::compiler::lcnf::basic::Param = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateParamCoreImp";
     /// `Lean.Compiler.LCNF.LitValue.str.elim`
+    #[slot]
     pub fn str_elim<T0: lean_obj::Value>(t1: lean_types::lean::compiler::lcnf::basic::LitValue, str3: lean_obj::Obj) -> T0 = "l_Lean_Compiler_LCNF_LitValue_str_elim"(_, t1, _, str3);
     /// `Lean.Compiler.LCNF.attachCodeDecls`
+    #[slot]
     pub fn attach_code_decls(pu0: u8, decls1: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::CodeDecl>, code2: lean_types::lean::compiler::lcnf::basic::Code) -> lean_types::lean::compiler::lcnf::basic::Code = "l_Lean_Compiler_LCNF_attachCodeDecls";
     /// `Lean.Compiler.LCNF.instBEqLetValue.beq`
+    #[slot]
     pub fn inst_b_eq_let_value_beq(pu0: u8, x1: &lean_types::lean::compiler::lcnf::basic::LetValue, x2: &lean_types::lean::compiler::lcnf::basic::LetValue) -> bool = "l_Lean_Compiler_LCNF_instBEqLetValue_beq";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateReturnImp`
+    #[slot]
     pub fn update_return_imp(pu0: u8, c1: lean_types::lean::compiler::lcnf::basic::Code, fvar_id_2: lean_types::lean::expr::FVarId) -> lean_types::lean::compiler::lcnf::basic::Code = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateReturnImp";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.collectType`
+    #[slot]
     pub fn collect_type(e0: lean_types::lean::expr::Expr, a1: lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::FVarId>) -> lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::FVarId> = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_collectType";
     /// `Lean.Compiler.LCNF.Alt.getCode`
+    #[slot]
     pub fn get_code(pu0: u8, a1: &lean_types::lean::compiler::lcnf::basic::Alt) -> lean_types::lean::compiler::lcnf::basic::Code = "l_Lean_Compiler_LCNF_Alt_getCode";
     /// `Lean.Compiler.LCNF.LetValue.unbox.elim`
+    #[slot]
     pub fn unbox_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::LetValue, unbox4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_LetValue_unbox_elim"(pu0, _, t2, _, unbox4);
     /// `Lean.Compiler.LCNF.LitValue.ctorElim`
+    #[slot]
     pub fn lit_value_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::compiler::lcnf::basic::LitValue, k4: lean_obj::Obj) -> T0 = "l_Lean_Compiler_LCNF_LitValue_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Compiler.LCNF.instInhabitedCodeDecl`
+    #[slot]
     pub fn inst_inhabited_code_decl(a0: u8) -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::basic::CodeDecl> = "l_Lean_Compiler_LCNF_instInhabitedCodeDecl";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Decl.isCasesOnParam?.go`
+    #[slot]
     pub fn is_cases_on_param_q_go(pu0: u8, decl1: &lean_types::lean::compiler::lcnf::basic::Decl, pu2: u8, code3: &lean_types::lean::compiler::lcnf::basic::Code) -> lean_types::Option<lean_obj::Nat> = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_Decl_isCasesOnParam_x3f_go";
     /// `Lean.Compiler.LCNF.FunDecl.collectUsed`
+    #[slot]
     pub fn fun_decl_collect_used(pu0: u8, decl1: lean_types::lean::compiler::lcnf::basic::FunDecl, s2: lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::FVarId>) -> lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::FVarId> = "l_Lean_Compiler_LCNF_FunDecl_collectUsed";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.collectLetValue`
+    #[slot]
     pub fn collect_let_value(pu0: u8, e1: lean_types::lean::compiler::lcnf::basic::LetValue, s2: lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::FVarId>) -> lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::FVarId> = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_collectLetValue";
     /// `Lean.Compiler.LCNF.CodeDecl.oset.elim`
+    #[slot]
     pub fn oset_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::CodeDecl, oset4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_CodeDecl_oset_elim"(pu0, _, t2, _, oset4);
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateOsetImp`
+    #[slot]
     pub fn update_oset_imp(pu0: u8, c1: lean_types::lean::compiler::lcnf::basic::Code, fvar_id_2: lean_types::lean::expr::FVarId, i_3: lean_obj::Nat, y_4: lean_types::lean::compiler::lcnf::basic::Arg, k_5: lean_types::lean::compiler::lcnf::basic::Code) -> lean_types::lean::compiler::lcnf::basic::Code = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateOsetImp";
     /// `Lean.Compiler.LCNF.Code.return.elim`
+    #[slot]
     pub fn r_return_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::Code, r_return4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_Code_return_elim"(pu0, _, t2, _, r_return4);
     /// `Lean.Compiler.LCNF.instInhabitedSignature`
+    #[slot]
     pub fn inst_inhabited_signature(a0: u8) -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::basic::Signature> = "l_Lean_Compiler_LCNF_instInhabitedSignature";
     /// `Lean.Compiler.LCNF.Alt.ctorElim`
+    #[slot]
     pub fn alt_ctor_elim<T1: lean_obj::Value>(pu0: u8, ctor_idx2: &lean_obj::Nat, t3: lean_types::lean::compiler::lcnf::basic::Alt, k5: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_Alt_ctorElim"(pu0, _, ctor_idx2, t3, _, k5);
     /// `Lean.Compiler.LCNF.Arg.erased.elim`
+    #[slot]
     pub fn erased_elim_<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::Arg, erased4: T1) -> T1 = "l_Lean_Compiler_LCNF_Arg_erased_elim"(pu0, _, t2, _, erased4);
     /// `Lean.Compiler.LCNF.Alt.forCodeM`
+    #[slot]
     pub fn alt_for_code_m<T0: lean_obj::Value>(pu1: u8, inst2: &lean_types::init::prelude::Monad<T0>, alt3: lean_types::lean::compiler::lcnf::basic::Alt, f4: lean_obj::Obj) -> T0 = "l_Lean_Compiler_LCNF_Alt_forCodeM"(_, pu1, inst2, alt3, f4);
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.instantiateValueLevelParams.instFunDecl`
+    #[slot]
     pub fn inst_fun_decl(level_params0: lean_types::List<lean_types::init::prelude::Name>, us1: lean_types::List<lean_types::lean::level::Level>, decl2: lean_types::lean::compiler::lcnf::basic::FunDecl) -> lean_types::lean::compiler::lcnf::basic::FunDecl = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_Code_instantiateValueLevelParams_instFunDecl";
     /// `Lean.Compiler.LCNF.Decl.castPurity!`
+    #[slot]
     pub fn cast_purity_bang(pu10: u8, decl1: &lean_types::lean::compiler::lcnf::basic::Decl, pu22: u8) -> lean_types::lean::compiler::lcnf::basic::Decl = "l_Lean_Compiler_LCNF_Decl_castPurity_x21";
     /// `Lean.Compiler.LCNF.Decl.isCasesOnParam?`
+    #[slot]
     pub fn is_cases_on_param_q(pu0: u8, decl1: &lean_types::lean::compiler::lcnf::basic::Decl) -> lean_types::Option<lean_obj::Nat> = "l_Lean_Compiler_LCNF_Decl_isCasesOnParam_x3f";
     /// `Lean.Compiler.LCNF.CodeDecl.setTag.elim`
+    #[slot]
     pub fn set_tag_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::CodeDecl, set_tag4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_CodeDecl_setTag_elim"(pu0, _, t2, _, set_tag4);
     /// `Lean.Compiler.LCNF.Code.let.elim`
+    #[slot]
     pub fn r_let_elim_<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::Code, r_let4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_Code_let_elim"(pu0, _, t2, _, r_let4);
     /// `Lean.Compiler.LCNF.CodeDecl.del.elim`
+    #[slot]
     pub fn del_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::CodeDecl, del4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_CodeDecl_del_elim"(pu0, _, t2, _, del4);
     /// `Lean.Compiler.LCNF.FunDecl.params`
+    #[slot]
     pub fn params(pu0: u8, a1: &lean_types::lean::compiler::lcnf::basic::FunDecl) -> lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Param> = "l_Lean_Compiler_LCNF_FunDecl_params";
     /// `Lean.Compiler.LCNF.Code.uset.elim`
+    #[slot]
     pub fn uset_elim_<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::Code, uset4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_Code_uset_elim"(pu0, _, t2, _, uset4);
     /// `Lean.Compiler.LCNF.instInhabitedCode.default_1`
+    #[slot]
     pub fn inst_inhabited_code_default_1(pu0: u8) -> lean_types::lean::compiler::lcnf::basic::Code = "l_Lean_Compiler_LCNF_instInhabitedCode_default__1";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateLetImp`
+    #[slot]
     pub fn update_let_imp(pu0: u8, c1: lean_types::lean::compiler::lcnf::basic::Code, decl_2: lean_types::lean::compiler::lcnf::basic::LetDecl, k_3: lean_types::lean::compiler::lcnf::basic::Code) -> lean_types::lean::compiler::lcnf::basic::Code = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateLetImp";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.eqFunDecl`
+    #[slot]
     pub fn eq_fun_decl(pu0: u8, d11: &lean_types::lean::compiler::lcnf::basic::FunDecl, d22: &lean_types::lean::compiler::lcnf::basic::FunDecl) -> bool = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_eqFunDecl";
     /// `Lean.Compiler.LCNF.instInhabitedCases.default_1`
+    #[slot]
     pub fn inst_inhabited_cases_default_1(pu0: u8) -> lean_types::lean::compiler::lcnf::basic::Cases = "l_Lean_Compiler_LCNF_instInhabitedCases_default__1";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.sizeLe.inc`
+    #[slot]
     pub fn inc(n0: &lean_obj::Nat, a1: &lean_obj::Nat) -> lean_types::init::prelude::Result<lean_obj::Obj, lean_obj::Nat, lean_obj::Obj> = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_Code_sizeLe_inc";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateIsSharedImp`
+    #[slot]
     pub fn update_is_shared_imp(pu0: u8, e1: lean_types::lean::compiler::lcnf::basic::LetValue, fvar_id_2: lean_types::lean::expr::FVarId) -> lean_types::lean::compiler::lcnf::basic::LetValue = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateIsSharedImp";
     /// `Lean.Compiler.LCNF.Code.fun.elim`
+    #[slot]
     pub fn fun_elim_<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::Code, fun4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_Code_fun_elim"(pu0, _, t2, _, fun4);
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateIncImp`
+    #[slot]
     pub fn update_inc_imp(pu0: u8, c1: lean_types::lean::compiler::lcnf::basic::Code, fvar_id_2: lean_types::lean::expr::FVarId, n_3: lean_obj::Nat, check_4: bool, persistent_5: bool, k_6: lean_types::lean::compiler::lcnf::basic::Code) -> lean_types::lean::compiler::lcnf::basic::Code = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateIncImp";
     /// `Lean.Compiler.LCNF.Arg.toExpr`
+    #[slot]
     pub fn arg_to_expr(pu0: u8, arg1: lean_types::lean::compiler::lcnf::basic::Arg) -> lean_types::lean::expr::Expr = "l_Lean_Compiler_LCNF_Arg_toExpr";
     /// `Lean.Compiler.LCNF.CodeDecl.fvarId`
+    #[slot]
     pub fn code_decl_fvar_id(pu0: u8, a1: &lean_types::lean::compiler::lcnf::basic::CodeDecl) -> lean_types::lean::expr::FVarId = "l_Lean_Compiler_LCNF_CodeDecl_fvarId";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.attachCodeDecls.go`
+    #[slot]
     pub fn attach_code_decls_go(pu0: u8, decls1: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::CodeDecl>, i2: lean_obj::Nat, code3: lean_types::lean::compiler::lcnf::basic::Code) -> lean_types::lean::compiler::lcnf::basic::Code = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_attachCodeDecls_go";
     /// `Lean.Compiler.LCNF.instInhabitedParam`
+    #[slot]
     pub fn inst_inhabited_param(a0: u8) -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::basic::Param> = "l_Lean_Compiler_LCNF_instInhabitedParam";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateUsetImp`
+    #[slot]
     pub fn update_uset_imp(pu0: u8, c1: lean_types::lean::compiler::lcnf::basic::Code, fvar_id_2: lean_types::lean::expr::FVarId, i_3: lean_obj::Nat, y_4: lean_types::lean::expr::FVarId, k_5: lean_types::lean::compiler::lcnf::basic::Code) -> lean_types::lean::compiler::lcnf::basic::Code = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateUsetImp";
     /// `Lean.Compiler.LCNF.Cases.getCtorNames`
+    #[slot]
     pub fn get_ctor_names(pu0: u8, c1: &lean_types::lean::compiler::lcnf::basic::Cases) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name> = "l_Lean_Compiler_LCNF_Cases_getCtorNames";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.size.go`
+    #[slot]
     pub fn size_go(pu0: u8, c1: &lean_types::lean::compiler::lcnf::basic::Code, n2: lean_obj::Nat) -> lean_obj::Nat = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_Code_size_go";
     /// `Lean.Compiler.LCNF.Decl.size`
+    #[slot]
     pub fn decl_size(pu0: u8, decl1: &lean_types::lean::compiler::lcnf::basic::Decl) -> lean_obj::Nat = "l_Lean_Compiler_LCNF_Decl_size";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateFunDeclCoreImp`
+    #[slot]
     pub fn update_fun_decl_core_imp(pu0: u8, decl1: lean_types::lean::compiler::lcnf::basic::FunDecl, r_type2: lean_types::lean::expr::Expr, params3: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Param>, value4: lean_types::lean::compiler::lcnf::basic::Code) -> lean_types::lean::compiler::lcnf::basic::FunDecl = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateFunDeclCoreImp";
     /// `Lean.Compiler.LCNF.instBEqLetDecl`
+    #[slot]
     pub fn inst_b_eq_let_decl(pu0: u8) -> lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::basic::LetDecl> = "l_Lean_Compiler_LCNF_instBEqLetDecl";
     /// `Lean.Compiler.LCNF.Code.del.elim`
+    #[slot]
     pub fn del_elim_<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::Code, del4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_Code_del_elim"(pu0, _, t2, _, del4);
     /// `Lean.Compiler.LCNF.Purity.withAssertPurity`
+    #[slot]
     pub fn with_assert_purity<T0: lean_obj::Value>(inst1: &lean_types::init::prelude::Inhabited<T0>, is2: u8, should3: u8, k4: lean_obj::Obj) -> T0 = "l_Lean_Compiler_LCNF_Purity_withAssertPurity"(_, inst1, is2, should3, k4);
     /// `Lean.Compiler.LCNF.Cases.typeName`
+    #[slot]
     pub fn type_name(pu0: u8, a1: &lean_types::lean::compiler::lcnf::basic::Cases) -> lean_types::init::prelude::Name = "l_Lean_Compiler_LCNF_Cases_typeName";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateAltCodeImp`
+    #[slot]
     pub fn update_alt_code_imp(pu0: u8, alt1: lean_types::lean::compiler::lcnf::basic::Alt, k_2: lean_types::lean::compiler::lcnf::basic::Code) -> lean_types::lean::compiler::lcnf::basic::Alt = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateAltCodeImp";
     /// `Lean.Compiler.LCNF.LitValue.uint32.elim`
+    #[slot]
     pub fn uint32_elim<T0: lean_obj::Value>(t1: lean_types::lean::compiler::lcnf::basic::LitValue, uint323: lean_obj::Obj) -> T0 = "l_Lean_Compiler_LCNF_LitValue_uint32_elim"(_, t1, _, uint323);
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateAltImp`
+    #[slot]
     pub fn update_alt_imp(pu0: u8, alt1: lean_types::lean::compiler::lcnf::basic::Alt, ps_2: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Param>, k_3: lean_types::lean::compiler::lcnf::basic::Code) -> lean_types::lean::compiler::lcnf::basic::Alt = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateAltImp";
     /// `Lean.Compiler.LCNF.Param.toExpr`
+    #[slot]
     pub fn param_to_expr(pu0: u8, p1: lean_types::lean::compiler::lcnf::basic::Param) -> lean_types::lean::expr::Expr = "l_Lean_Compiler_LCNF_Param_toExpr";
     /// `Lean.Compiler.LCNF.Code.toCodeDecl!`
+    #[slot]
     pub fn to_code_decl_bang(pu0: u8, a1: &lean_types::lean::compiler::lcnf::basic::Code) -> lean_types::lean::compiler::lcnf::basic::CodeDecl = "l_Lean_Compiler_LCNF_Code_toCodeDecl_x21";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.collectArgs`
+    #[slot]
     pub fn collect_args(pu0: u8, args1: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, s2: lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::FVarId>) -> lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::FVarId> = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_collectArgs";
     /// `Lean.Compiler.LCNF.instInhabitedDeclValue.default`
+    #[slot]
     pub fn inst_inhabited_decl_value_default(pu0: u8) -> lean_types::lean::compiler::lcnf::basic::DeclValue = "l_Lean_Compiler_LCNF_instInhabitedDeclValue_default";
     /// `Lean.Compiler.LCNF.Code.sset.elim`
+    #[slot]
     pub fn sset_elim_<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::Code, sset4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_Code_sset_elim"(pu0, _, t2, _, sset4);
     /// `Lean.Compiler.LCNF.Purity.impure.elim`
+    #[slot]
     pub fn impure_elim<T0: lean_obj::Value>(t1: u8, impure3: &T0) -> T0 = "l_Lean_Compiler_LCNF_Purity_impure_elim"(_, t1, _, impure3);
     /// `Lean.Compiler.LCNF.Cases.discr`
+    #[slot]
     pub fn discr(pu0: u8, a1: &lean_types::lean::compiler::lcnf::basic::Cases) -> lean_types::lean::expr::FVarId = "l_Lean_Compiler_LCNF_Cases_discr";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.attachCodeDecls.go.match_1.splitter`
+    #[slot]
     pub fn splitter<T1: lean_obj::Value>(pu0: u8, x2: lean_types::lean::compiler::lcnf::basic::CodeDecl, h_13: lean_obj::Obj, h_24: lean_obj::Obj, h_35: lean_obj::Obj, h_46: lean_obj::Obj, h_57: lean_obj::Obj, h_68: lean_obj::Obj, h_79: lean_obj::Obj, h_810: lean_obj::Obj, h_911: lean_obj::Obj, h_1012: lean_obj::Obj) -> T1 = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_attachCodeDecls_go_match__1_splitter"(pu0, _, x2, h_13, h_24, h_35, h_46, h_57, h_68, h_79, h_810, h_911, h_1012);
     /// `Lean.Compiler.LCNF.instInhabitedLetDecl`
+    #[slot]
     pub fn inst_inhabited_let_decl(a0: u8) -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::basic::LetDecl> = "l_Lean_Compiler_LCNF_instInhabitedLetDecl";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.instantiateValueLevelParams.instLetValue`
+    #[slot]
     pub fn inst_let_value(level_params0: lean_types::List<lean_types::init::prelude::Name>, us1: lean_types::List<lean_types::lean::level::Level>, e2: lean_types::lean::compiler::lcnf::basic::LetValue) -> lean_types::lean::compiler::lcnf::basic::LetValue = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_Code_instantiateValueLevelParams_instLetValue";
     /// `Lean.Compiler.LCNF.LetValue.oproj.elim`
+    #[slot]
     pub fn oproj_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::LetValue, oproj4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_LetValue_oproj_elim"(pu0, _, t2, _, oproj4);
     /// `Lean.Compiler.LCNF.Code.oset.elim`
+    #[slot]
     pub fn oset_elim_<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::Code, oset4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_Code_oset_elim"(pu0, _, t2, _, oset4);
     /// `Lean.Compiler.LCNF.Code.setTag.elim`
+    #[slot]
     pub fn set_tag_elim_<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::Code, set_tag4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_Code_setTag_elim"(pu0, _, t2, _, set_tag4);
     /// `Lean.Compiler.LCNF.LitValue.usize.elim`
+    #[slot]
     pub fn usize_elim<T0: lean_obj::Value>(t1: lean_types::lean::compiler::lcnf::basic::LitValue, usize3: lean_obj::Obj) -> T0 = "l_Lean_Compiler_LCNF_LitValue_usize_elim"(_, t1, _, usize3);
     /// `Lean.Compiler.LCNF.DeclValue.mapCodeM`
+    #[slot]
     pub fn decl_value_map_code_m<T0: lean_obj::Value>(pu1: u8, inst2: lean_types::init::prelude::Monad<T0>, f3: lean_obj::Obj, a4: lean_types::lean::compiler::lcnf::basic::DeclValue) -> T0 = "l_Lean_Compiler_LCNF_DeclValue_mapCodeM"(_, pu1, inst2, f3, a4);
     /// `Lean.Compiler.LCNF.DeclValue.ctorElim`
+    #[slot]
     pub fn decl_value_ctor_elim<T1: lean_obj::Value>(pu0: u8, ctor_idx2: &lean_obj::Nat, t3: lean_types::lean::compiler::lcnf::basic::DeclValue, k5: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_DeclValue_ctorElim"(pu0, _, ctor_idx2, t3, _, k5);
     /// `Lean.Compiler.LCNF.Code.isReturnOf`
+    #[slot]
     pub fn is_return_of(pu0: u8, a1: &lean_types::lean::compiler::lcnf::basic::Code, a2: &lean_types::lean::expr::FVarId) -> bool = "l_Lean_Compiler_LCNF_Code_isReturnOf";
     /// `Lean.Compiler.LCNF.CodeDecl.jp.elim`
+    #[slot]
     pub fn jp_elim_<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::CodeDecl, jp4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_CodeDecl_jp_elim"(pu0, _, t2, _, jp4);
     /// `Lean.Compiler.LCNF.instantiateRevRangeArgs`
+    #[slot]
     pub fn instantiate_rev_range_args(pu0: u8, e1: &lean_types::lean::expr::Expr, begin_idx2: &lean_obj::Nat, end_idx3: &lean_obj::Nat, args4: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>) -> lean_types::lean::expr::Expr = "l_Lean_Compiler_LCNF_instantiateRevRangeArgs";
     /// `Lean.Compiler.LCNF.CtorInfo.isScalar`
+    #[slot]
     pub fn is_scalar(info0: &lean_types::lean::compiler::lcnf::basic::CtorInfo) -> bool = "l_Lean_Compiler_LCNF_CtorInfo_isScalar";
     /// `Lean.Compiler.LCNF.instantiateRangeArgs`
+    #[slot]
     pub fn instantiate_range_args(pu0: u8, e1: &lean_types::lean::expr::Expr, begin_idx2: &lean_obj::Nat, end_idx3: &lean_obj::Nat, args4: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>) -> lean_types::lean::expr::Expr = "l_Lean_Compiler_LCNF_instantiateRangeArgs";
     /// `Lean.Compiler.LCNF.Cases.updateAlts`
+    #[slot]
     pub fn update_alts(pu0: u8, a1: lean_types::lean::compiler::lcnf::basic::Cases, a2: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Alt>) -> lean_types::lean::compiler::lcnf::basic::Cases = "l_Lean_Compiler_LCNF_Cases_updateAlts";
     /// `Lean.Compiler.LCNF.FunDecl.getArity`
+    #[slot]
     pub fn fun_decl_get_arity(pu0: u8, decl1: &lean_types::lean::compiler::lcnf::basic::FunDecl) -> lean_obj::Nat = "l_Lean_Compiler_LCNF_FunDecl_getArity";
     /// `Lean.Compiler.LCNF.instInhabitedSignature.default`
+    #[slot]
     pub fn inst_inhabited_signature_default(pu0: u8) -> lean_types::lean::compiler::lcnf::basic::Signature = "l_Lean_Compiler_LCNF_instInhabitedSignature_default";
     /// `Lean.Compiler.LCNF.Alt.default.elim`
+    #[slot]
     pub fn default_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::Alt, default4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_Alt_default_elim"(pu0, _, t2, _, default4);
     /// `Lean.Compiler.LCNF.instHashableCtorInfo.hash`
+    #[slot]
     pub fn inst_hashable_ctor_info_hash(x0: &lean_types::lean::compiler::lcnf::basic::CtorInfo) -> u64 = "l_Lean_Compiler_LCNF_instHashableCtorInfo_hash";
     /// `Lean.Compiler.LCNF.FunDecl.value`
+    #[slot]
     pub fn value(pu0: u8, a1: &lean_types::lean::compiler::lcnf::basic::FunDecl) -> lean_types::lean::compiler::lcnf::basic::Code = "l_Lean_Compiler_LCNF_FunDecl_value";
     /// `Lean.Compiler.LCNF.Purity.pure.elim`
+    #[slot]
     pub fn pure_elim<T0: lean_obj::Value>(t1: u8, pure3: &T0) -> T0 = "l_Lean_Compiler_LCNF_Purity_pure_elim"(_, t1, _, pure3);
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updatePapImp`
+    #[slot]
     pub fn update_pap_imp(pu0: u8, e1: lean_types::lean::compiler::lcnf::basic::LetValue, decl_name_2: lean_types::init::prelude::Name, args_3: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>) -> lean_types::lean::compiler::lcnf::basic::LetValue = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updatePapImp";
     /// `Lean.Compiler.LCNF.Code.forM`
+    #[slot]
     pub fn for_m<T0: lean_obj::Value>(pu1: u8, inst2: lean_types::init::prelude::Monad<T0>, c3: lean_types::lean::compiler::lcnf::basic::Code, f4: lean_obj::Obj) -> T0 = "l_Lean_Compiler_LCNF_Code_forM"(_, pu1, inst2, c3, f4);
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Arg.updateFVarImp`
+    #[slot]
     pub fn arg_update_f_var_imp(pu0: u8, arg1: lean_types::lean::compiler::lcnf::basic::Arg, fvar_id_2: lean_types::lean::expr::FVarId) -> lean_types::lean::compiler::lcnf::basic::Arg = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_Arg_updateFVarImp";
     /// `Lean.Compiler.LCNF.Alt.ctorAlt.elim`
+    #[slot]
     pub fn ctor_alt_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::Alt, ctor_alt4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_Alt_ctorAlt_elim"(pu0, _, t2, _, ctor_alt4);
     /// `Lean.Compiler.LCNF.instHashableLetValue.hash`
+    #[slot]
     pub fn inst_hashable_let_value_hash(pu0: u8, x1: &lean_types::lean::compiler::lcnf::basic::LetValue) -> u64 = "l_Lean_Compiler_LCNF_instHashableLetValue_hash";
     /// `Lean.Compiler.LCNF.LetValue.isPersistent`
+    #[slot]
     pub fn is_persistent(val0: &lean_types::lean::compiler::lcnf::basic::LetValue) -> bool = "l_Lean_Compiler_LCNF_LetValue_isPersistent";
     /// `Lean.Compiler.LCNF.instInhabitedLetDecl.default`
+    #[slot]
     pub fn inst_inhabited_let_decl_default(pu0: u8) -> lean_types::lean::compiler::lcnf::basic::LetDecl = "l_Lean_Compiler_LCNF_instInhabitedLetDecl_default";
     /// `Lean.Compiler.LCNF.LetValue.pap.elim`
+    #[slot]
     pub fn pap_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::LetValue, pap4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_LetValue_pap_elim"(pu0, _, t2, _, pap4);
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.instantiateValueLevelParams.instParams`
+    #[slot]
     pub fn inst_params(level_params0: lean_types::List<lean_types::init::prelude::Name>, us1: lean_types::List<lean_types::lean::level::Level>, ps2: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Param>) -> lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Param> = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_Code_instantiateValueLevelParams_instParams";
     /// `Lean.Compiler.LCNF.Arg.type.elim`
+    #[slot]
     pub fn r_type_elim<T1: lean_obj::Value>(pu0: u8, t2: lean_types::lean::compiler::lcnf::basic::Arg, r_type4: lean_obj::Obj) -> T1 = "l_Lean_Compiler_LCNF_Arg_type_elim"(pu0, _, t2, _, r_type4);
     /// `Lean.Compiler.LCNF.instBEqDeclValue.beq`
+    #[slot]
     pub fn inst_b_eq_decl_value_beq(pu0: u8, x1: &lean_types::lean::compiler::lcnf::basic::DeclValue, x2: &lean_types::lean::compiler::lcnf::basic::DeclValue) -> bool = "l_Lean_Compiler_LCNF_instBEqDeclValue_beq";
     /// `_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.markRecDecls.go`
+    #[slot]
     pub fn mark_rec_decls_go(pu0: u8, decls1: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl>, a2: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>) -> lean_obj::Obj = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_markRecDecls_go";
 }
 lean_obj::global! {

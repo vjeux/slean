@@ -123,108 +123,160 @@
 // skipped `Lean.Compiler.LCNF.UnreachableBranches.Value.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `Lean.Compiler.LCNF.UnreachableBranches.updateVarAssignment`
+    #[slot]
     pub fn update_var_assignment(var0: lean_types::lean::expr::FVarId, new_val1: lean_types::lean::compiler::lcnf::elim_dead_branches::Value, a2: &lean_types::lean::compiler::lcnf::elim_dead_branches::InterpContext, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::elim_dead_branches::InterpState>, a4: &lean_types::lean::compiler::lcnf::compiler_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_UnreachableBranches_updateVarAssignment";
     /// `Lean.Compiler.LCNF.UnreachableBranches.updateFunDeclParamsTop`
+    #[slot]
     pub fn update_fun_decl_params_top(params0: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Param>, a1: &lean_types::lean::compiler::lcnf::elim_dead_branches::InterpContext, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::elim_dead_branches::InterpState>, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_UnreachableBranches_updateFunDeclParamsTop";
     /// `Lean.Compiler.LCNF.UnreachableBranches.Value.choice.elim`
+    #[slot]
     pub fn choice_elim<T0: lean_obj::Value>(t1: lean_types::lean::compiler::lcnf::elim_dead_branches::Value, choice3: lean_obj::Obj) -> T0 = "l_Lean_Compiler_LCNF_UnreachableBranches_Value_choice_elim"(_, t1, _, choice3);
     /// `Lean.Compiler.LCNF.UnreachableBranches.Value.proj`
+    #[slot]
     pub fn proj(env0: lean_types::lean::environment::LeanEnvironment, a1: &lean_types::lean::compiler::lcnf::elim_dead_branches::Value, a2: &lean_obj::Nat) -> lean_types::lean::compiler::lcnf::elim_dead_branches::Value = "l_Lean_Compiler_LCNF_UnreachableBranches_Value_proj";
     /// `Lean.Compiler.LCNF.UnreachableBranches.addFunctionSummary`
+    #[slot]
     pub fn add_function_summary(env0: lean_types::lean::environment::LeanEnvironment, fid1: lean_types::init::prelude::Name, v2: lean_types::lean::compiler::lcnf::elim_dead_branches::Value) -> lean_types::lean::environment::LeanEnvironment = "l_Lean_Compiler_LCNF_UnreachableBranches_addFunctionSummary";
     /// `Lean.Compiler.LCNF.UnreachableBranches.findVarValue`
+    #[slot]
     pub fn find_var_value(var0: &lean_types::lean::expr::FVarId, a1: &lean_types::lean::compiler::lcnf::elim_dead_branches::InterpContext, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::elim_dead_branches::InterpState>, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::compiler::lcnf::elim_dead_branches::Value, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_UnreachableBranches_findVarValue";
     /// `Lean.Compiler.LCNF.UnreachableBranches.Value.widening`
+    #[slot]
     pub fn widening(env0: lean_types::lean::environment::LeanEnvironment, v11: lean_types::lean::compiler::lcnf::elim_dead_branches::Value, v22: lean_types::lean::compiler::lcnf::elim_dead_branches::Value) -> lean_types::lean::compiler::lcnf::elim_dead_branches::Value = "l_Lean_Compiler_LCNF_UnreachableBranches_Value_widening";
     /// `Lean.Compiler.LCNF.UnreachableBranches.elimDead`
+    #[slot]
     pub fn elim_dead(m: &mut lean_types::monad::CompilerM<'_>, assignment0: lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::expr::FVarId, lean_types::lean::compiler::lcnf::elim_dead_branches::Value>, decl1: lean_types::lean::compiler::lcnf::basic::Decl) -> core::result::Result<lean_types::lean::compiler::lcnf::basic::Decl, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_UnreachableBranches_elimDead"(assignment0, decl1, m..4);
     /// `Lean.Compiler.LCNF.UnreachableBranches.Value.inductValOfCtor`
+    #[slot]
     pub fn induct_val_of_ctor(ctor_name0: lean_types::init::prelude::Name, env1: lean_types::lean::environment::LeanEnvironment) -> lean_types::lean::declaration::InductiveVal = "l_Lean_Compiler_LCNF_UnreachableBranches_Value_inductValOfCtor";
     /// `_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.interpCode.handleFunVar`
+    #[slot]
     pub fn handle_fun_var(var0: &lean_types::lean::expr::FVarId, a1: &lean_types::lean::compiler::lcnf::elim_dead_branches::InterpContext, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::elim_dead_branches::InterpState>, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_ElimDeadBranches_0__Lean_Compiler_LCNF_UnreachableBranches_interpCode_handleFunVar";
     /// `Lean.Compiler.LCNF.UnreachableBranches.Value.top.elim`
+    #[slot]
     pub fn top_elim<T0: lean_obj::Value>(t1: lean_types::lean::compiler::lcnf::elim_dead_branches::Value, top3: T0) -> T0 = "l_Lean_Compiler_LCNF_UnreachableBranches_Value_top_elim"(_, t1, _, top3);
     /// `Lean.Compiler.LCNF.UnreachableBranches.Value.isLiteral`
+    #[slot]
     pub fn is_literal(a0: &lean_types::lean::compiler::lcnf::elim_dead_branches::Value) -> bool = "l_Lean_Compiler_LCNF_UnreachableBranches_Value_isLiteral";
     /// `Lean.Compiler.LCNF.UnreachableBranches.getFunVal`
+    #[slot]
     pub fn get_fun_val(fun_idx0: &lean_obj::Nat, a1: &lean_types::lean::compiler::lcnf::elim_dead_branches::InterpContext, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::elim_dead_branches::InterpState>, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::compiler::lcnf::elim_dead_branches::Value, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_UnreachableBranches_getFunVal";
     /// `Lean.Compiler.LCNF.UnreachableBranches.Value.truncate`
+    #[slot]
     pub fn truncate(env0: lean_types::lean::environment::LeanEnvironment, v1: lean_types::lean::compiler::lcnf::elim_dead_branches::Value) -> lean_types::lean::compiler::lcnf::elim_dead_branches::Value = "l_Lean_Compiler_LCNF_UnreachableBranches_Value_truncate";
     /// `Lean.Compiler.LCNF.UnreachableBranches.Value.toFormat`
+    #[slot]
     pub fn to_format(a0: lean_types::lean::compiler::lcnf::elim_dead_branches::Value) -> lean_types::init::data::format::basic::Format = "l_Lean_Compiler_LCNF_UnreachableBranches_Value_toFormat";
     /// `_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.interpCode.handleFunArg`
+    #[slot]
     pub fn handle_fun_arg(arg0: &lean_types::lean::compiler::lcnf::basic::Arg, a1: &lean_types::lean::compiler::lcnf::elim_dead_branches::InterpContext, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::elim_dead_branches::InterpState>, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_ElimDeadBranches_0__Lean_Compiler_LCNF_UnreachableBranches_interpCode_handleFunArg";
     /// `Lean.Compiler.LCNF.UnreachableBranches.updateCurrFnSummary`
+    #[slot]
     pub fn update_curr_fn_summary(v0: lean_types::lean::compiler::lcnf::elim_dead_branches::Value, a1: &lean_types::lean::compiler::lcnf::elim_dead_branches::InterpContext, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::elim_dead_branches::InterpState>, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_UnreachableBranches_updateCurrFnSummary";
     /// `Lean.Compiler.LCNF.UnreachableBranches.Value.containsCtor`
+    #[slot]
     pub fn contains_ctor(a0: &lean_types::lean::compiler::lcnf::elim_dead_branches::Value, a1: &lean_types::init::prelude::Name) -> bool = "l_Lean_Compiler_LCNF_UnreachableBranches_Value_containsCtor";
     /// `_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.Value.getLiteral.go`
+    #[slot]
     pub fn get_literal_go(m: &mut lean_types::monad::CompilerM<'_>, a0: lean_types::lean::compiler::lcnf::elim_dead_branches::Value) -> core::result::Result<lean_types::Prod<lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::CodeDecl>, lean_types::lean::expr::FVarId>, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_ElimDeadBranches_0__Lean_Compiler_LCNF_UnreachableBranches_Value_getLiteral_go"(a0, m..4);
     /// `Lean.Compiler.LCNF.UnreachableBranches.Value.ofNat`
+    #[slot]
     pub fn of_nat(n0: &lean_obj::Nat) -> lean_types::lean::compiler::lcnf::elim_dead_branches::Value = "l_Lean_Compiler_LCNF_UnreachableBranches_Value_ofNat";
     /// `Lean.Compiler.LCNF.UnreachableBranches.findFunVal?`
+    #[slot]
     pub fn find_fun_val_q(decl_name0: &lean_types::init::prelude::Name, a1: &lean_types::lean::compiler::lcnf::elim_dead_branches::InterpContext, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::elim_dead_branches::InterpState>, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Option<lean_types::lean::compiler::lcnf::elim_dead_branches::Value>, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_UnreachableBranches_findFunVal_x3f";
     /// `_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.Value.truncate.go`
+    #[slot]
     pub fn truncate_go(env0: lean_types::lean::environment::LeanEnvironment, v1: lean_types::lean::compiler::lcnf::elim_dead_branches::Value, forbidden_types2: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, remaining_depth3: &lean_obj::Nat) -> lean_types::lean::compiler::lcnf::elim_dead_branches::Value = "l___private_Lean_Compiler_LCNF_ElimDeadBranches_0__Lean_Compiler_LCNF_UnreachableBranches_Value_truncate_go";
     /// `Lean.Compiler.LCNF.UnreachableBranches.inferStep`
+    #[slot]
     pub fn infer_step(a0: &lean_types::lean::compiler::lcnf::elim_dead_branches::InterpContext, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::elim_dead_branches::InterpState>, a2: &lean_types::lean::compiler::lcnf::compiler_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_UnreachableBranches_inferStep";
     /// `_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.Value.merge.inductHasNumCtors`
+    #[slot]
     pub fn induct_has_num_ctors(ctor_name0: lean_types::init::prelude::Name, env1: lean_types::lean::environment::LeanEnvironment, n2: &lean_obj::Nat) -> bool = "l___private_Lean_Compiler_LCNF_ElimDeadBranches_0__Lean_Compiler_LCNF_UnreachableBranches_Value_merge_inductHasNumCtors";
     /// `Lean.Compiler.LCNF.UnreachableBranches.Value.beq`
+    #[slot]
     pub fn beq(a0: &lean_types::lean::compiler::lcnf::elim_dead_branches::Value, a1: &lean_types::lean::compiler::lcnf::elim_dead_branches::Value) -> bool = "l_Lean_Compiler_LCNF_UnreachableBranches_Value_beq";
     /// `Lean.Compiler.LCNF.UnreachableBranches.inferMain`
+    #[slot]
     pub fn infer_main(n0: lean_obj::Nat, a1: &lean_types::lean::compiler::lcnf::elim_dead_branches::InterpContext, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::elim_dead_branches::InterpState>, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_UnreachableBranches_inferMain";
     /// `Lean.Compiler.LCNF.UnreachableBranches.resetVarAssignment`
+    #[slot]
     pub fn reset_var_assignment(var0: lean_types::lean::expr::FVarId, a1: &lean_types::lean::compiler::lcnf::elim_dead_branches::InterpContext, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::elim_dead_branches::InterpState>, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_UnreachableBranches_resetVarAssignment";
     /// `_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.Value.merge.cleanup`
+    #[slot]
     pub fn cleanup(env0: lean_types::lean::environment::LeanEnvironment, vs1: lean_types::List<lean_types::lean::compiler::lcnf::elim_dead_branches::Value>) -> lean_types::lean::compiler::lcnf::elim_dead_branches::Value = "l___private_Lean_Compiler_LCNF_ElimDeadBranches_0__Lean_Compiler_LCNF_UnreachableBranches_Value_merge_cleanup";
     /// `Lean.Compiler.LCNF.UnreachableBranches.modifyAssignment`
+    #[slot]
     pub fn modify_assignment(f0: lean_obj::Obj, a1: &lean_types::lean::compiler::lcnf::elim_dead_branches::InterpContext, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::elim_dead_branches::InterpState>, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_UnreachableBranches_modifyAssignment";
     /// `_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.elimDead.go`
+    #[slot]
     pub fn elim_dead_go(m: &mut lean_types::monad::CompilerM<'_>, assignment0: &lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::expr::FVarId, lean_types::lean::compiler::lcnf::elim_dead_branches::Value>, code1: lean_types::lean::compiler::lcnf::basic::Code) -> core::result::Result<lean_types::lean::compiler::lcnf::basic::Code, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_ElimDeadBranches_0__Lean_Compiler_LCNF_UnreachableBranches_elimDead_go"(assignment0, code1, m..4);
     /// `Lean.Compiler.LCNF.UnreachableBranches.updateFunDeclParamsAssignment`
+    #[slot]
     pub fn update_fun_decl_params_assignment(params0: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Param>, args1: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, a2: &lean_types::lean::compiler::lcnf::elim_dead_branches::InterpContext, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::elim_dead_branches::InterpState>, a4: &lean_types::lean::compiler::lcnf::compiler_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_UnreachableBranches_updateFunDeclParamsAssignment";
     /// `Lean.Compiler.LCNF.UnreachableBranches.interpCode`
+    #[slot]
     pub fn interp_code(a0: lean_types::lean::compiler::lcnf::basic::Code, a1: &lean_types::lean::compiler::lcnf::elim_dead_branches::InterpContext, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::elim_dead_branches::InterpState>, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_UnreachableBranches_interpCode";
     /// `_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.resetNestedFunDeclParams`
+    #[slot]
     pub fn reset_nested_fun_decl_params(a0: lean_types::lean::compiler::lcnf::basic::Code, a1: &lean_types::lean::compiler::lcnf::elim_dead_branches::InterpContext, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::elim_dead_branches::InterpState>, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_ElimDeadBranches_0__Lean_Compiler_LCNF_UnreachableBranches_resetNestedFunDeclParams";
     /// `_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.findAtSorted?`
+    #[slot]
     pub fn find_at_sorted_q(entries0: &lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean::compiler::lcnf::elim_dead_branches::Value>>, fid1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::compiler::lcnf::elim_dead_branches::Value> = "l___private_Lean_Compiler_LCNF_ElimDeadBranches_0__Lean_Compiler_LCNF_UnreachableBranches_findAtSorted_x3f";
     /// `Lean.Compiler.LCNF.UnreachableBranches.Value.addChoice`
+    #[slot]
     pub fn add_choice(env0: lean_types::lean::environment::LeanEnvironment, vs1: lean_types::List<lean_types::lean::compiler::lcnf::elim_dead_branches::Value>, v2: lean_types::lean::compiler::lcnf::elim_dead_branches::Value) -> lean_types::List<lean_types::lean::compiler::lcnf::elim_dead_branches::Value> = "l_Lean_Compiler_LCNF_UnreachableBranches_Value_addChoice";
     /// `_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.Value.ofNat.goSmall`
+    #[slot]
     pub fn go_small(a0: &lean_obj::Nat) -> lean_types::lean::compiler::lcnf::elim_dead_branches::Value = "l___private_Lean_Compiler_LCNF_ElimDeadBranches_0__Lean_Compiler_LCNF_UnreachableBranches_Value_ofNat_goSmall";
     /// `Lean.Compiler.LCNF.UnreachableBranches.Value.getCtorArgs`
+    #[slot]
     pub fn get_ctor_args(a0: &lean_types::lean::compiler::lcnf::elim_dead_branches::Value, a1: &lean_types::init::prelude::Name) -> lean_types::Option<lean_obj::LArray<lean_types::lean::compiler::lcnf::elim_dead_branches::Value>> = "l_Lean_Compiler_LCNF_UnreachableBranches_Value_getCtorArgs";
     /// `Lean.Compiler.LCNF.UnreachableBranches.getAssignment`
+    #[slot]
     pub fn get_assignment(a0: &lean_types::lean::compiler::lcnf::elim_dead_branches::InterpContext, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::elim_dead_branches::InterpState>, a2: &lean_types::lean::compiler::lcnf::compiler_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::expr::FVarId, lean_types::lean::compiler::lcnf::elim_dead_branches::Value>, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_UnreachableBranches_getAssignment";
     /// `_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.interpCode.interpFunCall`
+    #[slot]
     pub fn interp_fun_call(fun_decl0: lean_types::lean::compiler::lcnf::basic::FunDecl, args1: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, a2: &lean_types::lean::compiler::lcnf::elim_dead_branches::InterpContext, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::elim_dead_branches::InterpState>, a4: &lean_types::lean::compiler::lcnf::compiler_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_ElimDeadBranches_0__Lean_Compiler_LCNF_UnreachableBranches_interpCode_interpFunCall";
     /// `Lean.Compiler.LCNF.UnreachableBranches.Value.ofLCNFLit`
+    #[slot]
     pub fn of_lcnf_lit(a0: &lean_types::lean::compiler::lcnf::basic::LitValue) -> lean_types::lean::compiler::lcnf::elim_dead_branches::Value = "l_Lean_Compiler_LCNF_UnreachableBranches_Value_ofLCNFLit";
     /// `Lean.Compiler.LCNF.UnreachableBranches.getFunctionSummary?`
+    #[slot]
     pub fn get_function_summary_q(env0: lean_types::lean::environment::LeanEnvironment, fid1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::compiler::lcnf::elim_dead_branches::Value> = "l_Lean_Compiler_LCNF_UnreachableBranches_getFunctionSummary_x3f";
     /// `Lean.Compiler.LCNF.Decl.elimDeadBranches`
+    #[slot]
     pub fn decl_elim_dead_branches(m: &mut lean_types::monad::CompilerM<'_>, decls0: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl>) -> core::result::Result<lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl>, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_Decl_elimDeadBranches"(decls0, m..4);
     /// `_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.Value.merge.eligible`
+    #[slot]
     pub fn eligible(value0: lean_types::lean::compiler::lcnf::elim_dead_branches::Value) -> bool = "l___private_Lean_Compiler_LCNF_ElimDeadBranches_0__Lean_Compiler_LCNF_UnreachableBranches_Value_merge_eligible";
     /// `_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.interpCode.interpLetValue`
+    #[slot]
     pub fn interp_let_value(let_val0: lean_types::lean::compiler::lcnf::basic::LetValue, a1: &lean_types::lean::compiler::lcnf::elim_dead_branches::InterpContext, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::elim_dead_branches::InterpState>, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::compiler::lcnf::elim_dead_branches::Value, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_ElimDeadBranches_0__Lean_Compiler_LCNF_UnreachableBranches_interpCode_interpLetValue";
     /// `Lean.Compiler.LCNF.UnreachableBranches.Value.bot.elim`
+    #[slot]
     pub fn bot_elim<T0: lean_obj::Value>(t1: lean_types::lean::compiler::lcnf::elim_dead_branches::Value, bot3: T0) -> T0 = "l_Lean_Compiler_LCNF_UnreachableBranches_Value_bot_elim"(_, t1, _, bot3);
     /// `Lean.Compiler.LCNF.UnreachableBranches.Value.merge`
+    #[slot]
     pub fn merge(env0: lean_types::lean::environment::LeanEnvironment, v11: lean_types::lean::compiler::lcnf::elim_dead_branches::Value, v22: lean_types::lean::compiler::lcnf::elim_dead_branches::Value) -> lean_types::lean::compiler::lcnf::elim_dead_branches::Value = "l_Lean_Compiler_LCNF_UnreachableBranches_Value_merge";
     /// `Lean.Compiler.LCNF.UnreachableBranches.findArgValue`
+    #[slot]
     pub fn find_arg_value(arg0: &lean_types::lean::compiler::lcnf::basic::Arg, a1: &lean_types::lean::compiler::lcnf::elim_dead_branches::InterpContext, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::elim_dead_branches::InterpState>, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::compiler::lcnf::elim_dead_branches::Value, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_UnreachableBranches_findArgValue";
     /// `Lean.Compiler.LCNF.UnreachableBranches.Value.getLiteral`
+    #[slot]
     pub fn get_literal(m: &mut lean_types::monad::CompilerM<'_>, v0: lean_types::lean::compiler::lcnf::elim_dead_branches::Value) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::CodeDecl>, lean_types::lean::expr::FVarId>>, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_UnreachableBranches_Value_getLiteral"(v0, m..4);
     /// `Lean.Compiler.LCNF.UnreachableBranches.Value.ctor.elim`
+    #[slot]
     pub fn ctor_elim<T0: lean_obj::Value>(t1: lean_types::lean::compiler::lcnf::elim_dead_branches::Value, ctor3: lean_obj::Obj) -> T0 = "l_Lean_Compiler_LCNF_UnreachableBranches_Value_ctor_elim"(_, t1, _, ctor3);
     /// `_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.Value.getLiteral.getNatConstant`
+    #[slot]
     pub fn get_nat_constant(a0: &lean_types::lean::compiler::lcnf::elim_dead_branches::Value) -> lean_obj::Nat = "l___private_Lean_Compiler_LCNF_ElimDeadBranches_0__Lean_Compiler_LCNF_UnreachableBranches_Value_getLiteral_getNatConstant";
     /// `_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.decLt`
+    #[slot]
     pub fn dec_lt(a0: &lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean::compiler::lcnf::elim_dead_branches::Value>, b1: &lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean::compiler::lcnf::elim_dead_branches::Value>) -> bool = "l___private_Lean_Compiler_LCNF_ElimDeadBranches_0__Lean_Compiler_LCNF_UnreachableBranches_decLt";
     /// `Lean.Compiler.LCNF.UnreachableBranches.Value.ctorElim`
+    #[slot]
     pub fn ctor_elim_<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::compiler::lcnf::elim_dead_branches::Value, k4: lean_obj::Obj) -> T0 = "l_Lean_Compiler_LCNF_UnreachableBranches_Value_ctorElim"(_, ctor_idx1, t2, _, k4);
 }
 lean_obj::global! {

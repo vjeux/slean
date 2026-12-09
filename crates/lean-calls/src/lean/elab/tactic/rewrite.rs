@@ -2,30 +2,43 @@
 // `Lean.Elab.Tactic.Rewrite`: 13 imports.
 lean_obj::import! {
     /// `Lean.Elab.Tactic.withRWRulesSeq`
+    #[slot]
     pub fn with_rw_rules_seq(m: &mut lean_types::monad::TacticM<'_>, token0: lean_types::init::prelude::Syntax, rw_rules_seq_stx1: &lean_types::init::prelude::Syntax, x2: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_withRWRulesSeq"(token0, rw_rules_seq_stx1, x2, m..8);
     /// `Lean.Elab.Tactic.rewriteLocalDeclCore`
+    #[slot]
     pub fn rewrite_local_decl_core(m: &mut lean_types::monad::TacticM<'_>, stx0: lean_types::init::prelude::Syntax, symm1: bool, fvar_id2: lean_types::lean::expr::FVarId, config3: lean_types::init::meta::defs::Config) -> core::result::Result<lean_types::lean::expr::FVarId, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_rewriteLocalDeclCore"(stx0, symm1, fvar_id2, config3, m..8);
     /// `Lean.Elab.Tactic.foldRWRulesSeq`
+    #[slot]
     pub fn fold_rw_rules_seq<T0: lean_obj::Value>(m: &mut lean_types::monad::TacticM<'_>, token1: lean_types::init::prelude::Syntax, rw_rules_seq_stx2: &lean_types::init::prelude::Syntax, init3: T0, x4: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_foldRWRulesSeq"(_, token1, rw_rules_seq_stx2, init3, x4, m..8);
     /// `_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.evalRewriteSeq._regBuiltin.Lean.Elab.Tactic.evalRewriteSeq_1`
+    #[slot]
     pub fn eval_rewrite_seq_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Rewrite_0__Lean_Elab_Tactic_evalRewriteSeq___regBuiltin_Lean_Elab_Tactic_evalRewriteSeq__1";
     /// `Lean.Elab.Tactic.finishElabRewrite`
+    #[slot]
     pub fn finish_elab_rewrite(m: &mut lean_types::monad::MetaM<'_>, r0: lean_types::lean::meta::tactic::rewrite::RewriteResult) -> core::result::Result<lean_types::lean::meta::tactic::rewrite::RewriteResult, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_finishElabRewrite"(r0, m..4);
     /// `Lean.Elab.Tactic.rewriteLocalDecl`
+    #[slot]
     pub fn rewrite_local_decl(m: &mut lean_types::monad::TacticM<'_>, stx0: lean_types::init::prelude::Syntax, symm1: bool, fvar_id2: lean_types::lean::expr::FVarId, config3: lean_types::init::meta::defs::Config) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_rewriteLocalDecl"(stx0, symm1, fvar_id2, config3, m..8);
     /// `Lean.Elab.Tactic.evalRewriteSeq`
+    #[slot]
     pub fn eval_rewrite_seq(m: &mut lean_types::monad::TacticM<'_>, a0: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_evalRewriteSeq"(a0, m..8);
     /// `Lean.Elab.Tactic.rewriteTarget`
+    #[slot]
     pub fn rewrite_target(m: &mut lean_types::monad::TacticM<'_>, stx0: lean_types::init::prelude::Syntax, symm1: bool, config2: lean_types::init::meta::defs::Config) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_rewriteTarget"(stx0, symm1, config2, m..8);
     /// `_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.evalRewriteSeq._regBuiltin.Lean.Elab.Tactic.evalRewriteSeq.declRange_3`
+    #[slot]
     pub fn decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Rewrite_0__Lean_Elab_Tactic_evalRewriteSeq___regBuiltin_Lean_Elab_Tactic_evalRewriteSeq_declRange__3";
     /// `_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.foldRWRulesSeq.go`
+    #[slot]
     pub fn go<T0: lean_obj::Value>(m: &mut lean_types::monad::TacticM<'_>, x1: lean_obj::Obj, acc2: T0, symm3: bool, id4: &lean_types::init::prelude::Syntax, decl_name5: lean_types::init::prelude::Name, hint6: lean_types::lean::message::MessageData, a7: lean_types::List<lean_types::init::prelude::Name>) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_Rewrite_0__Lean_Elab_Tactic_foldRWRulesSeq_go"(_, x1, acc2, symm3, id4, decl_name5, hint6, a7, m..8);
     /// `Lean.Elab.Tactic.elabRewriteConfig`
+    #[slot]
     pub fn elab_rewrite_config(m: &mut lean_types::monad::TacticM<'_>, cfg0: lean_types::init::prelude::Syntax, init1: lean_types::init::meta::defs::Config, log_exceptions2: bool) -> core::result::Result<lean_types::init::meta::defs::Config, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_elabRewriteConfig"(cfg0, init1, log_exceptions2, m..8);
     /// `Lean.Elab.Tactic.elabRewrite`
+    #[slot]
     pub fn elab_rewrite(m: &mut lean_types::monad::TacticM<'_>, mvar_id0: lean_types::lean::expr::MVarId, e1: lean_types::lean::expr::Expr, stx2: lean_types::init::prelude::Syntax, symm3: bool, config4: lean_types::init::meta::defs::Config) -> core::result::Result<lean_types::lean::meta::tactic::rewrite::RewriteResult, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_elabRewrite"(mvar_id0, e1, stx2, symm3, config4, m..8);
     /// `_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.instEvalExprConfig.evalExpr`
+    #[slot]
     pub fn eval_expr(m: &mut lean_types::monad::MetaM<'_>, a0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::init::meta::defs::Config, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_Rewrite_0__Lean_Elab_Tactic_instEvalExprConfig_evalExpr"(a0, m..4);
 }
 lean_obj::global! {

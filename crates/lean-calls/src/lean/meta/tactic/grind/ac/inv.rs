@@ -2,19 +2,27 @@
 // `Lean.Meta.Tactic.Grind.AC.Inv`: 8 imports.
 lean_obj::import! {
     /// `_private.Lean.Meta.Tactic.Grind.AC.Inv.0.Lean.Meta.Grind.AC.checkVars`
+    #[slot]
     pub fn check_vars(m: &mut lean_types::monad::ACM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Inv_0__Lean_Meta_Grind_AC_checkVars"(m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Inv.0.Lean.Meta.Grind.AC.checkStructInvs`
+    #[slot]
     pub fn check_struct_invs(m: &mut lean_types::monad::ACM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Inv_0__Lean_Meta_Grind_AC_checkStructInvs"(m..11);
     /// `Lean.Meta.Grind.AC.checkInvariants`
+    #[slot]
     pub fn check_invariants(m: &mut lean_types::monad::GoalM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_AC_checkInvariants"(m..10);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Inv.0.Lean.Meta.Grind.AC.checkLhsRhs`
+    #[slot]
     pub fn check_lhs_rhs(m: &mut lean_types::monad::ACM<'_>, lhs0: &lean_types::init::grind::ac::Seq, rhs1: &lean_types::init::grind::ac::Seq, simplified2: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Inv_0__Lean_Meta_Grind_AC_checkLhsRhs"(lhs0, rhs1, simplified2, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Inv.0.Lean.Meta.Grind.AC.checkDiseqs`
+    #[slot]
     pub fn check_diseqs(m: &mut lean_types::monad::ACM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Inv_0__Lean_Meta_Grind_AC_checkDiseqs"(m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Inv.0.Lean.Meta.Grind.AC.checkSeq`
+    #[slot]
     pub fn check_seq(m: &mut lean_types::monad::ACM<'_>, s0: &lean_types::init::grind::ac::Seq, simplified1: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Inv_0__Lean_Meta_Grind_AC_checkSeq"(s0, simplified1, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Inv.0.Lean.Meta.Grind.AC.checkQueue`
+    #[slot]
     pub fn check_queue(m: &mut lean_types::monad::ACM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Inv_0__Lean_Meta_Grind_AC_checkQueue"(m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Inv.0.Lean.Meta.Grind.AC.checkBasis`
+    #[slot]
     pub fn check_basis(m: &mut lean_types::monad::ACM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Inv_0__Lean_Meta_Grind_AC_checkBasis"(m..11);
 }

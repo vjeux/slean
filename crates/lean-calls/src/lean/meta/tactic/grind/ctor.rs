@@ -2,11 +2,15 @@
 // `Lean.Meta.Tactic.Grind.Ctor`: 4 imports.
 lean_obj::import! {
     /// `_private.Lean.Meta.Tactic.Grind.Ctor.0.Lean.Meta.Grind.propagateCtorHomo`
+    #[slot]
     pub fn propagate_ctor_homo(m: &mut lean_types::monad::GoalM<'_>, u3b10: &lean_types::lean::expr::Expr, a1: lean_types::lean::expr::Expr, b2: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Ctor_0__Lean_Meta_Grind_propagateCtorHomo"(u3b10, a1, b2, m..10);
     /// `Lean.Meta.Grind.propagateCtor`
+    #[slot]
     pub fn propagate_ctor(m: &mut lean_types::monad::GoalM<'_>, a0: lean_types::lean::expr::Expr, b1: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_propagateCtor"(a0, b1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Ctor.0.Lean.Meta.Grind.propagateCtorHetero`
+    #[slot]
     pub fn propagate_ctor_hetero(m: &mut lean_types::monad::GoalM<'_>, a0: lean_types::lean::expr::Expr, b1: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Ctor_0__Lean_Meta_Grind_propagateCtorHetero"(a0, b1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Ctor.0.Lean.Meta.Grind.propagateInjEqs`
+    #[slot]
     pub fn propagate_inj_eqs(m: &mut lean_types::monad::GoalM<'_>, eqs0: lean_types::lean::expr::Expr, proof1: lean_types::lean::expr::Expr, generation2: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Ctor_0__Lean_Meta_Grind_propagateInjEqs"(eqs0, proof1, generation2, m..10);
 }

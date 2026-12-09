@@ -2,69 +2,102 @@
 // `Lean.Meta.Tactic.Grind.Arith.Linear.StructId`: 33 imports.
 lean_obj::import! {
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.mkExpectedDefEqMsg`
+    #[slot]
     pub fn mk_expected_def_eq_msg(m: &mut lean_types::monad::MetaM<'_>, a0: lean_types::lean::expr::Expr, b1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::message::MessageData, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_StructId_0__Lean_Meta_Grind_Arith_Linear_mkExpectedDefEqMsg"(a0, b1, m..4);
     /// `Lean.Meta.Grind.Arith.Linear.getStructId?`
+    #[slot]
     pub fn get_struct_id_q(m: &mut lean_types::monad::GoalM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_getStructId_x3f"(r_type0, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.getHSMulNatFn?`
+    #[slot]
     pub fn get_hs_mul_nat_fn_q(m: &mut lean_types::monad::GoalM<'_>, u0: lean_types::lean::level::Level, r_type1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_StructId_0__Lean_Meta_Grind_Arith_Linear_getHSMulNatFn_x3f"(u0, r_type1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.isNonTrivialIsCharInst`
+    #[slot]
     pub fn is_non_trivial_is_char_inst(is_char_inst_q0: &lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_obj::Nat>>) -> bool = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_StructId_0__Lean_Meta_Grind_Arith_Linear_isNonTrivialIsCharInst";
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.ensureToFieldDefEq`
+    #[slot]
     pub fn ensure_to_field_def_eq(m: &mut lean_types::monad::GoalM<'_>, parent_inst0: lean_types::lean::expr::Expr, inst1: lean_types::lean::expr::Expr, to_field_name2: lean_types::init::prelude::Name, u3: lean_types::lean::level::Level, r_type4: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_StructId_0__Lean_Meta_Grind_Arith_Linear_ensureToFieldDefEq"(parent_inst0, inst1, to_field_name2, u3, r_type4, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.mkOne?`
+    #[slot]
     pub fn mk_one_q(m: &mut lean_types::monad::GoalM<'_>, u0: lean_types::lean::level::Level, r_type1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_StructId_0__Lean_Meta_Grind_Arith_Linear_mkOne_x3f"(u0, r_type1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.internalizeConst`
+    #[slot]
     pub fn internalize_const(m: &mut lean_types::monad::GoalM<'_>, c0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_StructId_0__Lean_Meta_Grind_Arith_Linear_internalizeConst"(c0, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.mkIntModuleInst?`
+    #[slot]
     pub fn mk_int_module_inst_q(m: &mut lean_types::monad::GoalM<'_>, u0: lean_types::lean::level::Level, r_type1: lean_types::lean::expr::Expr, ring_inst_q2: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_StructId_0__Lean_Meta_Grind_Arith_Linear_mkIntModuleInst_x3f"(u0, r_type1, ring_inst_q2, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.getStructId?.goQ?`
+    #[slot]
     pub fn go_q_q(m: &mut lean_types::monad::GoalM<'_>, r_type0: lean_types::lean::expr::Expr, base1: lean_types::lean::expr::Expr, nat_module_inst2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_StructId_0__Lean_Meta_Grind_Arith_Linear_getStructId_x3f_goQ_x3f"(r_type0, base1, nat_module_inst2, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.getStructId?.goCore?`
+    #[slot]
     pub fn go_core_q(m: &mut lean_types::monad::GoalM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_StructId_0__Lean_Meta_Grind_Arith_Linear_getStructId_x3f_goCore_x3f"(r_type0, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.preprocess`
+    #[slot]
     pub fn preprocess(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_StructId_0__Lean_Meta_Grind_Arith_Linear_preprocess"(e0, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.mkRingInst?`
+    #[slot]
     pub fn mk_ring_inst_q(m: &mut lean_types::monad::GoalM<'_>, u0: lean_types::lean::level::Level, r_type1: lean_types::lean::expr::Expr, comm_ring_inst_q2: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_StructId_0__Lean_Meta_Grind_Arith_Linear_mkRingInst_x3f"(u0, r_type1, comm_ring_inst_q2, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.getHSMulIntInst`
+    #[slot]
     pub fn get_hs_mul_int_inst(m: &mut lean_types::monad::GoalM<'_>, u0: lean_types::lean::level::Level, r_type1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_StructId_0__Lean_Meta_Grind_Arith_Linear_getHSMulIntInst"(u0, r_type1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.checkToFieldDefEq?`
+    #[slot]
     pub fn check_to_field_def_eq_q(m: &mut lean_types::monad::GoalM<'_>, le_inst_q0: lean_types::Option<lean_types::lean::expr::Expr>, parent_inst_q1: lean_types::Option<lean_types::lean::expr::Expr>, child_inst_q2: lean_types::Option<lean_types::lean::expr::Expr>, to_field_name3: lean_types::init::prelude::Name, u4: lean_types::lean::level::Level, r_type5: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_StructId_0__Lean_Meta_Grind_Arith_Linear_checkToFieldDefEq_x3f"(le_inst_q0, parent_inst_q1, child_inst_q2, to_field_name3, u4, r_type5, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.getHSMulNatInst`
+    #[slot]
     pub fn get_hs_mul_nat_inst(m: &mut lean_types::monad::GoalM<'_>, u0: lean_types::lean::level::Level, r_type1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_StructId_0__Lean_Meta_Grind_Arith_Linear_getHSMulNatInst"(u0, r_type1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.getBinHomoInst`
+    #[slot]
     pub fn get_bin_homo_inst(m: &mut lean_types::monad::GoalM<'_>, decl_name0: lean_types::init::prelude::Name, u1: lean_types::lean::level::Level, r_type2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_StructId_0__Lean_Meta_Grind_Arith_Linear_getBinHomoInst"(decl_name0, u1, r_type2, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.mkSemiringInst?`
+    #[slot]
     pub fn mk_semiring_inst_q(m: &mut lean_types::monad::GoalM<'_>, u0: lean_types::lean::level::Level, r_type1: lean_types::lean::expr::Expr, ring_inst_q2: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_StructId_0__Lean_Meta_Grind_Arith_Linear_mkSemiringInst_x3f"(u0, r_type1, ring_inst_q2, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.getInst?`
+    #[slot]
     pub fn get_inst_q(m: &mut lean_types::monad::GoalM<'_>, decl_name0: lean_types::init::prelude::Name, u1: lean_types::lean::level::Level, r_type2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_StructId_0__Lean_Meta_Grind_Arith_Linear_getInst_x3f"(decl_name0, u1, r_type2, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.getInst`
+    #[slot]
     pub fn get_inst(m: &mut lean_types::monad::GoalM<'_>, decl_name0: lean_types::init::prelude::Name, u1: lean_types::lean::level::Level, r_type2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_StructId_0__Lean_Meta_Grind_Arith_Linear_getInst"(decl_name0, u1, r_type2, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.getCommRingInst?`
+    #[slot]
     pub fn get_comm_ring_inst_q(m: &mut lean_types::monad::GoalM<'_>, ring_id_q0: lean_types::Option<lean_obj::Nat>) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_StructId_0__Lean_Meta_Grind_Arith_Linear_getCommRingInst_x3f"(ring_id_q0, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.ensureToHomoFieldDefEq`
+    #[slot]
     pub fn ensure_to_homo_field_def_eq(m: &mut lean_types::monad::GoalM<'_>, parent_inst0: lean_types::lean::expr::Expr, inst1: lean_types::lean::expr::Expr, to_field_name2: lean_types::init::prelude::Name, to_hetero_name3: lean_types::init::prelude::Name, u4: lean_types::lean::level::Level, r_type5: lean_types::lean::expr::Expr, extra_type_q6: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_StructId_0__Lean_Meta_Grind_Arith_Linear_ensureToHomoFieldDefEq"(parent_inst0, inst1, to_field_name2, to_hetero_name3, u4, r_type5, extra_type_q6, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.mkNatModuleInst?`
+    #[slot]
     pub fn mk_nat_module_inst_q(m: &mut lean_types::monad::GoalM<'_>, u0: lean_types::lean::level::Level, r_type1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_StructId_0__Lean_Meta_Grind_Arith_Linear_mkNatModuleInst_x3f"(u0, r_type1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.addZeroNeOne`
+    #[slot]
     pub fn add_zero_ne_one(m: &mut lean_types::monad::LinearM<'_>, one0: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_StructId_0__Lean_Meta_Grind_Arith_Linear_addZeroNeOne"(one0, m..11);
     /// `Lean.Meta.Grind.Arith.Linear.getNatStructId?`
+    #[slot]
     pub fn get_nat_struct_id_q(m: &mut lean_types::monad::GoalM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_getNatStructId_x3f"(r_type0, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.preprocessConst`
+    #[slot]
     pub fn preprocess_const(m: &mut lean_types::monad::GoalM<'_>, c0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_StructId_0__Lean_Meta_Grind_Arith_Linear_preprocessConst"(c0, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.getStructId?.go?`
+    #[slot]
     pub fn get_struct_id_q_go_q(m: &mut lean_types::monad::GoalM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_StructId_0__Lean_Meta_Grind_Arith_Linear_getStructId_x3f_go_x3f"(r_type0, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.getNatStructId?.go?`
+    #[slot]
     pub fn get_nat_struct_id_q_go_q(m: &mut lean_types::monad::GoalM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_StructId_0__Lean_Meta_Grind_Arith_Linear_getNatStructId_x3f_go_x3f"(r_type0, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.getHSMulIntFn?`
+    #[slot]
     pub fn get_hs_mul_int_fn_q(m: &mut lean_types::monad::GoalM<'_>, u0: lean_types::lean::level::Level, r_type1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_StructId_0__Lean_Meta_Grind_Arith_Linear_getHSMulIntFn_x3f"(u0, r_type1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.mkOrderedRingInst?`
+    #[slot]
     pub fn mk_ordered_ring_inst_q(m: &mut lean_types::monad::GoalM<'_>, u0: lean_types::lean::level::Level, r_type1: lean_types::lean::expr::Expr, semiring_inst_q2: lean_types::Option<lean_types::lean::expr::Expr>, le_inst_q3: lean_types::Option<lean_types::lean::expr::Expr>, lt_inst_q4: lean_types::Option<lean_types::lean::expr::Expr>, preorder_inst_q5: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_StructId_0__Lean_Meta_Grind_Arith_Linear_mkOrderedRingInst_x3f"(u0, r_type1, semiring_inst_q2, le_inst_q3, lt_inst_q4, preorder_inst_q5, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.ensureDefEq`
+    #[slot]
     pub fn ensure_def_eq(m: &mut lean_types::monad::MetaM<'_>, a0: lean_types::lean::expr::Expr, b1: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_StructId_0__Lean_Meta_Grind_Arith_Linear_ensureDefEq"(a0, b1, m..4);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.internalizeFn`
+    #[slot]
     pub fn internalize_fn(m: &mut lean_types::monad::GoalM<'_>, r_fn0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_StructId_0__Lean_Meta_Grind_Arith_Linear_internalizeFn"(r_fn0, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.mkNoNatZeroDivInst?`
+    #[slot]
     pub fn mk_no_nat_zero_div_inst_q(m: &mut lean_types::monad::GoalM<'_>, u0: lean_types::lean::level::Level, r_type1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_StructId_0__Lean_Meta_Grind_Arith_Linear_mkNoNatZeroDivInst_x3f"(u0, r_type1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.addZeroLtOne`
+    #[slot]
     pub fn add_zero_lt_one(m: &mut lean_types::monad::LinearM<'_>, one0: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_StructId_0__Lean_Meta_Grind_Arith_Linear_addZeroLtOne"(one0, m..11);
 }

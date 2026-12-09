@@ -91,32 +91,46 @@
 // skipped `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._closed_11._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.Meta.getElimInfo`
+    #[slot]
     pub fn get_elim_info(m: &mut lean_types::monad::MetaM<'_>, elim_name0: lean_types::init::prelude::Name, base_decl_name_q1: lean_types::Option<lean_types::init::prelude::Name>) -> core::result::Result<lean_types::lean::meta::tactic::elim_info::ElimInfo, lean_types::lean::exception::Exception> = "l_Lean_Meta_getElimInfo"(elim_name0, base_decl_name_q1, m..4);
     /// `Lean.Meta.addCustomEliminatorEntry`
+    #[slot]
     pub fn add_custom_eliminator_entry(es0: lean_types::lean::meta::tactic::elim_info::CustomEliminators, e1: lean_types::lean::meta::tactic::elim_info::CustomEliminator) -> lean_types::lean::meta::tactic::elim_info::CustomEliminators = "l_Lean_Meta_addCustomEliminatorEntry";
     /// `Lean.Meta.getElimExprInfo`
+    #[slot]
     pub fn get_elim_expr_info(m: &mut lean_types::monad::MetaM<'_>, elim_expr0: lean_types::lean::expr::Expr, base_decl_name_q1: lean_types::Option<lean_types::init::prelude::Name>) -> core::result::Result<lean_types::lean::meta::tactic::elim_info::ElimInfo, lean_types::lean::exception::Exception> = "l_Lean_Meta_getElimExprInfo"(elim_expr0, base_decl_name_q1, m..4);
     /// `Lean.Meta.instReprCustomEliminator.repr`
+    #[slot]
     pub fn inst_repr_custom_eliminator_repr(x0: lean_types::lean::meta::tactic::elim_info::CustomEliminator, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Meta_instReprCustomEliminator_repr";
     /// `Lean.Meta.altArity`
+    #[slot]
     pub fn alt_arity(motive0: &lean_types::lean::expr::Expr, n1: lean_obj::Nat, a2: &lean_types::lean::expr::Expr) -> lean_types::Prod<lean_obj::Nat, lean_types::Boxed<bool>> = "l_Lean_Meta_altArity";
     /// `Lean.Meta.addCustomEliminator`
+    #[slot]
     pub fn add_custom_eliminator(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name, attr_kind1: u8, induction2: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_addCustomEliminator"(decl_name0, attr_kind1, induction2, m..4);
     /// `Lean.Meta.instReprCustomEliminators.repr`
+    #[slot]
     pub fn inst_repr_custom_eliminators_repr(x0: &lean_types::lean::meta::tactic::elim_info::CustomEliminators, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Meta_instReprCustomEliminators_repr";
     /// `Lean.Meta.instReprElimAltInfo.repr`
+    #[slot]
     pub fn inst_repr_elim_alt_info_repr(x0: lean_types::lean::meta::tactic::elim_info::ElimAltInfo, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Meta_instReprElimAltInfo_repr";
     /// `Lean.Meta.getCustomEliminators`
+    #[slot]
     pub fn get_custom_eliminators(m: &mut lean_types::monad::CoreM<'_>) -> core::result::Result<lean_types::lean::meta::tactic::elim_info::CustomEliminators, lean_types::lean::exception::Exception> = "l_Lean_Meta_getCustomEliminators"(m..2);
     /// `Lean.Meta.getCustomEliminator?`
+    #[slot]
     pub fn get_custom_eliminator_q(m: &mut lean_types::monad::MetaM<'_>, targets0: &lean_obj::LArray<lean_types::lean::expr::Expr>, induction1: bool) -> core::result::Result<lean_types::Option<lean_types::init::prelude::Name>, lean_types::lean::exception::Exception> = "l_Lean_Meta_getCustomEliminator_x3f"(targets0, induction1, m..4);
     /// `Lean.Meta.addImplicitTargets`
+    #[slot]
     pub fn add_implicit_targets(m: &mut lean_types::monad::MetaM<'_>, elim_info0: lean_types::lean::meta::tactic::elim_info::ElimInfo, targets1: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_addImplicitTargets"(elim_info0, targets1, m..4);
     /// `Lean.Meta.mkCustomEliminator`
+    #[slot]
     pub fn mk_custom_eliminator(m: &mut lean_types::monad::MetaM<'_>, elim_name0: lean_types::init::prelude::Name, induction1: bool) -> core::result::Result<lean_types::lean::meta::tactic::elim_info::CustomEliminator, lean_types::lean::exception::Exception> = "l_Lean_Meta_mkCustomEliminator"(elim_name0, induction1, m..4);
     /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.addImplicitTargets.collect`
+    #[slot]
     pub fn collect(m: &mut lean_types::monad::MetaM<'_>, elim_info0: lean_types::lean::meta::tactic::elim_info::ElimInfo, targets1: &lean_obj::LArray<lean_types::lean::expr::Expr>, r_type2: lean_types::lean::expr::Expr, arg_idx3: lean_obj::Nat, target_idx4: lean_obj::Nat, implicits5: lean_obj::LArray<lean_types::lean::expr::MVarId>, targets_6: lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::MVarId>, lean_obj::LArray<lean_types::lean::expr::Expr>>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_addImplicitTargets_collect"(elim_info0, targets1, r_type2, arg_idx3, target_idx4, implicits5, targets_6, m..4);
     /// `Lean.Meta.instReprElimInfo.repr`
+    #[slot]
     pub fn inst_repr_elim_info_repr(x0: lean_types::lean::meta::tactic::elim_info::ElimInfo, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Meta_instReprElimInfo_repr";
 }
 lean_obj::global! {

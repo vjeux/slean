@@ -13,12 +13,16 @@
 // skipped `_private.Lean.Compiler.NeverExtractAttr.0.Lean.initFn.«_@».Lean.Compiler.NeverExtractAttr.1636298006._hygCtx._hyg.2._boxed`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.hasNeverExtractAttribute`
+    #[slot]
     pub fn has_never_extract_attribute(env0: lean_types::lean::environment::LeanEnvironment, n1: lean_types::init::prelude::Name) -> bool = "l_Lean_hasNeverExtractAttribute";
     /// `_private.Lean.Compiler.NeverExtractAttr.0.Lean.neverExtractAttr._regBuiltin.Lean.neverExtractAttr.declRange_3`
+    #[slot]
     pub fn decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Compiler_NeverExtractAttr_0__Lean_neverExtractAttr___regBuiltin_Lean_neverExtractAttr_declRange__3";
     /// `_private.Lean.Compiler.NeverExtractAttr.0.Lean.hasNeverExtractAttribute.visit`
+    #[slot]
     pub fn visit(env0: lean_types::lean::environment::LeanEnvironment, n1: lean_types::init::prelude::Name) -> bool = "l___private_Lean_Compiler_NeverExtractAttr_0__Lean_hasNeverExtractAttribute_visit";
     /// `_private.Lean.Compiler.NeverExtractAttr.0.Lean.neverExtractAttr._regBuiltin.Lean.neverExtractAttr.docString_1`
+    #[slot]
     pub fn doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Compiler_NeverExtractAttr_0__Lean_neverExtractAttr___regBuiltin_Lean_neverExtractAttr_docString__1";
 }
 lean_obj::global! {

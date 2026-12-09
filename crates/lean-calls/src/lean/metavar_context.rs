@@ -5,246 +5,367 @@
 // skipped `Lean.instInhabitedMetavarKind`: a scalar constant (global! holds objects)
 lean_obj::import! {
     /// `Lean.MetavarKind.isNatural`
+    #[slot]
     pub fn is_natural(a0: u8) -> bool = "l_Lean_MetavarKind_isNatural";
     /// `Lean.instantiateMVars`
+    #[slot]
     pub fn instantiate_m_vars<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::metavar_context::MonadMCtx<T0>, e3: lean_types::lean::expr::Expr) -> T0 = "l_Lean_instantiateMVars"(_, inst1, inst2, e3);
     /// `Lean.MetavarContext.findDecl?`
+    #[slot]
     pub fn find_decl_q(mctx0: &lean_types::lean::metavar_context::MetavarContext, mvar_id1: &lean_types::lean::expr::MVarId) -> lean_types::Option<lean_types::lean::metavar_context::MetavarDecl> = "l_Lean_MetavarContext_findDecl_x3f";
     /// `Lean.MVarId.isAssignable`
+    #[slot]
     pub fn is_assignable<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::metavar_context::MonadMCtx<T0>, mvar_id3: lean_types::lean::expr::MVarId) -> T0 = "l_Lean_MVarId_isAssignable"(_, inst1, inst2, mvar_id3);
     /// `Lean.DelayedMetavarAssignment.mvarIdPendingExp`
+    #[slot]
     pub fn mvar_id_pending_exp(d0: lean_types::lean::metavar_context::DelayedMetavarAssignment) -> lean_types::lean::expr::MVarId = "lean_delayed_mvar_assignment_mvar_id_pending";
     /// `_private.Lean.MetavarContext.0.Lean.DependsOn.dep.visit`
+    #[slot]
     pub fn dep_visit(pf0: lean_obj::Obj, pm1: lean_obj::Obj, e2: lean_types::lean::expr::Expr, a3: lean_types::lean::metavar_context::DependsOnState) -> lean_obj::Obj = "l___private_Lean_MetavarContext_0__Lean_DependsOn_dep_visit";
     /// `_private.Lean.MetavarContext.0.Lean.DependsOn.shouldVisit`
+    #[slot]
     pub fn should_visit(e0: lean_types::lean::expr::Expr, a1: lean_types::lean::metavar_context::DependsOnState) -> lean_obj::Obj = "l___private_Lean_MetavarContext_0__Lean_DependsOn_shouldVisit";
     /// `Lean.MetavarContext.getExprAssignmentDomain`
+    #[slot]
     pub fn get_expr_assignment_domain(mctx0: &lean_types::lean::metavar_context::MetavarContext) -> lean_obj::LArray<lean_types::lean::expr::MVarId> = "l_Lean_MetavarContext_getExprAssignmentDomain";
     /// `Lean.getDelayedMVarRoot`
+    #[slot]
     pub fn get_delayed_m_var_root<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::metavar_context::MonadMCtx<T0>, mvar_id3: lean_types::lean::expr::MVarId) -> T0 = "l_Lean_getDelayedMVarRoot"(_, inst1, inst2, mvar_id3);
     /// `Lean.MetavarContext.getDecl`
+    #[slot]
     pub fn get_decl(mctx0: &lean_types::lean::metavar_context::MetavarContext, mvar_id1: lean_types::lean::expr::MVarId) -> lean_types::lean::metavar_context::MetavarDecl = "l_Lean_MetavarContext_getDecl";
     /// `Lean.instMonadMCtxOfMonadLift`
+    #[slot]
     pub fn inst_monad_m_ctx_of_monad_lift<T0: lean_obj::Value, T1: lean_obj::Value>(inst2: lean_types::init::prelude::MonadLift<T1>, inst3: lean_types::lean::metavar_context::MonadMCtx<T0>) -> lean_types::lean::metavar_context::MonadMCtx<T1> = "l_Lean_instMonadMCtxOfMonadLift"(_, _, inst2, inst3);
     /// `Lean.MetavarContext.mkLambda`
+    #[slot]
     pub fn mk_lambda(xs0: &lean_obj::LArray<lean_types::lean::expr::Expr>, e1: lean_types::lean::expr::Expr, used_only2: bool, used_let_only3: bool, eta_reduce4: bool, generalize_nondep_let5: bool, binder_info_for_m_vars6: u8, a7: &lean_types::lean::metavar_context::MkBindingMContext, a8: lean_types::lean::metavar_context::MkBindingState) -> lean_types::init::prelude::Result<lean_types::lean::metavar_context::Exception, lean_types::lean::metavar_context::MkBindingState, lean_types::lean::expr::Expr> = "l_Lean_MetavarContext_mkLambda";
     /// `Lean.MVarId.isAssignedOrDelayedAssigned`
+    #[slot]
     pub fn is_assigned_or_delayed_assigned<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::metavar_context::MonadMCtx<T0>, mvar_id3: lean_types::lean::expr::MVarId) -> T0 = "l_Lean_MVarId_isAssignedOrDelayedAssigned"(_, inst1, inst2, mvar_id3);
     /// `Lean.MetavarContext.getDelayedMVarAssignmentCore?`
+    #[slot]
     pub fn get_delayed_m_var_assignment_core_q(mctx0: &lean_types::lean::metavar_context::MetavarContext, mvar_id1: &lean_types::lean::expr::MVarId) -> lean_types::Option<lean_types::lean::metavar_context::DelayedMetavarAssignment> = "l_Lean_MetavarContext_getDelayedMVarAssignmentCore_x3f";
     /// `Lean.MetavarContext.modifyExprMVarDecl`
+    #[slot]
     pub fn modify_expr_m_var_decl(mctx0: lean_types::lean::metavar_context::MetavarContext, mvar_id1: lean_types::lean::expr::MVarId, f2: lean_obj::Obj) -> lean_types::lean::metavar_context::MetavarContext = "l_Lean_MetavarContext_modifyExprMVarDecl";
     /// `_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.getInScope`
+    #[slot]
     pub fn get_in_scope(lctx0: &lean_types::lean::local_context::LocalContext, xs1: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> lean_obj::LArray<lean_types::lean::expr::Expr> = "l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_getInScope";
     /// `Lean.MetavarContext.addLevelMVarDecl`
+    #[slot]
     pub fn add_level_m_var_decl(mctx0: lean_types::lean::metavar_context::MetavarContext, mvar_id1: lean_types::lean::level::LevelMVarId) -> lean_types::lean::metavar_context::MetavarContext = "l_Lean_MetavarContext_addLevelMVarDecl";
     /// `_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.withFreshCache`
+    #[slot]
     pub fn with_fresh_cache<T0: lean_obj::Value>(x1: lean_obj::Obj, a2: &lean_types::lean::metavar_context::MkBindingContext, a3: lean_types::lean::metavar_context::MkBindingState) -> lean_types::init::prelude::Result<lean_types::lean::metavar_context::Exception, lean_types::lean::metavar_context::MkBindingState, T0> = "l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_withFreshCache"(_, x1, a2, a3);
     /// `Lean.findExprDependsOn`
+    #[slot]
     pub fn find_expr_depends_on<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::metavar_context::MonadMCtx<T0>, e3: lean_types::lean::expr::Expr, pf4: lean_obj::Obj, pm5: lean_obj::Obj) -> T0 = "l_Lean_findExprDependsOn"(_, inst1, inst2, e3, pf4, pm5);
     /// `Lean.hasAssignedMVar`
+    #[slot]
     pub fn has_assigned_m_var<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::metavar_context::MonadMCtx<T0>, a3: lean_types::lean::expr::Expr) -> T0 = "l_Lean_hasAssignedMVar"(_, inst1, inst2, a3);
     /// `Lean.MVarId.assign`
+    #[slot]
     pub fn assign<T0: lean_obj::Value>(inst1: lean_types::lean::metavar_context::MonadMCtx<T0>, mvar_id2: lean_types::lean::expr::MVarId, val3: lean_types::lean::expr::Expr) -> T0 = "l_Lean_MVarId_assign"(_, inst1, mvar_id2, val3);
     /// `Lean.instReprMetavarKind.repr`
+    #[slot]
     pub fn repr(x0: u8, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_instReprMetavarKind_repr";
     /// `Lean.MetavarContext.setMVarUserName`
+    #[slot]
     pub fn set_m_var_user_name(mctx0: lean_types::lean::metavar_context::MetavarContext, mvar_id1: lean_types::lean::expr::MVarId, user_name2: lean_types::init::prelude::Name) -> lean_types::lean::metavar_context::MetavarContext = "l_Lean_MetavarContext_setMVarUserName";
     /// `_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkLambda'`
+    #[slot]
     pub fn mk_lambda_prime(x0: lean_types::init::prelude::Name, bi1: u8, t2: lean_types::lean::expr::Expr, b3: lean_types::lean::expr::Expr, eta_reduce4: bool) -> lean_types::lean::expr::Expr = "l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_mkLambda_x27";
     /// `Lean.exprDependsOn`
+    #[slot]
     pub fn expr_depends_on<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::metavar_context::MonadMCtx<T0>, e3: lean_types::lean::expr::Expr, fvar_id4: lean_types::lean::expr::FVarId) -> T0 = "l_Lean_exprDependsOn"(_, inst1, inst2, e3, fvar_id4);
     /// `Lean.MVarId.setFVarBinderInfo`
+    #[slot]
     pub fn m_var_id_set_f_var_binder_info<T0: lean_obj::Value>(inst1: lean_types::lean::metavar_context::MonadMCtx<T0>, mvar_id2: lean_types::lean::expr::MVarId, fvar_id3: lean_types::lean::expr::FVarId, bi4: u8) -> T0 = "l_Lean_MVarId_setFVarBinderInfo"(_, inst1, mvar_id2, fvar_id3, bi4);
     /// `Lean.MetavarContext.mkForall`
+    #[slot]
     pub fn mk_forall(xs0: &lean_obj::LArray<lean_types::lean::expr::Expr>, e1: lean_types::lean::expr::Expr, used_only2: bool, used_let_only3: bool, generalize_nondep_let4: bool, binder_info_for_m_vars5: u8, a6: &lean_types::lean::metavar_context::MkBindingMContext, a7: lean_types::lean::metavar_context::MkBindingState) -> lean_types::init::prelude::Result<lean_types::lean::metavar_context::Exception, lean_types::lean::metavar_context::MkBindingState, lean_types::lean::expr::Expr> = "l_Lean_MetavarContext_mkForall";
     /// `_private.Lean.MetavarContext.0.Lean.DependsOn.dep.visitApp`
+    #[slot]
     pub fn dep_visit_app(pf0: lean_obj::Obj, pm1: lean_obj::Obj, a2: lean_types::lean::expr::Expr, a3: lean_types::lean::metavar_context::DependsOnState) -> lean_obj::Obj = "l___private_Lean_MetavarContext_0__Lean_DependsOn_dep_visitApp";
     /// `Lean.assignDelayedMVar`
+    #[slot]
     pub fn assign_delayed_m_var<T0: lean_obj::Value>(inst1: lean_types::lean::metavar_context::MonadMCtx<T0>, mvar_id2: lean_types::lean::expr::MVarId, fvars3: lean_obj::LArray<lean_types::lean::expr::Expr>, mvar_id_pending4: lean_types::lean::expr::MVarId) -> T0 = "l_Lean_assignDelayedMVar"(_, inst1, mvar_id2, fvars3, mvar_id_pending4);
     /// `Lean.MetavarContext.elimMVarDeps`
+    #[slot]
     pub fn metavar_context_elim_m_var_deps(xs0: &lean_obj::LArray<lean_types::lean::expr::Expr>, e1: lean_types::lean::expr::Expr, preserve_order2: bool, a3: &lean_types::lean::metavar_context::MkBindingMContext, a4: lean_types::lean::metavar_context::MkBindingState) -> lean_types::init::prelude::Result<lean_types::lean::metavar_context::Exception, lean_types::lean::metavar_context::MkBindingState, lean_types::lean::expr::Expr> = "l_Lean_MetavarContext_elimMVarDeps";
     /// `Lean.MetavarContext.collectForwardDeps`
+    #[slot]
     pub fn metavar_context_collect_forward_deps(to_revert0: lean_obj::LArray<lean_types::lean::expr::Expr>, preserve_order1: bool, generalize_nondep_let2: bool, a3: &lean_types::lean::metavar_context::MkBindingMContext, a4: lean_types::lean::metavar_context::MkBindingState) -> lean_types::init::prelude::Result<lean_types::lean::metavar_context::Exception, lean_types::lean::metavar_context::MkBindingState, lean_obj::LArray<lean_types::lean::expr::Expr>> = "l_Lean_MetavarContext_collectForwardDeps";
     /// `Lean.isLevelMVarAssigned`
+    #[slot]
     pub fn is_level_m_var_assigned<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::metavar_context::MonadMCtx<T0>, mvar_id3: lean_types::lean::level::LevelMVarId) -> T0 = "l_Lean_isLevelMVarAssigned"(_, inst1, inst2, mvar_id3);
     /// `Lean.getDelayedMVarAssignment?`
+    #[slot]
     pub fn get_delayed_m_var_assignment_q<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::metavar_context::MonadMCtx<T0>, mvar_id3: lean_types::lean::expr::MVarId) -> T0 = "l_Lean_getDelayedMVarAssignment_x3f"(_, inst1, inst2, mvar_id3);
     /// `Lean.MetavarContext.LevelMVarToParam.main`
+    #[slot]
     pub fn level_m_var_to_param_main(e0: lean_types::lean::expr::Expr, a1: &lean_types::lean::metavar_context::LevelMVarToParamContext, a2: lean_types::lean::metavar_context::LevelMVarToParamState) -> lean_obj::Obj = "l_Lean_MetavarContext_LevelMVarToParam_main";
     /// `Lean.setMCtx`
+    #[slot]
     pub fn set_m_ctx<T0: lean_obj::Value>(inst1: lean_types::lean::metavar_context::MonadMCtx<T0>, mctx2: lean_types::lean::metavar_context::MetavarContext) -> T0 = "l_Lean_setMCtx"(_, inst1, mctx2);
     /// `Lean.MetavarContext.LevelMVarToParam.visitLevel`
+    #[slot]
     pub fn visit_level(u0: lean_types::lean::level::Level, a1: &lean_types::lean::metavar_context::LevelMVarToParamContext, a2: lean_types::lean::metavar_context::LevelMVarToParamState) -> lean_obj::Obj = "l_Lean_MetavarContext_LevelMVarToParam_visitLevel";
     /// `Lean.instMonadMCtxStateRefT'MetavarContextST`
+    #[slot]
     pub fn inst_monad_m_ctx_state_ref_t_prime_metavar_context_st() -> lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj> = "l_Lean_instMonadMCtxStateRefT_x27MetavarContextST"(_);
     /// `Lean.MetavarContext.addExprMVarDeclExp`
+    #[slot]
     pub fn add_expr_m_var_decl_exp(mctx0: lean_types::lean::metavar_context::MetavarContext, mvar_id1: lean_types::lean::expr::MVarId, user_name2: lean_types::init::prelude::Name, lctx3: lean_types::lean::local_context::LocalContext, local_instances4: lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>, r_type5: lean_types::lean::expr::Expr, kind6: u8) -> lean_types::lean::metavar_context::MetavarContext = "l_Lean_MetavarContext_addExprMVarDeclExp";
     /// `Lean.assignLevelMVarExp`
+    #[slot]
     pub fn assign_level_m_var_exp(m0: lean_types::lean::metavar_context::MetavarContext, mvar_id1: lean_types::lean::level::LevelMVarId, val2: lean_types::lean::level::Level) -> lean_types::lean::metavar_context::MetavarContext = "lean_assign_lmvar";
     /// `Lean.MetavarContext.getLevelDepth`
+    #[slot]
     pub fn get_level_depth(mctx0: &lean_types::lean::metavar_context::MetavarContext, mvar_id1: lean_types::lean::level::LevelMVarId) -> lean_obj::Nat = "l_Lean_MetavarContext_getLevelDepth";
     /// `_private.Lean.MetavarContext.0.Lean.DependsOn.dep.visitMain`
+    #[slot]
     pub fn visit_main(pf0: lean_obj::Obj, pm1: lean_obj::Obj, a2: lean_types::lean::expr::Expr, a3: lean_types::lean::metavar_context::DependsOnState) -> lean_obj::Obj = "l___private_Lean_MetavarContext_0__Lean_DependsOn_dep_visitMain";
     /// `Lean.MetavarKind.syntheticOpaque.elim`
+    #[slot]
     pub fn synthetic_opaque_elim<T0: lean_obj::Value>(t1: u8, synthetic_opaque3: &T0) -> T0 = "l_Lean_MetavarKind_syntheticOpaque_elim"(_, t1, _, synthetic_opaque3);
     /// `Lean.MVarId.setFVarType`
+    #[slot]
     pub fn m_var_id_set_f_var_type<T0: lean_obj::Value>(inst1: lean_types::lean::metavar_context::MonadMCtx<T0>, mvar_id2: lean_types::lean::expr::MVarId, fvar_id3: lean_types::lean::expr::FVarId, r_type4: lean_types::lean::expr::Expr) -> T0 = "l_Lean_MVarId_setFVarType"(_, inst1, mvar_id2, fvar_id3, r_type4);
     /// `Lean.DelayedMetavarAssignment.fvarsExp`
+    #[slot]
     pub fn fvars_exp(d0: lean_types::lean::metavar_context::DelayedMetavarAssignment) -> lean_obj::LArray<lean_types::lean::expr::Expr> = "lean_delayed_mvar_assignment_fvars";
     /// `Lean.MetavarKind.isSyntheticOpaque`
+    #[slot]
     pub fn is_synthetic_opaque(a0: u8) -> bool = "l_Lean_MetavarKind_isSyntheticOpaque";
     /// `Lean.MetavarContext.findLevelDecl?`
+    #[slot]
     pub fn find_level_decl_q(mctx0: &lean_types::lean::metavar_context::MetavarContext, mvar_id1: &lean_types::lean::level::LevelMVarId) -> lean_types::Option<lean_types::lean::metavar_context::LevelMetavarDecl> = "l_Lean_MetavarContext_findLevelDecl_x3f";
     /// `Lean.instantiateLevelMVarsImp`
+    #[slot]
     pub fn instantiate_level_m_vars_imp(mctx0: lean_types::lean::metavar_context::MetavarContext, l1: lean_types::lean::level::Level) -> lean_types::Prod<lean_types::lean::metavar_context::MetavarContext, lean_types::lean::level::Level> = "lean_instantiate_level_mvars";
     /// `_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkAuxMVarType.abstractRangeAux`
+    #[slot]
     pub fn abstract_range_aux(xs0: &lean_obj::LArray<lean_types::lean::expr::Expr>, i1: &lean_obj::Nat, e2: lean_types::lean::expr::Expr, a3: &lean_types::lean::metavar_context::MkBindingContext, a4: lean_types::lean::metavar_context::MkBindingState) -> lean_types::init::prelude::Result<lean_types::lean::metavar_context::Exception, lean_types::lean::metavar_context::MkBindingState, lean_types::lean::expr::Expr> = "l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_mkAuxMVarType_abstractRangeAux";
     /// `Lean.localDeclDependsOn`
+    #[slot]
     pub fn local_decl_depends_on<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::metavar_context::MonadMCtx<T0>, local_decl3: lean_types::lean::local_context::LocalDecl, fvar_id4: lean_types::lean::expr::FVarId, generalize_nondep_let5: bool) -> T0 = "l_Lean_localDeclDependsOn"(_, inst1, inst2, local_decl3, fvar_id4, generalize_nondep_let5);
     /// `Lean.MetavarKind.ctorElim`
+    #[slot]
     pub fn ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l_Lean_MetavarKind_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.MetavarContext.modifyExprMVarLCtx`
+    #[slot]
     pub fn modify_expr_m_var_l_ctx(mctx0: lean_types::lean::metavar_context::MetavarContext, mvar_id1: lean_types::lean::expr::MVarId, f2: lean_obj::Obj) -> lean_types::lean::metavar_context::MetavarContext = "l_Lean_MetavarContext_modifyExprMVarLCtx";
     /// `Lean.MetavarContext.addExprMVarDecl`
+    #[slot]
     pub fn add_expr_m_var_decl(mctx0: lean_types::lean::metavar_context::MetavarContext, mvar_id1: lean_types::lean::expr::MVarId, user_name2: lean_types::init::prelude::Name, lctx3: lean_types::lean::local_context::LocalContext, local_instances4: lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>, r_type5: lean_types::lean::expr::Expr, kind6: u8, num_scope_args7: lean_obj::Nat) -> lean_types::lean::metavar_context::MetavarContext = "l_Lean_MetavarContext_addExprMVarDecl";
     /// `Lean.MetavarContext.isWellFormed`
+    #[slot]
     pub fn is_well_formed<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::metavar_context::MonadMCtx<T0>, lctx3: lean_types::lean::local_context::LocalContext, a4: lean_types::lean::expr::Expr) -> T0 = "l_Lean_MetavarContext_isWellFormed"(_, inst1, inst2, lctx3, a4);
     /// `Lean.MetavarContext.MkBinding.reduceLocalContext`
+    #[slot]
     pub fn reduce_local_context(lctx0: lean_types::lean::local_context::LocalContext, to_revert1: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> lean_types::lean::local_context::LocalContext = "l_Lean_MetavarContext_MkBinding_reduceLocalContext";
     /// `_private.Lean.MetavarContext.0.Lean.DependsOn.dep`
+    #[slot]
     pub fn dep(pf0: lean_obj::Obj, pm1: lean_obj::Obj, e2: lean_types::lean::expr::Expr, a3: lean_types::lean::metavar_context::DependsOnState) -> lean_obj::Obj = "l___private_Lean_MetavarContext_0__Lean_DependsOn_dep";
     /// `Lean.LocalInstances.erase`
+    #[slot]
     pub fn erase(local_insts0: lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>, fvar_id1: lean_types::lean::expr::FVarId) -> lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance> = "l_Lean_LocalInstances_erase";
     /// `Lean.MetavarKind.natural.elim`
+    #[slot]
     pub fn natural_elim<T0: lean_obj::Value>(t1: u8, natural3: &T0) -> T0 = "l_Lean_MetavarKind_natural_elim"(_, t1, _, natural3);
     /// `Lean.localDeclDependsOnPred`
+    #[slot]
     pub fn local_decl_depends_on_pred<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::metavar_context::MonadMCtx<T0>, local_decl3: lean_types::lean::local_context::LocalDecl, pf4: lean_obj::Obj, pm5: lean_obj::Obj, generalize_nondep_let6: bool) -> T0 = "l_Lean_localDeclDependsOnPred"(_, inst1, inst2, local_decl3, pf4, pm5, generalize_nondep_let6);
     /// `Lean.MetavarContext.levelMVarToParam`
+    #[slot]
     pub fn level_m_var_to_param(mctx0: lean_types::lean::metavar_context::MetavarContext, already_used_pred1: lean_obj::Obj, except2: lean_obj::Obj, e3: lean_types::lean::expr::Expr, param_name_prefix4: lean_types::init::prelude::Name, next_param_idx5: lean_obj::Nat) -> lean_types::lean::metavar_context::UnivMVarParamResult = "l_Lean_MetavarContext_levelMVarToParam";
     /// `Lean.MVarId.isAssigned`
+    #[slot]
     pub fn is_assigned<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::metavar_context::MonadMCtx<T0>, mvar_id3: lean_types::lean::expr::MVarId) -> T0 = "l_Lean_MVarId_isAssigned"(_, inst1, inst2, mvar_id3);
     /// `Lean.isLevelMVarAssignable`
+    #[slot]
     pub fn is_level_m_var_assignable<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::metavar_context::MonadMCtx<T0>, mvar_id3: lean_types::lean::level::LevelMVarId) -> T0 = "l_Lean_isLevelMVarAssignable"(_, inst1, inst2, mvar_id3);
     /// `Lean.MetavarContext.LevelMVarToParam.mkParamName`
+    #[slot]
     pub fn mk_param_name(a0: &lean_types::lean::metavar_context::LevelMVarToParamContext, a1: lean_types::lean::metavar_context::LevelMVarToParamState) -> lean_obj::Obj = "l_Lean_MetavarContext_LevelMVarToParam_mkParamName";
     /// `Lean.MetavarContext.MkBinding.collectForwardDeps`
+    #[slot]
     pub fn mk_binding_collect_forward_deps(lctx0: lean_types::lean::local_context::LocalContext, to_revert1: lean_obj::LArray<lean_types::lean::expr::Expr>, generalize_nondep_let2: bool, a3: &lean_types::lean::metavar_context::MkBindingContext, a4: lean_types::lean::metavar_context::MkBindingState) -> lean_types::init::prelude::Result<lean_types::lean::metavar_context::Exception, lean_types::lean::metavar_context::MkBindingState, lean_obj::LArray<lean_types::lean::expr::Expr>> = "l_Lean_MetavarContext_MkBinding_collectForwardDeps";
     /// `Lean.instantiateLCtxMVars`
+    #[slot]
     pub fn instantiate_l_ctx_m_vars<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::metavar_context::MonadMCtx<T0>, lctx3: lean_types::lean::local_context::LocalContext) -> T0 = "l_Lean_instantiateLCtxMVars"(_, inst1, inst2, lctx3);
     /// `Lean.MetavarContext.MkBinding.revert`
+    #[slot]
     pub fn mk_binding_revert(xs0: &lean_obj::LArray<lean_types::lean::expr::Expr>, mvar_id1: lean_types::lean::expr::MVarId, a2: &lean_types::lean::metavar_context::MkBindingContext, a3: lean_types::lean::metavar_context::MkBindingState) -> lean_types::init::prelude::Result<lean_types::lean::metavar_context::Exception, lean_types::lean::metavar_context::MkBindingState, lean_types::Prod<lean_types::lean::expr::Expr, lean_obj::LArray<lean_types::lean::expr::Expr>>> = "l_Lean_MetavarContext_MkBinding_revert";
     /// `Lean.MetavarContext.getExprAssignmentCore?`
+    #[slot]
     pub fn get_expr_assignment_core_q(m0: &lean_types::lean::metavar_context::MetavarContext, mvar_id1: &lean_types::lean::expr::MVarId) -> lean_types::Option<lean_types::lean::expr::Expr> = "l_Lean_MetavarContext_getExprAssignmentCore_x3f";
     /// `Lean.MetavarContext.isAnonymousMVar`
+    #[slot]
     pub fn is_anonymous_m_var(mctx0: &lean_types::lean::metavar_context::MetavarContext, mvar_id1: &lean_types::lean::expr::MVarId) -> bool = "l_Lean_MetavarContext_isAnonymousMVar";
     /// `Lean.MetavarContext.mkBinding`
+    #[slot]
     pub fn metavar_context_mk_binding(is_lambda0: bool, xs1: &lean_obj::LArray<lean_types::lean::expr::Expr>, e2: lean_types::lean::expr::Expr, used_only3: bool, used_let_only4: bool, eta_reduce5: bool, generalize_nondep_let6: bool, binder_info_for_m_vars7: u8, a8: &lean_types::lean::metavar_context::MkBindingMContext, a9: lean_types::lean::metavar_context::MkBindingState) -> lean_types::init::prelude::Result<lean_types::lean::metavar_context::Exception, lean_types::lean::metavar_context::MkBindingState, lean_types::lean::expr::Expr> = "l_Lean_MetavarContext_mkBinding";
     /// `Lean.assignExp`
+    #[slot]
     pub fn assign_exp(m0: lean_types::lean::metavar_context::MetavarContext, mvar_id1: lean_types::lean::expr::MVarId, val2: lean_types::lean::expr::Expr) -> lean_types::lean::metavar_context::MetavarContext = "lean_assign_mvar";
     /// `Lean.MetavarContext.MkBinding.elimMVarDeps`
+    #[slot]
     pub fn mk_binding_elim_m_var_deps(xs0: &lean_obj::LArray<lean_types::lean::expr::Expr>, e1: lean_types::lean::expr::Expr, a2: &lean_types::lean::metavar_context::MkBindingContext, a3: lean_types::lean::metavar_context::MkBindingState) -> lean_types::init::prelude::Result<lean_types::lean::metavar_context::Exception, lean_types::lean::metavar_context::MkBindingState, lean_types::lean::expr::Expr> = "l_Lean_MetavarContext_MkBinding_elimMVarDeps";
     /// `Lean.MetavarContext.MkBinding.preserveOrder`
+    #[slot]
     pub fn preserve_order(a0: &lean_types::lean::metavar_context::MkBindingContext, a1: lean_types::lean::metavar_context::MkBindingState) -> lean_types::init::prelude::Result<lean_types::lean::metavar_context::Exception, lean_types::lean::metavar_context::MkBindingState, lean_types::Boxed<bool>> = "l_Lean_MetavarContext_MkBinding_preserveOrder";
     /// `Lean.MetavarContext.abstractRange`
+    #[slot]
     pub fn metavar_context_abstract_range(e0: lean_types::lean::expr::Expr, n1: &lean_obj::Nat, xs2: &lean_obj::LArray<lean_types::lean::expr::Expr>, a3: &lean_types::lean::metavar_context::MkBindingMContext, a4: lean_types::lean::metavar_context::MkBindingState) -> lean_types::init::prelude::Result<lean_types::lean::metavar_context::Exception, lean_types::lean::metavar_context::MkBindingState, lean_types::lean::expr::Expr> = "l_Lean_MetavarContext_abstractRange";
     /// `Lean.MVarId.setFVarKind`
+    #[slot]
     pub fn m_var_id_set_f_var_kind<T0: lean_obj::Value>(inst1: lean_types::lean::metavar_context::MonadMCtx<T0>, mvar_id2: lean_types::lean::expr::MVarId, fvar_id3: lean_types::lean::expr::FVarId, kind4: u8) -> T0 = "l_Lean_MVarId_setFVarKind"(_, inst1, mvar_id2, fvar_id3, kind4);
     /// `Lean.assignLevelMVar`
+    #[slot]
     pub fn assign_level_m_var<T0: lean_obj::Value>(inst1: lean_types::lean::metavar_context::MonadMCtx<T0>, mvar_id2: lean_types::lean::level::LevelMVarId, val3: lean_types::lean::level::Level) -> T0 = "l_Lean_assignLevelMVar"(_, inst1, mvar_id2, val3);
     /// `_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.elimApp`
+    #[slot]
     pub fn elim_app(xs0: &lean_obj::LArray<lean_types::lean::expr::Expr>, f1: lean_types::lean::expr::Expr, args2: lean_obj::LArray<lean_types::lean::expr::Expr>, a3: &lean_types::lean::metavar_context::MkBindingContext, a4: lean_types::lean::metavar_context::MkBindingState) -> lean_types::init::prelude::Result<lean_types::lean::metavar_context::Exception, lean_types::lean::metavar_context::MkBindingState, lean_types::lean::expr::Expr> = "l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_elimApp";
     /// `Lean.instantiateLocalDeclMVars`
+    #[slot]
     pub fn instantiate_local_decl_m_vars<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::metavar_context::MonadMCtx<T0>, local_decl3: lean_types::lean::local_context::LocalDecl) -> T0 = "l_Lean_instantiateLocalDeclMVars"(_, inst1, inst2, local_decl3);
     /// `Lean.MetavarContext.setFVarType`
+    #[slot]
     pub fn metavar_context_set_f_var_type(mctx0: lean_types::lean::metavar_context::MetavarContext, mvar_id1: lean_types::lean::expr::MVarId, fvar_id2: lean_types::lean::expr::FVarId, r_type3: lean_types::lean::expr::Expr) -> lean_types::lean::metavar_context::MetavarContext = "l_Lean_MetavarContext_setFVarType";
     /// `_private.Lean.MetavarContext.0.Lean.MetavarContext.LevelMVarToParam.main.visitApp`
+    #[slot]
     pub fn main_visit_app(f0: lean_types::lean::expr::Expr, args1: lean_obj::LArray<lean_types::lean::expr::Expr>, a2: &lean_types::lean::metavar_context::LevelMVarToParamContext, a3: lean_types::lean::metavar_context::LevelMVarToParamState) -> lean_obj::Obj = "l___private_Lean_MetavarContext_0__Lean_MetavarContext_LevelMVarToParam_main_visitApp";
     /// `Lean.MVarId.markInstanceTyped`
+    #[slot]
     pub fn mark_instance_typed<T0: lean_obj::Value>(inst1: lean_types::lean::metavar_context::MonadMCtx<T0>, mvar_id2: lean_types::lean::expr::MVarId) -> T0 = "l_Lean_MVarId_markInstanceTyped"(_, inst1, mvar_id2);
     /// `Lean.instantiateLevelMVars`
+    #[slot]
     pub fn instantiate_level_m_vars<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::metavar_context::MonadMCtx<T0>, l3: lean_types::lean::level::Level) -> T0 = "l_Lean_instantiateLevelMVars"(_, inst1, inst2, l3);
     /// `Lean.MetavarContext.setFVarBinderInfo`
+    #[slot]
     pub fn metavar_context_set_f_var_binder_info(mctx0: lean_types::lean::metavar_context::MetavarContext, mvar_id1: lean_types::lean::expr::MVarId, fvar_id2: lean_types::lean::expr::FVarId, bi3: u8) -> lean_types::lean::metavar_context::MetavarContext = "l_Lean_MetavarContext_setFVarBinderInfo";
     /// `Lean.MVarId.isInstanceTyped`
+    #[slot]
     pub fn is_instance_typed<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::metavar_context::MonadMCtx<T0>, mvar_id3: lean_types::lean::expr::MVarId) -> T0 = "l_Lean_MVarId_isInstanceTyped"(_, inst1, inst2, mvar_id3);
     /// `Lean.getLevelMVarAssignmentExp`
+    #[slot]
     pub fn get_level_m_var_assignment_exp(m0: lean_types::lean::metavar_context::MetavarContext, mvar_id1: lean_types::lean::level::LevelMVarId) -> lean_types::Option<lean_types::lean::level::Level> = "lean_get_lmvar_assignment";
     /// `Lean.MetavarContext.MkBinding.mkBinding`
+    #[slot]
     pub fn mk_binding_mk_binding(is_lambda0: bool, lctx1: lean_types::lean::local_context::LocalContext, xs2: &lean_obj::LArray<lean_types::lean::expr::Expr>, e3: lean_types::lean::expr::Expr, used_only4: bool, used_let_only5: bool, eta_reduce6: bool, generalize_nondep_let7: bool, a8: &lean_types::lean::metavar_context::MkBindingContext, a9: lean_types::lean::metavar_context::MkBindingState) -> lean_types::init::prelude::Result<lean_types::lean::metavar_context::Exception, lean_types::lean::metavar_context::MkBindingState, lean_types::lean::expr::Expr> = "l_Lean_MetavarContext_MkBinding_mkBinding";
     /// `_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.elim`
+    #[slot]
     pub fn mk_binding_elim(xs0: &lean_obj::LArray<lean_types::lean::expr::Expr>, e1: lean_types::lean::expr::Expr, a2: &lean_types::lean::metavar_context::MkBindingContext, a3: lean_types::lean::metavar_context::MkBindingState) -> lean_types::init::prelude::Result<lean_types::lean::metavar_context::Exception, lean_types::lean::metavar_context::MkBindingState, lean_types::lean::expr::Expr> = "l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_elim";
     /// `Lean.MetavarKind.synthetic.elim`
+    #[slot]
     pub fn synthetic_elim<T0: lean_obj::Value>(t1: u8, synthetic3: &T0) -> T0 = "l_Lean_MetavarKind_synthetic_elim"(_, t1, _, synthetic3);
     /// `Lean.localDeclDependsOn'`
+    #[slot]
     pub fn local_decl_depends_on_prime<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::metavar_context::MonadMCtx<T0>, local_decl3: lean_types::lean::local_context::LocalDecl, x4: lean_types::lean::expr::Expr, generalize_nondep_let5: bool) -> T0 = "l_Lean_localDeclDependsOn_x27"(_, inst1, inst2, local_decl3, x4, generalize_nondep_let5);
     /// `Lean.MetavarContext.findLevelIndex?`
+    #[slot]
     pub fn find_level_index_q(mctx0: &lean_types::lean::metavar_context::MetavarContext, mvar_id1: &lean_types::lean::level::LevelMVarId) -> lean_types::Option<lean_obj::Nat> = "l_Lean_MetavarContext_findLevelIndex_x3f";
     /// `_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.elimMVar`
+    #[slot]
     pub fn elim_m_var(xs0: &lean_obj::LArray<lean_types::lean::expr::Expr>, mvar_id1: lean_types::lean::expr::MVarId, args2: lean_obj::LArray<lean_types::lean::expr::Expr>, used_let_only3: bool, a4: &lean_types::lean::metavar_context::MkBindingContext, a5: lean_types::lean::metavar_context::MkBindingState) -> lean_types::init::prelude::Result<lean_types::lean::metavar_context::Exception, lean_types::lean::metavar_context::MkBindingState, lean_types::Prod<lean_types::lean::expr::Expr, lean_obj::LArray<lean_types::lean::expr::Expr>>> = "l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_elimMVar";
     /// `Lean.dependsOnPred`
+    #[slot]
     pub fn depends_on_pred<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::metavar_context::MonadMCtx<T0>, e3: lean_types::lean::expr::Expr, pf4: lean_obj::Obj, pm5: lean_obj::Obj) -> T0 = "l_Lean_dependsOnPred"(_, inst1, inst2, e3, pf4, pm5);
     /// `Lean.findLocalDeclDependsOn`
+    #[slot]
     pub fn find_local_decl_depends_on<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::metavar_context::MonadMCtx<T0>, local_decl3: lean_types::lean::local_context::LocalDecl, pf4: lean_obj::Obj, pm5: lean_obj::Obj, generalize_nondep_let6: bool) -> T0 = "l_Lean_findLocalDeclDependsOn"(_, inst1, inst2, local_decl3, pf4, pm5, generalize_nondep_let6);
     /// `Lean.MetavarContext.setMVarType`
+    #[slot]
     pub fn set_m_var_type(mctx0: lean_types::lean::metavar_context::MetavarContext, mvar_id1: lean_types::lean::expr::MVarId, r_type2: lean_types::lean::expr::Expr) -> lean_types::lean::metavar_context::MetavarContext = "l_Lean_MetavarContext_setMVarType";
     /// `Lean.instantiateMVarDeclMVars`
+    #[slot]
     pub fn instantiate_m_var_decl_m_vars<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::metavar_context::MonadMCtx<T0>, mvar_id3: lean_types::lean::expr::MVarId) -> T0 = "l_Lean_instantiateMVarDeclMVars"(_, inst1, inst2, mvar_id3);
     /// `_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkAuxMVarType`
+    #[slot]
     pub fn mk_aux_m_var_type(lctx0: lean_types::lean::local_context::LocalContext, xs1: &lean_obj::LArray<lean_types::lean::expr::Expr>, kind2: u8, e3: lean_types::lean::expr::Expr, used_let_only4: bool, a5: &lean_types::lean::metavar_context::MkBindingContext, a6: lean_types::lean::metavar_context::MkBindingState) -> lean_types::init::prelude::Result<lean_types::lean::metavar_context::Exception, lean_types::lean::metavar_context::MkBindingState, lean_types::lean::expr::Expr> = "l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_mkAuxMVarType";
     /// `Lean.instantiateMVarsCore`
+    #[slot]
     pub fn instantiate_m_vars_core(mctx0: lean_types::lean::metavar_context::MetavarContext, e1: lean_types::lean::expr::Expr) -> lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::metavar_context::MetavarContext> = "l_Lean_instantiateMVarsCore";
     /// `Lean.MetavarContext.findLevelDepth?`
+    #[slot]
     pub fn find_level_depth_q(mctx0: &lean_types::lean::metavar_context::MetavarContext, mvar_id1: &lean_types::lean::level::LevelMVarId) -> lean_types::Option<lean_obj::Nat> = "l_Lean_MetavarContext_findLevelDepth_x3f";
     /// `_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkFreshBinderName`
+    #[slot]
     pub fn mk_fresh_binder_name(n0: lean_types::init::prelude::Name, a1: &lean_types::lean::metavar_context::MkBindingContext, a2: lean_types::lean::metavar_context::MkBindingState) -> lean_types::init::prelude::Result<lean_types::lean::metavar_context::Exception, lean_types::lean::metavar_context::MkBindingState, lean_types::init::prelude::Name> = "l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_mkFreshBinderName";
     /// `_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.getLocalDeclWithSmallestIdx`
+    #[slot]
     pub fn get_local_decl_with_smallest_idx(lctx0: lean_types::lean::local_context::LocalContext, xs1: lean_obj::LArray<lean_types::lean::expr::Expr>) -> lean_types::lean::local_context::LocalDecl = "l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_getLocalDeclWithSmallestIdx";
     /// `Lean.MetavarContext.setFVarKind`
+    #[slot]
     pub fn metavar_context_set_f_var_kind(mctx0: lean_types::lean::metavar_context::MetavarContext, mvar_id1: lean_types::lean::expr::MVarId, fvar_id2: lean_types::lean::expr::FVarId, kind3: u8) -> lean_types::lean::metavar_context::MetavarContext = "l_Lean_MetavarContext_setFVarKind";
     /// `Lean.MetavarContext.getLevelDecl`
+    #[slot]
     pub fn get_level_decl(mctx0: &lean_types::lean::metavar_context::MetavarContext, mvar_id1: lean_types::lean::level::LevelMVarId) -> lean_types::lean::metavar_context::LevelMetavarDecl = "l_Lean_MetavarContext_getLevelDecl";
     /// `Lean.MetavarContext.findUserName?`
+    #[slot]
     pub fn find_user_name_q(mctx0: &lean_types::lean::metavar_context::MetavarContext, user_name1: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::expr::MVarId> = "l_Lean_MetavarContext_findUserName_x3f";
     /// `Lean.MetavarContext.setMVarKind`
+    #[slot]
     pub fn set_m_var_kind(mctx0: lean_types::lean::metavar_context::MetavarContext, mvar_id1: lean_types::lean::expr::MVarId, kind2: u8) -> lean_types::lean::metavar_context::MetavarContext = "l_Lean_MetavarContext_setMVarKind";
     /// `Lean.MVarId.isDelayedAssigned`
+    #[slot]
     pub fn is_delayed_assigned<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::metavar_context::MonadMCtx<T0>, mvar_id3: lean_types::lean::expr::MVarId) -> T0 = "l_Lean_MVarId_isDelayedAssigned"(_, inst1, inst2, mvar_id3);
     /// `Lean.hasAssignedLevelMVar`
+    #[slot]
     pub fn has_assigned_level_m_var<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::metavar_context::MonadMCtx<T0>, a3: lean_types::lean::level::Level) -> T0 = "l_Lean_hasAssignedLevelMVar"(_, inst1, inst2, a3);
     /// `Lean.MetavarContext.MkBinding.abstractRange`
+    #[slot]
     pub fn mk_binding_abstract_range(xs0: &lean_obj::LArray<lean_types::lean::expr::Expr>, i1: &lean_obj::Nat, e2: lean_types::lean::expr::Expr, a3: &lean_types::lean::metavar_context::MkBindingContext, a4: lean_types::lean::metavar_context::MkBindingState) -> lean_types::init::prelude::Result<lean_types::lean::metavar_context::Exception, lean_types::lean::metavar_context::MkBindingState, lean_types::lean::expr::Expr> = "l_Lean_MetavarContext_MkBinding_abstractRange";
     /// `_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkMVarApp`
+    #[slot]
     pub fn mk_m_var_app(lctx0: lean_types::lean::local_context::LocalContext, mvar1: lean_types::lean::expr::Expr, xs2: &lean_obj::LArray<lean_types::lean::expr::Expr>, kind3: u8) -> lean_types::lean::expr::Expr = "l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_mkMVarApp";
     /// `_private.Lean.MetavarContext.0.Lean.DependsOn.main`
+    #[slot]
     pub fn depends_on_main(pf0: lean_obj::Obj, pm1: lean_obj::Obj, e2: lean_types::lean::expr::Expr, a3: lean_types::lean::metavar_context::DependsOnState) -> lean_obj::Obj = "l___private_Lean_MetavarContext_0__Lean_DependsOn_main";
     /// `Lean.instantiateExprMVarsImp`
+    #[slot]
     pub fn instantiate_expr_m_vars_imp(mctx0: lean_types::lean::metavar_context::MetavarContext, e1: lean_types::lean::expr::Expr) -> lean_types::Prod<lean_types::lean::metavar_context::MetavarContext, lean_types::lean::expr::Expr> = "lean_instantiate_expr_mvars";
     /// `Lean.MVarId.modifyDecl`
+    #[slot]
     pub fn modify_decl<T0: lean_obj::Value>(inst1: lean_types::lean::metavar_context::MonadMCtx<T0>, mvar_id2: lean_types::lean::expr::MVarId, f3: lean_obj::Obj) -> T0 = "l_Lean_MVarId_modifyDecl"(_, inst1, mvar_id2, f3);
     /// `Lean.MetavarContext.getExprAssignmentExp`
+    #[slot]
     pub fn get_expr_assignment_exp(m0: lean_types::lean::metavar_context::MetavarContext, mvar_id1: lean_types::lean::expr::MVarId) -> lean_types::Option<lean_types::lean::expr::Expr> = "lean_get_mvar_assignment";
     /// `Lean.MVarId.modifyLCtx`
+    #[slot]
     pub fn modify_l_ctx<T0: lean_obj::Value>(inst1: lean_types::lean::metavar_context::MonadMCtx<T0>, mvar_id2: lean_types::lean::expr::MVarId, f3: lean_obj::Obj) -> T0 = "l_Lean_MVarId_modifyLCtx"(_, inst1, mvar_id2, f3);
     /// `Lean.dependsOn`
+    #[slot]
     pub fn depends_on<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::metavar_context::MonadMCtx<T0>, e3: lean_types::lean::expr::Expr, fvar_id4: lean_types::lean::expr::FVarId) -> T0 = "l_Lean_dependsOn"(_, inst1, inst2, e3, fvar_id4);
     /// `Lean.MetavarContext.revert`
+    #[slot]
     pub fn metavar_context_revert(xs0: &lean_obj::LArray<lean_types::lean::expr::Expr>, mvar_id1: lean_types::lean::expr::MVarId, preserve_order2: bool, a3: &lean_types::lean::metavar_context::MkBindingMContext, a4: lean_types::lean::metavar_context::MkBindingState) -> lean_types::init::prelude::Result<lean_types::lean::metavar_context::Exception, lean_types::lean::metavar_context::MkBindingState, lean_types::Prod<lean_types::lean::expr::Expr, lean_obj::LArray<lean_types::lean::expr::Expr>>> = "l_Lean_MetavarContext_revert";
     /// `Lean.MetavarContext.getDelayedMVarAssignmentExp`
+    #[slot]
     pub fn get_delayed_m_var_assignment_exp(mctx0: lean_types::lean::metavar_context::MetavarContext, mvar_id1: lean_types::lean::expr::MVarId) -> lean_types::Option<lean_types::lean::metavar_context::DelayedMetavarAssignment> = "lean_get_delayed_mvar_assignment";
     /// `Lean.exprDependsOn'`
+    #[slot]
     pub fn expr_depends_on_prime<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::metavar_context::MonadMCtx<T0>, e3: lean_types::lean::expr::Expr, x4: lean_types::lean::expr::Expr) -> T0 = "l_Lean_exprDependsOn_x27"(_, inst1, inst2, e3, x4);
     /// `Lean.MetavarContext.incDepth`
+    #[slot]
     pub fn inc_depth(mctx0: lean_types::lean::metavar_context::MetavarContext, allow_level_assignments1: bool) -> lean_types::lean::metavar_context::MetavarContext = "l_Lean_MetavarContext_incDepth";
     /// `Lean.instantiateExprMVars`
+    #[slot]
     pub fn instantiate_expr_m_vars<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::metavar_context::MonadMCtx<T0>, e3: lean_types::lean::expr::Expr) -> T0 = "l_Lean_instantiateExprMVars"(_, inst1, inst2, e3);
     /// `_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.visit`
+    #[slot]
     pub fn mk_binding_visit(xs0: &lean_obj::LArray<lean_types::lean::expr::Expr>, e1: lean_types::lean::expr::Expr, a2: &lean_types::lean::metavar_context::MkBindingContext, a3: lean_types::lean::metavar_context::MkBindingState) -> lean_types::init::prelude::Result<lean_types::lean::metavar_context::Exception, lean_types::lean::metavar_context::MkBindingState, lean_types::lean::expr::Expr> = "l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_visit";
     /// `Lean.getExprMVarAssignment?`
+    #[slot]
     pub fn get_expr_m_var_assignment_q<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::metavar_context::MonadMCtx<T0>, mvar_id3: lean_types::lean::expr::MVarId) -> T0 = "l_Lean_getExprMVarAssignment_x3f"(_, inst1, inst2, mvar_id3);
     /// `Lean.getLevelMVarAssignment?`
+    #[slot]
     pub fn get_level_m_var_assignment_q<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::metavar_context::MonadMCtx<T0>, mvar_id3: lean_types::lean::level::LevelMVarId) -> T0 = "l_Lean_getLevelMVarAssignment_x3f"(_, inst1, inst2, mvar_id3);
     /// `Lean.MetavarContext.setMVarUserNameTemporarily`
+    #[slot]
     pub fn set_m_var_user_name_temporarily(mctx0: lean_types::lean::metavar_context::MetavarContext, mvar_id1: lean_types::lean::expr::MVarId, user_name2: lean_types::init::prelude::Name) -> lean_types::lean::metavar_context::MetavarContext = "l_Lean_MetavarContext_setMVarUserNameTemporarily";
 }
 lean_obj::global! {

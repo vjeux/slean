@@ -2,17 +2,24 @@
 // `Lean.Util.MonadBacktrack`: 7 imports.
 lean_obj::import! {
     /// `Lean.commitWhen`
+    #[slot]
     pub fn commit_when<T0: lean_obj::Value>(inst3: lean_types::init::prelude::Monad<T0>, inst4: lean_types::lean::util::monad_backtrack::MonadBacktrack<T0>, inst5: lean_types::init::prelude::MonadExcept<T0>, x6: T0) -> T0 = "l_Lean_commitWhen"(_, _, _, inst3, inst4, inst5, x6);
     /// `Lean.commitWhenSome?`
+    #[slot]
     pub fn commit_when_some_q<T0: lean_obj::Value>(inst4: lean_types::init::prelude::Monad<T0>, inst5: lean_types::lean::util::monad_backtrack::MonadBacktrack<T0>, inst6: lean_types::init::prelude::MonadExcept<T0>, x_q7: T0) -> T0 = "l_Lean_commitWhenSome_x3f"(_, _, _, _, inst4, inst5, inst6, x_q7);
     /// `Lean.observing?`
+    #[slot]
     pub fn observing_q<T0: lean_obj::Value>(inst4: lean_types::init::prelude::Monad<T0>, inst5: lean_types::lean::util::monad_backtrack::MonadBacktrack<T0>, inst6: lean_types::init::prelude::MonadExcept<T0>, x7: T0) -> T0 = "l_Lean_observing_x3f"(_, _, _, _, inst4, inst5, inst6, x7);
     /// `Lean.commitIfNoEx`
+    #[slot]
     pub fn commit_if_no_ex<T0: lean_obj::Value>(inst4: lean_types::init::prelude::Monad<T0>, inst5: lean_types::lean::util::monad_backtrack::MonadBacktrack<T0>, inst6: lean_types::init::prelude::MonadExcept<T0>, x7: T0) -> T0 = "l_Lean_commitIfNoEx"(_, _, _, _, inst4, inst5, inst6, x7);
     /// `Lean.commitWhenSomeNoEx?`
+    #[slot]
     pub fn commit_when_some_no_ex_q<T0: lean_obj::Value>(inst4: lean_types::init::prelude::Monad<T0>, inst5: lean_types::lean::util::monad_backtrack::MonadBacktrack<T0>, inst6: lean_types::init::prelude::MonadExcept<T0>, x_q7: T0) -> T0 = "l_Lean_commitWhenSomeNoEx_x3f"(_, _, _, _, inst4, inst5, inst6, x_q7);
     /// `Lean.withoutModifyingState`
+    #[slot]
     pub fn without_modifying_state<T0: lean_obj::Value>(inst3: lean_types::init::prelude::Monad<T0>, inst4: lean_types::init::control::except::MonadFinally<T0>, inst5: lean_types::lean::util::monad_backtrack::MonadBacktrack<T0>, x6: T0) -> T0 = "l_Lean_withoutModifyingState"(_, _, _, inst3, inst4, inst5, x6);
     /// `Lean.instMonadBacktrackExceptTOfMonad`
+    #[slot]
     pub fn inst_monad_backtrack_except_t_of_monad<T1: lean_obj::Value>(inst3: lean_types::lean::util::monad_backtrack::MonadBacktrack<T1>, inst4: lean_types::init::prelude::Monad<T1>) -> lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj> = "l_Lean_instMonadBacktrackExceptTOfMonad"(_, _, _, inst3, inst4);
 }

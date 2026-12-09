@@ -23,242 +23,361 @@
 // skipped `Lean.instInhabitedTraceResult`: a scalar constant (global! holds objects)
 lean_obj::import! {
     /// `Lean.instInhabitedBaseMessage.default`
+    #[slot]
     pub fn inst_inhabited_base_message_default<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Inhabited<T0>) -> lean_types::lean::message::BaseMessage<T0> = "l_Lean_instInhabitedBaseMessage_default"(_, inst1);
     /// `Lean.MessageData.withExprHoverM`
+    #[slot]
     pub fn with_expr_hover_m<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::local_context::MonadLCtx<T0>, fmt3: lean_types::init::data::format::basic::Format, expr4: lean_types::lean::expr::Expr, lctx_q5: lean_types::Option<lean_types::lean::local_context::LocalContext>, location_q6: lean_types::Option<lean_types::lean::data::declaration_range::DeclarationLocation>, doc_string_q7: lean_types::Option<lean_obj::LString>, mk_doc_string_q8: lean_types::Option<lean_obj::Obj>, explicit9: bool) -> T0 = "l_Lean_MessageData_withExprHoverM"(_, inst1, inst2, fmt3, expr4, lctx_q5, location_q6, doc_string_q7, mk_doc_string_q8, explicit9);
     /// `Lean.MessageData.paren`
+    #[slot]
     pub fn paren(f0: lean_types::lean::message::MessageData) -> lean_types::lean::message::MessageData = "l_Lean_MessageData_paren";
     /// `Lean.MessageData.isTrace`
+    #[slot]
     pub fn message_data_is_trace(a0: &lean_types::lean::message::MessageData) -> bool = "l_Lean_MessageData_isTrace";
     /// `Lean.MessageData.kind`
+    #[slot]
     pub fn message_data_kind(a0: &lean_types::lean::message::MessageData) -> lean_types::init::prelude::Name = "l_Lean_MessageData_kind";
     /// `Lean.instToJsonBaseMessage.toJson`
+    #[slot]
     pub fn inst_to_json_base_message_to_json<T0: lean_obj::Value>(inst1: lean_types::lean::data::json::from_to_json::basic::ToJson<T0>, x2: lean_types::lean::message::BaseMessage<T0>) -> lean_types::lean::data::json::basic::Json = "l_Lean_instToJsonBaseMessage_toJson"(_, inst1, x2);
     /// `_private.Lean.Message.0.Lean.MessageData.hasSyntheticSorry.visit`
+    #[slot]
     pub fn visit(mctx_q0: lean_types::Option<lean_types::lean::metavar_context::MetavarContext>, a1: lean_types::lean::message::MessageData) -> bool = "l___private_Lean_Message_0__Lean_MessageData_hasSyntheticSorry_visit";
     /// `Lean.MessageData.originatingSyntax?`
+    #[slot]
     pub fn originating_syntax_q(a0: lean_types::lean::message::MessageData) -> lean_types::Prod<lean_types::Option<lean_types::init::prelude::Syntax>, lean_types::lean::message::MessageData> = "l_Lean_MessageData_originatingSyntax_x3f";
     /// `Lean.SerialMessage.toMessage`
+    #[slot]
     pub fn to_message(msg0: lean_types::lean::message::SerialMessage) -> lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData> = "l_Lean_SerialMessage_toMessage";
     /// `Lean.MessageData.toString`
+    #[slot]
     pub fn message_data_to_string(msg_data0: lean_types::lean::message::MessageData) -> lean_obj::LString = "l_Lean_MessageData_toString";
     /// `Lean.indentD`
+    #[slot]
     pub fn indent_d(msg0: lean_types::lean::message::MessageData) -> lean_types::lean::message::MessageData = "l_Lean_indentD";
     /// `Lean.MessageData.joinSep`
+    #[slot]
     pub fn join_sep(a0: lean_types::List<lean_types::lean::message::MessageData>, a1: lean_types::lean::message::MessageData) -> lean_types::lean::message::MessageData = "l_Lean_MessageData_joinSep";
     /// `Lean.instToJsonSerialMessage.toJson`
+    #[slot]
     pub fn inst_to_json_serial_message_to_json(x0: lean_types::lean::message::SerialMessage) -> lean_types::lean::data::json::basic::Json = "l_Lean_instToJsonSerialMessage_toJson";
     /// `Lean.MessageData.errorName?`
+    #[slot]
     pub fn message_data_error_name_q(msg0: &lean_types::lean::message::MessageData) -> lean_types::Option<lean_types::init::prelude::Name> = "l_Lean_MessageData_errorName_x3f";
     /// `Lean.MessageData.ofList`
+    #[slot]
     pub fn of_list(a0: lean_types::List<lean_types::lean::message::MessageData>) -> lean_types::lean::message::MessageData = "l_Lean_MessageData_ofList";
     /// `Lean.MessageSeverity.information.elim`
+    #[slot]
     pub fn information_elim<T0: lean_obj::Value>(t1: u8, information3: &T0) -> T0 = "l_Lean_MessageSeverity_information_elim"(_, t1, _, information3);
     /// `Lean.MessageData.hint'`
+    #[slot]
     pub fn hint_prime(hint0: lean_types::lean::message::MessageData) -> lean_types::lean::message::MessageData = "l_Lean_MessageData_hint_x27";
     /// `Lean.MessageData.ofFormatWithInfos.elim`
+    #[slot]
     pub fn of_format_with_infos_elim<T0: lean_obj::Value>(t1: lean_types::lean::message::MessageData, of_format_with_infos3: lean_obj::Obj) -> T0 = "l_Lean_MessageData_ofFormatWithInfos_elim"(_, t1, _, of_format_with_infos3);
     /// `Lean.MessageLog.msgs`
+    #[slot]
     pub fn msgs(a0: &lean_types::lean::message::MessageLog) -> lean_types::lean::data::persistent_array::PersistentArray<lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>> = "l_Lean_MessageLog_msgs";
     /// `Lean.MessageData.ofArray`
+    #[slot]
     pub fn of_array(msgs0: lean_obj::LArray<lean_types::lean::message::MessageData>) -> lean_types::lean::message::MessageData = "l_Lean_MessageData_ofArray";
     /// `Lean.instBEqMessageSeverity.beq`
+    #[slot]
     pub fn inst_b_eq_message_severity_beq(x0: u8, y1: u8) -> bool = "l_Lean_instBEqMessageSeverity_beq";
     /// `Lean.inlineExprTrailing`
+    #[slot]
     pub fn inline_expr_trailing(e0: lean_types::lean::expr::Expr, max_inline_length1: lean_obj::Nat) -> lean_types::lean::message::MessageData = "l_Lean_inlineExprTrailing";
     /// `Lean.MessageData.hasSyntheticSorry`
+    #[slot]
     pub fn has_synthetic_sorry(msg0: lean_types::lean::message::MessageData) -> bool = "l_Lean_MessageData_hasSyntheticSorry";
     /// `Lean.mkErrorStringWithPos`
+    #[slot]
     pub fn mk_error_string_with_pos(file_name0: lean_obj::LString, pos1: lean_types::lean::data::position::Position, msg2: &lean_obj::LString, end_pos3: lean_types::Option<lean_types::lean::data::position::Position>, kind4: &lean_types::Option<lean_obj::LString>, name5: lean_types::Option<lean_types::init::prelude::Name>) -> lean_obj::LString = "l_Lean_mkErrorStringWithPos";
     /// `Lean.instToMessageDataOption`
+    #[slot]
     pub fn inst_to_message_data_option<T0: lean_obj::Value>(inst1: lean_types::lean::message::ToMessageData<T0>) -> lean_types::lean::message::ToMessageData<lean_types::Option<T0>> = "l_Lean_instToMessageDataOption"(_, inst1);
     /// `Lean.MessageData.withExprHover`
+    #[slot]
     pub fn with_expr_hover(fmt0: lean_types::init::data::format::basic::Format, expr1: lean_types::lean::expr::Expr, lctx2: lean_types::lean::local_context::LocalContext, location_q3: lean_types::Option<lean_types::lean::data::declaration_range::DeclarationLocation>, doc_string_q4: lean_types::Option<lean_obj::LString>, mk_doc_string_q5: lean_types::Option<lean_obj::Obj>, explicit6: bool) -> lean_types::lean::message::MessageData = "l_Lean_MessageData_withExprHover";
     /// `Lean.stringToMessageData`
+    #[slot]
     pub fn string_to_message_data(str0: lean_obj::LString) -> lean_types::lean::message::MessageData = "l_Lean_stringToMessageData";
     /// `Lean.MessageData.note`
+    #[slot]
     pub fn note(note0: lean_types::lean::message::MessageData) -> lean_types::lean::message::MessageData = "l_Lean_MessageData_note";
     /// `Lean.Message.toJson`
+    #[slot]
     pub fn message_to_json(msg0: lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>) -> lean_types::lean::data::json::basic::Json = "l_Lean_Message_toJson";
     /// `_private.Lean.Message.0.Lean.MessageData.stripNestedTags.stripNestedNamePrefix`
+    #[slot]
     pub fn strip_nested_name_prefix(a0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name = "l___private_Lean_Message_0__Lean_MessageData_stripNestedTags_stripNestedNamePrefix";
     /// `Lean.addMessageContextFull`
+    #[slot]
     pub fn add_message_context_full<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>, inst3: lean_types::lean::metavar_context::MonadMCtx<T0>, inst4: lean_types::lean::local_context::MonadLCtx<T0>, inst5: lean_types::lean::data::options::MonadOptions<T0>, msg_data6: lean_types::lean::message::MessageData) -> T0 = "l_Lean_addMessageContextFull"(_, inst1, inst2, inst3, inst4, inst5, msg_data6);
     /// `Lean.MessageSeverity.toString`
+    #[slot]
     pub fn message_severity_to_string(a0: u8) -> lean_obj::LString = "l_Lean_MessageSeverity_toString";
     /// `Lean.MessageLog.reportedPlusUnreported`
+    #[slot]
     pub fn reported_plus_unreported(a0: lean_types::lean::message::MessageLog) -> lean_types::lean::data::persistent_array::PersistentArray<lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>> = "l_Lean_MessageLog_reportedPlusUnreported";
     /// `Lean.MessageData.ofOriginatingSyntax.elim`
+    #[slot]
     pub fn of_originating_syntax_elim<T0: lean_obj::Value>(t1: lean_types::lean::message::MessageData, of_originating_syntax3: lean_obj::Obj) -> T0 = "l_Lean_MessageData_ofOriginatingSyntax_elim"(_, t1, _, of_originating_syntax3);
     /// `Lean.MessageLog.errorsToInfos`
+    #[slot]
     pub fn errors_to_infos(log0: lean_types::lean::message::MessageLog) -> lean_types::lean::message::MessageLog = "l_Lean_MessageLog_errorsToInfos";
     /// `Lean.TraceResult.failure.elim`
+    #[slot]
     pub fn failure_elim<T0: lean_obj::Value>(t1: u8, failure3: &T0) -> T0 = "l_Lean_TraceResult_failure_elim"(_, t1, _, failure3);
     /// `Lean.MessageData.composePreservingKind`
+    #[slot]
     pub fn compose_preserving_kind(a0: lean_types::lean::message::MessageData, a1: lean_types::lean::message::MessageData) -> lean_types::lean::message::MessageData = "l_Lean_MessageData_composePreservingKind";
     /// `Lean.aquote`
+    #[slot]
     pub fn aquote(msg0: lean_types::lean::message::MessageData) -> lean_types::lean::message::MessageData = "l_Lean_aquote";
     /// `Lean.inlineExpr`
+    #[slot]
     pub fn inline_expr(e0: lean_types::lean::expr::Expr, max_inline_length1: lean_obj::Nat) -> lean_types::lean::message::MessageData = "l_Lean_inlineExpr";
     /// `Lean.instToMessageDataArray`
+    #[slot]
     pub fn inst_to_message_data_array<T0: lean_obj::Value>(inst1: lean_types::lean::message::ToMessageData<T0>) -> lean_types::lean::message::ToMessageData<lean_obj::LArray<T0>> = "l_Lean_instToMessageDataArray"(_, inst1);
     /// `Lean.MessageData.ofSyntax`
+    #[slot]
     pub fn of_syntax(stx0: lean_types::init::prelude::Syntax) -> lean_types::lean::message::MessageData = "l_Lean_MessageData_ofSyntax";
     /// `Lean.MessageData.tagged.elim`
+    #[slot]
     pub fn tagged_elim<T0: lean_obj::Value>(t1: lean_types::lean::message::MessageData, tagged3: lean_obj::Obj) -> T0 = "l_Lean_MessageData_tagged_elim"(_, t1, _, tagged3);
     /// `Lean.MessageLog.toList`
+    #[slot]
     pub fn to_list(log0: &lean_types::lean::message::MessageLog) -> lean_types::List<lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>> = "l_Lean_MessageLog_toList";
     /// `Lean.TraceResult.ctorElim`
+    #[slot]
     pub fn trace_result_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l_Lean_TraceResult_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.MessageData.ofFormat`
+    #[slot]
     pub fn of_format(fmt0: lean_types::init::data::format::basic::Format) -> lean_types::lean::message::MessageData = "l_Lean_MessageData_ofFormat";
     /// `Lean.MessageData.andList`
+    #[slot]
     pub fn and_list(xs0: lean_types::List<lean_types::lean::message::MessageData>) -> lean_types::lean::message::MessageData = "l_Lean_MessageData_andList";
     /// `Lean.MessageData.withNamingContext.elim`
+    #[slot]
     pub fn with_naming_context_elim<T0: lean_obj::Value>(t1: lean_types::lean::message::MessageData, with_naming_context3: lean_obj::Obj) -> T0 = "l_Lean_MessageData_withNamingContext_elim"(_, t1, _, with_naming_context3);
     /// `Lean.Message.kind`
+    #[slot]
     pub fn message_kind(msg0: &lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>) -> lean_types::init::prelude::Name = "l_Lean_Message_kind";
     /// `Lean.Message.isTrace`
+    #[slot]
     pub fn message_is_trace(msg0: &lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>) -> bool = "l_Lean_Message_isTrace";
     /// `Lean.MessageData.hasTag`
+    #[slot]
     pub fn has_tag(p0: lean_obj::Obj, a1: lean_types::lean::message::MessageData) -> bool = "l_Lean_MessageData_hasTag";
     /// `Lean.instFromJsonMessageSeverity.fromJson`
+    #[slot]
     pub fn inst_from_json_message_severity_from_json(json0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<lean_types::lean::message::MessageSeverity>> = "l_Lean_instFromJsonMessageSeverity_fromJson";
     /// `Lean.MessageData.ofLazy.elim`
+    #[slot]
     pub fn of_lazy_elim<T0: lean_obj::Value>(t1: lean_types::lean::message::MessageData, of_lazy3: lean_obj::Obj) -> T0 = "l_Lean_MessageData_ofLazy_elim"(_, t1, _, of_lazy3);
     /// `Lean.instToMessageDataOfToFormat`
+    #[slot]
     pub fn inst_to_message_data_of_to_format<T0: lean_obj::Value>(inst1: lean_types::init::data::format::basic::ToFormat<T0>) -> lean_types::lean::message::ToMessageData<T0> = "l_Lean_instToMessageDataOfToFormat"(_, inst1);
     /// `Lean.instFromJsonBaseMessage`
+    #[slot]
     pub fn inst_from_json_base_message<T0: lean_obj::Value>(inst1: lean_types::lean::data::json::from_to_json::basic::FromJson<T0>) -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::message::BaseMessage<T0>> = "l_Lean_instFromJsonBaseMessage"(_, inst1);
     /// `Lean.MessageData.orList`
+    #[slot]
     pub fn or_list(xs0: lean_types::List<lean_types::lean::message::MessageData>) -> lean_types::lean::message::MessageData = "l_Lean_MessageData_orList";
     /// `_private.Lean.Message.0.Lean.MessageData.formatExpensively`
+    #[slot]
     pub fn format_expensively(ctx0: &lean_types::lean::data::pp_context::PPContext, msg1: lean_types::lean::message::MessageData) -> lean_obj::LString = "l___private_Lean_Message_0__Lean_MessageData_formatExpensively";
     /// `Lean.MessageData.stripNestedTags`
+    #[slot]
     pub fn strip_nested_tags(a0: lean_types::lean::message::MessageData) -> lean_types::lean::message::MessageData = "l_Lean_MessageData_stripNestedTags";
     /// `Lean.errorNameOfKind?`
+    #[slot]
     pub fn error_name_of_kind_q(a0: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name> = "l_Lean_errorNameOfKind_x3f";
     /// `Lean.MessageData.group.elim`
+    #[slot]
     pub fn group_elim<T0: lean_obj::Value>(t1: lean_types::lean::message::MessageData, group3: lean_obj::Obj) -> T0 = "l_Lean_MessageData_group_elim"(_, t1, _, group3);
     /// `Lean.MessageLog.hasUnreported`
+    #[slot]
     pub fn has_unreported(log0: &lean_types::lean::message::MessageLog) -> bool = "l_Lean_MessageLog_hasUnreported";
     /// `Lean.MessageSeverity.error.elim`
+    #[slot]
     pub fn error_elim<T0: lean_obj::Value>(t1: u8, error3: &T0) -> T0 = "l_Lean_MessageSeverity_error_elim"(_, t1, _, error3);
     /// `Lean.SerialMessage.toString`
+    #[slot]
     pub fn serial_message_to_string(msg0: lean_types::lean::message::SerialMessage, include_end_pos1: bool) -> lean_obj::LString = "l_Lean_SerialMessage_toString";
     /// `Lean.MessageData.ofGoal.elim`
+    #[slot]
     pub fn of_goal_elim<T0: lean_obj::Value>(t1: lean_types::lean::message::MessageData, of_goal3: lean_obj::Obj) -> T0 = "l_Lean_MessageData_ofGoal_elim"(_, t1, _, of_goal3);
     /// `Lean.MessageData.tagWithErrorName`
+    #[slot]
     pub fn tag_with_error_name(msg0: lean_types::lean::message::MessageData, name1: lean_types::init::prelude::Name) -> lean_types::lean::message::MessageData = "l_Lean_MessageData_tagWithErrorName";
     /// `Lean.MessageData.arrayExpr.toMessageData`
+    #[slot]
     pub fn array_expr_to_message_data(es0: &lean_obj::LArray<lean_types::lean::expr::Expr>, i1: lean_obj::Nat, acc2: lean_types::lean::message::MessageData) -> lean_types::lean::message::MessageData = "l_Lean_MessageData_arrayExpr_toMessageData";
     /// `Lean.Message.errorName?`
+    #[slot]
     pub fn message_error_name_q(msg0: &lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>) -> lean_types::Option<lean_types::init::prelude::Name> = "l_Lean_Message_errorName_x3f";
     /// `Lean.MessageData.ofConstName`
+    #[slot]
     pub fn of_const_name(const_name0: lean_types::init::prelude::Name, full_names1: bool) -> lean_types::lean::message::MessageData = "l_Lean_MessageData_ofConstName";
     /// `Lean.MessageLog.errorsToWarnings`
+    #[slot]
     pub fn errors_to_warnings(log0: lean_types::lean::message::MessageLog) -> lean_types::lean::message::MessageLog = "l_Lean_MessageLog_errorsToWarnings";
     /// `Lean.MessageData.ofExpr`
+    #[slot]
     pub fn of_expr(e0: lean_types::lean::expr::Expr) -> lean_types::lean::message::MessageData = "l_Lean_MessageData_ofExpr";
     /// `Lean.MessageData.nestD`
+    #[slot]
     pub fn nest_d(msg0: lean_types::lean::message::MessageData) -> lean_types::lean::message::MessageData = "l_Lean_MessageData_nestD";
     /// `Lean.instToMessageDataProd`
+    #[slot]
     pub fn inst_to_message_data_prod<T0: lean_obj::Value, T1: lean_obj::Value>(inst2: lean_types::lean::message::ToMessageData<T0>, inst3: lean_types::lean::message::ToMessageData<T1>) -> lean_types::lean::message::ToMessageData<lean_types::Prod<T0, T1>> = "l_Lean_instToMessageDataProd"(_, _, inst2, inst3);
     /// `Lean.instFromJsonSerialMessage.fromJson`
+    #[slot]
     pub fn inst_from_json_serial_message_from_json(json0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::message::SerialMessage> = "l_Lean_instFromJsonSerialMessage_fromJson";
     /// `Lean.MessageData.mkPPContext`
+    #[slot]
     pub fn mk_pp_context(n_ctx0: &lean_types::lean::message::NamingContext, ctx1: &lean_types::lean::message::MessageDataContext) -> lean_types::lean::data::pp_context::PPContext = "l_Lean_MessageData_mkPPContext";
     /// `Lean.kindOfErrorName`
+    #[slot]
     pub fn kind_of_error_name(error_name0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name = "l_Lean_kindOfErrorName";
     /// `Lean.instToMessageDataList`
+    #[slot]
     pub fn inst_to_message_data_list<T0: lean_obj::Value>(inst1: lean_types::lean::message::ToMessageData<T0>) -> lean_types::lean::message::ToMessageData<lean_types::List<T0>> = "l_Lean_instToMessageDataList"(_, inst1);
     /// `Lean.instAddMessageContextOfMonadLift`
+    #[slot]
     pub fn inst_add_message_context_of_monad_lift<T0: lean_obj::Value, T1: lean_obj::Value>(inst2: lean_types::init::prelude::MonadLift<T1>, inst3: lean_types::lean::message::AddMessageContext<T0>) -> lean_types::lean::message::AddMessageContext<T1> = "l_Lean_instAddMessageContextOfMonadLift"(_, _, inst2, inst3);
     /// `Lean.instFromJsonBaseMessage.fromJson`
+    #[slot]
     pub fn inst_from_json_base_message_from_json<T0: lean_obj::Value>(inst1: lean_types::lean::data::json::from_to_json::basic::FromJson<T0>, json2: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::message::BaseMessage<T0>> = "l_Lean_instFromJsonBaseMessage_fromJson"(_, inst1, json2);
     /// `Lean.MessageData.ofWidget.elim`
+    #[slot]
     pub fn of_widget_elim<T0: lean_obj::Value>(t1: lean_types::lean::message::MessageData, of_widget3: lean_obj::Obj) -> T0 = "l_Lean_MessageData_ofWidget_elim"(_, t1, _, of_widget3);
     /// `Lean.MessageData.ofLevel`
+    #[slot]
     pub fn of_level(l0: lean_types::lean::level::Level) -> lean_types::lean::message::MessageData = "l_Lean_MessageData_ofLevel";
     /// `Lean.MessageLog.getInfoMessages`
+    #[slot]
     pub fn get_info_messages(log0: lean_types::lean::message::MessageLog) -> lean_types::lean::message::MessageLog = "l_Lean_MessageLog_getInfoMessages";
     /// `Lean.Message.serialize`
+    #[slot]
     pub fn serialize(msg0: lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>) -> lean_types::lean::message::SerialMessage = "l_Lean_Message_serialize";
     /// `Lean.Kernel.Exception.toMessageData`
+    #[slot]
     pub fn exception_to_message_data(e0: lean_types::lean::environment::Exception, opts1: lean_types::lean::data::options::Options) -> lean_types::lean::message::MessageData = "l_Lean_Kernel_Exception_toMessageData";
     /// `Lean.indentExpr`
+    #[slot]
     pub fn indent_expr(e0: lean_types::lean::expr::Expr) -> lean_types::lean::message::MessageData = "l_Lean_indentExpr";
     /// `Lean.MessageData.sbracket`
+    #[slot]
     pub fn sbracket(f0: lean_types::lean::message::MessageData) -> lean_types::lean::message::MessageData = "l_Lean_MessageData_sbracket";
     /// `Lean.addMessageContextPartial`
+    #[slot]
     pub fn add_message_context_partial<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>, inst3: lean_types::lean::data::options::MonadOptions<T0>, msg_data4: lean_types::lean::message::MessageData) -> T0 = "l_Lean_addMessageContextPartial"(_, inst1, inst2, inst3, msg_data4);
     /// `Lean.toMessageList`
+    #[slot]
     pub fn to_message_list(msgs0: lean_obj::LArray<lean_types::lean::message::MessageData>) -> lean_types::lean::message::MessageData = "l_Lean_toMessageList";
     /// `Lean.MessageData.withContext.elim`
+    #[slot]
     pub fn with_context_elim<T0: lean_obj::Value>(t1: lean_types::lean::message::MessageData, with_context3: lean_obj::Obj) -> T0 = "l_Lean_MessageData_withContext_elim"(_, t1, _, with_context3);
     /// `Lean.instToMessageDataTSyntax`
+    #[slot]
     pub fn inst_to_message_data_t_syntax(k0: &lean_types::List<lean_types::init::prelude::Name>) -> lean_types::lean::message::ToMessageData<lean_types::init::prelude::TSyntax> = "l_Lean_instToMessageDataTSyntax";
     /// `Lean.TraceResult.error.elim`
+    #[slot]
     pub fn error_elim_<T0: lean_obj::Value>(t1: u8, error3: &T0) -> T0 = "l_Lean_TraceResult_error_elim"(_, t1, _, error3);
     /// `Lean.MessageData.ofUserName`
+    #[slot]
     pub fn of_user_name<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::local_context::MonadLCtx<T0>, user_name3: lean_types::init::prelude::Name) -> T0 = "l_Lean_MessageData_ofUserName"(_, inst1, inst2, user_name3);
     /// `Lean.instReprTraceResult.repr`
+    #[slot]
     pub fn repr(x0: u8, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_instReprTraceResult_repr";
     /// `Lean.MessageLog.append`
+    #[slot]
     pub fn append(l10: lean_types::lean::message::MessageLog, l21: lean_types::lean::message::MessageLog) -> lean_types::lean::message::MessageLog = "l_Lean_MessageLog_append";
     /// `Lean.MessageLog.forM`
+    #[slot]
     pub fn for_m<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, log2: lean_types::lean::message::MessageLog, f3: lean_obj::Obj) -> T0 = "l_Lean_MessageLog_forM"(_, inst1, log2, f3);
     /// `Lean.MessageSeverity.warning.elim`
+    #[slot]
     pub fn warning_elim<T0: lean_obj::Value>(t1: u8, warning3: &T0) -> T0 = "l_Lean_MessageSeverity_warning_elim"(_, t1, _, warning3);
     /// `Lean.MessageData.trace.elim`
+    #[slot]
     pub fn trace_elim<T0: lean_obj::Value>(t1: lean_types::lean::message::MessageData, trace3: lean_obj::Obj) -> T0 = "l_Lean_MessageData_trace_elim"(_, t1, _, trace3);
     /// `Lean.MessageData.compose.elim`
+    #[slot]
     pub fn compose_elim<T0: lean_obj::Value>(t1: lean_types::lean::message::MessageData, compose3: lean_obj::Obj) -> T0 = "l_Lean_MessageData_compose_elim"(_, t1, _, compose3);
     /// `Lean.instInhabitedBaseMessage`
+    #[slot]
     pub fn inst_inhabited_base_message<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Inhabited<T0>) -> lean_types::init::prelude::Inhabited<lean_types::lean::message::BaseMessage<T0>> = "l_Lean_instInhabitedBaseMessage"(_, inst1);
     /// `Lean.TraceResult.toEmoji`
+    #[slot]
     pub fn to_emoji(a0: u8) -> lean_obj::LString = "l_Lean_TraceResult_toEmoji";
     /// `Lean.instBEqTraceResult.beq`
+    #[slot]
     pub fn inst_b_eq_trace_result_beq(x0: u8, y1: u8) -> bool = "l_Lean_instBEqTraceResult_beq";
     /// `Lean.MessageData.formatAux`
+    #[slot]
     pub fn format_aux(a0: lean_types::lean::message::NamingContext, a1: lean_types::Option<lean_types::lean::message::MessageDataContext>, a2: lean_types::lean::message::MessageData) -> lean_types::init::data::format::basic::Format = "l_Lean_MessageData_formatAux";
     /// `Lean.instToJsonMessageSeverity.toJson`
+    #[slot]
     pub fn inst_to_json_message_severity_to_json(x0: u8) -> lean_types::lean::data::json::basic::Json = "l_Lean_instToJsonMessageSeverity_toJson";
     /// `Lean.instToMessageDataSubarray`
+    #[slot]
     pub fn inst_to_message_data_subarray<T0: lean_obj::Value>(inst1: lean_types::lean::message::ToMessageData<T0>) -> lean_types::lean::message::ToMessageData<lean_obj::Obj> = "l_Lean_instToMessageDataSubarray"(_, inst1);
     /// `Lean.MessageLog.toArray`
+    #[slot]
     pub fn to_array(log0: &lean_types::lean::message::MessageLog) -> lean_obj::LArray<lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>> = "l_Lean_MessageLog_toArray";
     /// `Lean.instToJsonBaseMessage`
+    #[slot]
     pub fn inst_to_json_base_message<T0: lean_obj::Value>(inst1: lean_types::lean::data::json::from_to_json::basic::ToJson<T0>) -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::message::BaseMessage<T0>> = "l_Lean_instToJsonBaseMessage"(_, inst1);
     /// `Lean.MessageSeverity.ctorElim`
+    #[slot]
     pub fn message_severity_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l_Lean_MessageSeverity_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.toTraceElem`
+    #[slot]
     pub fn to_trace_elem<T0: lean_obj::Value>(inst1: lean_types::lean::message::ToMessageData<T0>, e2: T0, cls3: lean_types::init::prelude::Name) -> lean_types::lean::message::MessageData = "l_Lean_toTraceElem"(_, inst1, e2, cls3);
     /// `Lean.MessageData.bracket`
+    #[slot]
     pub fn bracket(l0: lean_obj::LString, f1: lean_types::lean::message::MessageData, r2: lean_obj::LString) -> lean_types::lean::message::MessageData = "l_Lean_MessageData_bracket";
     /// `Lean.MessageData.lazy`
+    #[slot]
     pub fn lazy(f0: lean_obj::Obj, has_synthetic_sorry1: lean_obj::Obj, on_missing_context2: lean_obj::Obj) -> lean_types::lean::message::MessageData = "l_Lean_MessageData_lazy";
     /// `Lean.MessageLog.markAllReported`
+    #[slot]
     pub fn mark_all_reported(log0: lean_types::lean::message::MessageLog) -> lean_types::lean::message::MessageLog = "l_Lean_MessageLog_markAllReported";
     /// `Lean.MessageData.ofName`
+    #[slot]
     pub fn of_name(n0: lean_types::init::prelude::Name) -> lean_types::lean::message::MessageData = "l_Lean_MessageData_ofName";
     /// `Lean.MessageData.nest.elim`
+    #[slot]
     pub fn nest_elim<T0: lean_obj::Value>(t1: lean_types::lean::message::MessageData, nest3: lean_obj::Obj) -> T0 = "l_Lean_MessageData_nest_elim"(_, t1, _, nest3);
     /// `Lean.TraceResult.success.elim`
+    #[slot]
     pub fn success_elim<T0: lean_obj::Value>(t1: u8, success3: &T0) -> T0 = "l_Lean_TraceResult_success_elim"(_, t1, _, success3);
     /// `Lean.MessageData.format`
+    #[slot]
     pub fn format(msg_data0: lean_types::lean::message::MessageData, ctx_q1: lean_types::Option<lean_types::lean::message::MessageDataContext>) -> lean_types::init::data::format::basic::Format = "l_Lean_MessageData_format";
     /// `Lean.MessageLog.add`
+    #[slot]
     pub fn add(msg0: lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>, log1: lean_types::lean::message::MessageLog) -> lean_types::lean::message::MessageLog = "l_Lean_MessageLog_add";
     /// `_private.Lean.Message.0.Lean.Kernel.Exception.mkCtx`
+    #[slot]
     pub fn mk_ctx(env0: lean_types::lean::environment::KernelEnvironment, lctx1: lean_types::lean::local_context::LocalContext, opts2: lean_types::lean::data::options::Options, msg3: lean_types::lean::message::MessageData) -> lean_types::lean::message::MessageData = "l___private_Lean_Message_0__Lean_Kernel_Exception_mkCtx";
     /// `Lean.MessageData.ctorElim`
+    #[slot]
     pub fn message_data_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::message::MessageData, k4: lean_obj::Obj) -> T0 = "l_Lean_MessageData_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Message.toString`
+    #[slot]
     pub fn message_to_string(msg0: lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>, include_end_pos1: bool) -> lean_obj::LString = "l_Lean_Message_toString";
     /// `Lean.MessageLog.getWarningMessages`
+    #[slot]
     pub fn get_warning_messages(log0: lean_types::lean::message::MessageLog) -> lean_types::lean::message::MessageLog = "l_Lean_MessageLog_getWarningMessages";
     /// `Lean.MessageLog.hasErrors`
+    #[slot]
     pub fn has_errors(log0: &lean_types::lean::message::MessageLog) -> bool = "l_Lean_MessageLog_hasErrors";
 }
 lean_obj::global! {

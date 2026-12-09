@@ -2,22 +2,31 @@
 // `Lean.Meta.Tactic.Grind.Order.Util`: 9 imports.
 lean_obj::import! {
     /// `Lean.Meta.Grind.Order.Weight.compare`
+    #[slot]
     pub fn compare(a0: &lean_types::lean::meta::tactic::grind::order::types::Weight, b1: &lean_types::lean::meta::tactic::grind::order::types::Weight) -> u8 = "l_Lean_Meta_Grind_Order_Weight_compare";
     /// `Lean.Meta.Grind.Order.Weight.add`
+    #[slot]
     pub fn add(a0: &lean_types::lean::meta::tactic::grind::order::types::Weight, b1: lean_types::lean::meta::tactic::grind::order::types::Weight) -> lean_types::lean::meta::tactic::grind::order::types::Weight = "l_Lean_Meta_Grind_Order_Weight_add";
     /// `Lean.Meta.Grind.Order.Cnstr.getWeight`
+    #[slot]
     pub fn get_weight<T0: lean_obj::Value>(c1: &lean_types::lean::meta::tactic::grind::order::types::Cnstr<T0>) -> lean_types::lean::meta::tactic::grind::order::types::Weight = "l_Lean_Meta_Grind_Order_Cnstr_getWeight"(_, c1);
     /// `Lean.Meta.Grind.Order.ToPropagate.pp`
+    #[slot]
     pub fn to_propagate_pp(m: &mut lean_types::monad::OrderM<'_>, todo0: lean_types::lean::meta::tactic::grind::order::types::ToPropagate) -> core::result::Result<lean_types::lean::message::MessageData, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Order_ToPropagate_pp"(todo0, m..11);
     /// `Lean.Meta.Grind.Order.Cnstr.pp`
+    #[slot]
     pub fn cnstr_pp(m: &mut lean_types::monad::OrderM<'_>, c0: &lean_types::lean::meta::tactic::grind::order::types::Cnstr<lean_obj::Nat>) -> core::result::Result<lean_types::lean::message::MessageData, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Order_Cnstr_pp"(c0, m..11);
     /// `Lean.Meta.Grind.Order.instDecidableLEWeight`
+    #[slot]
     pub fn inst_decidable_le_weight(a0: &lean_types::lean::meta::tactic::grind::order::types::Weight, b1: &lean_types::lean::meta::tactic::grind::order::types::Weight) -> bool = "l_Lean_Meta_Grind_Order_instDecidableLEWeight";
     /// `Lean.Meta.Grind.Order.Weight.isNeg`
+    #[slot]
     pub fn is_neg(a0: &lean_types::lean::meta::tactic::grind::order::types::Weight) -> bool = "l_Lean_Meta_Grind_Order_Weight_isNeg";
     /// `Lean.Meta.Grind.Order.instDecidableLTWeight`
+    #[slot]
     pub fn inst_decidable_lt_weight(a0: &lean_types::lean::meta::tactic::grind::order::types::Weight, b1: &lean_types::lean::meta::tactic::grind::order::types::Weight) -> bool = "l_Lean_Meta_Grind_Order_instDecidableLTWeight";
     /// `Lean.Meta.Grind.Order.Weight.isZero`
+    #[slot]
     pub fn is_zero(a0: &lean_types::lean::meta::tactic::grind::order::types::Weight) -> bool = "l_Lean_Meta_Grind_Order_Weight_isZero";
 }
 lean_obj::global! {

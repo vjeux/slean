@@ -46,50 +46,73 @@
 // skipped `Lean.Meta.Rewrites.RwDirection.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `Lean.Meta.Rewrites.RewriteResult.addSuggestion`
+    #[slot]
     pub fn add_suggestion(m: &mut lean_types::monad::TacticM<'_>, r_ref0: lean_types::init::prelude::Syntax, r1: lean_types::lean::meta::tactic::rewrites::RewriteResult, check_state_q2: lean_types::Option<lean_types::lean::elab::term::term_elab_m::TacticSavedState>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Rewrites_RewriteResult_addSuggestion"(r_ref0, r1, check_state_q2, m..8);
     /// `Lean.Meta.Rewrites.findRewrites`
+    #[slot]
     pub fn find_rewrites(m: &mut lean_types::monad::MetaM<'_>, hyps0: lean_obj::LArray<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Prod<lean_types::Boxed<bool>, lean_obj::Nat>>>, module_ref1: lean_types::lean::meta::lazy_discr_tree::ModuleDiscrTreeRef<lean_types::Prod<lean_types::init::prelude::Name, lean_types::Boxed<lean_types::lean::meta::tactic::rewrites::RwDirection>>>, goal2: lean_types::lean::expr::MVarId, target3: lean_types::lean::expr::Expr, forbidden4: &lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, side5: u8, stop_at_rfl6: bool, max7: lean_obj::Nat, leave_percent_heartbeats8: &lean_obj::Nat) -> core::result::Result<lean_types::List<lean_types::lean::meta::tactic::rewrites::RewriteResult>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Rewrites_findRewrites"(hyps0, module_ref1, goal2, target3, forbidden4, side5, stop_at_rfl6, max7, leave_percent_heartbeats8, m..4);
     /// `Lean.Meta.Rewrites.localHypotheses`
+    #[slot]
     pub fn local_hypotheses(m: &mut lean_types::monad::MetaM<'_>, except0: &lean_types::List<lean_types::lean::expr::FVarId>) -> core::result::Result<lean_obj::LArray<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Prod<lean_types::Boxed<bool>, lean_obj::Nat>>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Rewrites_localHypotheses"(except0, m..4);
     /// `Lean.Meta.Rewrites.SideConditions.ctorElim`
+    #[slot]
     pub fn side_conditions_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l_Lean_Meta_Rewrites_SideConditions_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Meta.Rewrites.rewriteCandidates`
+    #[slot]
     pub fn rewrite_candidates(m: &mut lean_types::monad::MetaM<'_>, hyps0: lean_obj::LArray<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Prod<lean_types::Boxed<bool>, lean_obj::Nat>>>, module_ref1: lean_types::lean::meta::lazy_discr_tree::ModuleDiscrTreeRef<lean_types::Prod<lean_types::init::prelude::Name, lean_types::Boxed<lean_types::lean::meta::tactic::rewrites::RwDirection>>>, target2: lean_types::lean::expr::Expr, forbidden3: &lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>) -> core::result::Result<lean_obj::LArray<lean_types::Prod<lean_types::init::core::Sum<lean_types::lean::expr::Expr, lean_types::init::prelude::Name>, lean_types::Prod<lean_types::Boxed<bool>, lean_obj::Nat>>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Rewrites_rewriteCandidates"(hyps0, module_ref1, target2, forbidden3, m..4);
     /// `Lean.Meta.Rewrites.SideConditions.assumption.elim`
+    #[slot]
     pub fn assumption_elim<T0: lean_obj::Value>(t1: u8, assumption3: &T0) -> T0 = "l_Lean_Meta_Rewrites_SideConditions_assumption_elim"(_, t1, _, assumption3);
     /// `Lean.Meta.Rewrites.createModuleTreeRef`
+    #[slot]
     pub fn create_module_tree_ref(m: &mut lean_types::monad::MetaM<'_>) -> core::result::Result<lean_types::lean::meta::lazy_discr_tree::ModuleDiscrTreeRef<lean_types::Prod<lean_types::init::prelude::Name, lean_types::Boxed<lean_types::lean::meta::tactic::rewrites::RwDirection>>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Rewrites_createModuleTreeRef"(m..4);
     /// `Lean.Meta.Rewrites.dischargableWithRfl?`
+    #[slot]
     pub fn dischargable_with_rfl_q(m: &mut lean_types::monad::MetaM<'_>, mctx0: lean_types::lean::metavar_context::MetavarContext, e1: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Rewrites_dischargableWithRfl_x3f"(mctx0, e1, m..4);
     /// `Lean.Meta.Rewrites.RwDirection.forward.elim`
+    #[slot]
     pub fn forward_elim<T0: lean_obj::Value>(t1: u8, forward3: &T0) -> T0 = "l_Lean_Meta_Rewrites_RwDirection_forward_elim"(_, t1, _, forward3);
     /// `Lean.Meta.Rewrites.takeListAux`
+    #[slot]
     pub fn take_list_aux(m: &mut lean_types::monad::MetaM<'_>, cfg0: lean_types::lean::meta::tactic::rewrites::RewriteResultConfig, seen1: lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::LString, lean_obj::Obj>, acc2: lean_obj::LArray<lean_types::lean::meta::tactic::rewrites::RewriteResult>, xs3: &lean_types::List<lean_types::Prod<lean_types::init::core::Sum<lean_types::lean::expr::Expr, lean_types::init::prelude::Name>, lean_types::Prod<lean_types::Boxed<bool>, lean_obj::Nat>>>) -> core::result::Result<lean_obj::LArray<lean_types::lean::meta::tactic::rewrites::RewriteResult>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Rewrites_takeListAux"(cfg0, seen1, acc2, xs3, m..4);
     /// `_private.Lean.Meta.Tactic.Rewrites.0.Lean.Meta.Rewrites.addImport`
+    #[slot]
     pub fn add_import(m: &mut lean_types::monad::MetaM<'_>, name0: lean_types::init::prelude::Name, c1: lean_types::lean::environment::AsyncConstantInfo) -> core::result::Result<lean_obj::LArray<lean_types::lean::meta::lazy_discr_tree::InitEntry<lean_types::Prod<lean_types::init::prelude::Name, lean_types::Boxed<lean_types::lean::meta::tactic::rewrites::RwDirection>>>>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Rewrites_0__Lean_Meta_Rewrites_addImport"(name0, c1, m..4);
     /// `Lean.Meta.Rewrites.SideConditions.solveByElim.elim`
+    #[slot]
     pub fn solve_by_elim_elim<T0: lean_obj::Value>(t1: u8, solve_by_elim3: &T0) -> T0 = "l_Lean_Meta_Rewrites_SideConditions_solveByElim_elim"(_, t1, _, solve_by_elim3);
     /// `Lean.Meta.Rewrites.solveByElim`
+    #[slot]
     pub fn solve_by_elim(m: &mut lean_types::monad::MetaM<'_>, goals0: lean_types::List<lean_types::lean::expr::MVarId>, depth1: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Rewrites_solveByElim"(goals0, depth1, m..4);
     /// `_private.Lean.Meta.Tactic.Rewrites.0.Lean.Meta.Rewrites.RewriteResult.ppResult`
+    #[slot]
     pub fn pp_result(m: &mut lean_types::monad::MetaM<'_>, r0: lean_types::lean::meta::tactic::rewrites::RewriteResult) -> core::result::Result<lean_obj::LString, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Rewrites_0__Lean_Meta_Rewrites_RewriteResult_ppResult"(r0, m..4);
     /// `Lean.Meta.Rewrites.SideConditions.none.elim`
+    #[slot]
     pub fn none_elim<T0: lean_obj::Value>(t1: u8, none3: &T0) -> T0 = "l_Lean_Meta_Rewrites_SideConditions_none_elim"(_, t1, _, none3);
     /// `Lean.Meta.Rewrites.incPrio`
+    #[slot]
     pub fn inc_prio(a0: lean_obj::Nat, a1: lean_types::Prod<lean_types::init::prelude::Name, lean_types::Boxed<lean_types::lean::meta::tactic::rewrites::RwDirection>>) -> lean_types::Prod<lean_types::init::prelude::Name, lean_types::Prod<lean_types::Boxed<bool>, lean_obj::Nat>> = "l_Lean_Meta_Rewrites_incPrio";
     /// `Lean.Meta.Rewrites.rewriteResultLemma`
+    #[slot]
     pub fn rewrite_result_lemma(r0: &lean_types::lean::meta::tactic::rewrite::RewriteResult) -> lean_types::Option<lean_types::lean::expr::Expr> = "l_Lean_Meta_Rewrites_rewriteResultLemma";
     /// `Lean.Meta.Rewrites.rwLemma`
+    #[slot]
     pub fn rw_lemma(m: &mut lean_types::monad::MetaM<'_>, ctx0: lean_types::lean::metavar_context::MetavarContext, goal1: lean_types::lean::expr::MVarId, target2: lean_types::lean::expr::Expr, side3: u8, lem4: lean_types::init::core::Sum<lean_types::lean::expr::Expr, lean_types::init::prelude::Name>, symm5: bool, weight6: lean_obj::Nat) -> core::result::Result<lean_types::Option<lean_types::lean::meta::tactic::rewrites::RewriteResult>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Rewrites_rwLemma"(ctx0, goal1, target2, side3, lem4, symm5, weight6, m..4);
     /// `Lean.Meta.Rewrites.RewriteResult.newGoal`
+    #[slot]
     pub fn new_goal(r0: &lean_types::lean::meta::tactic::rewrites::RewriteResult) -> lean_types::Option<lean_types::lean::expr::Expr> = "l_Lean_Meta_Rewrites_RewriteResult_newGoal";
     /// `Lean.Meta.Rewrites.rwFindDecls`
+    #[slot]
     pub fn rw_find_decls(m: &mut lean_types::monad::MetaM<'_>, module_ref0: lean_types::lean::meta::lazy_discr_tree::ModuleDiscrTreeRef<lean_types::Prod<lean_types::init::prelude::Name, lean_types::Boxed<lean_types::lean::meta::tactic::rewrites::RwDirection>>>, a1: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_types::Prod<lean_types::Boxed<bool>, lean_obj::Nat>>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Rewrites_rwFindDecls"(module_ref0, a1, m..4);
     /// `Lean.Meta.Rewrites.RwDirection.ctorElim`
+    #[slot]
     pub fn rw_direction_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l_Lean_Meta_Rewrites_RwDirection_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Meta.Rewrites.RwDirection.backward.elim`
+    #[slot]
     pub fn backward_elim<T0: lean_obj::Value>(t1: u8, backward3: &T0) -> T0 = "l_Lean_Meta_Rewrites_RwDirection_backward_elim"(_, t1, _, backward3);
     /// `Lean.Meta.Rewrites.getSubexpressionMatches`
+    #[slot]
     pub fn get_subexpression_matches<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, op1: lean_obj::Obj, e2: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::LArray<T0>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Rewrites_getSubexpressionMatches"(_, op1, e2, m..4);
 }
 lean_obj::global! {

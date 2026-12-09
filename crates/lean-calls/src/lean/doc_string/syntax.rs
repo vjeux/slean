@@ -2,186 +2,277 @@
 // `Lean.DocString.Syntax`: 91 imports.
 lean_obj::import! {
     /// `Lean.Doc.VersoLinkRefUrl.view`
+    #[slot]
     pub fn verso_link_ref_url_view(s0: &lean_types::init::prelude::TSyntax) -> lean_obj::LString = "l_Lean_Doc_VersoLinkRefUrl_view";
     /// `Lean.Doc.VersoLinkUrl.view`
+    #[slot]
     pub fn verso_link_url_view(s0: &lean_types::init::prelude::TSyntax) -> lean_obj::LString = "l_Lean_Doc_VersoLinkUrl_view";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.linkRefQuot`
+    #[slot]
     pub fn link_ref_quot(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_linkRefQuot";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.Inline.footnote._regBuiltin.Lean.Doc.Parser.Inline.footnote.docString_1`
+    #[slot]
     pub fn footnote_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_Inline_footnote___regBuiltin_Lean_Doc_Parser_Inline_footnote_docString__1";
     /// `Lean.Doc.VersoDelimiter.view`
+    #[slot]
     pub fn verso_delimiter_view(delim0: &lean_types::init::prelude::TSyntax) -> lean_obj::LString = "l_Lean_Doc_VersoDelimiter_view";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.Inline.bold._regBuiltin.Lean.Doc.Parser.Inline.bold.docString_1`
+    #[slot]
     pub fn bold_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_Inline_bold___regBuiltin_Lean_Doc_Parser_Inline_bold_docString__1";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.Inline.code._regBuiltin.Lean.Doc.Parser.Inline.code.docString_1`
+    #[slot]
     pub fn code_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_Inline_code___regBuiltin_Lean_Doc_Parser_Inline_code_docString__1";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.Arg.named_no_paren._regBuiltin.Lean.Doc.Parser.Arg.named_no_paren.docString_1`
+    #[slot]
     pub fn named_no_paren_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_Arg_named__no__paren___regBuiltin_Lean_Doc_Parser_Arg_named__no__paren_docString__1";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.Arg.flag_on._regBuiltin.Lean.Doc.Parser.Arg.flag_on.docString_1`
+    #[slot]
     pub fn flag_on_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_Arg_flag__on___regBuiltin_Lean_Doc_Parser_Arg_flag__on_docString__1";
     /// `Lean.TSyntax.getVersoText`
+    #[slot]
     pub fn get_verso_text(s0: &lean_types::init::prelude::TSyntax) -> lean_obj::LString = "l_Lean_TSyntax_getVersoText";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.dlQuot`
+    #[slot]
     pub fn dl_quot(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_dlQuot";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.runLength`
+    #[slot]
     pub fn run_length(a0: &lean_types::init::prelude::Syntax) -> lean_types::Option<lean_obj::Nat> = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_runLength";
     /// `Lean.Doc.escapeVersoLinkUrl`
+    #[slot]
     pub fn escape_verso_link_url(value0: &lean_obj::LString) -> lean_obj::LString = "l_Lean_Doc_escapeVersoLinkUrl";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.Block.codeblock._regBuiltin.Lean.Doc.Parser.Block.codeblock.docString_1`
+    #[slot]
     pub fn codeblock_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_Block_codeblock___regBuiltin_Lean_Doc_Parser_Block_codeblock_docString__1";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.inlineMathQuot`
+    #[slot]
     pub fn inline_math_quot(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_inlineMathQuot";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.paraQuot`
+    #[slot]
     pub fn para_quot(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_paraQuot";
     /// `Lean.TSyntax.getVersoImageAlt`
+    #[slot]
     pub fn get_verso_image_alt(s0: &lean_types::init::prelude::TSyntax) -> lean_obj::LString = "l_Lean_TSyntax_getVersoImageAlt";
     /// `Lean.TSyntax.getVersoCodeLine`
+    #[slot]
     pub fn get_verso_code_line(s0: &lean_types::init::prelude::TSyntax) -> lean_obj::LString = "l_Lean_TSyntax_getVersoCodeLine";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.matchingDelimiterLengths`
+    #[slot]
     pub fn matching_delimiter_lengths(delim0: lean_types::lean::parser::types::Parser, ch1: u32, contents2: lean_types::lean::parser::types::Parser, a3: lean_types::lean::parser::types::ParserContext, a4: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_matchingDelimiterLengths";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.blockquoteQuot`
+    #[slot]
     pub fn blockquote_quot(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_blockquoteQuot";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.roleQuot`
+    #[slot]
     pub fn role_quot(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_roleQuot";
     /// `Lean.Doc.escapeVersoImageAlt`
+    #[slot]
     pub fn escape_verso_image_alt(value0: &lean_obj::LString) -> lean_obj::LString = "l_Lean_Doc_escapeVersoImageAlt";
     /// `Lean.Doc.VersoCodeBlock.view`
+    #[slot]
     pub fn verso_code_block_view(s0: &lean_types::init::prelude::TSyntax) -> lean_obj::LString = "l_Lean_Doc_VersoCodeBlock_view";
     /// `Lean.TSyntax.getVersoBlocks`
+    #[slot]
     pub fn get_verso_blocks(doc0: &lean_types::init::prelude::TSyntax) -> lean_obj::Obj = "l_Lean_TSyntax_getVersoBlocks";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.Block.ol._regBuiltin.Lean.Doc.Parser.Block.ol.docString_1`
+    #[slot]
     pub fn ol_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_Block_ol___regBuiltin_Lean_Doc_Parser_Block_ol_docString__1";
     /// `Lean.TSyntax.getVersoLinkUrl`
+    #[slot]
     pub fn get_verso_link_url(s0: &lean_types::init::prelude::TSyntax) -> lean_obj::LString = "l_Lean_TSyntax_getVersoLinkUrl";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.Block.blockquote._regBuiltin.Lean.Doc.Parser.Block.blockquote.docString_1`
+    #[slot]
     pub fn blockquote_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_Block_blockquote___regBuiltin_Lean_Doc_Parser_Block_blockquote_docString__1";
     /// `Lean.Doc.VersoRefName.view`
+    #[slot]
     pub fn verso_ref_name_view(s0: &lean_types::init::prelude::TSyntax) -> lean_obj::LString = "l_Lean_Doc_VersoRefName_view";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.textQuot`
+    #[slot]
     pub fn text_quot(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_textQuot";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.Inline.emph._regBuiltin.Lean.Doc.Parser.Inline.emph.docString_1`
+    #[slot]
     pub fn emph_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_Inline_emph___regBuiltin_Lean_Doc_Parser_Inline_emph_docString__1";
     /// `Lean.TSyntax.getVersoCode`
+    #[slot]
     pub fn get_verso_code(s0: &lean_types::init::prelude::TSyntax) -> lean_obj::LString = "l_Lean_TSyntax_getVersoCode";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.Block.footnote_ref._regBuiltin.Lean.Doc.Parser.Block.footnote_ref.docString_1`
+    #[slot]
     pub fn footnote_ref_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_Block_footnote__ref___regBuiltin_Lean_Doc_Parser_Block_footnote__ref_docString__1";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.LinkTarget.url._regBuiltin.Lean.Doc.Parser.LinkTarget.url.docString_1`
+    #[slot]
     pub fn url_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_LinkTarget_url___regBuiltin_Lean_Doc_Parser_LinkTarget_url_docString__1";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.unescapeVerso`
+    #[slot]
     pub fn unescape_verso(str0: &lean_obj::LString) -> lean_obj::LString = "l___private_Lean_DocString_Syntax_0__Lean_Doc_unescapeVerso";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.Block.command._regBuiltin.Lean.Doc.Parser.Block.command.docString_1`
+    #[slot]
     pub fn command_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_Block_command___regBuiltin_Lean_Doc_Parser_Block_command_docString__1";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.linkQuot`
+    #[slot]
     pub fn link_quot(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_linkQuot";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.descItemQuot`
+    #[slot]
     pub fn desc_item_quot(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_descItemQuot";
     /// `Lean.Doc.longestBacktickRun`
+    #[slot]
     pub fn longest_backtick_run(str0: &lean_obj::LString) -> lean_obj::Nat = "l_Lean_Doc_longestBacktickRun";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.Block.directive._regBuiltin.Lean.Doc.Parser.Block.directive.docString_1`
+    #[slot]
     pub fn directive_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_Block_directive___regBuiltin_Lean_Doc_Parser_Block_directive_docString__1";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.blockQuot`
+    #[slot]
     pub fn block_quot(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_blockQuot";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.atomOf`
+    #[slot]
     pub fn atom_of(s0: lean_obj::LString) -> lean_types::lean::parser::types::Parser = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_atomOf";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.Block.metadata_block._regBuiltin.Lean.Doc.Parser.Block.metadata_block.docString_1`
+    #[slot]
     pub fn metadata_block_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_Block_metadata__block___regBuiltin_Lean_Doc_Parser_Block_metadata__block_docString__1";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.codeblockQuot`
+    #[slot]
     pub fn codeblock_quot(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_codeblockQuot";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.olQuot`
+    #[slot]
     pub fn ol_quot(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_olQuot";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.Inline.image._regBuiltin.Lean.Doc.Parser.Inline.image.docString_1`
+    #[slot]
     pub fn image_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_Inline_image___regBuiltin_Lean_Doc_Parser_Inline_image_docString__1";
     /// `Lean.Doc.VersoCode.view`
+    #[slot]
     pub fn verso_code_view(s0: &lean_types::init::prelude::TSyntax) -> lean_obj::LString = "l_Lean_Doc_VersoCode_view";
     /// `Lean.TSyntax.getVersoCodeLines`
+    #[slot]
     pub fn get_verso_code_lines(s0: &lean_types::init::prelude::TSyntax) -> lean_obj::Obj = "l_Lean_TSyntax_getVersoCodeLines";
     /// `Lean.TSyntax.getVersoTextSource`
+    #[slot]
     pub fn get_verso_text_source(s0: &lean_types::init::prelude::TSyntax) -> lean_obj::LString = "l_Lean_TSyntax_getVersoTextSource";
     /// `Lean.Doc.VersoCodeLine.view`
+    #[slot]
     pub fn verso_code_line_view(s0: &lean_types::init::prelude::TSyntax) -> lean_obj::LString = "l_Lean_Doc_VersoCodeLine_view";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.inlineQuot`
+    #[slot]
     pub fn inline_quot(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_inlineQuot";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.footnoteRefQuot`
+    #[slot]
     pub fn footnote_ref_quot(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_footnoteRefQuot";
     /// `Lean.Doc.VersoText.view`
+    #[slot]
     pub fn verso_text_view(s0: &lean_types::init::prelude::TSyntax) -> lean_obj::LString = "l_Lean_Doc_VersoText_view";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.Block.dl._regBuiltin.Lean.Doc.Parser.Block.dl.docString_1`
+    #[slot]
     pub fn dl_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_Block_dl___regBuiltin_Lean_Doc_Parser_Block_dl_docString__1";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.headerQuot`
+    #[slot]
     pub fn header_quot(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_headerQuot";
     /// `Lean.TSyntax.getVersoCodeBlockLines`
+    #[slot]
     pub fn get_verso_code_block_lines(s0: &lean_types::init::prelude::TSyntax) -> lean_obj::Obj = "l_Lean_TSyntax_getVersoCodeBlockLines";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.emphQuot`
+    #[slot]
     pub fn emph_quot(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_emphQuot";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.Block.ul._regBuiltin.Lean.Doc.Parser.Block.ul.docString_1`
+    #[slot]
     pub fn ul_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_Block_ul___regBuiltin_Lean_Doc_Parser_Block_ul_docString__1";
     /// `Lean.TSyntax.getVersoDelimiter`
+    #[slot]
     pub fn get_verso_delimiter(delim0: &lean_types::init::prelude::TSyntax) -> lean_obj::LString = "l_Lean_TSyntax_getVersoDelimiter";
     /// `Lean.TSyntax.getVersoCodeBlock`
+    #[slot]
     pub fn get_verso_code_block(s0: &lean_types::init::prelude::TSyntax) -> lean_obj::LString = "l_Lean_TSyntax_getVersoCodeBlock";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.boldQuot`
+    #[slot]
     pub fn bold_quot(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_boldQuot";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.charRun`
+    #[slot]
     pub fn char_run(ch0: u32) -> lean_types::lean::parser::types::Parser = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_charRun";
     /// `Lean.TSyntax.getVersoRefName`
+    #[slot]
     pub fn get_verso_ref_name(s0: &lean_types::init::prelude::TSyntax) -> lean_obj::LString = "l_Lean_TSyntax_getVersoRefName";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.Block.link_ref._regBuiltin.Lean.Doc.Parser.Block.link_ref.docString_1`
+    #[slot]
     pub fn link_ref_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_Block_link__ref___regBuiltin_Lean_Doc_Parser_Block_link__ref_docString__1";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.footnoteQuot`
+    #[slot]
     pub fn footnote_quot(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_footnoteQuot";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.Inline.role._regBuiltin.Lean.Doc.Parser.Inline.role.docString_1`
+    #[slot]
     pub fn role_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_Inline_role___regBuiltin_Lean_Doc_Parser_Inline_role_docString__1";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.Inline.inline_math._regBuiltin.Lean.Doc.Parser.Inline.inline_math.docString_1`
+    #[slot]
     pub fn inline_math_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_Inline_inline__math___regBuiltin_Lean_Doc_Parser_Inline_inline__math_docString__1";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.imageQuot`
+    #[slot]
     pub fn image_quot(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_imageQuot";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.ulQuot`
+    #[slot]
     pub fn ul_quot(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_ulQuot";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.ListItem.item._regBuiltin.Lean.Doc.Parser.ListItem.item.docString_1`
+    #[slot]
     pub fn item_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_ListItem_item___regBuiltin_Lean_Doc_Parser_ListItem_item_docString__1";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.Block.header._regBuiltin.Lean.Doc.Parser.Block.header.docString_1`
+    #[slot]
     pub fn header_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_Block_header___regBuiltin_Lean_Doc_Parser_Block_header_docString__1";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.LinkTarget.ref._regBuiltin.Lean.Doc.Parser.LinkTarget.ref.docString_1`
+    #[slot]
     pub fn r_ref_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_LinkTarget_ref___regBuiltin_Lean_Doc_Parser_LinkTarget_ref_docString__1";
     /// `Lean.TSyntax.getVersoLinkRefUrl`
+    #[slot]
     pub fn get_verso_link_ref_url(s0: &lean_types::init::prelude::TSyntax) -> lean_obj::LString = "l_Lean_TSyntax_getVersoLinkRefUrl";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.Arg.anon._regBuiltin.Lean.Doc.Parser.Arg.anon.docString_1`
+    #[slot]
     pub fn anon_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_Arg_anon___regBuiltin_Lean_Doc_Parser_Arg_anon_docString__1";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.linebreakQuot`
+    #[slot]
     pub fn linebreak_quot(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_linebreakQuot";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.mathQuot`
+    #[slot]
     pub fn math_quot(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_mathQuot";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.displayMathQuot`
+    #[slot]
     pub fn display_math_quot(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_displayMathQuot";
     /// `Lean.Doc.VersoImageAlt.view`
+    #[slot]
     pub fn verso_image_alt_view(s0: &lean_types::init::prelude::TSyntax) -> lean_obj::LString = "l_Lean_Doc_VersoImageAlt_view";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.DescItem.item._regBuiltin.Lean.Doc.Parser.DescItem.item.docString_1`
+    #[slot]
     pub fn item_doc_string_1_private() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_DescItem_item___regBuiltin_Lean_Doc_Parser_DescItem_item_docString__1";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.Block.para._regBuiltin.Lean.Doc.Parser.Block.para.docString_1`
+    #[slot]
     pub fn para_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_Block_para___regBuiltin_Lean_Doc_Parser_Block_para_docString__1";
     /// `Lean.Doc.versoCodeBoundarySpaces`
+    #[slot]
     pub fn verso_code_boundary_spaces(str0: lean_obj::LString) -> bool = "l_Lean_Doc_versoCodeBoundarySpaces";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.commandQuot`
+    #[slot]
     pub fn command_quot(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_commandQuot";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.Arg.flag_off._regBuiltin.Lean.Doc.Parser.Arg.flag_off.docString_1`
+    #[slot]
     pub fn flag_off_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_Arg_flag__off___regBuiltin_Lean_Doc_Parser_Arg_flag__off_docString__1";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.Arg.named._regBuiltin.Lean.Doc.Parser.Arg.named.docString_1`
+    #[slot]
     pub fn named_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_Arg_named___regBuiltin_Lean_Doc_Parser_Arg_named_docString__1";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.Inline.display_math._regBuiltin.Lean.Doc.Parser.Inline.display_math.docString_1`
+    #[slot]
     pub fn display_math_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_Inline_display__math___regBuiltin_Lean_Doc_Parser_Inline_display__math_docString__1";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.directiveQuot`
+    #[slot]
     pub fn directive_quot(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_directiveQuot";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.onFirstUse`
+    #[slot]
     pub fn on_first_use(p0: lean_obj::Obj) -> lean_types::lean::parser::types::Parser = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_onFirstUse";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.listItemQuot`
+    #[slot]
     pub fn list_item_quot(marker0: lean_types::lean::parser::types::Parser, a1: lean_types::lean::parser::types::ParserContext, a2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_listItemQuot";
     /// `Lean.Doc.VersoDocument.view`
+    #[slot]
     pub fn verso_document_view(doc0: &lean_types::init::prelude::TSyntax) -> lean_obj::LArray<lean_types::init::prelude::TSyntax> = "l_Lean_Doc_VersoDocument_view";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.escapeVersoDelimited`
+    #[slot]
     pub fn escape_verso_delimited(delimiters0: &lean_types::List<lean_types::Boxed<u32>>, value1: &lean_obj::LString) -> lean_obj::LString = "l___private_Lean_DocString_Syntax_0__Lean_Doc_escapeVersoDelimited";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.metadataQuot`
+    #[slot]
     pub fn metadata_quot(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_metadataQuot";
     /// `_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.Inline.link._regBuiltin.Lean.Doc.Parser.Inline.link.docString_1`
+    #[slot]
     pub fn link_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_Inline_link___regBuiltin_Lean_Doc_Parser_Inline_link_docString__1";
 }
 lean_obj::global! {

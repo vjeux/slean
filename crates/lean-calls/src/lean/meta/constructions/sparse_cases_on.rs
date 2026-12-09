@@ -38,14 +38,19 @@
 // skipped `_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.initFn._closed_3._@.Lean.Meta.Constructions.SparseCasesOn.1625393638._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.Meta.getSparseCasesOnInfoCore`
+    #[slot]
     pub fn get_sparse_cases_on_info_core(env0: lean_types::lean::environment::LeanEnvironment, sparse_cases_on_name1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnInfo> = "l_Lean_Meta_getSparseCasesOnInfoCore";
     /// `Lean.Meta.mkSparseCasesOn`
+    #[slot]
     pub fn mk_sparse_cases_on(m: &mut lean_types::monad::MetaM<'_>, ind_name0: lean_types::init::prelude::Name, ctors1: lean_obj::LArray<lean_types::init::prelude::Name>) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_Meta_mkSparseCasesOn"(ind_name0, ctors1, m..4);
     /// `_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.instHashableSparseCasesOnKey.hash`
+    #[slot]
     pub fn hash(x0: &lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnKey) -> u64 = "l___private_Lean_Meta_Constructions_SparseCasesOn_0__Lean_Meta_instHashableSparseCasesOnKey_hash";
     /// `_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.instBEqSparseCasesOnKey.beq`
+    #[slot]
     pub fn beq(x0: &lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnKey, x1: &lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnKey) -> bool = "l___private_Lean_Meta_Constructions_SparseCasesOn_0__Lean_Meta_instBEqSparseCasesOnKey_beq";
     /// `Lean.Meta.getSparseCasesOnInfo`
+    #[slot]
     pub fn get_sparse_cases_on_info(m: &mut lean_types::monad::CoreM<'_>, sparse_cases_on_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnInfo>, lean_types::lean::exception::Exception> = "l_Lean_Meta_getSparseCasesOnInfo"(sparse_cases_on_name0, m..2);
 }
 lean_obj::global! {

@@ -2,29 +2,42 @@
 // `Lean.Meta.Sym.Arith.Classify`: 13 imports.
 lean_obj::import! {
     /// `_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.tryCommRingCore?`
+    #[slot]
     pub fn try_comm_ring_core_q(m: &mut lean_types::monad::SymM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_tryCommRingCore_x3f"(r_type0, m..6);
     /// `_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.classify?.go`
+    #[slot]
     pub fn go(m: &mut lean_types::monad::SymM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::arith::types::ClassifyResult, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_classify_x3f_go"(r_type0, m..6);
     /// `Lean.Meta.Sym.Arith.classify?`
+    #[slot]
     pub fn classify_q(m: &mut lean_types::monad::SymM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::arith::types::ClassifyResult, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_Arith_classify_x3f"(r_type0, m..6);
     /// `_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.tryCommRing?`
+    #[slot]
     pub fn try_comm_ring_q(m: &mut lean_types::monad::SymM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_tryCommRing_x3f"(r_type0, m..6);
     /// `_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.tryCacheAndCommRing?`
+    #[slot]
     pub fn try_cache_and_comm_ring_q(m: &mut lean_types::monad::SymM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_tryCacheAndCommRing_x3f"(r_type0, m..6);
     /// `_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.tryNonCommRing?`
+    #[slot]
     pub fn try_non_comm_ring_q(m: &mut lean_types::monad::SymM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_tryNonCommRing_x3f"(r_type0, m..6);
     /// `Lean.Meta.Sym.Arith.classifyOrder?`
+    #[slot]
     pub fn classify_order_q(m: &mut lean_types::monad::SymM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_Arith_classifyOrder_x3f"(r_type0, m..6);
     /// `_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.tryCommSemiring?`
+    #[slot]
     pub fn try_comm_semiring_q(m: &mut lean_types::monad::SymM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_tryCommSemiring_x3f"(r_type0, m..6);
     /// `_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.canonFn`
+    #[slot]
     pub fn canon_fn(m: &mut lean_types::monad::SymM<'_>, r_fn0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_canonFn"(r_fn0, m..6);
     /// `_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.tryCommRingQ?`
+    #[slot]
     pub fn try_comm_ring_q_q(m: &mut lean_types::monad::SymM<'_>, r_type0: lean_types::lean::expr::Expr, base1: lean_types::lean::expr::Expr, semiring_inst2: lean_types::lean::expr::Expr, comm_semiring_inst3: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_tryCommRingQ_x3f"(r_type0, base1, semiring_inst2, comm_semiring_inst3, m..6);
     /// `_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.mkOrderedRingInst?`
+    #[slot]
     pub fn mk_ordered_ring_inst_q(m: &mut lean_types::monad::SymM<'_>, u0: lean_types::lean::level::Level, r_type1: lean_types::lean::expr::Expr, semiring_inst2: lean_types::lean::expr::Expr, le_inst3: lean_types::lean::expr::Expr, lt_inst4: lean_types::lean::expr::Expr, is_preorder_inst5: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_mkOrderedRingInst_x3f"(u0, r_type1, semiring_inst2, le_inst3, lt_inst4, is_preorder_inst5, m..6);
     /// `_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.tryOrder?`
+    #[slot]
     pub fn try_order_q(m: &mut lean_types::monad::SymM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_tryOrder_x3f"(r_type0, m..6);
     /// `_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.tryNonCommSemiring?`
+    #[slot]
     pub fn try_non_comm_semiring_q(m: &mut lean_types::monad::SymM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_tryNonCommSemiring_x3f"(r_type0, m..6);
 }

@@ -2,11 +2,15 @@
 // `Lean.Meta.Tactic.BVDecide.Prover.Bitblast`: 4 imports.
 lean_obj::import! {
     /// `_private.Lean.Meta.Tactic.BVDecide.Prover.Bitblast.0.Lean.Meta.Tactic.BVDecide.LratCert.toReflectionProof.mkAuxDecl`
+    #[slot]
     pub fn mk_aux_decl(m: &mut lean_types::monad::CoreM<'_>, name0: lean_types::init::prelude::Name, value1: lean_types::lean::expr::Expr, r_type2: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Prover_Bitblast_0__Lean_Meta_Tactic_BVDecide_LratCert_toReflectionProof_mkAuxDecl"(name0, value1, r_type2, m..2);
     /// `Lean.Meta.Tactic.BVDecide.lratChecker`
+    #[slot]
     pub fn lrat_checker(m: &mut lean_types::monad::LemmaM<'_>, ctx0: lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext, a1: lean_types::lean::expr::MVarId, a2: lean_types::lean::meta::tactic::bv_decide::prover::basic::ReflectionResult) -> core::result::Result<lean_types::init::prelude::Except<lean_types::lean::meta::tactic::bv_decide::counterexample::CounterExample, lean_obj::Obj>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_lratChecker"(ctx0, a1, a2, m..12);
     /// `_private.Lean.Meta.Tactic.BVDecide.Prover.Bitblast.0.Lean.Meta.Tactic.BVDecide.LratCert.toReflectionProof`
+    #[slot]
     pub fn to_reflection_proof(m: &mut lean_types::monad::MetaM<'_>, cert0: lean_obj::LString, ctx1: lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext, reflection_result2: lean_types::lean::meta::tactic::bv_decide::prover::basic::ReflectionResult) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Prover_Bitblast_0__Lean_Meta_Tactic_BVDecide_LratCert_toReflectionProof"(cert0, ctx1, reflection_result2, m..4);
     /// `Lean.Meta.Tactic.BVDecide.lratBitblaster`
+    #[slot]
     pub fn lrat_bitblaster(m: &mut lean_types::monad::LemmaM<'_>, ctx0: lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext, a1: lean_types::lean::expr::MVarId, a2: lean_types::lean::meta::tactic::bv_decide::prover::basic::ReflectionResult) -> core::result::Result<lean_types::init::prelude::Except<lean_types::lean::meta::tactic::bv_decide::counterexample::CounterExample, lean_obj::LString>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_lratBitblaster"(ctx0, a1, a2, m..12);
 }

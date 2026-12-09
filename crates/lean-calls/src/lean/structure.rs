@@ -94,88 +94,130 @@
 // skipped `Lean.PersistentHashMap.toArray._at_._private.Lean.Structure.0.Lean.initFn.«_@».Lean.Structure.1029248034._hygCtx._hyg.2.spec_0._redArg._closed_0`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.StructureFieldInfo.lt`
+    #[slot]
     pub fn structure_field_info_lt(i10: &lean_types::lean::structure::StructureFieldInfo, i21: &lean_types::lean::structure::StructureFieldInfo) -> bool = "l_Lean_StructureFieldInfo_lt";
     /// `Lean.getProjFnForField?`
+    #[slot]
     pub fn get_proj_fn_for_field_q(env0: lean_types::lean::environment::LeanEnvironment, struct_name1: lean_types::init::prelude::Name, field_name2: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name> = "l_Lean_getProjFnForField_x3f";
     /// `Lean.getStructureParentInfo`
+    #[slot]
     pub fn get_structure_parent_info(env0: lean_types::lean::environment::LeanEnvironment, struct_name1: lean_types::init::prelude::Name) -> lean_obj::LArray<lean_types::lean::structure::StructureParentInfo> = "l_Lean_getStructureParentInfo";
     /// `Lean.getAutoParamFnForField?`
+    #[slot]
     pub fn get_auto_param_fn_for_field_q(env0: lean_types::lean::environment::LeanEnvironment, struct_name1: lean_types::init::prelude::Name, field_name2: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name> = "l_Lean_getAutoParamFnForField_x3f";
     /// `Lean.getStructureResolutionOrder`
+    #[slot]
     pub fn get_structure_resolution_order<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>, struct_name3: lean_types::init::prelude::Name) -> T0 = "l_Lean_getStructureResolutionOrder"(_, inst1, inst2, struct_name3);
     /// `Lean.mergeStructureResolutionOrders`
+    #[slot]
     pub fn merge_structure_resolution_orders<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>, struct_name3: lean_types::init::prelude::Name, parent_names4: lean_obj::LArray<lean_types::init::prelude::Name>, relaxed5: bool) -> T0 = "l_Lean_mergeStructureResolutionOrders"(_, inst1, inst2, struct_name3, parent_names4, relaxed5);
     /// `_private.Lean.Structure.0.Lean.getFnForFieldUsing?`
+    #[slot]
     pub fn get_fn_for_field_using_q(mk_name0: lean_obj::Obj, env1: lean_types::lean::environment::LeanEnvironment, struct_name2: lean_types::init::prelude::Name, field_name3: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name> = "l___private_Lean_Structure_0__Lean_getFnForFieldUsing_x3f";
     /// `Lean.findField?`
+    #[slot]
     pub fn find_field_q(env0: lean_types::lean::environment::LeanEnvironment, struct_name1: lean_types::init::prelude::Name, field_name2: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name> = "l_Lean_findField_x3f";
     /// `_private.Lean.Structure.0.Lean.setStructureResolutionOrder`
+    #[slot]
     pub fn set_structure_resolution_order<T0: lean_obj::Value>(inst1: lean_types::lean::environment::MonadEnv<T0>, struct_name2: lean_types::init::prelude::Name, resolution_order3: lean_obj::LArray<lean_types::init::prelude::Name>) -> T0 = "l___private_Lean_Structure_0__Lean_setStructureResolutionOrder"(_, inst1, struct_name2, resolution_order3);
     /// `_private.Lean.Structure.0.Lean.getStructureFieldsFlattenedAux`
+    #[slot]
     pub fn get_structure_fields_flattened_aux(env0: lean_types::lean::environment::LeanEnvironment, struct_name1: lean_types::init::prelude::Name, full_names2: lean_obj::LArray<lean_types::init::prelude::Name>, include_subobject_fields3: bool) -> lean_obj::LArray<lean_types::init::prelude::Name> = "l___private_Lean_Structure_0__Lean_getStructureFieldsFlattenedAux";
     /// `Lean.getProjFnInfoForField?`
+    #[slot]
     pub fn get_proj_fn_info_for_field_q(env0: lean_types::lean::environment::LeanEnvironment, struct_name1: lean_types::init::prelude::Name, field_name2: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean::proj_fns::ProjectionFunctionInfo>> = "l_Lean_getProjFnInfoForField_x3f";
     /// `Lean.getNonRecStructureCtor?`
+    #[slot]
     pub fn get_non_rec_structure_ctor_q(env0: lean_types::lean::environment::LeanEnvironment, const_name1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::declaration::ConstructorVal> = "l_Lean_getNonRecStructureCtor_x3f";
     /// `Lean.mkDefaultFnOfProjFn`
+    #[slot]
     pub fn mk_default_fn_of_proj_fn(proj_fn0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name = "l_Lean_mkDefaultFnOfProjFn";
     /// `Lean.getStructureFields`
+    #[slot]
     pub fn get_structure_fields(env0: lean_types::lean::environment::LeanEnvironment, struct_name1: lean_types::init::prelude::Name) -> lean_obj::LArray<lean_types::init::prelude::Name> = "l_Lean_getStructureFields";
     /// `Lean.getDefaultFnForField?`
+    #[slot]
     pub fn get_default_fn_for_field_q(env0: lean_types::lean::environment::LeanEnvironment, struct_name1: lean_types::init::prelude::Name, field_name2: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name> = "l_Lean_getDefaultFnForField_x3f";
     /// `Lean.getPathToBaseStructure?`
+    #[slot]
     pub fn get_path_to_base_structure_q(env0: lean_types::lean::environment::LeanEnvironment, base_struct_name1: &lean_types::init::prelude::Name, struct_name2: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::List<lean_types::init::prelude::Name>> = "l_Lean_getPathToBaseStructure_x3f";
     /// `Lean.isSubobjectField?`
+    #[slot]
     pub fn is_subobject_field_q(env0: lean_types::lean::environment::LeanEnvironment, struct_name1: lean_types::init::prelude::Name, field_name2: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name> = "l_Lean_isSubobjectField_x3f";
     /// `Lean.getNonRecStructureNumFields`
+    #[slot]
     pub fn get_non_rec_structure_num_fields(env0: lean_types::lean::environment::LeanEnvironment, const_name1: lean_types::init::prelude::Name) -> lean_obj::Nat = "l_Lean_getNonRecStructureNumFields";
     /// `_private.Lean.Structure.0.Lean.getPathToBaseStructure?.go`
+    #[slot]
     pub fn get_path_to_base_structure_q_go(env0: lean_types::lean::environment::LeanEnvironment, base_struct_name1: &lean_types::init::prelude::Name, struct_name2: lean_types::init::prelude::Name, path3: lean_types::List<lean_types::init::prelude::Name>, a4: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>) -> lean_obj::Obj = "l___private_Lean_Structure_0__Lean_getPathToBaseStructure_x3f_go";
     /// `Lean.registerStructure`
+    #[slot]
     pub fn register_structure(env0: lean_types::lean::environment::LeanEnvironment, e1: lean_types::lean::structure::StructureDescr) -> lean_types::lean::environment::LeanEnvironment = "l_Lean_registerStructure";
     /// `Lean.isNonRecStructure`
+    #[slot]
     pub fn is_non_rec_structure(env0: lean_types::lean::environment::LeanEnvironment, const_name1: lean_types::init::prelude::Name) -> bool = "l_Lean_isNonRecStructure";
     /// `Lean.instReprStructureFieldInfo.repr`
+    #[slot]
     pub fn repr(x0: lean_types::lean::structure::StructureFieldInfo, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_instReprStructureFieldInfo_repr";
     /// `Lean.getStructureInfo?`
+    #[slot]
     pub fn get_structure_info_q(env0: lean_types::lean::environment::LeanEnvironment, struct_name1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::structure::StructureInfo> = "l_Lean_getStructureInfo_x3f";
     /// `Lean.computeStructureResolutionOrder`
+    #[slot]
     pub fn compute_structure_resolution_order<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>, struct_name3: lean_types::init::prelude::Name, relaxed4: bool) -> T0 = "l_Lean_computeStructureResolutionOrder"(_, inst1, inst2, struct_name3, relaxed4);
     /// `Lean.setStructureParents`
+    #[slot]
     pub fn set_structure_parents<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>, inst3: lean_types::lean::exception::MonadError<T0>, struct_name4: lean_types::init::prelude::Name, parent_info5: lean_obj::LArray<lean_types::lean::structure::StructureParentInfo>) -> T0 = "l_Lean_setStructureParents"(_, inst1, inst2, inst3, struct_name4, parent_info5);
     /// `Lean.mkInheritedDefaultFnOfProjFn`
+    #[slot]
     pub fn mk_inherited_default_fn_of_proj_fn(proj_fn0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name = "l_Lean_mkInheritedDefaultFnOfProjFn";
     /// `Lean.mkAutoParamFnOfProjFn`
+    #[slot]
     pub fn mk_auto_param_fn_of_proj_fn(proj_fn0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name = "l_Lean_mkAutoParamFnOfProjFn";
     /// `Lean.getEffectiveDefaultFnForField?`
+    #[slot]
     pub fn get_effective_default_fn_for_field_q(env0: lean_types::lean::environment::LeanEnvironment, struct_name1: lean_types::init::prelude::Name, field_name2: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name> = "l_Lean_getEffectiveDefaultFnForField_x3f";
     /// `_private.Lean.Structure.0.Lean.mergeStructureResolutionOrders.selectParent`
+    #[slot]
     pub fn select_parent<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, res_orders2: lean_obj::LArray<lean_obj::LArray<lean_types::init::prelude::Name>>) -> T0 = "l___private_Lean_Structure_0__Lean_mergeStructureResolutionOrders_selectParent"(_, inst1, res_orders2);
     /// `_private.Lean.Structure.0.Lean.getStructureResolutionOrder?`
+    #[slot]
     pub fn get_structure_resolution_order_q(env0: lean_types::lean::environment::LeanEnvironment, struct_name1: &lean_types::init::prelude::Name) -> lean_types::Option<lean_obj::LArray<lean_types::init::prelude::Name>> = "l___private_Lean_Structure_0__Lean_getStructureResolutionOrder_x3f";
     /// `Lean.getFieldInfo?`
+    #[slot]
     pub fn get_field_info_q(env0: lean_types::lean::environment::LeanEnvironment, struct_name1: lean_types::init::prelude::Name, field_name2: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::structure::StructureFieldInfo> = "l_Lean_getFieldInfo_x3f";
     /// `Lean.mkFlatCtorOfStructCtorName`
+    #[slot]
     pub fn mk_flat_ctor_of_struct_ctor_name(struct_ctor_name0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name = "l_Lean_mkFlatCtorOfStructCtorName";
     /// `Lean.getAllParentStructures`
+    #[slot]
     pub fn get_all_parent_structures<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>, struct_name3: lean_types::init::prelude::Name) -> T0 = "l_Lean_getAllParentStructures"(_, inst1, inst2, struct_name3);
     /// `Lean.getStructureSubobjects`
+    #[slot]
     pub fn get_structure_subobjects(env0: lean_types::lean::environment::LeanEnvironment, struct_name1: lean_types::init::prelude::Name) -> lean_obj::LArray<lean_types::init::prelude::Name> = "l_Lean_getStructureSubobjects";
     /// `Lean.isStructure`
+    #[slot]
     pub fn is_structure(env0: lean_types::lean::environment::LeanEnvironment, const_name1: lean_types::init::prelude::Name) -> bool = "l_Lean_isStructure";
     /// `Lean.getStructureInfo`
+    #[slot]
     pub fn get_structure_info(env0: lean_types::lean::environment::LeanEnvironment, struct_name1: lean_types::init::prelude::Name) -> lean_types::lean::structure::StructureInfo = "l_Lean_getStructureInfo";
     /// `Lean.getStructureCtor`
+    #[slot]
     pub fn get_structure_ctor(env0: lean_types::lean::environment::LeanEnvironment, const_name1: lean_types::init::prelude::Name) -> lean_types::lean::declaration::ConstructorVal = "l_Lean_getStructureCtor";
     /// `Lean.findParentProjStruct?`
+    #[slot]
     pub fn find_parent_proj_struct_q(env0: lean_types::lean::environment::LeanEnvironment, struct_name1: lean_types::init::prelude::Name, proj_name2: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name> = "l_Lean_findParentProjStruct_x3f";
     /// `Lean.StructureInfo.getProjFn?`
+    #[slot]
     pub fn get_proj_fn_q(info0: &lean_types::lean::structure::StructureInfo, i1: &lean_obj::Nat) -> lean_types::Option<lean_types::init::prelude::Name> = "l_Lean_StructureInfo_getProjFn_x3f";
     /// `Lean.StructureInfo.lt`
+    #[slot]
     pub fn structure_info_lt(i10: &lean_types::lean::structure::StructureInfo, i21: &lean_types::lean::structure::StructureInfo) -> bool = "l_Lean_StructureInfo_lt";
     /// `_private.Lean.Structure.0.Lean.findParentProjStruct?.go`
+    #[slot]
     pub fn find_parent_proj_struct_q_go(env0: lean_types::lean::environment::LeanEnvironment, proj_name1: &lean_types::init::prelude::Name, struct_name2: lean_types::init::prelude::Name, a3: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>) -> lean_obj::Obj = "l___private_Lean_Structure_0__Lean_findParentProjStruct_x3f_go";
     /// `Lean.getStructureFieldsFlattened`
+    #[slot]
     pub fn get_structure_fields_flattened(env0: lean_types::lean::environment::LeanEnvironment, struct_name1: lean_types::init::prelude::Name, include_subobject_fields2: bool) -> lean_obj::LArray<lean_types::init::prelude::Name> = "l_Lean_getStructureFieldsFlattened";
 }
 lean_obj::global! {

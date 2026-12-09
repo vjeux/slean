@@ -6,94 +6,139 @@
 // skipped `Lean.Json.instHashable._private_1`: an auxiliary declaration (`_private_1`)
 lean_obj::import! {
     /// `Lean.JsonNumber.fromNat`
+    #[slot]
     pub fn from_nat(n0: lean_obj::Nat) -> lean_types::lean::data::json::basic::JsonNumber = "l_Lean_JsonNumber_fromNat";
     /// `Lean.JsonNumber.instOfNat`
+    #[slot]
     pub fn json_number_inst_of_nat(n0: lean_obj::Nat) -> lean_types::init::prelude::OfNat<lean_types::lean::data::json::basic::JsonNumber> = "l_Lean_JsonNumber_instOfNat";
     /// `Lean.Json.getObj?`
+    #[slot]
     pub fn get_obj_q(a0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean_std::data::tree_map::raw::basic::Raw<lean_obj::LString, lean_types::lean::data::json::basic::Json>> = "l_Lean_Json_getObj_x3f";
     /// `Lean.Json.getArrVal?`
+    #[slot]
     pub fn get_arr_val_q(a0: lean_types::lean::data::json::basic::Json, a1: lean_obj::Nat) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::json::basic::Json> = "l_Lean_Json_getArrVal_x3f";
     /// `Lean.JsonNumber.instDecidableLt`
+    #[slot]
     pub fn inst_decidable_lt(a0: lean_types::lean::data::json::basic::JsonNumber, b1: lean_types::lean::data::json::basic::JsonNumber) -> bool = "l_Lean_JsonNumber_instDecidableLt";
     /// `Lean.Json.isNull`
+    #[slot]
     pub fn is_null(a0: &lean_types::lean::data::json::basic::Json) -> bool = "l_Lean_Json_isNull";
     /// `Lean.JsonNumber.toString`
+    #[slot]
     pub fn to_string(a0: lean_types::lean::data::json::basic::JsonNumber) -> lean_obj::LString = "l_Lean_JsonNumber_toString";
     /// `Lean.JsonNumber.toFloat`
+    #[slot]
     pub fn to_float(a0: lean_types::lean::data::json::basic::JsonNumber) -> f64 = "l_Lean_JsonNumber_toFloat";
     /// `Lean.Json.mkObj`
+    #[slot]
     pub fn mk_obj(o0: &lean_types::List<lean_types::Prod<lean_obj::LString, lean_types::lean::data::json::basic::Json>>) -> lean_types::lean::data::json::basic::Json = "l_Lean_Json_mkObj";
     /// `Lean.instDecidableEqJsonNumber.decEq`
+    #[slot]
     pub fn dec_eq(x0: &lean_types::lean::data::json::basic::JsonNumber, x1: &lean_types::lean::data::json::basic::JsonNumber) -> bool = "l_Lean_instDecidableEqJsonNumber_decEq";
     /// `Lean.JsonNumber.fromFloat?`
+    #[slot]
     pub fn from_float_q(x0: f64) -> lean_types::init::core::Sum<lean_obj::LString, lean_types::lean::data::json::basic::JsonNumber> = "l_Lean_JsonNumber_fromFloat_x3f";
     /// `Lean.JsonNumber.shiftr`
+    #[slot]
     pub fn shiftr(a0: lean_types::lean::data::json::basic::JsonNumber, a1: &lean_obj::Nat) -> lean_types::lean::data::json::basic::JsonNumber = "l_Lean_JsonNumber_shiftr";
     /// `Lean.Json.num.elim`
+    #[slot]
     pub fn num_elim<T0: lean_obj::Value>(t1: lean_types::lean::data::json::basic::Json, num3: lean_obj::Obj) -> T0 = "l_Lean_Json_num_elim"(_, t1, _, num3);
     /// `_private.Lean.Data.Json.Basic.0.Lean.JsonNumber.countDigits`
+    #[slot]
     pub fn count_digits(n0: lean_obj::Nat) -> lean_obj::Nat = "l___private_Lean_Data_Json_Basic_0__Lean_JsonNumber_countDigits";
     /// `_private.Lean.Data.Json.Basic.0.Lean.Json.beq'`
+    #[slot]
     pub fn beq_prime(a0: &lean_types::lean::data::json::basic::Json, a1: &lean_types::lean::data::json::basic::Json) -> bool = "l___private_Lean_Data_Json_Basic_0__Lean_Json_beq_x27";
     /// `Lean.Json.getObjVal?`
+    #[slot]
     pub fn get_obj_val_q(a0: lean_types::lean::data::json::basic::Json, a1: &lean_obj::LString) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::json::basic::Json> = "l_Lean_Json_getObjVal_x3f";
     /// `Lean.Json.getBool?`
+    #[slot]
     pub fn get_bool_q(a0: &lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<bool>> = "l_Lean_Json_getBool_x3f";
     /// `Lean.Json.getStr?`
+    #[slot]
     pub fn get_str_q(a0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::LString> = "l_Lean_Json_getStr_x3f";
     /// `Lean.Json.Structured.ctorElim`
+    #[slot]
     pub fn structured_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::data::json::basic::Structured, k4: lean_obj::Obj) -> T0 = "l_Lean_Json_Structured_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `_private.Lean.Data.Json.Basic.0.Lean.Json.hash'`
+    #[slot]
     pub fn hash_prime(a0: &lean_types::lean::data::json::basic::Json) -> u64 = "l___private_Lean_Data_Json_Basic_0__Lean_Json_hash_x27";
     /// `Lean.JsonNumber.fromInt`
+    #[slot]
     pub fn from_int(n0: lean_obj::Int) -> lean_types::lean::data::json::basic::JsonNumber = "l_Lean_JsonNumber_fromInt";
     /// `Lean.Json.ctorElim`
+    #[slot]
     pub fn json_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::data::json::basic::Json, k4: lean_obj::Obj) -> T0 = "l_Lean_Json_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Json.instOfNat`
+    #[slot]
     pub fn json_inst_of_nat(n0: lean_obj::Nat) -> lean_types::init::prelude::OfNat<lean_types::lean::data::json::basic::Json> = "l_Lean_Json_instOfNat";
     /// `Lean.Json.setObjVal!`
+    #[slot]
     pub fn set_obj_val_bang(a0: lean_types::lean::data::json::basic::Json, a1: lean_obj::LString, a2: lean_types::lean::data::json::basic::Json) -> lean_types::lean::data::json::basic::Json = "l_Lean_Json_setObjVal_x21";
     /// `Lean.JsonNumber.shiftl`
+    #[slot]
     pub fn shiftl(a0: lean_types::lean::data::json::basic::JsonNumber, a1: &lean_obj::Nat) -> lean_types::lean::data::json::basic::JsonNumber = "l_Lean_JsonNumber_shiftl";
     /// `Lean.Json.getObjValD`
+    #[slot]
     pub fn get_obj_val_d(j0: lean_types::lean::data::json::basic::Json, k1: &lean_obj::LString) -> lean_types::lean::data::json::basic::Json = "l_Lean_Json_getObjValD";
     /// `Lean.Json.getArr?`
+    #[slot]
     pub fn get_arr_q(a0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::LArray<lean_types::lean::data::json::basic::Json>> = "l_Lean_Json_getArr_x3f";
     /// `Lean.Json.getNum?`
+    #[slot]
     pub fn get_num_q(a0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::json::basic::JsonNumber> = "l_Lean_Json_getNum_x3f";
     /// `Lean.JsonNumber.normalize`
+    #[slot]
     pub fn normalize(a0: lean_types::lean::data::json::basic::JsonNumber) -> lean_types::Prod<lean_obj::Int, lean_types::Prod<lean_obj::Nat, lean_obj::Int>> = "l_Lean_JsonNumber_normalize";
     /// `Lean.Json.Structured.arr.elim`
+    #[slot]
     pub fn arr_elim<T0: lean_obj::Value>(t1: lean_types::lean::data::json::basic::Structured, arr3: lean_obj::Obj) -> T0 = "l_Lean_Json_Structured_arr_elim"(_, t1, _, arr3);
     /// `Lean.Json.bool.elim`
+    #[slot]
     pub fn bool_elim<T0: lean_obj::Value>(t1: lean_types::lean::data::json::basic::Json, bool3: lean_obj::Obj) -> T0 = "l_Lean_Json_bool_elim"(_, t1, _, bool3);
     /// `Lean.Json.Structured.obj.elim`
+    #[slot]
     pub fn obj_elim<T0: lean_obj::Value>(t1: lean_types::lean::data::json::basic::Structured, obj3: lean_obj::Obj) -> T0 = "l_Lean_Json_Structured_obj_elim"(_, t1, _, obj3);
     /// `Lean.instHashableJsonNumber.hash`
+    #[slot]
     pub fn hash(x0: &lean_types::lean::data::json::basic::JsonNumber) -> u64 = "l_Lean_instHashableJsonNumber_hash";
     /// `_private.Lean.Data.Json.Basic.0.Lean.JsonNumber.countDigits.loop`
+    #[slot]
     pub fn r_loop(n0: lean_obj::Nat, digits1: lean_obj::Nat) -> lean_obj::Nat = "l___private_Lean_Data_Json_Basic_0__Lean_JsonNumber_countDigits_loop";
     /// `_private.Lean.Data.Json.Basic.0.Lean.JsonNumber.fromPositiveFloat!`
+    #[slot]
     pub fn from_positive_float_bang(x0: f64) -> lean_types::lean::data::json::basic::JsonNumber = "l___private_Lean_Data_Json_Basic_0__Lean_JsonNumber_fromPositiveFloat_x21";
     /// `Lean.Json.obj.elim`
+    #[slot]
     pub fn obj_elim_<T0: lean_obj::Value>(t1: lean_types::lean::data::json::basic::Json, obj3: lean_obj::Obj) -> T0 = "l_Lean_Json_obj_elim"(_, t1, _, obj3);
     /// `Lean.Json.null.elim`
+    #[slot]
     pub fn null_elim<T0: lean_obj::Value>(t1: lean_types::lean::data::json::basic::Json, null3: T0) -> T0 = "l_Lean_Json_null_elim"(_, t1, _, null3);
     /// `Lean.Json.getNat?`
+    #[slot]
     pub fn get_nat_q(a0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Nat> = "l_Lean_Json_getNat_x3f";
     /// `Lean.strLt`
+    #[slot]
     pub fn str_lt(a0: &lean_obj::LString, b1: &lean_obj::LString) -> bool = "l_Lean_strLt";
     /// `Lean.Json.mergeObj`
+    #[slot]
     pub fn merge_obj(a0: lean_types::lean::data::json::basic::Json, a1: lean_types::lean::data::json::basic::Json) -> lean_types::lean::data::json::basic::Json = "l_Lean_Json_mergeObj";
     /// `Lean.Json.str.elim`
+    #[slot]
     pub fn str_elim<T0: lean_obj::Value>(t1: lean_types::lean::data::json::basic::Json, str3: lean_obj::Obj) -> T0 = "l_Lean_Json_str_elim"(_, t1, _, str3);
     /// `Lean.JsonNumber.lt`
+    #[slot]
     pub fn lt(a0: lean_types::lean::data::json::basic::JsonNumber, b1: lean_types::lean::data::json::basic::JsonNumber) -> bool = "l_Lean_JsonNumber_lt";
     /// `Lean.Json.arr.elim`
+    #[slot]
     pub fn arr_elim_<T0: lean_obj::Value>(t1: lean_types::lean::data::json::basic::Json, arr3: lean_obj::Obj) -> T0 = "l_Lean_Json_arr_elim"(_, t1, _, arr3);
     /// `Lean.instDecidableEqJsonNumber`
+    #[slot]
     pub fn inst_decidable_eq_json_number(a0: &lean_types::lean::data::json::basic::JsonNumber, b1: &lean_types::lean::data::json::basic::JsonNumber) -> bool = "l_Lean_instDecidableEqJsonNumber";
     /// `Lean.Json.getInt?`
+    #[slot]
     pub fn get_int_q(a0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Int> = "l_Lean_Json_getInt_x3f";
 }
 lean_obj::global! {

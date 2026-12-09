@@ -2,54 +2,79 @@
 // `Lean.Meta.Tactic.Grind.Arith.CommRing.RingM`: 25 imports.
 lean_obj::import! {
     /// `Lean.Meta.Grind.Arith.CommRing.RingM.run`
+    #[slot]
     pub fn run<T0: lean_obj::Value>(m: &mut lean_types::monad::GoalM<'_>, ring_id1: lean_obj::Nat, x2: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_RingM_run"(_, ring_id1, x2, m..10);
     /// `Lean.Meta.Grind.Arith.CommRing.noZeroDivisors`
+    #[slot]
     pub fn no_zero_divisors(m: &mut lean_types::monad::RingM<'_>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_noZeroDivisors"(m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.getCharInst`
+    #[slot]
     pub fn get_char_inst(m: &mut lean_types::monad::RingM<'_>) -> core::result::Result<lean_types::Prod<lean_types::lean::expr::Expr, lean_obj::Nat>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_getCharInst"(m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.getRingId`
+    #[slot]
     pub fn get_ring_id(m: &mut lean_types::monad::RingM<'_>) -> core::result::Result<lean_obj::Nat, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_getRingId"(m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.getNext?`
+    #[slot]
     pub fn get_next_q(m: &mut lean_types::monad::RingM<'_>) -> core::result::Result<lean_types::Option<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_getNext_x3f"(m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.RingM.getCommRingState`
+    #[slot]
     pub fn get_comm_ring_state(m: &mut lean_types::monad::RingM<'_>) -> core::result::Result<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::CommRingState, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_RingM_getCommRingState"(m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.mkVarCore`
+    #[slot]
     pub fn mk_var_core<T0: lean_obj::Value>(inst1: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, T0>, inst2: lean_types::init::prelude::Monad<T0>, inst3: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::MonadRingState<T0>, inst4: lean_types::lean::meta::tactic::grind::arith::comm_ring::ring_m::MonadSetTermId<T0>, e5: lean_types::lean::expr::Expr) -> T0 = "l_Lean_Meta_Grind_Arith_CommRing_mkVarCore"(_, inst1, inst2, inst3, inst4, e5);
     /// `Lean.Meta.Grind.Arith.CommRing.checkMaxSteps`
+    #[slot]
     pub fn check_max_steps(m: &mut lean_types::monad::GoalM<'_>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_checkMaxSteps"(m..10);
     /// `Lean.Meta.Grind.Arith.CommRing.setTermRingId`
+    #[slot]
     pub fn set_term_ring_id(m: &mut lean_types::monad::RingM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_setTermRingId"(e0, m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.getTermRingId?`
+    #[slot]
     pub fn get_term_ring_id_q(m: &mut lean_types::monad::GoalM<'_>, e0: &lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_getTermRingId_x3f"(e0, m..10);
     /// `Lean.Meta.Grind.Arith.CommRing.isField`
+    #[slot]
     pub fn is_field(m: &mut lean_types::monad::RingM<'_>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_isField"(m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.nonzeroChar?`
+    #[slot]
     pub fn nonzero_char_q<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::meta::sym::arith::monad_ring::MonadRing<T0>) -> T0 = "l_Lean_Meta_Grind_Arith_CommRing_nonzeroChar_x3f"(_, inst1, inst2);
     /// `Lean.Meta.Grind.Arith.CommRing.hasChar`
+    #[slot]
     pub fn has_char(m: &mut lean_types::monad::RingM<'_>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_hasChar"(m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.isQueueEmpty`
+    #[slot]
     pub fn is_queue_empty(m: &mut lean_types::monad::RingM<'_>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_isQueueEmpty"(m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.incSteps`
+    #[slot]
     pub fn inc_steps(m: &mut lean_types::monad::GoalM<'_>, n0: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_incSteps"(n0, m..10);
     /// `Lean.Meta.Grind.Arith.CommRing.checkMaxDegree`
+    #[slot]
     pub fn check_max_degree(m: &mut lean_types::monad::GoalM<'_>, p0: &lean_types::init::grind::ring::comm_solver::Poly) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_checkMaxDegree"(p0, m..10);
     /// `Lean.Meta.Grind.Arith.CommRing.RingM.modifyCommRingState`
+    #[slot]
     pub fn modify_comm_ring_state(m: &mut lean_types::monad::RingM<'_>, f0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_RingM_modifyCommRingState"(f0, m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.noZeroDivisorsInst?`
+    #[slot]
     pub fn no_zero_divisors_inst_q(m: &mut lean_types::monad::RingM<'_>) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_noZeroDivisorsInst_x3f"(m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.RingM.modifyCommRing`
+    #[slot]
     pub fn modify_comm_ring(m: &mut lean_types::monad::RingM<'_>, f0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_RingM_modifyCommRing"(f0, m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.nonzeroCharInst?`
+    #[slot]
     pub fn nonzero_char_inst_q<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::meta::sym::arith::monad_ring::MonadRing<T0>) -> T0 = "l_Lean_Meta_Grind_Arith_CommRing_nonzeroCharInst_x3f"(_, inst1, inst2);
     /// `Lean.Meta.Grind.Arith.CommRing.withCheckCoeffDvd`
+    #[slot]
     pub fn with_check_coeff_dvd<T0: lean_obj::Value>(m: &mut lean_types::monad::RingM<'_>, x1: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_withCheckCoeffDvd"(_, x1, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.RingM.0.Lean.Meta.Grind.Arith.CommRing.mkOne`
+    #[slot]
     pub fn mk_one(m: &mut lean_types::monad::RingM<'_>, u0: lean_types::lean::level::Level, r_type1: lean_types::lean::expr::Expr, semiring_inst2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_RingM_0__Lean_Meta_Grind_Arith_CommRing_mkOne"(u0, r_type1, semiring_inst2, m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.getOne`
+    #[slot]
     pub fn get_one(m: &mut lean_types::monad::RingM<'_>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_getOne"(m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.checkCoeffDvd`
+    #[slot]
     pub fn check_coeff_dvd(m: &mut lean_types::monad::RingM<'_>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_checkCoeffDvd"(m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.RingM.getCommRing`
+    #[slot]
     pub fn get_comm_ring(m: &mut lean_types::monad::RingM<'_>) -> core::result::Result<lean_types::lean::meta::sym::arith::types::CommRing, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_RingM_getCommRing"(m..11);
 }
 lean_obj::global! {

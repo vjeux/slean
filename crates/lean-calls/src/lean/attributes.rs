@@ -32,120 +32,178 @@
 // skipped `Lean.registerEnumAttributes._auto_1`: an auxiliary declaration (`_auto_1`)
 lean_obj::import! {
     /// `Lean.getAttrParamOptPrio`
+    #[slot]
     pub fn get_attr_param_opt_prio(m: &mut lean_types::monad::CoreM<'_>, opt_prio_stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Nat, lean_types::lean::exception::Exception> = "l_Lean_getAttrParamOptPrio"(opt_prio_stx0, m..2);
     /// `Lean.Attribute.erase`
+    #[slot]
     pub fn erase(m: &mut lean_types::monad::CoreM<'_>, decl_name0: lean_types::init::prelude::Name, attr_name1: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Attribute_erase"(decl_name0, attr_name1, m..2);
     /// `Lean.Attribute.Builtin.getId`
+    #[slot]
     pub fn get_id(m: &mut lean_types::monad::CoreM<'_>, stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_Attribute_Builtin_getId"(stx0, m..2);
     /// `Lean.AttributeKind.local.elim`
+    #[slot]
     pub fn local_elim<T0: lean_obj::Value>(t1: u8, local3: &T0) -> T0 = "l_Lean_AttributeKind_local_elim"(_, t1, _, local3);
     /// `Lean.Attribute.Builtin.getPrio`
+    #[slot]
     pub fn get_prio(m: &mut lean_types::monad::CoreM<'_>, stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Nat, lean_types::lean::exception::Exception> = "l_Lean_Attribute_Builtin_getPrio"(stx0, m..2);
     /// `Lean.ParametricAttribute.getParamFromExt?`
+    #[slot]
     pub fn get_param_from_ext_q<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Inhabited<T0>, ext2: &lean_types::lean::environment::PersistentEnvExtension<lean_types::Prod<lean_types::init::prelude::Name, T0>, lean_types::Prod<lean_types::init::prelude::Name, T0>, lean_types::Prod<lean_types::List<lean_types::init::prelude::Name>, lean_obj::Obj>>, preserve_order3: bool, env4: lean_types::lean::environment::LeanEnvironment, decl5: lean_types::init::prelude::Name) -> lean_types::Option<T0> = "l_Lean_ParametricAttribute_getParamFromExt_x3f"(_, inst1, ext2, preserve_order3, env4, decl5);
     /// `Lean.mkAttributeImplOfConstantUnsafe`
+    #[slot]
     pub fn mk_attribute_impl_of_constant_unsafe(env0: lean_types::lean::environment::LeanEnvironment, opts1: &lean_types::lean::data::options::Options, decl_name2: lean_types::init::prelude::Name) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::attributes::AttributeImpl> = "l_Lean_mkAttributeImplOfConstantUnsafe";
     /// `Lean.registerEnumAttributes`
+    #[slot]
     pub fn register_enum_attributes<T0: lean_obj::Value>(attr_descrs1: lean_types::List<lean_types::Prod<lean_types::init::prelude::Name, lean_types::Prod<lean_obj::LString, T0>>>, validate2: lean_obj::Obj, application_time3: u8, r_ref4: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::attributes::EnumAttributes<T0>, lean_types::init::system::io_error::Error> = "l_Lean_registerEnumAttributes"(_, attr_descrs1, validate2, application_time3, r_ref4);
     /// `Lean.EnumAttributes.getValue`
+    #[slot]
     pub fn get_value<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Inhabited<T0>, attr2: lean_types::lean::attributes::EnumAttributes<T0>, env3: lean_types::lean::environment::LeanEnvironment, decl4: lean_types::init::prelude::Name) -> lean_types::Option<T0> = "l_Lean_EnumAttributes_getValue"(_, inst1, attr2, env3, decl4);
     /// `Lean.instBEqAttributeApplicationTime.beq`
+    #[slot]
     pub fn inst_b_eq_attribute_application_time_beq(x0: u8, y1: u8) -> bool = "l_Lean_instBEqAttributeApplicationTime_beq";
     /// `Lean.Attribute.Builtin.ensureNoArgs`
+    #[slot]
     pub fn ensure_no_args(m: &mut lean_types::monad::CoreM<'_>, stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Attribute_Builtin_ensureNoArgs"(stx0, m..2);
     /// `Lean.Attribute.add`
+    #[slot]
     pub fn add(m: &mut lean_types::monad::CoreM<'_>, decl_name0: lean_types::init::prelude::Name, attr_name1: lean_types::init::prelude::Name, stx2: lean_types::init::prelude::Syntax, kind3: u8) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Attribute_add"(decl_name0, attr_name1, stx2, kind3, m..2);
     /// `Lean.AttributeKind.global.elim`
+    #[slot]
     pub fn global_elim<T0: lean_obj::Value>(t1: u8, global3: &T0) -> T0 = "l_Lean_AttributeKind_global_elim"(_, t1, _, global3);
     /// `_private.Lean.Attributes.0.Lean.AttributeExtension.addImported`
+    #[slot]
     pub fn add_imported(es0: &lean_obj::LArray<lean_obj::LArray<lean_types::lean::attributes::AttributeExtensionOLeanEntry>>, a1: &lean_types::lean::environment::Context) -> core::result::Result<lean_types::lean::attributes::AttributeExtensionState, lean_types::init::system::io_error::Error> = "l___private_Lean_Attributes_0__Lean_AttributeExtension_addImported";
     /// `Lean.ensureAttrDeclIsMeta`
+    #[slot]
     pub fn ensure_attr_decl_is_meta(m: &mut lean_types::monad::CoreM<'_>, attr_name0: lean_types::init::prelude::Name, decl_name1: lean_types::init::prelude::Name, attr_kind2: u8) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_ensureAttrDeclIsMeta"(attr_name0, decl_name1, attr_kind2, m..2);
     /// `Lean.registerParametricAttributeForExt`
+    #[slot]
     pub fn register_parametric_attribute_for_ext<T0: lean_obj::Value>(r_impl1: lean_types::lean::attributes::ParametricAttributeImpl<T0>, ext2: lean_types::lean::environment::PersistentEnvExtension<lean_types::Prod<lean_types::init::prelude::Name, T0>, lean_types::Prod<lean_types::init::prelude::Name, T0>, lean_types::Prod<lean_types::List<lean_types::init::prelude::Name>, lean_obj::Obj>>) -> core::result::Result<lean_types::lean::attributes::ParametricAttribute<T0>, lean_types::init::system::io_error::Error> = "l_Lean_registerParametricAttributeForExt"(_, r_impl1, ext2);
     /// `Lean.AttributeKind.scoped.elim`
+    #[slot]
     pub fn scoped_elim<T0: lean_obj::Value>(t1: u8, scoped3: &T0) -> T0 = "l_Lean_AttributeKind_scoped_elim"(_, t1, _, scoped3);
     /// `Lean.AttributeKind.ctorElim`
+    #[slot]
     pub fn attribute_kind_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l_Lean_AttributeKind_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.ParametricAttribute.setParamFromExt`
+    #[slot]
     pub fn set_param_from_ext<T0: lean_obj::Value>(ext1: lean_types::lean::environment::PersistentEnvExtension<lean_types::Prod<lean_types::init::prelude::Name, T0>, lean_types::Prod<lean_types::init::prelude::Name, T0>, lean_types::Prod<lean_types::List<lean_types::init::prelude::Name>, lean_obj::Obj>>, attr2: lean_types::lean::attributes::AttributeImpl, env3: lean_types::lean::environment::LeanEnvironment, decl4: lean_types::init::prelude::Name, param5: T0) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::environment::LeanEnvironment> = "l_Lean_ParametricAttribute_setParamFromExt"(_, ext1, attr2, env3, decl4, param5);
     /// `Lean.throwAttrMustBeGlobal`
+    #[slot]
     pub fn throw_attr_must_be_global<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::exception::MonadError<T0>, name4: lean_types::init::prelude::Name, kind5: u8) -> T0 = "l_Lean_throwAttrMustBeGlobal"(_, inst1, inst2, _, name4, kind5);
     /// `Lean.getAttributeNames`
+    #[slot]
     pub fn get_attribute_names(env0: lean_types::lean::environment::LeanEnvironment) -> lean_types::List<lean_types::init::prelude::Name> = "l_Lean_getAttributeNames";
     /// `Lean.TagAttribute.hasTag`
+    #[slot]
     pub fn has_tag(attr0: &lean_types::lean::attributes::TagAttribute, env1: lean_types::lean::environment::LeanEnvironment, decl2: lean_types::init::prelude::Name) -> bool = "l_Lean_TagAttribute_hasTag";
     /// `Lean.mkAttributeImplOfEntry`
+    #[slot]
     pub fn mk_attribute_impl_of_entry(e0: lean_types::lean::attributes::AttributeExtensionOLeanEntry) -> core::result::Result<lean_types::lean::attributes::AttributeImpl, lean_types::init::system::io_error::Error> = "l_Lean_mkAttributeImplOfEntry";
     /// `Lean.registerAttributeOfBuilder`
+    #[slot]
     pub fn register_attribute_of_builder(env0: lean_types::lean::environment::LeanEnvironment, builder_id1: lean_types::init::prelude::Name, r_ref2: lean_types::init::prelude::Name, args3: lean_types::List<lean_types::lean::data::kv_map::DataValue>) -> core::result::Result<lean_types::lean::environment::LeanEnvironment, lean_types::init::system::io_error::Error> = "l_Lean_registerAttributeOfBuilder";
     /// `Lean.EnumAttributes.setValue`
+    #[slot]
     pub fn set_value<T0: lean_obj::Value>(attrs1: lean_types::lean::attributes::EnumAttributes<T0>, env2: lean_types::lean::environment::LeanEnvironment, decl3: lean_types::init::prelude::Name, val4: T0) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::environment::LeanEnvironment> = "l_Lean_EnumAttributes_setValue"(_, attrs1, env2, decl3, val4);
     /// `Lean.ParametricAttribute.setParam`
+    #[slot]
     pub fn set_param<T0: lean_obj::Value>(attr1: lean_types::lean::attributes::ParametricAttribute<T0>, env2: lean_types::lean::environment::LeanEnvironment, decl3: lean_types::init::prelude::Name, param4: T0) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::environment::LeanEnvironment> = "l_Lean_ParametricAttribute_setParam"(_, attr1, env2, decl3, param4);
     /// `Lean.AttributeApplicationTime.beforeElaboration.elim`
+    #[slot]
     pub fn before_elaboration_elim<T0: lean_obj::Value>(t1: u8, before_elaboration3: &T0) -> T0 = "l_Lean_AttributeApplicationTime_beforeElaboration_elim"(_, t1, _, before_elaboration3);
     /// `Lean.Attribute.Builtin.getIdent`
+    #[slot]
     pub fn get_ident(m: &mut lean_types::monad::CoreM<'_>, stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::lean::exception::Exception> = "l_Lean_Attribute_Builtin_getIdent"(stx0, m..2);
     /// `Lean.getBuiltinAttributeImpl`
+    #[slot]
     pub fn get_builtin_attribute_impl(attr_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::attributes::AttributeImpl, lean_types::init::system::io_error::Error> = "l_Lean_getBuiltinAttributeImpl";
     /// `Lean.throwAttrNotInAsyncCtx`
+    #[slot]
     pub fn throw_attr_not_in_async_ctx<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::exception::MonadError<T0>, attr_name4: lean_types::init::prelude::Name, decl_name5: lean_types::init::prelude::Name, async_prefix_q6: lean_types::Option<lean_types::init::prelude::Name>) -> T0 = "l_Lean_throwAttrNotInAsyncCtx"(_, inst1, inst2, _, attr_name4, decl_name5, async_prefix_q6);
     /// `Lean.registerParametricAttributeExt`
+    #[slot]
     pub fn register_parametric_attribute_ext<T0: lean_obj::Value>(r_ref1: lean_types::init::prelude::Name, preserve_order2: bool, filter_export3: lean_obj::Obj, log_writes4: bool) -> core::result::Result<lean_types::lean::environment::PersistentEnvExtension<lean_types::Prod<lean_types::init::prelude::Name, T0>, lean_types::Prod<lean_types::init::prelude::Name, T0>, lean_types::Prod<lean_types::List<lean_types::init::prelude::Name>, lean_obj::Obj>>, lean_types::init::system::io_error::Error> = "l_Lean_registerParametricAttributeExt"(_, r_ref1, preserve_order2, filter_export3, log_writes4);
     /// `Lean.TagAttribute.setTag`
+    #[slot]
     pub fn set_tag<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::exception::MonadError<T0>, inst3: lean_types::lean::environment::MonadEnv<T0>, attr4: lean_types::lean::attributes::TagAttribute, decl5: lean_types::init::prelude::Name) -> T0 = "l_Lean_TagAttribute_setTag"(_, inst1, inst2, inst3, attr4, decl5);
     /// `_private.Lean.Attributes.0.Lean.addAttrEntry`
+    #[slot]
     pub fn add_attr_entry(s0: lean_types::lean::attributes::AttributeExtensionState, e1: lean_types::Prod<lean_types::lean::attributes::AttributeExtensionOLeanEntry, lean_types::lean::attributes::AttributeImpl>) -> lean_types::lean::attributes::AttributeExtensionState = "l___private_Lean_Attributes_0__Lean_addAttrEntry";
     /// `Lean.isBuiltinAttribute`
+    #[slot]
     pub fn is_builtin_attribute(n0: &lean_types::init::prelude::Name) -> core::result::Result<bool, lean_types::init::system::io_error::Error> = "l_Lean_isBuiltinAttribute";
     /// `Lean.registerTagAttribute`
+    #[slot]
     pub fn register_tag_attribute(name0: lean_types::init::prelude::Name, descr1: lean_obj::LString, validate2: lean_obj::Obj, r_ref3: lean_types::init::prelude::Name, application_time4: u8, async_mode5: lean_types::lean::environment::AsyncMode, log_writes6: bool) -> core::result::Result<lean_types::lean::attributes::TagAttribute, lean_types::init::system::io_error::Error> = "l_Lean_registerTagAttribute";
     /// `Lean.getBuiltinAttributeNames`
+    #[slot]
     pub fn get_builtin_attribute_names() -> core::result::Result<lean_types::List<lean_types::init::prelude::Name>, lean_types::init::system::io_error::Error> = "l_Lean_getBuiltinAttributeNames";
     /// `Lean.Attribute.Builtin.getId?`
+    #[slot]
     pub fn get_id_q(m: &mut lean_types::monad::CoreM<'_>, stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::Option<lean_types::init::prelude::Name>, lean_types::lean::exception::Exception> = "l_Lean_Attribute_Builtin_getId_x3f"(stx0, m..2);
     /// `Lean.throwAttrDeclInImportedModule`
+    #[slot]
     pub fn throw_attr_decl_in_imported_module<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::exception::MonadError<T0>, attr_name4: lean_types::init::prelude::Name, decl_name5: lean_types::init::prelude::Name) -> T0 = "l_Lean_throwAttrDeclInImportedModule"(_, inst1, inst2, _, attr_name4, decl_name5);
     /// `Lean.ensureAttrDeclIsPublic`
+    #[slot]
     pub fn ensure_attr_decl_is_public(m: &mut lean_types::monad::CoreM<'_>, attr_name0: lean_types::init::prelude::Name, decl_name1: lean_types::init::prelude::Name, attr_kind2: u8) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_ensureAttrDeclIsPublic"(attr_name0, decl_name1, attr_kind2, m..2);
     /// `Lean.instInhabitedParametricAttribute.default`
+    #[slot]
     pub fn inst_inhabited_parametric_attribute_default<T0: lean_obj::Value>() -> lean_types::lean::attributes::ParametricAttribute<T0> = "l_Lean_instInhabitedParametricAttribute_default"(_);
     /// `Lean.instBEqAttributeKind.beq`
+    #[slot]
     pub fn inst_b_eq_attribute_kind_beq(x0: u8, y1: u8) -> bool = "l_Lean_instBEqAttributeKind_beq";
     /// `Lean.ParametricAttribute.getParam?`
+    #[slot]
     pub fn get_param_q<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Inhabited<T0>, attr2: &lean_types::lean::attributes::ParametricAttribute<T0>, env3: lean_types::lean::environment::LeanEnvironment, decl4: lean_types::init::prelude::Name) -> lean_types::Option<T0> = "l_Lean_ParametricAttribute_getParam_x3f"(_, inst1, attr2, env3, decl4);
     /// `Lean.updateEnvAttributesImpl`
+    #[slot]
     pub fn update_env_attributes_impl(env0: lean_types::lean::environment::LeanEnvironment) -> core::result::Result<lean_types::lean::environment::LeanEnvironment, lean_types::init::system::io_error::Error> = "lean_update_env_attributes";
     /// `Lean.isAttribute`
+    #[slot]
     pub fn is_attribute(env0: lean_types::lean::environment::LeanEnvironment, attr_name1: &lean_types::init::prelude::Name) -> bool = "l_Lean_isAttribute";
     /// `_private.Lean.Attributes.0.Lean.AttributeExtension.mkInitial`
+    #[slot]
     pub fn mk_initial() -> core::result::Result<lean_types::lean::attributes::AttributeExtensionState, lean_types::init::system::io_error::Error> = "l___private_Lean_Attributes_0__Lean_AttributeExtension_mkInitial";
     /// `Lean.registerBuiltinAttribute`
+    #[slot]
     pub fn register_builtin_attribute(attr0: lean_types::lean::attributes::AttributeImpl) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_registerBuiltinAttribute";
     /// `Lean.AttributeApplicationTime.afterTypeChecking.elim`
+    #[slot]
     pub fn after_type_checking_elim<T0: lean_obj::Value>(t1: u8, after_type_checking3: &T0) -> T0 = "l_Lean_AttributeApplicationTime_afterTypeChecking_elim"(_, t1, _, after_type_checking3);
     /// `Lean.getNumBuiltinAttributesImpl`
+    #[slot]
     pub fn get_num_builtin_attributes_impl() -> core::result::Result<lean_obj::Nat, lean_types::init::system::io_error::Error> = "lean_get_num_attributes";
     /// `Lean.getAttributeImpl`
+    #[slot]
     pub fn get_attribute_impl(env0: lean_types::lean::environment::LeanEnvironment, attr_name1: lean_types::init::prelude::Name) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::attributes::AttributeImpl> = "l_Lean_getAttributeImpl";
     /// `Lean.AttributeApplicationTime.afterCompilation.elim`
+    #[slot]
     pub fn after_compilation_elim<T0: lean_obj::Value>(t1: u8, after_compilation3: &T0) -> T0 = "l_Lean_AttributeApplicationTime_afterCompilation_elim"(_, t1, _, after_compilation3);
     /// `Lean.AttributeApplicationTime.ctorElim`
+    #[slot]
     pub fn attribute_application_time_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l_Lean_AttributeApplicationTime_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.throwAttrDeclNotOfExpectedType`
+    #[slot]
     pub fn throw_attr_decl_not_of_expected_type<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::exception::MonadError<T0>, attr_name4: lean_types::init::prelude::Name, decl_name5: lean_types::init::prelude::Name, given_type6: lean_types::lean::expr::Expr, expected_type7: lean_types::lean::expr::Expr) -> T0 = "l_Lean_throwAttrDeclNotOfExpectedType"(_, inst1, inst2, _, attr_name4, decl_name5, given_type6, expected_type7);
     /// `Lean.registerAttributeImplBuilder`
+    #[slot]
     pub fn register_attribute_impl_builder(builder_id0: lean_types::init::prelude::Name, builder1: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_registerAttributeImplBuilder";
     /// `Lean.instInhabitedEnumAttributes`
+    #[slot]
     pub fn inst_inhabited_enum_attributes<T0: lean_obj::Value>() -> lean_types::init::prelude::Inhabited<lean_types::lean::attributes::EnumAttributes<T0>> = "l_Lean_instInhabitedEnumAttributes"(_);
     /// `Lean.Attribute.Builtin.getIdent?`
+    #[slot]
     pub fn get_ident_q(m: &mut lean_types::monad::CoreM<'_>, stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::Option<lean_types::init::prelude::Syntax>, lean_types::lean::exception::Exception> = "l_Lean_Attribute_Builtin_getIdent_x3f"(stx0, m..2);
     /// `Lean.registerParametricAttribute`
+    #[slot]
     pub fn register_parametric_attribute<T0: lean_obj::Value>(r_impl1: lean_types::lean::attributes::ParametricAttributeImpl<T0>) -> core::result::Result<lean_types::lean::attributes::ParametricAttribute<T0>, lean_types::init::system::io_error::Error> = "l_Lean_registerParametricAttribute"(_, r_impl1);
     /// `Lean.instInhabitedEnumAttributes.default`
+    #[slot]
     pub fn inst_inhabited_enum_attributes_default<T0: lean_obj::Value>() -> lean_types::lean::attributes::EnumAttributes<T0> = "l_Lean_instInhabitedEnumAttributes_default"(_);
     /// `Lean.instInhabitedParametricAttribute`
+    #[slot]
     pub fn inst_inhabited_parametric_attribute<T0: lean_obj::Value>() -> lean_types::init::prelude::Inhabited<lean_types::lean::attributes::ParametricAttribute<T0>> = "l_Lean_instInhabitedParametricAttribute"(_);
 }
 lean_obj::global! {

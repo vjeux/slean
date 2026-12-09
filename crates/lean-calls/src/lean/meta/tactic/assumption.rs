@@ -2,9 +2,12 @@
 // `Lean.Meta.Tactic.Assumption`: 3 imports.
 lean_obj::import! {
     /// `Lean.MVarId.assumptionCore`
+    #[slot]
     pub fn assumption_core(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_MVarId_assumptionCore"(mvar_id0, m..4);
     /// `Lean.Meta.findLocalDeclWithType?`
+    #[slot]
     pub fn find_local_decl_with_type_q(m: &mut lean_types::monad::MetaM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::expr::FVarId>, lean_types::lean::exception::Exception> = "l_Lean_Meta_findLocalDeclWithType_x3f"(r_type0, m..4);
     /// `Lean.MVarId.assumption`
+    #[slot]
     pub fn assumption(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_MVarId_assumption"(mvar_id0, m..4);
 }

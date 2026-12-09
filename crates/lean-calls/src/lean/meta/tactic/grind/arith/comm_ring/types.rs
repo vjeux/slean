@@ -9,64 +9,94 @@
 // skipped `Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.mul.elim`
+    #[slot]
     pub fn mul_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstrProof, mul3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_mul_elim"(_, t1, _, mul3);
     /// `Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.div.elim`
+    #[slot]
     pub fn div_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstrProof, div3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_div_elim"(_, t1, _, div3);
     /// `Lean.Meta.Grind.Arith.CommRing.State.modifySemiring`
+    #[slot]
     pub fn modify_semiring(s0: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State, semiring_id1: &lean_obj::Nat, f2: lean_obj::Obj) -> lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State = "l_Lean_Meta_Grind_Arith_CommRing_State_modifySemiring";
     /// `Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.coreS.elim`
+    #[slot]
     pub fn core_s_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstrProof, core_s3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_coreS_elim"(_, t1, _, core_s3);
     /// `Lean.Meta.Grind.Arith.CommRing.PolyDerivation.step.elim`
+    #[slot]
     pub fn step_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::PolyDerivation, step3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_Arith_CommRing_PolyDerivation_step_elim"(_, t1, _, step3);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Types.0.Lean.Meta.Grind.Arith.CommRing.padAndModify`
+    #[slot]
     pub fn pad_and_modify<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Inhabited<T0>, a2: lean_obj::LArray<T0>, i3: &lean_obj::Nat, f4: lean_obj::Obj) -> lean_obj::LArray<T0> = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_Types_0__Lean_Meta_Grind_Arith_CommRing_padAndModify"(_, inst1, a2, i3, f4);
     /// `Lean.Meta.Grind.Arith.CommRing.State.getNCRing`
+    #[slot]
     pub fn get_nc_ring(s0: &lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State, ring_id1: &lean_obj::Nat) -> lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingState = "l_Lean_Meta_Grind_Arith_CommRing_State_getNCRing";
     /// `Lean.Meta.Grind.Arith.CommRing.modify'`
+    #[slot]
     pub fn modify_prime(m: &mut lean_types::monad::GoalM<'_>, f0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_modify_x27"(f0, m..10);
     /// `Lean.Meta.Grind.Arith.CommRing.PolyDerivation.normEq0.elim`
+    #[slot]
     pub fn norm_eq0_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::PolyDerivation, norm_eq03: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_Arith_CommRing_PolyDerivation_normEq0_elim"(_, t1, _, norm_eq03);
     /// `Lean.Meta.Grind.Arith.CommRing.instMonadRingStateOfMonadOfMonadCommRingState`
+    #[slot]
     pub fn inst_monad_ring_state_of_monad_of_monad_comm_ring_state<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::MonadCommRingState<T0>) -> lean_types::lean::meta::tactic::grind::arith::comm_ring::types::MonadRingState<T0> = "l_Lean_Meta_Grind_Arith_CommRing_instMonadRingStateOfMonadOfMonadCommRingState"(_, inst1, inst2);
     /// `Lean.Meta.Grind.Arith.CommRing.PolyDerivation.input.elim`
+    #[slot]
     pub fn input_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::PolyDerivation, input3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_Arith_CommRing_PolyDerivation_input_elim"(_, t1, _, input3);
     /// `Lean.Meta.Grind.Arith.CommRing.State.modifyNCSemiring`
+    #[slot]
     pub fn modify_nc_semiring(s0: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State, semiring_id1: &lean_obj::Nat, f2: lean_obj::Obj) -> lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State = "l_Lean_Meta_Grind_Arith_CommRing_State_modifyNCSemiring";
     /// `Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.ctorElim`
+    #[slot]
     pub fn eq_cnstr_proof_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstrProof, k4: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Meta.Grind.Arith.CommRing.State.getNCSemiring`
+    #[slot]
     pub fn get_nc_semiring(s0: &lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State, semiring_id1: &lean_obj::Nat) -> lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringState = "l_Lean_Meta_Grind_Arith_CommRing_State_getNCSemiring";
     /// `Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.gcd.elim`
+    #[slot]
     pub fn gcd_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstrProof, gcd3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_gcd_elim"(_, t1, _, gcd3);
     /// `Lean.Meta.Grind.Arith.CommRing.State.getRing`
+    #[slot]
     pub fn get_ring(s0: &lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State, ring_id1: &lean_obj::Nat) -> lean_types::lean::meta::tactic::grind::arith::comm_ring::types::CommRingState = "l_Lean_Meta_Grind_Arith_CommRing_State_getRing";
     /// `Lean.Meta.Grind.Arith.CommRing.State.modifyRing`
+    #[slot]
     pub fn modify_ring(s0: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State, ring_id1: &lean_obj::Nat, f2: lean_obj::Obj) -> lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State = "l_Lean_Meta_Grind_Arith_CommRing_State_modifyRing";
     /// `Lean.Meta.Grind.Arith.CommRing.instMonadRingStateOfMonadLift`
+    #[slot]
     pub fn inst_monad_ring_state_of_monad_lift<T0: lean_obj::Value, T1: lean_obj::Value>(inst2: lean_types::init::prelude::MonadLift<T1>, inst3: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::MonadRingState<T0>) -> lean_types::lean::meta::tactic::grind::arith::comm_ring::types::MonadRingState<T1> = "l_Lean_Meta_Grind_Arith_CommRing_instMonadRingStateOfMonadLift"(_, _, inst2, inst3);
     /// `Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.superpose.elim`
+    #[slot]
     pub fn superpose_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstrProof, superpose3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_superpose_elim"(_, t1, _, superpose3);
     /// `Lean.Meta.Grind.Arith.CommRing.EqCnstr.compare`
+    #[slot]
     pub fn compare(c10: &lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr, c21: &lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr) -> u8 = "l_Lean_Meta_Grind_Arith_CommRing_EqCnstr_compare";
     /// `Lean.Meta.Grind.Arith.CommRing.PolyDerivation.ctorElim`
+    #[slot]
     pub fn poly_derivation_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::PolyDerivation, k4: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_Arith_CommRing_PolyDerivation_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Meta.Grind.Arith.CommRing.State.modifyNCRing`
+    #[slot]
     pub fn modify_nc_ring(s0: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State, ring_id1: &lean_obj::Nat, f2: lean_obj::Obj) -> lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State = "l_Lean_Meta_Grind_Arith_CommRing_State_modifyNCRing";
     /// `Lean.Meta.Grind.Arith.CommRing.get'`
+    #[slot]
     pub fn get_prime(m: &mut lean_types::monad::GoalM<'_>) -> core::result::Result<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_get_x27"(m..10);
     /// `Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.simp.elim`
+    #[slot]
     pub fn simp_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstrProof, simp3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_simp_elim"(_, t1, _, simp3);
     /// `Lean.Meta.Grind.Arith.CommRing.instMonadSemiringStateOfMonadLift`
+    #[slot]
     pub fn inst_monad_semiring_state_of_monad_lift<T0: lean_obj::Value, T1: lean_obj::Value>(inst2: lean_types::init::prelude::MonadLift<T1>, inst3: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::MonadSemiringState<T0>) -> lean_types::lean::meta::tactic::grind::arith::comm_ring::types::MonadSemiringState<T1> = "l_Lean_Meta_Grind_Arith_CommRing_instMonadSemiringStateOfMonadLift"(_, _, inst2, inst3);
     /// `Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.core.elim`
+    #[slot]
     pub fn core_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstrProof, core3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_core_elim"(_, t1, _, core3);
     /// `Lean.Meta.Grind.Arith.CommRing.PolyDerivation.p`
+    #[slot]
     pub fn p(a0: &lean_types::lean::meta::tactic::grind::arith::comm_ring::types::PolyDerivation) -> lean_types::init::grind::ring::comm_solver::Poly = "l_Lean_Meta_Grind_Arith_CommRing_PolyDerivation_p";
     /// `Lean.Meta.Grind.Arith.CommRing.State.getSemiring`
+    #[slot]
     pub fn get_semiring(s0: &lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State, semiring_id1: &lean_obj::Nat) -> lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringState = "l_Lean_Meta_Grind_Arith_CommRing_State_getSemiring";
     /// `Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.numEq0.elim`
+    #[slot]
     pub fn num_eq0_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstrProof, num_eq03: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_numEq0_elim"(_, t1, _, num_eq03);
     /// `Lean.Meta.Grind.Arith.CommRing.instMonadCommRingStateOfMonadLift`
+    #[slot]
     pub fn inst_monad_comm_ring_state_of_monad_lift<T0: lean_obj::Value, T1: lean_obj::Value>(inst2: lean_types::init::prelude::MonadLift<T1>, inst3: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::MonadCommRingState<T0>) -> lean_types::lean::meta::tactic::grind::arith::comm_ring::types::MonadCommRingState<T1> = "l_Lean_Meta_Grind_Arith_CommRing_instMonadCommRingStateOfMonadLift"(_, _, inst2, inst3);
 }
 lean_obj::global! {

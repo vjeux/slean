@@ -54,136 +54,202 @@
 // skipped `Lean.Meta.mkSimpExt._auto_1`: an auxiliary declaration (`_auto_1`)
 lean_obj::import! {
     /// `_private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.checkTypeIsProp`
+    #[slot]
     pub fn check_type_is_prop(m: &mut lean_types::monad::MetaM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_checkTypeIsProp"(r_type0, m..4);
     /// `_private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.isRflProofCore`
+    #[slot]
     pub fn is_rfl_proof_core(m: &mut lean_types::monad::CoreM<'_>, include_backward0: bool, r_type1: &lean_types::lean::expr::Expr, proof2: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_isRflProofCore"(include_backward0, r_type1, proof2, m..2);
     /// `Lean.Meta.mkSimpExt`
+    #[slot]
     pub fn mk_simp_ext(name0: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Meta_mkSimpExt";
     /// `Lean.Meta.SimpTheorem.getValue`
+    #[slot]
     pub fn get_value(m: &mut lean_types::monad::MetaM<'_>, simp_thm0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_SimpTheorem_getValue"(simp_thm0, m..4);
     /// `Lean.Meta.Simp.unfoldEvenWithEqns`
+    #[slot]
     pub fn unfold_even_with_eqns(m: &mut lean_types::monad::CoreM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_unfoldEvenWithEqns"(decl_name0, m..2);
     /// `Lean.Meta.ppSimpTheorem`
+    #[slot]
     pub fn pp_simp_theorem<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: &lean_types::lean::environment::MonadEnv<T0>, inst3: &lean_types::lean::exception::MonadError<T0>, s4: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem) -> T0 = "l_Lean_Meta_ppSimpTheorem"(_, inst1, inst2, inst3, s4);
     /// `Lean.Meta.SimpTheorems.addSimpEntry`
+    #[slot]
     pub fn add_simp_entry(d0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, e1: lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems = "l_Lean_Meta_SimpTheorems_addSimpEntry";
     /// `Lean.Meta.Origin.ctorElim`
+    #[slot]
     pub fn origin_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::meta::tactic::simp::simp_theorems::Origin, k4: lean_obj::Obj) -> T0 = "l_Lean_Meta_Origin_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Meta.SimpTheoremsArray.isErased`
+    #[slot]
     pub fn is_erased(thms_array0: &lean_obj::LArray<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems>, thm_id1: &lean_types::lean::meta::tactic::simp::simp_theorems::Origin) -> bool = "l_Lean_Meta_SimpTheoremsArray_isErased";
     /// `Lean.Meta.SimpTheorems.registerDeclToUnfoldThms`
+    #[slot]
     pub fn register_decl_to_unfold_thms(d0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, decl_name1: lean_types::init::prelude::Name, eq_thms2: lean_obj::LArray<lean_types::init::prelude::Name>) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems = "l_Lean_Meta_SimpTheorems_registerDeclToUnfoldThms";
     /// `Lean.Meta.mkSimpTheoremFromConst`
+    #[slot]
     pub fn mk_simp_theorem_from_const(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name, post1: bool, inv2: bool, prio3: lean_obj::Nat, check_lhs4: bool) -> core::result::Result<lean_obj::LArray<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem>, lean_types::lean::exception::Exception> = "l_Lean_Meta_mkSimpTheoremFromConst"(decl_name0, post1, inv2, prio3, check_lhs4, m..4);
     /// `_private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.isRflTheoremCore`
+    #[slot]
     pub fn is_rfl_theorem_core(m: &mut lean_types::monad::CoreM<'_>, include_backward0: bool, decl_name1: lean_types::init::prelude::Name) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_isRflTheoremCore"(include_backward0, decl_name1, m..2);
     /// `Lean.Meta.Origin.stx.elim`
+    #[slot]
     pub fn stx_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::simp::simp_theorems::Origin, stx3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Origin_stx_elim"(_, t1, _, stx3);
     /// `Lean.Meta.withSimpGlobalConfig`
+    #[slot]
     pub fn with_simp_global_config<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, a1: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_withSimpGlobalConfig"(_, a1, m..4);
     /// `_private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.isPerm`
+    #[slot]
     pub fn is_perm(m: &mut lean_types::monad::MetaM<'_>, a0: lean_types::lean::expr::Expr, a1: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_isPerm"(a0, a1, m..4);
     /// `Lean.Meta.isRflProof`
+    #[slot]
     pub fn is_rfl_proof(m: &mut lean_types::monad::MetaM<'_>, proof0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_isRflProof"(proof0, m..4);
     /// `Lean.Meta.Origin.other.elim`
+    #[slot]
     pub fn other_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::simp::simp_theorems::Origin, other3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Origin_other_elim"(_, t1, _, other3);
     /// `Lean.Meta.Origin.fvar.elim`
+    #[slot]
     pub fn fvar_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::simp::simp_theorems::Origin, fvar3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Origin_fvar_elim"(_, t1, _, fvar3);
     /// `Lean.Meta.instDecidableLtOrigin`
+    #[slot]
     pub fn inst_decidable_lt_origin(a0: &lean_types::lean::meta::tactic::simp::simp_theorems::Origin, b1: &lean_types::lean::meta::tactic::simp::simp_theorems::Origin) -> bool = "l_Lean_Meta_instDecidableLtOrigin";
     /// `Lean.Meta.SimpTheorems.isLemma`
+    #[slot]
     pub fn is_lemma(d0: &lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, thm_id1: &lean_types::lean::meta::tactic::simp::simp_theorems::Origin) -> bool = "l_Lean_Meta_SimpTheorems_isLemma";
     /// `_private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.mkSimpTheoremKeys`
+    #[slot]
     pub fn mk_simp_theorem_keys(m: &mut lean_types::monad::MetaM<'_>, r_type0: lean_types::lean::expr::Expr, no_index_at_args1: bool, check_lhs2: bool) -> core::result::Result<lean_types::Prod<lean_obj::LArray<lean_types::lean::meta::discr_tree::types::Key>, lean_types::Boxed<bool>>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_mkSimpTheoremKeys"(r_type0, no_index_at_args1, check_lhs2, m..4);
     /// `Lean.Meta.mkSimpTheoremFromExpr`
+    #[slot]
     pub fn mk_simp_theorem_from_expr(m: &mut lean_types::monad::MetaM<'_>, id0: lean_types::lean::meta::tactic::simp::simp_theorems::Origin, level_params1: lean_obj::LArray<lean_types::init::prelude::Name>, proof2: lean_types::lean::expr::Expr, inv3: bool, post4: bool, prio5: lean_obj::Nat, config6: lean_types::lean::meta::basic::ConfigWithKey) -> core::result::Result<lean_obj::LArray<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem>, lean_types::lean::exception::Exception> = "l_Lean_Meta_mkSimpTheoremFromExpr"(id0, level_params1, proof2, inv3, post4, prio5, config6, m..4);
     /// `Lean.Meta.SimpTheorems.add`
+    #[slot]
     pub fn add(m: &mut lean_types::monad::MetaM<'_>, s0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, id1: lean_types::lean::meta::tactic::simp::simp_theorems::Origin, level_params2: lean_obj::LArray<lean_types::init::prelude::Name>, proof3: lean_types::lean::expr::Expr, inv4: bool, post5: bool, prio6: lean_obj::Nat, config7: lean_types::lean::meta::basic::ConfigWithKey) -> core::result::Result<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, lean_types::lean::exception::Exception> = "l_Lean_Meta_SimpTheorems_add"(s0, id1, level_params2, proof3, inv4, post5, prio6, config7, m..4);
     /// `Lean.Meta.Origin.decl.elim`
+    #[slot]
     pub fn decl_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::simp::simp_theorems::Origin, decl3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Origin_decl_elim"(_, t1, _, decl3);
     /// `Lean.Meta.SimpTheorems.erase`
+    #[slot]
     pub fn erase<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::log::MonadLog<T0>, inst3: lean_types::lean::message::AddMessageContext<T0>, inst4: lean_types::lean::data::options::MonadOptions<T0>, d5: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, thm_id6: lean_types::lean::meta::tactic::simp::simp_theorems::Origin) -> T0 = "l_Lean_Meta_SimpTheorems_erase"(_, inst1, inst2, inst3, inst4, d5, thm_id6);
     /// `Lean.Meta.SimpTheorems.addSimpTheorem`
+    #[slot]
     pub fn simp_theorems_add_simp_theorem(d0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, e1: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems = "l_Lean_Meta_SimpTheorems_addSimpTheorem";
     /// `_private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.SimpTheorems.addSimpTheorem.updateLemmaNames`
+    #[slot]
     pub fn update_lemma_names(e0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem, s1: lean_obj::Obj) -> lean_obj::Obj = "l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_SimpTheorems_addSimpTheorem_updateLemmaNames";
     /// `Lean.Meta.mkSimpEntryOfDeclToUnfold`
+    #[slot]
     pub fn mk_simp_entry_of_decl_to_unfold(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::LArray<lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry>, lean_types::lean::exception::Exception> = "l_Lean_Meta_mkSimpEntryOfDeclToUnfold"(decl_name0, m..4);
     /// `Lean.Meta.SimpTheorems.isLetDeclToUnfold`
+    #[slot]
     pub fn simp_theorems_is_let_decl_to_unfold(d0: &lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, fvar_id1: &lean_types::lean::expr::FVarId) -> bool = "l_Lean_Meta_SimpTheorems_isLetDeclToUnfold";
     /// `Lean.Meta.Origin.key`
+    #[slot]
     pub fn key(a0: &lean_types::lean::meta::tactic::simp::simp_theorems::Origin) -> lean_types::init::prelude::Name = "l_Lean_Meta_Origin_key";
     /// `Lean.Meta.SimpTheoremsArray.isDeclToUnfold`
+    #[slot]
     pub fn simp_theorems_array_is_decl_to_unfold(thms_array0: &lean_obj::LArray<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems>, decl_name1: &lean_types::init::prelude::Name) -> bool = "l_Lean_Meta_SimpTheoremsArray_isDeclToUnfold";
     /// `Lean.Meta.SimpEntry.ctorElim`
+    #[slot]
     pub fn simp_entry_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry, k4: lean_obj::Obj) -> T0 = "l_Lean_Meta_SimpEntry_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Meta.SimpTheorems.addDeclToUnfoldCore`
+    #[slot]
     pub fn add_decl_to_unfold_core(d0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, decl_name1: lean_types::init::prelude::Name) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems = "l_Lean_Meta_SimpTheorems_addDeclToUnfoldCore";
     /// `Lean.Meta.Simp.ignoreEquations`
+    #[slot]
     pub fn ignore_equations(m: &mut lean_types::monad::CoreM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_ignoreEquations"(decl_name0, m..2);
     /// `Lean.Meta.isRflTheorem`
+    #[slot]
     pub fn is_rfl_theorem(m: &mut lean_types::monad::CoreM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_isRflTheorem"(decl_name0, m..2);
     /// `Lean.Meta.SimpEntry.toUnfold.elim`
+    #[slot]
     pub fn to_unfold_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry, to_unfold3: lean_obj::Obj) -> T0 = "l_Lean_Meta_SimpEntry_toUnfold_elim"(_, t1, _, to_unfold3);
     /// `_private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.preprocessProof`
+    #[slot]
     pub fn preprocess_proof(m: &mut lean_types::monad::MetaM<'_>, val0: lean_types::lean::expr::Expr, inv1: bool) -> core::result::Result<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_preprocessProof"(val0, inv1, m..4);
     /// `_private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.checkBadRewrite`
+    #[slot]
     pub fn check_bad_rewrite(m: &mut lean_types::monad::MetaM<'_>, lhs0: lean_types::lean::expr::Expr, rhs1: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_checkBadRewrite"(lhs0, rhs1, m..4);
     /// `Lean.Meta.mkDSimpTheorem`
+    #[slot]
     pub fn mk_d_simp_theorem(m: &mut lean_types::monad::MetaM<'_>, id0: lean_types::lean::meta::tactic::simp::simp_theorems::Origin, level_params1: lean_obj::LArray<lean_types::init::prelude::Name>, r_type2: lean_types::lean::expr::Expr, post3: bool, prio4: lean_obj::Nat, config5: lean_types::lean::meta::basic::ConfigWithKey) -> core::result::Result<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem, lean_types::lean::exception::Exception> = "l_Lean_Meta_mkDSimpTheorem"(id0, level_params1, r_type2, post3, prio4, config5, m..4);
     /// `Lean.Meta.SimpExtension.getTheorems`
+    #[slot]
     pub fn get_theorems(m: &mut lean_types::monad::CoreM<'_>, ext0: &lean_obj::Obj) -> core::result::Result<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, lean_types::lean::exception::Exception> = "l_Lean_Meta_SimpExtension_getTheorems"(ext0, m..2);
     /// `Lean.Meta.addSimpTheorem`
+    #[slot]
     pub fn meta_add_simp_theorem(m: &mut lean_types::monad::MetaM<'_>, ext0: lean_obj::Obj, decl_name1: lean_types::init::prelude::Name, post2: bool, inv3: bool, attr_kind4: u8, prio5: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_addSimpTheorem"(ext0, decl_name1, post2, inv3, attr_kind4, prio5, m..4);
     /// `_private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.shouldPreprocess`
+    #[slot]
     pub fn should_preprocess(m: &mut lean_types::monad::MetaM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_shouldPreprocess"(r_type0, m..4);
     /// `Lean.Meta.SimpEntry.toUnfoldThms.elim`
+    #[slot]
     pub fn to_unfold_thms_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry, to_unfold_thms3: lean_obj::Obj) -> T0 = "l_Lean_Meta_SimpEntry_toUnfoldThms_elim"(_, t1, _, to_unfold_thms3);
     /// `Lean.Meta.instReprOrigin.repr`
+    #[slot]
     pub fn repr(x0: lean_types::lean::meta::tactic::simp::simp_theorems::Origin, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Meta_instReprOrigin_repr";
     /// `_private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.eraseIfExists`
+    #[slot]
     pub fn erase_if_exists(d0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, thm_id1: lean_types::lean::meta::tactic::simp::simp_theorems::Origin) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems = "l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_eraseIfExists";
     /// `Lean.Meta.SimpTheorems.addLetDeclToUnfold`
+    #[slot]
     pub fn add_let_decl_to_unfold(d0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, fvar_id1: lean_types::lean::expr::FVarId) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems = "l_Lean_Meta_SimpTheorems_addLetDeclToUnfold";
     /// `Lean.Meta.SimpTheorems.unerase`
+    #[slot]
     pub fn unerase(d0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, thm_id1: &lean_types::lean::meta::tactic::simp::simp_theorems::Origin) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems = "l_Lean_Meta_SimpTheorems_unerase";
     /// `Lean.Meta.getSimpExtension?`
+    #[slot]
     pub fn get_simp_extension_q(m: &mut lean_types::monad::CoreM<'_>, attr_name0: &lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_obj::Obj>, lean_types::lean::exception::Exception> = "l_Lean_Meta_getSimpExtension_x3f"(attr_name0, m..2);
     /// `Lean.Meta.SimpTheorems.isDeclToUnfold`
+    #[slot]
     pub fn simp_theorems_is_decl_to_unfold(d0: &lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, decl_name1: &lean_types::init::prelude::Name) -> bool = "l_Lean_Meta_SimpTheorems_isDeclToUnfold";
     /// `Lean.Meta.ppOrigin`
+    #[slot]
     pub fn pp_origin<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: &lean_types::lean::environment::MonadEnv<T0>, inst3: &lean_types::lean::exception::MonadError<T0>, a4: lean_types::lean::meta::tactic::simp::simp_theorems::Origin) -> T0 = "l_Lean_Meta_ppOrigin"(_, inst1, inst2, inst3, a4);
     /// `Lean.Meta.SimpTheorems.addConst`
+    #[slot]
     pub fn add_const(m: &mut lean_types::monad::MetaM<'_>, s0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, decl_name1: lean_types::init::prelude::Name, post2: bool, inv3: bool, prio4: lean_obj::Nat) -> core::result::Result<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, lean_types::lean::exception::Exception> = "l_Lean_Meta_SimpTheorems_addConst"(s0, decl_name1, post2, inv3, prio4, m..4);
     /// `Lean.Meta.Origin.converse`
+    #[slot]
     pub fn converse(a0: lean_types::lean::meta::tactic::simp::simp_theorems::Origin) -> lean_types::Option<lean_types::lean::meta::tactic::simp::simp_theorems::Origin> = "l_Lean_Meta_Origin_converse";
     /// `Lean.Meta.isBackwardRflProof`
+    #[slot]
     pub fn is_backward_rfl_proof(m: &mut lean_types::monad::MetaM<'_>, proof0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_isBackwardRflProof"(proof0, m..4);
     /// `Lean.Meta.Origin.lt`
+    #[slot]
     pub fn lt(a0: &lean_types::lean::meta::tactic::simp::simp_theorems::Origin, a1: &lean_types::lean::meta::tactic::simp::simp_theorems::Origin) -> bool = "l_Lean_Meta_Origin_lt";
     /// `Lean.Meta.SimpTheoremsArray.isLetDeclToUnfold`
+    #[slot]
     pub fn simp_theorems_array_is_let_decl_to_unfold(thms_array0: &lean_obj::LArray<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems>, fvar_id1: &lean_types::lean::expr::FVarId) -> bool = "l_Lean_Meta_SimpTheoremsArray_isLetDeclToUnfold";
     /// `Lean.Meta.isBackwardRflTheorem`
+    #[slot]
     pub fn is_backward_rfl_theorem(m: &mut lean_types::monad::CoreM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_isBackwardRflTheorem"(decl_name0, m..2);
     /// `Lean.Meta.SimpEntry.thm.elim`
+    #[slot]
     pub fn thm_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry, thm3: lean_obj::Obj) -> T0 = "l_Lean_Meta_SimpEntry_thm_elim"(_, t1, _, thm3);
     /// `Lean.Meta.SimpTheorems.addDeclToUnfold`
+    #[slot]
     pub fn add_decl_to_unfold(m: &mut lean_types::monad::MetaM<'_>, d0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, decl_name1: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, lean_types::lean::exception::Exception> = "l_Lean_Meta_SimpTheorems_addDeclToUnfold"(d0, decl_name1, m..4);
     /// `_private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.mkSimpTheoremCore`
+    #[slot]
     pub fn mk_simp_theorem_core(m: &mut lean_types::monad::MetaM<'_>, origin0: lean_types::lean::meta::tactic::simp::simp_theorems::Origin, e1: lean_types::lean::expr::Expr, level_params2: lean_obj::LArray<lean_types::init::prelude::Name>, proof3: lean_types::lean::expr::Expr, post4: bool, prio5: lean_obj::Nat, no_index_at_args6: bool, check_lhs7: bool) -> core::result::Result<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_mkSimpTheoremCore"(origin0, e1, level_params2, proof3, post4, prio5, no_index_at_args6, check_lhs7, m..4);
     /// `_private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.preprocess.go`
+    #[slot]
     pub fn go(m: &mut lean_types::monad::MetaM<'_>, inv0: bool, is_global1: bool, e2: lean_types::lean::expr::Expr, r_type3: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::List<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_preprocess_go"(inv0, is_global1, e2, r_type3, m..4);
     /// `Lean.Meta.SimpTheorems.uneraseSimpEntry`
+    #[slot]
     pub fn unerase_simp_entry(d0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, e1: &lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems = "l_Lean_Meta_SimpTheorems_uneraseSimpEntry";
     /// `_private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.preprocess`
+    #[slot]
     pub fn preprocess(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr, r_type1: lean_types::lean::expr::Expr, inv2: bool, is_global3: bool) -> core::result::Result<lean_types::List<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_preprocess"(e0, r_type1, inv2, is_global3, m..4);
     /// `Lean.Meta.SimpTheorems.eraseCore`
+    #[slot]
     pub fn erase_core(d0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, thm_id1: lean_types::lean::meta::tactic::simp::simp_theorems::Origin) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems = "l_Lean_Meta_SimpTheorems_eraseCore";
     /// `Lean.Meta.SimpTheoremsArray.addTheorem`
+    #[slot]
     pub fn add_theorem(m: &mut lean_types::monad::MetaM<'_>, thms_array0: lean_obj::LArray<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems>, id1: lean_types::lean::meta::tactic::simp::simp_theorems::Origin, h2: lean_types::lean::expr::Expr, config3: lean_types::lean::meta::basic::ConfigWithKey) -> core::result::Result<lean_obj::LArray<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems>, lean_types::lean::exception::Exception> = "l_Lean_Meta_SimpTheoremsArray_addTheorem"(thms_array0, id1, h2, config3, m..4);
     /// `_private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.eraseFwdIfBwd`
+    #[slot]
     pub fn erase_fwd_if_bwd(d0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, e1: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems = "l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_eraseFwdIfBwd";
     /// `Lean.Meta.SimpTheoremsArray.eraseTheorem`
+    #[slot]
     pub fn erase_theorem(thms_array0: lean_obj::LArray<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems>, thm_id1: lean_types::lean::meta::tactic::simp::simp_theorems::Origin) -> lean_obj::LArray<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems> = "l_Lean_Meta_SimpTheoremsArray_eraseTheorem";
 }
 lean_obj::global! {

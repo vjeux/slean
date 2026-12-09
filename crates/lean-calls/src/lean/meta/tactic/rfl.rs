@@ -206,8 +206,10 @@
 // skipped `_private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._lam_4.«_@».Lean.Meta.Tactic.Rfl.914023288._hygCtx._hyg.2._boxed`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.MVarId.liftReflToEq`
+    #[slot]
     pub fn lift_refl_to_eq(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::lean::expr::MVarId, lean_types::lean::exception::Exception> = "l_Lean_MVarId_liftReflToEq"(mvar_id0, m..4);
     /// `Lean.MVarId.applyRfl`
+    #[slot]
     pub fn apply_rfl(m: &mut lean_types::monad::MetaM<'_>, goal0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_MVarId_applyRfl"(goal0, m..4);
 }
 lean_obj::global! {

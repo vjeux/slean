@@ -3,50 +3,73 @@
 // skipped `Lean.TransformStep.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `_private.Lean.Meta.Transform.0.Lean.Meta.transformWithCache.visit`
+    #[slot]
     pub fn transform_with_cache_visit<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, T0>, inst3: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, T0>, pre4: lean_obj::Obj, post5: lean_obj::Obj, used_let_only6: bool, skip_const_in_app7: bool, skip_instances8: bool, x9: lean_types::init::system::st::STWorld<T0>, x10: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, T0>, e11: lean_types::lean::expr::Expr, a12: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::expr::ExprStructEq, lean_types::lean::expr::Expr>>) -> T0 = "l___private_Lean_Meta_Transform_0__Lean_Meta_transformWithCache_visit"(_, inst1, inst2, inst3, pre4, post5, used_let_only6, skip_const_in_app7, skip_instances8, x9, x10, e11, a12);
     /// `Lean.Meta.erasePatternRefAnnotations`
+    #[slot]
     pub fn erase_pattern_ref_annotations(m: &mut lean_types::monad::CoreM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_erasePatternRefAnnotations"(e0, m..2);
     /// `_private.Lean.Meta.Transform.0.Lean.Meta.transformWithCache.visit.visitPost`
+    #[slot]
     pub fn visit_visit_post<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, T0>, inst3: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, T0>, pre4: lean_obj::Obj, post5: lean_obj::Obj, used_let_only6: bool, skip_const_in_app7: bool, skip_instances8: bool, x9: lean_types::init::system::st::STWorld<T0>, x10: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, T0>, e11: lean_types::lean::expr::Expr, a12: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::expr::ExprStructEq, lean_types::lean::expr::Expr>>) -> T0 = "l___private_Lean_Meta_Transform_0__Lean_Meta_transformWithCache_visit_visitPost"(_, inst1, inst2, inst3, pre4, post5, used_let_only6, skip_const_in_app7, skip_instances8, x9, x10, e11, a12);
     /// `Lean.Meta.unfoldDeclsFrom`
+    #[slot]
     pub fn unfold_decls_from(m: &mut lean_types::monad::CoreM<'_>, bigger_env0: lean_types::lean::environment::LeanEnvironment, e1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_unfoldDeclsFrom"(bigger_env0, e1, m..2);
     /// `Lean.Meta.zetaDeltaFVars`
+    #[slot]
     pub fn zeta_delta_f_vars(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr, fvars1: lean_obj::LArray<lean_types::lean::expr::FVarId>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_zetaDeltaFVars"(e0, fvars1, m..4);
     /// `Lean.Core.transform`
+    #[slot]
     pub fn core_transform<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, T0>, inst3: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, T0>, input4: lean_types::lean::expr::Expr, pre5: lean_obj::Obj, post6: lean_obj::Obj) -> T0 = "l_Lean_Core_transform"(_, inst1, inst2, inst3, input4, pre5, post6);
     /// `Lean.Meta.transform`
+    #[slot]
     pub fn meta_transform<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, T0>, inst3: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, T0>, input4: lean_types::lean::expr::Expr, pre5: lean_obj::Obj, post6: lean_obj::Obj, used_let_only7: bool, skip_const_in_app8: bool) -> T0 = "l_Lean_Meta_transform"(_, inst1, inst2, inst3, input4, pre5, post6, used_let_only7, skip_const_in_app8);
     /// `Lean.Meta.eraseInaccessibleAnnotations`
+    #[slot]
     pub fn erase_inaccessible_annotations(m: &mut lean_types::monad::CoreM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_eraseInaccessibleAnnotations"(e0, m..2);
     /// `_private.Lean.Meta.Transform.0.Lean.Meta.transformWithCache.visit.visitLet`
+    #[slot]
     pub fn visit_let<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, T0>, inst3: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, T0>, pre4: lean_obj::Obj, post5: lean_obj::Obj, used_let_only6: bool, skip_const_in_app7: bool, skip_instances8: bool, x9: lean_types::init::system::st::STWorld<T0>, x10: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, T0>, fvars11: lean_obj::LArray<lean_types::lean::expr::Expr>, e12: lean_types::lean::expr::Expr, a13: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::expr::ExprStructEq, lean_types::lean::expr::Expr>>) -> T0 = "l___private_Lean_Meta_Transform_0__Lean_Meta_transformWithCache_visit_visitLet"(_, inst1, inst2, inst3, pre4, post5, used_let_only6, skip_const_in_app7, skip_instances8, x9, x10, fvars11, e12, a13);
     /// `Lean.Meta.unfoldIfArgIsAppOf`
+    #[slot]
     pub fn unfold_if_arg_is_app_of(m: &mut lean_types::monad::CoreM<'_>, fn_names0: lean_obj::LArray<lean_types::init::prelude::Name>, num_section_vars1: lean_obj::Nat, e2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_unfoldIfArgIsAppOf"(fn_names0, num_section_vars1, e2, m..2);
     /// `Lean.Meta.transformWithCache`
+    #[slot]
     pub fn transform_with_cache<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, T0>, inst3: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, T0>, input4: lean_types::lean::expr::Expr, cache5: lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::expr::ExprStructEq, lean_types::lean::expr::Expr>, pre6: lean_obj::Obj, post7: lean_obj::Obj, used_let_only8: bool, skip_const_in_app9: bool, skip_instances10: bool) -> T0 = "l_Lean_Meta_transformWithCache"(_, inst1, inst2, inst3, input4, cache5, pre6, post7, used_let_only8, skip_const_in_app9, skip_instances10);
     /// `Lean.Core.betaReduce`
+    #[slot]
     pub fn beta_reduce(m: &mut lean_types::monad::CoreM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Core_betaReduce"(e0, m..2);
     /// `_private.Lean.Meta.Transform.0.Lean.Core.transform.visit.visitPost`
+    #[slot]
     pub fn visit_visit_post_private<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, T0>, inst3: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, T0>, pre4: lean_obj::Obj, post5: lean_obj::Obj, x6: lean_types::init::system::st::STWorld<T0>, x7: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, T0>, e8: lean_types::lean::expr::Expr, a9: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::expr::ExprStructEq, lean_types::lean::expr::Expr>>) -> T0 = "l___private_Lean_Meta_Transform_0__Lean_Core_transform_visit_visitPost"(_, inst1, inst2, inst3, pre4, post5, x6, x7, e8, a9);
     /// `Lean.TransformStep.done.elim`
+    #[slot]
     pub fn done_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::transform::TransformStep, done3: lean_obj::Obj) -> T0 = "l_Lean_TransformStep_done_elim"(_, t1, _, done3);
     /// `_private.Lean.Meta.Transform.0.Lean.Meta.unfoldIfArgIsAppOf.isInterestingArg`
+    #[slot]
     pub fn is_interesting_arg(fn_names0: &lean_obj::LArray<lean_types::init::prelude::Name>, num_section_vars1: &lean_obj::Nat, a2: lean_types::lean::expr::Expr) -> bool = "l___private_Lean_Meta_Transform_0__Lean_Meta_unfoldIfArgIsAppOf_isInterestingArg";
     /// `_private.Lean.Meta.Transform.0.Lean.Core.transform.visit`
+    #[slot]
     pub fn transform_visit<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, T0>, inst3: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, T0>, pre4: lean_obj::Obj, post5: lean_obj::Obj, x6: lean_types::init::system::st::STWorld<T0>, x7: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, T0>, e8: lean_types::lean::expr::Expr, a9: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::expr::ExprStructEq, lean_types::lean::expr::Expr>>) -> T0 = "l___private_Lean_Meta_Transform_0__Lean_Core_transform_visit"(_, inst1, inst2, inst3, pre4, post5, x6, x7, e8, a9);
     /// `Lean.TransformStep.visit.elim`
+    #[slot]
     pub fn visit_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::transform::TransformStep, visit3: lean_obj::Obj) -> T0 = "l_Lean_TransformStep_visit_elim"(_, t1, _, visit3);
     /// `_private.Lean.Meta.Transform.0.Lean.Meta.transformWithCache.visit.visitForall`
+    #[slot]
     pub fn visit_forall<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, T0>, inst3: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, T0>, pre4: lean_obj::Obj, post5: lean_obj::Obj, used_let_only6: bool, skip_const_in_app7: bool, skip_instances8: bool, x9: lean_types::init::system::st::STWorld<T0>, x10: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, T0>, fvars11: lean_obj::LArray<lean_types::lean::expr::Expr>, e12: lean_types::lean::expr::Expr, a13: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::expr::ExprStructEq, lean_types::lean::expr::Expr>>) -> T0 = "l___private_Lean_Meta_Transform_0__Lean_Meta_transformWithCache_visit_visitForall"(_, inst1, inst2, inst3, pre4, post5, used_let_only6, skip_const_in_app7, skip_instances8, x9, x10, fvars11, e12, a13);
     /// `Lean.instReprTransformStep.repr`
+    #[slot]
     pub fn repr(x0: lean_types::lean::meta::transform::TransformStep, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_instReprTransformStep_repr";
     /// `_private.Lean.Meta.Transform.0.Lean.Meta.transformWithCache.visit.visitLambda`
+    #[slot]
     pub fn visit_lambda<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, T0>, inst3: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, T0>, pre4: lean_obj::Obj, post5: lean_obj::Obj, used_let_only6: bool, skip_const_in_app7: bool, skip_instances8: bool, x9: lean_types::init::system::st::STWorld<T0>, x10: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, T0>, fvars11: lean_obj::LArray<lean_types::lean::expr::Expr>, e12: lean_types::lean::expr::Expr, a13: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::expr::ExprStructEq, lean_types::lean::expr::Expr>>) -> T0 = "l___private_Lean_Meta_Transform_0__Lean_Meta_transformWithCache_visit_visitLambda"(_, inst1, inst2, inst3, pre4, post5, used_let_only6, skip_const_in_app7, skip_instances8, x9, x10, fvars11, e12, a13);
     /// `Lean.TransformStep.continue.elim`
+    #[slot]
     pub fn r_continue_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::transform::TransformStep, r_continue3: lean_obj::Obj) -> T0 = "l_Lean_TransformStep_continue_elim"(_, t1, _, r_continue3);
     /// `Lean.Meta.zetaReduce`
+    #[slot]
     pub fn zeta_reduce(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr, zeta_delta1: bool, zeta_have2: bool, beta3: bool) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_zetaReduce"(e0, zeta_delta1, zeta_have2, beta3, m..4);
     /// `Lean.TransformStep.ctorElim`
+    #[slot]
     pub fn ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::meta::transform::TransformStep, k4: lean_obj::Obj) -> T0 = "l_Lean_TransformStep_ctorElim"(_, ctor_idx1, t2, _, k4);
 }
 lean_obj::global! {

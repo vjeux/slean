@@ -30,62 +30,91 @@
 // skipped `Lean.Meta.SplitKind.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.FindSplitImpl.isCandidate?`
+    #[slot]
     pub fn is_candidate_q(env0: lean_types::lean::environment::LeanEnvironment, ctx1: &lean_types::lean::meta::tactic::split_if::Context, e2: lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::lean::expr::Expr> = "l___private_Lean_Meta_Tactic_SplitIf_0__Lean_Meta_FindSplitImpl_isCandidate_x3f";
     /// `_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.getNumIndices`
+    #[slot]
     pub fn get_num_indices(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_obj::Nat, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_SplitIf_0__Lean_Meta_getNumIndices"(mvar_id0, m..4);
     /// `Lean.Meta.simpIfLocalDecl`
+    #[slot]
     pub fn simp_if_local_decl(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, fvar_id1: lean_types::lean::expr::FVarId, use_new_semantics2: bool) -> core::result::Result<lean_types::lean::expr::MVarId, lean_types::lean::exception::Exception> = "l_Lean_Meta_simpIfLocalDecl"(mvar_id0, fvar_id1, use_new_semantics2, m..4);
     /// `_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.SplitIf.discharge?`
+    #[slot]
     pub fn discharge_q(m: &mut lean_types::monad::MetaSimpM<'_>, num_indices0: &lean_obj::Nat, use_decide1: bool, a2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_SplitIf_0__Lean_Meta_SplitIf_discharge_x3f"(num_indices0, use_decide1, a2, m..7);
     /// `_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.FindSplitImpl.visit.visitApp?`
+    #[slot]
     pub fn visit_app_q(e0: lean_types::lean::expr::Expr, a1: &lean_types::lean::meta::tactic::split_if::Context, a2: lean_obj::Obj, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Prod<lean_types::Option<lean_types::lean::expr::Expr>, lean_obj::Obj>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_SplitIf_0__Lean_Meta_FindSplitImpl_visit_visitApp_x3f";
     /// `_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.SplitIf.getBinderName`
+    #[slot]
     pub fn get_binder_name(m: &mut lean_types::monad::MetaM<'_>, e0: &lean_types::lean::expr::Expr) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_SplitIf_0__Lean_Meta_SplitIf_getBinderName"(e0, m..4);
     /// `Lean.Meta.SplitKind.considerIte`
+    #[slot]
     pub fn consider_ite(a0: u8) -> bool = "l_Lean_Meta_SplitKind_considerIte";
     /// `_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.SplitIf.reduceIte'`
+    #[slot]
     pub fn reduce_ite_prime(m: &mut lean_types::monad::MetaSimpM<'_>, num_indices0: &lean_obj::Nat, use_decide_bool1: bool, a2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Step, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_SplitIf_0__Lean_Meta_SplitIf_reduceIte_x27"(num_indices0, use_decide_bool1, a2, m..7);
     /// `Lean.Meta.SplitKind.both.elim`
+    #[slot]
     pub fn both_elim<T0: lean_obj::Value>(t1: u8, both3: &T0) -> T0 = "l_Lean_Meta_SplitKind_both_elim"(_, t1, _, both3);
     /// `Lean.Meta.splitIfTarget?`
+    #[slot]
     pub fn split_if_target_q(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, h_name_q1: lean_types::Option<lean_types::init::prelude::Name>, use_new_semantics2: bool) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::lean::meta::tactic::cases::ByCasesSubgoal, lean_types::lean::meta::tactic::cases::ByCasesSubgoal>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_splitIfTarget_x3f"(mvar_id0, h_name_q1, use_new_semantics2, m..4);
     /// `Lean.Meta.splitIfLocalDecl?`
+    #[slot]
     pub fn split_if_local_decl_q(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, fvar_id1: lean_types::lean::expr::FVarId, h_name_q2: lean_types::Option<lean_types::init::prelude::Name>) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::lean::expr::MVarId, lean_types::lean::expr::MVarId>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_splitIfLocalDecl_x3f"(mvar_id0, fvar_id1, h_name_q2, m..4);
     /// `Lean.Meta.SplitIf.getSimpContext`
+    #[slot]
     pub fn get_simp_context(m: &mut lean_types::monad::MetaM<'_>) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Context, lean_types::lean::exception::Exception> = "l_Lean_Meta_SplitIf_getSimpContext"(m..4);
     /// `Lean.Meta.SplitIf.mkDischarge?`
+    #[slot]
     pub fn mk_discharge_q(m: &mut lean_types::monad::MetaM<'_>, use_decide0: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_SplitIf_mkDischarge_x3f"(use_decide0, m..4);
     /// `Lean.Meta.simpIfTarget`
+    #[slot]
     pub fn simp_if_target(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, use_decide1: bool, use_new_semantics2: bool) -> core::result::Result<lean_types::lean::expr::MVarId, lean_types::lean::exception::Exception> = "l_Lean_Meta_simpIfTarget"(mvar_id0, use_decide1, use_new_semantics2, m..4);
     /// `_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.findSplit?.find?.unsafe_1`
+    #[slot]
     pub fn unsafe_1(m: &mut lean_types::monad::MetaM<'_>, kind0: u8, exception_set1: lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::Expr>, e2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_SplitIf_0__Lean_Meta_findSplit_x3f_find_x3f_unsafe__1"(kind0, exception_set1, e2, m..4);
     /// `Lean.Meta.SplitKind.ctorElim`
+    #[slot]
     pub fn ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l_Lean_Meta_SplitKind_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.findIfToSplit?`
+    #[slot]
     pub fn find_if_to_split_q(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_SplitIf_0__Lean_Meta_findIfToSplit_x3f"(e0, m..4);
     /// `_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.findSplit?.find?`
+    #[slot]
     pub fn find_q(m: &mut lean_types::monad::MetaM<'_>, kind0: u8, exception_set1: lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::Expr>, e2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_SplitIf_0__Lean_Meta_findSplit_x3f_find_x3f"(kind0, exception_set1, e2, m..4);
     /// `Lean.Meta.findSplit?`
+    #[slot]
     pub fn find_split_q(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr, kind1: u8, exception_set2: lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_findSplit_x3f"(e0, kind1, exception_set2, m..4);
     /// `Lean.Meta.SplitKind.match.elim`
+    #[slot]
     pub fn r_match_elim<T0: lean_obj::Value>(t1: u8, r_match3: &T0) -> T0 = "l_Lean_Meta_SplitKind_match_elim"(_, t1, _, r_match3);
     /// `_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.SplitIf.reduceDIte'`
+    #[slot]
     pub fn reduce_d_ite_prime(m: &mut lean_types::monad::MetaSimpM<'_>, num_indices0: &lean_obj::Nat, use_decide_bool1: bool, a2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Step, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_SplitIf_0__Lean_Meta_SplitIf_reduceDIte_x27"(num_indices0, use_decide_bool1, a2, m..7);
     /// `Lean.Meta.SplitKind.considerMatch`
+    #[slot]
     pub fn consider_match(a0: u8) -> bool = "l_Lean_Meta_SplitKind_considerMatch";
     /// `Lean.Meta.FindSplitImpl.checkVisited`
+    #[slot]
     pub fn check_visited(e0: lean_types::lean::expr::Expr, a1: &lean_types::lean::meta::tactic::split_if::Context, a2: lean_obj::Obj, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Prod<lean_types::Option<lean_obj::Obj>, lean_obj::Obj>, lean_types::lean::exception::Exception> = "l_Lean_Meta_FindSplitImpl_checkVisited";
     /// `_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.SplitIf.getSimprocs`
+    #[slot]
     pub fn get_simprocs(m: &mut lean_types::monad::MetaM<'_>, num_indices0: lean_obj::Nat, use_decide1: bool) -> core::result::Result<lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_SplitIf_0__Lean_Meta_SplitIf_getSimprocs"(num_indices0, use_decide1, m..4);
     /// `Lean.Meta.SplitKind.ite.elim`
+    #[slot]
     pub fn ite_elim<T0: lean_obj::Value>(t1: u8, ite3: &T0) -> T0 = "l_Lean_Meta_SplitKind_ite_elim"(_, t1, _, ite3);
     /// `_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.findSplit?.go`
+    #[slot]
     pub fn go(m: &mut lean_types::monad::MetaM<'_>, kind0: u8, exception_set1: lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::Expr>, e2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_SplitIf_0__Lean_Meta_findSplit_x3f_go"(kind0, exception_set1, e2, m..4);
     /// `_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.SplitIf.getSimpContext'`
+    #[slot]
     pub fn get_simp_context_prime(m: &mut lean_types::monad::MetaM<'_>) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Context, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_SplitIf_0__Lean_Meta_SplitIf_getSimpContext_x27"(m..4);
     /// `Lean.Meta.FindSplitImpl.visit`
+    #[slot]
     pub fn visit(e0: lean_types::lean::expr::Expr, a1: &lean_types::lean::meta::tactic::split_if::Context, a2: lean_obj::Obj, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Prod<lean_types::Option<lean_types::lean::expr::Expr>, lean_obj::Obj>, lean_types::lean::exception::Exception> = "l_Lean_Meta_FindSplitImpl_visit";
     /// `Lean.Meta.SplitIf.splitIfAt?`
+    #[slot]
     pub fn split_if_at_q(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, e1: lean_types::lean::expr::Expr, h_name_q2: lean_types::Option<lean_types::init::prelude::Name>) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::lean::meta::tactic::cases::ByCasesSubgoal, lean_types::lean::meta::tactic::cases::ByCasesSubgoal>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_SplitIf_splitIfAt_x3f"(mvar_id0, e1, h_name_q2, m..4);
 }
 lean_obj::global! {

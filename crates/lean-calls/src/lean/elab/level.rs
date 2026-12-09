@@ -14,10 +14,13 @@
 // skipped `_private.Lean.Elab.Level.0.Lean.Elab.Level.initFn._closed_4._@.Lean.Elab.Level.2963254870._hygCtx._hyg.4`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.Elab.Level.elabLevel`
+    #[slot]
     pub fn elab_level(stx0: lean_types::init::prelude::Syntax, a1: lean_types::lean::elab::level::Context, a2: lean_types::lean::elab::level::State) -> lean_types::init::prelude::Result<lean_types::lean::exception::Exception, lean_types::lean::elab::level::State, lean_types::lean::level::Level> = "l_Lean_Elab_Level_elabLevel";
     /// `Lean.Elab.Level.mkFreshLevelMVar`
+    #[slot]
     pub fn mk_fresh_level_m_var(a0: &lean_types::lean::elab::level::Context, a1: lean_types::lean::elab::level::State) -> lean_types::init::prelude::Result<lean_types::lean::exception::Exception, lean_types::lean::elab::level::State, lean_types::lean::level::Level> = "l_Lean_Elab_Level_mkFreshLevelMVar";
     /// `_private.Lean.Elab.Level.0.Lean.Elab.Level.checkUniverseOffset`
+    #[slot]
     pub fn check_universe_offset<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::exception::MonadError<T0>, inst3: lean_types::lean::data::options::MonadOptions<T0>, n4: lean_obj::Nat) -> T0 = "l___private_Lean_Elab_Level_0__Lean_Elab_Level_checkUniverseOffset"(_, inst1, inst2, inst3, n4);
 }
 lean_obj::global! {

@@ -2,13 +2,18 @@
 // `Lean.Meta.GetUnfoldableConst`: 5 imports.
 lean_obj::import! {
     /// `Lean.Meta.canUnfoldDefault`
+    #[slot]
     pub fn can_unfold_default(m: &mut lean_types::monad::CoreM<'_>, cfg0: &lean_types::lean::meta::basic::Config, info1: &lean_types::lean::declaration::ConstantInfo) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_canUnfoldDefault"(cfg0, info1, m..2);
     /// `Lean.Meta.canUnfold`
+    #[slot]
     pub fn can_unfold(m: &mut lean_types::monad::MetaM<'_>, info0: lean_types::lean::declaration::ConstantInfo) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_canUnfold"(info0, m..4);
     /// `Lean.Meta.getUnfoldableConstNoEx?`
+    #[slot]
     pub fn get_unfoldable_const_no_ex_q(m: &mut lean_types::monad::MetaM<'_>, const_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_types::lean::declaration::ConstantInfo>, lean_types::lean::exception::Exception> = "l_Lean_Meta_getUnfoldableConstNoEx_x3f"(const_name0, m..4);
     /// `Lean.Meta.getUnfoldableConst?`
+    #[slot]
     pub fn get_unfoldable_const_q(m: &mut lean_types::monad::MetaM<'_>, const_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_types::lean::declaration::ConstantInfo>, lean_types::lean::exception::Exception> = "l_Lean_Meta_getUnfoldableConst_x3f"(const_name0, m..4);
     /// `Lean.Meta.canUnfoldAtMatcher`
+    #[slot]
     pub fn can_unfold_at_matcher(m: &mut lean_types::monad::CoreM<'_>, cfg0: &lean_types::lean::meta::basic::Config, info1: &lean_types::lean::declaration::ConstantInfo) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_canUnfoldAtMatcher"(cfg0, info1, m..2);
 }

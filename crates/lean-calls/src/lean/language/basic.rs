@@ -29,88 +29,130 @@
 // skipped `Lean.Language.Snapshot.desc._autoParam`: an auxiliary declaration (`_autoParam`)
 lean_obj::import! {
     /// `Lean.Language.SnapshotTask.ReportingRange.some.elim`
+    #[slot]
     pub fn some_elim<T0: lean_obj::Value>(t1: lean_types::lean::language::basic::ReportingRange, some3: lean_obj::Obj) -> T0 = "l_Lean_Language_SnapshotTask_ReportingRange_some_elim"(_, t1, _, some3);
     /// `Lean.Language.SnapshotTask.cancelRec`
+    #[slot]
     pub fn cancel_rec<T0: lean_obj::Value>(inst1: lean_types::lean::language::basic::ToSnapshotTree<T0>, t2: lean_types::lean::language::basic::SnapshotTask<T0>) -> lean_obj::Obj = "l_Lean_Language_SnapshotTask_cancelRec"(_, inst1, t2);
     /// `Lean.Language.instInhabitedTransformedSnap`
+    #[slot]
     pub fn inst_inhabited_transformed_snap<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Inhabited<T0>) -> lean_types::init::prelude::Inhabited<lean_types::lean::language::basic::TransformedSnap<T0>> = "l_Lean_Language_instInhabitedTransformedSnap"(_, inst1);
     /// `Lean.Language.Snapshot.Diagnostics.ofMessageLog`
+    #[slot]
     pub fn of_message_log(msg_log0: lean_types::lean::message::MessageLog) -> lean_types::lean::language::basic::Diagnostics = "l_Lean_Language_Snapshot_Diagnostics_ofMessageLog";
     /// `Lean.Language.SnapshotTask.ReportingRange.skip.elim`
+    #[slot]
     pub fn skip_elim<T0: lean_obj::Value>(t1: lean_types::lean::language::basic::ReportingRange, skip3: T0) -> T0 = "l_Lean_Language_SnapshotTask_ReportingRange_skip_elim"(_, t1, _, skip3);
     /// `Lean.Language.SnapshotTask.ofIO`
+    #[slot]
     pub fn of_io<T0: lean_obj::Value>(stx_q1: lean_types::Option<lean_types::init::prelude::Syntax>, cancel_tk_q2: lean_types::Option<lean_types::init::system::cancel_token::CancelToken>, reporting_range3: lean_types::lean::language::basic::ReportingRange, act4: lean_obj::Obj) -> lean_types::lean::language::basic::SnapshotTask<T0> = "l_Lean_Language_SnapshotTask_ofIO"(_, stx_q1, cancel_tk_q2, reporting_range3, act4);
     /// `Lean.Language.DynamicSnapshot.toTyped?`
+    #[slot]
     pub fn to_typed_q<T0: lean_obj::Value>(inst1: &lean_types::init::dynamic::TypeName<T0>, snap2: &lean_types::lean::language::basic::DynamicSnapshot) -> lean_types::Option<T0> = "l_Lean_Language_DynamicSnapshot_toTyped_x3f"(_, inst1, snap2);
     /// `Lean.Language.Snapshot.transform`
+    #[slot]
     pub fn snapshot_transform(s0: lean_types::lean::language::basic::Snapshot, a1: &lean_types::lean::language::basic::SnapshotTreeTransform) -> lean_obj::Obj = "l_Lean_Language_Snapshot_transform";
     /// `Lean.Language.SnapshotTree.getAll`
+    #[slot]
     pub fn get_all(s0: lean_types::lean::language::basic::SnapshotTree) -> lean_obj::LArray<lean_types::lean::language::basic::Snapshot> = "l_Lean_Language_SnapshotTree_getAll";
     /// `Lean.Language.SnapshotTask.bindIO`
+    #[slot]
     pub fn bind_io<T0: lean_obj::Value, T1: lean_obj::Value>(t2: lean_types::lean::language::basic::SnapshotTask<T0>, act3: lean_obj::Obj, stx_q4: lean_types::Option<lean_types::init::prelude::Syntax>, reporting_range5: lean_types::lean::language::basic::ReportingRange, cancel_tk_q6: lean_types::Option<lean_types::init::system::cancel_token::CancelToken>, sync7: bool) -> lean_types::lean::language::basic::SnapshotTask<T1> = "l_Lean_Language_SnapshotTask_bindIO"(_, _, t2, act3, stx_q4, reporting_range5, cancel_tk_q6, sync7);
     /// `Lean.Language.SnapshotTree.runAndReport`
+    #[slot]
     pub fn run_and_report(s0: lean_types::lean::language::basic::SnapshotTree, opts1: &lean_types::lean::data::options::Options, json2: bool, severity_overrides3: &lean_obj::Obj) -> core::result::Result<bool, lean_types::init::system::io_error::Error> = "l_Lean_Language_SnapshotTree_runAndReport";
     /// `Lean.Language.SnapshotTree.waitAll`
+    #[slot]
     pub fn wait_all(a0: lean_types::lean::language::basic::SnapshotTree) -> lean_types::Task<lean_obj::Obj> = "l_Lean_Language_SnapshotTree_waitAll";
     /// `Lean.Language.SnapshotTreeTransform.transformInfoTree?`
+    #[slot]
     pub fn transform_info_tree_q(trans0: lean_types::lean::language::basic::SnapshotTreeTransform, t1: lean_types::lean::elab::info_tree::types::InfoTree) -> lean_types::Option<lean_types::lean::elab::info_tree::types::InfoTree> = "l_Lean_Language_SnapshotTreeTransform_transformInfoTree_x3f";
     /// `Lean.Language.instInhabitedSnapshotTask.default`
+    #[slot]
     pub fn inst_inhabited_snapshot_task_default<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Inhabited<T0>) -> lean_types::lean::language::basic::SnapshotTask<T0> = "l_Lean_Language_instInhabitedSnapshotTask_default"(_, inst1);
     /// `_private.Lean.Language.Basic.0.Lean.Language.reportMessages`
+    #[slot]
     pub fn report_messages(msg_log0: lean_types::lean::message::MessageLog, opts1: &lean_types::lean::data::options::Options, json2: bool, severity_overrides3: &lean_obj::Obj, num_errors4: lean_obj::Nat) -> core::result::Result<lean_obj::Nat, lean_types::init::system::io_error::Error> = "l___private_Lean_Language_Basic_0__Lean_Language_reportMessages";
     /// `Lean.Language.SnapshotTask.transformWith`
+    #[slot]
     pub fn transform_with<T0: lean_obj::Value>(t1: lean_types::lean::language::basic::SnapshotTask<T0>, f2: lean_obj::Obj, a3: &lean_types::lean::language::basic::SnapshotTreeTransform) -> lean_obj::Obj = "l_Lean_Language_SnapshotTask_transformWith"(_, t1, f2, a3);
     /// `Lean.Language.SnapshotTask.get?`
+    #[slot]
     pub fn get_q<T0: lean_obj::Value>(t1: lean_types::lean::language::basic::SnapshotTask<T0>) -> lean_types::Option<T0> = "l_Lean_Language_SnapshotTask_get_x3f"(_, t1);
     /// `Lean.Language.mkIncrementalProcessor`
+    #[slot]
     pub fn mk_incremental_processor(process1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Language_mkIncrementalProcessor"(_, process1);
     /// `Lean.Language.SnapshotTask.finished`
+    #[slot]
     pub fn finished<T0: lean_obj::Value>(stx_q1: lean_types::Option<lean_types::init::prelude::Syntax>, a2: T0) -> lean_types::lean::language::basic::SnapshotTask<T0> = "l_Lean_Language_SnapshotTask_finished"(_, stx_q1, a2);
     /// `Lean.Language.SnapshotTreeTransform.transformSyntax`
+    #[slot]
     pub fn transform_syntax(trans0: lean_types::lean::language::basic::SnapshotTreeTransform, stx1: lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax = "l_Lean_Language_SnapshotTreeTransform_transformSyntax";
     /// `Lean.Language.toSnapshotTree`
+    #[slot]
     pub fn to_snapshot_tree<T0: lean_obj::Value>(inst1: lean_types::lean::language::basic::ToSnapshotTree<T0>, a2: T0) -> lean_types::lean::language::basic::SnapshotTree = "l_Lean_Language_toSnapshotTree"(_, inst1, a2);
     /// `Lean.Language.diagnosticsOfHeaderError`
+    #[slot]
     pub fn diagnostics_of_header_error(msg0: lean_obj::LString, a1: &lean_types::lean::language::basic::ProcessingContext) -> lean_types::lean::language::basic::Diagnostics = "l_Lean_Language_diagnosticsOfHeaderError";
     /// `Lean.Language.SnapshotTreeTransform.transformInfoTree`
+    #[slot]
     pub fn transform_info_tree(trans0: lean_types::lean::language::basic::SnapshotTreeTransform, t1: lean_types::lean::elab::info_tree::types::InfoTree) -> lean_types::lean::elab::info_tree::types::InfoTree = "l_Lean_Language_SnapshotTreeTransform_transformInfoTree";
     /// `Lean.Language.SnapshotTask.ReportingRange.ofOptionInheriting`
+    #[slot]
     pub fn of_option_inheriting(a0: lean_types::Option<lean_types::lean::syntax::Range>) -> lean_types::lean::language::basic::ReportingRange = "l_Lean_Language_SnapshotTask_ReportingRange_ofOptionInheriting";
     /// `Lean.Language.instToSnapshotTreeOption`
+    #[slot]
     pub fn inst_to_snapshot_tree_option<T0: lean_obj::Value>(inst1: lean_types::lean::language::basic::ToSnapshotTree<T0>) -> lean_types::lean::language::basic::ToSnapshotTree<lean_types::Option<T0>> = "l_Lean_Language_instToSnapshotTreeOption"(_, inst1);
     /// `Lean.Language.SnapshotTask.defaultReportingRange`
+    #[slot]
     pub fn default_reporting_range(stx_q0: &lean_types::Option<lean_types::init::prelude::Syntax>) -> lean_types::lean::language::basic::ReportingRange = "l_Lean_Language_SnapshotTask_defaultReportingRange";
     /// `Lean.Language.DynamicSnapshot.ofTyped`
+    #[slot]
     pub fn of_typed<T0: lean_obj::Value>(inst1: lean_types::init::dynamic::TypeName<T0>, inst2: lean_types::lean::language::basic::ToSnapshotTree<T0>, val3: T0) -> lean_types::lean::language::basic::DynamicSnapshot = "l_Lean_Language_DynamicSnapshot_ofTyped"(_, inst1, inst2, val3);
     /// `Lean.Language.SnapshotTask.ReportingRange.ctorElim`
+    #[slot]
     pub fn ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::language::basic::ReportingRange, k4: lean_obj::Obj) -> T0 = "l_Lean_Language_SnapshotTask_ReportingRange_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Language.SnapshotTask.ReportingRange.inherit.elim`
+    #[slot]
     pub fn inherit_elim<T0: lean_obj::Value>(t1: lean_types::lean::language::basic::ReportingRange, inherit3: T0) -> T0 = "l_Lean_Language_SnapshotTask_ReportingRange_inherit_elim"(_, t1, _, inherit3);
     /// `Lean.Language.instToSnapshotTreeTransformedSnap`
+    #[slot]
     pub fn inst_to_snapshot_tree_transformed_snap<T0: lean_obj::Value>(inst1: lean_types::lean::language::basic::ToSnapshotTree<T0>) -> lean_types::lean::language::basic::ToSnapshotTree<lean_types::lean::language::basic::TransformedSnap<T0>> = "l_Lean_Language_instToSnapshotTreeTransformedSnap"(_, inst1);
     /// `Lean.Language.TransformedSnap.compose`
+    #[slot]
     pub fn transformed_snap_compose<T0: lean_obj::Value>(outer1: lean_types::lean::language::basic::SnapshotTreeTransform, s2: lean_types::lean::language::basic::TransformedSnap<T0>) -> lean_types::lean::language::basic::TransformedSnap<T0> = "l_Lean_Language_TransformedSnap_compose"(_, outer1, s2);
     /// `Lean.Language.SnapshotTask.map`
+    #[slot]
     pub fn map<T0: lean_obj::Value, T1: lean_obj::Value>(t2: lean_types::lean::language::basic::SnapshotTask<T0>, f3: lean_obj::Obj, stx_q4: lean_types::Option<lean_types::init::prelude::Syntax>, reporting_range5: lean_types::lean::language::basic::ReportingRange, sync6: bool) -> lean_types::lean::language::basic::SnapshotTask<T1> = "l_Lean_Language_SnapshotTask_map"(_, _, t2, f3, stx_q4, reporting_range5, sync6);
     /// `Lean.Language.SnapshotTree.forM`
+    #[slot]
     pub fn for_m<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, s2: lean_types::lean::language::basic::SnapshotTree, f3: lean_obj::Obj) -> T0 = "l_Lean_Language_SnapshotTree_forM"(_, inst1, s2, f3);
     /// `Lean.Language.withHeaderExceptions`
+    #[slot]
     pub fn with_header_exceptions<T0: lean_obj::Value>(ex1: lean_obj::Obj, act2: lean_obj::Obj, a3: &lean_types::lean::language::basic::ProcessingContext) -> T0 = "l_Lean_Language_withHeaderExceptions"(_, ex1, act2, a3);
     /// `Lean.Language.SnapshotTask.get`
+    #[slot]
     pub fn get<T0: lean_obj::Value>(t1: lean_types::lean::language::basic::SnapshotTask<T0>) -> T0 = "l_Lean_Language_SnapshotTask_get"(_, t1);
     /// `Lean.Language.instInhabitedSnapshotTask`
+    #[slot]
     pub fn inst_inhabited_snapshot_task<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Inhabited<T0>) -> lean_types::init::prelude::Inhabited<lean_types::lean::language::basic::SnapshotTask<T0>> = "l_Lean_Language_instInhabitedSnapshotTask"(_, inst1);
     /// `Lean.Language.SnapshotTreeTransform.compose`
+    #[slot]
     pub fn snapshot_tree_transform_compose(outer0: lean_types::lean::language::basic::SnapshotTreeTransform, inner1: &lean_types::lean::language::basic::SnapshotTreeTransform) -> lean_types::lean::language::basic::SnapshotTreeTransform = "l_Lean_Language_SnapshotTreeTransform_compose";
     /// `Lean.Language.SnapshotTreeTransform.isIdentity`
+    #[slot]
     pub fn is_identity(trans0: &lean_types::lean::language::basic::SnapshotTreeTransform) -> bool = "l_Lean_Language_SnapshotTreeTransform_isIdentity";
     /// `Lean.Language.SnapshotTask.transform`
+    #[slot]
     pub fn snapshot_task_transform<T0: lean_obj::Value>(inst1: lean_types::lean::language::basic::ToSnapshotTree<T0>, t2: lean_types::lean::language::basic::SnapshotTask<T0>, a3: &lean_types::lean::language::basic::SnapshotTreeTransform) -> lean_obj::Obj = "l_Lean_Language_SnapshotTask_transform"(_, inst1, t2, a3);
     /// `Lean.Language.SnapshotTree.transform`
+    #[slot]
     pub fn snapshot_tree_transform(t0: lean_types::lean::language::basic::SnapshotTree, a1: &lean_types::lean::language::basic::SnapshotTreeTransform) -> lean_obj::Obj = "l_Lean_Language_SnapshotTree_transform";
     /// `_private.Lean.Language.Basic.0.Lean.Language.SnapshotTree.waitAll.go`
+    #[slot]
     pub fn go(a0: lean_types::List<lean_types::lean::language::basic::SnapshotTask<lean_types::lean::language::basic::SnapshotTree>>) -> lean_types::Task<lean_obj::Obj> = "l___private_Lean_Language_Basic_0__Lean_Language_SnapshotTree_waitAll_go";
     /// `Lean.Language.SnapshotTree.foldM`
+    #[slot]
     pub fn fold_m<T0: lean_obj::Value, T1: lean_obj::Value>(inst2: lean_types::init::prelude::Monad<T0>, s3: lean_types::lean::language::basic::SnapshotTree, f4: lean_obj::Obj, init5: T1) -> T0 = "l_Lean_Language_SnapshotTree_foldM"(_, _, inst2, s3, f4, init5);
 }
 lean_obj::global! {

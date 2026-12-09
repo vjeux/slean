@@ -3,54 +3,79 @@
 // skipped `_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC._aux_Lean_Meta_Tactic_Grind_AC_Proof___macroRules__private_Lean_Meta_Tactic_Grind_AC_Proof_0_Lean_Meta_Grind_AC_termDeclare!___1`: an auxiliary declaration (`_aux_Lean_Meta_Tactic_Grind_AC_Proof___macroRules__private_Lean_Meta_Tactic_Grind_AC_Proof_0_Lean_Meta_Grind_AC_termDeclare!___1`)
 lean_obj::import! {
     /// `_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.caching`
+    #[slot]
     pub fn caching<T0: lean_obj::Value>(m: &mut lean_types::monad::ACProofM<'_>, c1: &T0, k2: lean_obj::Obj) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Proof_0__Lean_Meta_Grind_AC_caching"(_, c1, k2, m..13);
     /// `Lean.Meta.Grind.AC.DiseqCnstr.setUnsat`
+    #[slot]
     pub fn set_unsat(m: &mut lean_types::monad::ACM<'_>, c0: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_AC_DiseqCnstr_setUnsat"(c0, m..11);
     /// `Lean.Meta.Grind.AC.mkExprEqSeqProof`
+    #[slot]
     pub fn mk_expr_eq_seq_proof(m: &mut lean_types::monad::ACProofM<'_>, e0: lean_types::init::grind::ac::Expr, c1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_AC_mkExprEqSeqProof"(e0, c1, m..13);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.getCommInst`
+    #[slot]
     pub fn get_comm_inst(m: &mut lean_types::monad::ACM<'_>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Proof_0__Lean_Meta_Grind_AC_getCommInst"(m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.getIdempotentInst`
+    #[slot]
     pub fn get_idempotent_inst(m: &mut lean_types::monad::ACM<'_>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Proof_0__Lean_Meta_Grind_AC_getIdempotentInst"(m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.mkACPrefix`
+    #[slot]
     pub fn mk_ac_prefix(m: &mut lean_types::monad::ACProofM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Proof_0__Lean_Meta_Grind_AC_mkACPrefix"(decl_name0, m..13);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.withProofContext`
+    #[slot]
     pub fn with_proof_context(m: &mut lean_types::monad::ACM<'_>, x0: lean_obj::Obj) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Proof_0__Lean_Meta_Grind_AC_withProofContext"(x0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.getContext`
+    #[slot]
     pub fn get_context(m: &mut lean_types::monad::ACProofM<'_>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Proof_0__Lean_Meta_Grind_AC_getContext"(m..13);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.mkADPrefix`
+    #[slot]
     pub fn mk_ad_prefix(m: &mut lean_types::monad::ACProofM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Proof_0__Lean_Meta_Grind_AC_mkADPrefix"(decl_name0, m..13);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.mkVarDecl`
+    #[slot]
     pub fn mk_var_decl(m: &mut lean_types::monad::ACProofM<'_>, x0: lean_obj::Nat) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Proof_0__Lean_Meta_Grind_AC_mkVarDecl"(x0, m..13);
     /// `Lean.Meta.Grind.AC.propagateEq`
+    #[slot]
     pub fn propagate_eq(m: &mut lean_types::monad::ACM<'_>, a0: lean_types::lean::expr::Expr, b1: lean_types::lean::expr::Expr, ea2: lean_types::init::grind::ac::Expr, eb3: lean_types::init::grind::ac::Expr, ca4: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr, cb5: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_AC_propagateEq"(a0, b1, ea2, eb3, ca4, cb5, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.mkPrefix`
+    #[slot]
     pub fn mk_prefix(m: &mut lean_types::monad::ACProofM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Proof_0__Lean_Meta_Grind_AC_mkPrefix"(decl_name0, m..13);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.mkAPrefix`
+    #[slot]
     pub fn mk_a_prefix(m: &mut lean_types::monad::ACProofM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Proof_0__Lean_Meta_Grind_AC_mkAPrefix"(decl_name0, m..13);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.mkACDPrefix`
+    #[slot]
     pub fn mk_acd_prefix(m: &mut lean_types::monad::ACProofM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Proof_0__Lean_Meta_Grind_AC_mkACDPrefix"(decl_name0, m..13);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.getNeutralInst`
+    #[slot]
     pub fn get_neutral_inst(m: &mut lean_types::monad::ACM<'_>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Proof_0__Lean_Meta_Grind_AC_getNeutralInst"(m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.mkContext`
+    #[slot]
     pub fn mk_context(m: &mut lean_types::monad::ACProofM<'_>, h0: &lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Proof_0__Lean_Meta_Grind_AC_mkContext"(h0, m..13);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.mkSeqDecl`
+    #[slot]
     pub fn mk_seq_decl(m: &mut lean_types::monad::ACProofM<'_>, s0: lean_types::init::grind::ac::Seq) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Proof_0__Lean_Meta_Grind_AC_mkSeqDecl"(s0, m..13);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.mkACIPrefix`
+    #[slot]
     pub fn mk_aci_prefix(m: &mut lean_types::monad::ACProofM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Proof_0__Lean_Meta_Grind_AC_mkACIPrefix"(decl_name0, m..13);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.withProofContext.go`
+    #[slot]
     pub fn go(m: &mut lean_types::monad::ACProofM<'_>, x0: lean_obj::Obj) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Proof_0__Lean_Meta_Grind_AC_withProofContext_go"(x0, m..13);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.mkExprDecl`
+    #[slot]
     pub fn mk_expr_decl(m: &mut lean_types::monad::ACProofM<'_>, e0: lean_types::init::grind::ac::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Proof_0__Lean_Meta_Grind_AC_mkExprDecl"(e0, m..13);
     /// `Lean.Meta.Grind.AC.EqCnstr.toExprProof`
+    #[slot]
     pub fn eq_cnstr_to_expr_proof(m: &mut lean_types::monad::ACProofM<'_>, c0: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_AC_EqCnstr_toExprProof"(c0, m..13);
     /// `Lean.Meta.Grind.AC.DiseqCnstr.toExprProof`
+    #[slot]
     pub fn diseq_cnstr_to_expr_proof(m: &mut lean_types::monad::ACProofM<'_>, c0: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_AC_DiseqCnstr_toExprProof"(c0, m..13);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.toContextExpr`
+    #[slot]
     pub fn to_context_expr(m: &mut lean_types::monad::ACM<'_>, vars0: lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Proof_0__Lean_Meta_Grind_AC_toContextExpr"(vars0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.mkAIPrefix`
+    #[slot]
     pub fn mk_ai_prefix(m: &mut lean_types::monad::ACProofM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Proof_0__Lean_Meta_Grind_AC_mkAIPrefix"(decl_name0, m..13);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.caching.unsafe_1`
+    #[slot]
     pub fn unsafe_1<T0: lean_obj::Value>(c1: &T0) -> u64 = "l___private_Lean_Meta_Tactic_Grind_AC_Proof_0__Lean_Meta_Grind_AC_caching_unsafe__1"(_, c1);
 }
 lean_obj::global! {

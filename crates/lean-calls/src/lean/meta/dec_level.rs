@@ -27,13 +27,18 @@
 // skipped `_private.Lean.Meta.DecLevel.0.Lean.Meta.initFn._closed_20._@.Lean.Meta.DecLevel.3263537904._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.Meta.getDecLevel?`
+    #[slot]
     pub fn get_dec_level_q(m: &mut lean_types::monad::MetaM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::level::Level>, lean_types::lean::exception::Exception> = "l_Lean_Meta_getDecLevel_x3f"(r_type0, m..4);
     /// `Lean.Meta.getDecLevel`
+    #[slot]
     pub fn get_dec_level(m: &mut lean_types::monad::MetaM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::level::Level, lean_types::lean::exception::Exception> = "l_Lean_Meta_getDecLevel"(r_type0, m..4);
     /// `Lean.Meta.decLevel?`
+    #[slot]
     pub fn dec_level_q(m: &mut lean_types::monad::MetaM<'_>, u0: lean_types::lean::level::Level) -> core::result::Result<lean_types::Option<lean_types::lean::level::Level>, lean_types::lean::exception::Exception> = "l_Lean_Meta_decLevel_x3f"(u0, m..4);
     /// `_private.Lean.Meta.DecLevel.0.Lean.Meta.decAux?`
+    #[slot]
     pub fn dec_aux_q(a0: lean_types::lean::level::Level, a1: bool, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Option<lean_types::lean::level::Level>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_DecLevel_0__Lean_Meta_decAux_x3f";
     /// `Lean.Meta.decLevel`
+    #[slot]
     pub fn dec_level(m: &mut lean_types::monad::MetaM<'_>, u0: lean_types::lean::level::Level) -> core::result::Result<lean_types::lean::level::Level, lean_types::lean::exception::Exception> = "l_Lean_Meta_decLevel"(u0, m..4);
 }

@@ -3,13 +3,18 @@
 // skipped `Lean.Meta.NativeEqTrueResult.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `_private.Lean.Meta.Native.0.Lean.Meta.nativeEqTrue.unsafe_1`
+    #[slot]
     pub fn unsafe_1(m: &mut lean_types::monad::MetaM<'_>, aux_decl_name0: lean_types::init::prelude::Name) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Native_0__Lean_Meta_nativeEqTrue_unsafe__1"(aux_decl_name0, m..4);
     /// `Lean.Meta.NativeEqTrueResult.ctorElim`
+    #[slot]
     pub fn ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::meta::native::NativeEqTrueResult, k4: lean_obj::Obj) -> T0 = "l_Lean_Meta_NativeEqTrueResult_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Meta.NativeEqTrueResult.notTrue.elim`
+    #[slot]
     pub fn not_true_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::native::NativeEqTrueResult, not_true3: T0) -> T0 = "l_Lean_Meta_NativeEqTrueResult_notTrue_elim"(_, t1, _, not_true3);
     /// `Lean.Meta.nativeEqTrue`
+    #[slot]
     pub fn native_eq_true(m: &mut lean_types::monad::MetaM<'_>, tactic_name0: lean_types::init::prelude::Name, e1: lean_types::lean::expr::Expr, axiom_decl_range_q2: &lean_types::Option<lean_types::init::prelude::Syntax>) -> core::result::Result<lean_types::lean::meta::native::NativeEqTrueResult, lean_types::lean::exception::Exception> = "l_Lean_Meta_nativeEqTrue"(tactic_name0, e1, axiom_decl_range_q2, m..4);
     /// `Lean.Meta.NativeEqTrueResult.success.elim`
+    #[slot]
     pub fn success_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::native::NativeEqTrueResult, success3: lean_obj::Obj) -> T0 = "l_Lean_Meta_NativeEqTrueResult_success_elim"(_, t1, _, success3);
 }

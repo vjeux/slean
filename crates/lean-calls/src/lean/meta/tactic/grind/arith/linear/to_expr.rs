@@ -2,8 +2,10 @@
 // `Lean.Meta.Tactic.Grind.Arith.Linear.ToExpr`: 2 imports.
 lean_obj::import! {
     /// `Lean.Meta.Grind.Arith.Linear.ofPoly`
+    #[slot]
     pub fn of_poly(p0: lean_types::init::grind::ordered::linarith::Poly) -> lean_types::lean::expr::Expr = "l_Lean_Meta_Grind_Arith_Linear_ofPoly";
     /// `Lean.Meta.Grind.Arith.Linear.ofLinExpr`
+    #[slot]
     pub fn of_lin_expr(e0: lean_types::init::grind::ordered::linarith::Expr) -> lean_types::lean::expr::Expr = "l_Lean_Meta_Grind_Arith_Linear_ofLinExpr";
 }
 lean_obj::global! {

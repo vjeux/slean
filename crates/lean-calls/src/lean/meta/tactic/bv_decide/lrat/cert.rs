@@ -2,10 +2,13 @@
 // `Lean.Meta.Tactic.BVDecide.LRAT.Cert`: 3 imports.
 lean_obj::import! {
     /// `Lean.Meta.Tactic.BVDecide.LratCert.ofFile`
+    #[slot]
     pub fn of_file(m: &mut lean_types::monad::CoreM<'_>, lrat_path0: &lean_types::init::system::file_path::FilePath, trim_proofs1: bool) -> core::result::Result<lean_obj::LString, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_LratCert_ofFile"(lrat_path0, trim_proofs1, m..2);
     /// `Lean.Meta.Tactic.BVDecide.LratCert.load`
+    #[slot]
     pub fn load(m: &mut lean_types::monad::CoreM<'_>, lrat_path0: &lean_types::init::system::file_path::FilePath, trim_proofs1: bool) -> core::result::Result<lean_obj::LArray<lean_types::lean_std::tactic::bv_decide::lrat::actions::Action<lean_obj::LArray<lean_obj::Int>, lean_obj::Nat>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_LratCert_load"(lrat_path0, trim_proofs1, m..2);
     /// `Lean.Meta.Tactic.BVDecide.runExternal`
+    #[slot]
     pub fn run_external(m: &mut lean_types::monad::CoreM<'_>, cnf0: lean_types::lean_std::sat::cnf::basic::CNF<lean_obj::Nat>, solver1: lean_types::init::system::file_path::FilePath, lrat_path2: lean_types::init::system::file_path::FilePath, trim_proofs3: bool, timeout4: lean_obj::Nat, binary_proofs5: bool, solver_mode6: u8) -> core::result::Result<lean_types::init::prelude::Except<lean_obj::LArray<lean_types::Prod<lean_types::Boxed<bool>, lean_obj::Nat>>, lean_obj::LString>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_runExternal"(cnf0, solver1, lrat_path2, trim_proofs3, timeout4, binary_proofs5, solver_mode6, m..2);
 }
 lean_obj::global! {

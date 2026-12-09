@@ -2,77 +2,114 @@
 // `Lean.Compiler.LCNF.InferType`: 37 imports.
 lean_obj::import! {
     /// `Lean.Compiler.LCNF.mkAuxLetDecl`
+    #[slot]
     pub fn mk_aux_let_decl(m: &mut lean_types::monad::CompilerM<'_>, pu0: u8, e1: lean_types::lean::compiler::lcnf::basic::LetValue, prefix_name2: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::compiler::lcnf::basic::LetDecl, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_mkAuxLetDecl"(pu0, e1, prefix_name2, m..4);
     /// `Lean.Compiler.LCNF.InferType.Pure.inferType`
+    #[slot]
     pub fn pure_infer_type(e0: lean_types::lean::expr::Expr, a1: &lean_types::lean::local_context::LocalContext, a2: &lean_types::lean::compiler::lcnf::compiler_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_InferType_Pure_inferType";
     /// `Lean.Compiler.LCNF.InferType.Pure.inferForallType`
+    #[slot]
     pub fn infer_forall_type(e0: lean_types::lean::expr::Expr, a1: &lean_types::lean::local_context::LocalContext, a2: &lean_types::lean::compiler::lcnf::compiler_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_InferType_Pure_inferForallType";
     /// `_private.Lean.Compiler.LCNF.InferType.0.Lean.Compiler.LCNF.mkAuxFunDeclAux`
+    #[slot]
     pub fn mk_aux_fun_decl_aux(m: &mut lean_types::monad::CompilerM<'_>, pu0: u8, params1: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Param>, code2: lean_types::lean::compiler::lcnf::basic::Code, prefix_name3: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::compiler::lcnf::basic::FunDecl, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_InferType_0__Lean_Compiler_LCNF_mkAuxFunDeclAux"(pu0, params1, code2, prefix_name3, m..4);
     /// `Lean.Compiler.LCNF.isErasedCompatible`
+    #[slot]
     pub fn is_erased_compatible(m: &mut lean_types::monad::CompilerM<'_>, r_type0: lean_types::lean::expr::Expr, pred_vars1: lean_obj::LArray<lean_types::Boxed<bool>>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_isErasedCompatible"(r_type0, pred_vars1, m..4);
     /// `Lean.Compiler.LCNF.Code.inferType`
+    #[slot]
     pub fn code_infer_type(m: &mut lean_types::monad::CompilerM<'_>, pu0: u8, code1: lean_types::lean::compiler::lcnf::basic::Code) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_Code_inferType"(pu0, code1, m..4);
     /// `Lean.Compiler.LCNF.InferType.Pure.inferAppType`
+    #[slot]
     pub fn pure_infer_app_type(e0: lean_types::lean::expr::Expr, a1: &lean_types::lean::local_context::LocalContext, a2: &lean_types::lean::compiler::lcnf::compiler_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_InferType_Pure_inferAppType";
     /// `Lean.Compiler.LCNF.InferType.Pure.inferLambdaType`
+    #[slot]
     pub fn infer_lambda_type(e0: lean_types::lean::expr::Expr, a1: &lean_types::lean::local_context::LocalContext, a2: &lean_types::lean::compiler::lcnf::compiler_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_InferType_Pure_inferLambdaType";
     /// `Lean.Compiler.LCNF.mkAuxJpDecl`
+    #[slot]
     pub fn mk_aux_jp_decl(m: &mut lean_types::monad::CompilerM<'_>, pu0: u8, params1: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Param>, code2: lean_types::lean::compiler::lcnf::basic::Code, prefix_name3: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::compiler::lcnf::basic::FunDecl, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_mkAuxJpDecl"(pu0, params1, code2, prefix_name3, m..4);
     /// `Lean.Compiler.LCNF.Arg.inferType`
+    #[slot]
     pub fn arg_infer_type(m: &mut lean_types::monad::CompilerM<'_>, pu0: u8, arg1: lean_types::lean::compiler::lcnf::basic::Arg) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_Arg_inferType"(pu0, arg1, m..4);
     /// `Lean.Compiler.LCNF.mkForallParams`
+    #[slot]
     pub fn lcnf_mk_forall_params(m: &mut lean_types::monad::CompilerM<'_>, pu0: u8, params1: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Param>, r_type2: &lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_mkForallParams"(pu0, params1, r_type2, m..4);
     /// `_private.Lean.Compiler.LCNF.InferType.0.Lean.Compiler.LCNF.InferType.Pure.inferLambdaType.go`
+    #[slot]
     pub fn infer_lambda_type_go(e0: lean_types::lean::expr::Expr, fvars1: lean_obj::LArray<lean_types::lean::expr::Expr>, all2: lean_obj::LArray<lean_types::lean::expr::Expr>, a3: lean_types::lean::local_context::LocalContext, a4: &lean_types::lean::compiler::lcnf::compiler_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_InferType_0__Lean_Compiler_LCNF_InferType_Pure_inferLambdaType_go";
     /// `Lean.Compiler.LCNF.Alt.inferType`
+    #[slot]
     pub fn alt_infer_type(m: &mut lean_types::monad::CompilerM<'_>, pu0: u8, alt1: lean_types::lean::compiler::lcnf::basic::Alt) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_Alt_inferType"(pu0, alt1, m..4);
     /// `_private.Lean.Compiler.LCNF.InferType.0.Lean.Compiler.LCNF.InferType.Pure.inferForallType.go`
+    #[slot]
     pub fn infer_forall_type_go(e0: lean_types::lean::expr::Expr, fvars1: lean_obj::LArray<lean_types::lean::expr::Expr>, a2: lean_types::lean::local_context::LocalContext, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_InferType_0__Lean_Compiler_LCNF_InferType_Pure_inferForallType_go";
     /// `Lean.Compiler.LCNF.InferType.Pure.inferLitValueType`
+    #[slot]
     pub fn infer_lit_value_type(value0: &lean_types::lean::compiler::lcnf::basic::LitValue) -> lean_types::lean::expr::Expr = "l_Lean_Compiler_LCNF_InferType_Pure_inferLitValueType";
     /// `Lean.Compiler.LCNF.inferAppType`
+    #[slot]
     pub fn lcnf_infer_app_type(m: &mut lean_types::monad::CompilerM<'_>, pu0: u8, fn_type1: lean_types::lean::expr::Expr, args2: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_inferAppType"(pu0, fn_type1, args2, m..4);
     /// `_private.Lean.Compiler.LCNF.InferType.0.Lean.Compiler.LCNF.Code.inferType.match_1.splitter`
+    #[slot]
     pub fn match_1_splitter<T0: lean_obj::Value>(code1: lean_types::lean::compiler::lcnf::basic::Code, h_12: lean_obj::Obj, h_23: lean_obj::Obj, h_34: lean_obj::Obj, h_45: lean_obj::Obj, h_56: lean_obj::Obj, h_67: lean_obj::Obj, h_78: lean_obj::Obj) -> T0 = "l___private_Lean_Compiler_LCNF_InferType_0__Lean_Compiler_LCNF_Code_inferType_match__1_splitter"(_, code1, h_12, h_23, h_34, h_45, h_56, h_67, h_78);
     /// `Lean.Compiler.LCNF.Code.inferParamType`
+    #[slot]
     pub fn infer_param_type(m: &mut lean_types::monad::CompilerM<'_>, pu0: u8, params1: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Param>, code2: lean_types::lean::compiler::lcnf::basic::Code) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_Code_inferParamType"(pu0, params1, code2, m..4);
     /// `Lean.Compiler.LCNF.mkCasesResultType`
+    #[slot]
     pub fn mk_cases_result_type(m: &mut lean_types::monad::CompilerM<'_>, pu0: u8, alts1: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Alt>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_mkCasesResultType"(pu0, alts1, m..4);
     /// `Lean.Compiler.LCNF.InferType.Pure.getLevel?`
+    #[slot]
     pub fn get_level_q(r_type0: lean_types::lean::expr::Expr, a1: &lean_types::lean::local_context::LocalContext, a2: &lean_types::lean::compiler::lcnf::compiler_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Option<lean_types::lean::level::Level>, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_InferType_Pure_getLevel_x3f";
     /// `_private.Lean.Compiler.LCNF.InferType.0.Lean.Compiler.LCNF.isErasedCompatible.go`
+    #[slot]
     pub fn is_erased_compatible_go(m: &mut lean_types::monad::CompilerM<'_>, r_type0: lean_types::lean::expr::Expr, pred_vars1: lean_obj::LArray<lean_types::Boxed<bool>>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_InferType_0__Lean_Compiler_LCNF_isErasedCompatible_go"(r_type0, pred_vars1, m..4);
     /// `Lean.Compiler.LCNF.InferType.Pure.withLocalDecl`
+    #[slot]
     pub fn with_local_decl<T0: lean_obj::Value>(binder_name1: lean_types::init::prelude::Name, r_type2: lean_types::lean::expr::Expr, binder_info3: u8, k4: lean_obj::Obj, a5: &lean_types::lean::local_context::LocalContext, a6: &lean_types::lean::compiler::lcnf::compiler_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a8: &lean_types::lean::core_m::Context, a9: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_InferType_Pure_withLocalDecl"(_, binder_name1, r_type2, binder_info3, k4, a5, a6, a7, a8, a9);
     /// `_private.Lean.Compiler.LCNF.InferType.0.Lean.Compiler.LCNF.Code.inferType.match_3.splitter`
+    #[slot]
     pub fn match_3_splitter<T0: lean_obj::Value>(pu1: u8, code2: lean_types::lean::compiler::lcnf::basic::Code, h_13: lean_obj::Obj, h_24: lean_obj::Obj) -> T0 = "l___private_Lean_Compiler_LCNF_InferType_0__Lean_Compiler_LCNF_Code_inferType_match__3_splitter"(_, pu1, code2, h_13, h_24);
     /// `Lean.Compiler.LCNF.InferType.Pure.inferLetValueType`
+    #[slot]
     pub fn infer_let_value_type(e0: lean_types::lean::compiler::lcnf::basic::LetValue, a1: &lean_types::lean::local_context::LocalContext, a2: &lean_types::lean::compiler::lcnf::compiler_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_InferType_Pure_inferLetValueType";
     /// `Lean.Compiler.LCNF.LetValue.inferType`
+    #[slot]
     pub fn let_value_infer_type(m: &mut lean_types::monad::CompilerM<'_>, pu0: u8, e1: lean_types::lean::compiler::lcnf::basic::LetValue) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_LetValue_inferType"(pu0, e1, m..4);
     /// `Lean.Compiler.LCNF.mkAuxJpDecl'`
+    #[slot]
     pub fn mk_aux_jp_decl_prime(m: &mut lean_types::monad::CompilerM<'_>, pu0: u8, param1: lean_types::lean::compiler::lcnf::basic::Param, code2: lean_types::lean::compiler::lcnf::basic::Code, prefix_name3: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::compiler::lcnf::basic::FunDecl, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_mkAuxJpDecl_x27"(pu0, param1, code2, prefix_name3, m..4);
     /// `Lean.Compiler.LCNF.InferType.Pure.inferConstType`
+    #[slot]
     pub fn infer_const_type(m: &mut lean_types::monad::CompilerM<'_>, decl_name0: lean_types::init::prelude::Name, us1: lean_types::List<lean_types::lean::level::Level>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_InferType_Pure_inferConstType"(decl_name0, us1, m..4);
     /// `Lean.Compiler.LCNF.InferType.Pure.mkForallParams`
+    #[slot]
     pub fn pure_mk_forall_params(params0: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Param>, r_type1: &lean_types::lean::expr::Expr, a2: &lean_types::lean::local_context::LocalContext, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_InferType_Pure_mkForallParams";
     /// `Lean.Compiler.LCNF.InferType.Pure.mkForallFVars`
+    #[slot]
     pub fn mk_forall_f_vars(xs0: &lean_obj::LArray<lean_types::lean::expr::Expr>, r_type1: &lean_types::lean::expr::Expr, a2: &lean_types::lean::local_context::LocalContext, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_InferType_Pure_mkForallFVars";
     /// `Lean.Compiler.LCNF.InferType.Pure.inferProjType`
+    #[slot]
     pub fn infer_proj_type(struct_name0: lean_types::init::prelude::Name, idx1: lean_obj::Nat, s2: lean_types::lean::expr::FVarId, a3: &lean_types::lean::local_context::LocalContext, a4: &lean_types::lean::compiler::lcnf::compiler_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_InferType_Pure_inferProjType";
     /// `Lean.Compiler.LCNF.inferType`
+    #[slot]
     pub fn lcnf_infer_type(m: &mut lean_types::monad::CompilerM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_inferType"(e0, m..4);
     /// `Lean.Compiler.LCNF.InferType.Pure.getBinderName`
+    #[slot]
     pub fn get_binder_name(fvar_id0: lean_types::lean::expr::FVarId, a1: &lean_types::lean::local_context::LocalContext, a2: &lean_types::lean::compiler::lcnf::compiler_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_InferType_Pure_getBinderName";
     /// `Lean.Compiler.LCNF.InferType.Pure.inferArgType`
+    #[slot]
     pub fn infer_arg_type(arg0: lean_types::lean::compiler::lcnf::basic::Arg, a1: &lean_types::lean::local_context::LocalContext, a2: &lean_types::lean::compiler::lcnf::compiler_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_InferType_Pure_inferArgType";
     /// `Lean.Compiler.LCNF.mkAuxFunDecl`
+    #[slot]
     pub fn mk_aux_fun_decl(m: &mut lean_types::monad::CompilerM<'_>, params0: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Param>, code1: lean_types::lean::compiler::lcnf::basic::Code, prefix_name2: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::compiler::lcnf::basic::FunDecl, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_mkAuxFunDecl"(params0, code1, prefix_name2, m..4);
     /// `Lean.Compiler.LCNF.InferType.Pure.getType`
+    #[slot]
     pub fn get_type(fvar_id0: lean_types::lean::expr::FVarId, a1: &lean_types::lean::local_context::LocalContext, a2: &lean_types::lean::compiler::lcnf::compiler_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_InferType_Pure_getType";
     /// `Lean.Compiler.LCNF.eqvTypes`
+    #[slot]
     pub fn eqv_types(a0: lean_types::lean::expr::Expr, b1: lean_types::lean::expr::Expr) -> bool = "l_Lean_Compiler_LCNF_eqvTypes";
     /// `Lean.Compiler.LCNF.InferType.Pure.inferAppTypeCore`
+    #[slot]
     pub fn infer_app_type_core(f_type0: lean_types::lean::expr::Expr, args1: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, a2: &lean_types::lean::local_context::LocalContext, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_InferType_Pure_inferAppTypeCore";
 }

@@ -2,17 +2,24 @@
 // `Lean.Util.InstantiateLevelParams`: 7 imports.
 lean_obj::import! {
     /// `_private.Lean.Util.InstantiateLevelParams.0.Lean.Expr.getParamSubstArray`
+    #[slot]
     pub fn get_param_subst_array(ps0: &lean_obj::LArray<lean_types::init::prelude::Name>, us1: &lean_obj::LArray<lean_types::lean::level::Level>, p_2: &lean_types::init::prelude::Name, i3: lean_obj::Nat) -> lean_types::Option<lean_types::lean::level::Level> = "l___private_Lean_Util_InstantiateLevelParams_0__Lean_Expr_getParamSubstArray";
     /// `Lean.Expr.instantiateLevelParamsCore`
+    #[slot]
     pub fn instantiate_level_params_core(s0: lean_obj::Obj, e1: &lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = "l_Lean_Expr_instantiateLevelParamsCore";
     /// `Lean.Expr.instantiateLevelParamsArray`
+    #[slot]
     pub fn instantiate_level_params_array(e0: &lean_types::lean::expr::Expr, param_names1: lean_obj::LArray<lean_types::init::prelude::Name>, lvls2: lean_obj::LArray<lean_types::lean::level::Level>) -> lean_types::lean::expr::Expr = "l_Lean_Expr_instantiateLevelParamsArray";
     /// `Lean.Expr.instantiateLevelParams`
+    #[slot]
     pub fn instantiate_level_params(e0: &lean_types::lean::expr::Expr, param_names1: lean_types::List<lean_types::init::prelude::Name>, lvls2: lean_types::List<lean_types::lean::level::Level>) -> lean_types::lean::expr::Expr = "l_Lean_Expr_instantiateLevelParams";
     /// `_private.Lean.Util.InstantiateLevelParams.0.Lean.Expr.instantiateLevelParamsCore.replaceFn`
+    #[slot]
     pub fn replace_fn(s0: lean_obj::Obj, e1: lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::lean::expr::Expr> = "l___private_Lean_Util_InstantiateLevelParams_0__Lean_Expr_instantiateLevelParamsCore_replaceFn";
     /// `Lean.Expr.instantiateLevelParamsNoCache`
+    #[slot]
     pub fn instantiate_level_params_no_cache(e0: lean_types::lean::expr::Expr, param_names1: lean_types::List<lean_types::init::prelude::Name>, lvls2: lean_types::List<lean_types::lean::level::Level>) -> lean_types::lean::expr::Expr = "l_Lean_Expr_instantiateLevelParamsNoCache";
     /// `_private.Lean.Util.InstantiateLevelParams.0.Lean.Expr.getParamSubst`
+    #[slot]
     pub fn get_param_subst(a0: &lean_types::List<lean_types::init::prelude::Name>, a1: &lean_types::List<lean_types::lean::level::Level>, a2: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::level::Level> = "l___private_Lean_Util_InstantiateLevelParams_0__Lean_Expr_getParamSubst";
 }

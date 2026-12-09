@@ -2,31 +2,45 @@
 // `Lean.Compiler.LCNF.Level`: 14 imports.
 lean_obj::import! {
     /// `Lean.Compiler.LCNF.CollectLevelParams.visitCode`
+    #[slot]
     pub fn visit_code(a0: lean_types::lean::compiler::lcnf::basic::Code, a1: lean_types::lean::util::collect_level_params::State) -> lean_types::lean::util::collect_level_params::State = "l_Lean_Compiler_LCNF_CollectLevelParams_visitCode";
     /// `Lean.Compiler.LCNF.CollectLevelParams.visitAlt`
+    #[slot]
     pub fn visit_alt(alt0: lean_types::lean::compiler::lcnf::basic::Alt, a1: lean_types::lean::util::collect_level_params::State) -> lean_types::lean::util::collect_level_params::State = "l_Lean_Compiler_LCNF_CollectLevelParams_visitAlt";
     /// `Lean.Compiler.LCNF.CollectLevelParams.visitArg`
+    #[slot]
     pub fn visit_arg(arg0: lean_types::lean::compiler::lcnf::basic::Arg, a1: lean_types::lean::util::collect_level_params::State) -> lean_types::lean::util::collect_level_params::State = "l_Lean_Compiler_LCNF_CollectLevelParams_visitArg";
     /// `Lean.Compiler.LCNF.Decl.setLevelParams`
+    #[slot]
     pub fn set_level_params(decl0: lean_types::lean::compiler::lcnf::basic::Decl) -> lean_types::lean::compiler::lcnf::basic::Decl = "l_Lean_Compiler_LCNF_Decl_setLevelParams";
     /// `Lean.Compiler.LCNF.CollectLevelParams.visitLetValue`
+    #[slot]
     pub fn visit_let_value(e0: lean_types::lean::compiler::lcnf::basic::LetValue, a1: lean_types::lean::util::collect_level_params::State) -> lean_types::lean::util::collect_level_params::State = "l_Lean_Compiler_LCNF_CollectLevelParams_visitLetValue";
     /// `Lean.Compiler.LCNF.CollectLevelParams.visitAlts`
+    #[slot]
     pub fn visit_alts(alts0: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Alt>, a1: lean_types::lean::util::collect_level_params::State) -> lean_types::lean::util::collect_level_params::State = "l_Lean_Compiler_LCNF_CollectLevelParams_visitAlts";
     /// `Lean.Compiler.LCNF.normLevelParams`
+    #[slot]
     pub fn norm_level_params(e0: lean_types::lean::expr::Expr) -> lean_types::Prod<lean_types::lean::expr::Expr, lean_types::List<lean_types::init::prelude::Name>> = "l_Lean_Compiler_LCNF_normLevelParams";
     /// `Lean.Compiler.LCNF.CollectLevelParams.visitDeclValue`
+    #[slot]
     pub fn visit_decl_value(a0: lean_types::lean::compiler::lcnf::basic::DeclValue, a1: lean_types::lean::util::collect_level_params::State) -> lean_types::lean::util::collect_level_params::State = "l_Lean_Compiler_LCNF_CollectLevelParams_visitDeclValue";
     /// `Lean.Compiler.LCNF.CollectLevelParams.visitType`
+    #[slot]
     pub fn visit_type(r_type0: lean_types::lean::expr::Expr, a1: lean_types::lean::util::collect_level_params::State) -> lean_types::lean::util::collect_level_params::State = "l_Lean_Compiler_LCNF_CollectLevelParams_visitType";
     /// `Lean.Compiler.LCNF.CollectLevelParams.visitParam`
+    #[slot]
     pub fn visit_param(p0: lean_types::lean::compiler::lcnf::basic::Param, a1: lean_types::lean::util::collect_level_params::State) -> lean_types::lean::util::collect_level_params::State = "l_Lean_Compiler_LCNF_CollectLevelParams_visitParam";
     /// `Lean.Compiler.LCNF.NormLevelParam.normLevel`
+    #[slot]
     pub fn norm_level(u0: lean_types::lean::level::Level, a1: lean_types::lean::compiler::lcnf::level::State) -> lean_obj::Obj = "l_Lean_Compiler_LCNF_NormLevelParam_normLevel";
     /// `Lean.Compiler.LCNF.CollectLevelParams.visitParams`
+    #[slot]
     pub fn visit_params(ps0: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Param>, a1: lean_types::lean::util::collect_level_params::State) -> lean_types::lean::util::collect_level_params::State = "l_Lean_Compiler_LCNF_CollectLevelParams_visitParams";
     /// `Lean.Compiler.LCNF.CollectLevelParams.visitArgs`
+    #[slot]
     pub fn visit_args(args0: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, a1: lean_types::lean::util::collect_level_params::State) -> lean_types::lean::util::collect_level_params::State = "l_Lean_Compiler_LCNF_CollectLevelParams_visitArgs";
     /// `Lean.Compiler.LCNF.NormLevelParam.normExpr`
+    #[slot]
     pub fn norm_expr(e0: lean_types::lean::expr::Expr, a1: lean_types::lean::compiler::lcnf::level::State) -> lean_obj::Obj = "l_Lean_Compiler_LCNF_NormLevelParam_normExpr";
 }

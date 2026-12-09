@@ -3,16 +3,22 @@
 // skipped `Lean.Expr.ReplaceLevelImpl.cacheSize`: a scalar constant (global! holds objects)
 lean_obj::import! {
     /// `Lean.Expr.ReplaceLevelImpl.replaceUnsafeM`
+    #[slot]
     pub fn replace_unsafe_m(f_q0: lean_obj::Obj, size1: usize, e2: lean_types::lean::expr::Expr, a3: lean_types::lean::util::replace_level::State) -> lean_obj::Obj = "l_Lean_Expr_ReplaceLevelImpl_replaceUnsafeM";
     /// `Lean.Expr.ReplaceLevelImpl.replaceUnsafe`
+    #[slot]
     pub fn replace_unsafe(f_q0: lean_obj::Obj, e1: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = "l_Lean_Expr_ReplaceLevelImpl_replaceUnsafe";
     /// `Lean.Level.replace`
+    #[slot]
     pub fn replace(f_q0: lean_obj::Obj, u1: lean_types::lean::level::Level) -> lean_types::lean::level::Level = "l_Lean_Level_replace";
     /// `_private.Lean.Util.ReplaceLevel.0.Lean.Expr.ReplaceLevelImpl.replaceUnsafeM.visit`
+    #[slot]
     pub fn visit(f_q0: lean_obj::Obj, size1: usize, e2: lean_types::lean::expr::Expr, a3: lean_types::lean::util::replace_level::State) -> lean_obj::Obj = "l___private_Lean_Util_ReplaceLevel_0__Lean_Expr_ReplaceLevelImpl_replaceUnsafeM_visit";
     /// `Lean.Expr.ReplaceLevelImpl.cache`
+    #[slot]
     pub fn cache(i0: usize, key1: lean_types::lean::expr::Expr, result2: lean_types::lean::expr::Expr, a3: lean_types::lean::util::replace_level::State) -> lean_obj::Obj = "l_Lean_Expr_ReplaceLevelImpl_cache";
     /// `Lean.Expr.replaceLevel`
+    #[slot]
     pub fn replace_level(f_q0: lean_obj::Obj, a1: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = "l_Lean_Expr_replaceLevel";
 }
 lean_obj::global! {

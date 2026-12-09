@@ -2,12 +2,16 @@
 // `Lean.Meta.Sym.ExprPtr`: 4 imports.
 lean_obj::import! {
     /// `Lean.Meta.Sym.isSameExpr`
+    #[slot]
     pub fn is_same_expr(a0: &lean_types::lean::expr::Expr, b1: &lean_types::lean::expr::Expr) -> bool = "l_Lean_Meta_Sym_isSameExpr";
     /// `_private.Lean.Meta.Sym.ExprPtr.0.Lean.Meta.Sym.isSameExpr.unsafe_1`
+    #[slot]
     pub fn is_same_expr_unsafe_1(a0: &lean_types::lean::expr::Expr, b1: &lean_types::lean::expr::Expr) -> bool = "l___private_Lean_Meta_Sym_ExprPtr_0__Lean_Meta_Sym_isSameExpr_unsafe__1";
     /// `Lean.Meta.Sym.hashPtrExpr`
+    #[slot]
     pub fn hash_ptr_expr(e0: &lean_types::lean::expr::Expr) -> u64 = "l_Lean_Meta_Sym_hashPtrExpr";
     /// `Lean.Meta.Sym.hashPtrExpr.unsafe_1`
+    #[slot]
     pub fn hash_ptr_expr_unsafe_1(e0: &lean_types::lean::expr::Expr) -> u64 = "l_Lean_Meta_Sym_hashPtrExpr_unsafe__1";
 }
 lean_obj::global! {

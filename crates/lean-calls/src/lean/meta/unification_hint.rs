@@ -73,24 +73,34 @@
 // skipped `_private.Lean.Meta.UnificationHint.0.Lean.Meta.initFn._lam_0._closed_0._@.Lean.Meta.UnificationHint.3033092106._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `_private.Lean.Meta.UnificationHint.0.Lean.Meta.decodeUnificationHint`
+    #[slot]
     pub fn decode_unification_hint(e0: lean_types::lean::expr::Expr) -> lean_obj::Obj = "l___private_Lean_Meta_UnificationHint_0__Lean_Meta_decodeUnificationHint";
     /// `Lean.Meta.UnificationHints.add`
+    #[slot]
     pub fn add(hints0: lean_types::lean::meta::unification_hint::UnificationHints, e1: lean_types::lean::meta::unification_hint::UnificationHintEntry) -> lean_types::lean::meta::unification_hint::UnificationHints = "l_Lean_Meta_UnificationHints_add";
     /// `_private.Lean.Meta.UnificationHint.0.Lean.Meta.tryUnificationHints.isDefEqPattern`
+    #[slot]
     pub fn is_def_eq_pattern(m: &mut lean_types::monad::MetaM<'_>, p0: lean_types::lean::expr::Expr, e1: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_UnificationHint_0__Lean_Meta_tryUnificationHints_isDefEqPattern"(p0, e1, m..4);
     /// `_private.Lean.Meta.UnificationHint.0.Lean.Meta.decodeUnificationHint.decode`
+    #[slot]
     pub fn decode(e0: lean_types::lean::expr::Expr, cs1: lean_obj::LArray<lean_types::lean::meta::unification_hint::UnificationConstraint>) -> lean_obj::Obj = "l___private_Lean_Meta_UnificationHint_0__Lean_Meta_decodeUnificationHint_decode";
     /// `_private.Lean.Meta.UnificationHint.0.Lean.Meta.tryUnificationHints.tryCandidate`
+    #[slot]
     pub fn try_candidate(m: &mut lean_types::monad::MetaM<'_>, t0: lean_types::lean::expr::Expr, s1: lean_types::lean::expr::Expr, candidate2: lean_types::init::prelude::Name) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_UnificationHint_0__Lean_Meta_tryUnificationHints_tryCandidate"(t0, s1, candidate2, m..4);
     /// `_private.Lean.Meta.UnificationHint.0.Lean.Meta.decodeUnificationHint.decodeConstraint`
+    #[slot]
     pub fn decode_constraint(e0: lean_types::lean::expr::Expr) -> lean_obj::Obj = "l___private_Lean_Meta_UnificationHint_0__Lean_Meta_decodeUnificationHint_decodeConstraint";
     /// `Lean.Meta.tryUnificationHints`
+    #[slot]
     pub fn try_unification_hints(m: &mut lean_types::monad::MetaM<'_>, t0: lean_types::lean::expr::Expr, s1: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_tryUnificationHints"(t0, s1, m..4);
     /// `Lean.Meta.addUnificationHint`
+    #[slot]
     pub fn add_unification_hint(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name, kind1: u8) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_addUnificationHint"(decl_name0, kind1, m..4);
     /// `_private.Lean.Meta.UnificationHint.0.Lean.Meta.getRecordedHints`
+    #[slot]
     pub fn get_recorded_hints(m: &mut lean_types::monad::CoreM<'_>) -> core::result::Result<lean_types::lean::meta::unification_hint::UnificationHints, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_UnificationHint_0__Lean_Meta_getRecordedHints"(m..2);
     /// `_private.Lean.Meta.UnificationHint.0.Lean.Meta.validateHint`
+    #[slot]
     pub fn validate_hint(m: &mut lean_types::monad::MetaM<'_>, hint0: lean_types::lean::meta::unification_hint::UnificationHint) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_UnificationHint_0__Lean_Meta_validateHint"(hint0, m..4);
 }
 lean_obj::global! {

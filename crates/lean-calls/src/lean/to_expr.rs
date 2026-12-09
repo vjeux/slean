@@ -4,42 +4,61 @@
 // skipped `Lean.instToExprListOfToLevel._private_1`: an auxiliary declaration (`_private_1`)
 lean_obj::import! {
     /// `Lean.instToExprArrayOfToLevel`
+    #[slot]
     pub fn inst_to_expr_array_of_to_level<T0: lean_obj::Value>(inst1: lean_types::lean::to_level::ToLevel, inst2: lean_types::lean::to_expr::ToExpr<T0>) -> lean_types::lean::to_expr::ToExpr<lean_obj::LArray<T0>> = "l_Lean_instToExprArrayOfToLevel"(_, inst1, inst2);
     /// `Lean.instToExprRat.mkInt`
+    #[slot]
     pub fn mk_int(i0: &lean_obj::Int) -> lean_types::lean::expr::Expr = "l_Lean_instToExprRat_mkInt";
     /// `Lean.instToExprRat.mkNat`
+    #[slot]
     pub fn inst_to_expr_rat_mk_nat(n0: lean_obj::Nat) -> lean_types::lean::expr::Expr = "l_Lean_instToExprRat_mkNat";
     /// `_private.Lean.ToExpr.0.Lean.Name.toExprAux.isSimple`
+    #[slot]
     pub fn is_simple(n0: &lean_types::init::prelude::Name, sz1: lean_obj::Nat) -> bool = "l___private_Lean_ToExpr_0__Lean_Name_toExprAux_isSimple";
     /// `Lean.instToExprOptionOfToLevel`
+    #[slot]
     pub fn inst_to_expr_option_of_to_level<T0: lean_obj::Value>(inst1: lean_types::lean::to_level::ToLevel, inst2: lean_types::lean::to_expr::ToExpr<T0>) -> lean_types::lean::to_expr::ToExpr<lean_types::Option<T0>> = "l_Lean_instToExprOptionOfToLevel"(_, inst1, inst2);
     /// `Lean.instToExprInt32.mkNat`
+    #[slot]
     pub fn inst_to_expr_int32_mk_nat(n0: lean_obj::Nat) -> lean_types::lean::expr::Expr = "l_Lean_instToExprInt32_mkNat";
     /// `_private.Lean.ToExpr.0.Lean.List.toExprAux`
+    #[slot]
     pub fn list_to_expr_aux<T0: lean_obj::Value>(inst1: lean_types::lean::to_expr::ToExpr<T0>, nil_fn2: &lean_types::lean::expr::Expr, cons_fn3: lean_types::lean::expr::Expr, a4: lean_types::List<T0>) -> lean_types::lean::expr::Expr = "l___private_Lean_ToExpr_0__Lean_List_toExprAux"(_, inst1, nil_fn2, cons_fn3, a4);
     /// `Lean.instToExprProdOfToLevel`
+    #[slot]
     pub fn inst_to_expr_prod_of_to_level<T0: lean_obj::Value, T1: lean_obj::Value>(inst2: lean_types::lean::to_level::ToLevel, inst3: lean_types::lean::to_level::ToLevel, inst4: lean_types::lean::to_expr::ToExpr<T0>, inst5: lean_types::lean::to_expr::ToExpr<T1>) -> lean_types::lean::to_expr::ToExpr<lean_types::Prod<T0, T1>> = "l_Lean_instToExprProdOfToLevel"(_, _, inst2, inst3, inst4, inst5);
     /// `Lean.instToExprInt64.mkNat`
+    #[slot]
     pub fn inst_to_expr_int64_mk_nat(n0: lean_obj::Nat) -> lean_types::lean::expr::Expr = "l_Lean_instToExprInt64_mkNat";
     /// `_private.Lean.ToExpr.0.Lean.Name.toExprAux.mkStr`
+    #[slot]
     pub fn mk_str(n0: lean_types::init::prelude::Name, sz1: lean_obj::Nat, args2: lean_obj::LArray<lean_types::lean::expr::Expr>) -> lean_types::lean::expr::Expr = "l___private_Lean_ToExpr_0__Lean_Name_toExprAux_mkStr";
     /// `Lean.instToExprISize.mkNat`
+    #[slot]
     pub fn inst_to_expr_i_size_mk_nat(n0: lean_obj::Nat) -> lean_types::lean::expr::Expr = "l_Lean_instToExprISize_mkNat";
     /// `_private.Lean.ToExpr.0.Lean.Name.toExprAux.go`
+    #[slot]
     pub fn go(a0: lean_types::init::prelude::Name) -> lean_types::lean::expr::Expr = "l___private_Lean_ToExpr_0__Lean_Name_toExprAux_go";
     /// `_private.Lean.ToExpr.0.Lean.Name.toExprAux`
+    #[slot]
     pub fn name_to_expr_aux(n0: lean_types::init::prelude::Name) -> lean_types::lean::expr::Expr = "l___private_Lean_ToExpr_0__Lean_Name_toExprAux";
     /// `Lean.instToExprInt.mkNat`
+    #[slot]
     pub fn inst_to_expr_int_mk_nat(n0: lean_obj::Nat) -> lean_types::lean::expr::Expr = "l_Lean_instToExprInt_mkNat";
     /// `Lean.instToExprListOfToLevel`
+    #[slot]
     pub fn inst_to_expr_list_of_to_level<T0: lean_obj::Value>(inst1: lean_types::lean::to_level::ToLevel, inst2: lean_types::lean::to_expr::ToExpr<T0>) -> lean_types::lean::to_expr::ToExpr<lean_types::List<T0>> = "l_Lean_instToExprListOfToLevel"(_, inst1, inst2);
     /// `Lean.instToExprInt8.mkNat`
+    #[slot]
     pub fn inst_to_expr_int8_mk_nat(n0: lean_obj::Nat) -> lean_types::lean::expr::Expr = "l_Lean_instToExprInt8_mkNat";
     /// `Lean.instToExprBitVec`
+    #[slot]
     pub fn inst_to_expr_bit_vec(n0: lean_obj::Nat) -> lean_types::lean::to_expr::ToExpr<lean_types::init::prelude::BitVec> = "l_Lean_instToExprBitVec";
     /// `Lean.instToExprInt16.mkNat`
+    #[slot]
     pub fn inst_to_expr_int16_mk_nat(n0: lean_obj::Nat) -> lean_types::lean::expr::Expr = "l_Lean_instToExprInt16_mkNat";
     /// `Lean.instToExprFin`
+    #[slot]
     pub fn inst_to_expr_fin(n0: lean_obj::Nat) -> lean_types::lean::to_expr::ToExpr<lean_types::init::prelude::Fin> = "l_Lean_instToExprFin";
 }
 lean_obj::global! {

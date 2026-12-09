@@ -2,21 +2,30 @@
 // `Lean.Meta.Tactic.BVDecide.Reflect.ReifiedBVLogical`: 9 imports.
 lean_obj::import! {
     /// `Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkGate`
+    #[slot]
     pub fn mk_gate(m: &mut lean_types::monad::ReifyM<'_>, lhs0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical, rhs1: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical, lhs_expr2: lean_types::lean::expr::Expr, rhs_expr3: lean_types::lean::expr::Expr, gate4: u8, orig_expr5: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_mkGate"(lhs0, rhs1, lhs_expr2, rhs_expr3, gate4, orig_expr5, m..11);
     /// `Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkNot`
+    #[slot]
     pub fn mk_not(m: &mut lean_types::monad::ReifyM<'_>, sub0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical, sub_expr1: lean_types::lean::expr::Expr, orig_expr2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_mkNot"(sub0, sub_expr1, orig_expr2, m..11);
     /// `Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkBoolConst`
+    #[slot]
     pub fn mk_bool_const(m: &mut lean_types::monad::ReifyM<'_>, val0: bool) -> core::result::Result<lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_mkBoolConst"(val0, m..11);
     /// `Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkRefl`
+    #[slot]
     pub fn mk_refl(expr0: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = "l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_mkRefl";
     /// `Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkIte`
+    #[slot]
     pub fn mk_ite(m: &mut lean_types::monad::ReifyM<'_>, discr0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical, lhs1: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical, rhs2: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical, discr_expr3: lean_types::lean::expr::Expr, lhs_expr4: lean_types::lean::expr::Expr, rhs_expr5: lean_types::lean::expr::Expr, orig_expr6: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_mkIte"(discr0, lhs1, rhs2, discr_expr3, lhs_expr4, rhs_expr5, orig_expr6, m..11);
     /// `Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkTrans`
+    #[slot]
     pub fn mk_trans(x0: lean_types::lean::expr::Expr, y1: lean_types::lean::expr::Expr, z2: lean_types::lean::expr::Expr, hxy3: lean_types::lean::expr::Expr, hyz4: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = "l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_mkTrans";
     /// `Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.ofPred`
+    #[slot]
     pub fn of_pred(m: &mut lean_types::monad::ReifyM<'_>, bv_pred0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVPred) -> core::result::Result<lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_ofPred"(bv_pred0, m..11);
     /// `_private.Lean.Meta.Tactic.BVDecide.Reflect.ReifiedBVLogical.0.Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkGate.congrThmOfGate`
+    #[slot]
     pub fn congr_thm_of_gate(gate0: u8) -> lean_types::init::prelude::Name = "l___private_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical_0__Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_mkGate_congrThmOfGate";
     /// `Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkEvalExpr`
+    #[slot]
     pub fn mk_eval_expr(m: &mut lean_types::monad::ReifyM<'_>, expr0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_mkEvalExpr"(expr0, m..11);
 }

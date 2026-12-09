@@ -3,38 +3,55 @@
 // skipped `Lean.Compiler.LCNF.FixedParams.AbsValue.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `Lean.Compiler.LCNF.FixedParams.AbsValue.ctorElim`
+    #[slot]
     pub fn ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::compiler::lcnf::fixed_params::AbsValue, k4: lean_obj::Obj) -> T0 = "l_Lean_Compiler_LCNF_FixedParams_AbsValue_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Compiler.LCNF.FixedParams.isEquivalentFunDecl?`
+    #[slot]
     pub fn is_equivalent_fun_decl_q(decl0: lean_types::lean::compiler::lcnf::basic::FunDecl, a1: &lean_types::lean::compiler::lcnf::fixed_params::Context, a2: lean_types::lean::compiler::lcnf::fixed_params::State) -> lean_types::init::prelude::Result<lean_obj::Obj, lean_types::lean::compiler::lcnf::fixed_params::State, lean_types::Option<lean_obj::Nat>> = "l_Lean_Compiler_LCNF_FixedParams_isEquivalentFunDecl_x3f";
     /// `Lean.Compiler.LCNF.FixedParams.instBEqAbsValue.beq`
+    #[slot]
     pub fn beq(x0: &lean_types::lean::compiler::lcnf::fixed_params::AbsValue, x1: &lean_types::lean::compiler::lcnf::fixed_params::AbsValue) -> bool = "l_Lean_Compiler_LCNF_FixedParams_instBEqAbsValue_beq";
     /// `Lean.Compiler.LCNF.FixedParams.instHashableAbsValue.hash`
+    #[slot]
     pub fn hash(x0: &lean_types::lean::compiler::lcnf::fixed_params::AbsValue) -> u64 = "l_Lean_Compiler_LCNF_FixedParams_instHashableAbsValue_hash";
     /// `Lean.Compiler.LCNF.FixedParams.inMutualBlock`
+    #[slot]
     pub fn in_mutual_block(decl_name0: &lean_types::init::prelude::Name, a1: &lean_types::lean::compiler::lcnf::fixed_params::Context, a2: lean_types::lean::compiler::lcnf::fixed_params::State) -> lean_types::init::prelude::Result<lean_obj::Obj, lean_types::lean::compiler::lcnf::fixed_params::State, lean_types::Boxed<bool>> = "l_Lean_Compiler_LCNF_FixedParams_inMutualBlock";
     /// `Lean.Compiler.LCNF.FixedParams.AbsValue.val.elim`
+    #[slot]
     pub fn val_elim<T0: lean_obj::Value>(t1: lean_types::lean::compiler::lcnf::fixed_params::AbsValue, val3: lean_obj::Obj) -> T0 = "l_Lean_Compiler_LCNF_FixedParams_AbsValue_val_elim"(_, t1, _, val3);
     /// `Lean.Compiler.LCNF.FixedParams.mkInitialValues`
+    #[slot]
     pub fn mk_initial_values(num_params0: &lean_obj::Nat) -> lean_obj::LArray<lean_types::lean::compiler::lcnf::fixed_params::AbsValue> = "l_Lean_Compiler_LCNF_FixedParams_mkInitialValues";
     /// `Lean.Compiler.LCNF.FixedParams.evalArg`
+    #[slot]
     pub fn eval_arg(arg0: &lean_types::lean::compiler::lcnf::basic::Arg, a1: &lean_types::lean::compiler::lcnf::fixed_params::Context, a2: lean_types::lean::compiler::lcnf::fixed_params::State) -> lean_types::init::prelude::Result<lean_obj::Obj, lean_types::lean::compiler::lcnf::fixed_params::State, lean_types::lean::compiler::lcnf::fixed_params::AbsValue> = "l_Lean_Compiler_LCNF_FixedParams_evalArg";
     /// `Lean.Compiler.LCNF.FixedParams.evalApp`
+    #[slot]
     pub fn eval_app(decl_name0: lean_types::init::prelude::Name, args1: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, a2: &lean_types::lean::compiler::lcnf::fixed_params::Context, a3: lean_types::lean::compiler::lcnf::fixed_params::State) -> lean_types::init::prelude::Result<lean_obj::Obj, lean_types::lean::compiler::lcnf::fixed_params::State, lean_obj::Obj> = "l_Lean_Compiler_LCNF_FixedParams_evalApp";
     /// `Lean.Compiler.LCNF.FixedParams.evalCode`
+    #[slot]
     pub fn eval_code(code0: lean_types::lean::compiler::lcnf::basic::Code, a1: lean_types::lean::compiler::lcnf::fixed_params::Context, a2: lean_types::lean::compiler::lcnf::fixed_params::State) -> lean_types::init::prelude::Result<lean_obj::Obj, lean_types::lean::compiler::lcnf::fixed_params::State, lean_obj::Obj> = "l_Lean_Compiler_LCNF_FixedParams_evalCode";
     /// `Lean.Compiler.LCNF.FixedParams.evalLetValue`
+    #[slot]
     pub fn eval_let_value(e0: lean_types::lean::compiler::lcnf::basic::LetValue, a1: &lean_types::lean::compiler::lcnf::fixed_params::Context, a2: lean_types::lean::compiler::lcnf::fixed_params::State) -> lean_types::init::prelude::Result<lean_obj::Obj, lean_types::lean::compiler::lcnf::fixed_params::State, lean_obj::Obj> = "l_Lean_Compiler_LCNF_FixedParams_evalLetValue";
     /// `Lean.Compiler.LCNF.FixedParams.AbsValue.top.elim`
+    #[slot]
     pub fn top_elim<T0: lean_obj::Value>(t1: lean_types::lean::compiler::lcnf::fixed_params::AbsValue, top3: T0) -> T0 = "l_Lean_Compiler_LCNF_FixedParams_AbsValue_top_elim"(_, t1, _, top3);
     /// `Lean.Compiler.LCNF.FixedParams.evalFVar`
+    #[slot]
     pub fn eval_f_var(fvar_id0: &lean_types::lean::expr::FVarId, a1: &lean_types::lean::compiler::lcnf::fixed_params::Context, a2: lean_types::lean::compiler::lcnf::fixed_params::State) -> lean_types::init::prelude::Result<lean_obj::Obj, lean_types::lean::compiler::lcnf::fixed_params::State, lean_types::lean::compiler::lcnf::fixed_params::AbsValue> = "l_Lean_Compiler_LCNF_FixedParams_evalFVar";
     /// `Lean.Compiler.LCNF.mkFixedParamsMap`
+    #[slot]
     pub fn mk_fixed_params_map(decls0: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl>) -> lean_obj::Obj = "l_Lean_Compiler_LCNF_mkFixedParamsMap";
     /// `Lean.Compiler.LCNF.FixedParams.abort`
+    #[slot]
     pub fn abort<T0: lean_obj::Value>(a1: &lean_types::lean::compiler::lcnf::fixed_params::Context, a2: lean_types::lean::compiler::lcnf::fixed_params::State) -> lean_types::init::prelude::Result<lean_obj::Obj, lean_types::lean::compiler::lcnf::fixed_params::State, T0> = "l_Lean_Compiler_LCNF_FixedParams_abort"(_, a1, a2);
     /// `Lean.Compiler.LCNF.FixedParams.AbsValue.erased.elim`
+    #[slot]
     pub fn erased_elim<T0: lean_obj::Value>(t1: lean_types::lean::compiler::lcnf::fixed_params::AbsValue, erased3: T0) -> T0 = "l_Lean_Compiler_LCNF_FixedParams_AbsValue_erased_elim"(_, t1, _, erased3);
     /// `Lean.Compiler.LCNF.FixedParams.mkAssignment`
+    #[slot]
     pub fn mk_assignment(decl0: &lean_types::lean::compiler::lcnf::basic::Decl, values1: lean_obj::LArray<lean_types::lean::compiler::lcnf::fixed_params::AbsValue>) -> lean_obj::Obj = "l_Lean_Compiler_LCNF_FixedParams_mkAssignment";
 }
 lean_obj::global! {

@@ -28,58 +28,85 @@
 // skipped `_private.Lean.Elab.PreDefinition.FixedParams.0.initFn.«_@».Lean.Elab.PreDefinition.FixedParams.791000795._hygCtx._hyg.2._boxed`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.Elab.FixedParamPerm.numFixed`
+    #[slot]
     pub fn num_fixed(perm0: &lean_obj::LArray<lean_types::Option<lean_obj::Nat>>) -> lean_obj::Nat = "l_Lean_Elab_FixedParamPerm_numFixed";
     /// `_private.Lean.Elab.PreDefinition.FixedParams.0.Lean.Elab.FixedParamPerm.buildArgs.go`
+    #[slot]
     pub fn build_args_go<T0: lean_obj::Value>(perm1: lean_obj::LArray<lean_types::Option<lean_obj::Nat>>, fixed_args2: &lean_obj::LArray<T0>, varying_args3: lean_obj::LArray<T0>, i4: lean_obj::Nat, j5: lean_obj::Nat, xs6: lean_obj::LArray<T0>) -> lean_obj::LArray<T0> = "l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_buildArgs_go"(_, perm1, fixed_args2, varying_args3, i4, j5, xs6);
     /// `_private.Lean.Elab.PreDefinition.FixedParams.0.Lean.Elab.FixedParamPerm.instantiateForall.go`
+    #[slot]
     pub fn instantiate_forall_go(m: &mut lean_types::monad::MetaM<'_>, xs0: lean_obj::LArray<lean_types::lean::expr::Expr>, x1: lean_types::List<lean_types::Option<lean_obj::Nat>>, x2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_instantiateForall_go"(xs0, x1, x2, m..4);
     /// `Lean.Elab.instReprFixedParamPerms.repr`
+    #[slot]
     pub fn repr(x0: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Elab_instReprFixedParamPerms_repr";
     /// `Lean.Elab.FixedParams.Info.setVarying`
+    #[slot]
     pub fn set_varying(fun_idx0: &lean_obj::Nat, param_idx1: lean_obj::Nat, info2: lean_types::lean::elab::pre_definition::fixed_params::Info) -> lean_types::lean::elab::pre_definition::fixed_params::Info = "l_Lean_Elab_FixedParams_Info_setVarying";
     /// `Lean.Elab.getFixedParamsInfo`
+    #[slot]
     pub fn get_fixed_params_info(m: &mut lean_types::monad::MetaM<'_>, pre_defs0: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>) -> core::result::Result<lean_types::lean::elab::pre_definition::fixed_params::Info, lean_types::lean::exception::Exception> = "l_Lean_Elab_getFixedParamsInfo"(pre_defs0, m..4);
     /// `Lean.Elab.FixedParams.Info.mayBeFixed`
+    #[slot]
     pub fn may_be_fixed(caller_idx0: &lean_obj::Nat, param_idx1: &lean_obj::Nat, info2: &lean_types::lean::elab::pre_definition::fixed_params::Info) -> bool = "l_Lean_Elab_FixedParams_Info_mayBeFixed";
     /// `Lean.Elab.FixedParamPerm.instantiateLambda`
+    #[slot]
     pub fn instantiate_lambda(m: &mut lean_types::monad::MetaM<'_>, perm0: lean_obj::LArray<lean_types::Option<lean_obj::Nat>>, value01: lean_types::lean::expr::Expr, xs2: lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_FixedParamPerm_instantiateLambda"(perm0, value01, xs2, m..4);
     /// `Lean.Elab.FixedParamPerms.erase`
+    #[slot]
     pub fn erase(fixed_param_perms0: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, xs1: lean_obj::LArray<lean_types::lean::expr::Expr>, to_erase2: lean_obj::LArray<lean_obj::LArray<lean_obj::Nat>>) -> lean_types::Prod<lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_obj::LArray<lean_types::lean::expr::FVarId>>> = "l_Lean_Elab_FixedParamPerms_erase";
     /// `Lean.Elab.FixedParamPerm.forallTelescope`
+    #[slot]
     pub fn forall_telescope<T0: lean_obj::Value>(inst2: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, T0>, inst3: lean_types::init::prelude::Monad<T0>, perm4: lean_obj::LArray<lean_types::Option<lean_obj::Nat>>, r_type5: lean_types::lean::expr::Expr, k6: lean_obj::Obj) -> T0 = "l_Lean_Elab_FixedParamPerm_forallTelescope"(_, _, inst2, inst3, perm4, r_type5, k6);
     /// `Lean.Elab.getParamRevDeps`
+    #[slot]
     pub fn get_param_rev_deps(m: &mut lean_types::monad::MetaM<'_>, value0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::LArray<lean_obj::LArray<lean_obj::Nat>>, lean_types::lean::exception::Exception> = "l_Lean_Elab_getParamRevDeps"(value0, m..4);
     /// `Lean.Elab.FixedParamPerm.instantiateForall`
+    #[slot]
     pub fn instantiate_forall(m: &mut lean_types::monad::MetaM<'_>, perm0: lean_obj::LArray<lean_types::Option<lean_obj::Nat>>, type01: lean_types::lean::expr::Expr, xs2: lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_FixedParamPerm_instantiateForall"(perm0, type01, xs2, m..4);
     /// `Lean.Elab.FixedParamPerm.pickVarying`
+    #[slot]
     pub fn pick_varying<T0: lean_obj::Value>(perm1: &lean_obj::LArray<lean_types::Option<lean_obj::Nat>>, xs2: &lean_obj::LArray<T0>) -> lean_obj::LArray<T0> = "l_Lean_Elab_FixedParamPerm_pickVarying"(_, perm1, xs2);
     /// `Lean.Elab.FixedParamPerm.pickFixed`
+    #[slot]
     pub fn pick_fixed<T0: lean_obj::Value>(perm1: &lean_obj::LArray<lean_types::Option<lean_obj::Nat>>, xs2: &lean_obj::LArray<T0>) -> lean_obj::LArray<T0> = "l_Lean_Elab_FixedParamPerm_pickFixed"(_, perm1, xs2);
     /// `Lean.Elab.FixedParams.Info.init`
+    #[slot]
     pub fn init(rev_deps0: lean_obj::LArray<lean_obj::LArray<lean_obj::LArray<lean_obj::Nat>>>) -> lean_types::lean::elab::pre_definition::fixed_params::Info = "l_Lean_Elab_FixedParams_Info_init";
     /// `Lean.Elab.FixedParams.Info.addSelfCalls`
+    #[slot]
     pub fn add_self_calls(info0: lean_types::lean::elab::pre_definition::fixed_params::Info) -> lean_types::lean::elab::pre_definition::fixed_params::Info = "l_Lean_Elab_FixedParams_Info_addSelfCalls";
     /// `_private.Lean.Elab.PreDefinition.FixedParams.0.Lean.Elab.FixedParamPerm.forallTelescopeImpl`
+    #[slot]
     pub fn forall_telescope_impl<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, perm1: lean_obj::LArray<lean_types::Option<lean_obj::Nat>>, r_type2: lean_types::lean::expr::Expr, k3: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_forallTelescopeImpl"(_, perm1, r_type2, k3, m..4);
     /// `Lean.Elab.FixedParams.Info.setCallerParam`
+    #[slot]
     pub fn set_caller_param(callee_idx0: &lean_obj::Nat, arg_idx1: lean_obj::Nat, caller_idx2: &lean_obj::Nat, param_idx3: lean_obj::Nat, info4: lean_types::lean::elab::pre_definition::fixed_params::Info) -> lean_types::lean::elab::pre_definition::fixed_params::Info = "l_Lean_Elab_FixedParams_Info_setCallerParam";
     /// `_private.Lean.Elab.PreDefinition.FixedParams.0.Lean.Elab.FixedParamPerm.forallTelescopeImpl.go`
+    #[slot]
     pub fn forall_telescope_impl_go<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, perm1: lean_obj::LArray<lean_types::Option<lean_obj::Nat>>, k2: lean_obj::Obj, i3: lean_obj::Nat, r_type4: lean_types::lean::expr::Expr, xs5: lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_forallTelescopeImpl_go"(_, perm1, k2, i3, r_type4, xs5, m..4);
     /// `Lean.Elab.FixedParamPerm.buildArgs`
+    #[slot]
     pub fn build_args<T0: lean_obj::Value>(perm1: lean_obj::LArray<lean_types::Option<lean_obj::Nat>>, fixed_args2: &lean_obj::LArray<T0>, varying_args3: lean_obj::LArray<T0>) -> lean_obj::LArray<T0> = "l_Lean_Elab_FixedParamPerm_buildArgs"(_, perm1, fixed_args2, varying_args3);
     /// `Lean.Elab.getFixedParamPerms`
+    #[slot]
     pub fn get_fixed_param_perms(m: &mut lean_types::monad::MetaM<'_>, pre_defs0: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>) -> core::result::Result<lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, lean_types::lean::exception::Exception> = "l_Lean_Elab_getFixedParamPerms"(pre_defs0, m..4);
     /// `Lean.Elab.FixedParamPerms.fixedArePrefix`
+    #[slot]
     pub fn fixed_are_prefix(fixed_param_perms0: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms) -> bool = "l_Lean_Elab_FixedParamPerms_fixedArePrefix";
     /// `_private.Lean.Elab.PreDefinition.FixedParams.0.Lean.Elab.FixedParamPerm.instantiateLambda.go`
+    #[slot]
     pub fn instantiate_lambda_go(m: &mut lean_types::monad::MetaM<'_>, xs0: lean_obj::LArray<lean_types::lean::expr::Expr>, x1: lean_types::List<lean_types::Option<lean_obj::Nat>>, x2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_instantiateLambda_go"(xs0, x1, x2, m..4);
     /// `_private.Lean.Elab.PreDefinition.FixedParams.0.Lean.Elab.FixedParamPerm.pickFixed.go`
+    #[slot]
     pub fn pick_fixed_go<T0: lean_obj::Value>(x1: lean_types::List<lean_types::Prod<lean_types::Option<lean_obj::Nat>, T0>>, x2: lean_obj::LArray<T0>) -> lean_obj::Obj = "l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_pickFixed_go"(_, x1, x2);
     /// `Lean.Elab.FixedParamPerm.isFixed`
+    #[slot]
     pub fn is_fixed(perm0: &lean_obj::LArray<lean_types::Option<lean_obj::Nat>>, i1: &lean_obj::Nat) -> bool = "l_Lean_Elab_FixedParamPerm_isFixed";
     /// `Lean.Elab.FixedParams.Info.getCallerParam?`
+    #[slot]
     pub fn get_caller_param_q(callee_idx0: &lean_obj::Nat, arg_idx1: &lean_obj::Nat, caller_idx2: &lean_obj::Nat, info3: &lean_types::lean::elab::pre_definition::fixed_params::Info) -> lean_types::Option<lean_obj::Nat> = "l_Lean_Elab_FixedParams_Info_getCallerParam_x3f";
     /// `Lean.Elab.FixedParams.Info.format`
+    #[slot]
     pub fn format(info0: lean_types::lean::elab::pre_definition::fixed_params::Info) -> lean_types::init::data::format::basic::Format = "l_Lean_Elab_FixedParams_Info_format";
 }
 lean_obj::global! {

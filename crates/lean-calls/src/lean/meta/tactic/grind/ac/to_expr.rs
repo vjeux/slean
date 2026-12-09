@@ -2,8 +2,10 @@
 // `Lean.Meta.Tactic.Grind.AC.ToExpr`: 2 imports.
 lean_obj::import! {
     /// `Lean.Meta.Grind.AC.ofSeq`
+    #[slot]
     pub fn of_seq(m0: lean_types::init::grind::ac::Seq) -> lean_types::lean::expr::Expr = "l_Lean_Meta_Grind_AC_ofSeq";
     /// `Lean.Meta.Grind.AC.ofExpr`
+    #[slot]
     pub fn of_expr(m0: lean_types::init::grind::ac::Expr) -> lean_types::lean::expr::Expr = "l_Lean_Meta_Grind_AC_ofExpr";
 }
 lean_obj::global! {

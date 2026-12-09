@@ -7,34 +7,49 @@
 // skipped `Lean.Elab.instImpl._closed_0._@.Lean.Elab.InfoTree.Basic.357578575._hygCtx._hyg.7`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.Elab.pushInfoChild`
+    #[slot]
     pub fn push_info_child(a0: lean_types::lean::elab::info_tree::types::InfoTree, a1: lean_types::lean::elab::info_tree::types::InfoTree) -> lean_types::lean::elab::info_tree::types::InfoTree = "l_Lean_Elab_pushInfoChild";
     /// `Lean.Elab.InfoTree.addTrailing`
+    #[slot]
     pub fn add_trailing(trailing0: lean_types::init::prelude::SubstringRaw, t1: lean_types::lean::elab::info_tree::types::InfoTree) -> lean_types::lean::elab::info_tree::types::InfoTree = "l_Lean_Elab_InfoTree_addTrailing";
     /// `_private.Lean.Elab.InfoTree.Basic.0.Lean.Elab.CompletionInfo.setStx`
+    #[slot]
     pub fn completion_info_set_stx(stx0: lean_types::init::prelude::Syntax, a1: lean_types::lean::elab::info_tree::types::CompletionInfo) -> lean_types::lean::elab::info_tree::types::CompletionInfo = "l___private_Lean_Elab_InfoTree_Basic_0__Lean_Elab_CompletionInfo_setStx";
     /// `Lean.Elab.CompletionInfo.stx`
+    #[slot]
     pub fn completion_info_stx(a0: &lean_types::lean::elab::info_tree::types::CompletionInfo) -> lean_types::init::prelude::Syntax = "l_Lean_Elab_CompletionInfo_stx";
     /// `Lean.Elab.Info.updateContext?`
+    #[slot]
     pub fn update_context_q(a0: lean_types::Option<lean_types::lean::elab::info_tree::types::ContextInfo>, a1: &lean_types::lean::elab::info_tree::types::Info) -> lean_types::Option<lean_types::lean::elab::info_tree::types::ContextInfo> = "l_Lean_Elab_Info_updateContext_x3f";
     /// `Lean.Elab.PartialContextInfo.mergeIntoOuter?`
+    #[slot]
     pub fn merge_into_outer_q(inner0: lean_types::lean::elab::info_tree::types::PartialContextInfo, outer_q1: lean_types::Option<lean_types::lean::elab::info_tree::types::ContextInfo>) -> lean_types::Option<lean_types::lean::elab::info_tree::types::ContextInfo> = "l_Lean_Elab_PartialContextInfo_mergeIntoOuter_x3f";
     /// `Lean.Elab.CompletionInfo.lctx`
+    #[slot]
     pub fn lctx(a0: &lean_types::lean::elab::info_tree::types::CompletionInfo) -> lean_types::lean::local_context::LocalContext = "l_Lean_Elab_CompletionInfo_lctx";
     /// `Lean.Elab.InfoState.substituteLazy`
+    #[slot]
     pub fn substitute_lazy(s0: lean_types::lean::elab::info_tree::types::InfoState) -> lean_types::Task<lean_types::lean::elab::info_tree::types::InfoState> = "l_Lean_Elab_InfoState_substituteLazy";
     /// `Lean.Elab.InfoTree.substitute`
+    #[slot]
     pub fn substitute(tree0: lean_types::lean::elab::info_tree::types::InfoTree, assignment1: &lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_types::lean::expr::MVarId, lean_types::lean::elab::info_tree::types::InfoTree>) -> lean_types::lean::elab::info_tree::types::InfoTree = "l_Lean_Elab_InfoTree_substitute";
     /// `Lean.Elab.mkLinterInfoGroupNode`
+    #[slot]
     pub fn mk_linter_info_group_node(trees0: lean_types::lean::data::persistent_array::PersistentArray<lean_types::lean::elab::info_tree::types::InfoTree>) -> lean_types::lean::elab::info_tree::types::InfoTree = "l_Lean_Elab_mkLinterInfoGroupNode";
     /// `_private.Lean.Elab.InfoTree.Basic.0.Lean.Elab.Info.setStx`
+    #[slot]
     pub fn info_set_stx(stx0: lean_types::init::prelude::Syntax, a1: lean_types::lean::elab::info_tree::types::Info) -> lean_types::lean::elab::info_tree::types::Info = "l___private_Lean_Elab_InfoTree_Basic_0__Lean_Elab_Info_setStx";
     /// `Lean.Elab.InfoTree.addTrailing?`
+    #[slot]
     pub fn add_trailing_q(trailing0: lean_types::init::prelude::SubstringRaw, a1: lean_types::lean::elab::info_tree::types::InfoTree) -> lean_types::Option<lean_types::lean::elab::info_tree::types::InfoTree> = "l_Lean_Elab_InfoTree_addTrailing_x3f";
     /// `Lean.Elab.InfoTree.findInfo?`
+    #[slot]
     pub fn find_info_q(p0: lean_obj::Obj, t1: lean_types::lean::elab::info_tree::types::InfoTree) -> lean_types::Option<lean_types::lean::elab::info_tree::types::Info> = "l_Lean_Elab_InfoTree_findInfo_x3f";
     /// `Lean.Elab.Info.stx`
+    #[slot]
     pub fn info_stx(a0: &lean_types::lean::elab::info_tree::types::Info) -> lean_types::init::prelude::Syntax = "l_Lean_Elab_Info_stx";
     /// `Lean.Elab.Info.toElabInfo?`
+    #[slot]
     pub fn to_elab_info_q(a0: lean_types::lean::elab::info_tree::types::Info) -> lean_types::Option<lean_types::lean::elab::info_tree::types::ElabInfo> = "l_Lean_Elab_Info_toElabInfo_x3f";
 }
 lean_obj::global! {

@@ -2,145 +2,216 @@
 // `Lean.Meta.Tactic.BVDecide.Normalize.Simproc`: 71 imports.
 lean_obj::import! {
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvSub`
+    #[slot]
     pub fn bv_sub(m: &mut lean_types::monad::SimprocM<'_>, u3b10: lean_types::lean::expr::Expr, lhs1: lean_types::lean::expr::Expr, rhs2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::simp::simp_m::Result, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_bvSub"(u3b10, lhs1, rhs2, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkNeg`
+    #[slot]
     pub fn mk_neg(m: &mut lean_types::monad::SimprocM<'_>, e0: lean_types::lean::expr::Expr, w_expr1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_BitVec_mkNeg"(e0, w_expr1, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkBvShiftRight`
+    #[slot]
     pub fn mk_bv_shift_right(m: &mut lean_types::monad::SymM<'_>, lhs0: lean_types::lean::expr::Expr, rhs1: lean_types::lean::expr::Expr, w_expr2: lean_types::lean::expr::Expr, v_expr3: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_BitVec_mkBvShiftRight"(lhs0, rhs1, w_expr2, v_expr3, m..6);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.mkPow`
+    #[slot]
     pub fn mk_pow(m: &mut lean_types::monad::SymM<'_>, lhs0: lean_types::lean::expr::Expr, rhs1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_Nat_mkPow"(lhs0, rhs1, m..6);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.boolAnd`
+    #[slot]
     pub fn bool_and(m: &mut lean_types::monad::SimprocM<'_>, lhs0: lean_types::lean::expr::Expr, rhs1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::simp::simp_m::Result, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_boolAnd"(lhs0, rhs1, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.extractLsb'.isVarValueExtract`
+    #[slot]
     pub fn is_var_value_extract(e0: lean_types::lean::expr::Expr) -> bool = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_extractLsb_x27_isVarValueExtract";
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkSub`
+    #[slot]
     pub fn mk_sub(m: &mut lean_types::monad::SimprocM<'_>, lhs0: lean_types::lean::expr::Expr, rhs1: lean_types::lean::expr::Expr, w_expr2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_BitVec_mkSub"(lhs0, rhs1, w_expr2, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkSshiftRight'`
+    #[slot]
     pub fn mk_sshift_right_prime(m: &mut lean_types::monad::SymM<'_>, lhs0: lean_types::lean::expr::Expr, rhs1: lean_types::lean::expr::Expr, w_expr2: lean_types::lean::expr::Expr, v_expr3: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_BitVec_mkSshiftRight_x27"(lhs0, rhs1, w_expr2, v_expr3, m..6);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvUdiv`
+    #[slot]
     pub fn bv_udiv(m: &mut lean_types::monad::SimprocM<'_>, u3b10: lean_types::lean::expr::Expr, lhs1: lean_types::lean::expr::Expr, rhs2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::simp::simp_m::Result, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_bvUdiv"(u3b10, lhs1, rhs2, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.clampShiftAmount`
+    #[slot]
     pub fn clamp_shift_amount(m: &mut lean_types::monad::SimprocM<'_>, w_expr0: lean_types::lean::expr::Expr, rhs_expr1: lean_types::lean::expr::Expr, w2: &lean_obj::Nat) -> core::result::Result<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_clampShiftAmount"(w_expr0, rhs_expr1, w2, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.withExtractOp`
+    #[slot]
     pub fn with_extract_op<T0: lean_obj::Value>(m: &mut lean_types::monad::SimprocM<'_>, w_expr1: lean_types::lean::expr::Expr, start_expr2: lean_types::lean::expr::Expr, len_expr3: lean_types::lean::expr::Expr, x4: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_withExtractOp"(_, w_expr1, start_expr2, len_expr3, x4, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkOr`
+    #[slot]
     pub fn mk_or(m: &mut lean_types::monad::SimprocM<'_>, lhs0: lean_types::lean::expr::Expr, rhs1: lean_types::lean::expr::Expr, w_expr2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_BitVec_mkOr"(lhs0, rhs1, w_expr2, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.condSimplify`
+    #[slot]
     pub fn cond_simplify(m: &mut lean_types::monad::SimprocM<'_>, e0: &lean_types::lean::expr::Expr, u3b11: lean_types::lean::expr::Expr, c2: lean_types::lean::expr::Expr, then_expr3: lean_types::lean::expr::Expr, else_expr4: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::simp::simp_m::Result, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_condSimplify"(e0, u3b11, c2, then_expr3, else_expr4, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkAdd`
+    #[slot]
     pub fn bit_vec_mk_add(m: &mut lean_types::monad::SimprocM<'_>, lhs0: lean_types::lean::expr::Expr, rhs1: lean_types::lean::expr::Expr, w_expr2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_BitVec_mkAdd"(lhs0, rhs1, w_expr2, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.withAppendOp`
+    #[slot]
     pub fn with_append_op<T0: lean_obj::Value>(m: &mut lean_types::monad::SimprocM<'_>, wl_expr1: lean_types::lean::expr::Expr, wr_expr2: lean_types::lean::expr::Expr, w_res_expr3: lean_types::lean::expr::Expr, x4: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_withAppendOp"(_, wl_expr1, wr_expr2, w_res_expr3, x4, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.signExtend`
+    #[slot]
     pub fn sign_extend(m: &mut lean_types::monad::SimprocM<'_>, old_width_expr0: lean_types::lean::expr::Expr, new_width_expr1: lean_types::lean::expr::Expr, target_expr2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::simp::simp_m::Result, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_signExtend"(old_width_expr0, new_width_expr1, target_expr2, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvSshiftRight'`
+    #[slot]
     pub fn bv_sshift_right_prime(m: &mut lean_types::monad::SimprocM<'_>, w_expr0: lean_types::lean::expr::Expr, v_expr1: lean_types::lean::expr::Expr, lhs2: lean_types::lean::expr::Expr, rhs3: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::simp::simp_m::Result, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_bvSshiftRight_x27"(w_expr0, v_expr1, lhs2, rhs3, m..10);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.rewriteDsimproc`
+    #[slot]
     pub fn rewrite_dsimproc(m: &mut lean_types::monad::DSimpM<'_>, a0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::d_simp::d_simp_m::Result, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_rewriteDsimproc"(a0, m..9);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkOfNatClamp`
+    #[slot]
     pub fn mk_of_nat_clamp(m: &mut lean_types::monad::SymM<'_>, v_expr0: lean_types::lean::expr::Expr, n_expr1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_BitVec_mkOfNatClamp"(v_expr0, n_expr1, m..6);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvShiftLeft`
+    #[slot]
     pub fn bv_shift_left(m: &mut lean_types::monad::SimprocM<'_>, u3b10: lean_types::lean::expr::Expr, lhs1: lean_types::lean::expr::Expr, rhs2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::simp::simp_m::Result, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_bvShiftLeft"(u3b10, lhs1, rhs2, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.mkAdd`
+    #[slot]
     pub fn nat_mk_add(m: &mut lean_types::monad::SymM<'_>, lhs0: lean_types::lean::expr::Expr, rhs1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_Nat_mkAdd"(lhs0, rhs1, m..6);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.ult`
+    #[slot]
     pub fn ult(m: &mut lean_types::monad::SimprocM<'_>, w_expr0: lean_types::lean::expr::Expr, lhs1: lean_types::lean::expr::Expr, rhs2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::simp::simp_m::Result, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_ult"(w_expr0, lhs1, rhs2, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.mkDecideProofLe`
+    #[slot]
     pub fn mk_decide_proof_le(lhs0: lean_types::lean::expr::Expr, rhs1: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_Nat_mkDecideProofLe";
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkAnd`
+    #[slot]
     pub fn bit_vec_mk_and(m: &mut lean_types::monad::SimprocM<'_>, lhs0: lean_types::lean::expr::Expr, rhs1: lean_types::lean::expr::Expr, w_expr2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_BitVec_mkAnd"(lhs0, rhs1, w_expr2, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.boolEqToBeq`
+    #[slot]
     pub fn bool_eq_to_beq(m: &mut lean_types::monad::SimprocM<'_>, lhs0: lean_types::lean::expr::Expr, rhs1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::simp::simp_m::Result, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_boolEqToBeq"(lhs0, rhs1, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.withCachedUnOp`
+    #[slot]
     pub fn with_cached_un_op(m: &mut lean_types::monad::SimprocM<'_>, w_expr0: lean_types::lean::expr::Expr, id1: lean_types::init::prelude::Name, operand2: lean_types::lean::expr::Expr, fill3: lean_obj::Obj) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_withCachedUnOp"(w_expr0, id1, operand2, fill3, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvSshiftRightNat`
+    #[slot]
     pub fn bv_sshift_right_nat(m: &mut lean_types::monad::SimprocM<'_>, w_expr0: lean_types::lean::expr::Expr, lhs_expr1: lean_types::lean::expr::Expr, rhs_expr2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::simp::simp_m::Result, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_bvSshiftRightNat"(w_expr0, lhs_expr1, rhs_expr2, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkBvShiftLeft`
+    #[slot]
     pub fn mk_bv_shift_left(m: &mut lean_types::monad::SymM<'_>, lhs0: lean_types::lean::expr::Expr, rhs1: lean_types::lean::expr::Expr, w_expr2: lean_types::lean::expr::Expr, v_expr3: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_BitVec_mkBvShiftLeft"(lhs0, rhs1, w_expr2, v_expr3, m..6);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.mkDecideProofLt`
+    #[slot]
     pub fn mk_decide_proof_lt(lhs0: lean_types::lean::expr::Expr, rhs1: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_Nat_mkDecideProofLt";
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.boolOr`
+    #[slot]
     pub fn bool_or(m: &mut lean_types::monad::SimprocM<'_>, lhs0: lean_types::lean::expr::Expr, rhs1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::simp::simp_m::Result, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_boolOr"(lhs0, rhs1, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.mkLit`
+    #[slot]
     pub fn mk_lit<T0: lean_obj::Value>(m: &mut lean_types::monad::SymM<'_>, inst1: lean_types::lean::to_expr::ToExpr<T0>, a2: T0) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_mkLit"(_, inst1, a2, m..6);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvCast`
+    #[slot]
     pub fn bv_cast(m: &mut lean_types::monad::SimprocM<'_>, n_expr0: lean_types::lean::expr::Expr, m_expr1: lean_types::lean::expr::Expr, h_expr2: lean_types::lean::expr::Expr, target_expr3: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::simp::simp_m::Result, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_bvCast"(n_expr0, m_expr1, h_expr2, target_expr3, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkXor`
+    #[slot]
     pub fn mk_xor(m: &mut lean_types::monad::SimprocM<'_>, lhs0: lean_types::lean::expr::Expr, rhs1: lean_types::lean::expr::Expr, w_expr2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_BitVec_mkXor"(lhs0, rhs1, w_expr2, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.boolBeq`
+    #[slot]
     pub fn bool_beq(m: &mut lean_types::monad::SimprocM<'_>, lhs0: lean_types::lean::expr::Expr, rhs1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::simp::simp_m::Result, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_boolBeq"(lhs0, rhs1, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.countRule`
+    #[slot]
     pub fn count_rule(m: &mut lean_types::monad::SimprocM<'_>, rule0: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_countRule"(rule0, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkNatShiftLeft`
+    #[slot]
     pub fn mk_nat_shift_left(m: &mut lean_types::monad::SimprocM<'_>, lhs0: lean_types::lean::expr::Expr, rhs1: lean_types::lean::expr::Expr, w_expr2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_BitVec_mkNatShiftLeft"(lhs0, rhs1, w_expr2, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvShiftRightNat`
+    #[slot]
     pub fn bv_shift_right_nat(m: &mut lean_types::monad::SimprocM<'_>, u3b10: lean_types::lean::expr::Expr, lhs_expr1: lean_types::lean::expr::Expr, rhs_expr2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::simp::simp_m::Result, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_bvShiftRightNat"(u3b10, lhs_expr1, rhs_expr2, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.withCachedOp`
+    #[slot]
     pub fn with_cached_op<T0: lean_obj::Value>(m: &mut lean_types::monad::SimprocM<'_>, w_expr1: lean_types::lean::expr::Expr, id2: lean_types::init::prelude::Name, fill3: lean_obj::Obj, x4: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_withCachedOp"(_, w_expr1, id2, fill3, x4, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvShiftRight`
+    #[slot]
     pub fn bv_shift_right(m: &mut lean_types::monad::SimprocM<'_>, u3b10: lean_types::lean::expr::Expr, lhs1: lean_types::lean::expr::Expr, rhs2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::simp::simp_m::Result, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_bvShiftRight"(u3b10, lhs1, rhs2, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvAdd`
+    #[slot]
     pub fn bv_add(m: &mut lean_types::monad::SimprocM<'_>, ty0: lean_types::lean::expr::Expr, lhs1: lean_types::lean::expr::Expr, rhs2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::simp::simp_m::Result, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_bvAdd"(ty0, lhs1, rhs2, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.isTwoPow`
+    #[slot]
     pub fn is_two_pow(w0: &lean_obj::Nat, x1: &lean_types::init::prelude::BitVec) -> lean_types::Option<lean_obj::Nat> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_isTwoPow";
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkSshiftRight`
+    #[slot]
     pub fn mk_sshift_right(m: &mut lean_types::monad::SimprocM<'_>, e0: lean_types::lean::expr::Expr, s_expr1: lean_types::lean::expr::Expr, w_expr2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_BitVec_mkSshiftRight"(e0, s_expr1, w_expr2, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.extractLsb'`
+    #[slot]
     pub fn extract_lsb_prime(m: &mut lean_types::monad::SimprocM<'_>, w_expr0: lean_types::lean::expr::Expr, start_expr1: lean_types::lean::expr::Expr, len_expr2: lean_types::lean::expr::Expr, target_expr3: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::simp::simp_m::Result, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_extractLsb_x27"(w_expr0, start_expr1, len_expr2, target_expr3, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkAppend`
+    #[slot]
     pub fn mk_append(m: &mut lean_types::monad::SimprocM<'_>, lhs0: lean_types::lean::expr::Expr, rhs1: lean_types::lean::expr::Expr, wl_expr2: lean_types::lean::expr::Expr, wr_expr3: lean_types::lean::expr::Expr, w_res_expr4: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_BitVec_mkAppend"(lhs0, rhs1, wl_expr2, wr_expr3, w_res_expr4, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.mkBitVecTy`
+    #[slot]
     pub fn mk_bit_vec_ty(w_expr0: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_mkBitVecTy";
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.log2Exact`
+    #[slot]
     pub fn log2_exact(n0: &lean_obj::Nat) -> lean_types::Option<lean_obj::Nat> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_Nat_log2Exact";
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Bool.mkNot`
+    #[slot]
     pub fn mk_not(m: &mut lean_types::monad::SymM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_Bool_mkNot"(e0, m..6);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkExtractLsb'`
+    #[slot]
     pub fn mk_extract_lsb_prime(m: &mut lean_types::monad::SimprocM<'_>, w_expr0: lean_types::lean::expr::Expr, start_expr1: lean_types::lean::expr::Expr, len_expr2: lean_types::lean::expr::Expr, target3: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_BitVec_mkExtractLsb_x27"(w_expr0, start_expr1, len_expr2, target3, m..10);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.rewriteSimproc`
+    #[slot]
     pub fn rewrite_simproc(m: &mut lean_types::monad::SimpM<'_>, cache0: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::bv_decide::normalize::simproc::OpCache>, a1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::simp::simp_m::Result, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_rewriteSimproc"(cache0, a1, m..9);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.mkDecideProofWith`
+    #[slot]
     pub fn mk_decide_proof_with(p0: lean_types::lean::expr::Expr, inst1: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_mkDecideProofWith";
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvAppend`
+    #[slot]
     pub fn bv_append(m: &mut lean_types::monad::SimprocM<'_>, u3b10: lean_types::lean::expr::Expr, u3b21: lean_types::lean::expr::Expr, lhs2: lean_types::lean::expr::Expr, rhs3: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::simp::simp_m::Result, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_bvAppend"(u3b10, u3b21, lhs2, rhs3, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkMul`
+    #[slot]
     pub fn mk_mul(m: &mut lean_types::monad::SimprocM<'_>, lhs0: lean_types::lean::expr::Expr, rhs1: lean_types::lean::expr::Expr, w_expr2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_BitVec_mkMul"(lhs0, rhs1, w_expr2, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvShiftLeftNat`
+    #[slot]
     pub fn bv_shift_left_nat(m: &mut lean_types::monad::SimprocM<'_>, u3b10: lean_types::lean::expr::Expr, lhs_expr1: lean_types::lean::expr::Expr, rhs_expr2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::simp::simp_m::Result, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_bvShiftLeftNat"(u3b10, lhs_expr1, rhs_expr2, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkNatShiftRight`
+    #[slot]
     pub fn mk_nat_shift_right(m: &mut lean_types::monad::SimprocM<'_>, lhs0: lean_types::lean::expr::Expr, rhs1: lean_types::lean::expr::Expr, w_expr2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_BitVec_mkNatShiftRight"(lhs0, rhs1, w_expr2, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvAnd`
+    #[slot]
     pub fn bv_and(m: &mut lean_types::monad::SimprocM<'_>, ty0: lean_types::lean::expr::Expr, lhs1: lean_types::lean::expr::Expr, rhs2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::simp::simp_m::Result, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_bvAnd"(ty0, lhs1, rhs2, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvMul`
+    #[slot]
     pub fn bv_mul(m: &mut lean_types::monad::SimprocM<'_>, u3b10: lean_types::lean::expr::Expr, lhs1: lean_types::lean::expr::Expr, rhs2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::simp::simp_m::Result, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_bvMul"(u3b10, lhs1, rhs2, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Bool.mkAnd`
+    #[slot]
     pub fn bool_mk_and(m: &mut lean_types::monad::SymM<'_>, lhs0: lean_types::lean::expr::Expr, rhs1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_Bool_mkAnd"(lhs0, rhs1, m..6);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkSetWidth`
+    #[slot]
     pub fn mk_set_width(m: &mut lean_types::monad::SymM<'_>, old_width_expr0: lean_types::lean::expr::Expr, new_width_expr1: lean_types::lean::expr::Expr, target2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_BitVec_mkSetWidth"(old_width_expr0, new_width_expr1, target2, m..6);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvBeq`
+    #[slot]
     pub fn bv_beq(m: &mut lean_types::monad::SimprocM<'_>, w_expr0: lean_types::lean::expr::Expr, lhs1: lean_types::lean::expr::Expr, rhs2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::simp::simp_m::Result, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_bvBeq"(w_expr0, lhs1, rhs2, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.rewriteSimproc.go`
+    #[slot]
     pub fn rewrite_simproc_go(m: &mut lean_types::monad::SimprocM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::simp::simp_m::Result, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_rewriteSimproc_go"(e0, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvNeg`
+    #[slot]
     pub fn bv_neg(m: &mut lean_types::monad::SimprocM<'_>, u3b10: lean_types::lean::expr::Expr, val1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::simp::simp_m::Result, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_bvNeg"(u3b10, val1, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.mkDecideProofEq`
+    #[slot]
     pub fn mk_decide_proof_eq(lhs0: lean_types::lean::expr::Expr, rhs1: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_Nat_mkDecideProofEq";
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.withCachedBinOp`
+    #[slot]
     pub fn with_cached_bin_op(m: &mut lean_types::monad::SimprocM<'_>, w_expr0: lean_types::lean::expr::Expr, id1: lean_types::init::prelude::Name, lhs2: lean_types::lean::expr::Expr, rhs3: lean_types::lean::expr::Expr, fill4: lean_obj::Obj) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_withCachedBinOp"(w_expr0, id1, lhs2, rhs3, fill4, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkComplement`
+    #[slot]
     pub fn mk_complement(m: &mut lean_types::monad::SimprocM<'_>, e0: lean_types::lean::expr::Expr, w_expr1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_BitVec_mkComplement"(e0, w_expr1, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.isTwoPow.go`
+    #[slot]
     pub fn is_two_pow_go(w0: &lean_obj::Nat, x1: &lean_types::init::prelude::BitVec, counter2: lean_obj::Nat) -> lean_types::Option<lean_obj::Nat> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_isTwoPow_go";
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.isBitVecToNat`
+    #[slot]
     pub fn is_bit_vec_to_nat(e0: &lean_types::lean::expr::Expr) -> bool = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_isBitVecToNat";
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvOr`
+    #[slot]
     pub fn bv_or(m: &mut lean_types::monad::SimprocM<'_>, u3b10: lean_types::lean::expr::Expr, lhs1: lean_types::lean::expr::Expr, rhs2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::simp::simp_m::Result, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_bvOr"(u3b10, lhs1, rhs2, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkMsb`
+    #[slot]
     pub fn mk_msb(m: &mut lean_types::monad::SimprocM<'_>, e0: lean_types::lean::expr::Expr, w_expr1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_BitVec_mkMsb"(e0, w_expr1, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.tryRule`
+    #[slot]
     pub fn try_rule(m: &mut lean_types::monad::SimprocM<'_>, rule0: lean_types::init::prelude::Name, x1: lean_obj::Obj) -> core::result::Result<lean_types::Option<lean_types::lean::meta::sym::simp::simp_m::Result>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_tryRule"(rule0, x1, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkBEq`
+    #[slot]
     pub fn mk_b_eq(m: &mut lean_types::monad::SimprocM<'_>, lhs0: lean_types::lean::expr::Expr, rhs1: lean_types::lean::expr::Expr, w_expr2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_BitVec_mkBEq"(lhs0, rhs1, w_expr2, m..10);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.setWidth`
+    #[slot]
     pub fn set_width(m: &mut lean_types::monad::SimprocM<'_>, old_width_expr0: lean_types::lean::expr::Expr, new_width_expr1: lean_types::lean::expr::Expr, target_expr2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::simp::simp_m::Result, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_setWidth"(old_width_expr0, new_width_expr1, target_expr2, m..10);
 }

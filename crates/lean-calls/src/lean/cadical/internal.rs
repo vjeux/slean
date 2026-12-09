@@ -5,116 +5,172 @@
 // skipped `Lean.Cadical.Internal.instInhabitedStatus.default`: a scalar constant (global! holds objects)
 lean_obj::import! {
     /// `Lean.Cadical.Internal.Solver.terminate`
+    #[slot]
     pub fn terminate(s0: &lean_obj::Obj) -> lean_obj::Obj = "lean_cadical_solver_terminate";
     /// `Lean.Cadical.Internal.Solver.resetAssumptions`
+    #[slot]
     pub fn reset_assumptions(s0: &lean_obj::Obj) -> lean_obj::Obj = "lean_cadical_solver_reset_assumptions";
     /// `Lean.Cadical.Internal.Solver.solve`
+    #[slot]
     pub fn solve(s0: &lean_obj::Obj) -> u8 = "lean_cadical_solver_solve";
     /// `Lean.Cadical.Internal.Solver.phase`
+    #[slot]
     pub fn phase(s0: &lean_obj::Obj, lit1: u32) -> lean_obj::Obj = "lean_cadical_solver_phase";
     /// `Lean.Cadical.Internal.Status.toInt32`
+    #[slot]
     pub fn to_int32(a0: u8) -> u32 = "l_Lean_Cadical_Internal_Status_toInt32";
     /// `Lean.Cadical.Internal.Solver.new`
+    #[slot]
     pub fn new() -> lean_obj::Obj = "lean_cadical_solver_new";
     /// `Lean.Cadical.Internal.Solver.constrain`
+    #[slot]
     pub fn constrain(s0: &lean_obj::Obj, lit1: u32) -> lean_obj::Obj = "lean_cadical_solver_constrain";
     /// `Lean.Cadical.Internal.Solver.status`
+    #[slot]
     pub fn status(s0: &lean_obj::Obj) -> u8 = "lean_cadical_solver_status";
     /// `Lean.Cadical.Internal.Solver.conclude`
+    #[slot]
     pub fn conclude(s0: &lean_obj::Obj) -> lean_obj::Obj = "lean_cadical_solver_conclude";
     /// `Lean.Cadical.Internal.instDecidableEqStatus`
+    #[slot]
     pub fn inst_decidable_eq_status(a0: u8, b1: u8) -> bool = "l_Lean_Cadical_Internal_instDecidableEqStatus";
     /// `Lean.Cadical.Internal.instReprStatus.repr`
+    #[slot]
     pub fn repr(x0: u8, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Cadical_Internal_instReprStatus_repr";
     /// `Lean.Cadical.Internal.Solver.add`
+    #[slot]
     pub fn add(s0: &lean_obj::Obj, lit1: u32) -> lean_obj::Obj = "lean_cadical_solver_add";
     /// `Lean.Cadical.Internal.Solver.simplify`
+    #[slot]
     pub fn simplify(s0: &lean_obj::Obj, rounds1: u32) -> u8 = "lean_cadical_solver_simplify";
     /// `Lean.Cadical.Internal.Solver.flippable`
+    #[slot]
     pub fn flippable(s0: &lean_obj::Obj, lit1: u32) -> bool = "lean_cadical_solver_flippable";
     /// `Lean.Cadical.Internal.Solver.isValidLongOption`
+    #[slot]
     pub fn is_valid_long_option(opt0: &lean_obj::LString) -> bool = "lean_cadical_solver_is_valid_long_option";
     /// `Lean.Cadical.Internal.Solver.state`
+    #[slot]
     pub fn state(s0: &lean_obj::Obj) -> u16 = "lean_cadical_solver_state";
     /// `Lean.Cadical.Internal.Status.unsatisfiable.elim`
+    #[slot]
     pub fn unsatisfiable_elim<T0: lean_obj::Value>(t1: u8, unsatisfiable3: &T0) -> T0 = "l_Lean_Cadical_Internal_Status_unsatisfiable_elim"(_, t1, _, unsatisfiable3);
     /// `Lean.Cadical.Internal.Solver.resize`
+    #[slot]
     pub fn resize(s0: &lean_obj::Obj, min_max_var1: u32) -> lean_obj::Obj = "lean_cadical_solver_resize";
     /// `Lean.Cadical.Internal.Solver.isPreprocessingOption`
+    #[slot]
     pub fn is_preprocessing_option(opt0: &lean_obj::LString) -> bool = "lean_cadical_solver_is_preprocessing_option";
     /// `Lean.Cadical.Internal.Solver.vars`
+    #[slot]
     pub fn vars(s0: &lean_obj::Obj) -> u32 = "lean_cadical_solver_vars";
     /// `Lean.Cadical.Internal.Solver.fixed`
+    #[slot]
     pub fn fixed(s0: &lean_obj::Obj, lit1: u32) -> u32 = "lean_cadical_solver_fixed";
     /// `Lean.Cadical.Internal.Solver.isValidConfiguration`
+    #[slot]
     pub fn is_valid_configuration(opt0: &lean_obj::LString) -> bool = "lean_cadical_solver_is_valid_configuration";
     /// `Lean.Cadical.Internal.Solver.assume`
+    #[slot]
     pub fn assume(s0: &lean_obj::Obj, lit1: u32) -> lean_obj::Obj = "lean_cadical_solver_assume";
     /// `Lean.Cadical.Internal.Solver.unphase`
+    #[slot]
     pub fn unphase(s0: &lean_obj::Obj, lit1: u32) -> lean_obj::Obj = "lean_cadical_solver_unphase";
     /// `Lean.Cadical.Internal.Solver.usage`
+    #[slot]
     pub fn usage() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "lean_cadical_solver_usage";
     /// `Lean.Cadical.Internal.Solver.frozen`
+    #[slot]
     pub fn frozen(s0: &lean_obj::Obj, lit1: u32) -> bool = "lean_cadical_solver_frozen";
     /// `Lean.Cadical.Internal.Solver.active`
+    #[slot]
     pub fn active(s0: &lean_obj::Obj) -> u32 = "lean_cadical_solver_active";
     /// `Lean.Cadical.Internal.Solver.val`
+    #[slot]
     pub fn val(s0: &lean_obj::Obj, lit1: u32) -> u32 = "lean_cadical_solver_val";
     /// `Lean.Cadical.Internal.Solver.flip`
+    #[slot]
     pub fn flip(s0: &lean_obj::Obj, lit1: u32) -> bool = "lean_cadical_solver_flip";
     /// `Lean.Cadical.Internal.Status.unknown.elim`
+    #[slot]
     pub fn unknown_elim<T0: lean_obj::Value>(t1: u8, unknown3: &T0) -> T0 = "l_Lean_Cadical_Internal_Status_unknown_elim"(_, t1, _, unknown3);
     /// `Lean.Cadical.Internal.Status.ofNat`
+    #[slot]
     pub fn of_nat(x0: &lean_obj::Nat) -> u8 = "l_Lean_Cadical_Internal_Status_ofNat";
     /// `Lean.Cadical.Internal.Solver.failed`
+    #[slot]
     pub fn failed(s0: &lean_obj::Obj, lit1: u32) -> bool = "lean_cadical_solver_failed";
     /// `Lean.Cadical.Internal.Solver.redundant`
+    #[slot]
     pub fn redundant(s0: &lean_obj::Obj) -> u64 = "lean_cadical_solver_redundant";
     /// `Lean.Cadical.Internal.Solver.optimize`
+    #[slot]
     pub fn optimize(s0: &lean_obj::Obj, val1: u32) -> lean_obj::Obj = "lean_cadical_solver_optimize";
     /// `Lean.Cadical.Internal.Solver.isValidOption`
+    #[slot]
     pub fn is_valid_option(opt0: &lean_obj::LString) -> bool = "lean_cadical_solver_is_valid_option";
     /// `Lean.Cadical.Internal.Solver.resources`
+    #[slot]
     pub fn resources(s0: &lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "lean_cadical_solver_resources";
     /// `Lean.Cadical.Internal.Solver.irredundant`
+    #[slot]
     pub fn irredundant(s0: &lean_obj::Obj) -> u64 = "lean_cadical_solver_irredundant";
     /// `Lean.Cadical.Internal.Solver.resetConstraint`
+    #[slot]
     pub fn reset_constraint(s0: &lean_obj::Obj) -> lean_obj::Obj = "lean_cadical_solver_reset_constraint";
     /// `_private.Lean.Cadical.Internal.0.Lean.Cadical.Internal.getSignature`
+    #[slot]
     pub fn get_signature(u0: lean_obj::Obj) -> lean_obj::LString = "lean_cadical_signature";
     /// `Lean.Cadical.Internal.Solver.lookahead`
+    #[slot]
     pub fn lookahead(s0: &lean_obj::Obj) -> u32 = "lean_cadical_solver_lookahead";
     /// `Lean.Cadical.Internal.Solver.limit`
+    #[slot]
     pub fn limit(s0: &lean_obj::Obj, limit1: &lean_obj::LString, val2: u32) -> bool = "lean_cadical_solver_limit";
     /// `Lean.Cadical.Internal.Solver.freeze`
+    #[slot]
     pub fn freeze(s0: &lean_obj::Obj, lit1: u32) -> lean_obj::Obj = "lean_cadical_solver_freeze";
     /// `Lean.Cadical.Internal.Solver.statistics`
+    #[slot]
     pub fn statistics(s0: &lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "lean_cadical_solver_statistics";
     /// `Lean.Cadical.Internal.instHashableStatus.hash`
+    #[slot]
     pub fn hash(x0: u8) -> u64 = "l_Lean_Cadical_Internal_instHashableStatus_hash";
     /// `Lean.Cadical.Internal.Solver.setLongOption`
+    #[slot]
     pub fn set_long_option(s0: &lean_obj::Obj, opt1: &lean_obj::LString) -> bool = "lean_cadical_solver_set_long_option";
     /// `Lean.Cadical.Internal.Status.ctorElim`
+    #[slot]
     pub fn ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l_Lean_Cadical_Internal_Status_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Cadical.Internal.Solver.configurations`
+    #[slot]
     pub fn configurations() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "lean_cadical_solver_configurations";
     /// `Lean.Cadical.Internal.Solver.clause`
+    #[slot]
     pub fn clause(s0: &lean_obj::Obj, lits1: &lean_obj::LArray<lean_types::Boxed<u32>>) -> lean_obj::Obj = "lean_cadical_solver_clause";
     /// `Lean.Cadical.Internal.Solver.set`
+    #[slot]
     pub fn set(s0: &lean_obj::Obj, opt1: &lean_obj::LString, val2: u32) -> bool = "lean_cadical_solver_set";
     /// `Lean.Cadical.Internal.Solver.constraintFailed`
+    #[slot]
     pub fn constraint_failed(s0: &lean_obj::Obj) -> bool = "lean_cadical_solver_constraint_failed";
     /// `Lean.Cadical.Internal.Solver.isValidLimit`
+    #[slot]
     pub fn is_valid_limit(s0: &lean_obj::Obj, limit1: &lean_obj::LString) -> bool = "lean_cadical_solver_is_valid_limit";
     /// `Lean.Cadical.Internal.Status.satisfiable.elim`
+    #[slot]
     pub fn satisfiable_elim<T0: lean_obj::Value>(t1: u8, satisfiable3: &T0) -> T0 = "l_Lean_Cadical_Internal_Status_satisfiable_elim"(_, t1, _, satisfiable3);
     /// `Lean.Cadical.Internal.Solver.configure`
+    #[slot]
     pub fn configure(s0: &lean_obj::Obj, opt1: &lean_obj::LString) -> bool = "lean_cadical_solver_configure";
     /// `Lean.Cadical.Internal.Solver.inconsistent`
+    #[slot]
     pub fn inconsistent(s0: &lean_obj::Obj) -> bool = "lean_cadical_solver_inconsistent";
     /// `Lean.Cadical.Internal.Solver.get`
+    #[slot]
     pub fn get(s0: &lean_obj::Obj, opt1: &lean_obj::LString) -> u32 = "lean_cadical_solver_get";
     /// `Lean.Cadical.Internal.Solver.melt`
+    #[slot]
     pub fn melt(s0: &lean_obj::Obj, lit1: u32) -> lean_obj::Obj = "lean_cadical_solver_melt";
 }
 lean_obj::global! {

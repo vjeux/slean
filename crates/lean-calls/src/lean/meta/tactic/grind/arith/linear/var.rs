@@ -2,5 +2,6 @@
 // `Lean.Meta.Tactic.Grind.Arith.Linear.Var`: 1 imports.
 lean_obj::import! {
     /// `Lean.Meta.Grind.Arith.Linear.mkVar`
+    #[slot]
     pub fn mk_var(m: &mut lean_types::monad::LinearM<'_>, e0: lean_types::lean::expr::Expr, mark1: bool) -> core::result::Result<lean_obj::Nat, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_mkVar"(e0, mark1, m..11);
 }

@@ -2,12 +2,16 @@
 // `Lean.Util.CollectFVars`: 4 imports.
 lean_obj::import! {
     /// `Lean.CollectFVars.main`
+    #[slot]
     pub fn main(a0: lean_types::lean::expr::Expr, a1: lean_types::lean::util::collect_f_vars::State) -> lean_types::lean::util::collect_f_vars::State = "l_Lean_CollectFVars_main";
     /// `Lean.CollectFVars.visit`
+    #[slot]
     pub fn visit(e0: lean_types::lean::expr::Expr, a1: lean_types::lean::util::collect_f_vars::State) -> lean_types::lean::util::collect_f_vars::State = "l_Lean_CollectFVars_visit";
     /// `Lean.collectFVars`
+    #[slot]
     pub fn collect_f_vars(s0: lean_types::lean::util::collect_f_vars::State, e1: lean_types::lean::expr::Expr) -> lean_types::lean::util::collect_f_vars::State = "l_Lean_collectFVars";
     /// `Lean.CollectFVars.State.add`
+    #[slot]
     pub fn add(s0: lean_types::lean::util::collect_f_vars::State, fvar_id1: lean_types::lean::expr::FVarId) -> lean_types::lean::util::collect_f_vars::State = "l_Lean_CollectFVars_State_add";
 }
 lean_obj::global! {

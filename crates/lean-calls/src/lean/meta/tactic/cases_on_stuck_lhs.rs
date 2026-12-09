@@ -2,9 +2,12 @@
 // `Lean.Meta.Tactic.CasesOnStuckLHS`: 3 imports.
 lean_obj::import! {
     /// `Lean.Meta.casesOnStuckLHS`
+    #[slot]
     pub fn cases_on_stuck_lhs(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_obj::LArray<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l_Lean_Meta_casesOnStuckLHS"(mvar_id0, m..4);
     /// `Lean.Meta.casesOnStuckLHS?`
+    #[slot]
     pub fn cases_on_stuck_lhs_q(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::Option<lean_obj::LArray<lean_types::lean::expr::MVarId>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_casesOnStuckLHS_x3f"(mvar_id0, m..4);
     /// `_private.Lean.Meta.Tactic.CasesOnStuckLHS.0.Lean.Meta.casesOnStuckLHS.findFVar?`
+    #[slot]
     pub fn find_f_var_q(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::expr::FVarId>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_CasesOnStuckLHS_0__Lean_Meta_casesOnStuckLHS_findFVar_x3f"(e0, m..4);
 }

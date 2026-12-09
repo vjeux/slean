@@ -2,30 +2,43 @@
 // `Lean.Meta.Tactic.Grind.Arith.CommRing.SemiringM`: 13 imports.
 lean_obj::import! {
     /// `Lean.Meta.Grind.Arith.CommRing.SemiringM.modifySemiringState`
+    #[slot]
     pub fn modify_semiring_state(m: &mut lean_types::monad::SemiringM<'_>, f0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_SemiringM_modifySemiringState"(f0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.SemiringM.0.Lean.Grind.CommRing.Expr.denoteAsRingExpr.go`
+    #[slot]
     pub fn go(m: &mut lean_types::monad::SemiringM<'_>, r_gen0: lean_obj::Nat, a1: lean_types::init::grind::ring::comm_solver::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_SemiringM_0__Lean_Grind_CommRing_Expr_denoteAsRingExpr_go"(r_gen0, a1, m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.SemiringM.modifyCommRing`
+    #[slot]
     pub fn modify_comm_ring(m: &mut lean_types::monad::SemiringM<'_>, f0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_SemiringM_modifyCommRing"(f0, m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.SemiringM.modifyCommSemiring`
+    #[slot]
     pub fn modify_comm_semiring(m: &mut lean_types::monad::SemiringM<'_>, f0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_SemiringM_modifyCommSemiring"(f0, m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.SemiringM.run`
+    #[slot]
     pub fn run<T0: lean_obj::Value>(m: &mut lean_types::monad::GoalM<'_>, semiring_id1: lean_obj::Nat, x2: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_SemiringM_run"(_, semiring_id1, x2, m..10);
     /// `Lean.Meta.Grind.Arith.CommRing.getTermSemiringId?`
+    #[slot]
     pub fn get_term_semiring_id_q(m: &mut lean_types::monad::GoalM<'_>, e0: &lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_getTermSemiringId_x3f"(e0, m..10);
     /// `Lean.Meta.Grind.Arith.CommRing.SemiringM.getCommRing`
+    #[slot]
     pub fn get_comm_ring(m: &mut lean_types::monad::SemiringM<'_>) -> core::result::Result<lean_types::lean::meta::sym::arith::types::CommRing, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_SemiringM_getCommRing"(m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.SemiringM.getCommSemiring`
+    #[slot]
     pub fn get_comm_semiring(m: &mut lean_types::monad::SemiringM<'_>) -> core::result::Result<lean_types::lean::meta::sym::arith::types::CommSemiring, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_SemiringM_getCommSemiring"(m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.SemiringM.getSemiringState`
+    #[slot]
     pub fn get_semiring_state(m: &mut lean_types::monad::SemiringM<'_>) -> core::result::Result<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringState, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_SemiringM_getSemiringState"(m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.getSemiringId`
+    #[slot]
     pub fn get_semiring_id(m: &mut lean_types::monad::SemiringM<'_>) -> core::result::Result<lean_obj::Nat, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_getSemiringId"(m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.setTermSemiringId`
+    #[slot]
     pub fn set_term_semiring_id(m: &mut lean_types::monad::SemiringM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_setTermSemiringId"(e0, m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.mkSVarCore`
+    #[slot]
     pub fn mk_s_var_core<T0: lean_obj::Value>(inst1: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, T0>, inst2: lean_types::init::prelude::Monad<T0>, inst3: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::MonadSemiringState<T0>, inst4: lean_types::lean::meta::tactic::grind::arith::comm_ring::ring_m::MonadSetTermId<T0>, e5: lean_types::lean::expr::Expr) -> T0 = "l_Lean_Meta_Grind_Arith_CommRing_mkSVarCore"(_, inst1, inst2, inst3, inst4, e5);
     /// `Lean.Grind.CommRing.Expr.denoteAsRingExpr`
+    #[slot]
     pub fn denote_as_ring_expr(m: &mut lean_types::monad::SemiringM<'_>, e0: lean_types::init::grind::ring::comm_solver::Expr, r_gen1: lean_obj::Nat) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Grind_CommRing_Expr_denoteAsRingExpr"(e0, r_gen1, m..11);
 }
 lean_obj::global! {

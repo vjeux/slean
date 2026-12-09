@@ -2,22 +2,31 @@
 // `Lean.Util.CollectLevelParams`: 9 imports.
 lean_obj::import! {
     /// `Lean.CollectLevelParams.State.getUnusedLevelParam`
+    #[slot]
     pub fn get_unused_level_param(s0: &lean_types::lean::util::collect_level_params::State, pre1: lean_types::init::prelude::Name) -> lean_types::lean::level::Level = "l_Lean_CollectLevelParams_State_getUnusedLevelParam";
     /// `Lean.CollectLevelParams.visitLevel`
+    #[slot]
     pub fn visit_level(u0: lean_types::lean::level::Level, a1: lean_types::lean::util::collect_level_params::State) -> lean_types::lean::util::collect_level_params::State = "l_Lean_CollectLevelParams_visitLevel";
     /// `Lean.CollectLevelParams.main`
+    #[slot]
     pub fn main(a0: lean_types::lean::expr::Expr, a1: lean_types::lean::util::collect_level_params::State) -> lean_types::lean::util::collect_level_params::State = "l_Lean_CollectLevelParams_main";
     /// `Lean.CollectLevelParams.visitExpr`
+    #[slot]
     pub fn visit_expr(e0: lean_types::lean::expr::Expr, a1: lean_types::lean::util::collect_level_params::State) -> lean_types::lean::util::collect_level_params::State = "l_Lean_CollectLevelParams_visitExpr";
     /// `Lean.CollectLevelParams.collect`
+    #[slot]
     pub fn collect_level_params_collect(a0: lean_types::lean::level::Level, a1: lean_types::lean::util::collect_level_params::State) -> lean_types::lean::util::collect_level_params::State = "l_Lean_CollectLevelParams_collect";
     /// `Lean.collectLevelParams`
+    #[slot]
     pub fn collect_level_params(s0: lean_types::lean::util::collect_level_params::State, e1: lean_types::lean::expr::Expr) -> lean_types::lean::util::collect_level_params::State = "l_Lean_collectLevelParams";
     /// `Lean.CollectLevelParams.State.collect`
+    #[slot]
     pub fn state_collect(s0: lean_types::lean::util::collect_level_params::State, e1: lean_types::lean::expr::Expr) -> lean_types::lean::util::collect_level_params::State = "l_Lean_CollectLevelParams_State_collect";
     /// `_private.Lean.Util.CollectLevelParams.0.Lean.CollectLevelParams.State.getUnusedLevelParam.loop`
+    #[slot]
     pub fn r_loop(s0: &lean_types::lean::util::collect_level_params::State, pre1: lean_types::init::prelude::Name, i2: lean_obj::Nat) -> lean_types::lean::level::Level = "l___private_Lean_Util_CollectLevelParams_0__Lean_CollectLevelParams_State_getUnusedLevelParam_loop";
     /// `Lean.CollectLevelParams.visitLevels`
+    #[slot]
     pub fn visit_levels(us0: lean_types::List<lean_types::lean::level::Level>, a1: lean_types::lean::util::collect_level_params::State) -> lean_types::lean::util::collect_level_params::State = "l_Lean_CollectLevelParams_visitLevels";
 }
 lean_obj::global! {

@@ -34,50 +34,73 @@
 // skipped `_private.Lean.Meta.Tactic.SolveByElim.0.Lean.Meta.SolveByElim.initFn._closed_12._@.Lean.Meta.Tactic.SolveByElim.1979843508._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `_private.Lean.Meta.Tactic.SolveByElim.0.Lean.Meta.SolveByElim.solveByElim.run`
+    #[slot]
     pub fn run(m: &mut lean_types::monad::MetaM<'_>, lemmas0: lean_types::List<lean_obj::Obj>, ctx1: lean_obj::Obj, cfg2: lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig, a3: lean_types::List<lean_types::lean::expr::MVarId>) -> core::result::Result<lean_types::List<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_SolveByElim_0__Lean_Meta_SolveByElim_solveByElim_run"(lemmas0, ctx1, cfg2, a3, m..4);
     /// `Lean.Meta.SolveByElim.solveByElim`
+    #[slot]
     pub fn solve_by_elim(m: &mut lean_types::monad::MetaM<'_>, cfg0: lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig, lemmas1: lean_types::List<lean_obj::Obj>, ctx2: lean_obj::Obj, goals3: lean_types::List<lean_types::lean::expr::MVarId>) -> core::result::Result<lean_types::List<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l_Lean_Meta_SolveByElim_solveByElim"(cfg0, lemmas1, ctx2, goals3, m..4);
     /// `Lean.Meta.SolveByElim.applyFirstLemma`
+    #[slot]
     pub fn apply_first_lemma(m: &mut lean_types::monad::MetaM<'_>, cfg0: lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig, lemmas1: lean_types::List<lean_obj::Obj>, ctx2: lean_obj::Obj, g3: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::List<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l_Lean_Meta_SolveByElim_applyFirstLemma"(cfg0, lemmas1, ctx2, g3, m..4);
     /// `Lean.Meta.SolveByElim.applyTactics`
+    #[slot]
     pub fn apply_tactics(m: &mut lean_types::monad::MetaM<'_>, cfg0: lean_types::init::meta::defs::ApplyConfig, transparency1: u8, lemmas2: lean_types::List<lean_types::lean::expr::Expr>, g3: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::lean::meta::iterator::Iterator<lean_types::List<lean_types::lean::expr::MVarId>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_SolveByElim_applyTactics"(cfg0, transparency1, lemmas2, g3, m..4);
     /// `Lean.Meta.SolveByElim.SolveByElimConfig.requireUsingAll`
+    #[slot]
     pub fn require_using_all(cfg0: lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig, r_use1: lean_types::List<lean_types::lean::expr::Expr>) -> lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig = "l_Lean_Meta_SolveByElim_SolveByElimConfig_requireUsingAll";
     /// `Lean.Meta.SolveByElim.SolveByElimConfig.synthInstance`
+    #[slot]
     pub fn synth_instance(cfg0: lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig) -> lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig = "l_Lean_Meta_SolveByElim_SolveByElimConfig_synthInstance";
     /// `Lean.Meta.SolveByElim.applyLemmas`
+    #[slot]
     pub fn apply_lemmas(m: &mut lean_types::monad::MetaM<'_>, cfg0: lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig, lemmas1: lean_types::List<lean_obj::Obj>, ctx2: lean_obj::Obj, g3: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::lean::meta::iterator::Iterator<lean_types::List<lean_types::lean::expr::MVarId>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_SolveByElim_applyLemmas"(cfg0, lemmas1, ctx2, g3, m..4);
     /// `Lean.Meta.SolveByElim.SolveByElimConfig.testSolutions`
+    #[slot]
     pub fn test_solutions(cfg0: lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig, test1: lean_obj::Obj) -> lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig = "l_Lean_Meta_SolveByElim_SolveByElimConfig_testSolutions";
     /// `Lean.Meta.SolveByElim.SolveByElimConfig.testPartialSolutions`
+    #[slot]
     pub fn test_partial_solutions(cfg0: lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig, test1: lean_obj::Obj) -> lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig = "l_Lean_Meta_SolveByElim_SolveByElimConfig_testPartialSolutions";
     /// `Lean.Meta.SolveByElim.SolveByElimConfig.constructorAfter`
+    #[slot]
     pub fn constructor_after(cfg0: lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig) -> lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig = "l_Lean_Meta_SolveByElim_SolveByElimConfig_constructorAfter";
     /// `Lean.MVarId.applyRules`
+    #[slot]
     pub fn apply_rules(m: &mut lean_types::monad::MetaM<'_>, cfg0: lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig, lemmas1: lean_types::List<lean_obj::Obj>, only2: bool, g3: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::List<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l_Lean_MVarId_applyRules"(cfg0, lemmas1, only2, g3, m..4);
     /// `Lean.Meta.SolveByElim.elabContextLemmas`
+    #[slot]
     pub fn elab_context_lemmas(m: &mut lean_types::monad::MetaM<'_>, cfg0: lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig, g1: lean_types::lean::expr::MVarId, lemmas2: lean_types::List<lean_obj::Obj>, ctx3: lean_obj::Obj) -> core::result::Result<lean_types::List<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_SolveByElim_elabContextLemmas"(cfg0, g1, lemmas2, ctx3, m..4);
     /// `Lean.Meta.SolveByElim.SolveByElimConfig.mainGoalProc`
+    #[slot]
     pub fn main_goal_proc(cfg0: lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig, proc1: lean_obj::Obj) -> lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig = "l_Lean_Meta_SolveByElim_SolveByElimConfig_mainGoalProc";
     /// `Lean.Meta.SolveByElim.saturateSymm`
+    #[slot]
     pub fn saturate_symm(m: &mut lean_types::monad::MetaM<'_>, symm0: bool, hyps1: lean_types::List<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::List<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_SolveByElim_saturateSymm"(symm0, hyps1, m..4);
     /// `Lean.Meta.SolveByElim.SolveByElimConfig.withDischarge`
+    #[slot]
     pub fn with_discharge(cfg0: lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig, discharge1: lean_obj::Obj) -> lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig = "l_Lean_Meta_SolveByElim_SolveByElimConfig_withDischarge";
     /// `Lean.Meta.SolveByElim.SolveByElimConfig.intros`
+    #[slot]
     pub fn intros(cfg0: lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig) -> lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig = "l_Lean_Meta_SolveByElim_SolveByElimConfig_intros";
     /// `Lean.Meta.SolveByElim.SolveByElimConfig.synthInstanceAfter`
+    #[slot]
     pub fn synth_instance_after(cfg0: lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig) -> lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig = "l_Lean_Meta_SolveByElim_SolveByElimConfig_synthInstanceAfter";
     /// `Lean.Meta.SolveByElim.SolveByElimConfig.introsAfter`
+    #[slot]
     pub fn intros_after(cfg0: lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig) -> lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig = "l_Lean_Meta_SolveByElim_SolveByElimConfig_introsAfter";
     /// `_private.Lean.Meta.Tactic.SolveByElim.0.Lean.Meta.SolveByElim.mkAssumptionSet.elab'`
+    #[slot]
     pub fn elab_prime(m: &mut lean_types::monad::TermM<'_>, t0: lean_types::init::prelude::TSyntax) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_SolveByElim_0__Lean_Meta_SolveByElim_mkAssumptionSet_elab_x27"(t0, m..6);
     /// `Lean.Meta.SolveByElim.mkAssumptionSet`
+    #[slot]
     pub fn mk_assumption_set(m: &mut lean_types::monad::MetaM<'_>, no_defaults0: bool, star1: bool, add2: lean_types::List<lean_types::init::prelude::TSyntax>, remove3: lean_types::List<lean_types::init::prelude::TSyntax>, r_use4: lean_obj::LArray<lean_types::init::prelude::TSyntax>) -> core::result::Result<lean_types::Prod<lean_types::List<lean_obj::Obj>, lean_obj::Obj>, lean_types::lean::exception::Exception> = "l_Lean_Meta_SolveByElim_mkAssumptionSet"(no_defaults0, star1, add2, remove3, r_use4, m..4);
     /// `Lean.Meta.SolveByElim.applyFirst`
+    #[slot]
     pub fn apply_first(m: &mut lean_types::monad::MetaM<'_>, cfg0: lean_types::init::meta::defs::ApplyConfig, transparency1: u8, lemmas2: lean_types::List<lean_types::lean::expr::Expr>, g3: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::List<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l_Lean_Meta_SolveByElim_applyFirst"(cfg0, transparency1, lemmas2, g3, m..4);
     /// `Lean.Meta.SolveByElim.SolveByElimConfig.processOptions`
+    #[slot]
     pub fn process_options(cfg0: lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig) -> lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig = "l_Lean_Meta_SolveByElim_SolveByElimConfig_processOptions";
     /// `Lean.Meta.SolveByElim.SolveByElimConfig.accept`
+    #[slot]
     pub fn accept(cfg0: lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig, test1: lean_obj::Obj) -> lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig = "l_Lean_Meta_SolveByElim_SolveByElimConfig_accept";
 }
 lean_obj::global! {

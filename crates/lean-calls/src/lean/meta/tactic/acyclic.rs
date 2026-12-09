@@ -30,9 +30,12 @@
 // skipped `_private.Lean.Meta.Tactic.Acyclic.0.Lean.MVarId.initFn._closed_23._@.Lean.Meta.Tactic.Acyclic.1360063758._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `_private.Lean.Meta.Tactic.Acyclic.0.Lean.MVarId.acyclic.go`
+    #[slot]
     pub fn go(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, h1: lean_types::lean::expr::Expr, lhs2: lean_types::lean::expr::Expr, rhs3: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Acyclic_0__Lean_MVarId_acyclic_go"(mvar_id0, h1, lhs2, rhs3, m..4);
     /// `Lean.MVarId.acyclic`
+    #[slot]
     pub fn acyclic(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, h1: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_MVarId_acyclic"(mvar_id0, h1, m..4);
     /// `_private.Lean.Meta.Tactic.Acyclic.0.Lean.MVarId.isTarget`
+    #[slot]
     pub fn is_target(m: &mut lean_types::monad::MetaM<'_>, lhs0: lean_types::lean::expr::Expr, rhs1: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Acyclic_0__Lean_MVarId_isTarget"(lhs0, rhs1, m..4);
 }

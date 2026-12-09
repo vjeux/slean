@@ -10,16 +10,22 @@
 // skipped `_private.Lean.DocString.Links.0.Lean.getManualRoot`: an extern whose C function lean.h defines static inline (no symbol)
 lean_obj::import! {
     /// `Lean.rewriteManualLinksCore`
+    #[slot]
     pub fn rewrite_manual_links_core(s0: lean_obj::LString) -> lean_obj::Obj = "l_Lean_rewriteManualLinksCore";
     /// `_private.Lean.DocString.Links.0.Lean.rw`
+    #[slot]
     pub fn rw(path0: lean_obj::LString) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::LString> = "l___private_Lean_DocString_Links_0__Lean_rw";
     /// `_private.Lean.DocString.Links.0.Lean.rewriteManualLinksCore.urlChar`
+    #[slot]
     pub fn url_char(c0: u32) -> bool = "l___private_Lean_DocString_Links_0__Lean_rewriteManualLinksCore_urlChar";
     /// `Lean.manualLink`
+    #[slot]
     pub fn manual_link(kind0: &lean_obj::LString, name1: &lean_obj::LString) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::LString> = "l_Lean_manualLink";
     /// `Lean.rewriteManualLinks`
+    #[slot]
     pub fn rewrite_manual_links(doc_string0: lean_obj::LString) -> lean_obj::LString = "l_Lean_rewriteManualLinks";
     /// `Lean.validateBuiltinDocString`
+    #[slot]
     pub fn validate_builtin_doc_string(doc_string0: lean_obj::LString) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_validateBuiltinDocString";
 }
 lean_obj::global! {

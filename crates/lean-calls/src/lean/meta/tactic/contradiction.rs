@@ -29,24 +29,34 @@
 // skipped `_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.initFn._closed_8._@.Lean.Meta.Tactic.Contradiction.911661800._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.MVarId.contradictionCore`
+    #[slot]
     pub fn contradiction_core(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, config1: lean_types::lean::meta::tactic::contradiction::Config) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_MVarId_contradictionCore"(mvar_id0, config1, m..4);
     /// `_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.processGenDiseq`
+    #[slot]
     pub fn process_gen_diseq(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, local_decl1: lean_types::lean::local_context::LocalDecl) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Contradiction_0__Lean_Meta_processGenDiseq"(mvar_id0, local_decl1, m..4);
     /// `Lean.MVarId.contradiction`
+    #[slot]
     pub fn contradiction(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, config1: lean_types::lean::meta::tactic::contradiction::Config) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_MVarId_contradiction"(mvar_id0, config1, m..4);
     /// `_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.mkGenDiseqMask.go`
+    #[slot]
     pub fn go(e0: &lean_types::lean::expr::Expr, acc1: lean_obj::LArray<lean_types::Boxed<bool>>) -> lean_obj::LArray<lean_types::Boxed<bool>> = "l___private_Lean_Meta_Tactic_Contradiction_0__Lean_Meta_mkGenDiseqMask_go";
     /// `_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.nestedFalseElim`
+    #[slot]
     pub fn nested_false_elim(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Contradiction_0__Lean_Meta_nestedFalseElim"(mvar_id0, m..4);
     /// `_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.elimEmptyInductive`
+    #[slot]
     pub fn elim_empty_inductive(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, fvar_id1: lean_types::lean::expr::FVarId, fuel2: lean_obj::Nat) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Contradiction_0__Lean_Meta_elimEmptyInductive"(mvar_id0, fvar_id1, fuel2, m..4);
     /// `_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.isGenDiseq`
+    #[slot]
     pub fn is_gen_diseq(e0: lean_types::lean::expr::Expr) -> bool = "l___private_Lean_Meta_Tactic_Contradiction_0__Lean_Meta_isGenDiseq";
     /// `Lean.Meta.ElimEmptyInductive.elim`
+    #[slot]
     pub fn elim(mvar_id0: lean_types::lean::expr::MVarId, fvar_id1: lean_types::lean::expr::FVarId, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Nat>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_ElimEmptyInductive_elim";
     /// `_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.isElimEmptyInductiveCandidate`
+    #[slot]
     pub fn is_elim_empty_inductive_candidate(m: &mut lean_types::monad::MetaM<'_>, fvar_id0: lean_types::lean::expr::FVarId) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Contradiction_0__Lean_Meta_isElimEmptyInductiveCandidate"(fvar_id0, m..4);
     /// `Lean.Meta.mkGenDiseqMask`
+    #[slot]
     pub fn mk_gen_diseq_mask(e0: &lean_types::lean::expr::Expr) -> lean_obj::LArray<lean_types::Boxed<bool>> = "l_Lean_Meta_mkGenDiseqMask";
 }
 lean_obj::global! {

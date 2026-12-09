@@ -20,22 +20,31 @@
 // skipped `_private.Lean.ErrorExplanation.0.Lean.initFn._lam_0._@.Lean.ErrorExplanation.3643637962._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.hasErrorExplanation`
+    #[slot]
     pub fn has_error_explanation<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>, name3: lean_types::init::prelude::Name) -> T0 = "l_Lean_hasErrorExplanation"(_, inst1, inst2, name3);
     /// `Lean.ErrorExplanation.instFromJsonMetadata.fromJson`
+    #[slot]
     pub fn from_json(json0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::error_explanation::Metadata> = "l_Lean_ErrorExplanation_instFromJsonMetadata_fromJson";
     /// `Lean.getErrorExplanations`
+    #[slot]
     pub fn get_error_explanations<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>) -> T0 = "l_Lean_getErrorExplanations"(_, inst1, inst2);
     /// `Lean.getErrorExplanationsRaw`
+    #[slot]
     pub fn get_error_explanations_raw(env0: lean_types::lean::environment::LeanEnvironment) -> lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean::error_explanation::ErrorExplanation>> = "l_Lean_getErrorExplanationsRaw";
     /// `Lean.ErrorExplanation.instToJsonMetadata.toJson`
+    #[slot]
     pub fn to_json(x0: lean_types::lean::error_explanation::Metadata) -> lean_types::lean::data::json::basic::Json = "l_Lean_ErrorExplanation_instToJsonMetadata_toJson";
     /// `Lean.getErrorExplanationsSorted`
+    #[slot]
     pub fn get_error_explanations_sorted<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>) -> T0 = "l_Lean_getErrorExplanationsSorted"(_, inst1, inst2);
     /// `Lean.getErrorExplanationRaw?`
+    #[slot]
     pub fn get_error_explanation_raw_q(env0: lean_types::lean::environment::LeanEnvironment, name1: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::error_explanation::ErrorExplanation> = "l_Lean_getErrorExplanationRaw_x3f";
     /// `Lean.ErrorExplanation.summaryWithSeverity`
+    #[slot]
     pub fn summary_with_severity(explan0: &lean_types::lean::error_explanation::ErrorExplanation) -> lean_obj::LString = "l_Lean_ErrorExplanation_summaryWithSeverity";
     /// `Lean.getErrorExplanation?`
+    #[slot]
     pub fn get_error_explanation_q<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>, name3: lean_types::init::prelude::Name) -> T0 = "l_Lean_getErrorExplanation_x3f"(_, inst1, inst2, name3);
 }
 lean_obj::global! {

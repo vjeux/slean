@@ -99,30 +99,43 @@
 // skipped `Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.Class.0.Lean.initFn.«_@».Lean.Class.4052238930._hygCtx._hyg.2.spec_0.spec_0._redArg._boxed`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.ClassState.switch`
+    #[slot]
     pub fn switch(s0: lean_types::lean::class::ClassState) -> lean_types::lean::class::ClassState = "l_Lean_ClassState_switch";
     /// `_private.Lean.Class.0.Lean.init._regBuiltin._private.Lean.Class.0.Lean.init.docString_1`
+    #[slot]
     pub fn doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Class_0__Lean_init___regBuiltin___private_Lean_Class_0__Lean_init_docString__1";
     /// `Lean.ClassEntry.lt`
+    #[slot]
     pub fn lt(a0: &lean_types::lean::class::ClassEntry, b1: &lean_types::lean::class::ClassEntry) -> bool = "l_Lean_ClassEntry_lt";
     /// `_private.Lean.Class.0.Lean.checkOutParam`
+    #[slot]
     pub fn check_out_param(i0: lean_obj::Nat, out_param_f_var_ids1: lean_obj::LArray<lean_types::lean::expr::FVarId>, out_params2: lean_obj::LArray<lean_obj::Nat>, r_type3: lean_types::lean::expr::Expr) -> lean_types::init::prelude::Except<lean_types::lean::message::MessageData, lean_obj::LArray<lean_obj::Nat>> = "l___private_Lean_Class_0__Lean_checkOutParam";
     /// `Lean.getOutParamPositions?`
+    #[slot]
     pub fn get_out_param_positions_q(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: &lean_types::init::prelude::Name) -> lean_types::Option<lean_obj::LArray<lean_obj::Nat>> = "l_Lean_getOutParamPositions_x3f";
     /// `Lean.hasOutParams`
+    #[slot]
     pub fn has_out_params(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: &lean_types::init::prelude::Name) -> bool = "l_Lean_hasOutParams";
     /// `Lean.getOutLevelParamPositions?`
+    #[slot]
     pub fn get_out_level_param_positions_q(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: &lean_types::init::prelude::Name) -> lean_types::Option<lean_obj::LArray<lean_obj::Nat>> = "l_Lean_getOutLevelParamPositions_x3f";
     /// `_private.Lean.Class.0.Lean.init`
+    #[slot]
     pub fn init() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Class_0__Lean_init";
     /// `_private.Lean.Class.0.Lean.computeOutLevelParams.go`
+    #[slot]
     pub fn go(out_params0: &lean_obj::LArray<lean_obj::Nat>, r_type1: lean_types::lean::expr::Expr, i2: lean_obj::Nat, s3: lean_types::lean::util::collect_level_params::State) -> lean_types::lean::util::collect_level_params::State = "l___private_Lean_Class_0__Lean_computeOutLevelParams_go";
     /// `_private.Lean.Class.0.Lean.computeOutLevelParams`
+    #[slot]
     pub fn compute_out_level_params(r_type0: lean_types::lean::expr::Expr, out_params1: &lean_obj::LArray<lean_obj::Nat>, level_params2: &lean_types::List<lean_types::init::prelude::Name>) -> lean_obj::LArray<lean_obj::Nat> = "l___private_Lean_Class_0__Lean_computeOutLevelParams";
     /// `Lean.addClass`
+    #[slot]
     pub fn add_class(env0: lean_types::lean::environment::LeanEnvironment, cls_name1: lean_types::init::prelude::Name) -> lean_types::init::prelude::Except<lean_types::lean::message::MessageData, lean_types::lean::environment::LeanEnvironment> = "l_Lean_addClass";
     /// `Lean.isClass`
+    #[slot]
     pub fn is_class(env0: lean_types::lean::environment::LeanEnvironment, n1: &lean_types::init::prelude::Name) -> bool = "l_Lean_isClass";
     /// `Lean.ClassState.addEntry`
+    #[slot]
     pub fn add_entry(s0: lean_types::lean::class::ClassState, entry1: lean_types::lean::class::ClassEntry) -> lean_types::lean::class::ClassState = "l_Lean_ClassState_addEntry";
 }
 lean_obj::global! {

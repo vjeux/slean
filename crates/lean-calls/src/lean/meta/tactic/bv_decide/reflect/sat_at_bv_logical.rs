@@ -2,9 +2,12 @@
 // `Lean.Meta.Tactic.BVDecide.Reflect.SatAtBVLogical`: 3 imports.
 lean_obj::import! {
     /// `Lean.Meta.Tactic.BVDecide.SatAtBVLogical.of`
+    #[slot]
     pub fn of(m: &mut lean_types::monad::LemmaM<'_>, hyp0: lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp) -> core::result::Result<lean_types::Option<lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogical>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_SatAtBVLogical_of"(hyp0, m..12);
     /// `Lean.Meta.Tactic.BVDecide.SatAtBVLogical.proveFalse`
+    #[slot]
     pub fn prove_false(m: &mut lean_types::monad::ReifyM<'_>, x0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogical, h1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_SatAtBVLogical_proveFalse"(x0, h1, m..11);
     /// `Lean.Meta.Tactic.BVDecide.SatAtBVLogical.and`
+    #[slot]
     pub fn and(m: &mut lean_types::monad::ReifyM<'_>, x0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogical, y1: lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogical) -> core::result::Result<lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogical, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_SatAtBVLogical_and"(x0, y1, m..11);
 }

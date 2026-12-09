@@ -221,22 +221,31 @@
 // skipped `_private.Lean.Elab.Tactic.Monotonicity.0.Lean.Meta.Monotonicity.initFn._closed_11._@.Lean.Elab.Tactic.Monotonicity.1250514167._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.Meta.Monotonicity.headBetaUnderLambda`
+    #[slot]
     pub fn head_beta_under_lambda(f0: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = "l_Lean_Meta_Monotonicity_headBetaUnderLambda";
     /// `Lean.Meta.Monotonicity.solveMonoCall`
+    #[slot]
     pub fn solve_mono_call(m: &mut lean_types::monad::MetaM<'_>, u3b10: lean_types::lean::expr::Expr, inst_u3b11: lean_types::lean::expr::Expr, e2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Monotonicity_solveMonoCall"(u3b10, inst_u3b11, e2, m..4);
     /// `Lean.Meta.Monotonicity.solveMonoStep`
+    #[slot]
     pub fn solve_mono_step(m: &mut lean_types::monad::MetaM<'_>, fail_k0: lean_obj::Obj, goal1: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::List<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Monotonicity_solveMonoStep"(fail_k0, goal1, m..4);
     /// `Lean.Meta.Monotonicity.defaultFailK`
+    #[slot]
     pub fn default_fail_k<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, f1: lean_types::lean::expr::Expr, mono_thms2: lean_obj::LArray<lean_types::init::prelude::Name>) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_Monotonicity_defaultFailK"(_, f1, mono_thms2, m..4);
     /// `Lean.Meta.Monotonicity.findMonoThms`
+    #[slot]
     pub fn find_mono_thms(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::LArray<lean_types::init::prelude::Name>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Monotonicity_findMonoThms"(e0, m..4);
     /// `_private.Lean.Elab.Tactic.Monotonicity.0.Lean.Meta.Monotonicity.applyConst`
+    #[slot]
     pub fn apply_const(m: &mut lean_types::monad::MetaM<'_>, goal0: lean_types::lean::expr::MVarId, name1: lean_types::init::prelude::Name) -> core::result::Result<lean_types::List<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_Monotonicity_0__Lean_Meta_Monotonicity_applyConst"(goal0, name1, m..4);
     /// `Lean.Meta.Monotonicity.evalMonotonicity`
+    #[slot]
     pub fn eval_monotonicity(m: &mut lean_types::monad::TacticM<'_>, a0: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Monotonicity_evalMonotonicity"(a0, m..8);
     /// `Lean.Meta.Monotonicity.solveMono`
+    #[slot]
     pub fn solve_mono(m: &mut lean_types::monad::MetaM<'_>, fail_k0: lean_obj::Obj, goal1: lean_types::lean::expr::MVarId) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Monotonicity_solveMono"(fail_k0, goal1, m..4);
     /// `_private.Lean.Elab.Tactic.Monotonicity.0.Lean.Meta.Monotonicity.evalMonotonicity._regBuiltin.Lean.Meta.Monotonicity.evalMonotonicity_1`
+    #[slot]
     pub fn eval_monotonicity_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Monotonicity_0__Lean_Meta_Monotonicity_evalMonotonicity___regBuiltin_Lean_Meta_Monotonicity_evalMonotonicity__1";
 }
 lean_obj::global! {

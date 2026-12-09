@@ -81,24 +81,34 @@
 // skipped `Lean.Meta.instInhabitedCoeFnType.default`: a scalar constant (global! holds objects)
 lean_obj::import! {
     /// `Lean.Meta.getCoeFnInfo?`
+    #[slot]
     pub fn get_coe_fn_info_q(m: &mut lean_types::monad::CoreM<'_>, r_fn0: &lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_types::lean::meta::coe_attr::CoeFnInfo>, lean_types::lean::exception::Exception> = "l_Lean_Meta_getCoeFnInfo_x3f"(r_fn0, m..2);
     /// `Lean.Meta.instReprCoeFnInfo.repr`
+    #[slot]
     pub fn inst_repr_coe_fn_info_repr(x0: lean_types::lean::meta::coe_attr::CoeFnInfo, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Meta_instReprCoeFnInfo_repr";
     /// `Lean.Meta.CoeFnType.coe.elim`
+    #[slot]
     pub fn coe_elim<T0: lean_obj::Value>(t1: u8, coe3: &T0) -> T0 = "l_Lean_Meta_CoeFnType_coe_elim"(_, t1, _, coe3);
     /// `Lean.Meta.instDecidableEqCoeFnType`
+    #[slot]
     pub fn inst_decidable_eq_coe_fn_type(a0: u8, b1: u8) -> bool = "l_Lean_Meta_instDecidableEqCoeFnType";
     /// `Lean.Meta.CoeFnType.coeFun.elim`
+    #[slot]
     pub fn coe_fun_elim<T0: lean_obj::Value>(t1: u8, coe_fun3: &T0) -> T0 = "l_Lean_Meta_CoeFnType_coeFun_elim"(_, t1, _, coe_fun3);
     /// `Lean.Meta.instReprCoeFnType.repr`
+    #[slot]
     pub fn inst_repr_coe_fn_type_repr(x0: u8, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Meta_instReprCoeFnType_repr";
     /// `Lean.Meta.registerCoercion`
+    #[slot]
     pub fn register_coercion(m: &mut lean_types::monad::MetaM<'_>, name0: lean_types::init::prelude::Name, info1: lean_types::Option<lean_types::lean::meta::coe_attr::CoeFnInfo>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_registerCoercion"(name0, info1, m..4);
     /// `Lean.Meta.CoeFnType.coeSort.elim`
+    #[slot]
     pub fn coe_sort_elim<T0: lean_obj::Value>(t1: u8, coe_sort3: &T0) -> T0 = "l_Lean_Meta_CoeFnType_coeSort_elim"(_, t1, _, coe_sort3);
     /// `Lean.Meta.CoeFnType.ctorElim`
+    #[slot]
     pub fn ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l_Lean_Meta_CoeFnType_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Meta.CoeFnType.ofNat`
+    #[slot]
     pub fn of_nat(x0: &lean_obj::Nat) -> u8 = "l_Lean_Meta_CoeFnType_ofNat";
 }
 lean_obj::global! {

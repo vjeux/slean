@@ -55,60 +55,88 @@
 // skipped `_private.Lean.Meta.Injective.0.Lean.Meta.initFn._closed_16._@.Lean.Meta.Injective.4172903888._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `_private.Lean.Meta.Injective.0.Lean.Meta.mkHInjectiveTheoremValue?`
+    #[slot]
     pub fn mk_h_injective_theorem_value_q(m: &mut lean_types::monad::MetaM<'_>, ctor_val0: lean_types::lean::declaration::ConstructorVal, type_info1: lean_types::lean::meta::injective::MkHInjTypeResult) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Injective_0__Lean_Meta_mkHInjectiveTheoremValue_x3f"(ctor_val0, type_info1, m..4);
     /// `_private.Lean.Meta.Injective.0.Lean.Meta.mkAnd?`
+    #[slot]
     pub fn mk_and_q(args0: lean_obj::LArray<lean_types::lean::expr::Expr>) -> lean_types::Option<lean_types::lean::expr::Expr> = "l___private_Lean_Meta_Injective_0__Lean_Meta_mkAnd_x3f";
     /// `_private.Lean.Meta.Injective.0.Lean.Meta.throwInjectiveTheoremFailure`
+    #[slot]
     pub fn throw_injective_theorem_failure<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, ctor_name1: lean_types::init::prelude::Name, mvar_id2: lean_types::lean::expr::MVarId) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Injective_0__Lean_Meta_throwInjectiveTheoremFailure"(_, ctor_name1, mvar_id2, m..4);
     /// `_private.Lean.Meta.Injective.0.Lean.Meta.mkInjectiveTheoremTypeCore?.mkArgs2`
+    #[slot]
     pub fn mk_injective_theorem_type_core_q_mk_args2(m: &mut lean_types::monad::MetaM<'_>, ctor_val0: lean_types::lean::declaration::ConstructorVal, use_eq1: bool, args12: lean_obj::LArray<lean_types::lean::expr::Expr>, result_type3: lean_types::lean::expr::Expr, k4: lean_obj::Obj, i5: lean_obj::Nat, r_type6: lean_types::lean::expr::Expr, args27: lean_obj::LArray<lean_types::lean::expr::Expr>, args2_new8: lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Injective_0__Lean_Meta_mkInjectiveTheoremTypeCore_x3f_mkArgs2"(ctor_val0, use_eq1, args12, result_type3, k4, i5, r_type6, args27, args2_new8, m..4);
     /// `_private.Lean.Meta.Injective.0.Lean.Meta.andProjections`
+    #[slot]
     pub fn and_projections(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Injective_0__Lean_Meta_andProjections"(e0, m..4);
     /// `_private.Lean.Meta.Injective.0.Lean.Meta.solveEqOfCtorEq`
+    #[slot]
     pub fn solve_eq_of_ctor_eq(m: &mut lean_types::monad::MetaM<'_>, ctor_name0: lean_types::init::prelude::Name, mvar_id1: lean_types::lean::expr::MVarId, h2: lean_types::lean::expr::FVarId) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Injective_0__Lean_Meta_solveEqOfCtorEq"(ctor_name0, mvar_id1, h2, m..4);
     /// `_private.Lean.Meta.Injective.0.Lean.Meta.mkInjectiveEqTheoremType?`
+    #[slot]
     pub fn mk_injective_eq_theorem_type_q(m: &mut lean_types::monad::MetaM<'_>, ctor_val0: lean_types::lean::declaration::ConstructorVal) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Injective_0__Lean_Meta_mkInjectiveEqTheoremType_x3f"(ctor_val0, m..4);
     /// `_private.Lean.Meta.Injective.0.Lean.Meta.mkHInjType?.mkArgs2`
+    #[slot]
     pub fn mk_h_inj_type_q_mk_args2(m: &mut lean_types::monad::MetaM<'_>, ctor_val0: lean_types::lean::declaration::ConstructorVal, args11: lean_obj::LArray<lean_types::lean::expr::Expr>, k2: lean_obj::Obj, i3: lean_obj::Nat, r_type4: lean_types::lean::expr::Expr, args25: lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::Option<lean_types::lean::meta::injective::MkHInjTypeResult>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Injective_0__Lean_Meta_mkHInjType_x3f_mkArgs2"(ctor_val0, args11, k2, i3, r_type4, args25, m..4);
     /// `Lean.Meta.getCtorAppIndices?`
+    #[slot]
     pub fn get_ctor_app_indices_q(m: &mut lean_types::monad::MetaM<'_>, ctor_app0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_obj::LArray<lean_types::lean::expr::Expr>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_getCtorAppIndices_x3f"(ctor_app0, m..4);
     /// `_private.Lean.Meta.Injective.0.Lean.Meta.mkEqs`
+    #[slot]
     pub fn mk_eqs(m: &mut lean_types::monad::MetaM<'_>, args10: &lean_obj::LArray<lean_types::lean::expr::Expr>, args21: lean_obj::LArray<lean_types::lean::expr::Expr>, skip_if_prop_or_eq2: bool) -> core::result::Result<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Injective_0__Lean_Meta_mkEqs"(args10, args21, skip_if_prop_or_eq2, m..4);
     /// `_private.Lean.Meta.Injective.0.Lean.Meta.mkInjectiveTheorem`
+    #[slot]
     pub fn mk_injective_theorem(m: &mut lean_types::monad::MetaM<'_>, ctor_val0: lean_types::lean::declaration::ConstructorVal) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Injective_0__Lean_Meta_mkInjectiveTheorem"(ctor_val0, m..4);
     /// `_private.Lean.Meta.Injective.0.Lean.Meta.mkInjectiveTheoremType?`
+    #[slot]
     pub fn mk_injective_theorem_type_q(m: &mut lean_types::monad::MetaM<'_>, ctor_val0: lean_types::lean::declaration::ConstructorVal) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Injective_0__Lean_Meta_mkInjectiveTheoremType_x3f"(ctor_val0, m..4);
     /// `Lean.Meta.mkInjectiveTheorems`
+    #[slot]
     pub fn mk_injective_theorems(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_mkInjectiveTheorems"(decl_name0, m..4);
     /// `_private.Lean.Meta.Injective.0.Lean.Meta.andProjections.go`
+    #[slot]
     pub fn go(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr, t1: lean_types::lean::expr::Expr, acc2: lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Injective_0__Lean_Meta_andProjections_go"(e0, t1, acc2, m..4);
     /// `Lean.Meta.mkHInjectiveTheoremNameFor`
+    #[slot]
     pub fn mk_h_injective_theorem_name_for(ctor_name0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name = "l_Lean_Meta_mkHInjectiveTheoremNameFor";
     /// `_private.Lean.Meta.Injective.0.Lean.Meta.failedToGenHInj`
+    #[slot]
     pub fn failed_to_gen_h_inj<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, ctor_val1: lean_types::lean::declaration::ConstructorVal) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Injective_0__Lean_Meta_failedToGenHInj"(_, ctor_val1, m..4);
     /// `_private.Lean.Meta.Injective.0.Lean.Meta.mkInjectiveTheoremValue`
+    #[slot]
     pub fn mk_injective_theorem_value(m: &mut lean_types::monad::MetaM<'_>, ctor_name0: lean_types::init::prelude::Name, target_type1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Injective_0__Lean_Meta_mkInjectiveTheoremValue"(ctor_name0, target_type1, m..4);
     /// `_private.Lean.Meta.Injective.0.Lean.Meta.mkInjectiveTheoremTypeCore?.mkArgs2.match_1.splitter`
+    #[slot]
     pub fn splitter<T0: lean_obj::Value>(__x1: lean_types::lean::expr::Expr, h_12: lean_obj::Obj, h_23: lean_obj::Obj) -> T0 = "l___private_Lean_Meta_Injective_0__Lean_Meta_mkInjectiveTheoremTypeCore_x3f_mkArgs2_match__1_splitter"(_, __x1, h_12, h_23);
     /// `_private.Lean.Meta.Injective.0.Lean.Meta.injTheoremFailureHeader`
+    #[slot]
     pub fn inj_theorem_failure_header(ctor_name0: lean_types::init::prelude::Name) -> lean_types::lean::message::MessageData = "l___private_Lean_Meta_Injective_0__Lean_Meta_injTheoremFailureHeader";
     /// `_private.Lean.Meta.Injective.0.Lean.Meta.mkHInjType?`
+    #[slot]
     pub fn mk_h_inj_type_q(m: &mut lean_types::monad::MetaM<'_>, ctor_val0: lean_types::lean::declaration::ConstructorVal) -> core::result::Result<lean_types::Option<lean_types::lean::meta::injective::MkHInjTypeResult>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Injective_0__Lean_Meta_mkHInjType_x3f"(ctor_val0, m..4);
     /// `_private.Lean.Meta.Injective.0.Lean.Meta.mkInjectiveEqTheoremValue`
+    #[slot]
     pub fn mk_injective_eq_theorem_value(m: &mut lean_types::monad::MetaM<'_>, ctor_val0: lean_types::lean::declaration::ConstructorVal, target_type1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Injective_0__Lean_Meta_mkInjectiveEqTheoremValue"(ctor_val0, target_type1, m..4);
     /// `_private.Lean.Meta.Injective.0.Lean.Meta.mkInjectiveEqTheorem`
+    #[slot]
     pub fn mk_injective_eq_theorem(m: &mut lean_types::monad::MetaM<'_>, ctor_val0: lean_types::lean::declaration::ConstructorVal) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Injective_0__Lean_Meta_mkInjectiveEqTheorem"(ctor_val0, m..4);
     /// `Lean.Meta.mkInjectiveTheoremNameFor`
+    #[slot]
     pub fn mk_injective_theorem_name_for(ctor_name0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name = "l_Lean_Meta_mkInjectiveTheoremNameFor";
     /// `Lean.Meta.mkInjectiveEqTheoremNameFor`
+    #[slot]
     pub fn mk_injective_eq_theorem_name_for(ctor_name0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name = "l_Lean_Meta_mkInjectiveEqTheoremNameFor";
     /// `_private.Lean.Meta.Injective.0.Lean.Meta.mkHInjectiveTheorem?`
+    #[slot]
     pub fn mk_h_injective_theorem_q(m: &mut lean_types::monad::MetaM<'_>, thm_name0: lean_types::init::prelude::Name, ctor_val1: lean_types::lean::declaration::ConstructorVal) -> core::result::Result<lean_types::Option<lean_types::lean::declaration::TheoremVal>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Injective_0__Lean_Meta_mkHInjectiveTheorem_x3f"(thm_name0, ctor_val1, m..4);
     /// `_private.Lean.Meta.Injective.0.Lean.Meta.splitAndAssumption`
+    #[slot]
     pub fn split_and_assumption(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, ctor_name1: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Injective_0__Lean_Meta_splitAndAssumption"(mvar_id0, ctor_name1, m..4);
     /// `Lean.Meta.elimOptParam`
+    #[slot]
     pub fn elim_opt_param(m: &mut lean_types::monad::CoreM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_elimOptParam"(r_type0, m..2);
     /// `_private.Lean.Meta.Injective.0.Lean.Meta.mkInjectiveTheoremTypeCore?`
+    #[slot]
     pub fn mk_injective_theorem_type_core_q(m: &mut lean_types::monad::MetaM<'_>, ctor_val0: lean_types::lean::declaration::ConstructorVal, use_eq1: bool) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Injective_0__Lean_Meta_mkInjectiveTheoremTypeCore_x3f"(ctor_val0, use_eq1, m..4);
 }
 lean_obj::global! {

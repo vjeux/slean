@@ -2,66 +2,97 @@
 // `Lean.Meta.Tactic.BVDecide.Reflect.Basic`: 31 imports.
 lean_obj::import! {
     /// `Lean.Meta.Tactic.BVDecide.instToExprBVExpr.go`
+    #[slot]
     pub fn inst_to_expr_bv_expr_go(w0: lean_obj::Nat, a1: lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr) -> lean_types::lean::expr::Expr = "l_Lean_Meta_Tactic_BVDecide_instToExprBVExpr_go";
     /// `Lean.Meta.Tactic.BVDecide.LemmaM.getLemmas`
+    #[slot]
     pub fn get_lemmas(m: &mut lean_types::monad::LemmaM<'_>) -> core::result::Result<lean_obj::LArray<lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogical>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_LemmaM_getLemmas"(m..12);
     /// `Lean.Meta.Tactic.BVDecide.ReifyM.getHyps`
+    #[slot]
     pub fn get_hyps(m: &mut lean_types::monad::ReifyM<'_>) -> core::result::Result<lean_obj::LArray<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_ReifyM_getHyps"(m..11);
     /// `Lean.Meta.Tactic.BVDecide.instToExprBoolExpr`
+    #[slot]
     pub fn inst_to_expr_bool_expr<T0: lean_obj::Value>(inst1: lean_types::lean::to_expr::ToExpr<T0>) -> lean_types::lean::to_expr::ToExpr<lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExpr<T0>> = "l_Lean_Meta_Tactic_BVDecide_instToExprBoolExpr"(_, inst1);
     /// `Lean.Meta.Tactic.BVDecide.ReifiedBVPred.evalsAtAtoms`
+    #[slot]
     pub fn reified_bv_pred_evals_at_atoms(m: &mut lean_types::monad::ReifyM<'_>, reified0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVPred) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_ReifiedBVPred_evalsAtAtoms"(reified0, m..11);
     /// `Lean.Meta.Tactic.BVDecide.LemmaM.withBVLogicalCache`
+    #[slot]
     pub fn with_bv_logical_cache(m: &mut lean_types::monad::LemmaM<'_>, e0: lean_types::lean::expr::Expr, f1: lean_obj::Obj) -> core::result::Result<lean_types::Option<lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_LemmaM_withBVLogicalCache"(e0, f1, m..12);
     /// `Lean.Meta.Tactic.BVDecide.ReifyM.lookup`
+    #[slot]
     pub fn lookup(m: &mut lean_types::monad::ReifyM<'_>, e0: lean_types::lean::expr::Expr, width1: lean_obj::Nat, synthetic2: bool) -> core::result::Result<lean_obj::Nat, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_ReifyM_lookup"(e0, width1, synthetic2, m..11);
     /// `Lean.Meta.Tactic.BVDecide.ReifyM.atoms`
+    #[slot]
     pub fn atoms(m: &mut lean_types::monad::ReifyM<'_>) -> core::result::Result<lean_obj::LArray<lean_types::Prod<lean_obj::Nat, lean_types::lean::expr::Expr>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_ReifyM_atoms"(m..11);
     /// `Lean.Meta.Tactic.BVDecide.mkBoolAtomWrapper`
+    #[slot]
     pub fn mk_bool_atom_wrapper(m: &mut lean_types::monad::SymM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_mkBoolAtomWrapper"(e0, m..6);
     /// `Lean.Meta.Tactic.BVDecide.LemmaM.resetLemmas`
+    #[slot]
     pub fn reset_lemmas(m: &mut lean_types::monad::LemmaM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_LemmaM_resetLemmas"(m..12);
     /// `_private.Lean.Meta.Tactic.BVDecide.Reflect.Basic.0.Lean.Meta.Tactic.BVDecide.ReifyM.atomsAssignmentMap.updateAtomsAssignment`
+    #[slot]
     pub fn atoms_assignment_map_update_atoms_assignment(m: &mut lean_types::monad::ReifyM<'_>) -> core::result::Result<lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, lean_types::Prod<lean_obj::Nat, lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Boxed<bool>>>>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Reflect_Basic_0__Lean_Meta_Tactic_BVDecide_ReifyM_atomsAssignmentMap_updateAtomsAssignment"(m..11);
     /// `Lean.Meta.Tactic.BVDecide.ReifyM.run`
+    #[slot]
     pub fn reify_m_run<T0: lean_obj::Value>(m: &mut lean_types::monad::GrindM<'_>, m1: lean_obj::Obj, hypotheses2: lean_obj::LArray<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp>, cfg3: lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_ReifyM_run"(_, m1, hypotheses2, cfg3, m..9);
     /// `Lean.Meta.Tactic.BVDecide.ReifyM.isAtom`
+    #[slot]
     pub fn is_atom(m: &mut lean_types::monad::ReifyM<'_>, e0: &lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_ReifyM_isAtom"(e0, m..11);
     /// `Lean.Meta.Tactic.BVDecide.ReifyM.simplifyTernaryProof`
+    #[slot]
     pub fn simplify_ternary_proof(mk_refl0: lean_obj::Obj, fst1: lean_types::lean::expr::Expr, fproof2: lean_types::Option<lean_types::lean::expr::Expr>, snd3: lean_types::lean::expr::Expr, sproof4: lean_types::Option<lean_types::lean::expr::Expr>, thd5: lean_types::lean::expr::Expr, tproof6: lean_types::Option<lean_types::lean::expr::Expr>) -> lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>>> = "l_Lean_Meta_Tactic_BVDecide_ReifyM_simplifyTernaryProof";
     /// `Lean.Meta.Tactic.BVDecide.LemmaM.addLemma`
+    #[slot]
     pub fn add_lemma(m: &mut lean_types::monad::LemmaM<'_>, lemma0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogical) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_LemmaM_addLemma"(lemma0, m..12);
     /// `Lean.Meta.Tactic.BVDecide.instToExprBVExpr`
+    #[slot]
     pub fn inst_to_expr_bv_expr(w0: lean_obj::Nat) -> lean_types::lean::to_expr::ToExpr<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr> = "l_Lean_Meta_Tactic_BVDecide_instToExprBVExpr";
     /// `Lean.Meta.Tactic.BVDecide.ReifyM.simplifyBinaryProof`
+    #[slot]
     pub fn simplify_binary_proof(mk_refl0: lean_obj::Obj, fst1: lean_types::lean::expr::Expr, fproof2: lean_types::Option<lean_types::lean::expr::Expr>, snd3: lean_types::lean::expr::Expr, sproof4: lean_types::Option<lean_types::lean::expr::Expr>) -> lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>> = "l_Lean_Meta_Tactic_BVDecide_ReifyM_simplifyBinaryProof";
     /// `Lean.Meta.Tactic.BVDecide.instToExprBVPred.go`
+    #[slot]
     pub fn inst_to_expr_bv_pred_go(a0: lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVPred) -> lean_types::lean::expr::Expr = "l_Lean_Meta_Tactic_BVDecide_instToExprBVPred_go";
     /// `Lean.Meta.Tactic.BVDecide.ReifyM.getAtomNumber`
+    #[slot]
     pub fn get_atom_number(m: &mut lean_types::monad::ReifyM<'_>, e0: &lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_ReifyM_getAtomNumber"(e0, m..11);
     /// `Lean.Meta.Tactic.BVDecide.ReifyM.modifyTheoryState`
+    #[slot]
     pub fn modify_theory_state(m: &mut lean_types::monad::ReifyM<'_>, f0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_ReifyM_modifyTheoryState"(f0, m..11);
     /// `Lean.Meta.Tactic.BVDecide.ReifyM.atomsAssignmentMap`
+    #[slot]
     pub fn atoms_assignment_map(m: &mut lean_types::monad::ReifyM<'_>) -> core::result::Result<lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, lean_types::Prod<lean_obj::Nat, lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Boxed<bool>>>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_ReifyM_atomsAssignmentMap"(m..11);
     /// `Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.evalsAtAtoms`
+    #[slot]
     pub fn reified_bv_expr_evals_at_atoms(m: &mut lean_types::monad::ReifyM<'_>, reified0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVExpr) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_evalsAtAtoms"(reified0, m..11);
     /// `Lean.Meta.Tactic.BVDecide.ReifyM.atomsAssignmentExpr`
+    #[slot]
     pub fn atoms_assignment_expr(m: &mut lean_types::monad::ReifyM<'_>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_ReifyM_atomsAssignmentExpr"(m..11);
     /// `_private.Lean.Meta.Tactic.BVDecide.Reflect.Basic.0.Lean.Meta.Tactic.BVDecide.ReifyM.atomsAssignmentExpr.updateAtomsAssignment`
+    #[slot]
     pub fn atoms_assignment_expr_update_atoms_assignment(m: &mut lean_types::monad::ReifyM<'_>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Reflect_Basic_0__Lean_Meta_Tactic_BVDecide_ReifyM_atomsAssignmentExpr_updateAtomsAssignment"(m..11);
     /// `Lean.Meta.Tactic.BVDecide.FunAtom.atomExpr`
+    #[slot]
     pub fn atom_expr(m: &mut lean_types::monad::SymM<'_>, fun_atom0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::FunAtom) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_FunAtom_atomExpr"(fun_atom0, m..6);
     /// `Lean.Meta.Tactic.BVDecide.LemmaM.run`
+    #[slot]
     pub fn lemma_m_run<T0: lean_obj::Value>(m: &mut lean_types::monad::ReifyM<'_>, m1: lean_obj::Obj, state2: lean_types::lean::meta::tactic::bv_decide::reflect::basic::LemmaState) -> core::result::Result<lean_types::Prod<T0, lean_obj::LArray<lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogical>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_LemmaM_run"(_, m1, state2, m..11);
     /// `Lean.Meta.Tactic.BVDecide.LemmaM.withBVExprCache`
+    #[slot]
     pub fn with_bv_expr_cache(m: &mut lean_types::monad::LemmaM<'_>, e0: lean_types::lean::expr::Expr, f1: lean_obj::Obj) -> core::result::Result<lean_types::Option<lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVExpr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_LemmaM_withBVExprCache"(e0, f1, m..12);
     /// `Lean.Meta.Tactic.BVDecide.instToExprBoolExpr.go`
+    #[slot]
     pub fn inst_to_expr_bool_expr_go<T0: lean_obj::Value>(inst1: lean_types::lean::to_expr::ToExpr<T0>, a2: lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExpr<T0>) -> lean_types::lean::expr::Expr = "l_Lean_Meta_Tactic_BVDecide_instToExprBoolExpr_go"(_, inst1, a2);
     /// `Lean.Meta.Tactic.BVDecide.LemmaM.withBVPredCache`
+    #[slot]
     pub fn with_bv_pred_cache(m: &mut lean_types::monad::LemmaM<'_>, e0: lean_types::lean::expr::Expr, f1: lean_obj::Obj) -> core::result::Result<lean_types::Option<lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVPred>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_LemmaM_withBVPredCache"(e0, f1, m..12);
     /// `Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.evalsAtAtoms`
+    #[slot]
     pub fn reified_bv_logical_evals_at_atoms(m: &mut lean_types::monad::ReifyM<'_>, reified0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_evalsAtAtoms"(reified0, m..11);
     /// `Lean.Meta.Tactic.BVDecide.ReifyM.simplifyBinaryProof'`
+    #[slot]
     pub fn simplify_binary_proof_prime(mk_f_refl0: lean_obj::Obj, fst1: lean_types::lean::expr::Expr, fproof2: lean_types::Option<lean_types::lean::expr::Expr>, mk_s_refl3: lean_obj::Obj, snd4: lean_types::lean::expr::Expr, sproof5: lean_types::Option<lean_types::lean::expr::Expr>) -> lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>> = "l_Lean_Meta_Tactic_BVDecide_ReifyM_simplifyBinaryProof_x27";
 }
 lean_obj::global! {

@@ -25,32 +25,46 @@
 // skipped `Lean.Meta.FunIndParamKind.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `Lean.Meta.getFunIndInfoForInduct?`
+    #[slot]
     pub fn get_fun_ind_info_for_induct_q(m: &mut lean_types::monad::CoreM<'_>, induct_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_types::lean::meta::tactic::fun_ind_info::FunIndInfo>, lean_types::lean::exception::Exception> = "l_Lean_Meta_getFunIndInfoForInduct_x3f"(induct_name0, m..2);
     /// `Lean.Meta.FunIndParamKind.param.elim`
+    #[slot]
     pub fn param_elim<T0: lean_obj::Value>(t1: u8, param3: &T0) -> T0 = "l_Lean_Meta_FunIndParamKind_param_elim"(_, t1, _, param3);
     /// `Lean.Meta.instReprFunIndInfo.repr`
+    #[slot]
     pub fn inst_repr_fun_ind_info_repr(x0: lean_types::lean::meta::tactic::fun_ind_info::FunIndInfo, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Meta_instReprFunIndInfo_repr";
     /// `Lean.Meta.instReprFunIndParamKind.repr`
+    #[slot]
     pub fn inst_repr_fun_ind_param_kind_repr(x0: u8, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Meta_instReprFunIndParamKind_repr";
     /// `Lean.Meta.FunIndParamKind.dropped.elim`
+    #[slot]
     pub fn dropped_elim<T0: lean_obj::Value>(t1: u8, dropped3: &T0) -> T0 = "l_Lean_Meta_FunIndParamKind_dropped_elim"(_, t1, _, dropped3);
     /// `Lean.Meta.getFunInductName`
+    #[slot]
     pub fn get_fun_induct_name(decl_name0: lean_types::init::prelude::Name, unfolding1: bool) -> lean_types::init::prelude::Name = "l_Lean_Meta_getFunInductName";
     /// `Lean.Meta.getFunInduct?`
+    #[slot]
     pub fn get_fun_induct_q(m: &mut lean_types::monad::CoreM<'_>, unfolding0: bool, cases1: bool, decl_name2: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_types::init::prelude::Name>, lean_types::lean::exception::Exception> = "l_Lean_Meta_getFunInduct_x3f"(unfolding0, cases1, decl_name2, m..2);
     /// `Lean.Meta.FunIndParamKind.target.elim`
+    #[slot]
     pub fn target_elim<T0: lean_obj::Value>(t1: u8, target3: &T0) -> T0 = "l_Lean_Meta_FunIndParamKind_target_elim"(_, t1, _, target3);
     /// `Lean.Meta.getFunCasesName`
+    #[slot]
     pub fn get_fun_cases_name(decl_name0: lean_types::init::prelude::Name, unfolding1: bool) -> lean_types::init::prelude::Name = "l_Lean_Meta_getFunCasesName";
     /// `Lean.Meta.instBEqFunIndParamKind.beq`
+    #[slot]
     pub fn beq(x0: u8, y1: u8) -> bool = "l_Lean_Meta_instBEqFunIndParamKind_beq";
     /// `Lean.Meta.getMutualInductName`
+    #[slot]
     pub fn get_mutual_induct_name(decl_name0: lean_types::init::prelude::Name, unfolding1: bool) -> lean_types::init::prelude::Name = "l_Lean_Meta_getMutualInductName";
     /// `Lean.Meta.FunIndParamKind.ctorElim`
+    #[slot]
     pub fn ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l_Lean_Meta_FunIndParamKind_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Meta.getFunIndInfo?`
+    #[slot]
     pub fn get_fun_ind_info_q(m: &mut lean_types::monad::CoreM<'_>, cases0: bool, unfolding1: bool, fun_name2: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_types::lean::meta::tactic::fun_ind_info::FunIndInfo>, lean_types::lean::exception::Exception> = "l_Lean_Meta_getFunIndInfo_x3f"(cases0, unfolding1, fun_name2, m..2);
     /// `Lean.Meta.setFunIndInfo`
+    #[slot]
     pub fn set_fun_ind_info(m: &mut lean_types::monad::CoreM<'_>, fun_ind_info0: lean_types::lean::meta::tactic::fun_ind_info::FunIndInfo) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_setFunIndInfo"(fun_ind_info0, m..2);
 }
 lean_obj::global! {

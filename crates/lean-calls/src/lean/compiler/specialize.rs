@@ -51,34 +51,49 @@
 // skipped `Lean.Compiler.SpecializeAttributeKind.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.nospecializeAttr._regBuiltin.Lean.Compiler.nospecializeAttr.declRange_3`
+    #[slot]
     pub fn nospecialize_attr_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Compiler_Specialize_0__Lean_Compiler_nospecializeAttr___regBuiltin_Lean_Compiler_nospecializeAttr_declRange__3";
     /// `Lean.Compiler.SpecializeAttributeKind.specialize.elim`
+    #[slot]
     pub fn specialize_elim<T0: lean_obj::Value>(t1: u8, specialize3: &T0) -> T0 = "l_Lean_Compiler_SpecializeAttributeKind_specialize_elim"(_, t1, _, specialize3);
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.elabSpecArgs`
+    #[slot]
     pub fn elab_spec_args(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name, args1: lean_obj::LArray<lean_types::init::prelude::Syntax>) -> core::result::Result<lean_obj::LArray<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_Specialize_0__Lean_Compiler_elabSpecArgs"(decl_name0, args1, m..4);
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.nospecializeAttr._regBuiltin.Lean.Compiler.nospecializeAttr.docString_1`
+    #[slot]
     pub fn nospecialize_attr_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Compiler_Specialize_0__Lean_Compiler_nospecializeAttr___regBuiltin_Lean_Compiler_nospecializeAttr_docString__1";
     /// `Lean.Compiler.instBEqSpecializeAttributeKind.beq`
+    #[slot]
     pub fn beq(x0: u8, y1: u8) -> bool = "l_Lean_Compiler_instBEqSpecializeAttributeKind_beq";
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.weakSpecializeAttr._regBuiltin.Lean.Compiler.weakSpecializeAttr.docString_1`
+    #[slot]
     pub fn weak_specialize_attr_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Compiler_Specialize_0__Lean_Compiler_weakSpecializeAttr___regBuiltin_Lean_Compiler_weakSpecializeAttr_docString__1";
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.specializeAttr._regBuiltin.Lean.Compiler.specializeAttr.docString_1`
+    #[slot]
     pub fn specialize_attr_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Compiler_Specialize_0__Lean_Compiler_specializeAttr___regBuiltin_Lean_Compiler_specializeAttr_docString__1";
     /// `Lean.Compiler.hasSpecializeAttribute`
+    #[slot]
     pub fn has_specialize_attribute(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> bool = "l_Lean_Compiler_hasSpecializeAttribute";
     /// `Lean.Compiler.SpecializeAttributeKind.nospecialize.elim`
+    #[slot]
     pub fn nospecialize_elim<T0: lean_obj::Value>(t1: u8, nospecialize3: &T0) -> T0 = "l_Lean_Compiler_SpecializeAttributeKind_nospecialize_elim"(_, t1, _, nospecialize3);
     /// `Lean.Compiler.getSpecializationArgs?`
+    #[slot]
     pub fn get_specialization_args_q(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> lean_types::Option<lean_obj::LArray<lean_obj::Nat>> = "l_Lean_Compiler_getSpecializationArgs_x3f";
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.specializeAttr._regBuiltin.Lean.Compiler.specializeAttr.declRange_3`
+    #[slot]
     pub fn specialize_attr_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Compiler_Specialize_0__Lean_Compiler_specializeAttr___regBuiltin_Lean_Compiler_specializeAttr_declRange__3";
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.weakSpecializeAttr._regBuiltin.Lean.Compiler.weakSpecializeAttr.declRange_3`
+    #[slot]
     pub fn weak_specialize_attr_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Compiler_Specialize_0__Lean_Compiler_weakSpecializeAttr___regBuiltin_Lean_Compiler_weakSpecializeAttr_declRange__3";
     /// `Lean.Compiler.hasNospecializeAttribute`
+    #[slot]
     pub fn has_nospecialize_attribute(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> bool = "l_Lean_Compiler_hasNospecializeAttribute";
     /// `Lean.Compiler.SpecializeAttributeKind.ctorElim`
+    #[slot]
     pub fn ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l_Lean_Compiler_SpecializeAttributeKind_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Compiler.hasWeakSpecializeAttribute`
+    #[slot]
     pub fn has_weak_specialize_attribute(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> bool = "l_Lean_Compiler_hasWeakSpecializeAttribute";
 }
 lean_obj::global! {

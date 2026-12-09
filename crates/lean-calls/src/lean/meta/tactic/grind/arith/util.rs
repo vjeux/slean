@@ -3,50 +3,73 @@
 // skipped `_private.Lean.Meta.Tactic.Grind.Arith.Util.0.Lean.Meta.Grind.Arith.____intModuleMarker____`: an auxiliary declaration (`____intModuleMarker____`)
 lean_obj::import! {
     /// `Lean.Meta.Grind.Arith.gcdExt`
+    #[slot]
     pub fn gcd_ext(a0: &lean_obj::Int, b1: &lean_obj::Int) -> lean_types::Prod<lean_obj::Int, lean_types::Prod<lean_obj::Int, lean_obj::Int>> = "l_Lean_Meta_Grind_Arith_gcdExt";
     /// `Lean.Meta.Grind.Arith.isInstAddNat`
+    #[slot]
     pub fn is_inst_add_nat(e0: lean_types::lean::expr::Expr) -> bool = "l_Lean_Meta_Grind_Arith_isInstAddNat";
     /// `Lean.Meta.Grind.Arith.quoteIfArithTerm`
+    #[slot]
     pub fn quote_if_arith_term(e0: lean_types::lean::expr::Expr) -> lean_types::lean::message::MessageData = "l_Lean_Meta_Grind_Arith_quoteIfArithTerm";
     /// `Lean.Meta.Grind.Arith.CollectDecVars.CollectDecVarsM.run`
+    #[slot]
     pub fn run(x0: lean_obj::Obj, dec_vars1: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId> = "l_Lean_Meta_Grind_Arith_CollectDecVars_CollectDecVarsM_run";
     /// `Lean.Meta.Grind.Arith.isNatType`
+    #[slot]
     pub fn is_nat_type(e0: &lean_types::lean::expr::Expr) -> bool = "l_Lean_Meta_Grind_Arith_isNatType";
     /// `Lean.Meta.Grind.Arith.isInstLENat`
+    #[slot]
     pub fn is_inst_le_nat(e0: &lean_types::lean::expr::Expr) -> bool = "l_Lean_Meta_Grind_Arith_isInstLENat";
     /// `Lean.Meta.Grind.Arith.CollectDecVars.alreadyVisited`
+    #[slot]
     pub fn already_visited<T0: lean_obj::Value>(c1: &T0, a2: &lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>, a3: lean_types::lean::meta::tactic::grind::arith::util::State) -> lean_obj::Obj = "l_Lean_Meta_Grind_Arith_CollectDecVars_alreadyVisited"(_, c1, a2, a3);
     /// `Lean.Meta.Grind.Arith.isNatNum`
+    #[slot]
     pub fn is_nat_num(e0: lean_types::lean::expr::Expr) -> bool = "l_Lean_Meta_Grind_Arith_isNatNum";
     /// `Lean.Meta.Grind.Arith.split`
+    #[slot]
     pub fn split<T0: lean_obj::Value>(cs1: &lean_obj::Obj, get_coeff2: lean_obj::Obj) -> lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::Prod<lean_obj::Int, T0>>> = "l_Lean_Meta_Grind_Arith_split"(_, cs1, get_coeff2);
     /// `Lean.Meta.Grind.Arith.CollectDecVars.markAsFound`
+    #[slot]
     pub fn mark_as_found(fvar_id0: lean_types::lean::expr::FVarId, a1: &lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>, a2: lean_types::lean::meta::tactic::grind::arith::util::State) -> lean_obj::Obj = "l_Lean_Meta_Grind_Arith_CollectDecVars_markAsFound";
     /// `Lean.Meta.Grind.Arith.isNatAdd?`
+    #[slot]
     pub fn is_nat_add_q(e0: lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>> = "l_Lean_Meta_Grind_Arith_isNatAdd_x3f";
     /// `Lean.Meta.Grind.Arith.isNonnegIntNum`
+    #[slot]
     pub fn is_nonneg_int_num(e0: lean_types::lean::expr::Expr) -> bool = "l_Lean_Meta_Grind_Arith_isNonnegIntNum";
     /// `Lean.Meta.Grind.Arith.resize`
+    #[slot]
     pub fn resize(a0: lean_obj::Obj, sz1: &lean_obj::Nat) -> lean_obj::Obj = "l_Lean_Meta_Grind_Arith_resize";
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Util.0.Lean.Meta.Grind.Arith.resize.go`
+    #[slot]
     pub fn go(sz0: &lean_obj::Nat, a1: lean_obj::Obj) -> lean_obj::Obj = "l___private_Lean_Meta_Tactic_Grind_Arith_Util_0__Lean_Meta_Grind_Arith_resize_go";
     /// `Lean.Meta.Grind.Arith.isNum`
+    #[slot]
     pub fn is_num(e0: lean_types::lean::expr::Expr) -> bool = "l_Lean_Meta_Grind_Arith_isNum";
     /// `Lean.Meta.Grind.Arith.shrink`
+    #[slot]
     pub fn shrink(a0: lean_obj::Obj, sz1: &lean_obj::Nat) -> lean_obj::Obj = "l_Lean_Meta_Grind_Arith_shrink";
     /// `Lean.Meta.Grind.Arith.isArithTerm`
+    #[slot]
     pub fn is_arith_term(e0: lean_types::lean::expr::Expr) -> bool = "l_Lean_Meta_Grind_Arith_isArithTerm";
     /// `Lean.Meta.Grind.Arith.isIntNum`
+    #[slot]
     pub fn is_int_num(e0: lean_types::lean::expr::Expr) -> bool = "l_Lean_Meta_Grind_Arith_isIntNum";
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Util.0.Lean.Meta.Grind.Arith.CollectDecVars.alreadyVisited.unsafe_1`
+    #[slot]
     pub fn unsafe_1<T0: lean_obj::Value>(c1: &T0) -> u64 = "l___private_Lean_Meta_Tactic_Grind_Arith_Util_0__Lean_Meta_Grind_Arith_CollectDecVars_alreadyVisited_unsafe__1"(_, c1);
     /// `Lean.Meta.Grind.Arith.isIntModuleVirtualParent`
+    #[slot]
     pub fn is_int_module_virtual_parent(parent_q0: &lean_types::Option<lean_types::lean::expr::Expr>) -> bool = "l_Lean_Meta_Grind_Arith_isIntModuleVirtualParent";
     /// `Lean.Meta.Grind.Arith.isNatAdd`
+    #[slot]
     pub fn is_nat_add(e0: lean_types::lean::expr::Expr) -> bool = "l_Lean_Meta_Grind_Arith_isNatAdd";
     /// `Lean.Meta.Grind.Arith.isNatNum?`
+    #[slot]
     pub fn is_nat_num_q(e0: lean_types::lean::expr::Expr) -> lean_types::Option<lean_obj::Nat> = "l_Lean_Meta_Grind_Arith_isNatNum_x3f";
     /// `Lean.Meta.Grind.Arith.isIntType`
+    #[slot]
     pub fn is_int_type(e0: &lean_types::lean::expr::Expr) -> bool = "l_Lean_Meta_Grind_Arith_isIntType";
 }
 lean_obj::global! {

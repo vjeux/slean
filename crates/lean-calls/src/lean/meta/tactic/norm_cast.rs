@@ -97,36 +97,52 @@
 // skipped `Lean.Meta.NormCast.Label.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `Lean.Meta.NormCast.addInfer`
+    #[slot]
     pub fn add_infer(m: &mut lean_types::monad::MetaM<'_>, decl0: lean_types::init::prelude::Name, kind1: u8, prio2: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_NormCast_addInfer"(decl0, kind1, prio2, m..4);
     /// `Lean.Meta.NormCast.Label.elim.elim`
+    #[slot]
     pub fn elim_elim<T0: lean_obj::Value>(t1: u8, elim3: &T0) -> T0 = "l_Lean_Meta_NormCast_Label_elim_elim"(_, t1, _, elim3);
     /// `Lean.Meta.NormCast.Label.ofNat`
+    #[slot]
     pub fn of_nat(x0: &lean_obj::Nat) -> u8 = "l_Lean_Meta_NormCast_Label_ofNat";
     /// `Lean.Meta.NormCast.getSimpArgs`
+    #[slot]
     pub fn get_simp_args(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_NormCast_getSimpArgs"(e0, m..4);
     /// `Lean.Meta.NormCast.Label.squash.elim`
+    #[slot]
     pub fn squash_elim<T0: lean_obj::Value>(t1: u8, squash3: &T0) -> T0 = "l_Lean_Meta_NormCast_Label_squash_elim"(_, t1, _, squash3);
     /// `Lean.Meta.NormCast.addSquash`
+    #[slot]
     pub fn add_squash(m: &mut lean_types::monad::MetaM<'_>, decl0: lean_types::init::prelude::Name, kind1: u8, prio2: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_NormCast_addSquash"(decl0, kind1, prio2, m..4);
     /// `Lean.Meta.NormCast.addElim`
+    #[slot]
     pub fn add_elim(m: &mut lean_types::monad::MetaM<'_>, decl0: lean_types::init::prelude::Name, kind1: u8, prio2: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_NormCast_addElim"(decl0, kind1, prio2, m..4);
     /// `Lean.Meta.NormCast.countInternalCoes`
+    #[slot]
     pub fn count_internal_coes(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Nat, lean_types::lean::exception::Exception> = "l_Lean_Meta_NormCast_countInternalCoes"(e0, m..4);
     /// `Lean.Meta.NormCast.Label.ctorElim`
+    #[slot]
     pub fn ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l_Lean_Meta_NormCast_Label_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Meta.NormCast.instDecidableEqLabel`
+    #[slot]
     pub fn inst_decidable_eq_label(a0: u8, b1: u8) -> bool = "l_Lean_Meta_NormCast_instDecidableEqLabel";
     /// `Lean.Meta.NormCast.classifyType`
+    #[slot]
     pub fn classify_type(m: &mut lean_types::monad::MetaM<'_>, ty0: lean_types::lean::expr::Expr) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l_Lean_Meta_NormCast_classifyType"(ty0, m..4);
     /// `Lean.Meta.NormCast.countHeadCoes`
+    #[slot]
     pub fn count_head_coes(m: &mut lean_types::monad::MetaM<'_>, e0: &lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Nat, lean_types::lean::exception::Exception> = "l_Lean_Meta_NormCast_countHeadCoes"(e0, m..4);
     /// `Lean.Meta.NormCast.countCoes`
+    #[slot]
     pub fn count_coes(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Nat, lean_types::lean::exception::Exception> = "l_Lean_Meta_NormCast_countCoes"(e0, m..4);
     /// `Lean.Meta.NormCast.addMove`
+    #[slot]
     pub fn add_move(m: &mut lean_types::monad::MetaM<'_>, decl0: lean_types::init::prelude::Name, kind1: u8, prio2: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_NormCast_addMove"(decl0, kind1, prio2, m..4);
     /// `Lean.Meta.NormCast.Label.move.elim`
+    #[slot]
     pub fn r_move_elim<T0: lean_obj::Value>(t1: u8, r_move3: &T0) -> T0 = "l_Lean_Meta_NormCast_Label_move_elim"(_, t1, _, r_move3);
     /// `Lean.Meta.NormCast.instReprLabel.repr`
+    #[slot]
     pub fn repr(x0: u8, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Meta_NormCast_instReprLabel_repr";
 }
 lean_obj::global! {

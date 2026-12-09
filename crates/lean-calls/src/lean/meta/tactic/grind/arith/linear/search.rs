@@ -2,61 +2,90 @@
 // `Lean.Meta.Tactic.Grind.Arith.Linear.Search`: 29 imports.
 lean_obj::import! {
     /// `Lean.Meta.Grind.Arith.Linear.check`
+    #[slot]
     pub fn check(m: &mut lean_types::monad::GoalM<'_>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_check"(m..10);
     /// `Lean.Meta.Grind.Arith.Linear.resolveLowerUpperConflict`
+    #[slot]
     pub fn resolve_lower_upper_conflict(m: &mut lean_types::monad::LinearM<'_>, c10: lean_types::lean::meta::tactic::grind::arith::linear::types::IneqCnstr, c21: lean_types::lean::meta::tactic::grind::arith::linear::types::IneqCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_resolveLowerUpperConflict"(c10, c21, m..11);
     /// `Lean.Meta.Grind.Arith.Linear.leAvoiding`
+    #[slot]
     pub fn le_avoiding(v0: lean_types::init::data::rat::basic::Rat, dvals1: &lean_obj::LArray<lean_types::Prod<lean_types::init::data::rat::basic::Rat, lean_types::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr>>) -> lean_types::init::data::rat::basic::Rat = "l_Lean_Meta_Grind_Arith_Linear_leAvoiding";
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.Search.0.Lean.Meta.Grind.Arith.Linear.setAssignment`
+    #[slot]
     pub fn set_assignment(m: &mut lean_types::monad::LinearM<'_>, x0: &lean_obj::Nat, v1: lean_types::init::data::rat::basic::Rat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Search_0__Lean_Meta_Grind_Arith_Linear_setAssignment"(x0, v1, m..11);
     /// `Lean.Meta.Grind.Arith.Linear.IneqCnstr.throwUnexpected`
+    #[slot]
     pub fn ineq_cnstr_throw_unexpected<T0: lean_obj::Value>(m: &mut lean_types::monad::LinearM<'_>, c1: &lean_types::lean::meta::tactic::grind::arith::linear::types::IneqCnstr) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_IneqCnstr_throwUnexpected"(_, c1, m..11);
     /// `Lean.Meta.Grind.Arith.Linear.findDiseq?`
+    #[slot]
     pub fn find_diseq_q(v0: &lean_types::init::data::rat::basic::Rat, dvals1: &lean_obj::LArray<lean_types::Prod<lean_types::init::data::rat::basic::Rat, lean_types::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr>>) -> lean_types::Option<lean_types::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr> = "l_Lean_Meta_Grind_Arith_Linear_findDiseq_x3f";
     /// `Lean.Meta.Grind.Arith.Linear.DiseqCnstr.split`
+    #[slot]
     pub fn split(m: &mut lean_types::monad::LinearSearchM<'_>, c0: lean_types::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr) -> core::result::Result<lean_types::lean::meta::tactic::grind::arith::linear::types::IneqCnstr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_DiseqCnstr_split"(c0, m..12);
     /// `Lean.Meta.Grind.Arith.Linear.processVar`
+    #[slot]
     pub fn process_var(m: &mut lean_types::monad::LinearSearchM<'_>, x0: &lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_processVar"(x0, m..12);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.Search.0.Lean.Meta.Grind.Arith.Linear.traceAssignment`
+    #[slot]
     pub fn trace_assignment(m: &mut lean_types::monad::LinearM<'_>, x0: &lean_obj::Nat, v1: lean_types::init::data::rat::basic::Rat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Search_0__Lean_Meta_Grind_Arith_Linear_traceAssignment"(x0, v1, m..11);
     /// `Lean.Meta.Grind.Arith.Linear.hasAssignment`
+    #[slot]
     pub fn has_assignment(m: &mut lean_types::monad::LinearM<'_>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_hasAssignment"(m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.Search.0.Lean.Meta.Grind.Arith.Linear.assignElimVars`
+    #[slot]
     pub fn assign_elim_vars(m: &mut lean_types::monad::LinearSearchM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Search_0__Lean_Meta_Grind_Arith_Linear_assignElimVars"(m..12);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.Search.0.Lean.Meta.Grind.Arith.Linear.checkIsNextVar`
+    #[slot]
     pub fn check_is_next_var(m: &mut lean_types::monad::LinearM<'_>, x0: &lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Search_0__Lean_Meta_Grind_Arith_Linear_checkIsNextVar"(x0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.Search.0.Lean.Meta.Grind.Arith.Linear.findCase`
+    #[slot]
     pub fn find_case(m: &mut lean_types::monad::LinearSearchM<'_>, dec_vars0: &lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>) -> core::result::Result<lean_types::lean::meta::tactic::grind::arith::linear::search_m::Case, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Search_0__Lean_Meta_Grind_Arith_Linear_findCase"(dec_vars0, m..12);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.Search.0.Lean.Meta.Grind.Arith.Linear.resetDecisionStack`
+    #[slot]
     pub fn reset_decision_stack(m: &mut lean_types::monad::LinearSearchM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Search_0__Lean_Meta_Grind_Arith_Linear_resetDecisionStack"(m..12);
     /// `Lean.Meta.Grind.Arith.Linear.inDiseqValues`
+    #[slot]
     pub fn in_diseq_values(v0: &lean_types::init::data::rat::basic::Rat, dvals1: &lean_obj::LArray<lean_types::Prod<lean_types::init::data::rat::basic::Rat, lean_types::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr>>) -> bool = "l_Lean_Meta_Grind_Arith_Linear_inDiseqValues";
     /// `Lean.Meta.Grind.Arith.Linear.resolveConflict`
+    #[slot]
     pub fn resolve_conflict(m: &mut lean_types::monad::LinearSearchM<'_>, h0: lean_types::lean::meta::tactic::grind::arith::linear::types::UnsatProof) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_resolveConflict"(h0, m..12);
     /// `Lean.Meta.Grind.Arith.Linear.getBestLower?`
+    #[slot]
     pub fn get_best_lower_q(m: &mut lean_types::monad::LinearM<'_>, x0: &lean_obj::Nat) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::init::data::rat::basic::Rat, lean_types::lean::meta::tactic::grind::arith::linear::types::IneqCnstr>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_getBestLower_x3f"(x0, m..11);
     /// `Lean.Meta.Grind.Arith.Linear.resolveLowerDiseqConflict`
+    #[slot]
     pub fn resolve_lower_diseq_conflict(m: &mut lean_types::monad::LinearSearchM<'_>, c10: lean_types::lean::meta::tactic::grind::arith::linear::types::IneqCnstr, c1: lean_types::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_resolveLowerDiseqConflict"(c10, c1, m..12);
     /// `Lean.Meta.Grind.Arith.Linear.DiseqCnstr.throwUnexpected`
+    #[slot]
     pub fn diseq_cnstr_throw_unexpected<T0: lean_obj::Value>(m: &mut lean_types::monad::LinearM<'_>, c1: &lean_types::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_DiseqCnstr_throwUnexpected"(_, c1, m..11);
     /// `Lean.Meta.Grind.Arith.Linear.findRat`
+    #[slot]
     pub fn find_rat(lower0: lean_types::init::data::rat::basic::Rat, upper1: lean_types::init::data::rat::basic::Rat, dvals2: &lean_obj::LArray<lean_types::Prod<lean_types::init::data::rat::basic::Rat, lean_types::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr>>) -> lean_types::init::data::rat::basic::Rat = "l_Lean_Meta_Grind_Arith_Linear_findRat";
     /// `Lean.Meta.Grind.Arith.Linear.geAvoiding`
+    #[slot]
     pub fn ge_avoiding(v0: lean_types::init::data::rat::basic::Rat, dvals1: &lean_obj::LArray<lean_types::Prod<lean_types::init::data::rat::basic::Rat, lean_types::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr>>) -> lean_types::init::data::rat::basic::Rat = "l_Lean_Meta_Grind_Arith_Linear_geAvoiding";
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.Search.0.Lean.Meta.Grind.Arith.Linear.assignElimVars.go`
+    #[slot]
     pub fn assign_elim_vars_go(m: &mut lean_types::monad::LinearSearchM<'_>, xs0: lean_types::List<lean_obj::Nat>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Search_0__Lean_Meta_Grind_Arith_Linear_assignElimVars_go"(xs0, m..12);
     /// `Lean.Meta.Grind.Arith.Linear.findInt?`
+    #[slot]
     pub fn find_int_q(lower0: lean_types::init::data::rat::basic::Rat, lower_strict1: bool, upper2: lean_types::init::data::rat::basic::Rat, upper_strict3: bool, dvals4: &lean_obj::LArray<lean_types::Prod<lean_types::init::data::rat::basic::Rat, lean_types::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr>>) -> lean_types::Option<lean_types::init::data::rat::basic::Rat> = "l_Lean_Meta_Grind_Arith_Linear_findInt_x3f";
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.Search.0.Lean.Meta.Grind.Arith.Linear.searchAssignmentMain`
+    #[slot]
     pub fn search_assignment_main(m: &mut lean_types::monad::LinearSearchM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Search_0__Lean_Meta_Grind_Arith_Linear_searchAssignmentMain"(m..12);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.Search.0.Lean.Meta.Grind.Arith.Linear.findInt?.go`
+    #[slot]
     pub fn find_int_q_go(dvals0: &lean_obj::LArray<lean_types::Prod<lean_types::init::data::rat::basic::Rat, lean_types::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr>>, v1: lean_obj::Int, stop2: &lean_obj::Int) -> lean_types::Option<lean_types::init::data::rat::basic::Rat> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Search_0__Lean_Meta_Grind_Arith_Linear_findInt_x3f_go";
     /// `Lean.Meta.Grind.Arith.Linear.EqCnstr.throwUnexpected`
+    #[slot]
     pub fn eq_cnstr_throw_unexpected<T0: lean_obj::Value>(m: &mut lean_types::monad::LinearM<'_>, c1: &lean_types::lean::meta::tactic::grind::arith::linear::types::EqCnstr) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_EqCnstr_throwUnexpected"(_, c1, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.Search.0.Lean.Meta.Grind.Arith.Linear.searchAssignment`
+    #[slot]
     pub fn search_assignment(m: &mut lean_types::monad::LinearM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Search_0__Lean_Meta_Grind_Arith_Linear_searchAssignment"(m..11);
     /// `Lean.Meta.Grind.Arith.Linear.getBestUpper?`
+    #[slot]
     pub fn get_best_upper_q(m: &mut lean_types::monad::LinearM<'_>, x0: &lean_obj::Nat) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::init::data::rat::basic::Rat, lean_types::lean::meta::tactic::grind::arith::linear::types::IneqCnstr>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_getBestUpper_x3f"(x0, m..11);
     /// `Lean.Meta.Grind.Arith.Linear.getDiseqValues`
+    #[slot]
     pub fn get_diseq_values(m: &mut lean_types::monad::LinearM<'_>, x0: &lean_obj::Nat) -> core::result::Result<lean_obj::LArray<lean_types::Prod<lean_types::init::data::rat::basic::Rat, lean_types::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_getDiseqValues"(x0, m..11);
 }

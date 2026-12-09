@@ -2,11 +2,15 @@
 // `Lean.Meta.Tactic.Grind.Arith.Linear.VarRename`: 4 imports.
 lean_obj::import! {
     /// `Lean.Grind.Linarith.Poly.renameVars`
+    #[slot]
     pub fn poly_rename_vars(p0: lean_types::init::grind::ordered::linarith::Poly, f1: &lean_types::lean::meta::tactic::grind::var_rename::VarRename) -> lean_types::init::grind::ordered::linarith::Poly = "l_Lean_Grind_Linarith_Poly_renameVars";
     /// `Lean.Grind.Linarith.Expr.renameVars`
+    #[slot]
     pub fn expr_rename_vars(e0: lean_types::init::grind::ordered::linarith::Expr, f1: &lean_types::lean::meta::tactic::grind::var_rename::VarRename) -> lean_types::init::grind::ordered::linarith::Expr = "l_Lean_Grind_Linarith_Expr_renameVars";
     /// `Lean.Grind.Linarith.Expr.collectVars`
+    #[slot]
     pub fn expr_collect_vars(e0: lean_types::init::grind::ordered::linarith::Expr, a1: lean_types::lean_std::data::hash_set::basic::HashSet<lean_obj::Nat>) -> lean_types::lean_std::data::hash_set::basic::HashSet<lean_obj::Nat> = "l_Lean_Grind_Linarith_Expr_collectVars";
     /// `Lean.Grind.Linarith.Poly.collectVars`
+    #[slot]
     pub fn poly_collect_vars(p0: lean_types::init::grind::ordered::linarith::Poly, a1: lean_types::lean_std::data::hash_set::basic::HashSet<lean_obj::Nat>) -> lean_types::lean_std::data::hash_set::basic::HashSet<lean_obj::Nat> = "l_Lean_Grind_Linarith_Poly_collectVars";
 }

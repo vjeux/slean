@@ -2,21 +2,30 @@
 // `Lean.Util.Sorry`: 9 imports.
 lean_obj::import! {
     /// `Lean.Expr.isNonSyntheticSorry`
+    #[slot]
     pub fn is_non_synthetic_sorry(e0: &lean_types::lean::expr::Expr) -> bool = "l_Lean_Expr_isNonSyntheticSorry";
     /// `Lean.Expr.hasSyntheticSorry`
+    #[slot]
     pub fn expr_has_synthetic_sorry(e0: &lean_types::lean::expr::Expr) -> bool = "l_Lean_Expr_hasSyntheticSorry";
     /// `Lean.Declaration.hasNonSyntheticSorry`
+    #[slot]
     pub fn declaration_has_non_synthetic_sorry(d0: &lean_types::lean::declaration::Declaration) -> bool = "l_Lean_Declaration_hasNonSyntheticSorry";
     /// `Lean.Declaration.hasSorry`
+    #[slot]
     pub fn declaration_has_sorry(d0: &lean_types::lean::declaration::Declaration) -> bool = "l_Lean_Declaration_hasSorry";
     /// `Lean.Expr.hasSorry`
+    #[slot]
     pub fn expr_has_sorry(e0: &lean_types::lean::expr::Expr) -> bool = "l_Lean_Expr_hasSorry";
     /// `Lean.Expr.hasNonSyntheticSorry`
+    #[slot]
     pub fn expr_has_non_synthetic_sorry(e0: &lean_types::lean::expr::Expr) -> bool = "l_Lean_Expr_hasNonSyntheticSorry";
     /// `Lean.Expr.isSorry`
+    #[slot]
     pub fn is_sorry(e0: &lean_types::lean::expr::Expr) -> bool = "l_Lean_Expr_isSorry";
     /// `Lean.Expr.isSyntheticSorry`
+    #[slot]
     pub fn is_synthetic_sorry(e0: &lean_types::lean::expr::Expr) -> bool = "l_Lean_Expr_isSyntheticSorry";
     /// `Lean.Declaration.hasSyntheticSorry`
+    #[slot]
     pub fn declaration_has_synthetic_sorry(d0: &lean_types::lean::declaration::Declaration) -> bool = "l_Lean_Declaration_hasSyntheticSorry";
 }

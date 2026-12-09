@@ -71,44 +71,64 @@
 // skipped `Lean.Compiler.LCNF.SpecParamInfo.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `_private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.sortEntries`
+    #[slot]
     pub fn sort_entries(entries0: lean_obj::LArray<lean_types::lean::compiler::lcnf::spec_info::SpecEntry>) -> lean_obj::LArray<lean_types::lean::compiler::lcnf::spec_info::SpecEntry> = "l___private_Lean_Compiler_LCNF_SpecInfo_0__Lean_Compiler_LCNF_sortEntries";
     /// `Lean.Compiler.LCNF.getSpecEntryCore?`
+    #[slot]
     pub fn get_spec_entry_core_q(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::compiler::lcnf::spec_info::SpecEntry> = "l_Lean_Compiler_LCNF_getSpecEntryCore_x3f";
     /// `Lean.Compiler.LCNF.SpecParamInfo.fixedNeutral.elim`
+    #[slot]
     pub fn fixed_neutral_elim<T0: lean_obj::Value>(t1: &lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo, fixed_neutral3: T0) -> T0 = "l_Lean_Compiler_LCNF_SpecParamInfo_fixedNeutral_elim"(_, t1, _, fixed_neutral3);
     /// `Lean.Compiler.LCNF.saveSpecEntries`
+    #[slot]
     pub fn save_spec_entries(m: &mut lean_types::monad::CompilerM<'_>, decls0: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_saveSpecEntries"(decls0, m..4);
     /// `Lean.Compiler.LCNF.SpecState.addEntry`
+    #[slot]
     pub fn add_entry(s0: lean_types::lean::compiler::lcnf::spec_info::SpecState, e1: lean_types::lean::compiler::lcnf::spec_info::SpecEntry) -> lean_types::lean::compiler::lcnf::spec_info::SpecState = "l_Lean_Compiler_LCNF_SpecState_addEntry";
     /// `Lean.Compiler.LCNF.SpecParamInfo.causesSpecialization`
+    #[slot]
     pub fn causes_specialization(a0: &lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo) -> bool = "l_Lean_Compiler_LCNF_SpecParamInfo_causesSpecialization";
     /// `Lean.Compiler.LCNF.isSpecCandidate`
+    #[slot]
     pub fn is_spec_candidate<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>, decl_name3: lean_types::init::prelude::Name) -> T0 = "l_Lean_Compiler_LCNF_isSpecCandidate"(_, inst1, inst2, decl_name3);
     /// `_private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.hasFwdDeps`
+    #[slot]
     pub fn has_fwd_deps(decl0: &lean_types::lean::compiler::lcnf::basic::Decl, params_info1: &lean_obj::LArray<lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo>, j2: &lean_obj::Nat) -> bool = "l___private_Lean_Compiler_LCNF_SpecInfo_0__Lean_Compiler_LCNF_hasFwdDeps";
     /// `_private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.declLt`
+    #[slot]
     pub fn decl_lt(a0: &lean_types::lean::compiler::lcnf::spec_info::SpecEntry, b1: &lean_types::lean::compiler::lcnf::spec_info::SpecEntry) -> bool = "l___private_Lean_Compiler_LCNF_SpecInfo_0__Lean_Compiler_LCNF_declLt";
     /// `Lean.Compiler.LCNF.SpecParamInfo.other.elim`
+    #[slot]
     pub fn other_elim<T0: lean_obj::Value>(t1: &lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo, other3: T0) -> T0 = "l_Lean_Compiler_LCNF_SpecParamInfo_other_elim"(_, t1, _, other3);
     /// `Lean.Compiler.LCNF.SpecParamInfo.fixedHO.elim`
+    #[slot]
     pub fn fixed_ho_elim<T0: lean_obj::Value>(t1: &lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo, fixed_ho3: T0) -> T0 = "l_Lean_Compiler_LCNF_SpecParamInfo_fixedHO_elim"(_, t1, _, fixed_ho3);
     /// `Lean.Compiler.LCNF.getSpecEntry?`
+    #[slot]
     pub fn get_spec_entry_q<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>, decl_name3: lean_types::init::prelude::Name) -> T0 = "l_Lean_Compiler_LCNF_getSpecEntry_x3f"(_, inst1, inst2, decl_name3);
     /// `_private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.isNoSpecType`
+    #[slot]
     pub fn is_no_spec_type(env0: lean_types::lean::environment::LeanEnvironment, r_type1: &lean_types::lean::expr::Expr) -> bool = "l___private_Lean_Compiler_LCNF_SpecInfo_0__Lean_Compiler_LCNF_isNoSpecType";
     /// `Lean.Compiler.LCNF.SpecParamInfo.ctorElim`
+    #[slot]
     pub fn ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: &lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo, k4: lean_obj::Obj) -> T0 = "l_Lean_Compiler_LCNF_SpecParamInfo_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Compiler.LCNF.SpecParamInfo.user.elim`
+    #[slot]
     pub fn user_elim<T0: lean_obj::Value>(t1: &lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo, user3: T0) -> T0 = "l_Lean_Compiler_LCNF_SpecParamInfo_user_elim"(_, t1, _, user3);
     /// `Lean.Compiler.LCNF.SpecParamInfo.fixedInst.elim`
+    #[slot]
     pub fn fixed_inst_elim<T0: lean_obj::Value>(t1: &lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo, fixed_inst3: lean_obj::Obj) -> T0 = "l_Lean_Compiler_LCNF_SpecParamInfo_fixedInst_elim"(_, t1, _, fixed_inst3);
     /// `_private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.isWeakSpecType`
+    #[slot]
     pub fn is_weak_spec_type(env0: lean_types::lean::environment::LeanEnvironment, r_type1: &lean_types::lean::expr::Expr) -> bool = "l___private_Lean_Compiler_LCNF_SpecInfo_0__Lean_Compiler_LCNF_isWeakSpecType";
     /// `_private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.findAtSorted?`
+    #[slot]
     pub fn find_at_sorted_q(entries0: &lean_obj::LArray<lean_types::lean::compiler::lcnf::spec_info::SpecEntry>, decl_name1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::compiler::lcnf::spec_info::SpecEntry> = "l___private_Lean_Compiler_LCNF_SpecInfo_0__Lean_Compiler_LCNF_findAtSorted_x3f";
     /// `Lean.Compiler.LCNF.computeSpecEntries`
+    #[slot]
     pub fn compute_spec_entries(m: &mut lean_types::monad::CompilerM<'_>, decls0: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl>, auto_specialize1: lean_obj::Obj, already_specialized2: &lean_obj::LArray<lean_types::Boxed<bool>>) -> core::result::Result<lean_obj::LArray<lean_types::lean::compiler::lcnf::spec_info::SpecEntry>, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_computeSpecEntries"(decls0, auto_specialize1, already_specialized2, m..4);
     /// `Lean.Compiler.LCNF.instReprSpecParamInfo.repr`
+    #[slot]
     pub fn repr(x0: &lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Compiler_LCNF_instReprSpecParamInfo_repr";
 }
 lean_obj::global! {

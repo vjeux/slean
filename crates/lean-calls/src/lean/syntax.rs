@@ -2,200 +2,298 @@
 // `Lean.Syntax`: 98 imports.
 lean_obj::import! {
     /// `Lean.Syntax.addTrailing`
+    #[slot]
     pub fn add_trailing(stx0: lean_types::init::prelude::Syntax, trailing1: lean_types::init::prelude::SubstringRaw) -> lean_types::init::prelude::Syntax = "l_Lean_Syntax_addTrailing";
     /// `Lean.Syntax.Traverser.down`
+    #[slot]
     pub fn down(t0: lean_types::lean::syntax::Traverser, idx1: lean_obj::Nat) -> lean_types::lean::syntax::Traverser = "l_Lean_Syntax_Traverser_down";
     /// `Lean.Syntax.topDown`
+    #[slot]
     pub fn top_down(stx0: lean_types::init::prelude::Syntax, first_choice_only1: bool) -> lean_types::lean::syntax::TopDown = "l_Lean_Syntax_topDown";
     /// `Lean.SyntaxNode.withArgs`
+    #[slot]
     pub fn with_args<T0: lean_obj::Value>(n1: lean_types::init::prelude::Subtype<lean_types::init::prelude::Syntax, lean_obj::Obj>, r_fn2: lean_obj::Obj) -> T0 = "l_Lean_SyntaxNode_withArgs"(_, n1, r_fn2);
     /// `Lean.Syntax.getQuotContent`
+    #[slot]
     pub fn get_quot_content(stx0: lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax = "l_Lean_Syntax_getQuotContent";
     /// `Lean.Syntax.MonadTraverser.goDown`
+    #[slot]
     pub fn go_down<T0: lean_obj::Value>(t1: lean_types::lean::syntax::MonadTraverser<T0>, idx2: lean_obj::Nat) -> T0 = "l_Lean_Syntax_MonadTraverser_goDown"(_, t1, idx2);
     /// `Lean.Syntax.mkAntiquotSuffixSpliceNode`
+    #[slot]
     pub fn mk_antiquot_suffix_splice_node(kind0: lean_types::init::prelude::Name, inner1: lean_types::init::prelude::Syntax, suffix2: lean_obj::LString) -> lean_types::init::prelude::Syntax = "l_Lean_Syntax_mkAntiquotSuffixSpliceNode";
     /// `Lean.Syntax.Traverser.fromSyntax`
+    #[slot]
     pub fn from_syntax(stx0: lean_types::init::prelude::Syntax) -> lean_types::lean::syntax::Traverser = "l_Lean_Syntax_Traverser_fromSyntax";
     /// `Lean.Syntax.isAntiquotSuffixSplice`
+    #[slot]
     pub fn is_antiquot_suffix_splice(stx0: &lean_types::init::prelude::Syntax) -> bool = "l_Lean_Syntax_isAntiquotSuffixSplice";
     /// `Lean.Syntax.Range.contains`
+    #[slot]
     pub fn contains(r0: &lean_types::lean::syntax::Range, pos1: &lean_types::init::prelude::PosRaw, include_stop2: bool) -> bool = "l_Lean_Syntax_Range_contains";
     /// `Lean.SyntaxNode.getArgs`
+    #[slot]
     pub fn get_args(n0: &lean_types::init::prelude::Subtype<lean_types::init::prelude::Syntax, lean_obj::Obj>) -> lean_obj::LArray<lean_types::init::prelude::Syntax> = "l_Lean_SyntaxNode_getArgs";
     /// `Lean.Syntax.instReprRange.repr`
+    #[slot]
     pub fn repr(x0: lean_types::lean::syntax::Range, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Syntax_instReprRange_repr";
     /// `Lean.Syntax.getAntiquotSuffixSpliceInner`
+    #[slot]
     pub fn get_antiquot_suffix_splice_inner(stx0: &lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax = "l_Lean_Syntax_getAntiquotSuffixSpliceInner";
     /// `_private.Lean.Syntax.0.Lean.Syntax.updateInfo`
+    #[slot]
     pub fn update_info(a0: lean_types::init::prelude::SourceInfo, a1: lean_types::init::prelude::PosRaw, a2: lean_types::init::prelude::PosRaw) -> lean_types::init::prelude::SourceInfo = "l___private_Lean_Syntax_0__Lean_Syntax_updateInfo";
     /// `Lean.SyntaxNode.getArg`
+    #[slot]
     pub fn get_arg(n0: &lean_types::init::prelude::Subtype<lean_types::init::prelude::Syntax, lean_obj::Obj>, i1: &lean_obj::Nat) -> lean_types::init::prelude::Syntax = "l_Lean_SyntaxNode_getArg";
     /// `Lean.Syntax.ifNode`
+    #[slot]
     pub fn if_node<T0: lean_obj::Value>(stx1: lean_types::init::prelude::Syntax, hyes2: lean_obj::Obj, hno3: lean_obj::Obj) -> T0 = "l_Lean_Syntax_ifNode"(_, stx1, hyes2, hno3);
     /// `Lean.instBEqSourceInfo_lean.beq`
+    #[slot]
     pub fn inst_b_eq_source_info_lean_beq(x0: lean_types::init::prelude::SourceInfo, x1: lean_types::init::prelude::SourceInfo) -> bool = "l_Lean_instBEqSourceInfo__lean_beq";
     /// `Lean.Syntax.instHashableRange.hash`
+    #[slot]
     pub fn hash(x0: &lean_types::lean::syntax::Range) -> u64 = "l_Lean_Syntax_instHashableRange_hash";
     /// `Lean.Syntax.getAntiquotTerm`
+    #[slot]
     pub fn get_antiquot_term(stx0: &lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax = "l_Lean_Syntax_getAntiquotTerm";
     /// `Lean.Syntax.updateLeading`
+    #[slot]
     pub fn update_leading(a0: lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax = "l_Lean_Syntax_updateLeading";
     /// `Lean.Syntax.getRangeWithTrailing?`
+    #[slot]
     pub fn syntax_get_range_with_trailing_q(stx0: &lean_types::init::prelude::Syntax, canonical_only1: bool) -> lean_types::Option<lean_types::lean::syntax::Range> = "l_Lean_Syntax_getRangeWithTrailing_x3f";
     /// `Lean.Syntax.getIdAt`
+    #[slot]
     pub fn syntax_get_id_at(stx0: &lean_types::init::prelude::Syntax, i1: &lean_obj::Nat) -> lean_types::init::prelude::Name = "l_Lean_Syntax_getIdAt";
     /// `Lean.Syntax.ofRange`
+    #[slot]
     pub fn of_range(range0: lean_types::lean::syntax::Range, canonical1: bool) -> lean_types::init::prelude::Syntax = "l_Lean_Syntax_ofRange";
     /// `Lean.Syntax.identComponents`
+    #[slot]
     pub fn ident_components(stx0: lean_types::init::prelude::Syntax, n_fields_q1: &lean_types::Option<lean_obj::Nat>) -> lean_types::List<lean_types::init::prelude::Syntax> = "l_Lean_Syntax_identComponents";
     /// `Lean.Syntax.getAntiquotSpliceContents`
+    #[slot]
     pub fn get_antiquot_splice_contents(stx0: &lean_types::init::prelude::Syntax) -> lean_obj::LArray<lean_types::init::prelude::Syntax> = "l_Lean_Syntax_getAntiquotSpliceContents";
     /// `Lean.Syntax.Traverser.left`
+    #[slot]
     pub fn left(t0: lean_types::lean::syntax::Traverser) -> lean_types::lean::syntax::Traverser = "l_Lean_Syntax_Traverser_left";
     /// `_private.Lean.Syntax.0.Lean.Syntax.findStack?.go`
+    #[slot]
     pub fn go(visit0: lean_obj::Obj, accept1: lean_obj::Obj, stack2: lean_types::List<lean_types::Prod<lean_types::init::prelude::Syntax, lean_obj::Nat>>, stx3: lean_types::init::prelude::Syntax) -> lean_types::Option<lean_types::List<lean_types::Prod<lean_types::init::prelude::Syntax, lean_obj::Nat>>> = "l___private_Lean_Syntax_0__Lean_Syntax_findStack_x3f_go";
     /// `Lean.Syntax.isAntiquot`
+    #[slot]
     pub fn is_antiquot(a0: &lean_types::init::prelude::Syntax) -> bool = "l_Lean_Syntax_isAntiquot";
     /// `_private.Lean.Syntax.0.Lean.Syntax.identComponents?.nameComps`
+    #[slot]
     pub fn ident_components_q_name_comps(n0: lean_types::init::prelude::Name, n_fields_q1: &lean_types::Option<lean_obj::Nat>) -> lean_types::List<lean_types::init::prelude::Name> = "l___private_Lean_Syntax_0__Lean_Syntax_identComponents_x3f_nameComps";
     /// `Lean.SourceInfo.nonCanonicalSynthetic`
+    #[slot]
     pub fn non_canonical_synthetic(a0: lean_types::init::prelude::SourceInfo) -> lean_types::init::prelude::SourceInfo = "l_Lean_SourceInfo_nonCanonicalSynthetic";
     /// `Lean.Syntax.eqWithInfoAndTraceReuse`
+    #[slot]
     pub fn eq_with_info_and_trace_reuse(opts0: &lean_types::lean::data::options::Options, stx11: lean_types::init::prelude::Syntax, stx22: lean_types::init::prelude::Syntax) -> bool = "l_Lean_Syntax_eqWithInfoAndTraceReuse";
     /// `Lean.Syntax.updateTrailing`
+    #[slot]
     pub fn syntax_update_trailing(trailing0: lean_types::init::prelude::SubstringRaw, a1: lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax = "l_Lean_Syntax_updateTrailing";
     /// `Lean.Syntax.getAtomVal`
+    #[slot]
     pub fn get_atom_val(a0: &lean_types::init::prelude::Syntax) -> lean_obj::LString = "l_Lean_Syntax_getAtomVal";
     /// `Lean.Syntax.MonadTraverser.getIdx`
+    #[slot]
     pub fn get_idx<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, t2: lean_types::lean::syntax::MonadTraverser<T0>) -> T0 = "l_Lean_Syntax_MonadTraverser_getIdx"(_, inst1, t2);
     /// `Lean.Syntax.Stack.matches`
+    #[slot]
     pub fn matches(stack0: lean_types::List<lean_types::Prod<lean_types::init::prelude::Syntax, lean_obj::Nat>>, pattern1: lean_types::List<lean_types::Option<lean_types::init::prelude::Name>>) -> bool = "l_Lean_Syntax_Stack_matches";
     /// `Lean.SyntaxNode.getIdAt`
+    #[slot]
     pub fn syntax_node_get_id_at(n0: &lean_types::init::prelude::Subtype<lean_types::init::prelude::Syntax, lean_obj::Obj>, i1: &lean_obj::Nat) -> lean_types::init::prelude::Name = "l_Lean_SyntaxNode_getIdAt";
     /// `_private.Lean.Syntax.0.Lean.Syntax.identComponents.nameComps`
+    #[slot]
     pub fn ident_components_name_comps(n0: lean_types::init::prelude::Name, n_fields_q1: &lean_types::Option<lean_obj::Nat>) -> lean_types::List<lean_types::init::prelude::Name> = "l___private_Lean_Syntax_0__Lean_Syntax_identComponents_nameComps";
     /// `Lean.Syntax.instForInTopDownOfMonad.loop`
+    #[slot]
     pub fn r_loop<T0: lean_obj::Value, T2: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, f3: lean_obj::Obj, first_choice_only4: bool, stx5: lean_types::init::prelude::Syntax, b6: T2, inst7: &lean_types::init::prelude::Inhabited<T2>) -> T0 = "l_Lean_Syntax_instForInTopDownOfMonad_loop"(_, inst1, _, f3, first_choice_only4, stx5, b6, inst7);
     /// `Lean.Syntax.antiquotSuffixSplice?`
+    #[slot]
     pub fn antiquot_suffix_splice_q(a0: &lean_types::init::prelude::Syntax) -> lean_types::Option<lean_types::init::prelude::Name> = "l_Lean_Syntax_antiquotSuffixSplice_x3f";
     /// `Lean.Syntax.modifyArgs`
+    #[slot]
     pub fn syntax_modify_args(stx0: lean_types::init::prelude::Syntax, r_fn1: lean_obj::Obj) -> lean_types::init::prelude::Syntax = "l_Lean_Syntax_modifyArgs";
     /// `Lean.Syntax.Range.overlaps`
+    #[slot]
     pub fn overlaps(first0: &lean_types::lean::syntax::Range, second1: &lean_types::lean::syntax::Range, include_first_stop2: bool, include_second_stop3: bool) -> bool = "l_Lean_Syntax_Range_overlaps";
     /// `Lean.Syntax.mkAntiquotSpliceNode`
+    #[slot]
     pub fn mk_antiquot_splice_node(kind0: lean_types::init::prelude::Name, contents1: lean_obj::LArray<lean_types::init::prelude::Syntax>, suffix2: lean_obj::LString, nesting3: lean_obj::Nat) -> lean_types::init::prelude::Syntax = "l_Lean_Syntax_mkAntiquotSpliceNode";
     /// `Lean.Syntax.Traverser.right`
+    #[slot]
     pub fn right(t0: lean_types::lean::syntax::Traverser) -> lean_types::lean::syntax::Traverser = "l_Lean_Syntax_Traverser_right";
     /// `Lean.Syntax.identComponents?`
+    #[slot]
     pub fn ident_components_q(stx0: lean_types::init::prelude::Syntax, n_fields_q1: &lean_types::Option<lean_obj::Nat>) -> lean_types::Option<lean_types::Prod<lean_types::List<lean_types::init::prelude::Syntax>, lean_types::List<lean_types::init::prelude::Syntax>>> = "l_Lean_Syntax_identComponents_x3f";
     /// `Lean.Syntax.rewriteBottomUpM`
+    #[slot]
     pub fn rewrite_bottom_up_m<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, r_fn2: lean_obj::Obj, a3: lean_types::init::prelude::Syntax) -> T0 = "l_Lean_Syntax_rewriteBottomUpM"(_, inst1, r_fn2, a3);
     /// `Lean.Syntax.Range.includes`
+    #[slot]
     pub fn includes(super_0: &lean_types::lean::syntax::Range, sub1: &lean_types::lean::syntax::Range, include_super_stop2: bool, include_sub_stop3: bool) -> bool = "l_Lean_Syntax_Range_includes";
     /// `Lean.Syntax.instBEqRange.beq`
+    #[slot]
     pub fn inst_b_eq_range_beq(x0: &lean_types::lean::syntax::Range, x1: &lean_types::lean::syntax::Range) -> bool = "l_Lean_Syntax_instBEqRange_beq";
     /// `Lean.Syntax.asNode`
+    #[slot]
     pub fn as_node(a0: &lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Subtype<lean_types::init::prelude::Syntax, lean_obj::Obj> = "l_Lean_Syntax_asNode";
     /// `Lean.unreachIsNodeAtom`
+    #[slot]
     pub fn unreach_is_node_atom<T0: lean_obj::Value>(info1: &lean_types::init::prelude::SourceInfo, val2: &lean_obj::LString) -> T0 = "l_Lean_unreachIsNodeAtom"(_, info1, val2, _);
     /// `Lean.Syntax.isEscapedAntiquot`
+    #[slot]
     pub fn is_escaped_antiquot(stx0: &lean_types::init::prelude::Syntax) -> bool = "l_Lean_Syntax_isEscapedAntiquot";
     /// `Lean.SourceInfo.getRangeWithTrailing?`
+    #[slot]
     pub fn source_info_get_range_with_trailing_q(canonical_only0: bool, info1: &lean_types::init::prelude::SourceInfo) -> lean_types::Option<lean_types::lean::syntax::Range> = "l_Lean_SourceInfo_getRangeWithTrailing_x3f";
     /// `Lean.SyntaxNode.getNumArgs`
+    #[slot]
     pub fn get_num_args(n0: &lean_types::init::prelude::Subtype<lean_types::init::prelude::Syntax, lean_obj::Obj>) -> lean_obj::Nat = "l_Lean_SyntaxNode_getNumArgs";
     /// `Lean.Syntax.isTokenAntiquot`
+    #[slot]
     pub fn is_token_antiquot(stx0: lean_types::init::prelude::Syntax) -> bool = "l_Lean_Syntax_isTokenAntiquot";
     /// `Lean.SourceInfo.getRange?`
+    #[slot]
     pub fn source_info_get_range_q(canonical_only0: bool, info1: &lean_types::init::prelude::SourceInfo) -> lean_types::Option<lean_types::lean::syntax::Range> = "l_Lean_SourceInfo_getRange_x3f";
     /// `Lean.Syntax.structRangeEq`
+    #[slot]
     pub fn struct_range_eq(a0: lean_types::init::prelude::Syntax, a1: lean_types::init::prelude::Syntax) -> bool = "l_Lean_Syntax_structRangeEq";
     /// `Lean.Syntax.mkAntiquotNode`
+    #[slot]
     pub fn mk_antiquot_node(kind0: lean_types::init::prelude::Name, term1: lean_types::init::prelude::Syntax, nesting2: lean_obj::Nat, name3: lean_types::Option<lean_obj::LString>, is_pseudo_kind4: bool) -> lean_types::init::prelude::Syntax = "l_Lean_Syntax_mkAntiquotNode";
     /// `Lean.SourceInfo.updateTrailing`
+    #[slot]
     pub fn source_info_update_trailing(trailing0: lean_types::init::prelude::SubstringRaw, a1: lean_types::init::prelude::SourceInfo) -> lean_types::init::prelude::SourceInfo = "l_Lean_SourceInfo_updateTrailing";
     /// `_private.Lean.Syntax.0.Lean.Syntax.updateLeadingAux`
+    #[slot]
     pub fn update_leading_aux(a0: lean_types::init::prelude::Syntax, a1: lean_types::init::prelude::PosRaw) -> lean_obj::Obj = "l___private_Lean_Syntax_0__Lean_Syntax_updateLeadingAux";
     /// `Lean.Syntax.reprint`
+    #[slot]
     pub fn reprint(stx0: lean_types::init::prelude::Syntax) -> lean_types::Option<lean_obj::LString> = "l_Lean_Syntax_reprint";
     /// `_private.Lean.Syntax.0.Lean.Syntax.reprint.reprintLeaf`
+    #[slot]
     pub fn reprint_leaf(info0: lean_types::init::prelude::SourceInfo, val1: &lean_obj::LString) -> lean_obj::LString = "l___private_Lean_Syntax_0__Lean_Syntax_reprint_reprintLeaf";
     /// `Lean.Syntax.isQuot`
+    #[slot]
     pub fn is_quot(a0: &lean_types::init::prelude::Syntax) -> bool = "l_Lean_Syntax_isQuot";
     /// `Lean.Syntax.instForInTopDownOfMonad`
+    #[slot]
     pub fn inst_for_in_top_down_of_monad<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>) -> lean_types::init::core::ForIn<T0, lean_types::lean::syntax::TopDown> = "l_Lean_Syntax_instForInTopDownOfMonad"(_, inst1);
     /// `Lean.Syntax.findStack?`
+    #[slot]
     pub fn find_stack_q(root0: lean_types::init::prelude::Syntax, visit1: lean_obj::Obj, accept2: lean_obj::Obj) -> lean_types::Option<lean_types::List<lean_types::Prod<lean_types::init::prelude::Syntax, lean_obj::Nat>>> = "l_Lean_Syntax_findStack_x3f";
     /// `Lean.unreachIsNodeIdent`
+    #[slot]
     pub fn unreach_is_node_ident<T0: lean_obj::Value>(info1: &lean_types::init::prelude::SourceInfo, raw_val2: &lean_types::init::prelude::SubstringRaw, val3: &lean_types::init::prelude::Name, preresolved4: &lean_types::List<lean_types::init::prelude::Preresolved>) -> T0 = "l_Lean_unreachIsNodeIdent"(_, info1, raw_val2, val3, preresolved4, _);
     /// `_private.Lean.Syntax.0.Lean.Syntax.chooseNiceTrailStop`
+    #[slot]
     pub fn choose_nice_trail_stop(trail0: &lean_types::init::prelude::SubstringRaw) -> lean_types::init::prelude::PosRaw = "l___private_Lean_Syntax_0__Lean_Syntax_chooseNiceTrailStop";
     /// `Lean.Syntax.getAntiquotSpliceSuffix`
+    #[slot]
     pub fn get_antiquot_splice_suffix(stx0: &lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax = "l_Lean_Syntax_getAntiquotSpliceSuffix";
     /// `Lean.Syntax.replaceM`
+    #[slot]
     pub fn replace_m<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, r_fn2: lean_obj::Obj, a3: lean_types::init::prelude::Syntax) -> T0 = "l_Lean_Syntax_replaceM"(_, inst1, r_fn2, a3);
     /// `Lean.Syntax.MonadTraverser.goLeft`
+    #[slot]
     pub fn go_left<T0: lean_obj::Value>(t1: lean_types::lean::syntax::MonadTraverser<T0>) -> T0 = "l_Lean_Syntax_MonadTraverser_goLeft"(_, t1);
     /// `Lean.Syntax.hasIdent`
+    #[slot]
     pub fn has_ident(id0: &lean_types::init::prelude::Name, a1: &lean_types::init::prelude::Syntax) -> bool = "l_Lean_Syntax_hasIdent";
     /// `Lean.unreachIsNodeMissing`
+    #[slot]
     pub fn unreach_is_node_missing<T0: lean_obj::Value>() -> T0 = "l_Lean_unreachIsNodeMissing"(_, _);
     /// `Lean.Syntax.Traverser.setCur`
+    #[slot]
     pub fn traverser_set_cur(t0: lean_types::lean::syntax::Traverser, stx1: lean_types::init::prelude::Syntax) -> lean_types::lean::syntax::Traverser = "l_Lean_Syntax_Traverser_setCur";
     /// `Lean.Syntax.antiquotSpliceKind?`
+    #[slot]
     pub fn antiquot_splice_kind_q(a0: &lean_types::init::prelude::Syntax) -> lean_types::Option<lean_types::init::prelude::Name> = "l_Lean_Syntax_antiquotSpliceKind_x3f";
     /// `Lean.Syntax.getRange?`
+    #[slot]
     pub fn syntax_get_range_q(stx0: &lean_types::init::prelude::Syntax, canonical_only1: bool) -> lean_types::Option<lean_types::lean::syntax::Range> = "l_Lean_Syntax_getRange_x3f";
     /// `Lean.Syntax.antiquotKind?`
+    #[slot]
     pub fn antiquot_kind_q(a0: &lean_types::init::prelude::Syntax) -> lean_types::Option<lean_types::Prod<lean_types::init::prelude::Name, lean_types::Boxed<bool>>> = "l_Lean_Syntax_antiquotKind_x3f";
     /// `Lean.Syntax.structRangeEqWithTraceReuse`
+    #[slot]
     pub fn struct_range_eq_with_trace_reuse(opts0: &lean_types::lean::data::options::Options, stx11: lean_types::init::prelude::Syntax, stx22: lean_types::init::prelude::Syntax) -> bool = "l_Lean_Syntax_structRangeEqWithTraceReuse";
     /// `Lean.Syntax.hasMissing`
+    #[slot]
     pub fn has_missing(stx0: &lean_types::init::prelude::Syntax) -> bool = "l_Lean_Syntax_hasMissing";
     /// `Lean.Syntax.eqWithInfo`
+    #[slot]
     pub fn eq_with_info(a0: lean_types::init::prelude::Syntax, a1: lean_types::init::prelude::Syntax) -> bool = "l_Lean_Syntax_eqWithInfo";
     /// `Lean.Syntax.MonadTraverser.getCur`
+    #[slot]
     pub fn get_cur<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, t2: lean_types::lean::syntax::MonadTraverser<T0>) -> T0 = "l_Lean_Syntax_MonadTraverser_getCur"(_, inst1, t2);
     /// `Lean.Syntax.MonadTraverser.goRight`
+    #[slot]
     pub fn go_right<T0: lean_obj::Value>(t1: lean_types::lean::syntax::MonadTraverser<T0>) -> T0 = "l_Lean_Syntax_MonadTraverser_goRight"(_, t1);
     /// `Lean.isLitKind`
+    #[slot]
     pub fn is_lit_kind(k0: &lean_types::init::prelude::Name) -> bool = "l_Lean_isLitKind";
     /// `Lean.Syntax.Traverser.up`
+    #[slot]
     pub fn up(t0: lean_types::lean::syntax::Traverser) -> lean_types::lean::syntax::Traverser = "l_Lean_Syntax_Traverser_up";
     /// `Lean.mkListNode`
+    #[slot]
     pub fn mk_list_node(args0: lean_obj::LArray<lean_types::init::prelude::Syntax>) -> lean_types::init::prelude::Syntax = "l_Lean_mkListNode";
     /// `Lean.Syntax.MonadTraverser.goUp`
+    #[slot]
     pub fn go_up<T0: lean_obj::Value>(t1: lean_types::lean::syntax::MonadTraverser<T0>) -> T0 = "l_Lean_Syntax_MonadTraverser_goUp"(_, t1);
     /// `Lean.Syntax.ifNodeKind`
+    #[slot]
     pub fn if_node_kind<T0: lean_obj::Value>(stx1: lean_types::init::prelude::Syntax, kind2: &lean_types::init::prelude::Name, hyes3: lean_obj::Obj, hno4: lean_obj::Obj) -> T0 = "l_Lean_Syntax_ifNodeKind"(_, stx1, kind2, hyes3, hno4);
     /// `Lean.Syntax.modifyArg`
+    #[slot]
     pub fn modify_arg(stx0: lean_types::init::prelude::Syntax, i1: &lean_obj::Nat, r_fn2: lean_obj::Obj) -> lean_types::init::prelude::Syntax = "l_Lean_Syntax_modifyArg";
     /// `Lean.Syntax.antiquotKinds`
+    #[slot]
     pub fn antiquot_kinds(stx0: lean_types::init::prelude::Syntax) -> lean_types::List<lean_types::Prod<lean_types::init::prelude::Name, lean_types::Boxed<bool>>> = "l_Lean_Syntax_antiquotKinds";
     /// `Lean.Syntax.MonadTraverser.setCur`
+    #[slot]
     pub fn monad_traverser_set_cur<T0: lean_obj::Value>(t1: lean_types::lean::syntax::MonadTraverser<T0>, stx2: lean_types::init::prelude::Syntax) -> T0 = "l_Lean_Syntax_MonadTraverser_setCur"(_, t1, stx2);
     /// `Lean.Syntax.setAtomVal`
+    #[slot]
     pub fn set_atom_val(a0: lean_types::init::prelude::Syntax, a1: lean_obj::LString) -> lean_types::init::prelude::Syntax = "l_Lean_Syntax_setAtomVal";
     /// `Lean.SyntaxNode.getKind`
+    #[slot]
     pub fn get_kind(n0: &lean_types::init::prelude::Subtype<lean_types::init::prelude::Syntax, lean_obj::Obj>) -> lean_types::init::prelude::Name = "l_Lean_SyntaxNode_getKind";
     /// `Lean.Syntax.addTrailing?`
+    #[slot]
     pub fn add_trailing_q(stx0: lean_types::init::prelude::Syntax, trailing1: lean_types::init::prelude::SubstringRaw) -> lean_types::Option<lean_types::init::prelude::Syntax> = "l_Lean_Syntax_addTrailing_x3f";
     /// `Lean.Syntax.isAntiquots`
+    #[slot]
     pub fn is_antiquots(stx0: lean_types::init::prelude::Syntax) -> bool = "l_Lean_Syntax_isAntiquots";
     /// `Lean.Syntax.Range.bsize`
+    #[slot]
     pub fn bsize(r0: &lean_types::lean::syntax::Range) -> lean_obj::Nat = "l_Lean_Syntax_Range_bsize";
     /// `Lean.Syntax.unescapeAntiquot`
+    #[slot]
     pub fn unescape_antiquot(stx0: lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax = "l_Lean_Syntax_unescapeAntiquot";
     /// `Lean.Syntax.getCanonicalAntiquot`
+    #[slot]
     pub fn get_canonical_antiquot(stx0: lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax = "l_Lean_Syntax_getCanonicalAntiquot";
     /// `Lean.Syntax.isAnyAntiquot`
+    #[slot]
     pub fn is_any_antiquot(stx0: lean_types::init::prelude::Syntax) -> bool = "l_Lean_Syntax_isAnyAntiquot";
     /// `Lean.Syntax.rewriteBottomUp`
+    #[slot]
     pub fn rewrite_bottom_up(r_fn0: lean_obj::Obj, stx1: lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax = "l_Lean_Syntax_rewriteBottomUp";
     /// `Lean.Syntax.isAntiquotSplice`
+    #[slot]
     pub fn is_antiquot_splice(stx0: &lean_types::init::prelude::Syntax) -> bool = "l_Lean_Syntax_isAntiquotSplice";
     /// `Lean.SyntaxNode.modifyArgs`
+    #[slot]
     pub fn syntax_node_modify_args(n0: lean_types::init::prelude::Subtype<lean_types::init::prelude::Syntax, lean_obj::Obj>, r_fn1: lean_obj::Obj) -> lean_types::init::prelude::Syntax = "l_Lean_SyntaxNode_modifyArgs";
 }
 lean_obj::global! {

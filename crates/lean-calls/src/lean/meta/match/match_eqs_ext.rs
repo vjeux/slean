@@ -12,16 +12,22 @@
 // skipped `_private.Lean.Meta.Match.MatchEqsExt.0.Lean.Meta.Match.initFn._lam_0._@.Lean.Meta.Match.MatchEqsExt.3224184366._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.Meta.Match.isMatchEqnTheorem`
+    #[slot]
     pub fn is_match_eqn_theorem(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> bool = "l_Lean_Meta_Match_isMatchEqnTheorem";
     /// `Lean.Meta.Match.genMatchCongrEqns`
+    #[slot]
     pub fn gen_match_congr_eqns(m: &mut lean_types::monad::MetaM<'_>, match_decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::LArray<lean_types::init::prelude::Name>, lean_types::lean::exception::Exception> = "lean_get_congr_match_equations_for"(match_decl_name0, m..4 owned(0, 1, 2, 3));
     /// `Lean.Meta.Match.MatchEqns.size`
+    #[slot]
     pub fn size(e0: &lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns) -> lean_obj::Nat = "l_Lean_Meta_Match_MatchEqns_size";
     /// `Lean.Meta.Match.getEquationsFor`
+    #[slot]
     pub fn get_equations_for(m: &mut lean_types::monad::MetaM<'_>, match_decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns, lean_types::lean::exception::Exception> = "lean_get_match_equations_for"(match_decl_name0, m..4 owned(0, 1, 2, 3));
     /// `Lean.Meta.Match.registerMatchEqns`
+    #[slot]
     pub fn register_match_eqns(m: &mut lean_types::monad::CoreM<'_>, match_decl_name0: lean_types::init::prelude::Name, match_eqns1: lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Match_registerMatchEqns"(match_decl_name0, match_eqns1, m..2);
     /// `Lean.Meta.Match.instReprMatchEqns.repr`
+    #[slot]
     pub fn repr(x0: lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Meta_Match_instReprMatchEqns_repr";
 }
 lean_obj::global! {

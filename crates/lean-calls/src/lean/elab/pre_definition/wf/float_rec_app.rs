@@ -2,6 +2,7 @@
 // `Lean.Elab.PreDefinition.WF.FloatRecApp`: 1 imports.
 lean_obj::import! {
     /// `Lean.Elab.WF.floatRecApp`
+    #[slot]
     pub fn float_rec_app(m: &mut lean_types::monad::CoreM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_WF_floatRecApp"(e0, m..2);
 }
 // From calls-aux.txt, checked against the IR:

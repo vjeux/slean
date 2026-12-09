@@ -3,29 +3,42 @@
 // skipped `Lean.Compiler.LCNF.Simp.CtorInfo.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `Lean.Compiler.LCNF.Simp.CtorInfo.ctorElim`
+    #[slot]
     pub fn ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::compiler::lcnf::simp::discr_m::CtorInfo, k4: lean_obj::Obj) -> T0 = "l_Lean_Compiler_LCNF_Simp_CtorInfo_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Compiler.LCNF.Simp.findCtorName?`
+    #[slot]
     pub fn find_ctor_name_q(fvar_id0: &lean_types::lean::expr::FVarId, a1: &lean_types::lean::compiler::lcnf::simp::discr_m::Context, a2: &lean_types::lean::compiler::lcnf::compiler_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Option<lean_types::init::prelude::Name>, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_Simp_findCtorName_x3f";
     /// `Lean.Compiler.LCNF.Simp.CtorInfo.getNumFields`
+    #[slot]
     pub fn get_num_fields(a0: &lean_types::lean::compiler::lcnf::simp::discr_m::CtorInfo) -> lean_obj::Nat = "l_Lean_Compiler_LCNF_Simp_CtorInfo_getNumFields";
     /// `Lean.Compiler.LCNF.Simp.getIndInfo?`
+    #[slot]
     pub fn get_ind_info_q(m: &mut lean_types::monad::CoreM<'_>, r_type0: lean_types::lean::expr::Expr, ind1: &lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::List<lean_types::lean::level::Level>, lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>>>, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_Simp_getIndInfo_x3f"(r_type0, ind1, m..2);
     /// `Lean.Compiler.LCNF.Simp.withDiscrCtor`
+    #[slot]
     pub fn with_discr_ctor<T0: lean_obj::Value>(inst2: lean_types::init::prelude::MonadFunctorT<lean_obj::Obj, T0>, discr3: lean_types::lean::expr::FVarId, ctor_name4: lean_types::init::prelude::Name, ctor_fields5: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Param>, a6: T0) -> T0 = "l_Lean_Compiler_LCNF_Simp_withDiscrCtor"(_, _, inst2, discr3, ctor_name4, ctor_fields5, a6);
     /// `Lean.Compiler.LCNF.Simp.CtorInfo.natVal.elim`
+    #[slot]
     pub fn nat_val_elim<T0: lean_obj::Value>(t1: lean_types::lean::compiler::lcnf::simp::discr_m::CtorInfo, nat_val3: lean_obj::Obj) -> T0 = "l_Lean_Compiler_LCNF_Simp_CtorInfo_natVal_elim"(_, t1, _, nat_val3);
     /// `Lean.Compiler.LCNF.Simp.CtorInfo.ctor.elim`
+    #[slot]
     pub fn ctor_elim_<T0: lean_obj::Value>(t1: lean_types::lean::compiler::lcnf::simp::discr_m::CtorInfo, ctor3: lean_obj::Obj) -> T0 = "l_Lean_Compiler_LCNF_Simp_CtorInfo_ctor_elim"(_, t1, _, ctor3);
     /// `Lean.Compiler.LCNF.Simp.CtorInfo.getName`
+    #[slot]
     pub fn get_name(a0: &lean_types::lean::compiler::lcnf::simp::discr_m::CtorInfo) -> lean_types::init::prelude::Name = "l_Lean_Compiler_LCNF_Simp_CtorInfo_getName";
     /// `Lean.Compiler.LCNF.Simp.withDiscrCtorImp`
+    #[slot]
     pub fn with_discr_ctor_imp<T0: lean_obj::Value>(discr1: lean_types::lean::expr::FVarId, ctor_name2: lean_types::init::prelude::Name, ctor_fields3: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Param>, x4: lean_obj::Obj, a5: &lean_types::lean::compiler::lcnf::simp::discr_m::Context, a6: &lean_types::lean::compiler::lcnf::compiler_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a8: &lean_types::lean::core_m::Context, a9: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_Simp_withDiscrCtorImp"(_, discr1, ctor_name2, ctor_fields3, x4, a5, a6, a7, a8, a9);
     /// `_private.Lean.Compiler.LCNF.Simp.DiscrM.0.Lean.Compiler.LCNF.Simp.withDiscrCtorImp.updateCtx`
+    #[slot]
     pub fn update_ctx(discr0: lean_types::lean::expr::FVarId, ctor_name1: lean_types::init::prelude::Name, ctor_fields2: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Param>, a3: &lean_types::lean::compiler::lcnf::simp::discr_m::Context, a4: &lean_types::lean::compiler::lcnf::compiler_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::compiler::lcnf::simp::discr_m::Context, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_Simp_DiscrM_0__Lean_Compiler_LCNF_Simp_withDiscrCtorImp_updateCtx";
     /// `Lean.Compiler.LCNF.Simp.simpCtorDiscrCore?`
+    #[slot]
     pub fn simp_ctor_discr_core_q(e0: lean_types::lean::expr::Expr, a1: &lean_types::lean::compiler::lcnf::simp::discr_m::Context, a2: &lean_types::lean::compiler::lcnf::compiler_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Option<lean_types::lean::expr::FVarId>, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_Simp_simpCtorDiscrCore_x3f";
     /// `Lean.Compiler.LCNF.Simp.findCtor?`
+    #[slot]
     pub fn find_ctor_q(fvar_id0: &lean_types::lean::expr::FVarId, a1: &lean_types::lean::compiler::lcnf::simp::discr_m::Context, a2: &lean_types::lean::compiler::lcnf::compiler_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Option<lean_types::lean::compiler::lcnf::simp::discr_m::CtorInfo>, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_Simp_findCtor_x3f";
     /// `Lean.Compiler.LCNF.Simp.CtorInfo.getNumParams`
+    #[slot]
     pub fn get_num_params(a0: &lean_types::lean::compiler::lcnf::simp::discr_m::CtorInfo) -> lean_obj::Nat = "l_Lean_Compiler_LCNF_Simp_CtorInfo_getNumParams";
 }

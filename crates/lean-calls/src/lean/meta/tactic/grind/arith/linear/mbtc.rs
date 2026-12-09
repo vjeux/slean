@@ -2,15 +2,21 @@
 // `Lean.Meta.Tactic.Grind.Arith.Linear.MBTC`: 6 imports.
 lean_obj::import! {
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.MBTC.0.Lean.Meta.Grind.Arith.Linear.toRatValue?`
+    #[slot]
     pub fn to_rat_value_q(a0: lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::init::data::rat::basic::Rat> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_MBTC_0__Lean_Meta_Grind_Arith_Linear_toRatValue_x3f";
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.MBTC.0.Lean.Meta.Grind.Arith.Linear.hasTheoryVar`
+    #[slot]
     pub fn has_theory_var(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_MBTC_0__Lean_Meta_Grind_Arith_Linear_hasTheoryVar"(e0, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.MBTC.0.Lean.Meta.Grind.Arith.Linear.eqAssignment`
+    #[slot]
     pub fn eq_assignment(m: &mut lean_types::monad::GoalM<'_>, a0: lean_types::lean::expr::Expr, b1: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_MBTC_0__Lean_Meta_Grind_Arith_Linear_eqAssignment"(a0, b1, m..10);
     /// `Lean.Meta.Grind.Arith.Linear.mbtc`
+    #[slot]
     pub fn mbtc(m: &mut lean_types::monad::GoalM<'_>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_mbtc"(m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.MBTC.0.Lean.Meta.Grind.Arith.Linear.isInterpreted`
+    #[slot]
     pub fn is_interpreted(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_MBTC_0__Lean_Meta_Grind_Arith_Linear_isInterpreted"(e0, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.MBTC.0.Lean.Meta.Grind.Arith.Linear.getAssignmentExt?`
+    #[slot]
     pub fn get_assignment_ext_q(s0: &lean_types::lean::meta::tactic::grind::arith::linear::types::Struct, a1: lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::init::data::rat::basic::Rat> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_MBTC_0__Lean_Meta_Grind_Arith_Linear_getAssignmentExt_x3f";
 }

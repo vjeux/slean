@@ -2,30 +2,43 @@
 // `Lean.Meta.Tactic.Grind.Arith.Linear.LinearM`: 13 imports.
 lean_obj::import! {
     /// `Lean.Meta.Grind.Arith.Linear.instMonadGetStructOfMonadLift`
+    #[slot]
     pub fn inst_monad_get_struct_of_monad_lift<T0: lean_obj::Value, T1: lean_obj::Value>(inst2: lean_types::init::prelude::MonadLift<T1>, inst3: lean_types::lean::meta::tactic::grind::arith::linear::linear_m::MonadGetStruct<T0>) -> lean_types::lean::meta::tactic::grind::arith::linear::linear_m::MonadGetStruct<T1> = "l_Lean_Meta_Grind_Arith_Linear_instMonadGetStructOfMonadLift"(_, _, inst2, inst3);
     /// `Lean.Meta.Grind.Arith.Linear.withRingM`
+    #[slot]
     pub fn with_ring_m<T0: lean_obj::Value>(m: &mut lean_types::monad::LinearM<'_>, x1: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_withRingM"(_, x1, m..11);
     /// `Lean.Meta.Grind.Arith.Linear.getRingCore?`
+    #[slot]
     pub fn get_ring_core_q(m: &mut lean_types::monad::GoalM<'_>, ring_id_q0: lean_types::Option<lean_obj::Nat>) -> core::result::Result<lean_types::Option<lean_types::lean::meta::sym::arith::types::Ring>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_getRingCore_x3f"(ring_id_q0, m..10);
     /// `Lean.Meta.Grind.Arith.Linear.getStructId`
+    #[slot]
     pub fn get_struct_id(m: &mut lean_types::monad::LinearM<'_>) -> core::result::Result<lean_obj::Nat, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_getStructId"(m..11);
     /// `Lean.Meta.Grind.Arith.Linear.get'`
+    #[slot]
     pub fn get_prime(m: &mut lean_types::monad::GoalM<'_>) -> core::result::Result<lean_types::lean::meta::tactic::grind::arith::linear::types::State, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_get_x27"(m..10);
     /// `Lean.Meta.Grind.Arith.Linear.throwNotRing`
+    #[slot]
     pub fn throw_not_ring<T0: lean_obj::Value>(m: &mut lean_types::monad::LinearM<'_>) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_throwNotRing"(_, m..11);
     /// `Lean.Meta.Grind.Arith.Linear.LinearM.run`
+    #[slot]
     pub fn run<T0: lean_obj::Value>(m: &mut lean_types::monad::GoalM<'_>, struct_id1: lean_obj::Nat, x2: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_LinearM_run"(_, struct_id1, x2, m..10);
     /// `Lean.Meta.Grind.Arith.Linear.modifyStruct`
+    #[slot]
     pub fn modify_struct(m: &mut lean_types::monad::LinearM<'_>, f0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_modifyStruct"(f0, m..11);
     /// `Lean.Meta.Grind.Arith.Linear.modify'`
+    #[slot]
     pub fn modify_prime(m: &mut lean_types::monad::GoalM<'_>, f0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_modify_x27"(f0, m..10);
     /// `Lean.Meta.Grind.Arith.Linear.getRing?`
+    #[slot]
     pub fn get_ring_q(m: &mut lean_types::monad::LinearM<'_>) -> core::result::Result<lean_types::Option<lean_types::lean::meta::sym::arith::types::Ring>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_getRing_x3f"(m..11);
     /// `Lean.Meta.Grind.Arith.Linear.throwNotCommRing`
+    #[slot]
     pub fn throw_not_comm_ring<T0: lean_obj::Value>(m: &mut lean_types::monad::LinearM<'_>) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_throwNotCommRing"(_, m..11);
     /// `Lean.Meta.Grind.Arith.Linear.LinearM.getRing`
+    #[slot]
     pub fn get_ring(m: &mut lean_types::monad::LinearM<'_>) -> core::result::Result<lean_types::lean::meta::sym::arith::types::Ring, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_LinearM_getRing"(m..11);
     /// `Lean.Meta.Grind.Arith.Linear.LinearM.getStruct`
+    #[slot]
     pub fn get_struct(m: &mut lean_types::monad::LinearM<'_>) -> core::result::Result<lean_types::lean::meta::tactic::grind::arith::linear::types::Struct, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_LinearM_getStruct"(m..11);
 }
 lean_obj::global! {

@@ -204,50 +204,73 @@
 // skipped `Lean.instInhabitedReducibilityStatus`: a scalar constant (global! holds objects)
 lean_obj::import! {
     /// `Lean.isImplicitReducibleCore`
+    #[slot]
     pub fn is_implicit_reducible_core(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> bool = "l_Lean_isImplicitReducibleCore";
     /// `Lean.setIrreducibleAttribute`
+    #[slot]
     pub fn set_irreducible_attribute<T0: lean_obj::Value>(inst1: lean_types::lean::environment::MonadEnv<T0>, decl_name2: lean_types::init::prelude::Name) -> T0 = "l_Lean_setIrreducibleAttribute"(_, inst1, decl_name2);
     /// `Lean.ReducibilityStatus.implicitReducible.elim`
+    #[slot]
     pub fn implicit_reducible_elim<T0: lean_obj::Value>(t1: u8, implicit_reducible3: &T0) -> T0 = "l_Lean_ReducibilityStatus_implicitReducible_elim"(_, t1, _, implicit_reducible3);
     /// `Lean.isReducible`
+    #[slot]
     pub fn is_reducible<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>, decl_name3: lean_types::init::prelude::Name) -> T0 = "l_Lean_isReducible"(_, inst1, inst2, decl_name3);
     /// `Lean.ReducibilityStatus.instanceReducible.elim`
+    #[slot]
     pub fn instance_reducible_elim<T0: lean_obj::Value>(t1: u8, instance_reducible3: &T0) -> T0 = "l_Lean_ReducibilityStatus_instanceReducible_elim"(_, t1, _, instance_reducible3);
     /// `Lean.setReducibilityStatus`
+    #[slot]
     pub fn set_reducibility_status<T0: lean_obj::Value>(inst1: lean_types::lean::environment::MonadEnv<T0>, decl_name2: lean_types::init::prelude::Name, s3: u8) -> T0 = "l_Lean_setReducibilityStatus"(_, inst1, decl_name2, s3);
     /// `_private.Lean.ReducibilityAttrs.0.Lean.addAttr`
+    #[slot]
     pub fn add_attr(m: &mut lean_types::monad::CoreM<'_>, status0: u8, decl_name1: lean_types::init::prelude::Name, stx2: lean_types::init::prelude::Syntax, attr_kind3: u8) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_ReducibilityAttrs_0__Lean_addAttr"(status0, decl_name1, stx2, attr_kind3, m..2);
     /// `Lean.isInstanceReducible`
+    #[slot]
     pub fn is_instance_reducible<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>, decl_name3: lean_types::init::prelude::Name) -> T0 = "l_Lean_isInstanceReducible"(_, inst1, inst2, decl_name3);
     /// `Lean.getReducibilityStatusCore`
+    #[slot]
     pub fn get_reducibility_status_core(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> u8 = "l_Lean_getReducibilityStatusCore";
     /// `Lean.instBEqReducibilityStatus.beq`
+    #[slot]
     pub fn beq(x0: u8, y1: u8) -> bool = "l_Lean_instBEqReducibilityStatus_beq";
     /// `Lean.isInstanceReducibleCore`
+    #[slot]
     pub fn is_instance_reducible_core(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> bool = "l_Lean_isInstanceReducibleCore";
     /// `Lean.ReducibilityStatus.reducible.elim`
+    #[slot]
     pub fn reducible_elim<T0: lean_obj::Value>(t1: u8, reducible3: &T0) -> T0 = "l_Lean_ReducibilityStatus_reducible_elim"(_, t1, _, reducible3);
     /// `_private.Lean.ReducibilityAttrs.0.Lean.setReducibilityStatusCore`
+    #[slot]
     pub fn set_reducibility_status_core(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name, status2: u8, attr_kind3: u8, curr_namespace4: lean_types::init::prelude::Name) -> lean_types::lean::environment::LeanEnvironment = "l___private_Lean_ReducibilityAttrs_0__Lean_setReducibilityStatusCore";
     /// `_private.Lean.ReducibilityAttrs.0.Lean.validate`
+    #[slot]
     pub fn validate(m: &mut lean_types::monad::CoreM<'_>, decl_name0: lean_types::init::prelude::Name, status1: u8, attr_kind2: u8) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_ReducibilityAttrs_0__Lean_validate"(decl_name0, status1, attr_kind2, m..2);
     /// `Lean.ReducibilityStatus.ctorElim`
+    #[slot]
     pub fn ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l_Lean_ReducibilityStatus_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.ReducibilityStatus.irreducible.elim`
+    #[slot]
     pub fn irreducible_elim<T0: lean_obj::Value>(t1: u8, irreducible3: &T0) -> T0 = "l_Lean_ReducibilityStatus_irreducible_elim"(_, t1, _, irreducible3);
     /// `Lean.instReprReducibilityStatus.repr`
+    #[slot]
     pub fn repr(x0: u8, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_instReprReducibilityStatus_repr";
     /// `Lean.setReducibleAttribute`
+    #[slot]
     pub fn set_reducible_attribute<T0: lean_obj::Value>(inst1: lean_types::lean::environment::MonadEnv<T0>, decl_name2: lean_types::init::prelude::Name) -> T0 = "l_Lean_setReducibleAttribute"(_, inst1, decl_name2);
     /// `Lean.ReducibilityStatus.toAttrString`
+    #[slot]
     pub fn to_attr_string(a0: u8) -> lean_obj::LString = "l_Lean_ReducibilityStatus_toAttrString";
     /// `Lean.ReducibilityStatus.semireducible.elim`
+    #[slot]
     pub fn semireducible_elim<T0: lean_obj::Value>(t1: u8, semireducible3: &T0) -> T0 = "l_Lean_ReducibilityStatus_semireducible_elim"(_, t1, _, semireducible3);
     /// `Lean.isImplicitReducible`
+    #[slot]
     pub fn is_implicit_reducible<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>, decl_name3: lean_types::init::prelude::Name) -> T0 = "l_Lean_isImplicitReducible"(_, inst1, inst2, decl_name3);
     /// `Lean.isIrreducible`
+    #[slot]
     pub fn is_irreducible<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>, decl_name3: lean_types::init::prelude::Name) -> T0 = "l_Lean_isIrreducible"(_, inst1, inst2, decl_name3);
     /// `Lean.getReducibilityStatus`
+    #[slot]
     pub fn get_reducibility_status<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>, decl_name3: lean_types::init::prelude::Name) -> T0 = "l_Lean_getReducibilityStatus"(_, inst1, inst2, decl_name3);
 }
 lean_obj::global! {

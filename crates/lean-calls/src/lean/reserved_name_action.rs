@@ -26,18 +26,25 @@
 // skipped `_private.Lean.ReservedNameAction.0.Lean.initFn._closed_0._@.Lean.ReservedNameAction.2721971034._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.registerReservedNameAction`
+    #[slot]
     pub fn register_reserved_name_action(act0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_registerReservedNameAction";
     /// `Lean.realizeGlobalConst`
+    #[slot]
     pub fn realize_global_const(m: &mut lean_types::monad::CoreM<'_>, stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::List<lean_types::init::prelude::Name>, lean_types::lean::exception::Exception> = "l_Lean_realizeGlobalConst"(stx0, m..2);
     /// `Lean.realizeGlobalConstNoOverload`
+    #[slot]
     pub fn realize_global_const_no_overload(m: &mut lean_types::monad::CoreM<'_>, id0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_realizeGlobalConstNoOverload"(id0, m..2);
     /// `Lean.executeReservedNameAction`
+    #[slot]
     pub fn execute_reserved_name_action(m: &mut lean_types::monad::CoreM<'_>, name0: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_executeReservedNameAction"(name0, m..2);
     /// `Lean.realizeGlobalConstCore`
+    #[slot]
     pub fn realize_global_const_core(m: &mut lean_types::monad::CoreM<'_>, n0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::List<lean_types::init::prelude::Name>, lean_types::lean::exception::Exception> = "l_Lean_realizeGlobalConstCore"(n0, m..2);
     /// `Lean.realizeGlobalConstNoOverloadCore`
+    #[slot]
     pub fn realize_global_const_no_overload_core(m: &mut lean_types::monad::CoreM<'_>, n0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_realizeGlobalConstNoOverloadCore"(n0, m..2);
     /// `Lean.realizeGlobalName`
+    #[slot]
     pub fn realize_global_name(m: &mut lean_types::monad::CoreM<'_>, id0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::List<lean_types::Prod<lean_types::init::prelude::Name, lean_types::List<lean_obj::LString>>>, lean_types::lean::exception::Exception> = "l_Lean_realizeGlobalName"(id0, m..2);
 }
 lean_obj::global! {

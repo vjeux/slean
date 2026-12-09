@@ -2,16 +2,22 @@
 // `Lean.Meta.Sym.SynthInstance`: 6 imports.
 lean_obj::import! {
     /// `Lean.Meta.Sym.synthInstance?`
+    #[slot]
     pub fn synth_instance_q(m: &mut lean_types::monad::SymM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_synthInstance_x3f"(r_type0, m..6);
     /// `Lean.Meta.Sym.registerInstance`
+    #[slot]
     pub fn register_instance(m: &mut lean_types::monad::SymM<'_>, r_type0: lean_types::lean::expr::Expr, inst1: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_registerInstance"(r_type0, inst1, m..6);
     /// `Lean.Meta.Sym.getBuiltinInstance?`
+    #[slot]
     pub fn get_builtin_instance_q(r_type0: &lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::lean::expr::Expr> = "l_Lean_Meta_Sym_getBuiltinInstance_x3f";
     /// `Lean.Meta.Sym.synthInstanceAndAssign`
+    #[slot]
     pub fn synth_instance_and_assign(m: &mut lean_types::monad::SymM<'_>, x0: lean_types::lean::expr::Expr, r_type1: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_synthInstanceAndAssign"(x0, r_type1, m..6);
     /// `Lean.Meta.Sym.synthInstance`
+    #[slot]
     pub fn synth_instance(m: &mut lean_types::monad::SymM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_synthInstance"(r_type0, m..6);
     /// `Lean.Meta.Sym.synthInstanceMeta?`
+    #[slot]
     pub fn synth_instance_meta_q(m: &mut lean_types::monad::MetaM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_synthInstanceMeta_x3f"(r_type0, m..4);
 }
 lean_obj::global! {

@@ -11,26 +11,37 @@
 // skipped `Lean.Meta.Grind.Order.instInhabitedCnstrKind`: a scalar constant (global! holds objects)
 lean_obj::import! {
     /// `Lean.Meta.Grind.Order.ToPropagate.eq.elim`
+    #[slot]
     pub fn eq_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::order::types::ToPropagate, eq3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_Order_ToPropagate_eq_elim"(_, t1, _, eq3);
     /// `Lean.Meta.Grind.Order.ToPropagate.eqTrue.elim`
+    #[slot]
     pub fn eq_true_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::order::types::ToPropagate, eq_true3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_Order_ToPropagate_eqTrue_elim"(_, t1, _, eq_true3);
     /// `Lean.Meta.Grind.Order.ToPropagate.eqFalse.elim`
+    #[slot]
     pub fn eq_false_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::order::types::ToPropagate, eq_false3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_Order_ToPropagate_eqFalse_elim"(_, t1, _, eq_false3);
     /// `Lean.Meta.Grind.Order.ToPropagate.ctorElim`
+    #[slot]
     pub fn to_propagate_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::meta::tactic::grind::order::types::ToPropagate, k4: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_Order_ToPropagate_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Meta.Grind.Order.get'`
+    #[slot]
     pub fn get_prime(m: &mut lean_types::monad::GoalM<'_>) -> core::result::Result<lean_types::lean::meta::tactic::grind::order::types::State, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Order_get_x27"(m..10);
     /// `Lean.Meta.Grind.Order.CnstrKind.ctorElim`
+    #[slot]
     pub fn cnstr_kind_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_Order_CnstrKind_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Meta.Grind.Order.CnstrKind.lt.elim`
+    #[slot]
     pub fn lt_elim<T0: lean_obj::Value>(t1: u8, lt3: &T0) -> T0 = "l_Lean_Meta_Grind_Order_CnstrKind_lt_elim"(_, t1, _, lt3);
     /// `Lean.Meta.Grind.Order.instInhabitedCnstr`
+    #[slot]
     pub fn inst_inhabited_cnstr<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Inhabited<T0>) -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::order::types::Cnstr<T0>> = "l_Lean_Meta_Grind_Order_instInhabitedCnstr"(_, inst1);
     /// `Lean.Meta.Grind.Order.instInhabitedCnstr.default`
+    #[slot]
     pub fn inst_inhabited_cnstr_default<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Inhabited<T0>) -> lean_types::lean::meta::tactic::grind::order::types::Cnstr<T0> = "l_Lean_Meta_Grind_Order_instInhabitedCnstr_default"(_, inst1);
     /// `Lean.Meta.Grind.Order.CnstrKind.le.elim`
+    #[slot]
     pub fn le_elim<T0: lean_obj::Value>(t1: u8, le3: &T0) -> T0 = "l_Lean_Meta_Grind_Order_CnstrKind_le_elim"(_, t1, _, le3);
     /// `Lean.Meta.Grind.Order.modify'`
+    #[slot]
     pub fn modify_prime(m: &mut lean_types::monad::GoalM<'_>, f0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Order_modify_x27"(f0, m..10);
 }
 lean_obj::global! {

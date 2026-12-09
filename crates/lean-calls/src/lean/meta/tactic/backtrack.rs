@@ -2,23 +2,33 @@
 // `Lean.Meta.Tactic.Backtrack`: 10 imports.
 lean_obj::import! {
     /// `_private.Lean.Meta.Tactic.Backtrack.0.Lean.Meta.Tactic.Backtrack.Backtrack.processIndependentGoals`
+    #[slot]
     pub fn process_independent_goals(m: &mut lean_types::monad::MetaM<'_>, cfg0: lean_types::lean::meta::tactic::backtrack::BacktrackConfig, trace1: lean_types::init::prelude::Name, next2: lean_obj::Obj, orig3: lean_types::List<lean_types::lean::expr::MVarId>, goals4: lean_types::List<lean_types::lean::expr::MVarId>, remaining5: lean_types::List<lean_types::lean::expr::MVarId>) -> core::result::Result<lean_types::List<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Backtrack_0__Lean_Meta_Tactic_Backtrack_Backtrack_processIndependentGoals"(cfg0, trace1, next2, orig3, goals4, remaining5, m..4);
     /// `Lean.Meta.Tactic.Backtrack.Backtrack.tryAllM`
+    #[slot]
     pub fn try_all_m<T0: lean_obj::Value, T1: lean_obj::Value>(inst3: lean_types::init::prelude::Monad<T0>, inst4: lean_types::init::control::basic::Alternative<T0>, l5: lean_types::List<T1>, f6: lean_obj::Obj) -> T0 = "l_Lean_Meta_Tactic_Backtrack_Backtrack_tryAllM"(_, _, _, inst3, inst4, l5, f6);
     /// `_private.Lean.Meta.Tactic.Backtrack.0.Lean.Meta.Tactic.Backtrack.Backtrack.run.match_3.splitter`
+    #[slot]
     pub fn match_3_splitter<T0: lean_obj::Value>(curr1: lean_types::List<lean_types::lean::expr::MVarId>, h_12: lean_obj::Obj, h_23: lean_obj::Obj) -> T0 = "l___private_Lean_Meta_Tactic_Backtrack_0__Lean_Meta_Tactic_Backtrack_Backtrack_run_match__3_splitter"(_, curr1, h_12, h_23);
     /// `_private.Lean.Meta.Tactic.Backtrack.0.Lean.Meta.Tactic.Backtrack.Backtrack.ppMVarIds`
+    #[slot]
     pub fn pp_m_var_ids(m: &mut lean_types::monad::MetaM<'_>, gs0: lean_types::List<lean_types::lean::expr::MVarId>) -> core::result::Result<lean_types::List<lean_types::init::data::format::basic::Format>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Backtrack_0__Lean_Meta_Tactic_Backtrack_Backtrack_ppMVarIds"(gs0, m..4);
     /// `_private.Lean.Meta.Tactic.Backtrack.0.Lean.Meta.Tactic.Backtrack.Backtrack.run`
+    #[slot]
     pub fn run(m: &mut lean_types::monad::MetaM<'_>, cfg0: lean_types::lean::meta::tactic::backtrack::BacktrackConfig, trace1: lean_types::init::prelude::Name, next2: lean_obj::Obj, goals3: lean_types::List<lean_types::lean::expr::MVarId>, n4: lean_obj::Nat, curr5: lean_types::List<lean_types::lean::expr::MVarId>, acc6: lean_types::List<lean_types::lean::expr::MVarId>) -> core::result::Result<lean_types::List<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Backtrack_0__Lean_Meta_Tactic_Backtrack_Backtrack_run"(cfg0, trace1, next2, goals3, n4, curr5, acc6, m..4);
     /// `_private.Lean.Meta.Tactic.Backtrack.0.Lean.Meta.Tactic.Backtrack.Backtrack.run.match_5.splitter`
+    #[slot]
     pub fn match_5_splitter<T0: lean_obj::Value>(proc_result_q1: lean_types::Option<lean_types::List<lean_types::lean::expr::MVarId>>, h_12: lean_obj::Obj, h_23: lean_obj::Obj) -> T0 = "l___private_Lean_Meta_Tactic_Backtrack_0__Lean_Meta_Tactic_Backtrack_Backtrack_run_match__5_splitter"(_, proc_result_q1, h_12, h_23);
     /// `Lean.Meta.Tactic.Backtrack.backtrack`
+    #[slot]
     pub fn backtrack(m: &mut lean_types::monad::MetaM<'_>, cfg0: lean_types::lean::meta::tactic::backtrack::BacktrackConfig, trace1: lean_types::init::prelude::Name, next2: lean_obj::Obj, goals3: lean_types::List<lean_types::lean::expr::MVarId>) -> core::result::Result<lean_types::List<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_Backtrack_backtrack"(cfg0, trace1, next2, goals3, m..4);
     /// `_private.Lean.Meta.Tactic.Backtrack.0.Lean.Meta.Tactic.Backtrack.Backtrack.ppMVarId`
+    #[slot]
     pub fn pp_m_var_id(m: &mut lean_types::monad::MetaM<'_>, g0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Backtrack_0__Lean_Meta_Tactic_Backtrack_Backtrack_ppMVarId"(g0, m..4);
     /// `_private.Lean.Meta.Tactic.Backtrack.0.Lean.Meta.Tactic.Backtrack.Backtrack.run.match_1.splitter`
+    #[slot]
     pub fn match_1_splitter<T0: lean_obj::Value>(__do_lift1: lean_types::Option<lean_types::List<lean_types::lean::expr::MVarId>>, h_12: lean_obj::Obj, h_23: lean_obj::Obj) -> T0 = "l___private_Lean_Meta_Tactic_Backtrack_0__Lean_Meta_Tactic_Backtrack_Backtrack_run_match__1_splitter"(_, __do_lift1, h_12, h_23);
     /// `_private.Lean.Meta.Tactic.Backtrack.0.Lean.Meta.Tactic.Backtrack.Backtrack.run.match_7.splitter`
+    #[slot]
     pub fn match_7_splitter<T0: lean_obj::Value>(n1: &lean_obj::Nat, h_12: lean_obj::Obj, h_23: lean_obj::Obj) -> T0 = "l___private_Lean_Meta_Tactic_Backtrack_0__Lean_Meta_Tactic_Backtrack_Backtrack_run_match__7_splitter"(_, n1, h_12, h_23);
 }

@@ -3,21 +3,30 @@
 // skipped `Lean.Expr.FindStep.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `Lean.Expr.FindStep.done.elim`
+    #[slot]
     pub fn done_elim<T0: lean_obj::Value>(t1: u8, done3: &T0) -> T0 = "l_Lean_Expr_FindStep_done_elim"(_, t1, _, done3);
     /// `Lean.Expr.findExt?`
+    #[slot]
     pub fn find_ext_q(p0: &lean_obj::Obj, e1: &lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::lean::expr::Expr> = "l_Lean_Expr_findExt_x3f";
     /// `Lean.Expr.FindStep.visit.elim`
+    #[slot]
     pub fn visit_elim<T0: lean_obj::Value>(t1: u8, visit3: &T0) -> T0 = "l_Lean_Expr_FindStep_visit_elim"(_, t1, _, visit3);
     /// `Lean.Expr.findExtImpl?`
+    #[slot]
     pub fn find_ext_impl_q(p0: &lean_obj::Obj, e1: &lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::lean::expr::Expr> = "lean_find_ext_expr";
     /// `Lean.Expr.find?`
+    #[slot]
     pub fn find_q(p0: &lean_obj::Obj, e1: &lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::lean::expr::Expr> = "l_Lean_Expr_find_x3f";
     /// `Lean.Expr.FindStep.ctorElim`
+    #[slot]
     pub fn ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l_Lean_Expr_FindStep_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Expr.occurs`
+    #[slot]
     pub fn occurs(e0: lean_types::lean::expr::Expr, t1: &lean_types::lean::expr::Expr) -> bool = "l_Lean_Expr_occurs";
     /// `Lean.Expr.findImpl?`
+    #[slot]
     pub fn find_impl_q(p0: &lean_obj::Obj, e1: &lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::lean::expr::Expr> = "lean_find_expr";
     /// `Lean.Expr.FindStep.found.elim`
+    #[slot]
     pub fn found_elim<T0: lean_obj::Value>(t1: u8, found3: &T0) -> T0 = "l_Lean_Expr_FindStep_found_elim"(_, t1, _, found3);
 }

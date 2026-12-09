@@ -2,32 +2,46 @@
 // `Lean.Elab.Import`: 14 imports.
 lean_obj::import! {
     /// `Lean.Elab.processHeaderCore`
+    #[slot]
     pub fn process_header_core(start_pos0: lean_types::init::prelude::PosRaw, imports1: lean_obj::LArray<lean_types::lean::setup::Import>, is_module2: bool, opts3: lean_types::lean::data::options::Options, messages4: lean_types::lean::message::MessageLog, input_ctx5: lean_types::lean::parser::types::InputContext, trust_level6: u32, plugins7: lean_obj::LArray<lean_types::lean::setup::Plugin>, leak_env8: bool, main_module9: lean_types::init::prelude::Name, package_q10: lean_types::Option<lean_obj::LString>, arts11: lean_obj::Obj, header_stx_q12: lean_types::Option<lean_types::init::prelude::TSyntax>, orig_header_stx_q13: lean_types::Option<lean_types::init::prelude::TSyntax>) -> core::result::Result<lean_types::Prod<lean_types::lean::environment::LeanEnvironment, lean_types::lean::message::MessageLog>, lean_types::init::system::io_error::Error> = "l_Lean_Elab_processHeaderCore";
     /// `_private.Lean.Elab.Import.0.Lean.Elab.checkModuleNamePortability.go`
+    #[slot]
     pub fn go(main_module0: lean_types::init::prelude::Name, input_ctx1: lean_types::lean::parser::types::InputContext, start_pos2: &lean_types::init::prelude::PosRaw, a3: lean_types::init::prelude::Name, a4: lean_types::lean::message::MessageLog) -> lean_types::lean::message::MessageLog = "l___private_Lean_Elab_Import_0__Lean_Elab_checkModuleNamePortability_go";
     /// `Lean.Elab.checkDeprecatedImports`
+    #[slot]
     pub fn check_deprecated_imports(env0: &lean_types::lean::environment::LeanEnvironment, imports1: &lean_obj::LArray<lean_types::lean::setup::Import>, opts2: lean_types::lean::data::options::Options, input_ctx3: lean_types::lean::parser::types::InputContext, start_pos4: lean_types::init::prelude::PosRaw, messages5: lean_types::lean::message::MessageLog, header_stx_q6: lean_types::Option<lean_types::init::prelude::TSyntax>, orig_header_stx_q7: lean_types::Option<lean_types::init::prelude::TSyntax>) -> lean_types::lean::message::MessageLog = "l_Lean_Elab_checkDeprecatedImports";
     /// `Lean.Elab.printImports`
+    #[slot]
     pub fn print_imports(input0: lean_obj::LString, file_name1: lean_types::Option<lean_obj::LString>) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Elab_printImports";
     /// `Lean.Elab.headerToImports`
+    #[slot]
     pub fn header_to_imports(stx0: lean_types::init::prelude::TSyntax, include_init1: bool) -> lean_obj::LArray<lean_types::lean::setup::Import> = "l_Lean_Elab_headerToImports";
     /// `Lean.Elab.processHeader`
+    #[slot]
     pub fn process_header(header0: lean_types::init::prelude::TSyntax, opts1: lean_types::lean::data::options::Options, messages2: lean_types::lean::message::MessageLog, input_ctx3: lean_types::lean::parser::types::InputContext, trust_level4: u32, plugins5: lean_obj::LArray<lean_types::lean::setup::Plugin>, leak_env6: bool, main_module7: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Prod<lean_types::lean::environment::LeanEnvironment, lean_types::lean::message::MessageLog>, lean_types::init::system::io_error::Error> = "l_Lean_Elab_processHeader";
     /// `Lean.Elab.HeaderSyntax.startPos`
+    #[slot]
     pub fn start_pos(header0: &lean_types::init::prelude::TSyntax) -> lean_types::init::prelude::PosRaw = "l_Lean_Elab_HeaderSyntax_startPos";
     /// `Lean.Elab.printImportSrcs`
+    #[slot]
     pub fn print_import_srcs(input0: lean_obj::LString, file_name1: lean_types::Option<lean_obj::LString>) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Elab_printImportSrcs";
     /// `Lean.Elab.HeaderSyntax.toModuleHeader`
+    #[slot]
     pub fn to_module_header(stx0: lean_types::init::prelude::TSyntax) -> lean_types::lean::setup::ModuleHeader = "l_Lean_Elab_HeaderSyntax_toModuleHeader";
     /// `Lean.Elab.HeaderSyntax.isModule`
+    #[slot]
     pub fn is_module(header0: &lean_types::init::prelude::TSyntax) -> bool = "l_Lean_Elab_HeaderSyntax_isModule";
     /// `Lean.Elab.HeaderSyntax.imports`
+    #[slot]
     pub fn imports(stx0: lean_types::init::prelude::TSyntax, include_init1: bool) -> lean_obj::LArray<lean_types::lean::setup::Import> = "l_Lean_Elab_HeaderSyntax_imports";
     /// `Lean.Elab.checkModuleNamePortability`
+    #[slot]
     pub fn check_module_name_portability(main_module0: lean_types::init::prelude::Name, input_ctx1: lean_types::lean::parser::types::InputContext, start_pos2: &lean_types::init::prelude::PosRaw, messages3: lean_types::lean::message::MessageLog) -> lean_types::lean::message::MessageLog = "l_Lean_Elab_checkModuleNamePortability";
     /// `Lean.Elab.parseImports`
+    #[slot]
     pub fn parse_imports(input0: lean_obj::LString, file_name1: lean_types::Option<lean_obj::LString>) -> core::result::Result<lean_types::Prod<lean_obj::LArray<lean_types::lean::setup::Import>, lean_types::Prod<lean_types::lean::data::position::Position, lean_types::lean::message::MessageLog>>, lean_types::init::system::io_error::Error> = "l_Lean_Elab_parseImports";
     /// `_private.Lean.Elab.Import.0.Lean.Elab.checkComponentPortability`
+    #[slot]
     pub fn check_component_portability(comp0: lean_obj::LString) -> lean_types::Option<lean_obj::LString> = "l___private_Lean_Elab_Import_0__Lean_Elab_checkComponentPortability";
 }
 lean_obj::global! {

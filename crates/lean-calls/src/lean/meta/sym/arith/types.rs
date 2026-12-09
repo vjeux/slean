@@ -8,26 +8,37 @@
 // skipped `Lean.Meta.Sym.Arith.ClassifyResult.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `Lean.Meta.Sym.Arith.ClassifyResult.commRing.elim`
+    #[slot]
     pub fn comm_ring_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::sym::arith::types::ClassifyResult, comm_ring3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Sym_Arith_ClassifyResult_commRing_elim"(_, t1, _, comm_ring3);
     /// `Lean.Meta.Sym.Arith.getExpThreshold`
+    #[slot]
     pub fn get_exp_threshold(m: &mut lean_types::monad::SymM<'_>) -> core::result::Result<lean_obj::Nat, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_Arith_getExpThreshold"(m..6);
     /// `Lean.Meta.Sym.Arith.ClassifyResult.commSemiring.elim`
+    #[slot]
     pub fn comm_semiring_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::sym::arith::types::ClassifyResult, comm_semiring3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Sym_Arith_ClassifyResult_commSemiring_elim"(_, t1, _, comm_semiring3);
     /// `Lean.Meta.Sym.Arith.withExpThreshold`
+    #[slot]
     pub fn with_exp_threshold<T0: lean_obj::Value>(m: &mut lean_types::monad::SymM<'_>, exp1: lean_obj::Nat, k2: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_Arith_withExpThreshold"(_, exp1, k2, m..6);
     /// `Lean.Meta.Sym.Arith.setExpThreshold`
+    #[slot]
     pub fn set_exp_threshold(m: &mut lean_types::monad::SymM<'_>, exp0: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_Arith_setExpThreshold"(exp0, m..6);
     /// `Lean.Meta.Sym.Arith.ClassifyResult.none.elim`
+    #[slot]
     pub fn none_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::sym::arith::types::ClassifyResult, none3: T0) -> T0 = "l_Lean_Meta_Sym_Arith_ClassifyResult_none_elim"(_, t1, _, none3);
     /// `Lean.Meta.Sym.Arith.ClassifyResult.ctorElim`
+    #[slot]
     pub fn ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::meta::sym::arith::types::ClassifyResult, k4: lean_obj::Obj) -> T0 = "l_Lean_Meta_Sym_Arith_ClassifyResult_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Meta.Sym.Arith.ClassifyResult.nonCommRing.elim`
+    #[slot]
     pub fn non_comm_ring_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::sym::arith::types::ClassifyResult, non_comm_ring3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Sym_Arith_ClassifyResult_nonCommRing_elim"(_, t1, _, non_comm_ring3);
     /// `Lean.Meta.Sym.Arith.ClassifyResult.nonCommSemiring.elim`
+    #[slot]
     pub fn non_comm_semiring_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::sym::arith::types::ClassifyResult, non_comm_semiring3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Sym_Arith_ClassifyResult_nonCommSemiring_elim"(_, t1, _, non_comm_semiring3);
     /// `Lean.Meta.Sym.Arith.modifyArithState`
+    #[slot]
     pub fn modify_arith_state(m: &mut lean_types::monad::SymM<'_>, f0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_Arith_modifyArithState"(f0, m..6);
     /// `Lean.Meta.Sym.Arith.getArithState`
+    #[slot]
     pub fn get_arith_state(m: &mut lean_types::monad::SymM<'_>) -> core::result::Result<lean_types::lean::meta::sym::arith::types::State, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_Arith_getArithState"(m..6);
 }
 lean_obj::global! {

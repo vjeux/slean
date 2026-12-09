@@ -20,18 +20,25 @@
 // skipped `Lean.registerModuleEnvExtension._auto_1`: an auxiliary declaration (`_auto_1`)
 lean_obj::import! {
     /// `Lean.getSymbolStem`
+    #[slot]
     pub fn get_symbol_stem(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> lean_obj::LString = "lean_get_symbol_stem";
     /// `Lean.ModuleEnvExtension.instInhabited`
+    #[slot]
     pub fn inst_inhabited<T0: lean_obj::Value>(inst1: &lean_types::init::prelude::Inhabited<T0>) -> lean_types::init::prelude::Inhabited<lean_obj::Obj> = "l_Lean_ModuleEnvExtension_instInhabited"(_, inst1);
     /// `Lean.ModuleEnvExtension.getStateByIdx?`
+    #[slot]
     pub fn get_state_by_idx_q<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Inhabited<T0>, ext2: &lean_obj::Obj, env3: &lean_types::lean::environment::LeanEnvironment, idx4: &lean_obj::Nat) -> lean_types::Option<T0> = "l_Lean_ModuleEnvExtension_getStateByIdx_x3f"(_, inst1, ext2, env3, idx4);
     /// `Lean.registerModuleEnvExtension`
+    #[slot]
     pub fn register_module_env_extension<T0: lean_obj::Value>(inst1: &lean_types::init::prelude::Inhabited<T0>, mk_initial2: lean_obj::Obj, name3: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_registerModuleEnvExtension"(_, inst1, mk_initial2, name3);
     /// `Lean.Environment.getModulePackage?`
+    #[slot]
     pub fn get_module_package_q(env0: lean_types::lean::environment::LeanEnvironment) -> lean_types::Option<lean_obj::LString> = "l_Lean_Environment_getModulePackage_x3f";
     /// `Lean.Environment.setModulePackage`
+    #[slot]
     pub fn set_module_package(pkg_q0: lean_types::Option<lean_obj::LString>, env1: lean_types::lean::environment::LeanEnvironment) -> lean_types::lean::environment::LeanEnvironment = "l_Lean_Environment_setModulePackage";
     /// `Lean.Environment.getModulePackageByIdx?`
+    #[slot]
     pub fn get_module_package_by_idx_q(env0: &lean_types::lean::environment::LeanEnvironment, idx1: &lean_obj::Nat) -> lean_types::Option<lean_obj::LString> = "l_Lean_Environment_getModulePackageByIdx_x3f";
 }
 lean_obj::global! {

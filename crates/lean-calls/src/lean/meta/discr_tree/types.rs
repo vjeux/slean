@@ -4,32 +4,46 @@
 // skipped `Lean.Meta.DiscrTree.Trie.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `Lean.Meta.DiscrTree.Trie.node.elim`
+    #[slot]
     pub fn node_elim<T0: lean_obj::Value, T1: lean_obj::Value>(t2: lean_types::lean::meta::discr_tree::types::Trie<T0>, node4: lean_obj::Obj) -> T1 = "l_Lean_Meta_DiscrTree_Trie_node_elim"(_, _, t2, _, node4);
     /// `Lean.Meta.DiscrTree.Key.lit.elim`
+    #[slot]
     pub fn lit_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::discr_tree::types::Key, lit3: lean_obj::Obj) -> T0 = "l_Lean_Meta_DiscrTree_Key_lit_elim"(_, t1, _, lit3);
     /// `Lean.Meta.DiscrTree.Trie.chain.elim`
+    #[slot]
     pub fn chain_elim<T0: lean_obj::Value, T1: lean_obj::Value>(t2: lean_types::lean::meta::discr_tree::types::Trie<T0>, chain4: lean_obj::Obj) -> T1 = "l_Lean_Meta_DiscrTree_Trie_chain_elim"(_, _, t2, _, chain4);
     /// `Lean.Meta.DiscrTree.Key.fvar.elim`
+    #[slot]
     pub fn fvar_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::discr_tree::types::Key, fvar3: lean_obj::Obj) -> T0 = "l_Lean_Meta_DiscrTree_Key_fvar_elim"(_, t1, _, fvar3);
     /// `Lean.Meta.DiscrTree.Key.other.elim`
+    #[slot]
     pub fn other_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::discr_tree::types::Key, other3: T0) -> T0 = "l_Lean_Meta_DiscrTree_Key_other_elim"(_, t1, _, other3);
     /// `Lean.Meta.DiscrTree.Key.const.elim`
+    #[slot]
     pub fn r_const_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::discr_tree::types::Key, r_const3: lean_obj::Obj) -> T0 = "l_Lean_Meta_DiscrTree_Key_const_elim"(_, t1, _, r_const3);
     /// `Lean.Meta.DiscrTree.Key.ctorElim`
+    #[slot]
     pub fn key_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::meta::discr_tree::types::Key, k4: lean_obj::Obj) -> T0 = "l_Lean_Meta_DiscrTree_Key_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Meta.DiscrTree.Key.proj.elim`
+    #[slot]
     pub fn proj_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::discr_tree::types::Key, proj3: lean_obj::Obj) -> T0 = "l_Lean_Meta_DiscrTree_Key_proj_elim"(_, t1, _, proj3);
     /// `Lean.Meta.DiscrTree.Key.arrow.elim`
+    #[slot]
     pub fn arrow_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::discr_tree::types::Key, arrow3: T0) -> T0 = "l_Lean_Meta_DiscrTree_Key_arrow_elim"(_, t1, _, arrow3);
     /// `Lean.Meta.DiscrTree.Key.star.elim`
+    #[slot]
     pub fn star_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::discr_tree::types::Key, star3: T0) -> T0 = "l_Lean_Meta_DiscrTree_Key_star_elim"(_, t1, _, star3);
     /// `Lean.Meta.DiscrTree.instBEqKey.beq`
+    #[slot]
     pub fn beq(x0: &lean_types::lean::meta::discr_tree::types::Key, x1: &lean_types::lean::meta::discr_tree::types::Key) -> bool = "l_Lean_Meta_DiscrTree_instBEqKey_beq";
     /// `Lean.Meta.DiscrTree.Trie.ctorElim`
+    #[slot]
     pub fn trie_ctor_elim<T0: lean_obj::Value, T1: lean_obj::Value>(ctor_idx2: &lean_obj::Nat, t3: lean_types::lean::meta::discr_tree::types::Trie<T0>, k5: lean_obj::Obj) -> T1 = "l_Lean_Meta_DiscrTree_Trie_ctorElim"(_, _, ctor_idx2, t3, _, k5);
     /// `Lean.Meta.DiscrTree.Key.hash`
+    #[slot]
     pub fn hash(a0: &lean_types::lean::meta::discr_tree::types::Key) -> u64 = "l_Lean_Meta_DiscrTree_Key_hash";
     /// `Lean.Meta.DiscrTree.instReprKey.repr`
+    #[slot]
     pub fn repr(x0: lean_types::lean::meta::discr_tree::types::Key, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Meta_DiscrTree_instReprKey_repr";
 }
 lean_obj::global! {

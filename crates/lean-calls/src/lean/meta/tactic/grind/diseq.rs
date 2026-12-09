@@ -2,14 +2,19 @@
 // `Lean.Meta.Tactic.Grind.Diseq`: 5 imports.
 lean_obj::import! {
     /// `Lean.Meta.Grind.mkDiseqProofUsing`
+    #[slot]
     pub fn mk_diseq_proof_using(m: &mut lean_types::monad::GoalM<'_>, a0: lean_types::lean::expr::Expr, b1: lean_types::lean::expr::Expr, eq2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_mkDiseqProofUsing"(a0, b1, eq2, m..10);
     /// `Lean.Meta.Grind.mkDiseqProof`
+    #[slot]
     pub fn mk_diseq_proof(m: &mut lean_types::monad::GoalM<'_>, a0: lean_types::lean::expr::Expr, b1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_mkDiseqProof"(a0, b1, m..10);
     /// `Lean.Meta.Grind.mkDiseqProof?`
+    #[slot]
     pub fn mk_diseq_proof_q(m: &mut lean_types::monad::GoalM<'_>, a0: lean_types::lean::expr::Expr, b1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_mkDiseqProof_x3f"(a0, b1, m..10);
     /// `Lean.Meta.Grind.isDiseq`
+    #[slot]
     pub fn is_diseq(m: &mut lean_types::monad::GoalM<'_>, a0: lean_types::lean::expr::Expr, b1: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_isDiseq"(a0, b1, m..10);
     /// `Lean.Meta.Grind.getDiseqFor?`
+    #[slot]
     pub fn get_diseq_for_q(m: &mut lean_types::monad::GoalM<'_>, a0: lean_types::lean::expr::Expr, b1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_getDiseqFor_x3f"(a0, b1, m..10);
 }
 lean_obj::global! {

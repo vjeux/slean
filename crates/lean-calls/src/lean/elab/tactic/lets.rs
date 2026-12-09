@@ -16,26 +16,37 @@
 // skipped `Lean.Option.register._at_._private.Lean.Elab.Tactic.Lets.0.Lean.Elab.Tactic.initFn.«_@».Lean.Elab.Tactic.Lets.363591437._hygCtx._hyg.4.spec_0._boxed`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `_private.Lean.Elab.Tactic.Lets.0.Lean.Elab.Tactic.instEvalExprExtractLetsConfig.evalExpr`
+    #[slot]
     pub fn inst_eval_expr_extract_lets_config_eval_expr(m: &mut lean_types::monad::MetaM<'_>, a0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::init::meta_types::ExtractLetsConfig, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_Lets_0__Lean_Elab_Tactic_instEvalExprExtractLetsConfig_evalExpr"(a0, m..4);
     /// `Lean.Elab.Tactic.evalLiftLets`
+    #[slot]
     pub fn eval_lift_lets(m: &mut lean_types::monad::TacticM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_evalLiftLets"(a0, m..8);
     /// `Lean.Elab.Tactic.evalExtractLets`
+    #[slot]
     pub fn eval_extract_lets(m: &mut lean_types::monad::TacticM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_evalExtractLets"(a0, m..8);
     /// `Lean.Elab.Tactic.elabExtractLetsConfig`
+    #[slot]
     pub fn elab_extract_lets_config(m: &mut lean_types::monad::TacticM<'_>, cfg0: lean_types::init::prelude::Syntax, init1: lean_types::init::meta_types::ExtractLetsConfig, log_exceptions2: bool) -> core::result::Result<lean_types::init::meta_types::ExtractLetsConfig, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_elabExtractLetsConfig"(cfg0, init1, log_exceptions2, m..8);
     /// `Lean.Elab.Tactic.elabLiftLetsConfig`
+    #[slot]
     pub fn elab_lift_lets_config(m: &mut lean_types::monad::TacticM<'_>, cfg0: lean_types::init::prelude::Syntax, init1: lean_types::init::meta_types::LiftLetsConfig, log_exceptions2: bool) -> core::result::Result<lean_types::init::meta_types::LiftLetsConfig, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_elabLiftLetsConfig"(cfg0, init1, log_exceptions2, m..8);
     /// `Lean.Elab.Tactic.extractLetsAddVarInfo`
+    #[slot]
     pub fn extract_lets_add_var_info(m: &mut lean_types::monad::TacticM<'_>, ids0: lean_obj::LArray<lean_types::init::prelude::Syntax>, fvars1: lean_obj::LArray<lean_types::lean::expr::FVarId>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_extractLetsAddVarInfo"(ids0, fvars1, m..8);
     /// `_private.Lean.Elab.Tactic.Lets.0.Lean.Elab.Tactic.evalExtractLets._regBuiltin.Lean.Elab.Tactic.evalExtractLets_1`
+    #[slot]
     pub fn eval_extract_lets_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Lets_0__Lean_Elab_Tactic_evalExtractLets___regBuiltin_Lean_Elab_Tactic_evalExtractLets__1";
     /// `Lean.Elab.Tactic.evalLetToHave`
+    #[slot]
     pub fn eval_let_to_have(m: &mut lean_types::monad::TacticM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_evalLetToHave"(a0, m..8);
     /// `_private.Lean.Elab.Tactic.Lets.0.Lean.Elab.Tactic.evalLetToHave._regBuiltin.Lean.Elab.Tactic.evalLetToHave_1`
+    #[slot]
     pub fn eval_let_to_have_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Lets_0__Lean_Elab_Tactic_evalLetToHave___regBuiltin_Lean_Elab_Tactic_evalLetToHave__1";
     /// `_private.Lean.Elab.Tactic.Lets.0.Lean.Elab.Tactic.instEvalExprLiftLetsConfig.evalExpr`
+    #[slot]
     pub fn inst_eval_expr_lift_lets_config_eval_expr(m: &mut lean_types::monad::MetaM<'_>, a0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::init::meta_types::LiftLetsConfig, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_Lets_0__Lean_Elab_Tactic_instEvalExprLiftLetsConfig_evalExpr"(a0, m..4);
     /// `_private.Lean.Elab.Tactic.Lets.0.Lean.Elab.Tactic.evalLiftLets._regBuiltin.Lean.Elab.Tactic.evalLiftLets_1`
+    #[slot]
     pub fn eval_lift_lets_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Lets_0__Lean_Elab_Tactic_evalLiftLets___regBuiltin_Lean_Elab_Tactic_evalLiftLets__1";
 }
 lean_obj::global! {

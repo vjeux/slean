@@ -2,23 +2,33 @@
 // `Lean.Meta.Offset`: 10 imports.
 lean_obj::import! {
     /// `Lean.Meta.mkOffset`
+    #[slot]
     pub fn mk_offset(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr, offset1: lean_obj::Nat) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_mkOffset"(e0, offset1, m..4);
     /// `Lean.Meta.isOffset?`
+    #[slot]
     pub fn is_offset_q(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_obj::Nat>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_isOffset_x3f"(e0, m..4);
     /// `_private.Lean.Meta.Offset.0.Lean.Meta.withInstantiatedMVars`
+    #[slot]
     pub fn with_instantiated_m_vars<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, e1: lean_types::lean::expr::Expr, k2: lean_obj::Obj) -> core::result::Result<lean_types::Option<T0>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Offset_0__Lean_Meta_withInstantiatedMVars"(_, e1, k2, m..4);
     /// `Lean.Meta.evalNat`
+    #[slot]
     pub fn eval_nat(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l_Lean_Meta_evalNat"(e0, m..4);
     /// `_private.Lean.Meta.Offset.0.Lean.Meta.isNatZero`
+    #[slot]
     pub fn is_nat_zero(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Offset_0__Lean_Meta_isNatZero"(e0, m..4);
     /// `_private.Lean.Meta.Offset.0.Lean.Meta.getOffset`
+    #[slot]
     pub fn get_offset(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Prod<lean_types::lean::expr::Expr, lean_obj::Nat>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Offset_0__Lean_Meta_getOffset"(e0, m..4);
     /// `_private.Lean.Meta.Offset.0.Lean.Meta.evalNat.evalPow`
+    #[slot]
     pub fn eval_pow(m: &mut lean_types::monad::MetaM<'_>, b0: lean_types::lean::expr::Expr, n1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Offset_0__Lean_Meta_evalNat_evalPow"(b0, n1, m..4);
     /// `Lean.Meta.matchesInstance`
+    #[slot]
     pub fn matches_instance(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr, inst1: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_matchesInstance"(e0, inst1, m..4);
     /// `_private.Lean.Meta.Offset.0.Lean.Meta.evalNat.visit`
+    #[slot]
     pub fn visit(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Offset_0__Lean_Meta_evalNat_visit"(e0, m..4);
     /// `Lean.Meta.isDefEqOffset`
+    #[slot]
     pub fn is_def_eq_offset(m: &mut lean_types::monad::MetaM<'_>, s0: lean_types::lean::expr::Expr, t1: lean_types::lean::expr::Expr) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l_Lean_Meta_isDefEqOffset"(s0, t1, m..4);
 }

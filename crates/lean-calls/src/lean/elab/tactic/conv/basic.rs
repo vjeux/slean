@@ -2,121 +2,180 @@
 // `Lean.Elab.Tactic.Conv.Basic`: 59 imports.
 lean_obj::import! {
     /// `Lean.Elab.Tactic.Conv.evalParen`
+    #[slot]
     pub fn eval_paren(m: &mut lean_types::monad::TacticM<'_>, a0: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Conv_evalParen"(a0, m..8);
     /// `_private.Lean.Elab.Tactic.Conv.Basic.0.Lean.Elab.Tactic.Conv.evalConvSeqBracketed._regBuiltin.Lean.Elab.Tactic.Conv.evalConvSeqBracketed.declRange_3`
+    #[slot]
     pub fn eval_conv_seq_bracketed_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Conv_Basic_0__Lean_Elab_Tactic_Conv_evalConvSeqBracketed___regBuiltin_Lean_Elab_Tactic_Conv_evalConvSeqBracketed_declRange__3";
     /// `Lean.Elab.Tactic.Conv.convClear`
+    #[slot]
     pub fn conv_clear(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, fvar_id1: lean_types::lean::expr::FVarId) -> core::result::Result<lean_types::lean::expr::MVarId, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Conv_convClear"(mvar_id0, fvar_id1, m..4);
     /// `_private.Lean.Elab.Tactic.Conv.Basic.0.Lean.Elab.Tactic.Conv.evalConvConvSeq._regBuiltin.Lean.Elab.Tactic.Conv.evalConvConvSeq.declRange_3`
+    #[slot]
     pub fn eval_conv_conv_seq_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Conv_Basic_0__Lean_Elab_Tactic_Conv_evalConvConvSeq___regBuiltin_Lean_Elab_Tactic_Conv_evalConvConvSeq_declRange__3";
     /// `Lean.Elab.Tactic.Conv.evalZeta`
+    #[slot]
     pub fn eval_zeta(m: &mut lean_types::monad::TacticM<'_>, a0: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Conv_evalZeta"(a0, m..8);
     /// `_private.Lean.Elab.Tactic.Conv.Basic.0.Lean.Elab.Tactic.Conv.evalWhnf._regBuiltin.Lean.Elab.Tactic.Conv.evalWhnf_1`
+    #[slot]
     pub fn eval_whnf_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Conv_Basic_0__Lean_Elab_Tactic_Conv_evalWhnf___regBuiltin_Lean_Elab_Tactic_Conv_evalWhnf__1";
     /// `_private.Lean.Elab.Tactic.Conv.Basic.0.Lean.Elab.Tactic.Conv.evalReduce._regBuiltin.Lean.Elab.Tactic.Conv.evalReduce_1`
+    #[slot]
     pub fn eval_reduce_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Conv_Basic_0__Lean_Elab_Tactic_Conv_evalReduce___regBuiltin_Lean_Elab_Tactic_Conv_evalReduce__1";
     /// `_private.Lean.Elab.Tactic.Conv.Basic.0.Lean.Elab.Tactic.Conv.convTarget`
+    #[slot]
     pub fn conv_target(m: &mut lean_types::monad::TacticM<'_>, conv0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_Conv_Basic_0__Lean_Elab_Tactic_Conv_convTarget"(conv0, m..8);
     /// `Lean.Elab.Tactic.Conv.markAsConvGoal`
+    #[slot]
     pub fn mark_as_conv_goal(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::lean::expr::MVarId, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Conv_markAsConvGoal"(mvar_id0, m..4);
     /// `_private.Lean.Elab.Tactic.Conv.Basic.0.Lean.Elab.Tactic.Conv.evalNestedTactic._regBuiltin.Lean.Elab.Tactic.Conv.evalNestedTactic.declRange_3`
+    #[slot]
     pub fn eval_nested_tactic_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Conv_Basic_0__Lean_Elab_Tactic_Conv_evalNestedTactic___regBuiltin_Lean_Elab_Tactic_Conv_evalNestedTactic_declRange__3";
     /// `Lean.Elab.Tactic.Conv.mkLHSGoal`
+    #[slot]
     pub fn mk_lhs_goal(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Conv_mkLHSGoal"(e0, m..4);
     /// `_private.Lean.Elab.Tactic.Conv.Basic.0.Lean.Elab.Tactic.Conv.evalConvTactic._regBuiltin.Lean.Elab.Tactic.Conv.evalConvTactic_1`
+    #[slot]
     pub fn eval_conv_tactic_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Conv_Basic_0__Lean_Elab_Tactic_Conv_evalConvTactic___regBuiltin_Lean_Elab_Tactic_Conv_evalConvTactic__1";
     /// `Lean.Elab.Tactic.Conv.mkConvGoalFor`
+    #[slot]
     pub fn mk_conv_goal_for(m: &mut lean_types::monad::MetaM<'_>, lhs0: lean_types::lean::expr::Expr, tag1: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Conv_mkConvGoalFor"(lhs0, tag1, m..4);
     /// `_private.Lean.Elab.Tactic.Conv.Basic.0.Lean.Elab.Tactic.Conv.evalConvSeq1Indented._regBuiltin.Lean.Elab.Tactic.Conv.evalConvSeq1Indented_1`
+    #[slot]
     pub fn eval_conv_seq1_indented_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Conv_Basic_0__Lean_Elab_Tactic_Conv_evalConvSeq1Indented___regBuiltin_Lean_Elab_Tactic_Conv_evalConvSeq1Indented__1";
     /// `_private.Lean.Elab.Tactic.Conv.Basic.0.Lean.Elab.Tactic.Conv.evalParen._regBuiltin.Lean.Elab.Tactic.Conv.evalParen.declRange_3`
+    #[slot]
     pub fn eval_paren_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Conv_Basic_0__Lean_Elab_Tactic_Conv_evalParen___regBuiltin_Lean_Elab_Tactic_Conv_evalParen_declRange__3";
     /// `_private.Lean.Elab.Tactic.Conv.Basic.0.Lean.Elab.Tactic.Conv.evalConvSeq._regBuiltin.Lean.Elab.Tactic.Conv.evalConvSeq.declRange_3`
+    #[slot]
     pub fn eval_conv_seq_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Conv_Basic_0__Lean_Elab_Tactic_Conv_evalConvSeq___regBuiltin_Lean_Elab_Tactic_Conv_evalConvSeq_declRange__3";
     /// `Lean.Elab.Tactic.Conv.evalConvSeqBracketed`
+    #[slot]
     pub fn eval_conv_seq_bracketed(m: &mut lean_types::monad::TacticM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Conv_evalConvSeqBracketed"(a0, m..8);
     /// `Lean.Elab.Tactic.Conv.getLhsRhs`
+    #[slot]
     pub fn get_lhs_rhs(m: &mut lean_types::monad::TacticM<'_>) -> core::result::Result<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Conv_getLhsRhs"(m..8);
     /// `Lean.Elab.Tactic.Conv.evalFirst`
+    #[slot]
     pub fn eval_first(m: &mut lean_types::monad::TacticM<'_>, a0: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Conv_evalFirst"(a0, m..8);
     /// `_private.Lean.Elab.Tactic.Conv.Basic.0.Lean.Elab.Tactic.Conv.evalConvSeq._regBuiltin.Lean.Elab.Tactic.Conv.evalConvSeq_1`
+    #[slot]
     pub fn eval_conv_seq_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Conv_Basic_0__Lean_Elab_Tactic_Conv_evalConvSeq___regBuiltin_Lean_Elab_Tactic_Conv_evalConvSeq__1";
     /// `_private.Lean.Elab.Tactic.Conv.Basic.0.Lean.Elab.Tactic.Conv.evalParen._regBuiltin.Lean.Elab.Tactic.Conv.evalParen_1`
+    #[slot]
     pub fn eval_paren_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Conv_Basic_0__Lean_Elab_Tactic_Conv_evalParen___regBuiltin_Lean_Elab_Tactic_Conv_evalParen__1";
     /// `Lean.Elab.Tactic.Conv.evalConvConvSeq`
+    #[slot]
     pub fn eval_conv_conv_seq(m: &mut lean_types::monad::TacticM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Conv_evalConvConvSeq"(a0, m..8);
     /// `Lean.Elab.Tactic.Conv.getLhsRhsCore`
+    #[slot]
     pub fn get_lhs_rhs_core(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Conv_getLhsRhsCore"(mvar_id0, m..4);
     /// `Lean.Elab.Tactic.Conv.evalConvSeq1Indented`
+    #[slot]
     pub fn eval_conv_seq1_indented(m: &mut lean_types::monad::TacticM<'_>, a0: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Conv_evalConvSeq1Indented"(a0, m..8);
     /// `Lean.Elab.Tactic.Conv.evalNestedTactic`
+    #[slot]
     pub fn eval_nested_tactic(m: &mut lean_types::monad::TacticM<'_>, a0: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Conv_evalNestedTactic"(a0, m..8);
     /// `Lean.Elab.Tactic.Conv.evalSepByIndentConv`
+    #[slot]
     pub fn eval_sep_by_indent_conv(m: &mut lean_types::monad::TacticM<'_>, stx0: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Conv_evalSepByIndentConv"(stx0, m..8);
     /// `Lean.Elab.Tactic.Conv.evalNestedTacticCore`
+    #[slot]
     pub fn eval_nested_tactic_core(m: &mut lean_types::monad::TacticM<'_>, a0: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Conv_evalNestedTacticCore"(a0, m..8);
     /// `Lean.Elab.Tactic.Conv.evalReduce`
+    #[slot]
     pub fn eval_reduce(m: &mut lean_types::monad::TacticM<'_>, a0: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Conv_evalReduce"(a0, m..8);
     /// `Lean.Elab.Tactic.Conv.changeLhs`
+    #[slot]
     pub fn change_lhs(m: &mut lean_types::monad::TacticM<'_>, lhs_0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Conv_changeLhs"(lhs_0, m..8);
     /// `Lean.Elab.Tactic.Conv.getLhs`
+    #[slot]
     pub fn get_lhs(m: &mut lean_types::monad::TacticM<'_>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Conv_getLhs"(m..8);
     /// `Lean.Elab.Tactic.Conv.getRhs`
+    #[slot]
     pub fn get_rhs(m: &mut lean_types::monad::TacticM<'_>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Conv_getRhs"(m..8);
     /// `Lean.Elab.Tactic.Conv.evalNestedConv`
+    #[slot]
     pub fn eval_nested_conv(m: &mut lean_types::monad::TacticM<'_>, a0: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Conv_evalNestedConv"(a0, m..8);
     /// `_private.Lean.Elab.Tactic.Conv.Basic.0.Lean.Elab.Tactic.Conv.evalNestedConv._regBuiltin.Lean.Elab.Tactic.Conv.evalNestedConv.declRange_3`
+    #[slot]
     pub fn eval_nested_conv_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Conv_Basic_0__Lean_Elab_Tactic_Conv_evalNestedConv___regBuiltin_Lean_Elab_Tactic_Conv_evalNestedConv_declRange__3";
     /// `_private.Lean.Elab.Tactic.Conv.Basic.0.Lean.Elab.Tactic.Conv.evalReduce._regBuiltin.Lean.Elab.Tactic.Conv.evalReduce.declRange_3`
+    #[slot]
     pub fn eval_reduce_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Conv_Basic_0__Lean_Elab_Tactic_Conv_evalReduce___regBuiltin_Lean_Elab_Tactic_Conv_evalReduce_declRange__3";
     /// `_private.Lean.Elab.Tactic.Conv.Basic.0.Lean.Elab.Tactic.Conv.evalConvSeqBracketed._regBuiltin.Lean.Elab.Tactic.Conv.evalConvSeqBracketed_1`
+    #[slot]
     pub fn eval_conv_seq_bracketed_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Conv_Basic_0__Lean_Elab_Tactic_Conv_evalConvSeqBracketed___regBuiltin_Lean_Elab_Tactic_Conv_evalConvSeqBracketed__1";
     /// `_private.Lean.Elab.Tactic.Conv.Basic.0.Lean.Elab.Tactic.Conv.convLocalDecl`
+    #[slot]
     pub fn conv_local_decl(m: &mut lean_types::monad::TacticM<'_>, conv0: lean_types::init::prelude::Syntax, h_user_name1: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_Conv_Basic_0__Lean_Elab_Tactic_Conv_convLocalDecl"(conv0, h_user_name1, m..8);
     /// `_private.Lean.Elab.Tactic.Conv.Basic.0.Lean.Elab.Tactic.Conv.evalNestedTactic._regBuiltin.Lean.Elab.Tactic.Conv.evalNestedTactic_1`
+    #[slot]
     pub fn eval_nested_tactic_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Conv_Basic_0__Lean_Elab_Tactic_Conv_evalNestedTactic___regBuiltin_Lean_Elab_Tactic_Conv_evalNestedTactic__1";
     /// `_private.Lean.Elab.Tactic.Conv.Basic.0.Lean.Elab.Tactic.Conv.evalConv._regBuiltin.Lean.Elab.Tactic.Conv.evalConv.declRange_3`
+    #[slot]
     pub fn eval_conv_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Conv_Basic_0__Lean_Elab_Tactic_Conv_evalConv___regBuiltin_Lean_Elab_Tactic_Conv_evalConv_declRange__3";
     /// `_private.Lean.Elab.Tactic.Conv.Basic.0.Lean.Elab.Tactic.Conv.evalFirst._regBuiltin.Lean.Elab.Tactic.Conv.evalFirst.declRange_3`
+    #[slot]
     pub fn eval_first_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Conv_Basic_0__Lean_Elab_Tactic_Conv_evalFirst___regBuiltin_Lean_Elab_Tactic_Conv_evalFirst_declRange__3";
     /// `_private.Lean.Elab.Tactic.Conv.Basic.0.Lean.Elab.Tactic.Conv.evalConvSeq1Indented._regBuiltin.Lean.Elab.Tactic.Conv.evalConvSeq1Indented.declRange_3`
+    #[slot]
     pub fn eval_conv_seq1_indented_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Conv_Basic_0__Lean_Elab_Tactic_Conv_evalConvSeq1Indented___regBuiltin_Lean_Elab_Tactic_Conv_evalConvSeq1Indented_declRange__3";
     /// `Lean.Elab.Tactic.Conv.evalConvSeq`
+    #[slot]
     pub fn eval_conv_seq(m: &mut lean_types::monad::TacticM<'_>, a0: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Conv_evalConvSeq"(a0, m..8);
     /// `Lean.Elab.Tactic.Conv.convert`
+    #[slot]
     pub fn convert(m: &mut lean_types::monad::TacticM<'_>, lhs0: lean_types::lean::expr::Expr, conv1: lean_obj::Obj) -> core::result::Result<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Conv_convert"(lhs0, conv1, m..8);
     /// `_private.Lean.Elab.Tactic.Conv.Basic.0.Lean.Elab.Tactic.Conv.evalNestedConv._regBuiltin.Lean.Elab.Tactic.Conv.evalNestedConv_1`
+    #[slot]
     pub fn eval_nested_conv_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Conv_Basic_0__Lean_Elab_Tactic_Conv_evalNestedConv___regBuiltin_Lean_Elab_Tactic_Conv_evalNestedConv__1";
     /// `_private.Lean.Elab.Tactic.Conv.Basic.0.Lean.Elab.Tactic.Conv.evalNestedTacticCore._regBuiltin.Lean.Elab.Tactic.Conv.evalNestedTacticCore.declRange_3`
+    #[slot]
     pub fn eval_nested_tactic_core_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Conv_Basic_0__Lean_Elab_Tactic_Conv_evalNestedTacticCore___regBuiltin_Lean_Elab_Tactic_Conv_evalNestedTacticCore_declRange__3";
     /// `Lean.Elab.Tactic.Conv.evalWhnf`
+    #[slot]
     pub fn eval_whnf(m: &mut lean_types::monad::TacticM<'_>, a0: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Conv_evalWhnf"(a0, m..8);
     /// `_private.Lean.Elab.Tactic.Conv.Basic.0.Lean.Elab.Tactic.Conv.evalConvTactic._regBuiltin.Lean.Elab.Tactic.Conv.evalConvTactic.declRange_3`
+    #[slot]
     pub fn eval_conv_tactic_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Conv_Basic_0__Lean_Elab_Tactic_Conv_evalConvTactic___regBuiltin_Lean_Elab_Tactic_Conv_evalConvTactic_declRange__3";
     /// `_private.Lean.Elab.Tactic.Conv.Basic.0.Lean.Elab.Tactic.Conv.evalClear._regBuiltin.Lean.Elab.Tactic.Conv.evalClear_1`
+    #[slot]
     pub fn eval_clear_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Conv_Basic_0__Lean_Elab_Tactic_Conv_evalClear___regBuiltin_Lean_Elab_Tactic_Conv_evalClear__1";
     /// `Lean.Elab.Tactic.Conv.updateLhs`
+    #[slot]
     pub fn update_lhs(m: &mut lean_types::monad::TacticM<'_>, lhs_0: lean_types::lean::expr::Expr, h1: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Conv_updateLhs"(lhs_0, h1, m..8);
     /// `_private.Lean.Elab.Tactic.Conv.Basic.0.Lean.Elab.Tactic.Conv.evalZeta._regBuiltin.Lean.Elab.Tactic.Conv.evalZeta_1`
+    #[slot]
     pub fn eval_zeta_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Conv_Basic_0__Lean_Elab_Tactic_Conv_evalZeta___regBuiltin_Lean_Elab_Tactic_Conv_evalZeta__1";
     /// `Lean.Elab.Tactic.Conv.evalConvTactic`
+    #[slot]
     pub fn eval_conv_tactic(m: &mut lean_types::monad::TacticM<'_>, a0: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Conv_evalConvTactic"(a0, m..8);
     /// `_private.Lean.Elab.Tactic.Conv.Basic.0.Lean.Elab.Tactic.Conv.evalConv._regBuiltin.Lean.Elab.Tactic.Conv.evalConv_1`
+    #[slot]
     pub fn eval_conv_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Conv_Basic_0__Lean_Elab_Tactic_Conv_evalConv___regBuiltin_Lean_Elab_Tactic_Conv_evalConv__1";
     /// `_private.Lean.Elab.Tactic.Conv.Basic.0.Lean.Elab.Tactic.Conv.evalZeta._regBuiltin.Lean.Elab.Tactic.Conv.evalZeta.declRange_3`
+    #[slot]
     pub fn eval_zeta_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Conv_Basic_0__Lean_Elab_Tactic_Conv_evalZeta___regBuiltin_Lean_Elab_Tactic_Conv_evalZeta_declRange__3";
     /// `_private.Lean.Elab.Tactic.Conv.Basic.0.Lean.Elab.Tactic.Conv.evalWhnf._regBuiltin.Lean.Elab.Tactic.Conv.evalWhnf.declRange_3`
+    #[slot]
     pub fn eval_whnf_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Conv_Basic_0__Lean_Elab_Tactic_Conv_evalWhnf___regBuiltin_Lean_Elab_Tactic_Conv_evalWhnf_declRange__3";
     /// `_private.Lean.Elab.Tactic.Conv.Basic.0.Lean.Elab.Tactic.Conv.evalFirst._regBuiltin.Lean.Elab.Tactic.Conv.evalFirst_1`
+    #[slot]
     pub fn eval_first_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Conv_Basic_0__Lean_Elab_Tactic_Conv_evalFirst___regBuiltin_Lean_Elab_Tactic_Conv_evalFirst__1";
     /// `_private.Lean.Elab.Tactic.Conv.Basic.0.Lean.Elab.Tactic.Conv.evalNestedTacticCore._regBuiltin.Lean.Elab.Tactic.Conv.evalNestedTacticCore_1`
+    #[slot]
     pub fn eval_nested_tactic_core_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Conv_Basic_0__Lean_Elab_Tactic_Conv_evalNestedTacticCore___regBuiltin_Lean_Elab_Tactic_Conv_evalNestedTacticCore__1";
     /// `Lean.Elab.Tactic.Conv.evalConv`
+    #[slot]
     pub fn eval_conv(m: &mut lean_types::monad::TacticM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Conv_evalConv"(a0, m..8);
     /// `Lean.Elab.Tactic.Conv.remarkAsConvGoal`
+    #[slot]
     pub fn remark_as_conv_goal(m: &mut lean_types::monad::TacticM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Conv_remarkAsConvGoal"(m..8);
     /// `_private.Lean.Elab.Tactic.Conv.Basic.0.Lean.Elab.Tactic.Conv.evalConvConvSeq._regBuiltin.Lean.Elab.Tactic.Conv.evalConvConvSeq_1`
+    #[slot]
     pub fn eval_conv_conv_seq_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_Conv_Basic_0__Lean_Elab_Tactic_Conv_evalConvConvSeq___regBuiltin_Lean_Elab_Tactic_Conv_evalConvConvSeq__1";
     /// `Lean.Elab.Tactic.Conv.evalClear`
+    #[slot]
     pub fn eval_clear(m: &mut lean_types::monad::TacticM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Conv_evalClear"(a0, m..8);
 }

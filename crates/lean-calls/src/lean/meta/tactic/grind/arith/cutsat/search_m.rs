@@ -6,28 +6,40 @@
 // skipped `Lean.Meta.Grind.Arith.Cutsat.Search.Kind.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `Lean.Meta.Grind.Arith.Cutsat.CaseKind.cooper.elim`
+    #[slot]
     pub fn cooper_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::CaseKind, cooper3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_Arith_Cutsat_CaseKind_cooper_elim"(_, t1, _, cooper3);
     /// `Lean.Meta.Grind.Arith.Cutsat.Search.Kind.rat.elim`
+    #[slot]
     pub fn rat_elim<T0: lean_obj::Value>(t1: u8, rat3: &T0) -> T0 = "l_Lean_Meta_Grind_Arith_Cutsat_Search_Kind_rat_elim"(_, t1, _, rat3);
     /// `Lean.Meta.Grind.Arith.Cutsat.saveSteps`
+    #[slot]
     pub fn save_steps(m: &mut lean_types::monad::SearchM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_saveSteps"(m..12 scalar(0));
     /// `Lean.Meta.Grind.Arith.Cutsat.setImprecise`
+    #[slot]
     pub fn set_imprecise(m: &mut lean_types::monad::SearchM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_setImprecise"(m..12 scalar(0));
     /// `Lean.Meta.Grind.Arith.Cutsat.Search.Kind.int.elim`
+    #[slot]
     pub fn int_elim<T0: lean_obj::Value>(t1: u8, int3: &T0) -> T0 = "l_Lean_Meta_Grind_Arith_Cutsat_Search_Kind_int_elim"(_, t1, _, int3);
     /// `Lean.Meta.Grind.Arith.Cutsat.Search.instBEqKind.beq`
+    #[slot]
     pub fn beq(x0: u8, y1: u8) -> bool = "l_Lean_Meta_Grind_Arith_Cutsat_Search_instBEqKind_beq";
     /// `Lean.Meta.Grind.Arith.Cutsat.Search.Kind.ctorElim`
+    #[slot]
     pub fn kind_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_Arith_Cutsat_Search_Kind_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Meta.Grind.Arith.Cutsat.CaseKind.diseq.elim`
+    #[slot]
     pub fn diseq_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::CaseKind, diseq3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_Arith_Cutsat_CaseKind_diseq_elim"(_, t1, _, diseq3);
     /// `Lean.Meta.Grind.Arith.Cutsat.isApprox`
+    #[slot]
     pub fn is_approx(m: &mut lean_types::monad::SearchM<'_>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_isApprox"(m..12 scalar(0));
     /// `Lean.Meta.Grind.Arith.Cutsat.CaseKind.ctorElim`
+    #[slot]
     pub fn case_kind_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::CaseKind, k4: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_Arith_Cutsat_CaseKind_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Meta.Grind.Arith.Cutsat.mkCase`
+    #[slot]
     pub fn mk_case(m: &mut lean_types::monad::SearchM<'_>, kind0: lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::CaseKind) -> core::result::Result<lean_types::lean::expr::FVarId, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_mkCase"(kind0, m..12 scalar(0));
     /// `Lean.Meta.Grind.Arith.Cutsat.checkMaxSteps`
+    #[slot]
     pub fn check_max_steps(m: &mut lean_types::monad::SearchM<'_>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_checkMaxSteps"(m..12 scalar(0));
 }
 lean_obj::global! {

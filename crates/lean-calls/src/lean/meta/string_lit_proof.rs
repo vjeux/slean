@@ -2,5 +2,6 @@
 // `Lean.Meta.StringLitProof`: 1 imports.
 lean_obj::import! {
     /// `Lean.Meta.mkStringLitNeProof`
+    #[slot]
     pub fn mk_string_lit_ne_proof(m: &mut lean_types::monad::MetaM<'_>, s10: lean_obj::LString, s21: lean_obj::LString) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_mkStringLitNeProof"(s10, s21, m..4);
 }

@@ -2,27 +2,39 @@
 // `Lean.Meta.Tactic.Grind.Arith.CommRing.SafePoly`: 12 imports.
 lean_obj::import! {
     /// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.SafePoly.0.Lean.Meta.Grind.Arith.CommRing.runPoly!`
+    #[slot]
     pub fn run_poly_bang<T0: lean_obj::Value>(m: &mut lean_types::monad::RingM<'_>, x1: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_SafePoly_0__Lean_Meta_Grind_Arith_CommRing_runPoly_x21"(_, x1, m..11);
     /// `Lean.Grind.CommRing.Poly.simpM?`
+    #[slot]
     pub fn simp_m_q(m: &mut lean_types::monad::RingM<'_>, p10: lean_types::init::grind::ring::comm_solver::Poly, p21: lean_types::init::grind::ring::comm_solver::Poly) -> core::result::Result<lean_types::Option<lean_types::lean::meta::tactic::grind::arith::comm_ring::safe_poly::SimpResult>, lean_types::lean::exception::Exception> = "l_Lean_Grind_CommRing_Poly_simpM_x3f"(p10, p21, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.SafePoly.0.Lean.Meta.Grind.Arith.CommRing.runPoly`
+    #[slot]
     pub fn run_poly<T0: lean_obj::Value>(m: &mut lean_types::monad::RingM<'_>, x1: lean_obj::Obj) -> core::result::Result<lean_types::Option<T0>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_SafePoly_0__Lean_Meta_Grind_Arith_CommRing_runPoly"(_, x1, m..11);
     /// `Lean.Grind.CommRing.Poly.combineM`
+    #[slot]
     pub fn combine_m(m: &mut lean_types::monad::RingM<'_>, p10: lean_types::init::grind::ring::comm_solver::Poly, p21: lean_types::init::grind::ring::comm_solver::Poly) -> core::result::Result<lean_types::init::grind::ring::comm_solver::Poly, lean_types::lean::exception::Exception> = "l_Lean_Grind_CommRing_Poly_combineM"(p10, p21, m..11);
     /// `Lean.Grind.CommRing.Poly.mulM`
+    #[slot]
     pub fn mul_m(m: &mut lean_types::monad::RingM<'_>, p10: lean_types::init::grind::ring::comm_solver::Poly, p21: lean_types::init::grind::ring::comm_solver::Poly) -> core::result::Result<lean_types::init::grind::ring::comm_solver::Poly, lean_types::lean::exception::Exception> = "l_Lean_Grind_CommRing_Poly_mulM"(p10, p21, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.SafePoly.0.Lean.Grind.CommRing.Poly.simpM?.go?`
+    #[slot]
     pub fn go_q(m: &mut lean_types::monad::RingM<'_>, k2_0: &lean_obj::Int, m21: lean_types::init::grind::ring::comm_solver::Mon, p22: lean_types::init::grind::ring::comm_solver::Poly, check_coeff3: bool, p14: lean_types::init::grind::ring::comm_solver::Poly) -> core::result::Result<lean_types::Option<lean_types::lean::meta::tactic::grind::arith::comm_ring::safe_poly::SimpResult>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_SafePoly_0__Lean_Grind_CommRing_Poly_simpM_x3f_go_x3f"(k2_0, m21, p22, check_coeff3, p14, m..11);
     /// `Lean.Grind.CommRing.Poly.findInvNumeralVar?`
+    #[slot]
     pub fn poly_find_inv_numeral_var_q(m: &mut lean_types::monad::RingM<'_>, p0: lean_types::init::grind::ring::comm_solver::Poly) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_obj::Nat, lean_obj::Nat>>, lean_types::lean::exception::Exception> = "l_Lean_Grind_CommRing_Poly_findInvNumeralVar_x3f"(p0, m..11);
     /// `Lean.Grind.CommRing.Poly.mulMonM`
+    #[slot]
     pub fn mul_mon_m(m: &mut lean_types::monad::RingM<'_>, p0: lean_types::init::grind::ring::comm_solver::Poly, k1: &lean_obj::Int, m2: lean_types::init::grind::ring::comm_solver::Mon) -> core::result::Result<lean_types::init::grind::ring::comm_solver::Poly, lean_types::lean::exception::Exception> = "l_Lean_Grind_CommRing_Poly_mulMonM"(p0, k1, m2, m..11);
     /// `Lean.Grind.CommRing.Poly.spolM`
+    #[slot]
     pub fn spol_m(m: &mut lean_types::monad::RingM<'_>, p10: lean_types::init::grind::ring::comm_solver::Poly, p21: lean_types::init::grind::ring::comm_solver::Poly) -> core::result::Result<lean_types::lean::meta::sym::arith::poly::SPolResult, lean_types::lean::exception::Exception> = "l_Lean_Grind_CommRing_Poly_spolM"(p10, p21, m..11);
     /// `Lean.Grind.CommRing.Poly.mulConstM`
+    #[slot]
     pub fn mul_const_m(m: &mut lean_types::monad::RingM<'_>, p0: lean_types::init::grind::ring::comm_solver::Poly, k1: &lean_obj::Int) -> core::result::Result<lean_types::init::grind::ring::comm_solver::Poly, lean_types::lean::exception::Exception> = "l_Lean_Grind_CommRing_Poly_mulConstM"(p0, k1, m..11);
     /// `Lean.Grind.CommRing.Mon.findInvNumeralVar?`
+    #[slot]
     pub fn mon_find_inv_numeral_var_q(m: &mut lean_types::monad::RingM<'_>, m0: lean_types::init::grind::ring::comm_solver::Mon) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_obj::Nat, lean_obj::Nat>>, lean_types::lean::exception::Exception> = "l_Lean_Grind_CommRing_Mon_findInvNumeralVar_x3f"(m0, m..11);
     /// `Lean.Grind.CommRing.Expr.toPolyM?`
+    #[slot]
     pub fn to_poly_m_q(m: &mut lean_types::monad::RingM<'_>, e0: lean_types::init::grind::ring::comm_solver::Expr) -> core::result::Result<lean_types::Option<lean_types::init::grind::ring::comm_solver::Poly>, lean_types::lean::exception::Exception> = "l_Lean_Grind_CommRing_Expr_toPolyM_x3f"(e0, m..11);
 }

@@ -4,98 +4,145 @@
 // skipped `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat._aux_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof___macroRules__private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0_Lean_Meta_Grind_Arith_Cutsat_termDeclare!___1`: an auxiliary declaration (`_aux_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof___macroRules__private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0_Lean_Meta_Grind_Arith_Cutsat_termDeclare!___1`)
 lean_obj::import! {
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.mkDivEqProof`
+    #[slot]
     pub fn mk_div_eq_proof(m: &mut lean_types::monad::CutsatProofM<'_>, k0: &lean_obj::Int, y_q1: lean_types::Option<lean_obj::Nat>, c2: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr, c_3: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_mkDivEqProof"(k0, y_q1, c2, c_3, m..12);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.withProofContext`
+    #[slot]
     pub fn with_proof_context(m: &mut lean_types::monad::GoalM<'_>, x0: lean_obj::Obj) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_withProofContext"(x0, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.mkRingExprDecl`
+    #[slot]
     pub fn mk_ring_expr_decl(m: &mut lean_types::monad::CutsatProofM<'_>, e0: lean_types::init::grind::ring::comm_solver::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_mkRingExprDecl"(e0, m..12);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.mkContext`
+    #[slot]
     pub fn mk_context(m: &mut lean_types::monad::GoalM<'_>, ctx_var0: lean_types::lean::expr::Expr, epoch_q1: lean_types::Option<lean_obj::Nat>, vars2: &lean_obj::Obj, decls3: lean_types::lean::meta::tactic::grind::arith::cutsat::proof::EpochDecls, h4: &lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_mkContext"(ctx_var0, epoch_q1, vars2, decls3, h4, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.instHashableExpr_lean.hash`
+    #[slot]
     pub fn hash(x0: &lean_types::init::data::int::linear::Expr) -> u64 = "l_Lean_Meta_Grind_Arith_Cutsat_instHashableExpr__lean_hash";
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.UnsatProof.toExprProofCore`
+    #[slot]
     pub fn to_expr_proof_core(m: &mut lean_types::monad::CutsatProofM<'_>, h0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::UnsatProof) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_UnsatProof_toExprProofCore"(h0, m..12 owned(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11));
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.MulEqProof.ctorElim`
+    #[slot]
     pub fn ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::meta::tactic::grind::arith::cutsat::proof::MulEqProof, k4: lean_obj::Obj) -> T0 = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_MulEqProof_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.EqCnstr.toExprProofImpl`
+    #[slot]
     pub fn to_expr_proof_impl(m: &mut lean_types::monad::CutsatProofM<'_>, c_0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "lean_cutsat_eq_cnstr_to_proof"(c_0, m..12 owned(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11));
     /// `Lean.Meta.Grind.Arith.Cutsat.DiseqCnstr.collectDecVars`
+    #[slot]
     pub fn diseq_cnstr_collect_dec_vars(c_0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstr, a1: &lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>, a2: lean_types::lean::meta::tactic::grind::arith::util::State) -> lean_obj::Obj = "l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstr_collectDecVars";
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.MulEqProof.mulVar.elim`
+    #[slot]
     pub fn mul_var_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::arith::cutsat::proof::MulEqProof, mul_var3: lean_obj::Obj) -> T0 = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_MulEqProof_mulVar_elim"(_, t1, _, mul_var3);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.caching.unsafe_1`
+    #[slot]
     pub fn unsafe_1<T0: lean_obj::Value>(c1: &T0) -> u64 = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_caching_unsafe__1"(_, c1);
     /// `Lean.Meta.Grind.Arith.Cutsat.UnsatProof.toExprProof`
+    #[slot]
     pub fn unsat_proof_to_expr_proof(m: &mut lean_types::monad::GoalM<'_>, h0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::UnsatProof) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_toExprProof"(h0, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.setInconsistent`
+    #[slot]
     pub fn set_inconsistent(m: &mut lean_types::monad::GoalM<'_>, h0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::UnsatProof) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_setInconsistent"(h0, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.get_d_a`
+    #[slot]
     pub fn get_d_a(m: &mut lean_types::monad::GoalM<'_>, c0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstr) -> core::result::Result<lean_types::Prod<lean_obj::Int, lean_obj::Int>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_DvdCnstr_get__d__a"(c0, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.mkVarDecl`
+    #[slot]
     pub fn mk_var_decl(m: &mut lean_types::monad::CutsatProofM<'_>, x0: lean_obj::Nat) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_mkVarDecl"(x0, m..12);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.MulEqProof.const.elim`
+    #[slot]
     pub fn r_const_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::arith::cutsat::proof::MulEqProof, r_const3: lean_obj::Obj) -> T0 = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_MulEqProof_const_elim"(_, t1, _, r_const3);
     /// `Lean.Meta.Grind.Arith.Cutsat.EqCnstr.collectDecVars`
+    #[slot]
     pub fn eq_cnstr_collect_dec_vars(c_0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr, a1: &lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>, a2: lean_types::lean::meta::tactic::grind::arith::util::State) -> lean_obj::Obj = "l_Lean_Meta_Grind_Arith_Cutsat_EqCnstr_collectDecVars";
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.getVarMap`
+    #[slot]
     pub fn get_var_map(m: &mut lean_types::monad::CutsatProofM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_getVarMap"(m..12);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.mkMulEqProof.goVar`
+    #[slot]
     pub fn go_var(m: &mut lean_types::monad::CutsatProofM<'_>, a_q0: &lean_types::Option<lean_types::lean::expr::Expr>, cs1: &lean_obj::LArray<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Prod<lean_obj::Int, lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr>>>, e2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::grind::arith::cutsat::proof::MulEqProof, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_mkMulEqProof_goVar"(a_q0, cs1, e2, m..12);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.getCurrVars`
+    #[slot]
     pub fn get_curr_vars(m: &mut lean_types::monad::CutsatProofM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_getCurrVars"(m..12);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.DiseqCnstr.toExprProof`
+    #[slot]
     pub fn diseq_cnstr_to_expr_proof(m: &mut lean_types::monad::CutsatProofM<'_>, c_0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_DiseqCnstr_toExprProof"(c_0, m..12);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.getVarOf`
+    #[slot]
     pub fn get_var_of(m: &mut lean_types::monad::CutsatProofM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Nat, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_getVarOf"(e0, m..12);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.withPrevEpoch`
+    #[slot]
     pub fn with_prev_epoch<T0: lean_obj::Value>(m: &mut lean_types::monad::CutsatProofM<'_>, k1: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_withPrevEpoch"(_, k1, m..12);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.withProofContext.go`
+    #[slot]
     pub fn with_proof_context_go(m: &mut lean_types::monad::CutsatProofM<'_>, x0: lean_obj::Obj) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_withProofContext_go"(x0, m..12);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.getRingContext`
+    #[slot]
     pub fn get_ring_context(m: &mut lean_types::monad::CutsatProofM<'_>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_getRingContext"(m..12);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.mkPolyDecl`
+    #[slot]
     pub fn mk_poly_decl(m: &mut lean_types::monad::CutsatProofM<'_>, p0: lean_types::init::data::int::linear::Poly) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_mkPolyDecl"(p0, m..12);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.toContextExprCore`
+    #[slot]
     pub fn to_context_expr_core(m: &mut lean_types::monad::MetaM<'_>, vars0: lean_obj::LArray<lean_types::lean::expr::Expr>, r_type1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_toContextExprCore"(vars0, r_type1, m..4);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.mkRingContext`
+    #[slot]
     pub fn mk_ring_context(m: &mut lean_types::monad::CutsatProofM<'_>, h0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_mkRingContext"(h0, m..12);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.mkExprDecl`
+    #[slot]
     pub fn mk_expr_decl(m: &mut lean_types::monad::CutsatProofM<'_>, e0: lean_types::init::data::int::linear::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_mkExprDecl"(e0, m..12);
     /// `Lean.Meta.Grind.Arith.Cutsat.LeCnstr.collectDecVars`
+    #[slot]
     pub fn le_cnstr_collect_dec_vars(c_0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr, a1: &lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>, a2: lean_types::lean::meta::tactic::grind::arith::util::State) -> lean_obj::Obj = "l_Lean_Meta_Grind_Arith_Cutsat_LeCnstr_collectDecVars";
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.mkRingPolyDecl`
+    #[slot]
     pub fn mk_ring_poly_decl(m: &mut lean_types::monad::CutsatProofM<'_>, p0: lean_types::init::grind::ring::comm_solver::Poly) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_mkRingPolyDecl"(p0, m..12);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.MulEqProof.none.elim`
+    #[slot]
     pub fn none_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::arith::cutsat::proof::MulEqProof, none3: T0) -> T0 = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_MulEqProof_none_elim"(_, t1, _, none3);
     /// `Lean.Meta.Grind.Arith.Cutsat.UnsatProof.collectDecVars`
+    #[slot]
     pub fn unsat_proof_collect_dec_vars(h0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::UnsatProof, a1: &lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>, a2: lean_types::lean::meta::tactic::grind::arith::util::State) -> lean_obj::Obj = "l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_collectDecVars";
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.CooperSplit.toExprProof`
+    #[slot]
     pub fn cooper_split_to_expr_proof(m: &mut lean_types::monad::CutsatProofM<'_>, s0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::CooperSplit) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_CooperSplit_toExprProof"(s0, m..12);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.mkMulEqProof`
+    #[slot]
     pub fn mk_mul_eq_proof(m: &mut lean_types::monad::CutsatProofM<'_>, x0: lean_obj::Nat, a_q1: &lean_types::Option<lean_types::lean::expr::Expr>, cs2: &lean_obj::LArray<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Prod<lean_obj::Int, lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr>>>, c_3: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_mkMulEqProof"(x0, a_q1, cs2, c_3, m..12);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.caching`
+    #[slot]
     pub fn caching<T0: lean_obj::Value>(m: &mut lean_types::monad::CutsatProofM<'_>, c1: &T0, k2: lean_obj::Obj) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_caching"(_, c1, k2, m..12);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.declareInEpoch`
+    #[slot]
     pub fn declare_in_epoch<T0: lean_obj::Value>(m: &mut lean_types::monad::CutsatProofM<'_>, inst1: lean_types::init::prelude::BEq<T0>, inst2: lean_types::init::prelude::Hashable<T0>, proj3: lean_obj::Obj, upd4: lean_obj::Obj, a5: T0) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_declareInEpoch"(_, inst1, inst2, proj3, upd4, a5, m..12);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.mkMulEqProof.go`
+    #[slot]
     pub fn mk_mul_eq_proof_go(m: &mut lean_types::monad::CutsatProofM<'_>, a_q0: &lean_types::Option<lean_types::lean::expr::Expr>, cs1: &lean_obj::LArray<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Prod<lean_obj::Int, lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr>>>, e2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::grind::arith::cutsat::proof::MulEqProof, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_mkMulEqProof_go"(a_q0, cs1, e2, m..12);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.mkPowEqProof`
+    #[slot]
     pub fn mk_pow_eq_proof(m: &mut lean_types::monad::CutsatProofM<'_>, ka0: &lean_obj::Int, ca_q1: lean_types::Option<lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr>, kb2: lean_obj::Nat, cb_q3: lean_types::Option<lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr>, c_4: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_mkPowEqProof"(ka0, ca_q1, kb2, cb_q3, c_4, m..12);
     /// `Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.collectDecVars`
+    #[slot]
     pub fn dvd_cnstr_collect_dec_vars(c_0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstr, a1: &lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>, a2: lean_types::lean::meta::tactic::grind::arith::util::State) -> lean_obj::Obj = "l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstr_collectDecVars";
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.EqCnstr.toExprProof`
+    #[slot]
     pub fn eq_cnstr_to_expr_proof(m: &mut lean_types::monad::CutsatProofM<'_>, c_0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "lean_cutsat_eq_cnstr_to_proof"(c_0, m..12 owned(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11));
     /// `Lean.Meta.Grind.Arith.Cutsat.CooperSplit.collectDecVars`
+    #[slot]
     pub fn cooper_split_collect_dec_vars(s0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::CooperSplit, a1: &lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>, a2: lean_types::lean::meta::tactic::grind::arith::util::State) -> lean_obj::Obj = "l_Lean_Meta_Grind_Arith_Cutsat_CooperSplit_collectDecVars";
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.LeCnstr.toExprProof`
+    #[slot]
     pub fn le_cnstr_to_expr_proof(m: &mut lean_types::monad::CutsatProofM<'_>, c_0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_LeCnstr_toExprProof"(c_0, m..12);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.toExprProof`
+    #[slot]
     pub fn dvd_cnstr_to_expr_proof(m: &mut lean_types::monad::CutsatProofM<'_>, c_0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_DvdCnstr_toExprProof"(c_0, m..12);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Int.Internal.Linear.Poly.denoteExprUsingCurrVars`
+    #[slot]
     pub fn denote_expr_using_curr_vars(m: &mut lean_types::monad::CutsatProofM<'_>, p0: lean_types::init::data::int::linear::Poly) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Int_Internal_Linear_Poly_denoteExprUsingCurrVars"(p0, m..12);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.getContext`
+    #[slot]
     pub fn get_context(m: &mut lean_types::monad::CutsatProofM<'_>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_getContext"(m..12);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.mkModEqProof`
+    #[slot]
     pub fn mk_mod_eq_proof(m: &mut lean_types::monad::CutsatProofM<'_>, k0: &lean_obj::Int, y_q1: lean_types::Option<lean_obj::Nat>, c2: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr, c_3: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_mkModEqProof"(k0, y_q1, c2, c_3, m..12);
 }
 lean_obj::global! {

@@ -2,31 +2,45 @@
 // `Lean.Meta.Tactic.Grind.Arith.Cutsat.Var`: 14 imports.
 lean_obj::import! {
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Var.0.Lean.Meta.Grind.Arith.Cutsat.toPoly.go`
+    #[slot]
     pub fn to_poly_go(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr, p1: lean_types::init::data::int::linear::Poly) -> core::result::Result<lean_types::init::data::int::linear::Poly, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Var_0__Lean_Meta_Grind_Arith_Cutsat_toPoly_go"(e0, p1, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.toPoly`
+    #[slot]
     pub fn to_poly(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::init::data::int::linear::Poly, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_toPoly"(e0, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Var.0.Lean.Meta.Grind.Arith.Cutsat.isNonlinearTerm`
+    #[slot]
     pub fn is_nonlinear_term(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Var_0__Lean_Meta_Grind_Arith_Cutsat_isNonlinearTerm"(e0, m..4);
     /// `Lean.Meta.Grind.Arith.Cutsat.isAdd?`
+    #[slot]
     pub fn is_add_q(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr, report1: bool) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_isAdd_x3f"(e0, report1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Var.0.Lean.Meta.Grind.Arith.Cutsat.registerNonlinearOcc`
+    #[slot]
     pub fn register_nonlinear_occ(m: &mut lean_types::monad::GoalM<'_>, arg0: lean_types::lean::expr::Expr, x1: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Var_0__Lean_Meta_Grind_Arith_Cutsat_registerNonlinearOcc"(arg0, x1, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.isInt`
+    #[slot]
     pub fn is_int(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_isInt"(e0, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.mkVarImpl`
+    #[slot]
     pub fn mk_var_impl(m: &mut lean_types::monad::GoalM<'_>, expr0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Nat, lean_types::lean::exception::Exception> = "lean_grind_cutsat_mk_var"(expr0, m..10 owned(0, 1, 2, 3, 4, 5, 6, 7, 8, 9));
     /// `Lean.Meta.Grind.Arith.Cutsat.isAdd`
+    #[slot]
     pub fn is_add(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_isAdd"(e0, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Var.0.Lean.Meta.Grind.Arith.Cutsat.registerNonlinearOccsAt.go`
+    #[slot]
     pub fn register_nonlinear_occs_at_go(m: &mut lean_types::monad::GoalM<'_>, x0: lean_obj::Nat, e1: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Var_0__Lean_Meta_Grind_Arith_Cutsat_registerNonlinearOccsAt_go"(x0, e1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Var.0.Lean.Meta.Grind.Arith.Cutsat.registerNonlinearOccsAt`
+    #[slot]
     pub fn register_nonlinear_occs_at(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr, x1: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Var_0__Lean_Meta_Grind_Arith_Cutsat_registerNonlinearOccsAt"(e0, x1, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.isMul?`
+    #[slot]
     pub fn is_mul_q(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr, report1: bool) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_obj::Int, lean_types::lean::expr::Expr>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_isMul_x3f"(e0, report1, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.isMul`
+    #[slot]
     pub fn is_mul(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_isMul"(e0, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.propagateNonlinearTerm`
+    #[slot]
     pub fn propagate_nonlinear_term(m: &mut lean_types::monad::GoalM<'_>, y0: lean_obj::Nat, x1: lean_obj::Nat) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "lean_cutsat_propagate_nonlinear"(y0, x1, m..10 owned(0, 1, 2, 3, 4, 5, 6, 7, 8, 9));
     /// `Lean.Meta.Grind.Arith.Cutsat.addMonomial`
+    #[slot]
     pub fn add_monomial(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr, p1: lean_types::init::data::int::linear::Poly) -> core::result::Result<lean_types::init::data::int::linear::Poly, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_addMonomial"(e0, p1, m..10);
 }

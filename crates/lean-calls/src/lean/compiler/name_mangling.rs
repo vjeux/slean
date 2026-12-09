@@ -2,55 +2,81 @@
 // `Lean.Compiler.NameMangling`: 26 imports.
 lean_obj::import! {
     /// `_private.Lean.Compiler.NameMangling.0.Lean.parseLowerHex?.match_1.splitter`
+    #[slot]
     pub fn match_1_splitter<T0: lean_obj::Value>(x1: lean_types::Option<lean_obj::Nat>, h_12: lean_obj::Obj, h_23: lean_obj::Obj) -> T0 = "l___private_Lean_Compiler_NameMangling_0__Lean_parseLowerHex_x3f_match__1_splitter"(_, x1, h_12, h_23);
     /// `_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.nameStart`
+    #[slot]
     pub fn name_start(s0: &lean_obj::LString, p1: &lean_types::init::data::string::defs::StringPos, res2: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name = "l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux_nameStart";
     /// `_private.Lean.Compiler.NameMangling.0.String.digitChar`
+    #[slot]
     pub fn digit_char(n0: u32) -> u32 = "l___private_Lean_Compiler_NameMangling_0__String_digitChar"(n0, _);
     /// `_private.Lean.Compiler.NameMangling.0.Lean.parseLowerHex?`
+    #[slot]
     pub fn parse_lower_hex_q(k0: lean_obj::Nat, s1: &lean_obj::LString, p2: lean_types::init::data::string::defs::StringPos, acc3: lean_obj::Nat) -> lean_types::Option<lean_types::Prod<lean_types::init::data::string::defs::StringPos, lean_obj::Nat>> = "l___private_Lean_Compiler_NameMangling_0__Lean_parseLowerHex_x3f";
     /// `Lean.mkModuleInitializationStem`
+    #[slot]
     pub fn mk_module_initialization_stem(module_name0: lean_types::init::prelude::Name, pkg_q1: &lean_types::Option<lean_obj::LString>) -> lean_obj::LString = "l_Lean_mkModuleInitializationStem";
     /// `Lean.mkMangledBoxedName`
+    #[slot]
     pub fn mk_mangled_boxed_name(s0: lean_obj::LString) -> lean_obj::LString = "lean_mk_mangled_boxed_name";
     /// `_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux`
+    #[slot]
     pub fn demangle_aux(s0: &lean_obj::LString, p01: lean_types::init::data::string::defs::StringPos, res2: lean_types::init::prelude::Name, acc3: lean_obj::LString, ucount4: lean_obj::Nat) -> lean_types::init::prelude::Name = "l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux";
     /// `Lean.mkModuleInitializationFunctionName`
+    #[slot]
     pub fn mk_module_initialization_function_name(module_name0: lean_types::init::prelude::Name, pkg_q1: &lean_types::Option<lean_obj::LString>, phases2: u8) -> lean_obj::LString = "l_Lean_mkModuleInitializationFunctionName";
     /// `_private.Lean.Compiler.NameMangling.0.Lean.checkLowerHex`
+    #[slot]
     pub fn check_lower_hex(a0: lean_obj::Nat, s1: &lean_obj::LString, a2: lean_types::init::data::string::defs::StringPos) -> bool = "l___private_Lean_Compiler_NameMangling_0__Lean_checkLowerHex";
     /// `Lean.mkPackageSymbolPrefix`
+    #[slot]
     pub fn mk_package_symbol_prefix(pkg_q0: &lean_types::Option<lean_obj::LString>) -> lean_obj::LString = "l_Lean_mkPackageSymbolPrefix";
     /// `_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.decodeNum`
+    #[slot]
     pub fn decode_num(s0: &lean_obj::LString, p1: lean_types::init::data::string::defs::StringPos, res2: lean_types::init::prelude::Name, n3: lean_obj::Nat) -> lean_types::init::prelude::Name = "l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux_decodeNum";
     /// `_private.Lean.Compiler.NameMangling.0.Lean.checkDisambiguation`
+    #[slot]
     pub fn check_disambiguation(s0: &lean_obj::LString, p1: lean_types::init::data::string::defs::StringPos) -> bool = "l___private_Lean_Compiler_NameMangling_0__Lean_checkDisambiguation";
     /// `_private.Lean.Compiler.NameMangling.0.Lean.needDisambiguation`
+    #[slot]
     pub fn need_disambiguation(prev0: &lean_types::init::prelude::Name, next1: &lean_obj::LString) -> bool = "l___private_Lean_Compiler_NameMangling_0__Lean_needDisambiguation";
     /// `String.Internal.mangle`
+    #[slot]
     pub fn internal_mangle(s0: &lean_obj::LString) -> lean_obj::LString = "l_String_Internal_mangle";
     /// `_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_1.splitter`
+    #[slot]
     pub fn match_1_splitter_private<T1: lean_obj::Value>(s0: &lean_obj::LString, ch2: u32, x3: lean_types::Option<lean_types::Prod<lean_types::init::data::string::defs::StringPos, lean_obj::Nat>>, h_14: lean_obj::Obj, h_25: lean_obj::Obj) -> T1 = "l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux_match__1_splitter"(s0, _, ch2, x3, h_14, h_25);
     /// `_private.Lean.Compiler.NameMangling.0.Lean.Name.mangleAux`
+    #[slot]
     pub fn name_mangle_aux(a0: lean_types::init::prelude::Name) -> lean_obj::LString = "l___private_Lean_Compiler_NameMangling_0__Lean_Name_mangleAux";
     /// `_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_4.splitter`
+    #[slot]
     pub fn match_4_splitter<T1: lean_obj::Value>(s0: &lean_obj::LString, ch2: u32, x3: lean_types::Option<lean_types::Prod<lean_types::init::data::string::defs::StringPos, lean_obj::Nat>>, h_14: lean_obj::Obj, h_25: lean_obj::Obj) -> T1 = "l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux_match__4_splitter"(s0, _, ch2, x3, h_14, h_25);
     /// `_private.Lean.Compiler.NameMangling.0.Lean.fromHex?`
+    #[slot]
     pub fn from_hex_q(c0: u32) -> lean_types::Option<lean_obj::Nat> = "l___private_Lean_Compiler_NameMangling_0__Lean_fromHex_x3f";
     /// `Lean.Name.demangle?`
+    #[slot]
     pub fn demangle_q(s0: &lean_obj::LString) -> lean_types::Option<lean_types::init::prelude::Name> = "l_Lean_Name_demangle_x3f";
     /// `_private.Lean.Compiler.NameMangling.0.String.pushHex.match_1.splitter`
+    #[slot]
     pub fn match_1_splitter_private_<T0: lean_obj::Value>(n1: &lean_obj::Nat, h_12: lean_obj::Obj, h_23: lean_obj::Obj) -> T0 = "l___private_Lean_Compiler_NameMangling_0__String_pushHex_match__1_splitter"(_, n1, h_12, h_23);
     /// `_private.Lean.Compiler.NameMangling.0.String.mangleAux`
+    #[slot]
     pub fn string_mangle_aux(s0: &lean_obj::LString, pos1: lean_types::init::data::string::defs::StringPos, r2: lean_obj::LString) -> lean_obj::LString = "l___private_Lean_Compiler_NameMangling_0__String_mangleAux";
     /// `_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_6.splitter`
+    #[slot]
     pub fn match_6_splitter<T1: lean_obj::Value>(s0: &lean_obj::LString, ch2: u32, x3: lean_types::Option<lean_types::Prod<lean_types::init::data::string::defs::StringPos, lean_obj::Nat>>, h_14: lean_obj::Obj, h_25: lean_obj::Obj) -> T1 = "l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux_match__6_splitter"(s0, _, ch2, x3, h_14, h_25);
     /// `Lean.Name.demangle`
+    #[slot]
     pub fn demangle(s0: &lean_obj::LString) -> lean_types::init::prelude::Name = "l_Lean_Name_demangle";
     /// `Lean.Name.mangle`
+    #[slot]
     pub fn name_mangle(n0: lean_types::init::prelude::Name, pre1: lean_obj::LString) -> lean_obj::LString = "l_Lean_Name_mangle";
     /// `_private.Lean.Compiler.NameMangling.0.String.pushHex`
+    #[slot]
     pub fn push_hex(n0: lean_obj::Nat, val1: u32, s2: lean_obj::LString) -> lean_obj::LString = "l___private_Lean_Compiler_NameMangling_0__String_pushHex";
     /// `Lean.mkModuleInitializationPrefix`
+    #[slot]
     pub fn mk_module_initialization_prefix(phases0: u8) -> lean_obj::LString = "l_Lean_mkModuleInitializationPrefix";
 }

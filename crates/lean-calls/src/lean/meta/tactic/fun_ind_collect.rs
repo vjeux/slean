@@ -2,28 +2,40 @@
 // `Lean.Meta.Tactic.FunIndCollect`: 12 imports.
 lean_obj::import! {
     /// `_private.Lean.Meta.Tactic.FunIndCollect.0.Lean.Meta.FunInd.Collector.main.go`
+    #[slot]
     pub fn go(mvar_id0: lean_types::lean::expr::MVarId, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Obj>, a2: &lean_types::lean::meta::tactic::fun_ind_info::FunIndInfo, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::fun_ind_collect::SeenCalls>, a4: &lean_types::lean::meta::basic::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_FunIndCollect_0__Lean_Meta_FunInd_Collector_main_go";
     /// `Lean.Meta.FunInd.SeenCalls.uniques`
+    #[slot]
     pub fn uniques(calls0: &lean_types::lean::meta::tactic::fun_ind_collect::SeenCalls) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name> = "l_Lean_Meta_FunInd_SeenCalls_uniques";
     /// `Lean.Meta.FunInd.Collector.visit`
+    #[slot]
     pub fn visit(e0: lean_types::lean::expr::Expr, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Obj>, a2: &lean_types::lean::meta::tactic::fun_ind_info::FunIndInfo, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::fun_ind_collect::SeenCalls>, a4: &lean_types::lean::meta::basic::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_FunInd_Collector_visit";
     /// `Lean.Meta.FunInd.instBEqCall.beq`
+    #[slot]
     pub fn beq(x0: &lean_types::lean::meta::tactic::fun_ind_collect::Call, x1: &lean_types::lean::meta::tactic::fun_ind_collect::Call) -> bool = "l_Lean_Meta_FunInd_instBEqCall_beq";
     /// `_private.Lean.Meta.Tactic.FunIndCollect.0.Lean.Meta.FunInd.collect.unsafe_1`
+    #[slot]
     pub fn unsafe_1(m: &mut lean_types::monad::MetaM<'_>, needle0: lean_types::lean::meta::tactic::fun_ind_info::FunIndInfo, mvar_id1: lean_types::lean::expr::MVarId) -> core::result::Result<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_FunIndCollect_0__Lean_Meta_FunInd_collect_unsafe__1"(needle0, mvar_id1, m..4);
     /// `Lean.Meta.FunInd.Collector.saveFunInd`
+    #[slot]
     pub fn save_fun_ind(e0: lean_types::lean::expr::Expr, fun_ind_info1: lean_types::lean::meta::tactic::fun_ind_info::FunIndInfo, args2: &lean_obj::LArray<lean_types::lean::expr::Expr>, a3: &lean_types::lean::meta::tactic::fun_ind_info::FunIndInfo, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::fun_ind_collect::SeenCalls>, a5: &lean_types::lean::meta::basic::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a7: &lean_types::lean::core_m::Context, a8: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_FunInd_Collector_saveFunInd";
     /// `Lean.Meta.FunInd.Collector.main`
+    #[slot]
     pub fn main(m: &mut lean_types::monad::MetaM<'_>, needle0: lean_types::lean::meta::tactic::fun_ind_info::FunIndInfo, mvar_id1: lean_types::lean::expr::MVarId) -> core::result::Result<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_FunInd_Collector_main"(needle0, mvar_id1, m..4);
     /// `Lean.Meta.FunInd.SeenCalls.isEmpty`
+    #[slot]
     pub fn is_empty(sc0: &lean_types::lean::meta::tactic::fun_ind_collect::SeenCalls) -> bool = "l_Lean_Meta_FunInd_SeenCalls_isEmpty";
     /// `Lean.Meta.FunInd.Collector.visitApp`
+    #[slot]
     pub fn visit_app(e0: lean_types::lean::expr::Expr, fun_ind_info1: lean_types::lean::meta::tactic::fun_ind_info::FunIndInfo, args2: &lean_obj::LArray<lean_types::lean::expr::Expr>, a3: &lean_types::lean::meta::tactic::fun_ind_info::FunIndInfo, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::fun_ind_collect::SeenCalls>, a5: &lean_types::lean::meta::basic::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a7: &lean_types::lean::core_m::Context, a8: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_FunInd_Collector_visitApp";
     /// `Lean.Meta.FunInd.SeenCalls.push`
+    #[slot]
     pub fn push(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr, fun_ind_info1: lean_types::lean::meta::tactic::fun_ind_info::FunIndInfo, args2: &lean_obj::LArray<lean_types::lean::expr::Expr>, calls3: lean_types::lean::meta::tactic::fun_ind_collect::SeenCalls) -> core::result::Result<lean_types::lean::meta::tactic::fun_ind_collect::SeenCalls, lean_types::lean::exception::Exception> = "l_Lean_Meta_FunInd_SeenCalls_push"(e0, fun_ind_info1, args2, calls3, m..4);
     /// `Lean.Meta.FunInd.instHashableCall.hash`
+    #[slot]
     pub fn hash(x0: &lean_types::lean::meta::tactic::fun_ind_collect::Call) -> u64 = "l_Lean_Meta_FunInd_instHashableCall_hash";
     /// `Lean.Meta.FunInd.collect`
+    #[slot]
     pub fn collect(m: &mut lean_types::monad::MetaM<'_>, needle0: lean_types::lean::meta::tactic::fun_ind_info::FunIndInfo, mvar_id1: lean_types::lean::expr::MVarId) -> core::result::Result<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_FunInd_collect"(needle0, mvar_id1, m..4);
 }
 lean_obj::global! {

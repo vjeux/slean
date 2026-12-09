@@ -19,16 +19,22 @@
 // skipped `Lean.Meta.registerSimpAttr._auto_1`: an auxiliary declaration (`_auto_1`)
 lean_obj::import! {
     /// `Lean.Meta.getSEvalTheorems`
+    #[slot]
     pub fn get_s_eval_theorems(m: &mut lean_types::monad::CoreM<'_>) -> core::result::Result<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, lean_types::lean::exception::Exception> = "l_Lean_Meta_getSEvalTheorems"(m..2);
     /// `Lean.Meta.mkSimpAttr`
+    #[slot]
     pub fn mk_simp_attr(attr_name0: lean_types::init::prelude::Name, attr_descr1: lean_obj::LString, ext2: lean_obj::Obj, r_ref3: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Meta_mkSimpAttr";
     /// `Lean.Meta.addDeclToUnfold`
+    #[slot]
     pub fn add_decl_to_unfold(m: &mut lean_types::monad::MetaM<'_>, ext0: lean_obj::Obj, decl_name1: lean_types::init::prelude::Name, post2: bool, inv3: bool, prio4: lean_obj::Nat, attr_kind5: u8) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_addDeclToUnfold"(ext0, decl_name1, post2, inv3, prio4, attr_kind5, m..4);
     /// `Lean.Meta.Simp.Context.mkDefault`
+    #[slot]
     pub fn mk_default(m: &mut lean_types::monad::MetaM<'_>) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Context, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_Context_mkDefault"(m..4);
     /// `Lean.Meta.registerSimpAttr`
+    #[slot]
     pub fn register_simp_attr(attr_name0: lean_types::init::prelude::Name, attr_descr1: lean_obj::LString, r_ref2: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Meta_registerSimpAttr";
     /// `Lean.Meta.getSimpTheorems`
+    #[slot]
     pub fn get_simp_theorems(m: &mut lean_types::monad::CoreM<'_>) -> core::result::Result<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, lean_types::lean::exception::Exception> = "l_Lean_Meta_getSimpTheorems"(m..2);
 }
 lean_obj::global! {

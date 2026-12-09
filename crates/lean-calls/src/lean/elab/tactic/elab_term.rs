@@ -2,116 +2,172 @@
 // `Lean.Elab.Tactic.ElabTerm`: 56 imports.
 lean_obj::import! {
     /// `_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.evalConstructor._regBuiltin.Lean.Elab.Tactic.evalConstructor_1`
+    #[slot]
     pub fn eval_constructor_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalConstructor___regBuiltin_Lean_Elab_Tactic_evalConstructor__1";
     /// `Lean.Elab.Tactic.collectFreshMVars`
+    #[slot]
     pub fn collect_fresh_m_vars<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, T0>, k3: T0) -> T0 = "l_Lean_Elab_Tactic_collectFreshMVars"(_, inst1, inst2, k3);
     /// `Lean.Elab.Tactic.evalSpecialize`
+    #[slot]
     pub fn eval_specialize(m: &mut lean_types::monad::TacticM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_evalSpecialize"(a0, m..8);
     /// `Lean.Elab.Tactic.runTermElab`
+    #[slot]
     pub fn run_term_elab<T0: lean_obj::Value>(m: &mut lean_types::monad::TacticM<'_>, k1: lean_obj::Obj, may_postpone2: bool) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_runTermElab"(_, k1, may_postpone2, m..8);
     /// `Lean.Elab.Tactic.getFVarId`
+    #[slot]
     pub fn get_f_var_id(m: &mut lean_types::monad::TacticM<'_>, id0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::lean::expr::FVarId, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_getFVarId"(id0, m..8);
     /// `_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.evalWithReducibleAndInstances._regBuiltin.Lean.Elab.Tactic.evalWithReducibleAndInstances.declRange_3`
+    #[slot]
     pub fn eval_with_reducible_and_instances_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalWithReducibleAndInstances___regBuiltin_Lean_Elab_Tactic_evalWithReducibleAndInstances_declRange__3";
     /// `Lean.Elab.Tactic.sortMVarIdsByIndex`
+    #[slot]
     pub fn sort_m_var_ids_by_index<T0: lean_obj::Value>(inst1: lean_types::lean::metavar_context::MonadMCtx<T0>, inst2: lean_types::init::prelude::Monad<T0>, mvar_ids3: lean_obj::LArray<lean_types::lean::expr::MVarId>) -> T0 = "l_Lean_Elab_Tactic_sortMVarIdsByIndex"(_, inst1, inst2, mvar_ids3);
     /// `Lean.Elab.Tactic.elabTermWithHoles`
+    #[slot]
     pub fn elab_term_with_holes(m: &mut lean_types::monad::TacticM<'_>, stx0: lean_types::init::prelude::Syntax, expected_type_q1: lean_types::Option<lean_types::lean::expr::Expr>, tag_suffix2: lean_types::init::prelude::Name, allow_natural_holes3: bool, parent_tag_q4: lean_types::Option<lean_types::init::prelude::Name>) -> core::result::Result<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::List<lean_types::lean::expr::MVarId>>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_elabTermWithHoles"(stx0, expected_type_q1, tag_suffix2, allow_natural_holes3, parent_tag_q4, m..8);
     /// `_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.instEvalExprConstructorConfig.evalExpr`
+    #[slot]
     pub fn eval_expr(m: &mut lean_types::monad::MetaM<'_>, a0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_instEvalExprConstructorConfig_evalExpr"(a0, m..4);
     /// `_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.evalRefine'._regBuiltin.Lean.Elab.Tactic.evalRefine'_1`
+    #[slot]
     pub fn eval_refine_prime_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalRefine_x27___regBuiltin_Lean_Elab_Tactic_evalRefine_x27__1";
     /// `Lean.Elab.Tactic.closeMainGoalUsing`
+    #[slot]
     pub fn close_main_goal_using(m: &mut lean_types::monad::TacticM<'_>, tac_name0: lean_types::init::prelude::Name, x1: lean_obj::Obj, check_new_unassigned2: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_closeMainGoalUsing"(tac_name0, x1, check_new_unassigned2, m..8);
     /// `_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.evalExact._regBuiltin.Lean.Elab.Tactic.evalExact.declRange_3`
+    #[slot]
     pub fn eval_exact_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalExact___regBuiltin_Lean_Elab_Tactic_evalExact_declRange__3";
     /// `Lean.Elab.Tactic.evalConstructor`
+    #[slot]
     pub fn eval_constructor(m: &mut lean_types::monad::TacticM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_evalConstructor"(a0, m..8);
     /// `Lean.Elab.Tactic.getFVarIds`
+    #[slot]
     pub fn get_f_var_ids(m: &mut lean_types::monad::TacticM<'_>, ids0: lean_obj::LArray<lean_types::init::prelude::Syntax>) -> core::result::Result<lean_obj::LArray<lean_types::lean::expr::FVarId>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_getFVarIds"(ids0, m..8);
     /// `Lean.Elab.Tactic.sortMVarIdArrayByIndex`
+    #[slot]
     pub fn sort_m_var_id_array_by_index<T0: lean_obj::Value>(inst1: lean_types::lean::metavar_context::MonadMCtx<T0>, inst2: lean_types::init::prelude::Monad<T0>, mvar_ids3: lean_obj::LArray<lean_types::lean::expr::MVarId>) -> T0 = "l_Lean_Elab_Tactic_sortMVarIdArrayByIndex"(_, inst1, inst2, mvar_ids3);
     /// `_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.evalWithReducibleAndInstances._regBuiltin.Lean.Elab.Tactic.evalWithReducibleAndInstances_1`
+    #[slot]
     pub fn eval_with_reducible_and_instances_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalWithReducibleAndInstances___regBuiltin_Lean_Elab_Tactic_evalWithReducibleAndInstances__1";
     /// `Lean.Elab.Tactic.evalApply`
+    #[slot]
     pub fn eval_apply(m: &mut lean_types::monad::TacticM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_evalApply"(a0, m..8);
     /// `_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.withCollectingNewGoalsFrom.go`
+    #[slot]
     pub fn with_collecting_new_goals_from_go(m: &mut lean_types::monad::TacticM<'_>, k0: lean_obj::Obj, parent_tag1: lean_types::init::prelude::Name, tag_suffix2: lean_types::init::prelude::Name, allow_natural_holes3: bool) -> core::result::Result<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::List<lean_types::lean::expr::MVarId>>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_withCollectingNewGoalsFrom_go"(k0, parent_tag1, tag_suffix2, allow_natural_holes3, m..8);
     /// `Lean.Elab.Tactic.elabTerm`
+    #[slot]
     pub fn elab_term(m: &mut lean_types::monad::TacticM<'_>, stx0: lean_types::init::prelude::Syntax, expected_type_q1: lean_types::Option<lean_types::lean::expr::Expr>, may_postpone2: bool) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_elabTerm"(stx0, expected_type_q1, may_postpone2, m..8);
     /// `Lean.Elab.Tactic.elabAsFVar`
+    #[slot]
     pub fn elab_as_f_var(m: &mut lean_types::monad::TacticM<'_>, stx0: lean_types::init::prelude::Syntax, user_name_q1: lean_types::Option<lean_types::init::prelude::Name>) -> core::result::Result<lean_types::lean::expr::FVarId, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_elabAsFVar"(stx0, user_name_q1, m..8);
     /// `_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.evalWithReducible._regBuiltin.Lean.Elab.Tactic.evalWithReducible_1`
+    #[slot]
     pub fn eval_with_reducible_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalWithReducible___regBuiltin_Lean_Elab_Tactic_evalWithReducible__1";
     /// `Lean.Elab.Tactic.evalWithReducible`
+    #[slot]
     pub fn eval_with_reducible(m: &mut lean_types::monad::TacticM<'_>, a0: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_evalWithReducible"(a0, m..8);
     /// `_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.evalSpecialize._regBuiltin.Lean.Elab.Tactic.evalSpecialize_1`
+    #[slot]
     pub fn eval_specialize_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalSpecialize___regBuiltin_Lean_Elab_Tactic_evalSpecialize__1";
     /// `_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.evalWithUnfoldingNone._regBuiltin.Lean.Elab.Tactic.evalWithUnfoldingNone_1`
+    #[slot]
     pub fn eval_with_unfolding_none_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalWithUnfoldingNone___regBuiltin_Lean_Elab_Tactic_evalWithUnfoldingNone__1";
     /// `_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.runTermElab.go`
+    #[slot]
     pub fn run_term_elab_go<T0: lean_obj::Value>(m: &mut lean_types::monad::TermM<'_>, k1: lean_obj::Obj, may_postpone2: bool) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_runTermElab_go"(_, k1, may_postpone2, m..6);
     /// `Lean.Elab.Tactic.evalWithReducibleAndInstances`
+    #[slot]
     pub fn eval_with_reducible_and_instances(m: &mut lean_types::monad::TacticM<'_>, a0: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_evalWithReducibleAndInstances"(a0, m..8);
     /// `_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.evalExact._regBuiltin.Lean.Elab.Tactic.evalExact_1`
+    #[slot]
     pub fn eval_exact_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalExact___regBuiltin_Lean_Elab_Tactic_evalExact__1";
     /// `Lean.Elab.Tactic.elabTermEnsuringType`
+    #[slot]
     pub fn elab_term_ensuring_type(m: &mut lean_types::monad::TacticM<'_>, stx0: lean_types::init::prelude::Syntax, expected_type_q1: lean_types::Option<lean_types::lean::expr::Expr>, may_postpone2: bool) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_elabTermEnsuringType"(stx0, expected_type_q1, may_postpone2, m..8);
     /// `Lean.Elab.Tactic.evalWithImplicit`
+    #[slot]
     pub fn eval_with_implicit(m: &mut lean_types::monad::TacticM<'_>, a0: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_evalWithImplicit"(a0, m..8);
     /// `Lean.Elab.Tactic.elabTermForApply`
+    #[slot]
     pub fn elab_term_for_apply(m: &mut lean_types::monad::TacticM<'_>, stx0: lean_types::init::prelude::Syntax, may_postpone1: bool) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_elabTermForApply"(stx0, may_postpone1, m..8);
     /// `_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.evalWithImplicit._regBuiltin.Lean.Elab.Tactic.evalWithImplicit_1`
+    #[slot]
     pub fn eval_with_implicit_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalWithImplicit___regBuiltin_Lean_Elab_Tactic_evalWithImplicit__1";
     /// `Lean.Elab.Tactic.refineCore`
+    #[slot]
     pub fn refine_core(m: &mut lean_types::monad::TacticM<'_>, stx0: lean_types::init::prelude::Syntax, tag_suffix1: lean_types::init::prelude::Name, allow_natural_holes2: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_refineCore"(stx0, tag_suffix1, allow_natural_holes2, m..8);
     /// `_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.evalApply._regBuiltin.Lean.Elab.Tactic.evalApply.declRange_3`
+    #[slot]
     pub fn eval_apply_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalApply___regBuiltin_Lean_Elab_Tactic_evalApply_declRange__3";
     /// `Lean.Elab.Tactic.evalWithUnfoldingAll`
+    #[slot]
     pub fn eval_with_unfolding_all(m: &mut lean_types::monad::TacticM<'_>, a0: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_evalWithUnfoldingAll"(a0, m..8);
     /// `Lean.Elab.Tactic.evalWithUnfoldingNone`
+    #[slot]
     pub fn eval_with_unfolding_none(m: &mut lean_types::monad::TacticM<'_>, a0: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_evalWithUnfoldingNone"(a0, m..8);
     /// `_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.evalWithReducible._regBuiltin.Lean.Elab.Tactic.evalWithReducible.declRange_3`
+    #[slot]
     pub fn eval_with_reducible_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalWithReducible___regBuiltin_Lean_Elab_Tactic_evalWithReducible_declRange__3";
     /// `Lean.Elab.Tactic.evalRename`
+    #[slot]
     pub fn eval_rename(m: &mut lean_types::monad::TacticM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_evalRename"(a0, m..8);
     /// `Lean.Elab.Tactic.logUnassignedAndAbort`
+    #[slot]
     pub fn log_unassigned_and_abort(m: &mut lean_types::monad::TacticM<'_>, mvar_ids0: &lean_obj::LArray<lean_types::lean::expr::MVarId>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_logUnassignedAndAbort"(mvar_ids0, m..8);
     /// `_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.evalConstructorCore`
+    #[slot]
     pub fn eval_constructor_core(m: &mut lean_types::monad::TacticM<'_>, stx0: lean_types::init::prelude::Syntax, cfg1: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalConstructorCore"(stx0, cfg1, m..8);
     /// `_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.evalWithUnfoldingAll._regBuiltin.Lean.Elab.Tactic.evalWithUnfoldingAll_1`
+    #[slot]
     pub fn eval_with_unfolding_all_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalWithUnfoldingAll___regBuiltin_Lean_Elab_Tactic_evalWithUnfoldingAll__1";
     /// `_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.evalRefine._regBuiltin.Lean.Elab.Tactic.evalRefine_1`
+    #[slot]
     pub fn eval_refine_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalRefine___regBuiltin_Lean_Elab_Tactic_evalRefine__1";
     /// `_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.evalRefine'._regBuiltin.Lean.Elab.Tactic.evalRefine'.declRange_3`
+    #[slot]
     pub fn eval_refine_prime_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalRefine_x27___regBuiltin_Lean_Elab_Tactic_evalRefine_x27_declRange__3";
     /// `_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.evalSpecialize._regBuiltin.Lean.Elab.Tactic.evalSpecialize.declRange_3`
+    #[slot]
     pub fn eval_specialize_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalSpecialize___regBuiltin_Lean_Elab_Tactic_evalSpecialize_declRange__3";
     /// `Lean.Elab.Tactic.withCollectingNewGoalsFrom`
+    #[slot]
     pub fn with_collecting_new_goals_from(m: &mut lean_types::monad::TacticM<'_>, k0: lean_obj::Obj, parent_tag1: lean_types::init::prelude::Name, tag_suffix2: lean_types::init::prelude::Name, allow_natural_holes3: bool) -> core::result::Result<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::List<lean_types::lean::expr::MVarId>>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_withCollectingNewGoalsFrom"(k0, parent_tag1, tag_suffix2, allow_natural_holes3, m..8);
     /// `_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.evalRefine._regBuiltin.Lean.Elab.Tactic.evalRefine.declRange_3`
+    #[slot]
     pub fn eval_refine_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalRefine___regBuiltin_Lean_Elab_Tactic_evalRefine_declRange__3";
     /// `_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.evalRename._regBuiltin.Lean.Elab.Tactic.evalRename_1`
+    #[slot]
     pub fn eval_rename_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalRename___regBuiltin_Lean_Elab_Tactic_evalRename__1";
     /// `_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.evalApply._regBuiltin.Lean.Elab.Tactic.evalApply_1`
+    #[slot]
     pub fn eval_apply_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalApply___regBuiltin_Lean_Elab_Tactic_evalApply__1";
     /// `Lean.Elab.Tactic.evalRefine`
+    #[slot]
     pub fn eval_refine(m: &mut lean_types::monad::TacticM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_evalRefine"(a0, m..8);
     /// `_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.evalRename._regBuiltin.Lean.Elab.Tactic.evalRename.declRange_3`
+    #[slot]
     pub fn eval_rename_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalRename___regBuiltin_Lean_Elab_Tactic_evalRename_declRange__3";
     /// `_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.evalWithUnfoldingAll._regBuiltin.Lean.Elab.Tactic.evalWithUnfoldingAll.declRange_3`
+    #[slot]
     pub fn eval_with_unfolding_all_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalWithUnfoldingAll___regBuiltin_Lean_Elab_Tactic_evalWithUnfoldingAll_declRange__3";
     /// `Lean.Elab.Tactic.evalExact`
+    #[slot]
     pub fn eval_exact(m: &mut lean_types::monad::TacticM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_evalExact"(a0, m..8);
     /// `Lean.Elab.Tactic.evalRefine'`
+    #[slot]
     pub fn eval_refine_prime(m: &mut lean_types::monad::TacticM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_evalRefine_x27"(a0, m..8);
     /// `Lean.Elab.Tactic.elabConstructorConfig`
+    #[slot]
     pub fn elab_constructor_config(m: &mut lean_types::monad::TacticM<'_>, cfg0: lean_types::init::prelude::Syntax, init1: bool, log_exceptions2: bool) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_elabConstructorConfig"(cfg0, init1, log_exceptions2, m..8);
     /// `Lean.Elab.Tactic.filterOldMVars`
+    #[slot]
     pub fn filter_old_m_vars(m: &mut lean_types::monad::MetaM<'_>, mvar_ids0: &lean_obj::LArray<lean_types::lean::expr::MVarId>, mvar_counter_saved1: &lean_obj::Nat) -> core::result::Result<lean_obj::LArray<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_filterOldMVars"(mvar_ids0, mvar_counter_saved1, m..4);
     /// `_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.evalConstructor._regBuiltin.Lean.Elab.Tactic.evalConstructor.declRange_3`
+    #[slot]
     pub fn eval_constructor_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalConstructor___regBuiltin_Lean_Elab_Tactic_evalConstructor_declRange__3";
     /// `Lean.Elab.Tactic.evalApplyLikeTactic`
+    #[slot]
     pub fn eval_apply_like_tactic(m: &mut lean_types::monad::TacticM<'_>, tac0: lean_obj::Obj, e1: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_evalApplyLikeTactic"(tac0, e1, m..8);
 }
 lean_obj::global! {

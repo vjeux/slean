@@ -30,134 +30,199 @@
 // skipped `_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.initFn._closed_2._@.Lean.Meta.Tactic.Simp.Main.3634004939._hygCtx._hyg.4`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.doNotVisitOfNat`
+    #[slot]
     pub fn do_not_visit_of_nat(m: &mut lean_types::monad::MetaSimpM<'_>, a0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::transform::TransformStep, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Simp_Main_0__Lean_Meta_Simp_doNotVisitOfNat"(a0, m..7);
     /// `Lean.Meta.Simp.cacheResult`
+    #[slot]
     pub fn cache_result(m: &mut lean_types::monad::MetaSimpM<'_>, e0: lean_types::lean::expr::Expr, cfg1: &lean_types::init::meta_types::SimpConfig, r2: lean_types::lean::meta::tactic::simp::types::Result) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Result, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_cacheResult"(e0, cfg1, r2, m..7);
     /// `Lean.Meta.Simp.simpConst`
+    #[slot]
     pub fn simp_const(m: &mut lean_types::monad::MetaSimpM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Result, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_simpConst"(e0, m..7);
     /// `Lean.Meta.dsimpGoal`
+    #[slot]
     pub fn dsimp_goal(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, ctx1: lean_types::lean::meta::tactic::simp::types::Context, simprocs2: lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, simplify_target3: bool, fvar_ids_to_simp4: lean_obj::LArray<lean_types::lean::expr::FVarId>, stats5: lean_types::lean::meta::tactic::simp::types::Stats) -> core::result::Result<lean_types::Prod<lean_types::Option<lean_types::lean::expr::MVarId>, lean_types::lean::meta::tactic::simp::types::Stats>, lean_types::lean::exception::Exception> = "l_Lean_Meta_dsimpGoal"(mvar_id0, ctx1, simprocs2, simplify_target3, fvar_ids_to_simp4, stats5, m..4);
     /// `Lean.Meta.dsimp`
+    #[slot]
     pub fn dsimp(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr, ctx1: lean_types::lean::meta::tactic::simp::types::Context, simprocs2: lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, stats3: lean_types::lean::meta::tactic::simp::types::Stats) -> core::result::Result<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::meta::tactic::simp::types::Stats>, lean_types::lean::exception::Exception> = "l_Lean_Meta_dsimp"(e0, ctx1, simprocs2, stats3, m..4);
     /// `_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.unfoldDefinitionAny?`
+    #[slot]
     pub fn unfold_definition_any_q(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Simp_Main_0__Lean_Meta_Simp_unfoldDefinitionAny_x3f"(e0, m..4);
     /// `Lean.Meta.applySimpResultToFVarId`
+    #[slot]
     pub fn apply_simp_result_to_f_var_id(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, fvar_id1: lean_types::lean::expr::FVarId, r2: lean_types::lean::meta::tactic::simp::types::Result, may_close_goal3: bool) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_applySimpResultToFVarId"(mvar_id0, fvar_id1, r2, may_close_goal3, m..4);
     /// `Lean.Meta.simpGoal`
+    #[slot]
     pub fn simp_goal(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, ctx1: lean_types::lean::meta::tactic::simp::types::Context, simprocs2: lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, discharge_q3: lean_types::Option<lean_obj::Obj>, simplify_target4: bool, fvar_ids_to_simp5: lean_obj::LArray<lean_types::lean::expr::FVarId>, stats6: lean_types::lean::meta::tactic::simp::types::Stats) -> core::result::Result<lean_types::Prod<lean_types::Option<lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::FVarId>, lean_types::lean::expr::MVarId>>, lean_types::lean::meta::tactic::simp::types::Stats>, lean_types::lean::exception::Exception> = "l_Lean_Meta_simpGoal"(mvar_id0, ctx1, simprocs2, discharge_q3, simplify_target4, fvar_ids_to_simp5, stats6, m..4);
     /// `_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.reduceFVar`
+    #[slot]
     pub fn reduce_f_var(m: &mut lean_types::monad::MetaSimpM<'_>, cfg0: &lean_types::init::meta_types::SimpConfig, thms1: &lean_obj::LArray<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems>, e2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Simp_Main_0__Lean_Meta_Simp_reduceFVar"(cfg0, thms1, e2, m..7);
     /// `_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.isMatchDef`
+    #[slot]
     pub fn is_match_def(m: &mut lean_types::monad::CoreM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Simp_Main_0__Lean_Meta_Simp_isMatchDef"(decl_name0, m..2);
     /// `Lean.Meta.Simp.lambdaTelescopeDSimp`
+    #[slot]
     pub fn lambda_telescope_d_simp<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaSimpM<'_>, e1: lean_types::lean::expr::Expr, k2: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_lambdaTelescopeDSimp"(_, e1, k2, m..7);
     /// `Lean.Meta.Simp.simpLambda`
+    #[slot]
     pub fn simp_lambda(m: &mut lean_types::monad::MetaSimpM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Result, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_simpLambda"(e0, m..7);
     /// `Lean.Meta.Simp.isOfNatNatLit`
+    #[slot]
     pub fn is_of_nat_nat_lit(e0: &lean_types::lean::expr::Expr) -> bool = "l_Lean_Meta_Simp_isOfNatNatLit";
     /// `Lean.Meta.Simp.main`
+    #[slot]
     pub fn main(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr, ctx1: lean_types::lean::meta::tactic::simp::types::Context, stats2: lean_types::lean::meta::tactic::simp::types::Stats, methods3: lean_types::lean::meta::tactic::simp::types::Methods) -> core::result::Result<lean_types::Prod<lean_types::lean::meta::tactic::simp::types::Result, lean_types::lean::meta::tactic::simp::types::Stats>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_main"(e0, ctx1, stats2, methods3, m..4);
     /// `Lean.Meta.Simp.withCatchingRuntimeEx`
+    #[slot]
     pub fn with_catching_runtime_ex<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaSimpM<'_>, x1: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_withCatchingRuntimeEx"(_, x1, m..7);
     /// `Lean.Meta.Simp.simpProj`
+    #[slot]
     pub fn simp_proj(m: &mut lean_types::monad::MetaSimpM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Result, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_simpProj"(e0, m..7);
     /// `Lean.Meta.Simp.simpApp`
+    #[slot]
     pub fn simp_app(m: &mut lean_types::monad::MetaSimpM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Result, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_simpApp"(e0, m..7);
     /// `Lean.Meta.Simp.processCongrHypothesis`
+    #[slot]
     pub fn process_congr_hypothesis(m: &mut lean_types::monad::MetaSimpM<'_>, h0: lean_types::lean::expr::Expr, h_type1: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_processCongrHypothesis"(h0, h_type1, m..7);
     /// `Lean.Meta.Simp.visitFn`
+    #[slot]
     pub fn visit_fn(m: &mut lean_types::monad::MetaSimpM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Result, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_visitFn"(e0, m..7);
     /// `Lean.Meta.Simp.trySimpCongrTheorem?`
+    #[slot]
     pub fn try_simp_congr_theorem_q(m: &mut lean_types::monad::MetaSimpM<'_>, c0: lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem, e1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::meta::tactic::simp::types::Result>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_trySimpCongrTheorem_x3f"(c0, e1, m..7);
     /// `_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.dsimpImpl`
+    #[slot]
     pub fn dsimp_impl(m: &mut lean_types::monad::MetaSimpM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "lean_dsimp"(e0, m..7 owned(0, 1, 2, 3, 4, 5, 6));
     /// `Lean.Meta.applySimpResult`
+    #[slot]
     pub fn apply_simp_result(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, val1: lean_types::lean::expr::Expr, r_type2: lean_types::lean::expr::Expr, r3: lean_types::lean::meta::tactic::simp::types::Result, may_close_goal4: bool) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_applySimpResult"(mvar_id0, val1, r_type2, r3, may_close_goal4, m..4);
     /// `_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.simpLoop.visitPost`
+    #[slot]
     pub fn visit_post(m: &mut lean_types::monad::MetaSimpM<'_>, e0: lean_types::lean::expr::Expr, cfg1: &lean_types::init::meta_types::SimpConfig, r2: lean_types::lean::meta::tactic::simp::types::Result) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Result, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Simp_Main_0__Lean_Meta_Simp_simpLoop_visitPost"(e0, cfg1, r2, m..7);
     /// `_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.reduceStep`
+    #[slot]
     pub fn reduce_step(m: &mut lean_types::monad::MetaSimpM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Simp_Main_0__Lean_Meta_Simp_reduceStep"(e0, m..7);
     /// `Lean.Meta.Simp.mainCore`
+    #[slot]
     pub fn main_core(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr, ctx1: lean_types::lean::meta::tactic::simp::types::Context, s2: lean_types::lean::meta::tactic::simp::types::State, methods3: lean_types::lean::meta::tactic::simp::types::Methods) -> core::result::Result<lean_types::Prod<lean_types::lean::meta::tactic::simp::types::Result, lean_types::lean::meta::tactic::simp::types::State>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_mainCore"(e0, ctx1, s2, methods3, m..4);
     /// `Lean.Meta.Simp.simpStep`
+    #[slot]
     pub fn simp_simp_step(m: &mut lean_types::monad::MetaSimpM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Result, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_simpStep"(e0, m..7);
     /// `_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.isMatchDef.go`
+    #[slot]
     pub fn is_match_def_go(env0: lean_types::lean::environment::LeanEnvironment, e1: lean_types::lean::expr::Expr) -> bool = "l___private_Lean_Meta_Tactic_Simp_Main_0__Lean_Meta_Simp_isMatchDef_go";
     /// `_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.recordSimpUses`
+    #[slot]
     pub fn record_simp_uses(m: &mut lean_types::monad::MetaM<'_>, s0: &lean_types::lean::meta::tactic::simp::types::State) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Simp_Main_0__Lean_Meta_Simp_recordSimpUses"(s0, m..4);
     /// `Lean.Meta.Simp.simpImpl`
+    #[slot]
     pub fn simp_impl(m: &mut lean_types::monad::MetaSimpM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Result, lean_types::lean::exception::Exception> = "lean_simp"(e0, m..7 owned(0, 1, 2, 3, 4, 5, 6));
     /// `Lean.Meta.simpCore`
+    #[slot]
     pub fn simp_core(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr, ctx1: lean_types::lean::meta::tactic::simp::types::Context, simprocs2: lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, discharge_q3: lean_types::Option<lean_obj::Obj>, s4: lean_types::lean::meta::tactic::simp::types::State) -> core::result::Result<lean_types::Prod<lean_types::lean::meta::tactic::simp::types::Result, lean_types::lean::meta::tactic::simp::types::State>, lean_types::lean::exception::Exception> = "l_Lean_Meta_simpCore"(e0, ctx1, simprocs2, discharge_q3, s4, m..4);
     /// `Lean.Meta.applySimpResultToLocalDeclCore`
+    #[slot]
     pub fn apply_simp_result_to_local_decl_core(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, fvar_id1: lean_types::lean::expr::FVarId, r2: lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>>) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::lean::expr::FVarId, lean_types::lean::expr::MVarId>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_applySimpResultToLocalDeclCore"(mvar_id0, fvar_id1, r2, m..4);
     /// `Lean.Meta.Simp.dsimpMainCore`
+    #[slot]
     pub fn dsimp_main_core(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr, ctx1: lean_types::lean::meta::tactic::simp::types::Context, s2: lean_types::lean::meta::tactic::simp::types::State, methods3: lean_types::lean::meta::tactic::simp::types::Methods) -> core::result::Result<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::meta::tactic::simp::types::State>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_dsimpMainCore"(e0, ctx1, s2, methods3, m..4);
     /// `Lean.Meta.simp`
+    #[slot]
     pub fn simp(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr, ctx1: lean_types::lean::meta::tactic::simp::types::Context, simprocs2: lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, discharge_q3: lean_types::Option<lean_obj::Obj>, stats4: &lean_types::lean::meta::tactic::simp::types::Stats) -> core::result::Result<lean_types::Prod<lean_types::lean::meta::tactic::simp::types::Result, lean_types::lean::meta::tactic::simp::types::Stats>, lean_types::lean::exception::Exception> = "l_Lean_Meta_simp"(e0, ctx1, simprocs2, discharge_q3, stats4, m..4);
     /// `Lean.Meta.Simp.congrDefault`
+    #[slot]
     pub fn congr_default(m: &mut lean_types::monad::MetaSimpM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Result, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_congrDefault"(e0, m..7);
     /// `Lean.Meta.simpTarget`
+    #[slot]
     pub fn simp_target(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, ctx1: lean_types::lean::meta::tactic::simp::types::Context, simprocs2: lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, discharge_q3: lean_types::Option<lean_obj::Obj>, may_close_goal4: bool, stats5: lean_types::lean::meta::tactic::simp::types::Stats) -> core::result::Result<lean_types::Prod<lean_types::Option<lean_types::lean::expr::MVarId>, lean_types::lean::meta::tactic::simp::types::Stats>, lean_types::lean::exception::Exception> = "l_Lean_Meta_simpTarget"(mvar_id0, ctx1, simprocs2, discharge_q3, may_close_goal4, stats5, m..4);
     /// `_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.simpLoop.visitPostContinue`
+    #[slot]
     pub fn visit_post_continue(m: &mut lean_types::monad::MetaSimpM<'_>, e0: lean_types::lean::expr::Expr, cfg1: &lean_types::init::meta_types::SimpConfig, r2: lean_types::lean::meta::tactic::simp::types::Result) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Result, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Simp_Main_0__Lean_Meta_Simp_simpLoop_visitPostContinue"(e0, cfg1, r2, m..7);
     /// `_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.unfold?`
+    #[slot]
     pub fn unfold_q(m: &mut lean_types::monad::MetaSimpM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Simp_Main_0__Lean_Meta_Simp_unfold_x3f"(e0, m..7);
     /// `Lean.Meta.Simp.simpHaveTelescope`
+    #[slot]
     pub fn simp_have_telescope(m: &mut lean_types::monad::MetaSimpM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Result, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_simpHaveTelescope"(e0, m..7);
     /// `Lean.Meta.Simp.simpLet`
+    #[slot]
     pub fn simp_let(m: &mut lean_types::monad::MetaSimpM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Result, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_simpLet"(e0, m..7);
     /// `_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.simpLoop.visitPreContinue`
+    #[slot]
     pub fn visit_pre_continue(m: &mut lean_types::monad::MetaSimpM<'_>, e0: lean_types::lean::expr::Expr, cfg1: &lean_types::init::meta_types::SimpConfig, r2: lean_types::lean::meta::tactic::simp::types::Result) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Result, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Simp_Main_0__Lean_Meta_Simp_simpLoop_visitPreContinue"(e0, cfg1, r2, m..7);
     /// `Lean.Meta.Simp.simpForall`
+    #[slot]
     pub fn simp_forall(m: &mut lean_types::monad::MetaSimpM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Result, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_simpForall"(e0, m..7);
     /// `_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.dsimpReduce`
+    #[slot]
     pub fn dsimp_reduce(m: &mut lean_types::monad::MetaSimpM<'_>, a0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::transform::TransformStep, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Simp_Main_0__Lean_Meta_Simp_dsimpReduce"(a0, m..7);
     /// `Lean.Meta.Simp.dsimpMain`
+    #[slot]
     pub fn dsimp_main(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr, ctx1: lean_types::lean::meta::tactic::simp::types::Context, stats2: lean_types::lean::meta::tactic::simp::types::Stats, methods3: lean_types::lean::meta::tactic::simp::types::Methods) -> core::result::Result<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::meta::tactic::simp::types::Stats>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_dsimpMain"(e0, ctx1, stats2, methods3, m..4);
     /// `Lean.Meta.Simp.congr`
+    #[slot]
     pub fn congr(m: &mut lean_types::monad::MetaSimpM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Result, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_congr"(e0, m..7);
     /// `_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.reduce`
+    #[slot]
     pub fn reduce(m: &mut lean_types::monad::MetaSimpM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Simp_Main_0__Lean_Meta_Simp_reduce"(e0, m..7 owned(5));
     /// `Lean.Meta.Simp.simpLoop`
+    #[slot]
     pub fn simp_loop(m: &mut lean_types::monad::MetaSimpM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Result, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_simpLoop"(e0, m..7);
     /// `Lean.Meta.Simp.foldRawNatLit`
+    #[slot]
     pub fn fold_raw_nat_lit(m: &mut lean_types::monad::MetaSimpM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_foldRawNatLit"(e0, m..7);
     /// `_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.doNotVisitOfScientific`
+    #[slot]
     pub fn do_not_visit_of_scientific(m: &mut lean_types::monad::MetaSimpM<'_>, a0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::transform::TransformStep, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Simp_Main_0__Lean_Meta_Simp_doNotVisitOfScientific"(a0, m..7);
     /// `Lean.Meta.simpTargetCore`
+    #[slot]
     pub fn simp_target_core(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, ctx1: lean_types::lean::meta::tactic::simp::types::Context, simprocs2: lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, discharge_q3: lean_types::Option<lean_obj::Obj>, may_close_goal4: bool, stats5: &lean_types::lean::meta::tactic::simp::types::Stats) -> core::result::Result<lean_types::Prod<lean_types::Option<lean_types::lean::expr::MVarId>, lean_types::lean::meta::tactic::simp::types::Stats>, lean_types::lean::exception::Exception> = "l_Lean_Meta_simpTargetCore"(mvar_id0, ctx1, simprocs2, discharge_q3, may_close_goal4, stats5, m..4);
     /// `Lean.Meta.Simp.instInhabitedSimpM`
+    #[slot]
     pub fn inst_inhabited_simp_m() -> lean_types::init::prelude::Inhabited<lean_obj::Obj> = "l_Lean_Meta_Simp_instInhabitedSimpM"(_);
     /// `Lean.Meta.Simp.simpArrow`
+    #[slot]
     pub fn simp_arrow(m: &mut lean_types::monad::MetaSimpM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Result, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_simpArrow"(e0, m..7);
     /// `Lean.Meta.Simp.isCharLit`
+    #[slot]
     pub fn is_char_lit(e0: &lean_types::lean::expr::Expr) -> bool = "l_Lean_Meta_Simp_isCharLit";
     /// `Lean.Meta.applySimpResultToLocalDecl`
+    #[slot]
     pub fn apply_simp_result_to_local_decl(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, fvar_id1: lean_types::lean::expr::FVarId, r2: lean_types::lean::meta::tactic::simp::types::Result, may_close_goal3: bool) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::lean::expr::FVarId, lean_types::lean::expr::MVarId>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_applySimpResultToLocalDecl"(mvar_id0, fvar_id1, r2, may_close_goal3, m..4);
     /// `_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.doNotVisit`
+    #[slot]
     pub fn do_not_visit(m: &mut lean_types::monad::MetaSimpM<'_>, pred0: lean_obj::Obj, decl_name1: &lean_types::init::prelude::Name, a2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::transform::TransformStep, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Simp_Main_0__Lean_Meta_Simp_doNotVisit"(pred0, decl_name1, a2, m..7);
     /// `Lean.Meta.simpStep`
+    #[slot]
     pub fn meta_simp_step(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, proof1: lean_types::lean::expr::Expr, prop2: lean_types::lean::expr::Expr, ctx3: lean_types::lean::meta::tactic::simp::types::Context, simprocs4: lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, discharge_q5: lean_types::Option<lean_obj::Obj>, may_close_goal6: bool, stats7: &lean_types::lean::meta::tactic::simp::types::Stats) -> core::result::Result<lean_types::Prod<lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>>, lean_types::lean::meta::tactic::simp::types::Stats>, lean_types::lean::exception::Exception> = "l_Lean_Meta_simpStep"(mvar_id0, proof1, prop2, ctx3, simprocs4, discharge_q5, may_close_goal6, stats7, m..4);
     /// `_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.doNotVisitCharLit`
+    #[slot]
     pub fn do_not_visit_char_lit(m: &mut lean_types::monad::MetaSimpM<'_>, a0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::transform::TransformStep, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Simp_Main_0__Lean_Meta_Simp_doNotVisitCharLit"(a0, m..7);
     /// `Lean.Meta.Simp.isOfScientificLit`
+    #[slot]
     pub fn is_of_scientific_lit(e0: &lean_types::lean::expr::Expr) -> bool = "l_Lean_Meta_Simp_isOfScientificLit";
     /// `_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.unfold?.unfoldDeclToUnfold?`
+    #[slot]
     pub fn unfold_decl_to_unfold_q(m: &mut lean_types::monad::MetaSimpM<'_>, e0: lean_types::lean::expr::Expr, f_name1: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Simp_Main_0__Lean_Meta_Simp_unfold_x3f_unfoldDeclToUnfold_x3f"(e0, f_name1, m..7);
     /// `Lean.Meta.simpLocalDecl`
+    #[slot]
     pub fn simp_local_decl(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, fvar_id1: lean_types::lean::expr::FVarId, ctx2: lean_types::lean::meta::tactic::simp::types::Context, simprocs3: lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, discharge_q4: lean_types::Option<lean_obj::Obj>, may_close_goal5: bool, stats6: lean_types::lean::meta::tactic::simp::types::Stats) -> core::result::Result<lean_types::Prod<lean_types::Option<lean_types::Prod<lean_types::lean::expr::FVarId, lean_types::lean::expr::MVarId>>, lean_types::lean::meta::tactic::simp::types::Stats>, lean_types::lean::exception::Exception> = "l_Lean_Meta_simpLocalDecl"(mvar_id0, fvar_id1, ctx2, simprocs3, discharge_q4, may_close_goal5, stats6, m..4);
     /// `Lean.Meta.simpTargetStar`
+    #[slot]
     pub fn simp_target_star(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, ctx1: lean_types::lean::meta::tactic::simp::types::Context, simprocs2: lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, discharge_q3: lean_types::Option<lean_obj::Obj>, stats4: lean_types::lean::meta::tactic::simp::types::Stats) -> core::result::Result<lean_types::Prod<lean_types::lean::meta::tactic::util::TacticResultCNM, lean_types::lean::meta::tactic::simp::types::Stats>, lean_types::lean::exception::Exception> = "l_Lean_Meta_simpTargetStar"(mvar_id0, ctx1, simprocs2, discharge_q3, stats4, m..4);
     /// `Lean.Meta.Simp.throwCongrHypothesisFailed`
+    #[slot]
     pub fn throw_congr_hypothesis_failed<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_throwCongrHypothesisFailed"(_, m..4);
     /// `Lean.Meta.Simp.withNewLemmas`
+    #[slot]
     pub fn with_new_lemmas<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaSimpM<'_>, xs1: &lean_obj::LArray<lean_types::lean::expr::Expr>, f2: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_withNewLemmas"(_, xs1, f2, m..7);
     /// `_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.reduceProjFn?`
+    #[slot]
     pub fn reduce_proj_fn_q(m: &mut lean_types::monad::MetaSimpM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Simp_Main_0__Lean_Meta_Simp_reduceProjFn_x3f"(e0, m..7);
     /// `_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.doNotVisitProofs`
+    #[slot]
     pub fn do_not_visit_proofs(m: &mut lean_types::monad::MetaSimpM<'_>, a0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::transform::TransformStep, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Simp_Main_0__Lean_Meta_Simp_doNotVisitProofs"(a0, m..7);
     /// `_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.lambdaTelescopeDSimp.go`
+    #[slot]
     pub fn lambda_telescope_d_simp_go<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaSimpM<'_>, k1: lean_obj::Obj, xs2: lean_obj::LArray<lean_types::lean::expr::Expr>, e3: lean_types::lean::expr::Expr) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Simp_Main_0__Lean_Meta_Simp_lambdaTelescopeDSimp_go"(_, k1, xs2, e3, m..7);
 }
 lean_obj::global! {

@@ -33,9 +33,12 @@
 // skipped `_private.Lean.Compiler.LCNF.ReduceJpArity.0.Lean.Compiler.LCNF.initFn._closed_3._@.Lean.Compiler.LCNF.ReduceJpArity.563472653._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.Compiler.LCNF.reduceJpArity`
+    #[slot]
     pub fn lcnf_reduce_jp_arity(phase0: u8) -> lean_types::lean::compiler::lcnf::pass_manager::Pass = "l_Lean_Compiler_LCNF_reduceJpArity";
     /// `Lean.Compiler.LCNF.ReduceJpArity.reduce`
+    #[slot]
     pub fn reduce(code0: lean_types::lean::compiler::lcnf::basic::Code, a1: &lean_obj::Obj, a2: &lean_types::lean::compiler::lcnf::compiler_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::compiler::lcnf::basic::Code, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_ReduceJpArity_reduce";
     /// `Lean.Compiler.LCNF.Decl.reduceJpArity`
+    #[slot]
     pub fn decl_reduce_jp_arity(m: &mut lean_types::monad::CompilerM<'_>, decl0: lean_types::lean::compiler::lcnf::basic::Decl) -> core::result::Result<lean_types::lean::compiler::lcnf::basic::Decl, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_Decl_reduceJpArity"(decl0, m..4);
 }

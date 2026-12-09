@@ -7,56 +7,82 @@
 // skipped `Lean.Html.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `Lean.Html.ofList`
+    #[slot]
     pub fn of_list(hs0: &lean_types::List<lean_types::lean::data::html::basic::Html>) -> lean_types::lean::data::html::basic::Html = "l_Lean_Html_ofList";
     /// `Lean.Html.isEmpty`
+    #[slot]
     pub fn is_empty(a0: &lean_types::lean::data::html::basic::Html) -> bool = "l_Lean_Html_isEmpty";
     /// `_private.Lean.Data.Html.Basic.0.Lean.Html.isEmpty.match_1.splitter`
+    #[slot]
     pub fn match_1_splitter<T1: lean_obj::Value>(a0: &lean_obj::LArray<lean_types::lean::data::html::basic::Html>, x2: lean_types::init::prelude::Subtype<lean_types::lean::data::html::basic::Html, lean_obj::Obj>, h_13: lean_obj::Obj) -> T1 = "l___private_Lean_Data_Html_Basic_0__Lean_Html_isEmpty_match__1_splitter"(a0, _, x2, h_13);
     /// `Lean.Html.element.elim`
+    #[slot]
     pub fn element_elim<T0: lean_obj::Value>(t1: lean_types::lean::data::html::basic::Html, element3: lean_obj::Obj) -> T0 = "l_Lean_Html_element_elim"(_, t1, _, element3);
     /// `_private.Lean.Data.Html.Basic.0.Lean.Html.isEmpty.match_3.splitter`
+    #[slot]
     pub fn match_3_splitter<T0: lean_obj::Value>(x1: lean_types::lean::data::html::basic::Html, h_12: lean_obj::Obj, h_23: lean_obj::Obj, h_34: lean_obj::Obj, h_45: lean_obj::Obj) -> T0 = "l___private_Lean_Data_Html_Basic_0__Lean_Html_isEmpty_match__3_splitter"(_, x1, h_12, h_23, h_34, h_45);
     /// `Lean.Html.text.elim`
+    #[slot]
     pub fn text_elim<T0: lean_obj::Value>(t1: lean_types::lean::data::html::basic::Html, text3: lean_obj::Obj) -> T0 = "l_Lean_Html_text_elim"(_, t1, _, text3);
     /// `Lean.Html.rewritePostM`
+    #[slot]
     pub fn rewrite_post_m<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, r_fn2: lean_obj::Obj, a3: lean_types::lean::data::html::basic::Html) -> T0 = "l_Lean_Html_rewritePostM"(_, inst1, r_fn2, a3);
     /// `Lean.Html.raw.elim`
+    #[slot]
     pub fn raw_elim<T0: lean_obj::Value>(t1: lean_types::lean::data::html::basic::Html, raw3: lean_obj::Obj) -> T0 = "l_Lean_Html_raw_elim"(_, t1, _, raw3);
     /// `Lean.instReprHtml.repr`
+    #[slot]
     pub fn repr(x0: lean_types::lean::data::html::basic::Html, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_instReprHtml_repr";
     /// `Lean.Html.ofArray`
+    #[slot]
     pub fn of_array(hs0: &lean_obj::LArray<lean_types::lean::data::html::basic::Html>) -> lean_types::lean::data::html::basic::Html = "l_Lean_Html_ofArray";
     /// `_private.Lean.Data.Html.Basic.0.Lean.Html.instToJson.match_1.splitter`
+    #[slot]
     pub fn match_1_splitter_private<T0: lean_obj::Value>(x1: lean_types::Prod<lean_obj::LString, lean_obj::LString>, h_12: lean_obj::Obj) -> T0 = "l___private_Lean_Data_Html_Basic_0__Lean_Html_instToJson_match__1_splitter"(_, x1, h_12);
     /// `Lean.Html.ofCollection`
+    #[slot]
     pub fn of_collection<T0: lean_obj::Value>(inst1: lean_types::init::core::ForIn<lean_obj::Obj, T0>, hs2: T0) -> lean_types::lean::data::html::basic::Html = "l_Lean_Html_ofCollection"(_, inst1, hs2);
     /// `_private.Lean.Data.Html.Basic.0.Lean.Html.instToJson.match_3.splitter`
+    #[slot]
     pub fn match_3_splitter_private<T0: lean_obj::Value>(x1: lean_types::lean::data::html::basic::Html, h_12: lean_obj::Obj, h_23: lean_obj::Obj, h_34: lean_obj::Obj, h_45: lean_obj::Obj) -> T0 = "l___private_Lean_Data_Html_Basic_0__Lean_Html_instToJson_match__3_splitter"(_, x1, h_12, h_23, h_34, h_45);
     /// `Lean.Html.append`
+    #[slot]
     pub fn append(a0: lean_types::lean::data::html::basic::Html, a1: lean_types::lean::data::html::basic::Html) -> lean_types::lean::data::html::basic::Html = "l_Lean_Html_append";
     /// `Lean.Html.instQuoteMkStr1.q`
+    #[slot]
     pub fn q(x0: lean_types::lean::data::html::basic::Html) -> lean_types::init::prelude::TSyntax = "l_Lean_Html_instQuoteMkStr1_q";
     /// `Lean.Html.instFromJson.from?`
+    #[slot]
     pub fn from_q(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::html::basic::Html> = "l_Lean_Html_instFromJson_from_x3f";
     /// `Lean.Html.ctorElim`
+    #[slot]
     pub fn ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::data::html::basic::Html, k4: lean_obj::Obj) -> T0 = "l_Lean_Html_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Html.instToJson.to`
+    #[slot]
     pub fn to(x0: lean_types::lean::data::html::basic::Html) -> lean_types::lean::data::json::basic::Json = "l_Lean_Html_instToJson_to";
     /// `Lean.Html.rewritePost`
+    #[slot]
     pub fn rewrite_post(r_fn0: lean_obj::Obj, h1: lean_types::lean::data::html::basic::Html) -> lean_types::lean::data::html::basic::Html = "l_Lean_Html_rewritePost";
     /// `Lean.Html.seq.elim`
+    #[slot]
     pub fn seq_elim<T0: lean_obj::Value>(t1: lean_types::lean::data::html::basic::Html, seq3: lean_obj::Obj) -> T0 = "l_Lean_Html_seq_elim"(_, t1, _, seq3);
     /// `Lean.instBEqHtml.beq`
+    #[slot]
     pub fn beq(x0: &lean_types::lean::data::html::basic::Html, x1: &lean_types::lean::data::html::basic::Html) -> bool = "l_Lean_instBEqHtml_beq";
     /// `_private.Lean.Data.Html.Basic.0.Array.map_unattach.match_1.splitter`
+    #[slot]
     pub fn match_1_splitter_private_<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>(x3: lean_types::init::prelude::Subtype<T0, T1>, h_14: lean_obj::Obj) -> T2 = "l___private_Lean_Data_Html_Basic_0__Array_map__unattach_match__1_splitter"(_, _, _, x3, h_14);
     /// `Lean.instToExprHtml.toExpr`
+    #[slot]
     pub fn to_expr(x0: lean_types::lean::data::html::basic::Html) -> lean_types::lean::expr::Expr = "l_Lean_instToExprHtml_toExpr";
     /// `Lean.instHashableHtml.hash`
+    #[slot]
     pub fn hash(x0: &lean_types::lean::data::html::basic::Html) -> u64 = "l_Lean_instHashableHtml_hash";
     /// `Lean.Html.ofOption`
+    #[slot]
     pub fn of_option(h_q0: &lean_types::Option<lean_types::lean::data::html::basic::Html>) -> lean_types::lean::data::html::basic::Html = "l_Lean_Html_ofOption";
     /// `Lean.Html.ofString`
+    #[slot]
     pub fn of_string(escape0: bool, a1: lean_obj::LString) -> lean_types::lean::data::html::basic::Html = "l_Lean_Html_ofString";
 }
 lean_obj::global! {

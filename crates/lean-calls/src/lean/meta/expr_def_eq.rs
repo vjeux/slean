@@ -103,266 +103,397 @@
 // skipped `Lean.Meta.DefEqCacheKind.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.mkCacheKey`
+    #[slot]
     pub fn mk_cache_key(m: &mut lean_types::monad::MetaM<'_>, t0: lean_types::lean::expr::Expr, s1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::expr_def_eq::DefEqCacheKeyInfo, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_mkCacheKey"(t0, s1, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqArgs`
+    #[slot]
     pub fn is_def_eq_args(m: &mut lean_types::monad::MetaM<'_>, f0: lean_types::lean::expr::Expr, args11: &lean_obj::LArray<lean_types::lean::expr::Expr>, args22: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqArgs"(f0, args11, args22, m..4);
     /// `Lean.Meta.whenUndefDo`
+    #[slot]
     pub fn when_undef_do(m: &mut lean_types::monad::MetaM<'_>, x0: lean_obj::Obj, k1: lean_obj::Obj) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_whenUndefDo"(x0, k1, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqProjDelta`
+    #[slot]
     pub fn is_def_eq_proj_delta(m: &mut lean_types::monad::MetaM<'_>, t0: lean_types::lean::expr::Expr, s1: lean_types::lean::expr::Expr, i2: &lean_obj::Nat) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqProjDelta"(t0, s1, i2, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqBindingAux`
+    #[slot]
     pub fn is_def_eq_binding_aux(m: &mut lean_types::monad::MetaM<'_>, lctx0: lean_types::lean::local_context::LocalContext, fvars1: lean_obj::LArray<lean_types::lean::expr::Expr>, e12: lean_types::lean::expr::Expr, e23: &lean_types::lean::expr::Expr, ds24: lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqBindingAux"(lctx0, fvars1, e12, e23, ds24, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqMVarSelf`
+    #[slot]
     pub fn is_def_eq_m_var_self(m: &mut lean_types::monad::MetaM<'_>, mvar0: lean_types::lean::expr::Expr, args11: &lean_obj::LArray<lean_types::lean::expr::Expr>, args22: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqMVarSelf"(mvar0, args11, args22, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isAssigned`
+    #[slot]
     pub fn is_assigned(m: &mut lean_types::monad::MetaM<'_>, a0: &lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isAssigned"(a0, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.typeOccursCheck`
+    #[slot]
     pub fn type_occurs_check(mctx0: lean_types::lean::metavar_context::MetavarContext, mvar_id1: &lean_types::lean::expr::MVarId, v2: lean_types::lean::expr::Expr) -> bool = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_typeOccursCheck";
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.mkLambdaFVarsWithLetDeps.addLetDeps`
+    #[slot]
     pub fn add_let_deps(m: &mut lean_types::monad::MetaM<'_>, xs0: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_mkLambdaFVarsWithLetDeps_addLetDeps"(xs0, m..4);
     /// `Lean.Meta.DefEqArgsFirstPassResult.ok.elim`
+    #[slot]
     pub fn ok_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::expr_def_eq::DefEqArgsFirstPassResult, ok3: lean_obj::Obj) -> T0 = "l_Lean_Meta_DefEqArgsFirstPassResult_ok_elim"(_, t1, _, ok3);
     /// `Lean.Meta.checkedAssignImpl`
+    #[slot]
     pub fn checked_assign_impl(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, val1: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "lean_checked_assign"(mvar_id0, val1, m..4 owned(0, 1, 2, 3));
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqBinding`
+    #[slot]
     pub fn is_def_eq_binding(m: &mut lean_types::monad::MetaM<'_>, a0: lean_types::lean::expr::Expr, b1: &lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqBinding"(a0, b1, m..4);
     /// `Lean.Meta.CheckAssignment.throwCheckAssignmentFailure`
+    #[slot]
     pub fn throw_check_assignment_failure<T0: lean_obj::Value>(a1: &lean_types::lean::meta::expr_def_eq::Context, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::expr_def_eq::State>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_CheckAssignment_throwCheckAssignmentFailure"(_, a1, a2, a3, a4, a5, a6);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.CheckAssignment.findCached?`
+    #[slot]
     pub fn find_cached_q(e0: &lean_types::lean::expr::Expr, a1: &lean_types::lean::meta::expr_def_eq::Context, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::expr_def_eq::State>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_CheckAssignment_findCached_x3f";
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.mkLambdaFVarsWithLetDeps`
+    #[slot]
     pub fn mk_lambda_f_vars_with_let_deps(m: &mut lean_types::monad::MetaM<'_>, xs0: &lean_obj::LArray<lean_types::lean::expr::Expr>, v1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_mkLambdaFVarsWithLetDeps"(xs0, v1, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.CheckAssignment.addAssignmentInfo`
+    #[slot]
     pub fn add_assignment_info(msg0: lean_types::lean::message::MessageData, a1: &lean_types::lean::meta::expr_def_eq::Context, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::expr_def_eq::State>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::message::MessageData, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_CheckAssignment_addAssignmentInfo";
     /// `Lean.Meta.DefEqArgsFirstPassResult.ctorElim`
+    #[slot]
     pub fn def_eq_args_first_pass_result_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::meta::expr_def_eq::DefEqArgsFirstPassResult, k4: lean_obj::Obj) -> T0 = "l_Lean_Meta_DefEqArgsFirstPassResult_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqLeftRight`
+    #[slot]
     pub fn is_def_eq_left_right(m: &mut lean_types::monad::MetaM<'_>, r_fn0: lean_types::init::prelude::Name, t1: lean_types::lean::expr::Expr, s2: lean_types::lean::expr::Expr) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqLeftRight"(r_fn0, t1, s2, m..4);
     /// `Lean.Meta.isDefEqStringLit`
+    #[slot]
     pub fn is_def_eq_string_lit(m: &mut lean_types::monad::MetaM<'_>, s0: lean_types::lean::expr::Expr, t1: lean_types::lean::expr::Expr) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l_Lean_Meta_isDefEqStringLit"(s0, t1, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.withProofIrrelTransparency`
+    #[slot]
     pub fn with_proof_irrel_transparency<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, k1: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_withProofIrrelTransparency"(_, k1, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.typeOccursCheckImp.visitMVar`
+    #[slot]
     pub fn visit_m_var(mctx0: lean_types::lean::metavar_context::MetavarContext, mvar_id1: &lean_types::lean::expr::MVarId, mvar_id_2: &lean_types::lean::expr::MVarId) -> bool = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_typeOccursCheckImp_visitMVar";
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.processConstApprox.go`
+    #[slot]
     pub fn process_const_approx_go(m: &mut lean_types::monad::MetaM<'_>, mvar0: lean_types::lean::expr::Expr, args1: &lean_obj::LArray<lean_types::lean::expr::Expr>, v2: lean_types::lean::expr::Expr, mvar_id3: lean_types::lean::expr::MVarId, mvar_decl4: &lean_types::lean::metavar_context::MetavarDecl, args_prefix5: lean_obj::LArray<lean_types::lean::expr::Expr>, v6: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_processConstApprox_go"(mvar0, args1, v2, mvar_id3, mvar_decl4, args_prefix5, v6, m..4);
     /// `Lean.Meta.isDefEqNat`
+    #[slot]
     pub fn is_def_eq_nat(m: &mut lean_types::monad::MetaM<'_>, s0: lean_types::lean::expr::Expr, t1: lean_types::lean::expr::Expr) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l_Lean_Meta_isDefEqNat"(s0, t1, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqLateSpecialCases`
+    #[slot]
     pub fn is_def_eq_late_special_cases(m: &mut lean_types::monad::MetaM<'_>, t0: lean_types::lean::expr::Expr, s1: lean_types::lean::expr::Expr) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqLateSpecialCases"(t0, s1, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqProj.isDefEqSingleton`
+    #[slot]
     pub fn is_def_eq_singleton(m: &mut lean_types::monad::MetaM<'_>, struct_name0: lean_types::init::prelude::Name, s1: lean_types::lean::expr::Expr, v2: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqProj_isDefEqSingleton"(struct_name0, s1, v2, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isAssignable`
+    #[slot]
     pub fn is_assignable(m: &mut lean_types::monad::MetaM<'_>, a0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isAssignable"(a0, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqDeltaStep.unfoldBoth`
+    #[slot]
     pub fn unfold_both(m: &mut lean_types::monad::MetaM<'_>, t0: lean_types::lean::expr::Expr, s1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::expr_def_eq::DeltaStepResult, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqDeltaStep_unfoldBoth"(t0, s1, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isExprDefEqExpensive`
+    #[slot]
     pub fn is_expr_def_eq_expensive(m: &mut lean_types::monad::MetaM<'_>, t0: lean_types::lean::expr::Expr, s1: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isExprDefEqExpensive"(t0, s1, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isNonTrivialRegular`
+    #[slot]
     pub fn is_non_trivial_regular(m: &mut lean_types::monad::MetaM<'_>, info0: lean_types::lean::declaration::DefinitionVal) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isNonTrivialRegular"(info0, m..4);
     /// `Lean.Meta.CheckAssignment.checkFVar`
+    #[slot]
     pub fn check_f_var(fvar0: lean_types::lean::expr::Expr, a1: &lean_types::lean::meta::expr_def_eq::Context, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::expr_def_eq::State>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_CheckAssignment_checkFVar";
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.processConstApprox.defaultCase`
+    #[slot]
     pub fn default_case(m: &mut lean_types::monad::MetaM<'_>, mvar0: lean_types::lean::expr::Expr, args1: &lean_obj::LArray<lean_types::lean::expr::Expr>, v2: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_processConstApprox_defaultCase"(mvar0, args1, v2, m..4);
     /// `Lean.Meta.DefEqCacheKind.permanent.elim`
+    #[slot]
     pub fn permanent_elim<T0: lean_obj::Value>(t1: u8, permanent3: &T0) -> T0 = "l_Lean_Meta_DefEqCacheKind_permanent_elim"(_, t1, _, permanent3);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqDelta`
+    #[slot]
     pub fn is_def_eq_delta(m: &mut lean_types::monad::MetaM<'_>, t0: lean_types::lean::expr::Expr, s1: lean_types::lean::expr::Expr) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqDelta"(t0, s1, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqEta`
+    #[slot]
     pub fn is_def_eq_eta(m: &mut lean_types::monad::MetaM<'_>, a0: lean_types::lean::expr::Expr, b1: lean_types::lean::expr::Expr) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqEta"(a0, b1, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.processAssignmentFOApprox.loop`
+    #[slot]
     pub fn process_assignment_fo_approx_r_loop(m: &mut lean_types::monad::MetaM<'_>, mvar0: lean_types::lean::expr::Expr, args1: lean_obj::LArray<lean_types::lean::expr::Expr>, v2: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_processAssignmentFOApprox_loop"(mvar0, args1, v2, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.processAssignmentFOApproxAux`
+    #[slot]
     pub fn process_assignment_fo_approx_aux(m: &mut lean_types::monad::MetaM<'_>, mvar0: lean_types::lean::expr::Expr, args1: &lean_obj::LArray<lean_types::lean::expr::Expr>, v2: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_processAssignmentFOApproxAux"(mvar0, args1, v2, m..4);
     /// `Lean.Meta.DefEqCacheKind.ctorElim`
+    #[slot]
     pub fn def_eq_cache_kind_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l_Lean_Meta_DefEqCacheKind_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Meta.DefEqArgsFirstPassResult.failed.elim`
+    #[slot]
     pub fn failed_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::expr_def_eq::DefEqArgsFirstPassResult, failed3: T0) -> T0 = "l_Lean_Meta_DefEqArgsFirstPassResult_failed_elim"(_, t1, _, failed3);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqApp`
+    #[slot]
     pub fn is_def_eq_app(m: &mut lean_types::monad::MetaM<'_>, t0: lean_types::lean::expr::Expr, s1: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqApp"(t0, s1, m..4);
     /// `Lean.Meta.CheckAssignmentQuick.checkImpl`
+    #[slot]
     pub fn check_impl(has_ctx_locals0: bool, mctx1: &lean_types::lean::metavar_context::MetavarContext, lctx2: lean_types::lean::local_context::LocalContext, mvar_decl3: &lean_types::lean::metavar_context::MetavarDecl, mvar_id4: &lean_types::lean::expr::MVarId, fvars5: &lean_obj::LArray<lean_types::lean::expr::Expr>, e6: lean_types::lean::expr::Expr) -> bool = "l_Lean_Meta_CheckAssignmentQuick_checkImpl";
     /// `Lean.Meta.withExactInstancesConfig`
+    #[slot]
     pub fn with_exact_instances_config<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, x1: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_withExactInstancesConfig"(_, x1, m..4);
     /// `Lean.Meta.CheckAssignmentQuick.check`
+    #[slot]
     pub fn check_assignment_quick_check(has_ctx_locals0: bool, mctx1: &lean_types::lean::metavar_context::MetavarContext, lctx2: lean_types::lean::local_context::LocalContext, mvar_decl3: &lean_types::lean::metavar_context::MetavarDecl, mvar_id4: &lean_types::lean::expr::MVarId, fvars5: &lean_obj::LArray<lean_types::lean::expr::Expr>, e6: lean_types::lean::expr::Expr) -> bool = "l_Lean_Meta_CheckAssignmentQuick_check";
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.typeOccursCheckImp.occursCheck`
+    #[slot]
     pub fn occurs_check(mctx0: lean_types::lean::metavar_context::MetavarContext, mvar_id1: &lean_types::lean::expr::MVarId, r_type2: lean_types::lean::expr::Expr) -> bool = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_typeOccursCheckImp_occursCheck";
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.processAssignment`
+    #[slot]
     pub fn process_assignment(m: &mut lean_types::monad::MetaM<'_>, mvar_app0: lean_types::lean::expr::Expr, v1: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_processAssignment"(mvar_app0, v1, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.getCachedResult`
+    #[slot]
     pub fn get_cached_result(m: &mut lean_types::monad::MetaM<'_>, key_info0: &lean_types::lean::meta::expr_def_eq::DefEqCacheKeyInfo) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_getCachedResult"(key_info0, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.processConstApprox`
+    #[slot]
     pub fn process_const_approx(m: &mut lean_types::monad::MetaM<'_>, mvar0: lean_types::lean::expr::Expr, args1: lean_obj::LArray<lean_types::lean::expr::Expr>, pattern_var_prefix2: lean_obj::Nat, v3: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_processConstApprox"(mvar0, args1, pattern_var_prefix2, v3, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.assignConst`
+    #[slot]
     pub fn assign_const(m: &mut lean_types::monad::MetaM<'_>, mvar0: lean_types::lean::expr::Expr, num_args1: lean_obj::Nat, v2: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_assignConst"(mvar0, num_args1, v2, m..4);
     /// `Lean.Meta.spineMVarsAdmissible`
+    #[slot]
     pub fn spine_m_vars_admissible(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_spineMVarsAdmissible"(e0, m..4);
     /// `Lean.Meta.CheckAssignment.check`
+    #[slot]
     pub fn check_assignment_check(e0: lean_types::lean::expr::Expr, a1: &lean_types::lean::meta::expr_def_eq::Context, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::expr_def_eq::State>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_CheckAssignment_check";
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqQuickMVarMVar`
+    #[slot]
     pub fn is_def_eq_quick_m_var_m_var(m: &mut lean_types::monad::MetaM<'_>, t0: lean_types::lean::expr::Expr, s1: lean_types::lean::expr::Expr) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqQuickMVarMVar"(t0, s1, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.synthInstanceTypedMVarAndUnify`
+    #[slot]
     pub fn synth_instance_typed_m_var_and_unify(m: &mut lean_types::monad::MetaM<'_>, mvar0: lean_types::lean::expr::Expr, v1: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_synthInstanceTypedMVarAndUnify"(mvar0, v1, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.mkLambdaFVarsWithLetDeps.collectLetDepsAux`
+    #[slot]
     pub fn collect_let_deps_aux(a0: lean_obj::Nat, a1: &lean_obj::Nat, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::FVarId>>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_mkLambdaFVarsWithLetDeps_collectLetDepsAux";
     /// `Lean.Meta.DeltaStepResult.ctorElim`
+    #[slot]
     pub fn delta_step_result_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::meta::expr_def_eq::DeltaStepResult, k4: lean_obj::Obj) -> T0 = "l_Lean_Meta_DeltaStepResult_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.simpAssignmentArg`
+    #[slot]
     pub fn simp_assignment_arg(m: &mut lean_types::monad::MetaM<'_>, arg0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_simpAssignmentArg"(arg0, m..4);
     /// `Lean.Meta.CheckAssignment.checkApp`
+    #[slot]
     pub fn check_app(e0: lean_types::lean::expr::Expr, a1: &lean_types::lean::meta::expr_def_eq::Context, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::expr_def_eq::State>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_CheckAssignment_checkApp";
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.tryHeuristic`
+    #[slot]
     pub fn try_heuristic(m: &mut lean_types::monad::MetaM<'_>, t0: lean_types::lean::expr::Expr, s1: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_tryHeuristic"(t0, s1, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.processConstApprox.go.cont`
+    #[slot]
     pub fn cont(m: &mut lean_types::monad::MetaM<'_>, mvar0: lean_types::lean::expr::Expr, args1: &lean_obj::LArray<lean_types::lean::expr::Expr>, v2: lean_types::lean::expr::Expr, mvar_id3: lean_types::lean::expr::MVarId, mvar_decl4: &lean_types::lean::metavar_context::MetavarDecl, args_prefix5: lean_obj::LArray<lean_types::lean::expr::Expr>, v6: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_processConstApprox_go_cont"(mvar0, args1, v2, mvar_id3, mvar_decl4, args_prefix5, v6, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.getDefEqCacheKind`
+    #[slot]
     pub fn get_def_eq_cache_kind(m: &mut lean_types::monad::MetaM<'_>, t0: &lean_types::lean::expr::Expr, s1: &lean_types::lean::expr::Expr) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_getDefEqCacheKind"(t0, s1, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.checkTypesAndAssign`
+    #[slot]
     pub fn check_types_and_assign(m: &mut lean_types::monad::MetaM<'_>, mvar0: lean_types::lean::expr::Expr, v1: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_checkTypesAndAssign"(mvar0, v1, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.cacheResult`
+    #[slot]
     pub fn cache_result(m: &mut lean_types::monad::MetaM<'_>, key_info0: lean_types::lean::meta::expr_def_eq::DefEqCacheKeyInfo, result1: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_cacheResult"(key_info0, result1, m..4);
     /// `Lean.Meta.mkAuxMVar`
+    #[slot]
     pub fn mk_aux_m_var(m: &mut lean_types::monad::MetaM<'_>, lctx0: lean_types::lean::local_context::LocalContext, local_insts1: lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>, r_type2: lean_types::lean::expr::Expr, num_scope_args3: lean_obj::Nat) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_mkAuxMVar"(lctx0, local_insts1, r_type2, num_scope_args3, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.processAssignment'`
+    #[slot]
     pub fn process_assignment_prime(m: &mut lean_types::monad::MetaM<'_>, mvar_app0: lean_types::lean::expr::Expr, v1: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_processAssignment_x27"(mvar_app0, v1, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isNonTrivialRegular.isSimple`
+    #[slot]
     pub fn is_simple(e0: &lean_types::lean::expr::Expr, allow_app1: bool) -> bool = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isNonTrivialRegular_isSimple";
     /// `Lean.Meta.CheckAssignment.checkAssignmentAux`
+    #[slot]
     pub fn check_assignment_aux(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, fvars1: lean_obj::LArray<lean_types::lean::expr::Expr>, has_ctx_locals2: bool, v3: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_CheckAssignment_checkAssignmentAux"(mvar_id0, fvars1, has_ctx_locals2, v3, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.CheckAssignmentQuick.checkImpl.visit`
+    #[slot]
     pub fn check_impl_visit(has_ctx_locals0: bool, mctx1: &lean_types::lean::metavar_context::MetavarContext, lctx2: lean_types::lean::local_context::LocalContext, mvar_decl3: &lean_types::lean::metavar_context::MetavarDecl, mvar_id4: &lean_types::lean::expr::MVarId, fvars5: &lean_obj::LArray<lean_types::lean::expr::Expr>, e6: lean_types::lean::expr::Expr, a7: lean_obj::Obj) -> lean_obj::Obj = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_CheckAssignmentQuick_checkImpl_visit";
     /// `Lean.Meta.isDefEqBindingDomain`
+    #[slot]
     pub fn is_def_eq_binding_domain(m: &mut lean_types::monad::MetaM<'_>, fvars0: lean_obj::LArray<lean_types::lean::expr::Expr>, ds21: lean_obj::LArray<lean_types::lean::expr::Expr>, k2: lean_obj::Obj) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_isDefEqBindingDomain"(fvars0, ds21, k2, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.typeOccursCheckImp.visit`
+    #[slot]
     pub fn type_occurs_check_imp_visit(mctx0: lean_types::lean::metavar_context::MetavarContext, mvar_id1: &lean_types::lean::expr::MVarId, e2: lean_types::lean::expr::Expr, a3: lean_obj::Obj) -> lean_obj::Obj = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_typeOccursCheckImp_visit";
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqOnFailure`
+    #[slot]
     pub fn is_def_eq_on_failure(m: &mut lean_types::monad::MetaM<'_>, t0: lean_types::lean::expr::Expr, s1: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqOnFailure"(t0, s1, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.mkLambdaFVarsWithLetDeps.collectLetDeclsFrom`
+    #[slot]
     pub fn collect_let_decls_from(e0: lean_types::lean::expr::Expr, a1: &lean_obj::Nat, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::FVarId>>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_mkLambdaFVarsWithLetDeps_collectLetDeclsFrom";
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.unfoldReducibleDefEq`
+    #[slot]
     pub fn unfold_reducible_def_eq(m: &mut lean_types::monad::MetaM<'_>, t_info0: &lean_types::lean::declaration::ConstantInfo, s_info1: &lean_types::lean::declaration::ConstantInfo, t2: lean_types::lean::expr::Expr, s3: lean_types::lean::expr::Expr) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_unfoldReducibleDefEq"(t_info0, s_info1, t2, s3, m..4);
     /// `Lean.Meta.DeltaStepResult.diff.elim`
+    #[slot]
     pub fn diff_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::expr_def_eq::DeltaStepResult, diff3: lean_obj::Obj) -> T0 = "l_Lean_Meta_DeltaStepResult_diff_elim"(_, t1, _, diff3);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqProofIrrel`
+    #[slot]
     pub fn is_def_eq_proof_irrel(m: &mut lean_types::monad::MetaM<'_>, t0: lean_types::lean::expr::Expr, s1: lean_types::lean::expr::Expr) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqProofIrrel"(t0, s1, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqUnitLike`
+    #[slot]
     pub fn is_def_eq_unit_like(m: &mut lean_types::monad::MetaM<'_>, t0: lean_types::lean::expr::Expr, s1: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqUnitLike"(t0, s1, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.unstuckMVar`
+    #[slot]
     pub fn unstuck_m_var(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr, success_k1: lean_obj::Obj, fail_k2: lean_obj::Obj) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_unstuckMVar"(e0, success_k1, fail_k2, m..4);
     /// `Lean.Meta.DeltaStepResult.eq.elim`
+    #[slot]
     pub fn eq_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::expr_def_eq::DeltaStepResult, eq3: T0) -> T0 = "l_Lean_Meta_DeltaStepResult_eq_elim"(_, t1, _, eq3);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.unfoldComparingHeadsDefEq`
+    #[slot]
     pub fn unfold_comparing_heads_def_eq(m: &mut lean_types::monad::MetaM<'_>, t_info0: &lean_types::lean::declaration::ConstantInfo, s_info1: &lean_types::lean::declaration::ConstantInfo, t2: lean_types::lean::expr::Expr, s3: lean_types::lean::expr::Expr) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_unfoldComparingHeadsDefEq"(t_info0, s_info1, t2, s3, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.processAssignment.process`
+    #[slot]
     pub fn process(m: &mut lean_types::monad::MetaM<'_>, mvar0: lean_types::lean::expr::Expr, mvar_decl1: &lean_types::lean::metavar_context::MetavarDecl, i2: lean_obj::Nat, args3: lean_obj::LArray<lean_types::lean::expr::Expr>, v4: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_processAssignment_process"(mvar0, mvar_decl1, i2, args3, v4, m..4);
     /// `Lean.Meta.DeltaStepResult.cont.elim`
+    #[slot]
     pub fn cont_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::expr_def_eq::DeltaStepResult, cont3: lean_obj::Obj) -> T0 = "l_Lean_Meta_DeltaStepResult_cont_elim"(_, t1, _, cont3);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.mkLambdaFVarsWithLetDeps.hasLetDeclsInBetween`
+    #[slot]
     pub fn has_let_decls_in_between(m: &mut lean_types::monad::MetaM<'_>, xs0: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_mkLambdaFVarsWithLetDeps_hasLetDeclsInBetween"(xs0, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqProjInst`
+    #[slot]
     pub fn is_def_eq_proj_inst(m: &mut lean_types::monad::MetaM<'_>, t0: lean_types::lean::expr::Expr, s1: lean_types::lean::expr::Expr) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqProjInst"(t0, s1, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.CheckAssignment.cache`
+    #[slot]
     pub fn cache(e0: lean_types::lean::expr::Expr, r1: lean_types::lean::expr::Expr, a2: &lean_types::lean::meta::expr_def_eq::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::expr_def_eq::State>, a4: &lean_types::lean::meta::basic::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_CheckAssignment_cache";
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.mkLambdaFVarsWithLetDeps.collectLetDeclsFrom.visit`
+    #[slot]
     pub fn collect_let_decls_from_visit(e0: lean_types::lean::expr::Expr, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::expr::Expr, lean_obj::Obj>>, a2: &lean_obj::Nat, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::FVarId>>, a4: &lean_types::lean::meta::basic::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_mkLambdaFVarsWithLetDeps_collectLetDeclsFrom_visit";
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqLeft`
+    #[slot]
     pub fn is_def_eq_left(m: &mut lean_types::monad::MetaM<'_>, r_fn0: lean_types::init::prelude::Name, t1: lean_types::lean::expr::Expr, s2: lean_types::lean::expr::Expr) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqLeft"(r_fn0, t1, s2, m..4);
     /// `Lean.Meta.DeltaStepResult.unknown.elim`
+    #[slot]
     pub fn unknown_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::expr_def_eq::DeltaStepResult, unknown3: T0) -> T0 = "l_Lean_Meta_DeltaStepResult_unknown_elim"(_, t1, _, unknown3);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqProjDelta.tryReduceProjs`
+    #[slot]
     pub fn try_reduce_projs(m: &mut lean_types::monad::MetaM<'_>, i0: &lean_obj::Nat, t1: lean_types::lean::expr::Expr, s2: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqProjDelta_tryReduceProjs"(i0, t1, s2, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqArgsFirstPass`
+    #[slot]
     pub fn is_def_eq_args_first_pass(m: &mut lean_types::monad::MetaM<'_>, param_info0: &lean_obj::LArray<lean_types::lean::meta::basic::ParamInfo>, args11: &lean_obj::LArray<lean_types::lean::expr::Expr>, args22: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::meta::expr_def_eq::DefEqArgsFirstPassResult, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqArgsFirstPass"(param_info0, args11, args22, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.consumeLetIfZeta`
+    #[slot]
     pub fn consume_let_if_zeta(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_consumeLetIfZeta"(e0, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.typeOccursCheckImp.alreadyVisited`
+    #[slot]
     pub fn already_visited(e0: lean_types::lean::expr::Expr, a1: lean_obj::Obj) -> lean_obj::Obj = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_typeOccursCheckImp_alreadyVisited";
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.CheckAssignmentQuick.check.unsafe_1`
+    #[slot]
     pub fn check_unsafe_1(has_ctx_locals0: bool, mctx1: &lean_types::lean::metavar_context::MetavarContext, lctx2: lean_types::lean::local_context::LocalContext, mvar_decl3: &lean_types::lean::metavar_context::MetavarDecl, mvar_id4: &lean_types::lean::expr::MVarId, fvars5: &lean_obj::LArray<lean_types::lean::expr::Expr>, e6: lean_types::lean::expr::Expr) -> bool = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_CheckAssignmentQuick_check_unsafe__1";
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.simpAssignmentArgAux`
+    #[slot]
     pub fn simp_assignment_arg_aux(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_simpAssignmentArgAux"(e0, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.etaEq`
+    #[slot]
     pub fn eta_eq(t0: lean_types::lean::expr::Expr, s1: &lean_types::lean::expr::Expr) -> bool = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_etaEq";
     /// `Lean.Meta.withImplicitConfig`
+    #[slot]
     pub fn with_implicit_config<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, x1: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_withImplicitConfig"(_, x1, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.unfoldNonProjFnDefEq`
+    #[slot]
     pub fn unfold_non_proj_fn_def_eq(m: &mut lean_types::monad::MetaM<'_>, t_info0: &lean_types::lean::declaration::ConstantInfo, s_info1: &lean_types::lean::declaration::ConstantInfo, t2: lean_types::lean::expr::Expr, s3: lean_types::lean::expr::Expr) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_unfoldNonProjFnDefEq"(t_info0, s_info1, t2, s3, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.unfoldDefEq`
+    #[slot]
     pub fn unfold_def_eq(m: &mut lean_types::monad::MetaM<'_>, t_info0: &lean_types::lean::declaration::ConstantInfo, s_info1: &lean_types::lean::declaration::ConstantInfo, t2: lean_types::lean::expr::Expr, s3: lean_types::lean::expr::Expr) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_unfoldDefEq"(t_info0, s_info1, t2, s3, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqDeltaStep.k`
+    #[slot]
     pub fn k(m: &mut lean_types::monad::MetaM<'_>, t0: lean_types::lean::expr::Expr, s1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::expr_def_eq::DeltaStepResult, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqDeltaStep_k"(t0, s1, m..4);
     /// `Lean.Meta.isExprDefEqAuxImpl`
+    #[slot]
     pub fn is_expr_def_eq_aux_impl(m: &mut lean_types::monad::MetaM<'_>, t0: lean_types::lean::expr::Expr, s1: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "lean_is_expr_def_eq"(t0, s1, m..4 owned(0, 1, 2, 3));
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.whnfCoreAtDefEq`
+    #[slot]
     pub fn whnf_core_at_def_eq(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_whnfCoreAtDefEq"(e0, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqEtaStruct`
+    #[slot]
     pub fn is_def_eq_eta_struct(m: &mut lean_types::monad::MetaM<'_>, a0: lean_types::lean::expr::Expr, b1: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqEtaStruct"(a0, b1, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.unfoldNonProjFnDefEq.packedInstanceOf?`
+    #[slot]
     pub fn packed_instance_of_q(m: &mut lean_types::monad::MetaM<'_>, proj_info_q0: lean_types::Option<lean_types::lean::proj_fns::ProjectionFunctionInfo>, e1: lean_types::lean::expr::Expr, decl_name2: &lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_unfoldNonProjFnDefEq_packedInstanceOf_x3f"(proj_info_q0, e1, decl_name2, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqEtaStruct.go`
+    #[slot]
     pub fn is_def_eq_eta_struct_go(m: &mut lean_types::monad::MetaM<'_>, a0: lean_types::lean::expr::Expr, b1: lean_types::lean::expr::Expr, ctor_val2: lean_types::lean::declaration::ConstructorVal, us3: lean_types::List<lean_types::lean::level::Level>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqEtaStruct_go"(a0, b1, ctor_val2, us3, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqProjDelta.loop`
+    #[slot]
     pub fn is_def_eq_proj_delta_r_loop(m: &mut lean_types::monad::MetaM<'_>, i0: &lean_obj::Nat, t1: lean_types::lean::expr::Expr, s2: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqProjDelta_loop"(i0, t1, s2, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.unfoldBothDefEq`
+    #[slot]
     pub fn unfold_both_def_eq(m: &mut lean_types::monad::MetaM<'_>, r_fn0: lean_types::init::prelude::Name, t1: lean_types::lean::expr::Expr, s2: lean_types::lean::expr::Expr) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_unfoldBothDefEq"(r_fn0, t1, s2, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqQuick`
+    #[slot]
     pub fn is_def_eq_quick(m: &mut lean_types::monad::MetaM<'_>, t0: lean_types::lean::expr::Expr, s1: lean_types::lean::expr::Expr) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqQuick"(t0, s1, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.unfold`
+    #[slot]
     pub fn unfold<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, e1: lean_types::lean::expr::Expr, fail_k2: lean_obj::Obj, success_k3: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_unfold"(_, e1, fail_k2, success_k3, m..4);
     /// `Lean.Meta.CheckAssignment.assignToConstFun`
+    #[slot]
     pub fn assign_to_const_fun(m: &mut lean_types::monad::MetaM<'_>, mvar0: lean_types::lean::expr::Expr, num_args1: lean_obj::Nat, new_m_var2: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_CheckAssignment_assignToConstFun"(mvar0, num_args1, new_m_var2, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.mkLambdaFVarsWithLetDeps.collectLetDeps`
+    #[slot]
     pub fn collect_let_deps(m: &mut lean_types::monad::MetaM<'_>, xs0: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::FVarId>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_mkLambdaFVarsWithLetDeps_collectLetDeps"(xs0, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isListLevelDefEq`
+    #[slot]
     pub fn is_list_level_def_eq(m: &mut lean_types::monad::MetaM<'_>, us0: lean_types::List<lean_types::lean::level::Level>, vs1: lean_types::List<lean_types::lean::level::Level>) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isListLevelDefEq"(us0, vs1, m..4);
     /// `Lean.Meta.isAbstractedUnassignedMVar`
+    #[slot]
     pub fn is_abstracted_unassigned_m_var(m: &mut lean_types::monad::MetaM<'_>, a0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_isAbstractedUnassignedMVar"(a0, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqRight`
+    #[slot]
     pub fn is_def_eq_right(m: &mut lean_types::monad::MetaM<'_>, r_fn0: lean_types::init::prelude::Name, t1: lean_types::lean::expr::Expr, s2: lean_types::lean::expr::Expr) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqRight"(r_fn0, t1, s2, m..4);
     /// `Lean.Meta.checkAssignment`
+    #[slot]
     pub fn check_assignment(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, fvars1: lean_obj::LArray<lean_types::lean::expr::Expr>, v2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_checkAssignment"(mvar_id0, fvars1, v2, m..4);
     /// `Lean.Meta.CheckAssignment.checkMVar`
+    #[slot]
     pub fn check_m_var(mvar0: lean_types::lean::expr::Expr, a1: &lean_types::lean::meta::expr_def_eq::Context, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::expr_def_eq::State>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_CheckAssignment_checkMVar";
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqAppFallback`
+    #[slot]
     pub fn is_def_eq_app_fallback(m: &mut lean_types::monad::MetaM<'_>, t0: lean_types::lean::expr::Expr, s1: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqAppFallback"(t0, s1, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqQuickOther`
+    #[slot]
     pub fn is_def_eq_quick_other(m: &mut lean_types::monad::MetaM<'_>, t0: lean_types::lean::expr::Expr, s1: lean_types::lean::expr::Expr) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqQuickOther"(t0, s1, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isNonTrivialRegular.consumeDefnPreamble`
+    #[slot]
     pub fn consume_defn_preamble(e0: &lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isNonTrivialRegular_consumeDefnPreamble";
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqDeltaStep`
+    #[slot]
     pub fn is_def_eq_delta_step(m: &mut lean_types::monad::MetaM<'_>, t0: lean_types::lean::expr::Expr, s1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::expr_def_eq::DeltaStepResult, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqDeltaStep"(t0, s1, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.trySynthPending`
+    #[slot]
     pub fn try_synth_pending(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_trySynthPending"(e0, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqBindingDomain.loop`
+    #[slot]
     pub fn is_def_eq_binding_domain_r_loop(m: &mut lean_types::monad::MetaM<'_>, fvars0: lean_obj::LArray<lean_types::lean::expr::Expr>, ds21: lean_obj::LArray<lean_types::lean::expr::Expr>, k2: lean_obj::Obj, i3: lean_obj::Nat) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqBindingDomain_loop"(fvars0, ds21, k2, i3, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqProj`
+    #[slot]
     pub fn is_def_eq_proj(m: &mut lean_types::monad::MetaM<'_>, a0: lean_types::lean::expr::Expr, a1: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqProj"(a0, a1, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.spineMVarsAdmissible.go`
+    #[slot]
     pub fn spine_m_vars_admissible_go(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_spineMVarsAdmissible_go"(e0, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.sameHeadSymbol`
+    #[slot]
     pub fn same_head_symbol(t0: &lean_types::lean::expr::Expr, s1: &lean_types::lean::expr::Expr) -> bool = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_sameHeadSymbol";
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.typeOccursCheck.unsafe_1`
+    #[slot]
     pub fn type_occurs_check_unsafe_1(mctx0: lean_types::lean::metavar_context::MetavarContext, mvar_id1: &lean_types::lean::expr::MVarId, v2: lean_types::lean::expr::Expr) -> bool = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_typeOccursCheck_unsafe__1";
     /// `Lean.Meta.isEtaUnassignedMVar`
+    #[slot]
     pub fn is_eta_unassigned_m_var(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_isEtaUnassignedMVar"(e0, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDeltaCandidate?`
+    #[slot]
     pub fn is_delta_candidate_q(m: &mut lean_types::monad::MetaM<'_>, t0: &lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::declaration::ConstantInfo>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDeltaCandidate_x3f"(t0, m..4);
     /// `Lean.Meta.respectTransparencyAtTypes`
+    #[slot]
     pub fn respect_transparency_at_types(m: &mut lean_types::monad::CoreM<'_>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_respectTransparencyAtTypes"(m..2);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.processAssignmentFOApprox`
+    #[slot]
     pub fn process_assignment_fo_approx(m: &mut lean_types::monad::MetaM<'_>, mvar0: lean_types::lean::expr::Expr, args1: lean_obj::LArray<lean_types::lean::expr::Expr>, v2: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_processAssignmentFOApprox"(mvar0, args1, v2, m..4);
     /// `Lean.Meta.CheckAssignment.run`
+    #[slot]
     pub fn run(m: &mut lean_types::monad::MetaM<'_>, x0: lean_obj::Obj, mvar_id1: lean_types::lean::expr::MVarId, fvars2: lean_obj::LArray<lean_types::lean::expr::Expr>, has_ctx_locals3: bool, v4: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_CheckAssignment_run"(x0, mvar_id1, fvars2, has_ctx_locals3, v4, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.typeOccursCheckImp`
+    #[slot]
     pub fn type_occurs_check_imp(mctx0: lean_types::lean::metavar_context::MetavarContext, mvar_id1: &lean_types::lean::expr::MVarId, v2: lean_types::lean::expr::Expr) -> bool = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_typeOccursCheckImp";
     /// `Lean.Meta.CheckAssignment.throwOutOfScopeFVar`
+    #[slot]
     pub fn throw_out_of_scope_f_var<T0: lean_obj::Value>(a1: &lean_types::lean::meta::expr_def_eq::Context, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::expr_def_eq::State>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_CheckAssignment_throwOutOfScopeFVar"(_, a1, a2, a3, a4, a5, a6);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.expandDelayedAssigned?`
+    #[slot]
     pub fn expand_delayed_assigned_q(m: &mut lean_types::monad::MetaM<'_>, t0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_expandDelayedAssigned_x3f"(t0, m..4);
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.checkTypesForInstanceTypedMVarAssignment`
+    #[slot]
     pub fn check_types_for_instance_typed_m_var_assignment(m: &mut lean_types::monad::MetaM<'_>, mvar_type0: lean_types::lean::expr::Expr, v_type1: lean_types::lean::expr::Expr, v2: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_checkTypesForInstanceTypedMVarAssignment"(mvar_type0, v_type1, v2, m..4);
     /// `Lean.Meta.DefEqCacheKind.transient.elim`
+    #[slot]
     pub fn transient_elim<T0: lean_obj::Value>(t1: u8, transient3: &T0) -> T0 = "l_Lean_Meta_DefEqCacheKind_transient_elim"(_, t1, _, transient3);
 }
 lean_obj::global! {

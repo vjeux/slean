@@ -55,92 +55,136 @@
 // skipped `_private.Lean.ResolveName.0.Lean.ResolveName.initFn._closed_4._@.Lean.ResolveName.2661638853._hygCtx._hyg.4`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.resolveLocalName`
+    #[slot]
     pub fn resolve_local_name<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::resolve_name::MonadResolveName<T0>, inst3: lean_types::lean::environment::MonadEnv<T0>, inst4: lean_types::lean::data::options::MonadOptions<T0>, inst5: lean_types::lean::log::MonadLog<T0>, inst6: lean_types::lean::message::AddMessageContext<T0>, inst7: lean_types::lean::local_context::MonadLCtx<T0>, n8: lean_types::init::prelude::Name) -> T0 = "l_Lean_resolveLocalName"(_, inst1, inst2, inst3, inst4, inst5, inst6, inst7, n8);
     /// `_private.Lean.ResolveName.0.Lean.resolveLocalName.loop`
+    #[slot]
     pub fn resolve_local_name_r_loop<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::resolve_name::MonadResolveName<T0>, inst3: lean_types::lean::environment::MonadEnv<T0>, inst4: lean_types::lean::data::options::MonadOptions<T0>, inst5: lean_types::lean::log::MonadLog<T0>, inst6: lean_types::lean::message::AddMessageContext<T0>, view7: lean_types::init::prelude::MacroScopesView, find_local_decl_q8: lean_obj::Obj, n9: lean_types::init::prelude::Name, projs10: lean_types::List<lean_obj::LString>, global_decl_found11: bool) -> T0 = "l___private_Lean_ResolveName_0__Lean_resolveLocalName_loop"(_, inst1, inst2, inst3, inst4, inst5, inst6, view7, find_local_decl_q8, n9, projs10, global_decl_found11);
     /// `Lean.unresolveNameGlobalAvoidingLocals`
+    #[slot]
     pub fn unresolve_name_global_avoiding_locals<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::resolve_name::MonadResolveName<T0>, inst3: lean_types::lean::environment::MonadEnv<T0>, inst4: lean_types::lean::data::options::MonadOptions<T0>, inst5: lean_types::lean::log::MonadLog<T0>, inst6: lean_types::lean::message::AddMessageContext<T0>, inst7: lean_types::lean::local_context::MonadLCtx<T0>, n08: lean_types::init::prelude::Name, full_names9: bool) -> T0 = "l_Lean_unresolveNameGlobalAvoidingLocals"(_, inst1, inst2, inst3, inst4, inst5, inst6, inst7, n08, full_names9);
     /// `Lean.unresolveNameGlobal?`
+    #[slot]
     pub fn unresolve_name_global_q<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::resolve_name::MonadResolveName<T0>, inst3: lean_types::lean::environment::MonadEnv<T0>, inst4: lean_types::lean::data::options::MonadOptions<T0>, inst5: lean_types::lean::log::MonadLog<T0>, inst6: lean_types::lean::message::AddMessageContext<T0>, n07: lean_types::init::prelude::Name, full_names8: bool, allow_horiz_aliases9: bool, filter10: lean_obj::Obj) -> T0 = "l_Lean_unresolveNameGlobal_x3f"(_, inst1, inst2, inst3, inst4, inst5, inst6, n07, full_names8, allow_horiz_aliases9, filter10);
     /// `_private.Lean.ResolveName.0.Lean.resolveLocalName.go`
+    #[slot]
     pub fn go(local_decl0: lean_types::lean::local_context::LocalDecl, given_name_view1: lean_types::init::prelude::MacroScopesView, full_decl_name2: &lean_types::init::prelude::Name, ns3: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::local_context::LocalDecl> = "l___private_Lean_ResolveName_0__Lean_resolveLocalName_go";
     /// `Lean.unresolveNameGlobal`
+    #[slot]
     pub fn unresolve_name_global<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::resolve_name::MonadResolveName<T0>, inst3: lean_types::lean::environment::MonadEnv<T0>, inst4: lean_types::lean::data::options::MonadOptions<T0>, inst5: lean_types::lean::log::MonadLog<T0>, inst6: lean_types::lean::message::AddMessageContext<T0>, n07: lean_types::init::prelude::Name, full_names8: bool, allow_horiz_aliases9: bool, filter10: lean_obj::Obj) -> T0 = "l_Lean_unresolveNameGlobal"(_, inst1, inst2, inst3, inst4, inst5, inst6, n07, full_names8, allow_horiz_aliases9, filter10);
     /// `_private.Lean.ResolveName.0.Lean.ResolveName.resolveUsingNamespace`
+    #[slot]
     pub fn resolve_using_namespace(env0: lean_types::lean::environment::LeanEnvironment, opts1: &lean_types::lean::data::options::Options, id2: lean_types::init::prelude::Name, a3: lean_types::init::prelude::Name) -> lean_types::List<lean_types::init::prelude::Name> = "l___private_Lean_ResolveName_0__Lean_ResolveName_resolveUsingNamespace";
     /// `Lean.filterFieldList`
+    #[slot]
     pub fn filter_field_list<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>, inst3: lean_types::lean::exception::MonadError<T0>, n4: lean_types::init::prelude::Name, cs5: lean_types::List<lean_types::Prod<lean_types::init::prelude::Name, lean_types::List<lean_obj::LString>>>) -> T0 = "l_Lean_filterFieldList"(_, inst1, inst2, inst3, n4, cs5);
     /// `Lean.getAliasState`
+    #[slot]
     pub fn get_alias_state(env0: lean_types::lean::environment::LeanEnvironment) -> lean_types::lean::data::s_map::SMap<lean_types::init::prelude::Name, lean_types::List<lean_types::init::prelude::Name>> = "l_Lean_getAliasState";
     /// `Lean.isReservedName`
+    #[slot]
     pub fn is_reserved_name(env0: lean_types::lean::environment::LeanEnvironment, name1: lean_types::init::prelude::Name) -> bool = "lean_is_reserved_name";
     /// `_private.Lean.ResolveName.0.Lean.ResolveName.resolvePrivateName`
+    #[slot]
     pub fn resolve_private_name(env0: lean_types::lean::environment::LeanEnvironment, opts1: &lean_types::lean::data::options::Options, decl_name2: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name> = "l___private_Lean_ResolveName_0__Lean_ResolveName_resolvePrivateName";
     /// `Lean.throwReservedNameNotAvailable`
+    #[slot]
     pub fn throw_reserved_name_not_available<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::exception::MonadError<T0>, decl_name3: lean_types::init::prelude::Name, reserved_name4: lean_types::init::prelude::Name) -> T0 = "l_Lean_throwReservedNameNotAvailable"(_, inst1, inst2, decl_name3, reserved_name4);
     /// `_private.Lean.ResolveName.0.Lean.ResolveName.containsDeclOrReserved`
+    #[slot]
     pub fn contains_decl_or_reserved(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> bool = "l___private_Lean_ResolveName_0__Lean_ResolveName_containsDeclOrReserved";
     /// `Lean.ResolveName.resolveNamespace`
+    #[slot]
     pub fn resolve_name_resolve_namespace(env0: lean_types::lean::environment::LeanEnvironment, ns1: lean_types::init::prelude::Name, open_decls2: lean_types::List<lean_types::lean::data::open_decl::OpenDecl>, id3: lean_types::init::prelude::Name) -> lean_types::List<lean_types::init::prelude::Name> = "l_Lean_ResolveName_resolveNamespace";
     /// `Lean.resolveGlobalConst`
+    #[slot]
     pub fn resolve_global_const<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::resolve_name::MonadResolveName<T0>, inst3: lean_types::lean::environment::MonadEnv<T0>, inst4: lean_types::lean::data::options::MonadOptions<T0>, inst5: lean_types::lean::log::MonadLog<T0>, inst6: lean_types::lean::message::AddMessageContext<T0>, inst7: lean_types::lean::exception::MonadError<T0>, stx8: lean_types::init::prelude::Syntax) -> T0 = "l_Lean_resolveGlobalConst"(_, inst1, inst2, inst3, inst4, inst5, inst6, inst7, stx8);
     /// `Lean.getRevAliases`
+    #[slot]
     pub fn get_rev_aliases(env0: lean_types::lean::environment::LeanEnvironment, e1: lean_types::init::prelude::Name) -> lean_types::List<lean_types::init::prelude::Name> = "l_Lean_getRevAliases";
     /// `Lean.ResolveName.resolveNamespaceUsingOpenDecls`
+    #[slot]
     pub fn resolve_namespace_using_open_decls(env0: lean_types::lean::environment::LeanEnvironment, n1: lean_types::init::prelude::Name, a2: lean_types::List<lean_types::lean::data::open_decl::OpenDecl>) -> lean_types::List<lean_types::init::prelude::Name> = "l_Lean_ResolveName_resolveNamespaceUsingOpenDecls";
     /// `Lean.checkPrivateInPublic`
+    #[slot]
     pub fn check_private_in_public<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>, inst3: lean_types::lean::data::options::MonadOptions<T0>, inst4: lean_types::lean::log::MonadLog<T0>, inst5: lean_types::lean::message::AddMessageContext<T0>, id6: lean_types::init::prelude::Name) -> T0 = "l_Lean_checkPrivateInPublic"(_, inst1, inst2, inst3, inst4, inst5, id6);
     /// `Lean.isInaccessiblePrivateName`
+    #[slot]
     pub fn is_inaccessible_private_name<T0: lean_obj::Value>(inst1: lean_types::lean::log::MonadLog<T0>, inst2: lean_types::lean::message::AddMessageContext<T0>, inst3: lean_types::init::prelude::Monad<T0>, inst4: lean_types::lean::environment::MonadEnv<T0>, inst5: lean_types::lean::data::options::MonadOptions<T0>, n6: lean_types::init::prelude::Name) -> T0 = "l_Lean_isInaccessiblePrivateName"(_, inst1, inst2, inst3, inst4, inst5, n6);
     /// `Lean.resolveNamespace`
+    #[slot]
     pub fn lean_resolve_namespace<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::resolve_name::MonadResolveName<T0>, inst3: lean_types::lean::environment::MonadEnv<T0>, inst4: lean_types::lean::exception::MonadError<T0>, a5: lean_types::init::prelude::TSyntax) -> T0 = "l_Lean_resolveNamespace"(_, inst1, inst2, inst3, inst4, a5);
     /// `Lean.resolveNamespaceCore`
+    #[slot]
     pub fn resolve_namespace_core<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::resolve_name::MonadResolveName<T0>, inst3: lean_types::lean::environment::MonadEnv<T0>, inst4: lean_types::lean::exception::MonadError<T0>, id5: lean_types::init::prelude::Name, allow_empty6: bool) -> T0 = "l_Lean_resolveNamespaceCore"(_, inst1, inst2, inst3, inst4, id5, allow_empty6);
     /// `Lean.ensureNonAmbiguous`
+    #[slot]
     pub fn ensure_non_ambiguous<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::exception::MonadError<T0>, id3: lean_types::init::prelude::Syntax, cs4: lean_types::List<lean_types::init::prelude::Name>) -> T0 = "l_Lean_ensureNonAmbiguous"(_, inst1, inst2, id3, cs4);
     /// `Lean.resolveUniqueNamespace`
+    #[slot]
     pub fn resolve_unique_namespace<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::resolve_name::MonadResolveName<T0>, inst3: lean_types::lean::environment::MonadEnv<T0>, inst4: lean_types::lean::exception::MonadError<T0>, id5: lean_types::init::prelude::TSyntax) -> T0 = "l_Lean_resolveUniqueNamespace"(_, inst1, inst2, inst3, inst4, id5);
     /// `Lean.ResolveName.resolveNamespaceUsingScope?`
+    #[slot]
     pub fn resolve_namespace_using_scope_q(env0: lean_types::lean::environment::LeanEnvironment, n1: lean_types::init::prelude::Name, ns2: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name> = "l_Lean_ResolveName_resolveNamespaceUsingScope_x3f";
     /// `_private.Lean.ResolveName.0.Lean.ResolveName.resolveQualifiedName`
+    #[slot]
     pub fn resolve_qualified_name(env0: lean_types::lean::environment::LeanEnvironment, opts1: &lean_types::lean::data::options::Options, ns2: lean_types::init::prelude::Name, id3: lean_types::init::prelude::Name) -> lean_types::List<lean_types::init::prelude::Name> = "l___private_Lean_ResolveName_0__Lean_ResolveName_resolveQualifiedName";
     /// `Lean.registerReservedNamePredicate`
+    #[slot]
     pub fn register_reserved_name_predicate(p0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_registerReservedNamePredicate";
     /// `Lean.addAlias`
+    #[slot]
     pub fn add_alias(env0: lean_types::lean::environment::LeanEnvironment, a1: lean_types::init::prelude::Name, e2: lean_types::init::prelude::Name) -> lean_types::lean::environment::LeanEnvironment = "l_Lean_addAlias";
     /// `Lean.resolveGlobalConstNoOverload`
+    #[slot]
     pub fn resolve_global_const_no_overload<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::resolve_name::MonadResolveName<T0>, inst3: lean_types::lean::environment::MonadEnv<T0>, inst4: lean_types::lean::data::options::MonadOptions<T0>, inst5: lean_types::lean::log::MonadLog<T0>, inst6: lean_types::lean::message::AddMessageContext<T0>, inst7: lean_types::lean::exception::MonadError<T0>, id8: lean_types::init::prelude::Syntax) -> T0 = "l_Lean_resolveGlobalConstNoOverload"(_, inst1, inst2, inst3, inst4, inst5, inst6, inst7, id8);
     /// `Lean.instMonadResolveNameOfMonadLift`
+    #[slot]
     pub fn inst_monad_resolve_name_of_monad_lift<T0: lean_obj::Value, T1: lean_obj::Value>(inst2: lean_types::init::prelude::MonadLift<T1>, inst3: lean_types::lean::resolve_name::MonadResolveName<T0>) -> lean_types::lean::resolve_name::MonadResolveName<T1> = "l_Lean_instMonadResolveNameOfMonadLift"(_, _, inst2, inst3);
     /// `Lean.unresolveNameGlobalAvoidingLocals?`
+    #[slot]
     pub fn unresolve_name_global_avoiding_locals_q<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::resolve_name::MonadResolveName<T0>, inst3: lean_types::lean::environment::MonadEnv<T0>, inst4: lean_types::lean::data::options::MonadOptions<T0>, inst5: lean_types::lean::log::MonadLog<T0>, inst6: lean_types::lean::message::AddMessageContext<T0>, inst7: lean_types::lean::local_context::MonadLCtx<T0>, n08: lean_types::init::prelude::Name, full_names9: bool) -> T0 = "l_Lean_unresolveNameGlobalAvoidingLocals_x3f"(_, inst1, inst2, inst3, inst4, inst5, inst6, inst7, n08, full_names9);
     /// `Lean.resolveGlobalConstNoOverloadCore`
+    #[slot]
     pub fn resolve_global_const_no_overload_core<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::resolve_name::MonadResolveName<T0>, inst3: lean_types::lean::environment::MonadEnv<T0>, inst4: lean_types::lean::data::options::MonadOptions<T0>, inst5: lean_types::lean::log::MonadLog<T0>, inst6: lean_types::lean::message::AddMessageContext<T0>, inst7: lean_types::lean::exception::MonadError<T0>, n8: lean_types::init::prelude::Name) -> T0 = "l_Lean_resolveGlobalConstNoOverloadCore"(_, inst1, inst2, inst3, inst4, inst5, inst6, inst7, n8);
     /// `Lean.resolveGlobalName`
+    #[slot]
     pub fn lean_resolve_global_name<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::resolve_name::MonadResolveName<T0>, inst3: lean_types::lean::environment::MonadEnv<T0>, inst4: lean_types::lean::data::options::MonadOptions<T0>, inst5: lean_types::lean::log::MonadLog<T0>, inst6: lean_types::lean::message::AddMessageContext<T0>, id7: lean_types::init::prelude::Name, enable_log8: bool) -> T0 = "l_Lean_resolveGlobalName"(_, inst1, inst2, inst3, inst4, inst5, inst6, id7, enable_log8);
     /// `_private.Lean.ResolveName.0.Lean.ResolveName.resolveOpenDecls`
+    #[slot]
     pub fn resolve_open_decls(env0: lean_types::lean::environment::LeanEnvironment, opts1: &lean_types::lean::data::options::Options, id2: lean_types::init::prelude::Name, a3: lean_types::List<lean_types::lean::data::open_decl::OpenDecl>, a4: lean_types::List<lean_types::init::prelude::Name>) -> lean_types::List<lean_types::init::prelude::Name> = "l___private_Lean_ResolveName_0__Lean_ResolveName_resolveOpenDecls";
     /// `Lean.ResolveName.resolveGlobalName`
+    #[slot]
     pub fn resolve_name_resolve_global_name(env0: lean_types::lean::environment::LeanEnvironment, opts1: &lean_types::lean::data::options::Options, ns2: lean_types::init::prelude::Name, open_decls3: lean_types::List<lean_types::lean::data::open_decl::OpenDecl>, id4: lean_types::init::prelude::Name) -> lean_types::List<lean_types::Prod<lean_types::init::prelude::Name, lean_types::List<lean_obj::LString>>> = "l_Lean_ResolveName_resolveGlobalName";
     /// `Lean.addAliasEntry`
+    #[slot]
     pub fn add_alias_entry(s0: lean_types::lean::data::s_map::SMap<lean_types::init::prelude::Name, lean_types::List<lean_types::init::prelude::Name>>, e1: lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Name>) -> lean_types::lean::data::s_map::SMap<lean_types::init::prelude::Name, lean_types::List<lean_types::init::prelude::Name>> = "l_Lean_addAliasEntry";
     /// `_private.Lean.ResolveName.0.Lean.ResolveName.resolveGlobalName.loop`
+    #[slot]
     pub fn resolve_global_name_r_loop(env0: lean_types::lean::environment::LeanEnvironment, opts1: &lean_types::lean::data::options::Options, ns2: lean_types::init::prelude::Name, open_decls3: lean_types::List<lean_types::lean::data::open_decl::OpenDecl>, extraction_result4: &lean_types::init::prelude::MacroScopesView, id5: lean_types::init::prelude::Name, projs6: lean_types::List<lean_obj::LString>) -> lean_types::List<lean_types::Prod<lean_types::init::prelude::Name, lean_types::List<lean_obj::LString>>> = "l___private_Lean_ResolveName_0__Lean_ResolveName_resolveGlobalName_loop";
     /// `Lean.ensureReservedNameAvailable`
+    #[slot]
     pub fn ensure_reserved_name_available<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>, inst3: lean_types::lean::exception::MonadError<T0>, decl_name4: lean_types::init::prelude::Name, suffix5: lean_obj::LString) -> T0 = "l_Lean_ensureReservedNameAvailable"(_, inst1, inst2, inst3, decl_name4, suffix5);
     /// `Lean.preprocessSyntaxAndResolve`
+    #[slot]
     pub fn preprocess_syntax_and_resolve<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::exception::MonadError<T0>, stx3: lean_types::init::prelude::Syntax, k4: lean_obj::Obj) -> T0 = "l_Lean_preprocessSyntaxAndResolve"(_, inst1, inst2, stx3, k4);
     /// `Lean.ensureNoOverload`
+    #[slot]
     pub fn ensure_no_overload<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::exception::MonadError<T0>, n3: lean_types::init::prelude::Name, cs4: lean_types::List<lean_types::init::prelude::Name>) -> T0 = "l_Lean_ensureNoOverload"(_, inst1, inst2, n3, cs4);
     /// `_private.Lean.ResolveName.0.Lean.unresolveNameGlobal?.tryResolve`
+    #[slot]
     pub fn try_resolve<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::resolve_name::MonadResolveName<T0>, inst3: lean_types::lean::environment::MonadEnv<T0>, inst4: lean_types::lean::data::options::MonadOptions<T0>, inst5: lean_types::lean::log::MonadLog<T0>, inst6: lean_types::lean::message::AddMessageContext<T0>, n07: lean_types::init::prelude::Name, filter8: lean_obj::Obj, view_q9: lean_types::Option<lean_types::init::prelude::MacroScopesView>, n10: lean_types::init::prelude::Name) -> lean_obj::Obj = "l___private_Lean_ResolveName_0__Lean_unresolveNameGlobal_x3f_tryResolve"(_, inst1, inst2, inst3, inst4, inst5, inst6, n07, filter8, view_q9, n10);
     /// `_private.Lean.ResolveName.0.Lean.ResolveName.resolveExact`
+    #[slot]
     pub fn resolve_exact(env0: lean_types::lean::environment::LeanEnvironment, opts1: &lean_types::lean::data::options::Options, id2: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name> = "l___private_Lean_ResolveName_0__Lean_ResolveName_resolveExact";
     /// `_private.Lean.ResolveName.0.Lean.unresolveNameGlobal?.unresolveNameCore`
+    #[slot]
     pub fn unresolve_name_core<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::resolve_name::MonadResolveName<T0>, inst3: lean_types::lean::environment::MonadEnv<T0>, inst4: lean_types::lean::data::options::MonadOptions<T0>, inst5: lean_types::lean::log::MonadLog<T0>, inst6: lean_types::lean::message::AddMessageContext<T0>, n07: lean_types::init::prelude::Name, filter8: lean_obj::Obj, view_q9: lean_types::Option<lean_types::init::prelude::MacroScopesView>, n10: lean_types::init::prelude::Name) -> lean_obj::Obj = "l___private_Lean_ResolveName_0__Lean_unresolveNameGlobal_x3f_unresolveNameCore"(_, inst1, inst2, inst3, inst4, inst5, inst6, n07, filter8, view_q9, n10);
     /// `_private.Lean.ResolveName.0.Lean.resolveGlobalConstCore`
+    #[slot]
     pub fn resolve_global_const_core<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::resolve_name::MonadResolveName<T0>, inst3: lean_types::lean::environment::MonadEnv<T0>, inst4: lean_types::lean::data::options::MonadOptions<T0>, inst5: lean_types::lean::log::MonadLog<T0>, inst6: lean_types::lean::message::AddMessageContext<T0>, inst7: lean_types::lean::exception::MonadError<T0>, n8: lean_types::init::prelude::Name) -> T0 = "l___private_Lean_ResolveName_0__Lean_resolveGlobalConstCore"(_, inst1, inst2, inst3, inst4, inst5, inst6, inst7, n8);
     /// `Lean.getAliases`
+    #[slot]
     pub fn get_aliases(env0: lean_types::lean::environment::LeanEnvironment, a1: &lean_types::init::prelude::Name, skip_protected2: bool) -> lean_types::List<lean_types::init::prelude::Name> = "l_Lean_getAliases";
 }
 lean_obj::global! {

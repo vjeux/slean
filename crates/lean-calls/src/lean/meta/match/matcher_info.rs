@@ -35,70 +35,103 @@
 // skipped `_private.Lean.Meta.Match.MatcherInfo.0.Lean.Meta.Match.Extension.initFn._closed_6._@.Lean.Meta.Match.MatcherInfo.367541193._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.Meta.isMatcherCore`
+    #[slot]
     pub fn is_matcher_core(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> bool = "l_Lean_Meta_isMatcherCore";
     /// `Lean.Meta.Match.MatcherInfo.getFirstAltPos`
+    #[slot]
     pub fn get_first_alt_pos(info0: &lean_types::lean::meta::r#match::matcher_info::MatcherInfo) -> lean_obj::Nat = "l_Lean_Meta_Match_MatcherInfo_getFirstAltPos";
     /// `Lean.Meta.Match.Overlaps.overlapping`
+    #[slot]
     pub fn overlapping(o0: &lean_types::lean::meta::r#match::matcher_info::Overlaps, overlapped1: &lean_obj::Nat) -> lean_obj::LArray<lean_obj::Nat> = "l_Lean_Meta_Match_Overlaps_overlapping";
     /// `Lean.Meta.getMatcherInfoCore?`
+    #[slot]
     pub fn get_matcher_info_core_q(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::meta::r#match::matcher_info::MatcherInfo> = "l_Lean_Meta_getMatcherInfoCore_x3f";
     /// `Lean.Meta.Match.instReprDiscrInfo.repr`
+    #[slot]
     pub fn inst_repr_discr_info_repr(x0: lean_types::lean::meta::r#match::matcher_info::DiscrInfo, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Meta_Match_instReprDiscrInfo_repr";
     /// `Lean.Meta.Match.instReprOverlaps.repr`
+    #[slot]
     pub fn inst_repr_overlaps_repr(x0: lean_types::lean::meta::r#match::matcher_info::Overlaps, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Meta_Match_instReprOverlaps_repr";
     /// `Lean.Meta.Match.MatcherInfo.arity`
+    #[slot]
     pub fn arity(info0: &lean_types::lean::meta::r#match::matcher_info::MatcherInfo) -> lean_obj::Nat = "l_Lean_Meta_Match_MatcherInfo_arity";
     /// `Lean.Meta.Match.Overlaps.insert`
+    #[slot]
     pub fn insert(o0: lean_types::lean::meta::r#match::matcher_info::Overlaps, overlapping1: lean_obj::Nat, overlapped2: lean_obj::Nat) -> lean_types::lean::meta::r#match::matcher_info::Overlaps = "l_Lean_Meta_Match_Overlaps_insert";
     /// `Lean.Meta.Match.instBEqAltParamInfo.beq`
+    #[slot]
     pub fn beq(x0: &lean_types::lean::meta::r#match::matcher_info::AltParamInfo, x1: &lean_types::lean::meta::r#match::matcher_info::AltParamInfo) -> bool = "l_Lean_Meta_Match_instBEqAltParamInfo_beq";
     /// `Lean.Meta.isMatcherApp`
+    #[slot]
     pub fn is_matcher_app<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>, e3: lean_types::lean::expr::Expr) -> T0 = "l_Lean_Meta_isMatcherApp"(_, inst1, inst2, e3);
     /// `Lean.Meta.Match.Extension.State.addEntry`
+    #[slot]
     pub fn add_entry(s0: lean_types::lean::meta::r#match::matcher_info::State, e1: lean_types::lean::meta::r#match::matcher_info::Entry) -> lean_types::lean::meta::r#match::matcher_info::State = "l_Lean_Meta_Match_Extension_State_addEntry";
     /// `Lean.Meta.Match.instReprMatcherInfo.repr`
+    #[slot]
     pub fn inst_repr_matcher_info_repr(x0: lean_types::lean::meta::r#match::matcher_info::MatcherInfo, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Meta_Match_instReprMatcherInfo_repr";
     /// `Lean.Meta.Match.MatcherInfo.altNumParams`
+    #[slot]
     pub fn alt_num_params(info0: lean_types::lean::meta::r#match::matcher_info::MatcherInfo) -> lean_obj::LArray<lean_obj::Nat> = "l_Lean_Meta_Match_MatcherInfo_altNumParams";
     /// `Lean.Meta.Match.Extension.getMatcherInfo?`
+    #[slot]
     pub fn extension_get_matcher_info_q(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::meta::r#match::matcher_info::MatcherInfo> = "l_Lean_Meta_Match_Extension_getMatcherInfo_x3f";
     /// `Lean.Meta.Match.MatcherInfo.getMotivePos`
+    #[slot]
     pub fn get_motive_pos(info0: &lean_types::lean::meta::r#match::matcher_info::MatcherInfo) -> lean_obj::Nat = "l_Lean_Meta_Match_MatcherInfo_getMotivePos";
     /// `Lean.Meta.Match.MatcherInfo.numAlts`
+    #[slot]
     pub fn num_alts(info0: &lean_types::lean::meta::r#match::matcher_info::MatcherInfo) -> lean_obj::Nat = "l_Lean_Meta_Match_MatcherInfo_numAlts";
     /// `Lean.Meta.Match.MatcherInfo.getFirstDiscrPos`
+    #[slot]
     pub fn get_first_discr_pos(info0: &lean_types::lean::meta::r#match::matcher_info::MatcherInfo) -> lean_obj::Nat = "l_Lean_Meta_Match_MatcherInfo_getFirstDiscrPos";
     /// `Lean.Meta.isMatcherLike`
+    #[slot]
     pub fn is_matcher_like<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>, decl_name3: lean_types::init::prelude::Name) -> T0 = "l_Lean_Meta_isMatcherLike"(_, inst1, inst2, decl_name3);
     /// `Lean.Meta.isMatcherLikeCore`
+    #[slot]
     pub fn is_matcher_like_core(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> bool = "l_Lean_Meta_isMatcherLikeCore";
     /// `Lean.Meta.isMatcherAppCore?`
+    #[slot]
     pub fn is_matcher_app_core_q(env0: lean_types::lean::environment::LeanEnvironment, e1: &lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::lean::meta::r#match::matcher_info::MatcherInfo> = "l_Lean_Meta_isMatcherAppCore_x3f";
     /// `Lean.Meta.Match.Extension.State.switch`
+    #[slot]
     pub fn switch(s0: lean_types::lean::meta::r#match::matcher_info::State) -> lean_types::lean::meta::r#match::matcher_info::State = "l_Lean_Meta_Match_Extension_State_switch";
     /// `Lean.Meta.markMatcherLike`
+    #[slot]
     pub fn mark_matcher_like(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> lean_types::lean::environment::LeanEnvironment = "l_Lean_Meta_markMatcherLike";
     /// `Lean.Meta.Match.Overlaps.isEmpty`
+    #[slot]
     pub fn is_empty(o0: &lean_types::lean::meta::r#match::matcher_info::Overlaps) -> bool = "l_Lean_Meta_Match_Overlaps_isEmpty";
     /// `Lean.Meta.Match.Extension.addMatcherInfo`
+    #[slot]
     pub fn extension_add_matcher_info(env0: lean_types::lean::environment::LeanEnvironment, matcher_name1: lean_types::init::prelude::Name, info2: lean_types::lean::meta::r#match::matcher_info::MatcherInfo) -> lean_types::lean::environment::LeanEnvironment = "l_Lean_Meta_Match_Extension_addMatcherInfo";
     /// `Lean.Meta.isMatcherAppCore`
+    #[slot]
     pub fn is_matcher_app_core(env0: lean_types::lean::environment::LeanEnvironment, e1: &lean_types::lean::expr::Expr) -> bool = "l_Lean_Meta_isMatcherAppCore";
     /// `Lean.Meta.Match.getNumEqsFromDiscrInfos`
+    #[slot]
     pub fn get_num_eqs_from_discr_infos(infos0: &lean_obj::LArray<lean_types::lean::meta::r#match::matcher_info::DiscrInfo>) -> lean_obj::Nat = "l_Lean_Meta_Match_getNumEqsFromDiscrInfos";
     /// `Lean.Meta.Match.instReprAltParamInfo.repr`
+    #[slot]
     pub fn inst_repr_alt_param_info_repr(x0: lean_types::lean::meta::r#match::matcher_info::AltParamInfo, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Meta_Match_instReprAltParamInfo_repr";
     /// `Lean.Meta.Match.MatcherInfo.getDiscrRange`
+    #[slot]
     pub fn get_discr_range(info0: &lean_types::lean::meta::r#match::matcher_info::MatcherInfo) -> lean_types::init::data::range::polymorphic::p_range::Rco<lean_obj::Nat> = "l_Lean_Meta_Match_MatcherInfo_getDiscrRange";
     /// `Lean.Meta.Match.addMatcherInfo`
+    #[slot]
     pub fn r_match_add_matcher_info<T0: lean_obj::Value>(inst1: &lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>, matcher_name3: lean_types::init::prelude::Name, info4: lean_types::lean::meta::r#match::matcher_info::MatcherInfo) -> T0 = "l_Lean_Meta_Match_addMatcherInfo"(_, inst1, inst2, matcher_name3, info4);
     /// `Lean.Meta.getMatcherInfo?`
+    #[slot]
     pub fn meta_get_matcher_info_q<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>, decl_name3: lean_types::init::prelude::Name) -> T0 = "l_Lean_Meta_getMatcherInfo_x3f"(_, inst1, inst2, decl_name3);
     /// `Lean.Meta.isMatcher`
+    #[slot]
     pub fn is_matcher<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>, decl_name3: lean_types::init::prelude::Name) -> T0 = "l_Lean_Meta_isMatcher"(_, inst1, inst2, decl_name3);
     /// `Lean.Meta.Match.MatcherInfo.getAltRange`
+    #[slot]
     pub fn get_alt_range(info0: &lean_types::lean::meta::r#match::matcher_info::MatcherInfo) -> lean_types::init::data::range::polymorphic::p_range::Rco<lean_obj::Nat> = "l_Lean_Meta_Match_MatcherInfo_getAltRange";
     /// `Lean.Meta.Match.MatcherInfo.getNumDiscrEqs`
+    #[slot]
     pub fn get_num_discr_eqs(info0: &lean_types::lean::meta::r#match::matcher_info::MatcherInfo) -> lean_obj::Nat = "l_Lean_Meta_Match_MatcherInfo_getNumDiscrEqs";
 }
 lean_obj::global! {

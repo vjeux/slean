@@ -1279,9 +1279,113 @@ fn cell_of(k: &Kind) -> Cell {
     }
 }
 
-fn expand_port(port: &Port) -> syn::Result<(Tokens, Vec<Ident>)> {
+/// spec 016 FR26: the port's Rust entry for `import!` sites and its registration. The slot
+/// signature is the import's with views erased: the handle as it is, an object as an [`Obj`]
+/// (`&Obj` when the full form borrows it, as the import does), scalars and `bool` as they are, a
+/// `Char` as its `u32`, an enumeration as its representation; the result likewise, an `EIO` one
+/// as `Result<value, Obj>`. `None` for a hook, or an `EIO` scalar result (whose type the entry
+/// does not name).
+fn slot(port: &Port) -> Option<(Tokens, Tokens)> {
+    if port.hook.is_some() {
+        return None;
+    }
+    let obj = quote!(::lean_obj::Obj);
+    let (mut tys, mut decl, mut args) = (Vec::new(), Vec::new(), Vec::new());
+    if let Some(h) = &port.handle {
+        tys.push(quote!(&mut #h));
+        decl.push(quote!(m: &mut #h));
+    }
+    for (i, p) in port.params.iter().enumerate() {
+        let a = format_ident!("a{}", i);
+        let (t, arg) = match &p.kind {
+            Kind::Void | Kind::Erased(_) | Kind::Slot { .. } | Kind::ScalarSlot(_) => continue,
+            Kind::Scalar(c) => (c.tokens(), quote!(#a)),
+            Kind::Bool => (quote!(bool), quote!(#a)),
+            Kind::Char => (quote!(u32), quote!(char::from_u32(#a).unwrap_or('\0'))),
+            Kind::Enum { repr, ty } => (repr.tokens(), quote!(<#ty>::from_repr(#a))),
+            Kind::Object {
+                ty, borrowed: true, ..
+            } => (quote!(&#obj), quote!(::lean_obj::slot::view_ref::<#ty>(#a))),
+            Kind::Object {
+                ty,
+                borrowed: false,
+                ..
+            } => (
+                obj.clone(),
+                quote!(<#ty as ::lean_obj::Value>::from_obj(#a)),
+            ),
+        };
+        tys.push(t.clone());
+        decl.push(quote!(#a: #t));
+        args.push(arg);
+    }
+    let err = quote!(.map_err(::lean_obj::Value::into_obj));
+    let (ret, conv) = match &port.ret {
+        RetKind::Unit => (
+            obj.clone(),
+            quote!({
+                let _ = r;
+                ::lean_obj::Obj::boxed(0)
+            }),
+        ),
+        RetKind::Scalar(c) => (c.tokens(), quote!(r)),
+        RetKind::Bool => (quote!(bool), quote!(r)),
+        RetKind::Char => (quote!(u32), quote!(r as u32)),
+        RetKind::Enum(c) => {
+            let t = c.tokens();
+            (t.clone(), quote!(r as #t))
+        }
+        RetKind::Object => (obj.clone(), quote!(::lean_obj::Value::into_obj(r))),
+        RetKind::Eio(v) => match v {
+            EioValue::Unit => (
+                quote!(::core::result::Result<#obj, #obj>),
+                quote!(r.map(|_| ::lean_obj::Obj::boxed(0))#err),
+            ),
+            EioValue::Bool => (quote!(::core::result::Result<bool, #obj>), quote!(r #err)),
+            EioValue::Scalar => return None,
+            EioValue::Enum(c) => {
+                let t = c.tokens();
+                (
+                    quote!(::core::result::Result<#t, #obj>),
+                    quote!(r.map(|e| e as #t)#err),
+                )
+            }
+            EioValue::Object => (
+                quote!(::core::result::Result<#obj, #obj>),
+                quote!(r.map(::lean_obj::Value::into_obj)#err),
+            ),
+        },
+    };
+    let rust = &port.rust;
+    let call = if port.handle.is_some() {
+        quote!(#rust(m, #(#args),*))
+    } else {
+        quote!(#rust(#(#args),*))
+    };
+    let f = format_ident!("__slot_{}", port.symbol);
+    let sym = port.symbol.to_string();
+    let def = quote! {
+        #[allow(non_snake_case, clippy::too_many_arguments)]
+        fn #f(#(#decl),*) -> #ret {
+            let r = #call;
+            #conv
+        }
+    };
+    let reg = quote! {
+        if ::slean_leanobj::port::enabled(MODULE) && !::slean_leanobj::port::checked(MODULE) {
+            ::lean_obj::slot::register::<fn(#(#tys),*) -> #ret>(#sym, #f);
+        }
+    };
+    Some((def, reg))
+}
+
+fn expand_port(port: &Port) -> syn::Result<(Tokens, Vec<Ident>, Option<Tokens>)> {
     let mut out = Tokens::new();
     let mut symbols = Vec::new();
+    let reg = slot(port).map(|(def, reg)| {
+        out.extend(def);
+        reg
+    });
     // The full form.
     let mut cps = Vec::new();
     let mut args = Vec::new();
@@ -1418,7 +1522,7 @@ fn expand_port(port: &Port) -> syn::Result<(Tokens, Vec<Ident>)> {
             symbols.push(b.clone());
         }
     }
-    Ok((out, symbols))
+    Ok((out, symbols, reg))
 }
 
 /// The `import!` item calling the compiled original of `port` (`slean_orig_<symbol>`, see
@@ -1548,10 +1652,12 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
     let mut ports = Tokens::new();
     let mut port_symbols = Vec::new();
     let mut originals = Vec::new();
+    let mut slot_regs = Vec::new();
     for p in &m.ports {
-        let (t, s) = expand_port(p)?;
+        let (t, s, reg) = expand_port(p)?;
         ports.extend(t);
         port_symbols.extend(s);
+        slot_regs.extend(reg);
         originals.push(original_item(p)?);
     }
     let originals = if originals.is_empty() {
@@ -1817,7 +1923,9 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
             }
 
             /// Every entry point of the module, referenced from the binary so the linker keeps them.
+            /// First registers the ports' Rust entries for `import!` sites (spec 016 FR26).
             pub fn entry_points() -> Vec<*const ()> {
+                #(#slot_regs)*
                 let mut v = forwarders();
                 v.extend([
                     #(&raw const #aliases as *const (),)*
@@ -1918,7 +2026,7 @@ pub(crate) fn expand(e: &Export) -> syn::Result<Tokens> {
                 }
             }
             for h in hooks {
-                let (t, s) = expand_port(h)?;
+                let (t, s, _) = expand_port(h)?;
                 out.extend(t);
                 syms.extend(s);
             }
@@ -1953,7 +2061,7 @@ mod tests {
 
     fn expanded(port: &str) -> String {
         let p: Port = syn::parse_str(port).expect("a port item");
-        let (t, _) = expand_port(&p).expect("expands");
+        let (t, _, _) = expand_port(&p).expect("expands");
         t.to_string()
     }
 

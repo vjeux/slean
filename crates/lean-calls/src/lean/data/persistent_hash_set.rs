@@ -2,31 +2,45 @@
 // `Lean.Data.PersistentHashSet`: 14 imports.
 lean_obj::import! {
     /// `Lean.PersistentHashSet.isEmpty`
+    #[slot]
     pub fn is_empty<T0: lean_obj::Value>(x1: &lean_types::init::prelude::BEq<T0>, x2: &lean_types::init::prelude::Hashable<T0>, s3: &lean_types::lean::data::persistent_hash_set::PersistentHashSet<T0>) -> bool = "l_Lean_PersistentHashSet_isEmpty"(_, x1, x2, s3);
     /// `Lean.PersistentHashSet.instForInOfMonad`
+    #[slot]
     pub fn inst_for_in_of_monad<T0: lean_obj::Value, T1: lean_obj::Value>(x2: &lean_types::init::prelude::BEq<T0>, x3: &lean_types::init::prelude::Hashable<T0>, inst4: lean_types::init::prelude::Monad<T1>) -> lean_types::init::core::ForIn<T1, lean_types::lean::data::persistent_hash_set::PersistentHashSet<T0>> = "l_Lean_PersistentHashSet_instForInOfMonad"(_, _, x2, x3, inst4);
     /// `Lean.PersistentHashSet.insert`
+    #[slot]
     pub fn insert<T0: lean_obj::Value>(x1: lean_types::init::prelude::BEq<T0>, x2: lean_types::init::prelude::Hashable<T0>, s3: lean_types::lean::data::persistent_hash_set::PersistentHashSet<T0>, a4: T0) -> lean_types::lean::data::persistent_hash_set::PersistentHashSet<T0> = "l_Lean_PersistentHashSet_insert"(_, x1, x2, s3, a4);
     /// `Lean.PersistentHashSet.findD`
+    #[slot]
     pub fn find_d<T0: lean_obj::Value>(x1: lean_types::init::prelude::BEq<T0>, x2: lean_types::init::prelude::Hashable<T0>, s3: lean_types::lean::data::persistent_hash_set::PersistentHashSet<T0>, a4: T0, a05: &T0) -> T0 = "l_Lean_PersistentHashSet_findD"(_, x1, x2, s3, a4, a05);
     /// `Lean.PersistentHashSet.contains`
+    #[slot]
     pub fn contains<T0: lean_obj::Value>(x1: lean_types::init::prelude::BEq<T0>, x2: lean_types::init::prelude::Hashable<T0>, s3: lean_types::lean::data::persistent_hash_set::PersistentHashSet<T0>, a4: T0) -> bool = "l_Lean_PersistentHashSet_contains"(_, x1, x2, s3, a4);
     /// `Lean.PersistentHashSet.empty`
+    #[slot]
     pub fn empty<T0: lean_obj::Value>(inst1: &lean_types::init::prelude::BEq<T0>, inst2: &lean_types::init::prelude::Hashable<T0>) -> lean_types::lean::data::persistent_hash_set::PersistentHashSet<T0> = "l_Lean_PersistentHashSet_empty"(_, inst1, inst2);
     /// `Lean.PersistentHashSet.foldM`
+    #[slot]
     pub fn fold_m<T0: lean_obj::Value, T3: lean_obj::Value, T4: lean_obj::Value>(x1: &lean_types::init::prelude::BEq<T0>, x2: &lean_types::init::prelude::Hashable<T0>, inst5: lean_types::init::prelude::Monad<T4>, f6: lean_obj::Obj, init7: T3, s8: lean_types::lean::data::persistent_hash_set::PersistentHashSet<T0>) -> T4 = "l_Lean_PersistentHashSet_foldM"(_, x1, x2, _, _, inst5, f6, init7, s8);
     /// `Lean.PersistentHashSet.find?`
+    #[slot]
     pub fn find_q<T0: lean_obj::Value>(x1: lean_types::init::prelude::BEq<T0>, x2: lean_types::init::prelude::Hashable<T0>, s3: &lean_types::lean::data::persistent_hash_set::PersistentHashSet<T0>, a4: T0) -> lean_types::Option<T0> = "l_Lean_PersistentHashSet_find_x3f"(_, x1, x2, s3, a4);
     /// `Lean.PersistentHashSet.toList`
+    #[slot]
     pub fn to_list<T0: lean_obj::Value>(x1: &lean_types::init::prelude::BEq<T0>, x2: &lean_types::init::prelude::Hashable<T0>, s3: lean_types::lean::data::persistent_hash_set::PersistentHashSet<T0>) -> lean_types::List<T0> = "l_Lean_PersistentHashSet_toList"(_, x1, x2, s3);
     /// `Lean.PersistentHashSet.forIn`
+    #[slot]
     pub fn for_in<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>(x3: &lean_types::init::prelude::BEq<T0>, x4: &lean_types::init::prelude::Hashable<T0>, inst5: lean_types::init::prelude::Monad<T1>, s6: &lean_types::lean::data::persistent_hash_set::PersistentHashSet<T0>, init7: T2, f8: lean_obj::Obj) -> T1 = "l_Lean_PersistentHashSet_forIn"(_, _, _, x3, x4, inst5, s6, init7, f8);
     /// `Lean.PersistentHashSet.fold`
+    #[slot]
     pub fn fold<T0: lean_obj::Value, T3: lean_obj::Value>(x1: &lean_types::init::prelude::BEq<T0>, x2: &lean_types::init::prelude::Hashable<T0>, f4: lean_obj::Obj, init5: T3, s6: lean_types::lean::data::persistent_hash_set::PersistentHashSet<T0>) -> T3 = "l_Lean_PersistentHashSet_fold"(_, x1, x2, _, f4, init5, s6);
     /// `Lean.PersistentHashSet.instInhabited`
+    #[slot]
     pub fn inst_inhabited<T0: lean_obj::Value>(inst1: &lean_types::init::prelude::BEq<T0>, inst2: &lean_types::init::prelude::Hashable<T0>) -> lean_types::init::prelude::Inhabited<lean_types::lean::data::persistent_hash_set::PersistentHashSet<T0>> = "l_Lean_PersistentHashSet_instInhabited"(_, inst1, inst2);
     /// `Lean.PersistentHashSet.instEmptyCollection`
+    #[slot]
     pub fn inst_empty_collection<T0: lean_obj::Value>(inst1: &lean_types::init::prelude::BEq<T0>, inst2: &lean_types::init::prelude::Hashable<T0>) -> lean_types::init::core::EmptyCollection<lean_types::lean::data::persistent_hash_set::PersistentHashSet<T0>> = "l_Lean_PersistentHashSet_instEmptyCollection"(_, inst1, inst2);
     /// `Lean.PersistentHashSet.erase`
+    #[slot]
     pub fn erase<T0: lean_obj::Value>(x1: lean_types::init::prelude::BEq<T0>, x2: lean_types::init::prelude::Hashable<T0>, s3: lean_types::lean::data::persistent_hash_set::PersistentHashSet<T0>, a4: T0) -> lean_types::lean::data::persistent_hash_set::PersistentHashSet<T0> = "l_Lean_PersistentHashSet_erase"(_, x1, x2, s3, a4);
 }

@@ -2,28 +2,40 @@
 // `Lean.Elab.Tactic.LibrarySearch`: 12 imports.
 lean_obj::import! {
     /// `Lean.Elab.LibrarySearch.evalApply`
+    #[slot]
     pub fn eval_apply(m: &mut lean_types::monad::TacticM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_LibrarySearch_evalApply"(a0, m..8);
     /// `Lean.Elab.LibrarySearch.elabExact?Term`
+    #[slot]
     pub fn elab_exact_q_term(m: &mut lean_types::monad::TermM<'_>, a0: lean_types::init::prelude::Syntax, a1: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_LibrarySearch_elabExact_x3fTerm"(a0, a1, m..6);
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.evalApply._regBuiltin.Lean.Elab.LibrarySearch.evalApply.declRange_3`
+    #[slot]
     pub fn eval_apply_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_LibrarySearch_0__Lean_Elab_LibrarySearch_evalApply___regBuiltin_Lean_Elab_LibrarySearch_evalApply_declRange__3";
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.evalExact._regBuiltin.Lean.Elab.LibrarySearch.evalExact.declRange_3`
+    #[slot]
     pub fn eval_exact_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_LibrarySearch_0__Lean_Elab_LibrarySearch_evalExact___regBuiltin_Lean_Elab_LibrarySearch_evalExact_declRange__3";
     /// `Lean.Elab.LibrarySearch.elabLibrarySearchConfig`
+    #[slot]
     pub fn elab_library_search_config(m: &mut lean_types::monad::TacticM<'_>, cfg0: lean_types::init::prelude::Syntax, init1: lean_types::init::tactics::LibrarySearchConfig, log_exceptions2: bool) -> core::result::Result<lean_types::init::tactics::LibrarySearchConfig, lean_types::lean::exception::Exception> = "l_Lean_Elab_LibrarySearch_elabLibrarySearchConfig"(cfg0, init1, log_exceptions2, m..8);
     /// `Lean.Elab.LibrarySearch.evalExact`
+    #[slot]
     pub fn eval_exact(m: &mut lean_types::monad::TacticM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_LibrarySearch_evalExact"(a0, m..8);
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.evalApply._regBuiltin.Lean.Elab.LibrarySearch.evalApply_1`
+    #[slot]
     pub fn eval_apply_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_LibrarySearch_0__Lean_Elab_LibrarySearch_evalApply___regBuiltin_Lean_Elab_LibrarySearch_evalApply__1";
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.elabExact?Term._regBuiltin.Lean.Elab.LibrarySearch.elabExact?Term.declRange_3`
+    #[slot]
     pub fn elab_exact_q_term_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_LibrarySearch_0__Lean_Elab_LibrarySearch_elabExact_x3fTerm___regBuiltin_Lean_Elab_LibrarySearch_elabExact_x3fTerm_declRange__3";
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.elabExact?Term._regBuiltin.Lean.Elab.LibrarySearch.elabExact?Term_1`
+    #[slot]
     pub fn elab_exact_q_term_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_LibrarySearch_0__Lean_Elab_LibrarySearch_elabExact_x3fTerm___regBuiltin_Lean_Elab_LibrarySearch_elabExact_x3fTerm__1";
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.evalExact._regBuiltin.Lean.Elab.LibrarySearch.evalExact_1`
+    #[slot]
     pub fn eval_exact_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_LibrarySearch_0__Lean_Elab_LibrarySearch_evalExact___regBuiltin_Lean_Elab_LibrarySearch_evalExact__1";
     /// `Lean.Elab.LibrarySearch.exact?`
+    #[slot]
     pub fn exact_q(m: &mut lean_types::monad::TacticM<'_>, r_ref0: lean_types::init::prelude::Syntax, config1: lean_types::init::tactics::LibrarySearchConfig, required2: lean_types::Option<lean_obj::LArray<lean_types::init::prelude::TSyntax>>, require_close3: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_LibrarySearch_exact_x3f"(r_ref0, config1, required2, require_close3, m..8);
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.instEvalExprLibrarySearchConfig.evalExpr`
+    #[slot]
     pub fn eval_expr(m: &mut lean_types::monad::MetaM<'_>, a0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::init::tactics::LibrarySearchConfig, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_LibrarySearch_0__Lean_Elab_LibrarySearch_instEvalExprLibrarySearchConfig_evalExpr"(a0, m..4);
 }
 lean_obj::global! {

@@ -51,54 +51,79 @@
 // skipped `Lean.Meta.TacticResultCNM.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `Lean.MVarId.checkNotAssigned`
+    #[slot]
     pub fn check_not_assigned(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, tactic_name1: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_MVarId_checkNotAssigned"(mvar_id0, tactic_name1, m..4);
     /// `Lean.MVarId.headBetaType`
+    #[slot]
     pub fn head_beta_type(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_MVarId_headBetaType"(mvar_id0, m..4);
     /// `Lean.MVarId.getType'`
+    #[slot]
     pub fn get_type_prime(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_MVarId_getType_x27"(mvar_id0, m..4);
     /// `Lean.MVarId.getTag`
+    #[slot]
     pub fn get_tag(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_MVarId_getTag"(mvar_id0, m..4);
     /// `Lean.Meta.appendTag`
+    #[slot]
     pub fn append_tag(tag0: lean_types::init::prelude::Name, suffix1: &lean_types::init::prelude::Name) -> lean_types::init::prelude::Name = "l_Lean_Meta_appendTag";
     /// `Lean.Meta.TacticResultCNM.modified.elim`
+    #[slot]
     pub fn modified_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::util::TacticResultCNM, modified3: lean_obj::Obj) -> T0 = "l_Lean_Meta_TacticResultCNM_modified_elim"(_, t1, _, modified3);
     /// `Lean.MVarId.getNondepPropHyps`
+    #[slot]
     pub fn get_nondep_prop_hyps(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_obj::LArray<lean_types::lean::expr::FVarId>, lean_types::lean::exception::Exception> = "l_Lean_MVarId_getNondepPropHyps"(mvar_id0, m..4);
     /// `Lean.MVarId.getType`
+    #[slot]
     pub fn get_type(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_MVarId_getType"(mvar_id0, m..4);
     /// `Lean.MVarId.admit`
+    #[slot]
     pub fn admit(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, synthetic1: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_MVarId_admit"(mvar_id0, synthetic1, m..4);
     /// `Lean.Meta.throwNestedTacticEx`
+    #[slot]
     pub fn throw_nested_tactic_ex<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, tactic_name1: lean_types::init::prelude::Name, ex2: lean_types::lean::exception::Exception) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_throwNestedTacticEx"(_, tactic_name1, ex2, m..4);
     /// `Lean.Meta.appendTagSuffix`
+    #[slot]
     pub fn append_tag_suffix(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, suffix1: &lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_appendTagSuffix"(mvar_id0, suffix1, m..4);
     /// `Lean.MVarId.isSubsingleton`
+    #[slot]
     pub fn is_subsingleton(m: &mut lean_types::monad::MetaM<'_>, g0: lean_types::lean::expr::MVarId) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_MVarId_isSubsingleton"(g0, m..4);
     /// `Lean.Meta.getPropHyps`
+    #[slot]
     pub fn get_prop_hyps(m: &mut lean_types::monad::MetaM<'_>) -> core::result::Result<lean_obj::LArray<lean_types::lean::expr::FVarId>, lean_types::lean::exception::Exception> = "l_Lean_Meta_getPropHyps"(m..4);
     /// `Lean.Meta.mkTacticExMsg`
+    #[slot]
     pub fn mk_tactic_ex_msg(tactic_name0: lean_types::init::prelude::Name, mvar_id1: lean_types::lean::expr::MVarId, msg2: lean_types::lean::message::MessageData) -> lean_types::lean::message::MessageData = "l_Lean_Meta_mkTacticExMsg";
     /// `Lean.Meta.TacticResultCNM.ctorElim`
+    #[slot]
     pub fn ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::meta::tactic::util::TacticResultCNM, k4: lean_obj::Obj) -> T0 = "l_Lean_Meta_TacticResultCNM_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Meta.exactlyOne`
+    #[slot]
     pub fn exactly_one(m: &mut lean_types::monad::MetaM<'_>, mvar_ids0: &lean_types::List<lean_types::lean::expr::MVarId>, msg1: lean_types::lean::message::MessageData) -> core::result::Result<lean_types::lean::expr::MVarId, lean_types::lean::exception::Exception> = "l_Lean_Meta_exactlyOne"(mvar_ids0, msg1, m..4);
     /// `Lean.Meta.ensureAtMostOne`
+    #[slot]
     pub fn ensure_at_most_one(m: &mut lean_types::monad::MetaM<'_>, mvar_ids0: &lean_types::List<lean_types::lean::expr::MVarId>, msg1: lean_types::lean::message::MessageData) -> core::result::Result<lean_types::Option<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l_Lean_Meta_ensureAtMostOne"(mvar_ids0, msg1, m..4);
     /// `Lean.Meta.TacticResultCNM.noChange.elim`
+    #[slot]
     pub fn no_change_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::util::TacticResultCNM, no_change3: T0) -> T0 = "l_Lean_Meta_TacticResultCNM_noChange_elim"(_, t1, _, no_change3);
     /// `_private.Lean.Meta.Tactic.Util.0.Lean.Meta.saturate.go`
+    #[slot]
     pub fn go(x0: lean_obj::Obj, mvar_id1: lean_types::lean::expr::MVarId, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::LArray<lean_types::lean::expr::MVarId>>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Util_0__Lean_Meta_saturate_go";
     /// `Lean.Meta.saturate`
+    #[slot]
     pub fn saturate(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, x1: lean_obj::Obj) -> core::result::Result<lean_types::List<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l_Lean_Meta_saturate"(mvar_id0, x1, m..4);
     /// `Lean.Meta.TacticResultCNM.closed.elim`
+    #[slot]
     pub fn closed_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::util::TacticResultCNM, closed3: T0) -> T0 = "l_Lean_Meta_TacticResultCNM_closed_elim"(_, t1, _, closed3);
     /// `Lean.MVarId.setTag`
+    #[slot]
     pub fn set_tag(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, tag1: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_MVarId_setTag"(mvar_id0, tag1, m..4);
     /// `Lean.Meta.mkFreshExprSyntheticOpaqueMVar`
+    #[slot]
     pub fn mk_fresh_expr_synthetic_opaque_m_var(m: &mut lean_types::monad::MetaM<'_>, r_type0: lean_types::lean::expr::Expr, tag1: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_mkFreshExprSyntheticOpaqueMVar"(r_type0, tag1, m..4);
     /// `Lean.Meta.throwTacticEx`
+    #[slot]
     pub fn throw_tactic_ex<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, tactic_name1: lean_types::init::prelude::Name, mvar_id2: lean_types::lean::expr::MVarId, msg_q3: lean_types::Option<lean_types::lean::message::MessageData>) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_throwTacticEx"(_, tactic_name1, mvar_id2, msg_q3, m..4);
     /// `Lean.MVarId.inferInstance`
+    #[slot]
     pub fn infer_instance(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_MVarId_inferInstance"(mvar_id0, m..4);
 }
 lean_obj::global! {

@@ -2,19 +2,27 @@
 // `Lean.Meta.Sym.Arith.Insts`: 8 imports.
 lean_obj::import! {
     /// `Lean.Meta.Sym.Arith.mkLawfulOrderLTInst?`
+    #[slot]
     pub fn mk_lawful_order_lt_inst_q(m: &mut lean_types::monad::SymM<'_>, u0: lean_types::lean::level::Level, r_type1: lean_types::lean::expr::Expr, lt_inst_q2: lean_types::Option<lean_types::lean::expr::Expr>, le_inst_q3: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_Arith_mkLawfulOrderLTInst_x3f"(u0, r_type1, lt_inst_q2, le_inst_q3, m..6);
     /// `Lean.Meta.Sym.Arith.getIsCharInst?`
+    #[slot]
     pub fn get_is_char_inst_q(m: &mut lean_types::monad::SymM<'_>, u0: lean_types::lean::level::Level, r_type1: lean_types::lean::expr::Expr, semiring_inst2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_obj::Nat>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_Arith_getIsCharInst_x3f"(u0, r_type1, semiring_inst2, m..6);
     /// `Lean.Meta.Sym.Arith.mkIsLinearOrderInst?`
+    #[slot]
     pub fn mk_is_linear_order_inst_q(m: &mut lean_types::monad::SymM<'_>, u0: lean_types::lean::level::Level, r_type1: lean_types::lean::expr::Expr, le_inst_q2: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_Arith_mkIsLinearOrderInst_x3f"(u0, r_type1, le_inst_q2, m..6);
     /// `Lean.Meta.Sym.Arith.mkIsPartialOrderInst?`
+    #[slot]
     pub fn mk_is_partial_order_inst_q(m: &mut lean_types::monad::SymM<'_>, u0: lean_types::lean::level::Level, r_type1: lean_types::lean::expr::Expr, le_inst_q2: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_Arith_mkIsPartialOrderInst_x3f"(u0, r_type1, le_inst_q2, m..6);
     /// `Lean.Meta.Sym.Arith.mkIsPreorderInst?`
+    #[slot]
     pub fn mk_is_preorder_inst_q(m: &mut lean_types::monad::SymM<'_>, u0: lean_types::lean::level::Level, r_type1: lean_types::lean::expr::Expr, le_inst_q2: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_Arith_mkIsPreorderInst_x3f"(u0, r_type1, le_inst_q2, m..6);
     /// `Lean.Meta.Sym.Arith.mkIsLinearPreorderInst?`
+    #[slot]
     pub fn mk_is_linear_preorder_inst_q(m: &mut lean_types::monad::SymM<'_>, u0: lean_types::lean::level::Level, r_type1: lean_types::lean::expr::Expr, le_inst_q2: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_Arith_mkIsLinearPreorderInst_x3f"(u0, r_type1, le_inst_q2, m..6);
     /// `Lean.Meta.Sym.Arith.getPowIdentityInst?`
+    #[slot]
     pub fn get_pow_identity_inst_q(m: &mut lean_types::monad::SymM<'_>, u0: lean_types::lean::level::Level, r_type1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Prod<lean_types::lean::expr::Expr, lean_obj::Nat>>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_Arith_getPowIdentityInst_x3f"(u0, r_type1, m..6);
     /// `Lean.Meta.Sym.Arith.getNoZeroDivInst?`
+    #[slot]
     pub fn get_no_zero_div_inst_q(m: &mut lean_types::monad::SymM<'_>, u0: lean_types::lean::level::Level, r_type1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_Arith_getNoZeroDivInst_x3f"(u0, r_type1, m..6);
 }

@@ -121,44 +121,64 @@
 // skipped `_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._closed_0._@.Lean.Meta.Eqns.3137104340._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `_private.Lean.Meta.Eqns.0.Lean.Meta.getEqnsFor?Core`
+    #[slot]
     pub fn get_eqns_for_q_core(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_obj::LArray<lean_types::init::prelude::Name>>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Eqns_0__Lean_Meta_getEqnsFor_x3fCore"(decl_name0, m..4);
     /// `Lean.Meta.registerGetUnfoldEqnFn`
+    #[slot]
     pub fn register_get_unfold_eqn_fn(f0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Meta_registerGetUnfoldEqnFn";
     /// `Lean.Meta.isEqnLikeSuffix`
+    #[slot]
     pub fn is_eqn_like_suffix(s0: lean_obj::LString) -> bool = "l_Lean_Meta_isEqnLikeSuffix";
     /// `Lean.Meta.withEqnOptions`
+    #[slot]
     pub fn with_eqn_options<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, decl_name1: lean_types::init::prelude::Name, act2: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_withEqnOptions"(_, decl_name1, act2, m..4);
     /// `_private.Lean.Meta.Eqns.0.Lean.Meta.registerEqnThms`
+    #[slot]
     pub fn register_eqn_thms(m: &mut lean_types::monad::CoreM<'_>, decl_name0: lean_types::init::prelude::Name, eq_thms1: lean_obj::LArray<lean_types::init::prelude::Name>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Eqns_0__Lean_Meta_registerEqnThms"(decl_name0, eq_thms1, m..2);
     /// `_private.Lean.Meta.Eqns.0.Lean.Meta.alreadyGenerated?`
+    #[slot]
     pub fn already_generated_q(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_obj::LArray<lean_types::init::prelude::Name>>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Eqns_0__Lean_Meta_alreadyGenerated_x3f"(decl_name0, m..4);
     /// `_private.Lean.Meta.Eqns.0.Lean.Meta.shouldGenerateEqnThms`
+    #[slot]
     pub fn should_generate_eqn_thms(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Eqns_0__Lean_Meta_shouldGenerateEqnThms"(decl_name0, m..4);
     /// `_private.Lean.Meta.Eqns.0.Lean.Meta.alreadyGenerated?.loop`
+    #[slot]
     pub fn r_loop(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name, env1: lean_types::lean::environment::LeanEnvironment, idx2: lean_obj::Nat, eqs3: lean_obj::LArray<lean_types::init::prelude::Name>) -> core::result::Result<lean_obj::LArray<lean_types::init::prelude::Name>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Eqns_0__Lean_Meta_alreadyGenerated_x3f_loop"(decl_name0, env1, idx2, eqs3, m..4);
     /// `Lean.Meta.getEqnsFor?`
+    #[slot]
     pub fn get_eqns_for_q(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_obj::LArray<lean_types::init::prelude::Name>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_getEqnsFor_x3f"(decl_name0, m..4);
     /// `Lean.Meta.mkEqLikeNameFor`
+    #[slot]
     pub fn mk_eq_like_name_for(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name, suffix2: lean_obj::LString) -> lean_types::init::prelude::Name = "l_Lean_Meta_mkEqLikeNameFor";
     /// `_private.Lean.Meta.Eqns.0.Lean.Meta.mkSimpleEqThm.doRealize`
+    #[slot]
     pub fn do_realize(m: &mut lean_types::monad::MetaM<'_>, name0: lean_types::init::prelude::Name, info1: lean_types::lean::declaration::DefinitionVal) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Eqns_0__Lean_Meta_mkSimpleEqThm_doRealize"(name0, info1, m..4);
     /// `Lean.Meta.isEqnThm?`
+    #[slot]
     pub fn is_eqn_thm_q(m: &mut lean_types::monad::CoreM<'_>, thm_name0: &lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_types::init::prelude::Name>, lean_types::lean::exception::Exception> = "l_Lean_Meta_isEqnThm_x3f"(thm_name0, m..2);
     /// `Lean.Meta.isEqnReservedNameSuffix`
+    #[slot]
     pub fn is_eqn_reserved_name_suffix(s0: lean_obj::LString) -> bool = "l_Lean_Meta_isEqnReservedNameSuffix";
     /// `Lean.Meta.registerGetEqnsFn`
+    #[slot]
     pub fn register_get_eqns_fn(f0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Meta_registerGetEqnsFn";
     /// `Lean.Meta.mkSimpleEqThm`
+    #[slot]
     pub fn mk_simple_eq_thm(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name, name1: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_types::init::prelude::Name>, lean_types::lean::exception::Exception> = "l_Lean_Meta_mkSimpleEqThm"(decl_name0, name1, m..4);
     /// `Lean.Meta.declFromEqLikeName`
+    #[slot]
     pub fn decl_from_eq_like_name(env0: lean_types::lean::environment::LeanEnvironment, name1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::Prod<lean_types::init::prelude::Name, lean_obj::LString>> = "l_Lean_Meta_declFromEqLikeName";
     /// `Lean.Meta.saveEqnAffectingOptions`
+    #[slot]
     pub fn save_eqn_affecting_options(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_saveEqnAffectingOptions"(decl_name0, m..4);
     /// `Lean.Meta.ensureEqnReservedNamesAvailable`
+    #[slot]
     pub fn ensure_eqn_reserved_names_available(m: &mut lean_types::monad::CoreM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_ensureEqnReservedNamesAvailable"(decl_name0, m..2);
     /// `Lean.Meta.getUnfoldEqnFor?`
+    #[slot]
     pub fn get_unfold_eqn_for_q(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name, non_rec1: bool) -> core::result::Result<lean_types::Option<lean_types::init::prelude::Name>, lean_types::lean::exception::Exception> = "l_Lean_Meta_getUnfoldEqnFor_x3f"(decl_name0, non_rec1, m..4);
     /// `Lean.Meta.isEqnThm`
+    #[slot]
     pub fn is_eqn_thm(m: &mut lean_types::monad::CoreM<'_>, thm_name0: &lean_types::init::prelude::Name) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_isEqnThm"(thm_name0, m..2);
 }
 lean_obj::global! {

@@ -11,206 +11,307 @@
 // skipped `Lean.Declaration.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `Lean.instBEqQuotKind.beq`
+    #[slot]
     pub fn inst_b_eq_quot_kind_beq(x0: u8, y1: u8) -> bool = "l_Lean_instBEqQuotKind_beq";
     /// `Lean.mkConstructorValEx`
+    #[slot]
     pub fn mk_constructor_val_ex(name0: lean_types::init::prelude::Name, level_params1: lean_types::List<lean_types::init::prelude::Name>, r_type2: lean_types::lean::expr::Expr, induct3: lean_types::init::prelude::Name, cidx4: lean_obj::Nat, num_params5: lean_obj::Nat, num_fields6: lean_obj::Nat, is_unsafe7: bool) -> lean_types::lean::declaration::ConstructorVal = "lean_mk_constructor_val";
     /// `Lean.QuotKind.ctorElim`
+    #[slot]
     pub fn quot_kind_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l_Lean_QuotKind_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Declaration.opaqueDecl.elim`
+    #[slot]
     pub fn opaque_decl_elim<T0: lean_obj::Value>(t1: lean_types::lean::declaration::Declaration, opaque_decl3: lean_obj::Obj) -> T0 = "l_Lean_Declaration_opaqueDecl_elim"(_, t1, _, opaque_decl3);
     /// `Lean.ConstantInfo.isDefinition`
+    #[slot]
     pub fn is_definition(a0: &lean_types::lean::declaration::ConstantInfo) -> bool = "l_Lean_ConstantInfo_isDefinition";
     /// `Lean.instBEqAxiomVal.beq`
+    #[slot]
     pub fn inst_b_eq_axiom_val_beq(x0: &lean_types::lean::declaration::AxiomVal, x1: &lean_types::lean::declaration::AxiomVal) -> bool = "l_Lean_instBEqAxiomVal_beq";
     /// `Lean.Declaration.thmDecl.elim`
+    #[slot]
     pub fn thm_decl_elim<T0: lean_obj::Value>(t1: lean_types::lean::declaration::Declaration, thm_decl3: lean_obj::Obj) -> T0 = "l_Lean_Declaration_thmDecl_elim"(_, t1, _, thm_decl3);
     /// `Lean.ConstantInfo.inductInfo.elim`
+    #[slot]
     pub fn induct_info_elim<T0: lean_obj::Value>(t1: lean_types::lean::declaration::ConstantInfo, induct_info3: lean_obj::Obj) -> T0 = "l_Lean_ConstantInfo_inductInfo_elim"(_, t1, _, induct_info3);
     /// `Lean.ConstantInfo.type`
+    #[slot]
     pub fn r_type(d0: &lean_types::lean::declaration::ConstantInfo) -> lean_types::lean::expr::Expr = "l_Lean_ConstantInfo_type";
     /// `Lean.ConstructorVal.isUnsafeEx`
+    #[slot]
     pub fn constructor_val_is_unsafe_ex(v0: lean_types::lean::declaration::ConstructorVal) -> bool = "lean_constructor_val_is_unsafe";
     /// `Lean.ConstantInfo.levelParams`
+    #[slot]
     pub fn level_params(d0: &lean_types::lean::declaration::ConstantInfo) -> lean_types::List<lean_types::init::prelude::Name> = "l_Lean_ConstantInfo_levelParams";
     /// `Lean.instBEqInductiveVal.beq`
+    #[slot]
     pub fn inst_b_eq_inductive_val_beq(x0: &lean_types::lean::declaration::InductiveVal, x1: &lean_types::lean::declaration::InductiveVal) -> bool = "l_Lean_instBEqInductiveVal_beq";
     /// `Lean.RecursorVal.getMajorInduct`
+    #[slot]
     pub fn get_major_induct(v0: lean_types::lean::declaration::RecursorVal) -> lean_types::init::prelude::Name = "l_Lean_RecursorVal_getMajorInduct";
     /// `Lean.ConstantInfo.inductiveVal!`
+    #[slot]
     pub fn inductive_val_bang(a0: &lean_types::lean::declaration::ConstantInfo) -> lean_types::lean::declaration::InductiveVal = "l_Lean_ConstantInfo_inductiveVal_x21";
     /// `Lean.ConstantInfo.axiomInfo.elim`
+    #[slot]
     pub fn axiom_info_elim<T0: lean_obj::Value>(t1: lean_types::lean::declaration::ConstantInfo, axiom_info3: lean_obj::Obj) -> T0 = "l_Lean_ConstantInfo_axiomInfo_elim"(_, t1, _, axiom_info3);
     /// `Lean.instBEqInductiveType.beq`
+    #[slot]
     pub fn inst_b_eq_inductive_type_beq(x0: &lean_types::lean::declaration::InductiveType, x1: &lean_types::lean::declaration::InductiveType) -> bool = "l_Lean_instBEqInductiveType_beq";
     /// `Lean.mkQuotValEx`
+    #[slot]
     pub fn mk_quot_val_ex(name0: lean_types::init::prelude::Name, level_params1: lean_types::List<lean_types::init::prelude::Name>, r_type2: lean_types::lean::expr::Expr, kind3: u8) -> lean_types::lean::declaration::QuotVal = "lean_mk_quot_val";
     /// `Lean.instBEqRecursorRule.beq`
+    #[slot]
     pub fn inst_b_eq_recursor_rule_beq(x0: &lean_types::lean::declaration::RecursorRule, x1: &lean_types::lean::declaration::RecursorRule) -> bool = "l_Lean_instBEqRecursorRule_beq";
     /// `Lean.ConstantInfo.isAxiom`
+    #[slot]
     pub fn is_axiom(a0: &lean_types::lean::declaration::ConstantInfo) -> bool = "l_Lean_ConstantInfo_isAxiom";
     /// `Lean.ConstantInfo.name`
+    #[slot]
     pub fn name(d0: &lean_types::lean::declaration::ConstantInfo) -> lean_types::init::prelude::Name = "l_Lean_ConstantInfo_name";
     /// `Lean.instBEqConstructor.beq`
+    #[slot]
     pub fn inst_b_eq_constructor_beq(x0: &lean_types::lean::declaration::Constructor, x1: &lean_types::lean::declaration::Constructor) -> bool = "l_Lean_instBEqConstructor_beq";
     /// `Lean.RecursorVal.getFirstMinorIdx`
+    #[slot]
     pub fn get_first_minor_idx(v0: &lean_types::lean::declaration::RecursorVal) -> lean_obj::Nat = "l_Lean_RecursorVal_getFirstMinorIdx";
     /// `Lean.instBEqConstantInfo.beq`
+    #[slot]
     pub fn inst_b_eq_constant_info_beq(x0: &lean_types::lean::declaration::ConstantInfo, x1: &lean_types::lean::declaration::ConstantInfo) -> bool = "l_Lean_instBEqConstantInfo_beq";
     /// `Lean.instBEqDefinitionVal.beq`
+    #[slot]
     pub fn inst_b_eq_definition_val_beq(x0: &lean_types::lean::declaration::DefinitionVal, x1: &lean_types::lean::declaration::DefinitionVal) -> bool = "l_Lean_instBEqDefinitionVal_beq";
     /// `Lean.ConstantInfo.hasValue`
+    #[slot]
     pub fn has_value(info0: &lean_types::lean::declaration::ConstantInfo, allow_opaque1: bool) -> bool = "l_Lean_ConstantInfo_hasValue";
     /// `Lean.ConstantInfo.isUnsafe`
+    #[slot]
     pub fn is_unsafe(a0: &lean_types::lean::declaration::ConstantInfo) -> bool = "l_Lean_ConstantInfo_isUnsafe";
     /// `Lean.QuotKind.ctor.elim`
+    #[slot]
     pub fn ctor_elim<T0: lean_obj::Value>(t1: u8, ctor3: &T0) -> T0 = "l_Lean_QuotKind_ctor_elim"(_, t1, _, ctor3);
     /// `Lean.RecursorVal.isUnsafeEx`
+    #[slot]
     pub fn recursor_val_is_unsafe_ex(v0: lean_types::lean::declaration::RecursorVal) -> bool = "lean_recursor_is_unsafe";
     /// `Lean.InductiveVal.isUnsafeEx`
+    #[slot]
     pub fn inductive_val_is_unsafe_ex(v0: lean_types::lean::declaration::InductiveVal) -> bool = "lean_inductive_val_is_unsafe";
     /// `Lean.ConstantInfo.ctorElim`
+    #[slot]
     pub fn constant_info_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::declaration::ConstantInfo, k4: lean_obj::Obj) -> T0 = "l_Lean_ConstantInfo_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.InductiveVal.numTypeFormers`
+    #[slot]
     pub fn num_type_formers(v0: &lean_types::lean::declaration::InductiveVal) -> lean_obj::Nat = "l_Lean_InductiveVal_numTypeFormers";
     /// `Lean.ReducibilityHints.compare`
+    #[slot]
     pub fn compare(a0: &lean_types::lean::declaration::ReducibilityHints, a1: &lean_types::lean::declaration::ReducibilityHints) -> u8 = "l_Lean_ReducibilityHints_compare";
     /// `Lean.ConstantInfo.value!`
+    #[slot]
     pub fn value_bang(info0: &lean_types::lean::declaration::ConstantInfo, allow_opaque1: bool) -> lean_types::lean::expr::Expr = "l_Lean_ConstantInfo_value_x21";
     /// `Lean.ConstantInfo.value?`
+    #[slot]
     pub fn value_q(info0: lean_types::lean::declaration::ConstantInfo, allow_opaque1: bool) -> lean_types::Option<lean_types::lean::expr::Expr> = "l_Lean_ConstantInfo_value_x3f";
     /// `Lean.mkInductiveDeclEs`
+    #[slot]
     pub fn mk_inductive_decl_es(lparams0: lean_types::List<lean_types::init::prelude::Name>, nparams1: lean_obj::Nat, types2: lean_types::List<lean_types::lean::declaration::InductiveType>, is_unsafe3: bool) -> lean_types::lean::declaration::Declaration = "lean_mk_inductive_decl";
     /// `Lean.DefinitionVal.getSafetyEx`
+    #[slot]
     pub fn get_safety_ex(v0: lean_types::lean::declaration::DefinitionVal) -> u8 = "lean_definition_val_get_safety";
     /// `Lean.instBEqDefinitionSafety.beq`
+    #[slot]
     pub fn inst_b_eq_definition_safety_beq(x0: u8, y1: u8) -> bool = "l_Lean_instBEqDefinitionSafety_beq";
     /// `Lean.ConstantInfo.isTheorem`
+    #[slot]
     pub fn is_theorem(a0: &lean_types::lean::declaration::ConstantInfo) -> bool = "l_Lean_ConstantInfo_isTheorem";
     /// `Lean.RecursorVal.getFirstIndexIdx`
+    #[slot]
     pub fn get_first_index_idx(v0: &lean_types::lean::declaration::RecursorVal) -> lean_obj::Nat = "l_Lean_RecursorVal_getFirstIndexIdx";
     /// `Lean.ConstantInfo.numLevelParams`
+    #[slot]
     pub fn num_level_params(d0: &lean_types::lean::declaration::ConstantInfo) -> lean_obj::Nat = "l_Lean_ConstantInfo_numLevelParams";
     /// `Lean.Declaration.inductDecl.elim`
+    #[slot]
     pub fn induct_decl_elim<T0: lean_obj::Value>(t1: lean_types::lean::declaration::Declaration, induct_decl3: lean_obj::Obj) -> T0 = "l_Lean_Declaration_inductDecl_elim"(_, t1, _, induct_decl3);
     /// `Lean.instBEqRecursorVal.beq`
+    #[slot]
     pub fn inst_b_eq_recursor_val_beq(x0: &lean_types::lean::declaration::RecursorVal, x1: &lean_types::lean::declaration::RecursorVal) -> bool = "l_Lean_instBEqRecursorVal_beq";
     /// `Lean.ConstantInfo.isCtor`
+    #[slot]
     pub fn is_ctor(a0: &lean_types::lean::declaration::ConstantInfo) -> bool = "l_Lean_ConstantInfo_isCtor";
     /// `Lean.InductiveVal.isNested`
+    #[slot]
     pub fn is_nested(v0: &lean_types::lean::declaration::InductiveVal) -> bool = "l_Lean_InductiveVal_isNested";
     /// `Lean.Declaration.definitionVal!`
+    #[slot]
     pub fn definition_val_bang(a0: &lean_types::lean::declaration::Declaration) -> lean_types::lean::declaration::DefinitionVal = "l_Lean_Declaration_definitionVal_x21";
     /// `Lean.instBEqConstructorVal.beq`
+    #[slot]
     pub fn inst_b_eq_constructor_val_beq(x0: &lean_types::lean::declaration::ConstructorVal, x1: &lean_types::lean::declaration::ConstructorVal) -> bool = "l_Lean_instBEqConstructorVal_beq";
     /// `Lean.QuotKind.lift.elim`
+    #[slot]
     pub fn lift_elim<T0: lean_obj::Value>(t1: u8, lift3: &T0) -> T0 = "l_Lean_QuotKind_lift_elim"(_, t1, _, lift3);
     /// `Lean.Declaration.foldExprM`
+    #[slot]
     pub fn fold_expr_m<T0: lean_obj::Value, T1: lean_obj::Value>(inst2: lean_types::init::prelude::Monad<T1>, d3: lean_types::lean::declaration::Declaration, f4: lean_obj::Obj, a5: T0) -> T1 = "l_Lean_Declaration_foldExprM"(_, _, inst2, d3, f4, a5);
     /// `Lean.instBEqReducibilityHints.beq`
+    #[slot]
     pub fn inst_b_eq_reducibility_hints_beq(x0: &lean_types::lean::declaration::ReducibilityHints, x1: &lean_types::lean::declaration::ReducibilityHints) -> bool = "l_Lean_instBEqReducibilityHints_beq";
     /// `Lean.mkDefinitionValEx`
+    #[slot]
     pub fn mk_definition_val_ex(name0: lean_types::init::prelude::Name, level_params1: lean_types::List<lean_types::init::prelude::Name>, r_type2: lean_types::lean::expr::Expr, value3: lean_types::lean::expr::Expr, hints4: lean_types::lean::declaration::ReducibilityHints, safety5: u8, all6: lean_types::List<lean_types::init::prelude::Name>) -> lean_types::lean::declaration::DefinitionVal = "lean_mk_definition_val";
     /// `Lean.RecursorVal.getMajorIdx`
+    #[slot]
     pub fn get_major_idx(v0: &lean_types::lean::declaration::RecursorVal) -> lean_obj::Nat = "l_Lean_RecursorVal_getMajorIdx";
     /// `Lean.ConstantInfo.recInfo.elim`
+    #[slot]
     pub fn rec_info_elim<T0: lean_obj::Value>(t1: lean_types::lean::declaration::ConstantInfo, rec_info3: lean_obj::Obj) -> T0 = "l_Lean_ConstantInfo_recInfo_elim"(_, t1, _, rec_info3);
     /// `Lean.AxiomVal.isUnsafeEx`
+    #[slot]
     pub fn axiom_val_is_unsafe_ex(v0: lean_types::lean::declaration::AxiomVal) -> bool = "lean_axiom_val_is_unsafe";
     /// `Lean.ReducibilityHints.getHeightEx`
+    #[slot]
     pub fn get_height_ex(h0: lean_types::lean::declaration::ReducibilityHints) -> u32 = "lean_reducibility_hints_get_height";
     /// `Lean.DefinitionSafety.unsafe.elim`
+    #[slot]
     pub fn r_unsafe_elim<T0: lean_obj::Value>(t1: u8, r_unsafe3: &T0) -> T0 = "l_Lean_DefinitionSafety_unsafe_elim"(_, t1, _, r_unsafe3);
     /// `Lean.instBEqQuotVal.beq`
+    #[slot]
     pub fn inst_b_eq_quot_val_beq(x0: &lean_types::lean::declaration::QuotVal, x1: &lean_types::lean::declaration::QuotVal) -> bool = "l_Lean_instBEqQuotVal_beq";
     /// `Lean.Declaration.getNames`
+    #[slot]
     pub fn get_names(a0: lean_types::lean::declaration::Declaration) -> lean_types::List<lean_types::init::prelude::Name> = "l_Lean_Declaration_getNames";
     /// `Lean.ConstantInfo.thmInfo.elim`
+    #[slot]
     pub fn thm_info_elim<T0: lean_obj::Value>(t1: lean_types::lean::declaration::ConstantInfo, thm_info3: lean_obj::Obj) -> T0 = "l_Lean_ConstantInfo_thmInfo_elim"(_, t1, _, thm_info3);
     /// `Lean.Declaration.quotDecl.elim`
+    #[slot]
     pub fn quot_decl_elim<T0: lean_obj::Value>(t1: lean_types::lean::declaration::Declaration, quot_decl3: T0) -> T0 = "l_Lean_Declaration_quotDecl_elim"(_, t1, _, quot_decl3);
     /// `Lean.QuotKind.type.elim`
+    #[slot]
     pub fn r_type_elim<T0: lean_obj::Value>(t1: u8, r_type3: &T0) -> T0 = "l_Lean_QuotKind_type_elim"(_, t1, _, r_type3);
     /// `Lean.Declaration.getTopLevelNames`
+    #[slot]
     pub fn get_top_level_names(a0: lean_types::lean::declaration::Declaration) -> lean_types::List<lean_types::init::prelude::Name> = "l_Lean_Declaration_getTopLevelNames";
     /// `Lean.RecursorVal.kEx`
+    #[slot]
     pub fn k_ex(v0: lean_types::lean::declaration::RecursorVal) -> bool = "lean_recursor_k";
     /// `_private.Lean.Declaration.0.Lean.RecursorVal.getMajorInduct.go`
+    #[slot]
     pub fn go(x0: lean_obj::Nat, x1: lean_types::lean::expr::Expr) -> lean_types::init::prelude::Name = "l___private_Lean_Declaration_0__Lean_RecursorVal_getMajorInduct_go";
     /// `Lean.mkRecName`
+    #[slot]
     pub fn mk_rec_name(decl_name0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name = "l_Lean_mkRecName";
     /// `Lean.ConstantInfo.all`
+    #[slot]
     pub fn all(a0: &lean_types::lean::declaration::ConstantInfo) -> lean_types::List<lean_types::init::prelude::Name> = "l_Lean_ConstantInfo_all";
     /// `Lean.ConstantInfo.ctorInfo.elim`
+    #[slot]
     pub fn ctor_info_elim<T0: lean_obj::Value>(t1: lean_types::lean::declaration::ConstantInfo, ctor_info3: lean_obj::Obj) -> T0 = "l_Lean_ConstantInfo_ctorInfo_elim"(_, t1, _, ctor_info3);
     /// `Lean.Declaration.mutualDefnDecl.elim`
+    #[slot]
     pub fn mutual_defn_decl_elim<T0: lean_obj::Value>(t1: lean_types::lean::declaration::Declaration, mutual_defn_decl3: lean_obj::Obj) -> T0 = "l_Lean_Declaration_mutualDefnDecl_elim"(_, t1, _, mutual_defn_decl3);
     /// `Lean.Declaration.forExprM`
+    #[slot]
     pub fn for_expr_m<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, d2: lean_types::lean::declaration::Declaration, f3: lean_obj::Obj) -> T0 = "l_Lean_Declaration_forExprM"(_, inst1, d2, f3);
     /// `Lean.OpaqueVal.isUnsafeEx`
+    #[slot]
     pub fn opaque_val_is_unsafe_ex(v0: lean_types::lean::declaration::OpaqueVal) -> bool = "lean_opaque_val_is_unsafe";
     /// `Lean.ConstantInfo.toConstantVal`
+    #[slot]
     pub fn to_constant_val(a0: &lean_types::lean::declaration::ConstantInfo) -> lean_types::lean::declaration::ConstantVal = "l_Lean_ConstantInfo_toConstantVal";
     /// `Lean.Declaration.isUnsafeInductiveDeclEx`
+    #[slot]
     pub fn is_unsafe_inductive_decl_ex(a0: lean_types::lean::declaration::Declaration) -> bool = "lean_is_unsafe_inductive_decl";
     /// `Lean.InductiveVal.isReflexiveEx`
+    #[slot]
     pub fn is_reflexive_ex(v0: lean_types::lean::declaration::InductiveVal) -> bool = "lean_inductive_val_is_reflexive";
     /// `Lean.instReprDefinitionSafety.repr`
+    #[slot]
     pub fn repr(x0: u8, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_instReprDefinitionSafety_repr";
     /// `Lean.ConstantInfo.isInductive`
+    #[slot]
     pub fn is_inductive(a0: &lean_types::lean::declaration::ConstantInfo) -> bool = "l_Lean_ConstantInfo_isInductive";
     /// `Lean.ConstantInfo.quotInfo.elim`
+    #[slot]
     pub fn quot_info_elim<T0: lean_obj::Value>(t1: lean_types::lean::declaration::ConstantInfo, quot_info3: lean_obj::Obj) -> T0 = "l_Lean_ConstantInfo_quotInfo_elim"(_, t1, _, quot_info3);
     /// `Lean.Declaration.axiomDecl.elim`
+    #[slot]
     pub fn axiom_decl_elim<T0: lean_obj::Value>(t1: lean_types::lean::declaration::Declaration, axiom_decl3: lean_obj::Obj) -> T0 = "l_Lean_Declaration_axiomDecl_elim"(_, t1, _, axiom_decl3);
     /// `Lean.mkRecursorValEx`
+    #[slot]
     pub fn mk_recursor_val_ex(name0: lean_types::init::prelude::Name, level_params1: lean_types::List<lean_types::init::prelude::Name>, r_type2: lean_types::lean::expr::Expr, all3: lean_types::List<lean_types::init::prelude::Name>, num_params4: lean_obj::Nat, num_indices5: lean_obj::Nat, num_motives6: lean_obj::Nat, num_minors7: lean_obj::Nat, rules8: lean_types::List<lean_types::lean::declaration::RecursorRule>, k9: bool, is_unsafe10: bool) -> lean_types::lean::declaration::RecursorVal = "lean_mk_recursor_val";
     /// `Lean.DefinitionSafety.partial.elim`
+    #[slot]
     pub fn partial_elim<T0: lean_obj::Value>(t1: u8, partial3: &T0) -> T0 = "l_Lean_DefinitionSafety_partial_elim"(_, t1, _, partial3);
     /// `Lean.ReducibilityHints.regular.elim`
+    #[slot]
     pub fn regular_elim<T0: lean_obj::Value>(t1: &lean_types::lean::declaration::ReducibilityHints, regular3: lean_obj::Obj) -> T0 = "l_Lean_ReducibilityHints_regular_elim"(_, t1, _, regular3);
     /// `Lean.ConstantInfo.hints`
+    #[slot]
     pub fn hints(a0: &lean_types::lean::declaration::ConstantInfo) -> lean_types::lean::declaration::ReducibilityHints = "l_Lean_ConstantInfo_hints";
     /// `Lean.ReducibilityHints.isAbbrev`
+    #[slot]
     pub fn is_abbrev(a0: &lean_types::lean::declaration::ReducibilityHints) -> bool = "l_Lean_ReducibilityHints_isAbbrev";
     /// `Lean.DefinitionSafety.safe.elim`
+    #[slot]
     pub fn safe_elim<T0: lean_obj::Value>(t1: u8, safe3: &T0) -> T0 = "l_Lean_DefinitionSafety_safe_elim"(_, t1, _, safe3);
     /// `Lean.QuotKind.ind.elim`
+    #[slot]
     pub fn ind_elim<T0: lean_obj::Value>(t1: u8, ind3: &T0) -> T0 = "l_Lean_QuotKind_ind_elim"(_, t1, _, ind3);
     /// `Lean.instBEqDeclaration.beq`
+    #[slot]
     pub fn inst_b_eq_declaration_beq(x0: &lean_types::lean::declaration::Declaration, x1: &lean_types::lean::declaration::Declaration) -> bool = "l_Lean_instBEqDeclaration_beq";
     /// `Lean.ConstantInfo.defnInfo.elim`
+    #[slot]
     pub fn defn_info_elim<T0: lean_obj::Value>(t1: lean_types::lean::declaration::ConstantInfo, defn_info3: lean_obj::Obj) -> T0 = "l_Lean_ConstantInfo_defnInfo_elim"(_, t1, _, defn_info3);
     /// `Lean.instBEqOpaqueVal.beq`
+    #[slot]
     pub fn inst_b_eq_opaque_val_beq(x0: &lean_types::lean::declaration::OpaqueVal, x1: &lean_types::lean::declaration::OpaqueVal) -> bool = "l_Lean_instBEqOpaqueVal_beq";
     /// `Lean.ReducibilityHints.lt`
+    #[slot]
     pub fn lt(a0: &lean_types::lean::declaration::ReducibilityHints, a1: &lean_types::lean::declaration::ReducibilityHints) -> bool = "l_Lean_ReducibilityHints_lt";
     /// `Lean.instBEqConstantVal.beq`
+    #[slot]
     pub fn inst_b_eq_constant_val_beq(x0: &lean_types::lean::declaration::ConstantVal, x1: &lean_types::lean::declaration::ConstantVal) -> bool = "l_Lean_instBEqConstantVal_beq";
     /// `Lean.ConstantInfo.opaqueInfo.elim`
+    #[slot]
     pub fn opaque_info_elim<T0: lean_obj::Value>(t1: lean_types::lean::declaration::ConstantInfo, opaque_info3: lean_obj::Obj) -> T0 = "l_Lean_ConstantInfo_opaqueInfo_elim"(_, t1, _, opaque_info3);
     /// `Lean.mkInductiveValEx`
+    #[slot]
     pub fn mk_inductive_val_ex(name0: lean_types::init::prelude::Name, level_params1: lean_types::List<lean_types::init::prelude::Name>, r_type2: lean_types::lean::expr::Expr, num_params3: lean_obj::Nat, num_indices4: lean_obj::Nat, all5: lean_types::List<lean_types::init::prelude::Name>, ctors6: lean_types::List<lean_types::init::prelude::Name>, num_nested7: lean_obj::Nat, is_rec8: bool, is_unsafe9: bool, is_reflexive10: bool) -> lean_types::lean::declaration::InductiveVal = "lean_mk_inductive_val";
     /// `Lean.Declaration.defnDecl.elim`
+    #[slot]
     pub fn defn_decl_elim<T0: lean_obj::Value>(t1: lean_types::lean::declaration::Declaration, defn_decl3: lean_obj::Obj) -> T0 = "l_Lean_Declaration_defnDecl_elim"(_, t1, _, defn_decl3);
     /// `Lean.ReducibilityHints.abbrev.elim`
+    #[slot]
     pub fn abbrev_elim<T0: lean_obj::Value>(t1: &lean_types::lean::declaration::ReducibilityHints, abbrev3: T0) -> T0 = "l_Lean_ReducibilityHints_abbrev_elim"(_, t1, _, abbrev3);
     /// `Lean.ReducibilityHints.opaque.elim`
+    #[slot]
     pub fn opaque_elim<T0: lean_obj::Value>(t1: &lean_types::lean::declaration::ReducibilityHints, opaque3: T0) -> T0 = "l_Lean_ReducibilityHints_opaque_elim"(_, t1, _, opaque3);
     /// `Lean.DefinitionSafety.ctorElim`
+    #[slot]
     pub fn definition_safety_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l_Lean_DefinitionSafety_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.ConstantInfo.isPartial`
+    #[slot]
     pub fn is_partial(a0: &lean_types::lean::declaration::ConstantInfo) -> bool = "l_Lean_ConstantInfo_isPartial";
     /// `Lean.ReducibilityHints.ctorElim`
+    #[slot]
     pub fn reducibility_hints_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: &lean_types::lean::declaration::ReducibilityHints, k4: lean_obj::Obj) -> T0 = "l_Lean_ReducibilityHints_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.InductiveVal.numCtors`
+    #[slot]
     pub fn num_ctors(v0: &lean_types::lean::declaration::InductiveVal) -> lean_obj::Nat = "l_Lean_InductiveVal_numCtors";
     /// `Lean.ReducibilityHints.isRegular`
+    #[slot]
     pub fn is_regular(a0: &lean_types::lean::declaration::ReducibilityHints) -> bool = "l_Lean_ReducibilityHints_isRegular";
     /// `Lean.Declaration.ctorElim`
+    #[slot]
     pub fn declaration_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::declaration::Declaration, k4: lean_obj::Obj) -> T0 = "l_Lean_Declaration_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.instBEqTheoremVal.beq`
+    #[slot]
     pub fn inst_b_eq_theorem_val_beq(x0: &lean_types::lean::declaration::TheoremVal, x1: &lean_types::lean::declaration::TheoremVal) -> bool = "l_Lean_instBEqTheoremVal_beq";
     /// `Lean.InductiveVal.isRecEx`
+    #[slot]
     pub fn is_rec_ex(v0: lean_types::lean::declaration::InductiveVal) -> bool = "lean_inductive_val_is_rec";
 }
 lean_obj::global! {

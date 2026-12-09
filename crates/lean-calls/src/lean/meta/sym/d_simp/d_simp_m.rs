@@ -3,32 +3,46 @@
 // skipped `Lean.Meta.Sym.DSimp.Result.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `Lean.Meta.Sym.dsimp`
+    #[slot]
     pub fn sym_dsimp(m: &mut lean_types::monad::SymM<'_>, e0: lean_types::lean::expr::Expr, methods1: lean_types::lean::meta::sym::d_simp::d_simp_m::Methods, config2: lean_types::lean::meta::sym::d_simp::d_simp_m::Config) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_dsimp"(e0, methods1, config2, m..6);
     /// `Lean.Meta.Sym.DSimp.instInhabitedDSimpM`
+    #[slot]
     pub fn inst_inhabited_d_simp_m() -> lean_types::init::prelude::Inhabited<lean_obj::Obj> = "l_Lean_Meta_Sym_DSimp_instInhabitedDSimpM"(_);
     /// `Lean.Meta.Sym.DSimp.DSimpM.run`
+    #[slot]
     pub fn run<T0: lean_obj::Value>(m: &mut lean_types::monad::SymM<'_>, x1: lean_obj::Obj, methods2: lean_types::lean::meta::sym::d_simp::d_simp_m::Methods, config3: lean_types::lean::meta::sym::d_simp::d_simp_m::Config, s4: lean_types::lean::meta::sym::d_simp::d_simp_m::State) -> core::result::Result<lean_types::Prod<T0, lean_types::lean::meta::sym::d_simp::d_simp_m::State>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_DSimp_DSimpM_run"(_, x1, methods2, config3, s4, m..6);
     /// `Lean.Meta.Sym.DSimp.Result.rfl.elim`
+    #[slot]
     pub fn rfl_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::sym::d_simp::d_simp_m::Result, rfl3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Sym_DSimp_Result_rfl_elim"(_, t1, _, rfl3);
     /// `Lean.Meta.Sym.DSimp.Result.ctorElim`
+    #[slot]
     pub fn ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::meta::sym::d_simp::d_simp_m::Result, k4: lean_obj::Obj) -> T0 = "l_Lean_Meta_Sym_DSimp_Result_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Meta.Sym.DSimp.DSimpM.run'`
+    #[slot]
     pub fn run_prime<T0: lean_obj::Value>(m: &mut lean_types::monad::SymM<'_>, x1: lean_obj::Obj, methods2: lean_types::lean::meta::sym::d_simp::d_simp_m::Methods, config3: lean_types::lean::meta::sym::d_simp::d_simp_m::Config) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_DSimp_DSimpM_run_x27"(_, x1, methods2, config3, m..6);
     /// `Lean.Meta.Sym.DSimp.dsimp`
+    #[slot]
     pub fn d_simp_dsimp(m: &mut lean_types::monad::DSimpM<'_>, a0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::d_simp::d_simp_m::Result, lean_types::lean::exception::Exception> = "lean_sym_dsimp"(a0, m..9 owned(0, 1, 2, 3, 4, 5, 6, 7, 8));
     /// `Lean.Meta.Sym.DSimp.Methods.toMethodsRefImpl`
+    #[slot]
     pub fn to_methods_ref_impl(m0: &lean_types::lean::meta::sym::d_simp::d_simp_m::Methods) -> lean_obj::Obj = "l_Lean_Meta_Sym_DSimp_Methods_toMethodsRefImpl";
     /// `Lean.Meta.Sym.DSimp.getMethods`
+    #[slot]
     pub fn get_methods(m: &mut lean_types::monad::DSimpM<'_>) -> core::result::Result<lean_types::lean::meta::sym::d_simp::d_simp_m::Methods, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_DSimp_getMethods"(m..9);
     /// `Lean.Meta.Sym.DSimp.MethodsRef.toMethodsImpl`
+    #[slot]
     pub fn to_methods_impl(m0: &lean_obj::Obj) -> lean_types::lean::meta::sym::d_simp::d_simp_m::Methods = "l_Lean_Meta_Sym_DSimp_MethodsRef_toMethodsImpl";
     /// `Lean.Meta.Sym.DSimp.Result.step.elim`
+    #[slot]
     pub fn step_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::sym::d_simp::d_simp_m::Result, step3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Sym_DSimp_Result_step_elim"(_, t1, _, step3);
     /// `Lean.Meta.Sym.DSimp.post`
+    #[slot]
     pub fn post(m: &mut lean_types::monad::DSimpM<'_>, a0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::d_simp::d_simp_m::Result, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_DSimp_post"(a0, m..9);
     /// `Lean.Meta.Sym.DSimp.pre`
+    #[slot]
     pub fn pre(m: &mut lean_types::monad::DSimpM<'_>, a0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::d_simp::d_simp_m::Result, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_DSimp_pre"(a0, m..9);
     /// `Lean.Meta.Sym.DSimp.getConfig`
+    #[slot]
     pub fn get_config(m: &mut lean_types::monad::DSimpM<'_>) -> core::result::Result<lean_types::lean::meta::sym::d_simp::d_simp_m::Config, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_DSimp_getConfig"(m..9);
 }
 lean_obj::global! {

@@ -6,86 +6,127 @@
 // skipped `Lean.Meta.Grind.Entry.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `Lean.Meta.Grind.EMatchTheoremConstraint.genLt.elim`
+    #[slot]
     pub fn gen_lt_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint, gen_lt3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_EMatchTheoremConstraint_genLt_elim"(_, t1, _, gen_lt3);
     /// `Lean.Meta.Grind.EMatchTheoremKind.rightLeft.elim`
+    #[slot]
     pub fn right_left_elim<T0: lean_obj::Value>(t1: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, right_left3: T0) -> T0 = "l_Lean_Meta_Grind_EMatchTheoremKind_rightLeft_elim"(_, t1, _, right_left3);
     /// `Lean.Meta.Grind.instReprEMatchTheoremConstraint.repr`
+    #[slot]
     pub fn inst_repr_e_match_theorem_constraint_repr(x0: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Meta_Grind_instReprEMatchTheoremConstraint_repr";
     /// `Lean.Meta.Grind.EMatchTheoremKind.eqBoth.elim`
+    #[slot]
     pub fn eq_both_elim<T0: lean_obj::Value>(t1: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, eq_both3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_EMatchTheoremKind_eqBoth_elim"(_, t1, _, eq_both3);
     /// `Lean.Meta.Grind.EMatchTheoremKind.fwd.elim`
+    #[slot]
     pub fn fwd_elim<T0: lean_obj::Value>(t1: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, fwd3: T0) -> T0 = "l_Lean_Meta_Grind_EMatchTheoremKind_fwd_elim"(_, t1, _, fwd3);
     /// `Lean.Meta.Grind.Entry.cases.elim`
+    #[slot]
     pub fn cases_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::extension::Entry, cases3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_Entry_cases_elim"(_, t1, _, cases3);
     /// `Lean.Meta.Grind.Entry.inj.elim`
+    #[slot]
     pub fn inj_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::extension::Entry, inj3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_Entry_inj_elim"(_, t1, _, inj3);
     /// `Lean.Meta.Grind.EMatchTheoremKind.eqLhs.elim`
+    #[slot]
     pub fn eq_lhs_elim<T0: lean_obj::Value>(t1: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, eq_lhs3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_EMatchTheoremKind_eqLhs_elim"(_, t1, _, eq_lhs3);
     /// `Lean.Meta.Grind.CasesTypes.insert`
+    #[slot]
     pub fn cases_types_insert(s0: lean_types::lean::meta::tactic::grind::extension::CasesTypes, decl_name1: lean_types::init::prelude::Name, eager2: bool) -> lean_types::lean::meta::tactic::grind::extension::CasesTypes = "l_Lean_Meta_Grind_CasesTypes_insert";
     /// `Lean.Meta.Grind.EMatchTheoremConstraint.check.elim`
+    #[slot]
     pub fn check_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint, check3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_EMatchTheoremConstraint_check_elim"(_, t1, _, check3);
     /// `Lean.Meta.Grind.EMatchTheoremConstraint.notValue.elim`
+    #[slot]
     pub fn not_value_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint, not_value3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_EMatchTheoremConstraint_notValue_elim"(_, t1, _, not_value3);
     /// `Lean.Meta.Grind.EMatchTheoremKind.bwd.elim`
+    #[slot]
     pub fn bwd_elim<T0: lean_obj::Value>(t1: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, bwd3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_EMatchTheoremKind_bwd_elim"(_, t1, _, bwd3);
     /// `Lean.Meta.Grind.EMatchTheoremKind.leftRight.elim`
+    #[slot]
     pub fn left_right_elim<T0: lean_obj::Value>(t1: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, left_right3: T0) -> T0 = "l_Lean_Meta_Grind_EMatchTheoremKind_leftRight_elim"(_, t1, _, left_right3);
     /// `Lean.Meta.Grind.EMatchTheoremKind.user.elim`
+    #[slot]
     pub fn user_elim<T0: lean_obj::Value>(t1: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, user3: T0) -> T0 = "l_Lean_Meta_Grind_EMatchTheoremKind_user_elim"(_, t1, _, user3);
     /// `Lean.Meta.Grind.instBEqEMatchTheoremConstraint.beq`
+    #[slot]
     pub fn inst_b_eq_e_match_theorem_constraint_beq(x0: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint, x1: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint) -> bool = "l_Lean_Meta_Grind_instBEqEMatchTheoremConstraint_beq";
     /// `Lean.Meta.Grind.EMatchTheoremConstraint.guard.elim`
+    #[slot]
     pub fn guard_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint, guard3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_EMatchTheoremConstraint_guard_elim"(_, t1, _, guard3);
     /// `Lean.Meta.Grind.EMatchTheoremConstraint.defEq.elim`
+    #[slot]
     pub fn def_eq_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint, def_eq3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_EMatchTheoremConstraint_defEq_elim"(_, t1, _, def_eq3);
     /// `Lean.Meta.Grind.EMatchTheoremKind.ctorElim`
+    #[slot]
     pub fn e_match_theorem_kind_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, k4: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_EMatchTheoremKind_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Meta.Grind.EMatchTheoremConstraint.ctorElim`
+    #[slot]
     pub fn e_match_theorem_constraint_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint, k4: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_EMatchTheoremConstraint_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Meta.Grind.instReprEMatchTheoremKind.repr`
+    #[slot]
     pub fn inst_repr_e_match_theorem_kind_repr(x0: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Meta_Grind_instReprEMatchTheoremKind_repr";
     /// `Lean.Meta.Grind.instBEqEMatchTheoremKind.beq`
+    #[slot]
     pub fn inst_b_eq_e_match_theorem_kind_beq(x0: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, x1: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind) -> bool = "l_Lean_Meta_Grind_instBEqEMatchTheoremKind_beq";
     /// `Lean.Meta.Grind.Entry.ematch.elim`
+    #[slot]
     pub fn ematch_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::extension::Entry, ematch3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_Entry_ematch_elim"(_, t1, _, ematch3);
     /// `Lean.Meta.Grind.EMatchTheoremConstraint.maxInsts.elim`
+    #[slot]
     pub fn max_insts_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint, max_insts3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_EMatchTheoremConstraint_maxInsts_elim"(_, t1, _, max_insts3);
     /// `Lean.Meta.Grind.instReprCnstrRHS.repr`
+    #[slot]
     pub fn inst_repr_cnstr_rhs_repr(x0: lean_types::lean::meta::tactic::grind::extension::CnstrRHS, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Meta_Grind_instReprCnstrRHS_repr";
     /// `Lean.Meta.Grind.EMatchTheoremKind.default.elim`
+    #[slot]
     pub fn default_elim<T0: lean_obj::Value>(t1: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, default3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_EMatchTheoremKind_default_elim"(_, t1, _, default3);
     /// `Lean.Meta.Grind.EMatchTheoremKind.eqRhs.elim`
+    #[slot]
     pub fn eq_rhs_elim<T0: lean_obj::Value>(t1: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, eq_rhs3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_EMatchTheoremKind_eqRhs_elim"(_, t1, _, eq_rhs3);
     /// `Lean.Meta.Grind.EMatchTheoremConstraint.depthLt.elim`
+    #[slot]
     pub fn depth_lt_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint, depth_lt3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_EMatchTheoremConstraint_depthLt_elim"(_, t1, _, depth_lt3);
     /// `Lean.Meta.Grind.ExtensionState.addEntry`
+    #[slot]
     pub fn add_entry(s0: lean_types::lean::meta::tactic::grind::extension::ExtensionState, e1: lean_types::lean::meta::tactic::grind::extension::Entry) -> lean_types::lean::meta::tactic::grind::extension::ExtensionState = "l_Lean_Meta_Grind_ExtensionState_addEntry";
     /// `Lean.Meta.Grind.EMatchTheoremConstraint.isGround.elim`
+    #[slot]
     pub fn is_ground_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint, is_ground3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_EMatchTheoremConstraint_isGround_elim"(_, t1, _, is_ground3);
     /// `Lean.Meta.Grind.EMatchTheoremConstraint.isValue.elim`
+    #[slot]
     pub fn is_value_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint, is_value3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_EMatchTheoremConstraint_isValue_elim"(_, t1, _, is_value3);
     /// `Lean.Meta.Grind.EMatchTheoremConstraint.sizeLt.elim`
+    #[slot]
     pub fn size_lt_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint, size_lt3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_EMatchTheoremConstraint_sizeLt_elim"(_, t1, _, size_lt3);
     /// `Lean.Meta.Grind.Entry.ctorElim`
+    #[slot]
     pub fn entry_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::meta::tactic::grind::extension::Entry, k4: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_Entry_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Meta.Grind.Entry.funCC.elim`
+    #[slot]
     pub fn fun_cc_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::extension::Entry, fun_cc3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_Entry_funCC_elim"(_, t1, _, fun_cc3);
     /// `Lean.Meta.Grind.EMatchTheoremKind.eqBwd.elim`
+    #[slot]
     pub fn eq_bwd_elim<T0: lean_obj::Value>(t1: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, eq_bwd3: T0) -> T0 = "l_Lean_Meta_Grind_EMatchTheoremKind_eqBwd_elim"(_, t1, _, eq_bwd3);
     /// `Lean.Meta.Grind.throwNotMarkedWithGrindAttribute`
+    #[slot]
     pub fn throw_not_marked_with_grind_attribute<T0: lean_obj::Value>(m: &mut lean_types::monad::CoreM<'_>, decl_name1: lean_types::init::prelude::Name) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_throwNotMarkedWithGrindAttribute"(_, decl_name1, m..2);
     /// `Lean.Meta.Grind.SymbolPriorities.insert`
+    #[slot]
     pub fn symbol_priorities_insert(s0: lean_types::lean::meta::tactic::grind::extension::SymbolPriorities, decl_name1: lean_types::init::prelude::Name, prio2: lean_obj::Nat) -> lean_types::lean::meta::tactic::grind::extension::SymbolPriorities = "l_Lean_Meta_Grind_SymbolPriorities_insert";
     /// `Lean.Meta.Grind.instBEqCnstrRHS.beq`
+    #[slot]
     pub fn inst_b_eq_cnstr_rhs_beq(x0: &lean_types::lean::meta::tactic::grind::extension::CnstrRHS, x1: &lean_types::lean::meta::tactic::grind::extension::CnstrRHS) -> bool = "l_Lean_Meta_Grind_instBEqCnstrRHS_beq";
     /// `Lean.Meta.Grind.instHashableEMatchTheoremKind.hash`
+    #[slot]
     pub fn hash(x0: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind) -> u64 = "l_Lean_Meta_Grind_instHashableEMatchTheoremKind_hash";
     /// `Lean.Meta.Grind.mkExtension`
+    #[slot]
     pub fn mk_extension(name0: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Meta_Grind_mkExtension";
     /// `Lean.Meta.Grind.Entry.ext.elim`
+    #[slot]
     pub fn ext_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::extension::Entry, ext3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_Entry_ext_elim"(_, t1, _, ext3);
     /// `Lean.Meta.Grind.EMatchTheoremConstraint.notDefEq.elim`
+    #[slot]
     pub fn not_def_eq_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint, not_def_eq3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_EMatchTheoremConstraint_notDefEq_elim"(_, t1, _, not_def_eq3);
 }
 lean_obj::global! {

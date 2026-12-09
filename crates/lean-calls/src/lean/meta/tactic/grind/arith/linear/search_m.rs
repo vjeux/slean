@@ -2,6 +2,7 @@
 // `Lean.Meta.Tactic.Grind.Arith.Linear.SearchM`: 1 imports.
 lean_obj::import! {
     /// `Lean.Meta.Grind.Arith.Linear.mkCase`
+    #[slot]
     pub fn mk_case(m: &mut lean_types::monad::LinearSearchM<'_>, c0: lean_types::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr) -> core::result::Result<lean_types::lean::expr::FVarId, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_mkCase"(c0, m..12);
 }
 lean_obj::global! {

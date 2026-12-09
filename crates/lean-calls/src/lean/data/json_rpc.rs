@@ -12,180 +12,268 @@
 // skipped `Lean.JsonRpc.ErrorCode.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `Lean.JsonRpc.RequestID.lt`
+    #[slot]
     pub fn lt(a0: lean_types::lean::data::json_rpc::RequestID, a1: lean_types::lean::data::json_rpc::RequestID) -> bool = "l_Lean_JsonRpc_RequestID_lt";
     /// `Lean.JsonRpc.instHashableRequestID.hash`
+    #[slot]
     pub fn hash(x0: &lean_types::lean::data::json_rpc::RequestID) -> u64 = "l_Lean_JsonRpc_instHashableRequestID_hash";
     /// `Lean.JsonRpc.instBEqRequest`
+    #[slot]
     pub fn inst_b_eq_request<T0: lean_obj::Value>(inst1: lean_types::init::prelude::BEq<T0>) -> lean_types::init::prelude::BEq<lean_types::lean::data::json_rpc::Request<T0>> = "l_Lean_JsonRpc_instBEqRequest"(_, inst1);
     /// `Lean.JsonRpc.MessageKind.request.elim`
+    #[slot]
     pub fn request_elim<T0: lean_obj::Value>(t1: u8, request3: &T0) -> T0 = "l_Lean_JsonRpc_MessageKind_request_elim"(_, t1, _, request3);
     /// `Lean.JsonRpc.RequestID.ctorElim`
+    #[slot]
     pub fn request_id_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::data::json_rpc::RequestID, k4: lean_obj::Obj) -> T0 = "l_Lean_JsonRpc_RequestID_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.JsonRpc.MessageKind.response.elim`
+    #[slot]
     pub fn response_elim<T0: lean_obj::Value>(t1: u8, response3: &T0) -> T0 = "l_Lean_JsonRpc_MessageKind_response_elim"(_, t1, _, response3);
     /// `Lean.JsonRpc.ErrorCode.invalidRequest.elim`
+    #[slot]
     pub fn invalid_request_elim<T0: lean_obj::Value>(t1: u8, invalid_request3: &T0) -> T0 = "l_Lean_JsonRpc_ErrorCode_invalidRequest_elim"(_, t1, _, invalid_request3);
     /// `Lean.JsonRpc.instToJsonMessageDirection.toJson`
+    #[slot]
     pub fn inst_to_json_message_direction_to_json(x0: u8) -> lean_types::lean::data::json::basic::Json = "l_Lean_JsonRpc_instToJsonMessageDirection_toJson";
     /// `Lean.JsonRpc.Message.responseError.elim`
+    #[slot]
     pub fn response_error_elim<T0: lean_obj::Value>(t1: lean_types::lean::data::json_rpc::Message, response_error3: lean_obj::Obj) -> T0 = "l_Lean_JsonRpc_Message_responseError_elim"(_, t1, _, response_error3);
     /// `Lean.JsonRpc.ErrorCode.contentModified.elim`
+    #[slot]
     pub fn content_modified_elim<T0: lean_obj::Value>(t1: u8, content_modified3: &T0) -> T0 = "l_Lean_JsonRpc_ErrorCode_contentModified_elim"(_, t1, _, content_modified3);
     /// `Lean.JsonRpc.instToJsonMessageKind.toJson`
+    #[slot]
     pub fn inst_to_json_message_kind_to_json(x0: u8) -> lean_types::lean::data::json::basic::Json = "l_Lean_JsonRpc_instToJsonMessageKind_toJson";
     /// `Lean.JsonRpc.instFromJsonMessageDirection.fromJson`
+    #[slot]
     pub fn inst_from_json_message_direction_from_json(json0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<lean_types::lean::data::json_rpc::MessageDirection>> = "l_Lean_JsonRpc_instFromJsonMessageDirection_fromJson";
     /// `Lean.JsonRpc.MessageKind.notification.elim`
+    #[slot]
     pub fn notification_elim<T0: lean_obj::Value>(t1: u8, notification3: &T0) -> T0 = "l_Lean_JsonRpc_MessageKind_notification_elim"(_, t1, _, notification3);
     /// `Lean.JsonRpc.Message.metaData`
+    #[slot]
     pub fn meta_data(a0: lean_types::lean::data::json_rpc::Message) -> lean_types::lean::data::json_rpc::MessageMetaData = "l_Lean_JsonRpc_Message_metaData";
     /// `Lean.JsonRpc.instBEqResponse.beq`
+    #[slot]
     pub fn inst_b_eq_response_beq<T0: lean_obj::Value>(inst1: lean_types::init::prelude::BEq<T0>, x2: lean_types::lean::data::json_rpc::Response<T0>, x3: lean_types::lean::data::json_rpc::Response<T0>) -> bool = "l_Lean_JsonRpc_instBEqResponse_beq"(_, inst1, x2, x3);
     /// `Lean.JsonRpc.instInhabitedResponse`
+    #[slot]
     pub fn inst_inhabited_response<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Inhabited<T0>) -> lean_types::init::prelude::Inhabited<lean_types::lean::data::json_rpc::Response<T0>> = "l_Lean_JsonRpc_instInhabitedResponse"(_, inst1);
     /// `Lean.JsonRpc.RequestID.str.elim`
+    #[slot]
     pub fn str_elim<T0: lean_obj::Value>(t1: lean_types::lean::data::json_rpc::RequestID, str3: lean_obj::Obj) -> T0 = "l_Lean_JsonRpc_RequestID_str_elim"(_, t1, _, str3);
     /// `Lean.JsonRpc.MessageMetaData.toMessage`
+    #[slot]
     pub fn to_message(a0: lean_types::lean::data::json_rpc::MessageMetaData) -> lean_types::lean::data::json_rpc::Message = "l_Lean_JsonRpc_MessageMetaData_toMessage";
     /// `Lean.JsonRpc.instOrdRequestID.ord`
+    #[slot]
     pub fn ord(x0: lean_types::lean::data::json_rpc::RequestID, x1: lean_types::lean::data::json_rpc::RequestID) -> u8 = "l_Lean_JsonRpc_instOrdRequestID_ord";
     /// `Lean.JsonRpc.instOfNatRequestID`
+    #[slot]
     pub fn inst_of_nat_request_id(n0: lean_obj::Nat) -> lean_types::init::prelude::OfNat<lean_types::lean::data::json_rpc::RequestID> = "l_Lean_JsonRpc_instOfNatRequestID";
     /// `Lean.IO.FS.Stream.writeNotification`
+    #[slot]
     pub fn write_notification<T0: lean_obj::Value>(inst1: lean_types::lean::data::json::from_to_json::basic::ToJson<T0>, h2: lean_types::init::system::io::Stream, n3: lean_types::lean::data::json_rpc::Notification<T0>) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_IO_FS_Stream_writeNotification"(_, inst1, h2, n3);
     /// `Lean.JsonRpc.MessageDirection.serverToClient.elim`
+    #[slot]
     pub fn server_to_client_elim<T0: lean_obj::Value>(t1: u8, server_to_client3: &T0) -> T0 = "l_Lean_JsonRpc_MessageDirection_serverToClient_elim"(_, t1, _, server_to_client3);
     /// `Lean.JsonRpc.instInhabitedRequest`
+    #[slot]
     pub fn inst_inhabited_request<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Inhabited<T0>) -> lean_types::init::prelude::Inhabited<lean_types::lean::data::json_rpc::Request<T0>> = "l_Lean_JsonRpc_instInhabitedRequest"(_, inst1);
     /// `Lean.IO.FS.Stream.readNotificationAs`
+    #[slot]
     pub fn read_notification_as<T3: lean_obj::Value>(h0: lean_types::init::system::io::Stream, n_bytes1: &lean_obj::Nat, expected_method2: lean_obj::LString, inst4: lean_types::lean::data::json::from_to_json::basic::FromJson<T3>) -> core::result::Result<lean_types::lean::data::json_rpc::Notification<T3>, lean_types::init::system::io_error::Error> = "l_Lean_IO_FS_Stream_readNotificationAs"(h0, n_bytes1, expected_method2, _, inst4);
     /// `Lean.JsonRpc.Message.request.elim`
+    #[slot]
     pub fn request_elim_<T0: lean_obj::Value>(t1: lean_types::lean::data::json_rpc::Message, request3: lean_obj::Obj) -> T0 = "l_Lean_JsonRpc_Message_request_elim"(_, t1, _, request3);
     /// `Lean.JsonRpc.instBEqNotification`
+    #[slot]
     pub fn inst_b_eq_notification<T0: lean_obj::Value>(inst1: lean_types::init::prelude::BEq<T0>) -> lean_types::init::prelude::BEq<lean_types::lean::data::json_rpc::Notification<T0>> = "l_Lean_JsonRpc_instBEqNotification"(_, inst1);
     /// `Lean.IO.FS.Stream.readResponseAs`
+    #[slot]
     pub fn read_response_as<T3: lean_obj::Value>(h0: lean_types::init::system::io::Stream, n_bytes1: &lean_obj::Nat, expected_id2: lean_types::lean::data::json_rpc::RequestID, inst4: lean_types::lean::data::json::from_to_json::basic::FromJson<T3>) -> core::result::Result<lean_types::lean::data::json_rpc::Response<T3>, lean_types::init::system::io_error::Error> = "l_Lean_IO_FS_Stream_readResponseAs"(h0, n_bytes1, expected_id2, _, inst4);
     /// `Lean.JsonRpc.instCoeOutNotificationMessageOfToJson`
+    #[slot]
     pub fn inst_coe_out_notification_message_of_to_json<T0: lean_obj::Value>(inst1: lean_types::lean::data::json::from_to_json::basic::ToJson<T0>) -> lean_types::init::coe::CoeOut<lean_types::lean::data::json_rpc::Notification<T0>> = "l_Lean_JsonRpc_instCoeOutNotificationMessageOfToJson"(_, inst1);
     /// `Lean.JsonRpc.MessageMetaData.ctorElim`
+    #[slot]
     pub fn message_meta_data_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::data::json_rpc::MessageMetaData, k4: lean_obj::Obj) -> T0 = "l_Lean_JsonRpc_MessageMetaData_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.JsonRpc.instBEqErrorCode.beq`
+    #[slot]
     pub fn inst_b_eq_error_code_beq(x0: u8, y1: u8) -> bool = "l_Lean_JsonRpc_instBEqErrorCode_beq";
     /// `Lean.JsonRpc.Request.ofMessage?`
+    #[slot]
     pub fn request_of_message_q(a0: lean_types::lean::data::json_rpc::Message) -> lean_types::Option<lean_types::lean::data::json_rpc::Request<lean_types::lean::data::json::basic::Json>> = "l_Lean_JsonRpc_Request_ofMessage_x3f";
     /// `Lean.JsonRpc.ErrorCode.requestCancelled.elim`
+    #[slot]
     pub fn request_cancelled_elim<T0: lean_obj::Value>(t1: u8, request_cancelled3: &T0) -> T0 = "l_Lean_JsonRpc_ErrorCode_requestCancelled_elim"(_, t1, _, request_cancelled3);
     /// `Lean.JsonRpc.instBEqNotification.beq`
+    #[slot]
     pub fn inst_b_eq_notification_beq<T0: lean_obj::Value>(inst1: lean_types::init::prelude::BEq<T0>, x2: lean_types::lean::data::json_rpc::Notification<T0>, x3: lean_types::lean::data::json_rpc::Notification<T0>) -> bool = "l_Lean_JsonRpc_instBEqNotification_beq"(_, inst1, x2, x3);
     /// `Lean.JsonRpc.RequestID.null.elim`
+    #[slot]
     pub fn null_elim<T0: lean_obj::Value>(t1: lean_types::lean::data::json_rpc::RequestID, null3: T0) -> T0 = "l_Lean_JsonRpc_RequestID_null_elim"(_, t1, _, null3);
     /// `Lean.IO.FS.Stream.writeResponse`
+    #[slot]
     pub fn write_response<T0: lean_obj::Value>(inst1: lean_types::lean::data::json::from_to_json::basic::ToJson<T0>, h2: lean_types::init::system::io::Stream, r3: lean_types::lean::data::json_rpc::Response<T0>) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_IO_FS_Stream_writeResponse"(_, inst1, h2, r3);
     /// `Lean.IO.FS.Stream.readMessage`
+    #[slot]
     pub fn read_message(h0: lean_types::init::system::io::Stream, n_bytes1: &lean_obj::Nat) -> core::result::Result<lean_types::lean::data::json_rpc::Message, lean_types::init::system::io_error::Error> = "l_Lean_IO_FS_Stream_readMessage";
     /// `Lean.JsonRpc.Message.response.elim`
+    #[slot]
     pub fn response_elim_<T0: lean_obj::Value>(t1: lean_types::lean::data::json_rpc::Message, response3: lean_obj::Obj) -> T0 = "l_Lean_JsonRpc_Message_response_elim"(_, t1, _, response3);
     /// `Lean.JsonRpc.ErrorCode.parseError.elim`
+    #[slot]
     pub fn parse_error_elim<T0: lean_obj::Value>(t1: u8, parse_error3: &T0) -> T0 = "l_Lean_JsonRpc_ErrorCode_parseError_elim"(_, t1, _, parse_error3);
     /// `Lean.JsonRpc.parseMessageMetaData`
+    #[slot]
     pub fn parse_message_meta_data(input0: lean_obj::LString) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::json_rpc::MessageMetaData> = "l_Lean_JsonRpc_parseMessageMetaData";
     /// `Lean.IO.FS.Stream.writeResponseError`
+    #[slot]
     pub fn write_response_error(h0: lean_types::init::system::io::Stream, e1: lean_types::lean::data::json_rpc::ResponseError<lean_obj::Obj>) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_IO_FS_Stream_writeResponseError";
     /// `Lean.JsonRpc.Message.notification.elim`
+    #[slot]
     pub fn notification_elim_<T0: lean_obj::Value>(t1: lean_types::lean::data::json_rpc::Message, notification3: lean_obj::Obj) -> T0 = "l_Lean_JsonRpc_Message_notification_elim"(_, t1, _, notification3);
     /// `Lean.JsonRpc.MessageKind.ofMessage`
+    #[slot]
     pub fn of_message(a0: &lean_types::lean::data::json_rpc::Message) -> u8 = "l_Lean_JsonRpc_MessageKind_ofMessage";
     /// `Lean.JsonRpc.instCoeOutResponseErrorMessageOfToJson`
+    #[slot]
     pub fn inst_coe_out_response_error_message_of_to_json<T0: lean_obj::Value>(inst1: lean_types::lean::data::json::from_to_json::basic::ToJson<T0>) -> lean_types::init::coe::CoeOut<lean_types::lean::data::json_rpc::ResponseError<T0>> = "l_Lean_JsonRpc_instCoeOutResponseErrorMessageOfToJson"(_, inst1);
     /// `Lean.JsonRpc.ErrorCode.rpcNeedsReconnect.elim`
+    #[slot]
     pub fn rpc_needs_reconnect_elim<T0: lean_obj::Value>(t1: u8, rpc_needs_reconnect3: &T0) -> T0 = "l_Lean_JsonRpc_ErrorCode_rpcNeedsReconnect_elim"(_, t1, _, rpc_needs_reconnect3);
     /// `Lean.JsonRpc.instBEqRequestID.beq`
+    #[slot]
     pub fn inst_b_eq_request_id_beq(x0: &lean_types::lean::data::json_rpc::RequestID, x1: &lean_types::lean::data::json_rpc::RequestID) -> bool = "l_Lean_JsonRpc_instBEqRequestID_beq";
     /// `Lean.IO.FS.Stream.writeResponseErrorWithData`
+    #[slot]
     pub fn write_response_error_with_data<T0: lean_obj::Value>(inst1: lean_types::lean::data::json::from_to_json::basic::ToJson<T0>, h2: lean_types::init::system::io::Stream, e3: lean_types::lean::data::json_rpc::ResponseError<T0>) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_IO_FS_Stream_writeResponseErrorWithData"(_, inst1, h2, e3);
     /// `Lean.JsonRpc.ErrorCode.internalError.elim`
+    #[slot]
     pub fn internal_error_elim<T0: lean_obj::Value>(t1: u8, internal_error3: &T0) -> T0 = "l_Lean_JsonRpc_ErrorCode_internalError_elim"(_, t1, _, internal_error3);
     /// `Lean.JsonRpc.instCoeOutResponseMessageOfToJson`
+    #[slot]
     pub fn inst_coe_out_response_message_of_to_json<T0: lean_obj::Value>(inst1: lean_types::lean::data::json::from_to_json::basic::ToJson<T0>) -> lean_types::init::coe::CoeOut<lean_types::lean::data::json_rpc::Response<T0>> = "l_Lean_JsonRpc_instCoeOutResponseMessageOfToJson"(_, inst1);
     /// `Lean.JsonRpc.instInhabitedRequest.default`
+    #[slot]
     pub fn inst_inhabited_request_default<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Inhabited<T0>) -> lean_types::lean::data::json_rpc::Request<T0> = "l_Lean_JsonRpc_instInhabitedRequest_default"(_, inst1);
     /// `_private.Lean.Data.JsonRpc.0.Lean.JsonRpc.messageMetaDataParser.parseRequestID`
+    #[slot]
     pub fn parse_request_id(a0: lean_types::init::core::Sigma<lean_obj::LString, lean_types::init::data::string::defs::StringPos>) -> lean_types::lean_std::internal::parsec::basic::ParseResult<lean_types::lean::data::json_rpc::RequestID, lean_types::init::core::Sigma<lean_obj::LString, lean_types::init::data::string::defs::StringPos>> = "l___private_Lean_Data_JsonRpc_0__Lean_JsonRpc_messageMetaDataParser_parseRequestID";
     /// `Lean.JsonRpc.instInhabitedNotification.default`
+    #[slot]
     pub fn inst_inhabited_notification_default<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Inhabited<T0>) -> lean_types::lean::data::json_rpc::Notification<T0> = "l_Lean_JsonRpc_instInhabitedNotification_default"(_, inst1);
     /// `Lean.JsonRpc.MessageMetaData.responseError.elim`
+    #[slot]
     pub fn response_error_elim_<T0: lean_obj::Value>(t1: lean_types::lean::data::json_rpc::MessageMetaData, response_error3: lean_obj::Obj) -> T0 = "l_Lean_JsonRpc_MessageMetaData_responseError_elim"(_, t1, _, response_error3);
     /// `Lean.JsonRpc.ErrorCode.workerExited.elim`
+    #[slot]
     pub fn worker_exited_elim<T0: lean_obj::Value>(t1: u8, worker_exited3: &T0) -> T0 = "l_Lean_JsonRpc_ErrorCode_workerExited_elim"(_, t1, _, worker_exited3);
     /// `Lean.JsonRpc.RequestID.num.elim`
+    #[slot]
     pub fn num_elim<T0: lean_obj::Value>(t1: lean_types::lean::data::json_rpc::RequestID, num3: lean_obj::Obj) -> T0 = "l_Lean_JsonRpc_RequestID_num_elim"(_, t1, _, num3);
     /// `_private.Lean.Data.JsonRpc.0.Lean.JsonRpc.messageMetaDataParser`
+    #[slot]
     pub fn message_meta_data_parser(input0: lean_obj::LString, a1: lean_types::init::core::Sigma<lean_obj::LString, lean_types::init::data::string::defs::StringPos>) -> lean_types::lean_std::internal::parsec::basic::ParseResult<lean_types::lean::data::json_rpc::MessageMetaData, lean_types::init::core::Sigma<lean_obj::LString, lean_types::init::data::string::defs::StringPos>> = "l___private_Lean_Data_JsonRpc_0__Lean_JsonRpc_messageMetaDataParser";
     /// `Lean.JsonRpc.MessageKind.responseError.elim`
+    #[slot]
     pub fn response_error_elim__<T0: lean_obj::Value>(t1: u8, response_error3: &T0) -> T0 = "l_Lean_JsonRpc_MessageKind_responseError_elim"(_, t1, _, response_error3);
     /// `Lean.IO.FS.Stream.writeMessage`
+    #[slot]
     pub fn write_message(h0: lean_types::init::system::io::Stream, m1: lean_types::lean::data::json_rpc::Message) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_IO_FS_Stream_writeMessage";
     /// `Lean.JsonRpc.MessageDirection.clientToServer.elim`
+    #[slot]
     pub fn client_to_server_elim<T0: lean_obj::Value>(t1: u8, client_to_server3: &T0) -> T0 = "l_Lean_JsonRpc_MessageDirection_clientToServer_elim"(_, t1, _, client_to_server3);
     /// `Lean.JsonRpc.MessageMetaData.notification.elim`
+    #[slot]
     pub fn notification_elim__<T0: lean_obj::Value>(t1: lean_types::lean::data::json_rpc::MessageMetaData, notification3: lean_obj::Obj) -> T0 = "l_Lean_JsonRpc_MessageMetaData_notification_elim"(_, t1, _, notification3);
     /// `Lean.JsonRpc.ErrorCode.unknownErrorCode.elim`
+    #[slot]
     pub fn unknown_error_code_elim<T0: lean_obj::Value>(t1: u8, unknown_error_code3: &T0) -> T0 = "l_Lean_JsonRpc_ErrorCode_unknownErrorCode_elim"(_, t1, _, unknown_error_code3);
     /// `_private.Lean.Data.JsonRpc.0.Lean.JsonRpc.messageMetaDataParser.parseStr`
+    #[slot]
     pub fn parse_str(a0: lean_types::init::core::Sigma<lean_obj::LString, lean_types::init::data::string::defs::StringPos>) -> lean_types::lean_std::internal::parsec::basic::ParseResult<lean_obj::LString, lean_types::init::core::Sigma<lean_obj::LString, lean_types::init::data::string::defs::StringPos>> = "l___private_Lean_Data_JsonRpc_0__Lean_JsonRpc_messageMetaDataParser_parseStr";
     /// `Lean.JsonRpc.ResponseError.ofMessage?`
+    #[slot]
     pub fn response_error_of_message_q(a0: lean_types::lean::data::json_rpc::Message) -> lean_types::Option<lean_types::lean::data::json_rpc::ResponseError<lean_types::lean::data::json::basic::Json>> = "l_Lean_JsonRpc_ResponseError_ofMessage_x3f";
     /// `Lean.JsonRpc.instFromJsonMessageKind.fromJson`
+    #[slot]
     pub fn inst_from_json_message_kind_from_json(json0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<lean_types::lean::data::json_rpc::MessageKind>> = "l_Lean_JsonRpc_instFromJsonMessageKind_fromJson";
     /// `Lean.JsonRpc.instInhabitedResponseError`
+    #[slot]
     pub fn inst_inhabited_response_error<T0: lean_obj::Value>() -> lean_types::init::prelude::Inhabited<lean_types::lean::data::json_rpc::ResponseError<T0>> = "l_Lean_JsonRpc_instInhabitedResponseError"(_);
     /// `Lean.JsonRpc.MessageMetaData.response.elim`
+    #[slot]
     pub fn response_elim__<T0: lean_obj::Value>(t1: lean_types::lean::data::json_rpc::MessageMetaData, response3: lean_obj::Obj) -> T0 = "l_Lean_JsonRpc_MessageMetaData_response_elim"(_, t1, _, response3);
     /// `Lean.JsonRpc.instCoeOutRequestMessageOfToJson`
+    #[slot]
     pub fn inst_coe_out_request_message_of_to_json<T0: lean_obj::Value>(inst1: lean_types::lean::data::json::from_to_json::basic::ToJson<T0>) -> lean_types::init::coe::CoeOut<lean_types::lean::data::json_rpc::Request<T0>> = "l_Lean_JsonRpc_instCoeOutRequestMessageOfToJson"(_, inst1);
     /// `Lean.JsonRpc.ErrorCode.invalidParams.elim`
+    #[slot]
     pub fn invalid_params_elim<T0: lean_obj::Value>(t1: u8, invalid_params3: &T0) -> T0 = "l_Lean_JsonRpc_ErrorCode_invalidParams_elim"(_, t1, _, invalid_params3);
     /// `Lean.JsonRpc.instInhabitedResponse.default`
+    #[slot]
     pub fn inst_inhabited_response_default<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Inhabited<T0>) -> lean_types::lean::data::json_rpc::Response<T0> = "l_Lean_JsonRpc_instInhabitedResponse_default"(_, inst1);
     /// `Lean.JsonRpc.instDecidableLtRequestID`
+    #[slot]
     pub fn inst_decidable_lt_request_id(a0: lean_types::lean::data::json_rpc::RequestID, b1: lean_types::lean::data::json_rpc::RequestID) -> bool = "l_Lean_JsonRpc_instDecidableLtRequestID";
     /// `Lean.JsonRpc.instBEqResponseError.beq`
+    #[slot]
     pub fn inst_b_eq_response_error_beq<T0: lean_obj::Value>(inst1: lean_types::init::prelude::BEq<T0>, x2: lean_types::lean::data::json_rpc::ResponseError<T0>, x3: lean_types::lean::data::json_rpc::ResponseError<T0>) -> bool = "l_Lean_JsonRpc_instBEqResponseError_beq"(_, inst1, x2, x3);
     /// `Lean.JsonRpc.instInhabitedNotification`
+    #[slot]
     pub fn inst_inhabited_notification<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Inhabited<T0>) -> lean_types::init::prelude::Inhabited<lean_types::lean::data::json_rpc::Notification<T0>> = "l_Lean_JsonRpc_instInhabitedNotification"(_, inst1);
     /// `Lean.IO.FS.Stream.readRequestAs`
+    #[slot]
     pub fn read_request_as<T3: lean_obj::Value>(h0: lean_types::init::system::io::Stream, n_bytes1: &lean_obj::Nat, expected_method2: lean_obj::LString, inst4: lean_types::lean::data::json::from_to_json::basic::FromJson<T3>) -> core::result::Result<lean_types::lean::data::json_rpc::Request<T3>, lean_types::init::system::io_error::Error> = "l_Lean_IO_FS_Stream_readRequestAs"(h0, n_bytes1, expected_method2, _, inst4);
     /// `Lean.JsonRpc.ErrorCode.ctorElim`
+    #[slot]
     pub fn error_code_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l_Lean_JsonRpc_ErrorCode_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.JsonRpc.instBEqResponse`
+    #[slot]
     pub fn inst_b_eq_response<T0: lean_obj::Value>(inst1: lean_types::init::prelude::BEq<T0>) -> lean_types::init::prelude::BEq<lean_types::lean::data::json_rpc::Response<T0>> = "l_Lean_JsonRpc_instBEqResponse"(_, inst1);
     /// `Lean.JsonRpc.MessageKind.ctorElim`
+    #[slot]
     pub fn message_kind_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l_Lean_JsonRpc_MessageKind_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.JsonRpc.MessageMetaData.request.elim`
+    #[slot]
     pub fn request_elim__<T0: lean_obj::Value>(t1: lean_types::lean::data::json_rpc::MessageMetaData, request3: lean_obj::Obj) -> T0 = "l_Lean_JsonRpc_MessageMetaData_request_elim"(_, t1, _, request3);
     /// `Lean.JsonRpc.instFromJsonNotification`
+    #[slot]
     pub fn inst_from_json_notification<T0: lean_obj::Value>(inst1: lean_types::lean::data::json::from_to_json::basic::FromJson<T0>) -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::json_rpc::Notification<T0>> = "l_Lean_JsonRpc_instFromJsonNotification"(_, inst1);
     /// `Lean.JsonRpc.ErrorCode.workerCrashed.elim`
+    #[slot]
     pub fn worker_crashed_elim<T0: lean_obj::Value>(t1: u8, worker_crashed3: &T0) -> T0 = "l_Lean_JsonRpc_ErrorCode_workerCrashed_elim"(_, t1, _, worker_crashed3);
     /// `Lean.IO.FS.Stream.writeRequest`
+    #[slot]
     pub fn write_request<T0: lean_obj::Value>(inst1: lean_types::lean::data::json::from_to_json::basic::ToJson<T0>, h2: lean_types::init::system::io::Stream, r3: lean_types::lean::data::json_rpc::Request<T0>) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_IO_FS_Stream_writeRequest"(_, inst1, h2, r3);
     /// `Lean.JsonRpc.ErrorCode.serverNotInitialized.elim`
+    #[slot]
     pub fn server_not_initialized_elim<T0: lean_obj::Value>(t1: u8, server_not_initialized3: &T0) -> T0 = "l_Lean_JsonRpc_ErrorCode_serverNotInitialized_elim"(_, t1, _, server_not_initialized3);
     /// `Lean.JsonRpc.Message.ctorElim`
+    #[slot]
     pub fn message_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::data::json_rpc::Message, k4: lean_obj::Obj) -> T0 = "l_Lean_JsonRpc_Message_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.JsonRpc.instInhabitedResponseError.default`
+    #[slot]
     pub fn inst_inhabited_response_error_default<T0: lean_obj::Value>() -> lean_types::lean::data::json_rpc::ResponseError<T0> = "l_Lean_JsonRpc_instInhabitedResponseError_default"(_);
     /// `Lean.JsonRpc.Notification.ofMessage?`
+    #[slot]
     pub fn notification_of_message_q(a0: lean_types::lean::data::json_rpc::Message) -> lean_types::Option<lean_types::lean::data::json_rpc::Notification<lean_types::lean::data::json::basic::Json>> = "l_Lean_JsonRpc_Notification_ofMessage_x3f";
     /// `Lean.JsonRpc.ErrorCode.methodNotFound.elim`
+    #[slot]
     pub fn method_not_found_elim<T0: lean_obj::Value>(t1: u8, method_not_found3: &T0) -> T0 = "l_Lean_JsonRpc_ErrorCode_methodNotFound_elim"(_, t1, _, method_not_found3);
     /// `Lean.JsonRpc.Response.ofMessage?`
+    #[slot]
     pub fn response_of_message_q(a0: lean_types::lean::data::json_rpc::Message) -> lean_types::Option<lean_types::lean::data::json_rpc::Response<lean_types::lean::data::json::basic::Json>> = "l_Lean_JsonRpc_Response_ofMessage_x3f";
     /// `Lean.JsonRpc.instBEqRequest.beq`
+    #[slot]
     pub fn inst_b_eq_request_beq<T0: lean_obj::Value>(inst1: lean_types::init::prelude::BEq<T0>, x2: lean_types::lean::data::json_rpc::Request<T0>, x3: lean_types::lean::data::json_rpc::Request<T0>) -> bool = "l_Lean_JsonRpc_instBEqRequest_beq"(_, inst1, x2, x3);
     /// `Lean.JsonRpc.MessageDirection.ctorElim`
+    #[slot]
     pub fn message_direction_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l_Lean_JsonRpc_MessageDirection_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.JsonRpc.instBEqResponseError`
+    #[slot]
     pub fn inst_b_eq_response_error<T0: lean_obj::Value>(inst1: lean_types::init::prelude::BEq<T0>) -> lean_types::init::prelude::BEq<lean_types::lean::data::json_rpc::ResponseError<T0>> = "l_Lean_JsonRpc_instBEqResponseError"(_, inst1);
 }
 lean_obj::global! {

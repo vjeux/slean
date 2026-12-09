@@ -2,24 +2,34 @@
 // `Lean.Compiler.FFI`: 10 imports.
 lean_obj::import! {
     /// `Lean.Compiler.FFI.getLinkerFlags`
+    #[slot]
     pub fn get_linker_flags(lean_sysroot0: lean_types::init::system::file_path::FilePath, link_static1: bool) -> lean_obj::LArray<lean_obj::LString> = "l_Lean_Compiler_FFI_getLinkerFlags";
     /// `_private.Lean.Compiler.FFI.0.Lean.Compiler.FFI.getBuiltinLinkerFlags`
+    #[slot]
     pub fn get_builtin_linker_flags(link_static0: bool) -> lean_obj::LString = "lean_get_linker_flags";
     /// `_private.Lean.Compiler.FFI.0.Lean.Compiler.FFI.getLeancExtraFlags`
+    #[slot]
     pub fn get_leanc_extra_flags(a0: lean_obj::Obj) -> lean_obj::LString = "lean_get_leanc_extra_flags";
     /// `Lean.Compiler.FFI.getLinkerFlags'`
+    #[slot]
     pub fn get_linker_flags_prime(link_static0: bool) -> lean_obj::LArray<lean_obj::LString> = "l_Lean_Compiler_FFI_getLinkerFlags_x27";
     /// `Lean.Compiler.FFI.getInternalCFlags`
+    #[slot]
     pub fn get_internal_c_flags(lean_sysroot0: &lean_types::init::system::file_path::FilePath) -> lean_obj::LArray<lean_obj::LString> = "l_Lean_Compiler_FFI_getInternalCFlags";
     /// `Lean.Compiler.FFI.getInternalLinkerFlags`
+    #[slot]
     pub fn get_internal_linker_flags(lean_sysroot0: &lean_types::init::system::file_path::FilePath) -> lean_obj::LArray<lean_obj::LString> = "l_Lean_Compiler_FFI_getInternalLinkerFlags";
     /// `_private.Lean.Compiler.FFI.0.Lean.Compiler.FFI.getBuiltinInternalLinkerFlags`
+    #[slot]
     pub fn get_builtin_internal_linker_flags(a0: lean_obj::Obj) -> lean_obj::LString = "lean_get_internal_linker_flags";
     /// `Lean.Compiler.FFI.getCFlags`
+    #[slot]
     pub fn get_c_flags(lean_sysroot0: lean_types::init::system::file_path::FilePath) -> lean_obj::LArray<lean_obj::LString> = "l_Lean_Compiler_FFI_getCFlags";
     /// `_private.Lean.Compiler.FFI.0.Lean.Compiler.FFI.getLeancInternalFlags`
+    #[slot]
     pub fn get_leanc_internal_flags(a0: lean_obj::Obj) -> lean_obj::LString = "lean_get_leanc_internal_flags";
     /// `_private.Lean.Compiler.FFI.0.Lean.Compiler.FFI.flagsStringToArray`
+    #[slot]
     pub fn flags_string_to_array(s0: lean_obj::LString) -> lean_obj::LArray<lean_obj::LString> = "l___private_Lean_Compiler_FFI_0__Lean_Compiler_FFI_flagsStringToArray";
 }
 lean_obj::global! {

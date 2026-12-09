@@ -17,98 +17,145 @@
 // skipped `Lean.Elab.Tactic.RCases.RCasesPatt.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.processConstructors`
+    #[slot]
     pub fn process_constructors(m: &mut lean_types::monad::MetaM<'_>, r_ref0: lean_types::init::prelude::Syntax, params1: &lean_obj::Nat, alt_var_names2: lean_obj::LArray<lean_types::lean::meta::tactic::induction::AltVarNames>, a3: lean_types::List<lean_types::init::prelude::Name>, a4: lean_types::List<lean_types::lean::elab::tactic::r_cases::RCasesPatt>) -> core::result::Result<lean_types::Prod<lean_obj::LArray<lean_types::lean::meta::tactic::induction::AltVarNames>, lean_types::List<lean_types::Prod<lean_types::init::prelude::Name, lean_types::List<lean_types::lean::elab::tactic::r_cases::RCasesPatt>>>>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_processConstructors"(r_ref0, params1, alt_var_names2, a3, a4, m..4);
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.evalObtain`
+    #[slot]
     pub fn eval_obtain(m: &mut lean_types::monad::TacticM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_evalObtain"(a0, m..8);
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.rcasesCore`
+    #[slot]
     pub fn rcases_core<T0: lean_obj::Value>(m: &mut lean_types::monad::TermM<'_>, g1: lean_types::lean::expr::MVarId, fs2: lean_types::lean::meta::tactic::f_var_subst::FVarSubst, clears3: lean_obj::LArray<lean_types::lean::expr::FVarId>, e4: &lean_types::lean::expr::Expr, a5: T0, pat6: lean_types::lean::elab::tactic::r_cases::RCasesPatt, cont7: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_rcasesCore"(_, g1, fs2, clears3, e4, a5, pat6, cont7, m..6);
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.RCasesPatt.instToMessageData.parenAbove`
+    #[slot]
     pub fn paren_above(tgt0: &lean_obj::Nat, p1: &lean_obj::Nat, m2: lean_types::lean::message::MessageData) -> lean_types::lean::message::MessageData = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_RCasesPatt_instToMessageData_parenAbove";
     /// `Lean.Elab.Tactic.RCases.rintro`
+    #[slot]
     pub fn rintro(m: &mut lean_types::monad::TermM<'_>, pats0: lean_obj::Obj, ty_q1: lean_types::Option<lean_types::init::prelude::TSyntax>, g2: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::List<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_RCases_rintro"(pats0, ty_q1, g2, m..6);
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.RCasesPatt.name?`
+    #[slot]
     pub fn name_q(a0: &lean_types::lean::elab::tactic::r_cases::RCasesPatt) -> lean_types::Option<lean_types::init::prelude::Name> = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_RCasesPatt_name_x3f";
     /// `Lean.Elab.Tactic.RCases.RCasesPatt.ctorElim`
+    #[slot]
     pub fn ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::elab::tactic::r_cases::RCasesPatt, k4: lean_obj::Obj) -> T0 = "l_Lean_Elab_Tactic_RCases_RCasesPatt_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.RCasesPatt.tuple₁`
+    #[slot]
     pub fn tuple1(a0: lean_types::List<lean_types::lean::elab::tactic::r_cases::RCasesPatt>) -> lean_types::lean::elab::tactic::r_cases::RCasesPatt = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_RCasesPatt_tuple_u2081";
     /// `Lean.Elab.Tactic.RCases.rcases`
+    #[slot]
     pub fn rcases(m: &mut lean_types::monad::TermM<'_>, tgts0: lean_obj::LArray<lean_types::Prod<lean_types::Option<lean_types::init::prelude::TSyntax>, lean_types::init::prelude::Syntax>>, pat1: lean_types::lean::elab::tactic::r_cases::RCasesPatt, g2: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::List<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_RCases_rcases"(tgts0, pat1, g2, m..6);
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.rintroContinue`
+    #[slot]
     pub fn rintro_continue<T0: lean_obj::Value>(m: &mut lean_types::monad::TermM<'_>, g1: lean_types::lean::expr::MVarId, fs2: lean_types::lean::meta::tactic::f_var_subst::FVarSubst, clears3: lean_obj::LArray<lean_types::lean::expr::FVarId>, r_ref4: lean_types::init::prelude::Syntax, pats5: lean_obj::Obj, ty_q6: lean_types::Option<lean_types::init::prelude::TSyntax>, a7: T0, cont8: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_rintroContinue"(_, g1, fs2, clears3, r_ref4, pats5, ty_q6, a7, cont8, m..6);
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.evalRIntro`
+    #[slot]
     pub fn eval_r_intro(m: &mut lean_types::monad::TacticM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_evalRIntro"(a0, m..8);
     /// `Lean.Elab.Tactic.RCases.RCasesPatt.typed.elim`
+    #[slot]
     pub fn typed_elim<T0: lean_obj::Value>(t1: lean_types::lean::elab::tactic::r_cases::RCasesPatt, typed3: lean_obj::Obj) -> T0 = "l_Lean_Elab_Tactic_RCases_RCasesPatt_typed_elim"(_, t1, _, typed3);
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.RCasesPatt.asAlts`
+    #[slot]
     pub fn as_alts(a0: lean_types::lean::elab::tactic::r_cases::RCasesPatt) -> lean_types::List<lean_types::lean::elab::tactic::r_cases::RCasesPatt> = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_RCasesPatt_asAlts";
     /// `Lean.Elab.Tactic.RCases.expandRIntroPats`
+    #[slot]
     pub fn expand_r_intro_pats(pats0: &lean_obj::LArray<lean_types::init::prelude::TSyntax>, acc1: lean_obj::LArray<lean_types::init::prelude::TSyntax>, ty_q2: lean_types::Option<lean_types::init::prelude::TSyntax>) -> lean_obj::LArray<lean_types::init::prelude::TSyntax> = "l_Lean_Elab_Tactic_RCases_expandRIntroPats";
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.RCasesPatt.parse`
+    #[slot]
     pub fn parse(m: &mut lean_types::monad::MetaM<'_>, stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::lean::elab::tactic::r_cases::RCasesPatt, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_RCasesPatt_parse"(stx0, m..4);
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.evalRIntro._regBuiltin._private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.evalRIntro_1`
+    #[slot]
     pub fn eval_r_intro_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_evalRIntro___regBuiltin___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_evalRIntro__1";
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.rcasesCore.align`
+    #[slot]
     pub fn align<T0: lean_obj::Value>(m: &mut lean_types::monad::TermM<'_>, fs1: lean_types::lean::meta::tactic::f_var_subst::FVarSubst, clears2: lean_obj::LArray<lean_types::lean::expr::FVarId>, cont3: lean_obj::Obj, a4: T0, goal5: lean_types::lean::meta::tactic::induction::InductionSubgoal, ctor_name6: &lean_types::Option<lean_types::init::prelude::Name>, a7: lean_types::List<lean_types::Prod<lean_types::init::prelude::Name, lean_types::List<lean_types::lean::elab::tactic::r_cases::RCasesPatt>>>) -> core::result::Result<lean_types::Prod<lean_types::List<lean_types::Prod<lean_types::init::prelude::Name, lean_types::List<lean_types::lean::elab::tactic::r_cases::RCasesPatt>>>, T0>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_rcasesCore_align"(_, fs1, clears2, cont3, a4, goal5, ctor_name6, a7, m..6);
     /// `Lean.Elab.Tactic.RCases.RCasesPatt.explicit.elim`
+    #[slot]
     pub fn explicit_elim<T0: lean_obj::Value>(t1: lean_types::lean::elab::tactic::r_cases::RCasesPatt, explicit3: lean_obj::Obj) -> T0 = "l_Lean_Elab_Tactic_RCases_RCasesPatt_explicit_elim"(_, t1, _, explicit3);
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.rcasesContinue`
+    #[slot]
     pub fn rcases_continue<T0: lean_obj::Value>(m: &mut lean_types::monad::TermM<'_>, g1: lean_types::lean::expr::MVarId, fs2: lean_types::lean::meta::tactic::f_var_subst::FVarSubst, clears3: lean_obj::LArray<lean_types::lean::expr::FVarId>, a4: T0, pats5: lean_types::List<lean_types::Prod<lean_types::lean::elab::tactic::r_cases::RCasesPatt, lean_types::lean::expr::Expr>>, cont6: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_rcasesContinue"(_, g1, fs2, clears3, a4, pats5, cont6, m..6);
     /// `Lean.Elab.Tactic.RCases.instReprRCasesPatt.repr`
+    #[slot]
     pub fn repr(x0: lean_types::lean::elab::tactic::r_cases::RCasesPatt, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Elab_Tactic_RCases_instReprRCasesPatt_repr";
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.finish`
+    #[slot]
     pub fn finish(m: &mut lean_types::monad::TermM<'_>, to_tag0: lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::TSyntax, lean_types::lean::expr::FVarId>>, g1: lean_types::lean::expr::MVarId, fs2: lean_types::lean::meta::tactic::f_var_subst::FVarSubst, clears3: lean_obj::LArray<lean_types::lean::expr::FVarId>, gs4: lean_obj::LArray<lean_types::lean::expr::MVarId>) -> core::result::Result<lean_obj::LArray<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_finish"(to_tag0, g1, fs2, clears3, gs4, m..6);
     /// `Lean.Elab.Tactic.RCases.RCasesPatt.one.elim`
+    #[slot]
     pub fn one_elim<T0: lean_obj::Value>(t1: lean_types::lean::elab::tactic::r_cases::RCasesPatt, one3: lean_obj::Obj) -> T0 = "l_Lean_Elab_Tactic_RCases_RCasesPatt_one_elim"(_, t1, _, one3);
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.RCasesPatt.asTuple`
+    #[slot]
     pub fn as_tuple(a0: lean_types::lean::elab::tactic::r_cases::RCasesPatt) -> lean_types::Prod<lean_types::Boxed<bool>, lean_types::List<lean_types::lean::elab::tactic::r_cases::RCasesPatt>> = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_RCasesPatt_asTuple";
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.expandRIntroPat`
+    #[slot]
     pub fn expand_r_intro_pat(pat0: lean_types::init::prelude::TSyntax, acc1: lean_obj::LArray<lean_types::init::prelude::TSyntax>, ty_q2: lean_types::Option<lean_types::init::prelude::TSyntax>) -> lean_obj::LArray<lean_types::init::prelude::TSyntax> = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_expandRIntroPat";
     /// `Lean.Elab.Tactic.RCases.RCasesPatt.paren.elim`
+    #[slot]
     pub fn paren_elim<T0: lean_obj::Value>(t1: lean_types::lean::elab::tactic::r_cases::RCasesPatt, paren3: lean_obj::Obj) -> T0 = "l_Lean_Elab_Tactic_RCases_RCasesPatt_paren_elim"(_, t1, _, paren3);
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.evalRCases._regBuiltin._private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.evalRCases_1`
+    #[slot]
     pub fn eval_r_cases_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_evalRCases___regBuiltin___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_evalRCases__1";
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.RCasesPatt.alts₁`
+    #[slot]
     pub fn alts1(r_ref0: lean_types::init::prelude::Syntax, a1: lean_types::List<lean_types::List<lean_types::lean::elab::tactic::r_cases::RCasesPatt>>) -> lean_types::lean::elab::tactic::r_cases::RCasesPatt = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_RCasesPatt_alts_u2081";
     /// `Lean.Elab.Tactic.RCases.RCasesPatt.clear.elim`
+    #[slot]
     pub fn clear_elim<T0: lean_obj::Value>(t1: lean_types::lean::elab::tactic::r_cases::RCasesPatt, clear3: lean_obj::Obj) -> T0 = "l_Lean_Elab_Tactic_RCases_RCasesPatt_clear_elim"(_, t1, _, clear3);
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.processConstructor.match_1.splitter`
+    #[slot]
     pub fn match_1_splitter<T0: lean_obj::Value>(x1: lean_types::Prod<lean_types::List<lean_types::init::prelude::Name>, lean_types::List<lean_types::lean::elab::tactic::r_cases::RCasesPatt>>, h_12: lean_obj::Obj) -> T0 = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_processConstructor_match__1_splitter"(_, x1, h_12);
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.RCasesPatt.tuple₁Core`
+    #[slot]
     pub fn tuple1core(a0: lean_types::List<lean_types::lean::elab::tactic::r_cases::RCasesPatt>) -> lean_types::List<lean_types::lean::elab::tactic::r_cases::RCasesPatt> = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_RCasesPatt_tuple_u2081Core";
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.RCasesPatt.instToMessageData.fmt`
+    #[slot]
     pub fn fmt(a0: &lean_obj::Nat, a1: lean_types::lean::elab::tactic::r_cases::RCasesPatt) -> lean_types::lean::message::MessageData = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_RCasesPatt_instToMessageData_fmt";
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.RCasesPatt.tuple'`
+    #[slot]
     pub fn tuple_prime(a0: lean_types::List<lean_types::lean::elab::tactic::r_cases::RCasesPatt>) -> lean_types::lean::elab::tactic::r_cases::RCasesPatt = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_RCasesPatt_tuple_x27";
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.rintroContinue.loop`
+    #[slot]
     pub fn r_loop<T0: lean_obj::Value>(m: &mut lean_types::monad::TermM<'_>, r_ref1: lean_types::init::prelude::Syntax, pats2: lean_obj::Obj, ty_q3: lean_types::Option<lean_types::init::prelude::TSyntax>, cont4: lean_obj::Obj, i5: &lean_obj::Nat, g6: lean_types::lean::expr::MVarId, fs7: lean_types::lean::meta::tactic::f_var_subst::FVarSubst, clears8: lean_obj::LArray<lean_types::lean::expr::FVarId>, a9: T0) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_rintroContinue_loop"(_, r_ref1, pats2, ty_q3, cont4, i5, g6, fs7, clears8, a9, m..6);
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.evalRCases`
+    #[slot]
     pub fn eval_r_cases(m: &mut lean_types::monad::TacticM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_evalRCases"(a0, m..8);
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.processConstructor.match_3.splitter`
+    #[slot]
     pub fn match_3_splitter<T0: lean_obj::Value>(ps1: lean_types::List<lean_types::lean::elab::tactic::r_cases::RCasesPatt>, h_12: lean_obj::Obj, h_23: lean_obj::Obj, h_34: lean_obj::Obj) -> T0 = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_processConstructor_match__3_splitter"(_, ps1, h_12, h_23, h_34);
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.obtainNone`
+    #[slot]
     pub fn obtain_none(m: &mut lean_types::monad::TermM<'_>, pat0: lean_types::lean::elab::tactic::r_cases::RCasesPatt, ty1: lean_types::init::prelude::Syntax, g2: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::List<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_obtainNone"(pat0, ty1, g2, m..6);
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.RCasesPatt.ref`
+    #[slot]
     pub fn r_ref(a0: &lean_types::lean::elab::tactic::r_cases::RCasesPatt) -> lean_types::init::prelude::Syntax = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_RCasesPatt_ref";
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.RCasesPatt.typed?`
+    #[slot]
     pub fn typed_q(r_ref0: lean_types::init::prelude::Syntax, a1: lean_types::lean::elab::tactic::r_cases::RCasesPatt, a2: &lean_types::Option<lean_types::init::prelude::TSyntax>) -> lean_types::lean::elab::tactic::r_cases::RCasesPatt = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_RCasesPatt_typed_x3f";
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.RCasesPatt.alts₁Core`
+    #[slot]
     pub fn alts1core(a0: lean_types::List<lean_types::List<lean_types::lean::elab::tactic::r_cases::RCasesPatt>>) -> lean_types::List<lean_types::lean::elab::tactic::r_cases::RCasesPatt> = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_RCasesPatt_alts_u2081Core";
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.processConstructor`
+    #[slot]
     pub fn process_constructor(r_ref0: lean_types::init::prelude::Syntax, info1: &lean_obj::LArray<lean_types::lean::meta::basic::ParamInfo>, explicit2: bool, idx3: &lean_obj::Nat, ps4: lean_types::List<lean_types::lean::elab::tactic::r_cases::RCasesPatt>) -> lean_types::Prod<lean_types::List<lean_types::init::prelude::Name>, lean_types::List<lean_types::lean::elab::tactic::r_cases::RCasesPatt>> = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_processConstructor";
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.rintroCore`
+    #[slot]
     pub fn rintro_core<T0: lean_obj::Value>(m: &mut lean_types::monad::TermM<'_>, g1: lean_types::lean::expr::MVarId, fs2: lean_types::lean::meta::tactic::f_var_subst::FVarSubst, clears3: lean_obj::LArray<lean_types::lean::expr::FVarId>, a4: T0, r_ref5: lean_types::init::prelude::Syntax, pat6: lean_types::init::prelude::TSyntax, ty_q7: lean_types::Option<lean_types::init::prelude::TSyntax>, cont8: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_rintroCore"(_, g1, fs2, clears3, a4, r_ref5, pat6, ty_q7, cont8, m..6);
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.tryClearMany'`
+    #[slot]
     pub fn try_clear_many_prime(m: &mut lean_types::monad::MetaM<'_>, goal0: lean_types::lean::expr::MVarId, fvar_ids1: lean_obj::LArray<lean_types::lean::expr::FVarId>) -> core::result::Result<lean_types::lean::expr::MVarId, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_tryClearMany_x27"(goal0, fvar_ids1, m..4);
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.generalizeExceptFVar`
+    #[slot]
     pub fn generalize_except_f_var(m: &mut lean_types::monad::MetaM<'_>, goal0: lean_types::lean::expr::MVarId, args1: &lean_obj::LArray<lean_types::lean::meta::tactic::generalize::GeneralizeArg>) -> core::result::Result<lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::FVarId>, lean_types::lean::expr::MVarId>>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_generalizeExceptFVar"(goal0, args1, m..4);
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.RCasesPatt.alts'`
+    #[slot]
     pub fn alts_prime(r_ref0: lean_types::init::prelude::Syntax, a1: lean_types::List<lean_types::lean::elab::tactic::r_cases::RCasesPatt>) -> lean_types::lean::elab::tactic::r_cases::RCasesPatt = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_RCasesPatt_alts_x27";
     /// `Lean.Elab.Tactic.RCases.RCasesPatt.alts.elim`
+    #[slot]
     pub fn alts_elim<T0: lean_obj::Value>(t1: lean_types::lean::elab::tactic::r_cases::RCasesPatt, alts3: lean_obj::Obj) -> T0 = "l_Lean_Elab_Tactic_RCases_RCasesPatt_alts_elim"(_, t1, _, alts3);
     /// `Lean.Elab.Tactic.RCases.RCasesPatt.tuple.elim`
+    #[slot]
     pub fn tuple_elim<T0: lean_obj::Value>(t1: lean_types::lean::elab::tactic::r_cases::RCasesPatt, tuple3: lean_obj::Obj) -> T0 = "l_Lean_Elab_Tactic_RCases_RCasesPatt_tuple_elim"(_, t1, _, tuple3);
     /// `_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.evalObtain._regBuiltin._private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.evalObtain_1`
+    #[slot]
     pub fn eval_obtain_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_evalObtain___regBuiltin___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_evalObtain__1";
 }
 lean_obj::global! {

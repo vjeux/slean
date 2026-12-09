@@ -2,7 +2,9 @@
 // `Lean.Compiler.BorrowedAnnotation`: 2 imports.
 lean_obj::import! {
     /// `Lean.isMarkedBorrowed`
+    #[slot]
     pub fn is_marked_borrowed(e0: &lean_types::lean::expr::Expr) -> bool = "l_Lean_isMarkedBorrowed";
     /// `Lean.markBorrowed`
+    #[slot]
     pub fn mark_borrowed(e0: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = "l_Lean_markBorrowed";
 }

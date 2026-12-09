@@ -2,24 +2,34 @@
 // `Lean.Meta.Tactic.Grind.Arith.Cutsat.Nat`: 10 imports.
 lean_obj::import! {
     /// `Lean.Meta.Grind.Arith.Cutsat.assertNatCast`
+    #[slot]
     pub fn assert_nat_cast(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr, x1: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_assertNatCast"(e0, x1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Nat.0.Lean.Meta.Grind.Arith.Cutsat.mkNonnegThm?.go`
+    #[slot]
     pub fn go(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat_0__Lean_Meta_Grind_Arith_Cutsat_mkNonnegThm_x3f_go"(e0, m..4);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Nat.0.Lean.Meta.Grind.Arith.Cutsat.natImage`
+    #[slot]
     pub fn nat_image(m: &mut lean_types::monad::GoalM<'_>, e0: &lean_types::lean::expr::Expr, e_1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat_0__Lean_Meta_Grind_Arith_Cutsat_natImage"(e0, e_1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Nat.0.Lean.Meta.Grind.Arith.Cutsat.isNonneg`
+    #[slot]
     pub fn is_nonneg(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat_0__Lean_Meta_Grind_Arith_Cutsat_isNonneg"(e0, m..4);
     /// `Lean.Meta.Grind.Arith.Cutsat.isNatTerm`
+    #[slot]
     pub fn is_nat_term(m: &mut lean_types::monad::GoalM<'_>, e0: &lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_isNatTerm"(e0, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.mkNatVar`
+    #[slot]
     pub fn mk_nat_var(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_mkNatVar"(e0, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Nat.0.Lean.Meta.Grind.Arith.Cutsat.natToInt'`
+    #[slot]
     pub fn nat_to_int_prime(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat_0__Lean_Meta_Grind_Arith_Cutsat_natToInt_x27"(e0, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.mkNonnegThm?`
+    #[slot]
     pub fn mk_nonneg_thm_q(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_mkNonnegThm_x3f"(e0, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.assertNonneg`
+    #[slot]
     pub fn assert_nonneg(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr, x1: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_assertNonneg"(e0, x1, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.natToInt`
+    #[slot]
     pub fn nat_to_int(m: &mut lean_types::monad::GoalM<'_>, a0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_natToInt"(a0, m..10);
 }
 lean_obj::global! {

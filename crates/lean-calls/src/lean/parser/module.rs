@@ -3,32 +3,46 @@ pub mod syntax;
 // `Lean.Parser.Module`: 14 imports.
 lean_obj::import! {
     /// `Lean.Parser.topLevelCommandParserFn`
+    #[slot]
     pub fn top_level_command_parser_fn(a0: lean_types::lean::parser::types::ParserContext, a1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState = "l_Lean_Parser_topLevelCommandParserFn";
     /// `Lean.Parser.testParseModuleAux`
+    #[slot]
     pub fn test_parse_module_aux(env0: lean_types::lean::environment::LeanEnvironment, input_ctx1: lean_types::lean::parser::types::InputContext, s2: lean_types::lean::parser::module::ModuleParserState, msgs3: lean_types::lean::message::MessageLog, stxs4: lean_obj::LArray<lean_types::init::prelude::Syntax>) -> core::result::Result<lean_obj::LArray<lean_types::init::prelude::Syntax>, lean_types::init::system::io_error::Error> = "l_Lean_Parser_testParseModuleAux";
     /// `_private.Lean.Parser.Module.0.Lean.Parser.consumeInput`
+    #[slot]
     pub fn consume_input(input_ctx0: lean_types::lean::parser::types::InputContext, pmctx1: lean_types::lean::parser::types::ParserModuleContext, pos2: lean_types::init::prelude::PosRaw) -> lean_types::init::prelude::PosRaw = "l___private_Lean_Parser_Module_0__Lean_Parser_consumeInput";
     /// `_private.Lean.Parser.Module.0.Lean.Parser.setStartOfFileLeading`
+    #[slot]
     pub fn set_start_of_file_leading(stx0: lean_types::init::prelude::Syntax) -> lean_types::Prod<lean_types::init::prelude::Syntax, lean_types::Boxed<bool>> = "l___private_Lean_Parser_Module_0__Lean_Parser_setStartOfFileLeading";
     /// `Lean.Parser.isTerminalCommand`
+    #[slot]
     pub fn is_terminal_command(s0: lean_types::init::prelude::Syntax) -> bool = "l_Lean_Parser_isTerminalCommand";
     /// `Lean.Parser.Module.updateTokens`
+    #[slot]
     pub fn update_tokens(tokens0: lean_types::lean::data::trie::Trie<lean_obj::LString>) -> lean_types::lean::data::trie::Trie<lean_obj::LString> = "l_Lean_Parser_Module_updateTokens";
     /// `Lean.Parser.testParseFile`
+    #[slot]
     pub fn test_parse_file(env0: lean_types::lean::environment::LeanEnvironment, fname1: lean_types::init::system::file_path::FilePath) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::system::io_error::Error> = "l_Lean_Parser_testParseFile";
     /// `_private.Lean.Parser.Module.0.Lean.Parser.mkEOI`
+    #[slot]
     pub fn mk_eoi(input_ctx0: &lean_types::lean::parser::types::InputContext, pos1: lean_types::init::prelude::PosRaw) -> lean_types::init::prelude::Syntax = "l___private_Lean_Parser_Module_0__Lean_Parser_mkEOI";
     /// `_private.Lean.Parser.Module.0.Lean.Parser.mkErrorMessage`
+    #[slot]
     pub fn mk_error_message(c0: lean_types::lean::parser::types::InputContext, pos1: lean_types::init::prelude::PosRaw, stk2: lean_types::lean::parser::types::SyntaxStack, e3: lean_types::lean::parser::types::Error) -> lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData> = "l___private_Lean_Parser_Module_0__Lean_Parser_mkErrorMessage";
     /// `_private.Lean.Parser.Module.0.Lean.Parser.mkErrorMessage.lastTrailing`
+    #[slot]
     pub fn last_trailing(s0: lean_types::lean::parser::types::SyntaxStack) -> lean_types::Option<lean_types::init::prelude::SubstringRaw> = "l___private_Lean_Parser_Module_0__Lean_Parser_mkErrorMessage_lastTrailing";
     /// `Lean.Parser.parseHeader`
+    #[slot]
     pub fn parse_header(input_ctx0: lean_types::lean::parser::types::InputContext) -> core::result::Result<lean_types::Prod<lean_types::init::prelude::TSyntax, lean_types::Prod<lean_types::lean::parser::module::ModuleParserState, lean_types::lean::message::MessageLog>>, lean_types::init::system::io_error::Error> = "l_Lean_Parser_parseHeader";
     /// `_private.Lean.Parser.Module.0.Lean.Parser.testParseModuleAux.parse`
+    #[slot]
     pub fn parse(env0: lean_types::lean::environment::LeanEnvironment, input_ctx1: lean_types::lean::parser::types::InputContext, state2: lean_types::lean::parser::module::ModuleParserState, msgs3: lean_types::lean::message::MessageLog, stxs4: lean_obj::LArray<lean_types::init::prelude::Syntax>) -> core::result::Result<lean_obj::LArray<lean_types::init::prelude::Syntax>, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Module_0__Lean_Parser_testParseModuleAux_parse";
     /// `Lean.Parser.parseCommand`
+    #[slot]
     pub fn parse_command(input_ctx0: lean_types::lean::parser::types::InputContext, pmctx1: lean_types::lean::parser::types::ParserModuleContext, mps2: lean_types::lean::parser::module::ModuleParserState, messages3: lean_types::lean::message::MessageLog) -> lean_types::Prod<lean_types::init::prelude::Syntax, lean_types::Prod<lean_types::lean::parser::module::ModuleParserState, lean_types::lean::message::MessageLog>> = "l_Lean_Parser_parseCommand";
     /// `Lean.Parser.testParseModule`
+    #[slot]
     pub fn test_parse_module(env0: lean_types::lean::environment::LeanEnvironment, fname1: lean_obj::LString, contents2: lean_obj::LString) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::system::io_error::Error> = "l_Lean_Parser_testParseModule";
 }
 lean_obj::global! {

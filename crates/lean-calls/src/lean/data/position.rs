@@ -2,36 +2,52 @@
 // `Lean.Data.Position`: 16 imports.
 lean_obj::import! {
     /// `Lean.FileMap.toPosition`
+    #[slot]
     pub fn to_position(fmap0: lean_types::lean::data::position::FileMap, pos1: &lean_types::init::prelude::PosRaw) -> lean_types::lean::data::position::Position = "l_Lean_FileMap_toPosition";
     /// `_private.Lean.Data.Position.0.Lean.FileMap.toPosition.loop`
+    #[slot]
     pub fn to_position_r_loop(fmap0: &lean_types::lean::data::position::FileMap, pos1: &lean_types::init::prelude::PosRaw, str2: &lean_obj::LString, ps3: &lean_obj::LArray<lean_types::init::prelude::PosRaw>, b4: lean_obj::Nat, e5: lean_obj::Nat) -> lean_types::lean::data::position::Position = "l___private_Lean_Data_Position_0__Lean_FileMap_toPosition_loop";
     /// `Lean.instDecidableEqPosition`
+    #[slot]
     pub fn inst_decidable_eq_position(a0: &lean_types::lean::data::position::Position, b1: &lean_types::lean::data::position::Position) -> bool = "l_Lean_instDecidableEqPosition";
     /// `Lean.instToJsonPosition.toJson`
+    #[slot]
     pub fn to_json(x0: lean_types::lean::data::position::Position) -> lean_types::lean::data::json::basic::Json = "l_Lean_instToJsonPosition_toJson";
     /// `Lean.FileMap.ofPosition`
+    #[slot]
     pub fn of_position(text0: &lean_types::lean::data::position::FileMap, pos1: lean_types::lean::data::position::Position) -> lean_types::init::prelude::PosRaw = "l_Lean_FileMap_ofPosition";
     /// `Lean.FileMap.ofString`
+    #[slot]
     pub fn of_string(s0: lean_obj::LString) -> lean_types::lean::data::position::FileMap = "l_Lean_FileMap_ofString";
     /// `Lean.instDecidableEqPosition.decEq`
+    #[slot]
     pub fn dec_eq(x0: &lean_types::lean::data::position::Position, x1: &lean_types::lean::data::position::Position) -> bool = "l_Lean_instDecidableEqPosition_decEq";
     /// `Lean.FileMap.lineStart`
+    #[slot]
     pub fn line_start(map0: &lean_types::lean::data::position::FileMap, line1: &lean_obj::Nat) -> lean_types::init::prelude::PosRaw = "l_Lean_FileMap_lineStart";
     /// `_private.Lean.Data.Position.0.Lean.FileMap.toPosition.toColumn`
+    #[slot]
     pub fn to_column(pos0: &lean_types::init::prelude::PosRaw, str1: &lean_obj::LString, i2: lean_types::init::prelude::PosRaw, c3: lean_obj::Nat) -> lean_obj::Nat = "l___private_Lean_Data_Position_0__Lean_FileMap_toPosition_toColumn";
     /// `Lean.FileMap.getLine`
+    #[slot]
     pub fn get_line(fmap0: &lean_types::lean::data::position::FileMap, x1: &lean_obj::Nat) -> lean_obj::Nat = "l_Lean_FileMap_getLine";
     /// `_private.Lean.Data.Position.0.Lean.FileMap.ofString.loop`
+    #[slot]
     pub fn of_string_r_loop(s0: lean_obj::LString, i1: lean_types::init::prelude::PosRaw, ps2: lean_obj::LArray<lean_types::init::prelude::PosRaw>) -> lean_types::lean::data::position::FileMap = "l___private_Lean_Data_Position_0__Lean_FileMap_ofString_loop";
     /// `Lean.FileMap.getLastLine`
+    #[slot]
     pub fn get_last_line(fmap0: &lean_types::lean::data::position::FileMap) -> lean_obj::Nat = "l_Lean_FileMap_getLastLine";
     /// `Lean.String.toFileMap`
+    #[slot]
     pub fn to_file_map(s0: lean_obj::LString) -> lean_types::lean::data::position::FileMap = "l_Lean_String_toFileMap";
     /// `Lean.Position.lt`
+    #[slot]
     pub fn lt(a0: lean_types::lean::data::position::Position, a1: lean_types::lean::data::position::Position) -> bool = "l_Lean_Position_lt";
     /// `Lean.instReprPosition.repr`
+    #[slot]
     pub fn repr(x0: lean_types::lean::data::position::Position, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_instReprPosition_repr";
     /// `Lean.instFromJsonPosition.fromJson`
+    #[slot]
     pub fn from_json(json0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::position::Position> = "l_Lean_instFromJsonPosition_fromJson";
 }
 lean_obj::global! {

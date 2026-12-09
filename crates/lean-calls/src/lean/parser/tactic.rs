@@ -37,58 +37,85 @@
 // skipped `_private.Lean.Parser.Tactic.0.Lean.Parser.Tactic.initFn._closed_0._@.Lean.Parser.Tactic.2276592124._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `_private.Lean.Parser.Tactic.0.Lean.Parser.Tactic.introMatch._regBuiltin.Lean.Parser.Tactic.introMatch.declRange_3`
+    #[slot]
     pub fn intro_match_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Tactic_0__Lean_Parser_Tactic_introMatch___regBuiltin_Lean_Parser_Tactic_introMatch_declRange__3";
     /// `_private.Lean.Parser.Tactic.0.Lean.Parser.Tactic.match._regBuiltin.Lean.Parser.Tactic.match.formatter_13`
+    #[slot]
     pub fn formatter_13() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Tactic_0__Lean_Parser_Tactic_match___regBuiltin_Lean_Parser_Tactic_match_formatter__13";
     /// `_private.Lean.Parser.Tactic.0.Lean.Parser.Tactic.nestedTactic._regBuiltin.Lean.Parser.Tactic.nestedTactic.declRange_3`
+    #[slot]
     pub fn nested_tactic_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Tactic_0__Lean_Parser_Tactic_nestedTactic___regBuiltin_Lean_Parser_Tactic_nestedTactic_declRange__3";
     /// `_private.Lean.Parser.Tactic.0.Lean.Parser.Tactic.match._regBuiltin.Lean.Parser.Tactic.match.docString_3`
+    #[slot]
     pub fn doc_string_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Tactic_0__Lean_Parser_Tactic_match___regBuiltin_Lean_Parser_Tactic_match_docString__3";
     /// `_private.Lean.Parser.Tactic.0.Lean.Parser.Tactic.introMatch._regBuiltin.Lean.Parser.Tactic.introMatch.parenthesizer_11`
+    #[slot]
     pub fn intro_match_parenthesizer_11() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Tactic_0__Lean_Parser_Tactic_introMatch___regBuiltin_Lean_Parser_Tactic_introMatch_parenthesizer__11";
     /// `_private.Lean.Parser.Tactic.0.Lean.Parser.Tactic.match._regBuiltin.Lean.Parser.Tactic.match.declRange_5`
+    #[slot]
     pub fn decl_range_5() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Tactic_0__Lean_Parser_Tactic_match___regBuiltin_Lean_Parser_Tactic_match_declRange__5";
     /// `_private.Lean.Parser.Tactic.0.Lean.Parser.Tactic.unknown._regBuiltin.Lean.Parser.Tactic.unknown.parenthesizer_11`
+    #[slot]
     pub fn unknown_parenthesizer_11() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Tactic_0__Lean_Parser_Tactic_unknown___regBuiltin_Lean_Parser_Tactic_unknown_parenthesizer__11";
     /// `_private.Lean.Parser.Tactic.0.Lean.Parser.Tactic.introMatch._regBuiltin.Lean.Parser.Tactic.introMatch_1`
+    #[slot]
     pub fn intro_match_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Tactic_0__Lean_Parser_Tactic_introMatch___regBuiltin_Lean_Parser_Tactic_introMatch__1";
     /// `_private.Lean.Parser.Tactic.0.Lean.Parser.Tactic.unknown._regBuiltin.Lean.Parser.Tactic.unknown_1`
+    #[slot]
     pub fn unknown_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Tactic_0__Lean_Parser_Tactic_unknown___regBuiltin_Lean_Parser_Tactic_unknown__1";
     /// `Lean.Parser.Tactic.matchAlts.parenthesizer`
+    #[slot]
     pub fn match_alts_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Tactic_matchAlts_parenthesizer"(m..4);
     /// `Lean.Parser.Tactic.match.formatter`
+    #[slot]
     pub fn r_match_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Tactic_match_formatter"(m..4);
     /// `Lean.Parser.Tactic.matchRhs.parenthesizer`
+    #[slot]
     pub fn match_rhs_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Tactic_matchRhs_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Tactic.0.Lean.Parser.Tactic.unknown._regBuiltin.Lean.Parser.Tactic.unknown.declRange_3`
+    #[slot]
     pub fn unknown_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Tactic_0__Lean_Parser_Tactic_unknown___regBuiltin_Lean_Parser_Tactic_unknown_declRange__3";
     /// `Lean.Parser.Tactic.introMatch.parenthesizer`
+    #[slot]
     pub fn intro_match_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Tactic_introMatch_parenthesizer"(m..4);
     /// `Lean.Parser.Tactic.introMatch.formatter`
+    #[slot]
     pub fn intro_match_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Tactic_introMatch_formatter"(m..4);
     /// `_private.Lean.Parser.Tactic.0.Lean.Parser.Tactic.match._regBuiltin.Lean.Parser.Tactic.match.parenthesizer_21`
+    #[slot]
     pub fn parenthesizer_21() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Tactic_0__Lean_Parser_Tactic_match___regBuiltin_Lean_Parser_Tactic_match_parenthesizer__21";
     /// `Lean.Parser.Tactic.matchAlts.formatter`
+    #[slot]
     pub fn match_alts_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Tactic_matchAlts_formatter"(m..4);
     /// `_private.Lean.Parser.Tactic.0.Lean.Parser.Tactic.unknown._regBuiltin.Lean.Parser.Tactic.unknown.formatter_7`
+    #[slot]
     pub fn unknown_formatter_7() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Tactic_0__Lean_Parser_Tactic_unknown___regBuiltin_Lean_Parser_Tactic_unknown_formatter__7";
     /// `Lean.Parser.Tactic.match.parenthesizer`
+    #[slot]
     pub fn r_match_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Tactic_match_parenthesizer"(m..4);
     /// `Lean.Parser.Tactic.unknown.formatter`
+    #[slot]
     pub fn unknown_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Tactic_unknown_formatter"(m..4);
     /// `_private.Lean.Parser.Tactic.0.Lean.Parser.Tactic.match._regBuiltin.Lean.Parser.Tactic.match_1`
+    #[slot]
     pub fn match_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Tactic_0__Lean_Parser_Tactic_match___regBuiltin_Lean_Parser_Tactic_match__1";
     /// `_private.Lean.Parser.Tactic.0.Lean.Parser.Tactic.nestedTactic._regBuiltin.Lean.Parser.Tactic.nestedTactic_1`
+    #[slot]
     pub fn nested_tactic_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Tactic_0__Lean_Parser_Tactic_nestedTactic___regBuiltin_Lean_Parser_Tactic_nestedTactic__1";
     /// `Lean.Parser.Tactic.nestedTactic.parenthesizer`
+    #[slot]
     pub fn nested_tactic_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Tactic_nestedTactic_parenthesizer"(m..4);
     /// `Lean.Parser.Tactic.matchRhs.formatter`
+    #[slot]
     pub fn match_rhs_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Tactic_matchRhs_formatter"(m..4);
     /// `Lean.Parser.Tactic.unknown.parenthesizer`
+    #[slot]
     pub fn unknown_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Tactic_unknown_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Tactic.0.Lean.Parser.Tactic.introMatch._regBuiltin.Lean.Parser.Tactic.introMatch.formatter_7`
+    #[slot]
     pub fn intro_match_formatter_7() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Tactic_0__Lean_Parser_Tactic_introMatch___regBuiltin_Lean_Parser_Tactic_introMatch_formatter__7";
     /// `Lean.Parser.Tactic.nestedTactic.formatter`
+    #[slot]
     pub fn nested_tactic_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Tactic_nestedTactic_formatter"(m..4);
 }
 lean_obj::global! {

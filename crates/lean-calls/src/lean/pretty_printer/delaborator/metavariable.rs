@@ -2,27 +2,39 @@
 // `Lean.PrettyPrinter.Delaborator.Metavariable`: 12 imports.
 lean_obj::import! {
     /// `_private.Lean.PrettyPrinter.Delaborator.Metavariable.0.Lean.PrettyPrinter.Delaborator.delabMVarAsStr`
+    #[slot]
     pub fn delab_m_var_as_str(m: &mut lean_types::monad::MetaM<'_>, m0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_obj::LString, lean_types::lean::exception::Exception> = "l___private_Lean_PrettyPrinter_Delaborator_Metavariable_0__Lean_PrettyPrinter_Delaborator_delabMVarAsStr"(m0, m..4);
     /// `_private.Lean.PrettyPrinter.Delaborator.Metavariable.0.Lean.PrettyPrinter.Delaborator.describeMVar.collectAwaiting`
+    #[slot]
     pub fn collect_awaiting(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::LString, lean_types::lean::exception::Exception> = "l___private_Lean_PrettyPrinter_Delaborator_Metavariable_0__Lean_PrettyPrinter_Delaborator_describeMVar_collectAwaiting"(e0, m..4);
     /// `_private.Lean.PrettyPrinter.Delaborator.Metavariable.0.Lean.PrettyPrinter.Delaborator.describeMVar.wrap`
+    #[slot]
     pub fn wrap(n0: &lean_obj::LString) -> lean_obj::LString = "l___private_Lean_PrettyPrinter_Delaborator_Metavariable_0__Lean_PrettyPrinter_Delaborator_describeMVar_wrap";
     /// `Lean.PrettyPrinter.Delaborator.checkDelayedMVarAssignment`
+    #[slot]
     pub fn check_delayed_m_var_assignment(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr, decl1: lean_types::lean::metavar_context::DelayedMetavarAssignment) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_checkDelayedMVarAssignment"(e0, decl1, m..4);
     /// `Lean.PrettyPrinter.Delaborator.mkDescribeMVar`
+    #[slot]
     pub fn mk_describe_m_var(m: &mut lean_types::monad::DelabM<'_>, mvar_id0: lean_types::lean::expr::MVarId, from_delayed1: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_mkDescribeMVar"(mvar_id0, from_delayed1, m..6);
     /// `Lean.PrettyPrinter.Delaborator.getDelayedMVarIdPending`
+    #[slot]
     pub fn get_delayed_m_var_id_pending(m: &mut lean_types::monad::MetaM<'_>, mvar_id_pending0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::lean::expr::MVarId, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_getDelayedMVarIdPending"(mvar_id_pending0, m..4);
     /// `_private.Lean.PrettyPrinter.Delaborator.Metavariable.0.Lean.PrettyPrinter.Delaborator.delabMVarAuxAux`
+    #[slot]
     pub fn delab_m_var_aux_aux<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, m1: lean_types::lean::expr::MVarId, mk_m_var_placeholder2: lean_obj::Obj, mk_m_var3: lean_obj::Obj, mk_m_var_dead4: lean_obj::Obj, pp_m_vars5: bool, pp_m_vars_anonymous6: bool) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_PrettyPrinter_Delaborator_Metavariable_0__Lean_PrettyPrinter_Delaborator_delabMVarAuxAux"(_, m1, mk_m_var_placeholder2, mk_m_var3, mk_m_var_dead4, pp_m_vars5, pp_m_vars_anonymous6, m..4);
     /// `_private.Lean.PrettyPrinter.Delaborator.Metavariable.0.Lean.PrettyPrinter.Delaborator.describeMVar.namesToString`
+    #[slot]
     pub fn names_to_string(ns0: lean_types::List<lean_types::init::prelude::Name>) -> lean_obj::LString = "l___private_Lean_PrettyPrinter_Delaborator_Metavariable_0__Lean_PrettyPrinter_Delaborator_describeMVar_namesToString";
     /// `_private.Lean.PrettyPrinter.Delaborator.Metavariable.0.Lean.PrettyPrinter.Delaborator.describeMVar.extraLCtxVars`
+    #[slot]
     pub fn extra_l_ctx_vars(m: &mut lean_types::monad::MetaM<'_>, mdecl0: &lean_types::lean::metavar_context::MetavarDecl) -> core::result::Result<lean_obj::LString, lean_types::lean::exception::Exception> = "l___private_Lean_PrettyPrinter_Delaborator_Metavariable_0__Lean_PrettyPrinter_Delaborator_describeMVar_extraLCtxVars"(mdecl0, m..4);
     /// `_private.Lean.PrettyPrinter.Delaborator.Metavariable.0.Lean.PrettyPrinter.Delaborator.describeMVar.absentLCtxVars`
+    #[slot]
     pub fn absent_l_ctx_vars(m: &mut lean_types::monad::MetaM<'_>, lctx_init_indices0: &lean_obj::Nat, mdecl1: &lean_types::lean::metavar_context::MetavarDecl) -> core::result::Result<lean_obj::LString, lean_types::lean::exception::Exception> = "l___private_Lean_PrettyPrinter_Delaborator_Metavariable_0__Lean_PrettyPrinter_Delaborator_describeMVar_absentLCtxVars"(lctx_init_indices0, mdecl1, m..4);
     /// `_private.Lean.PrettyPrinter.Delaborator.Metavariable.0.Lean.PrettyPrinter.Delaborator.describeMVar`
+    #[slot]
     pub fn describe_m_var(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, lctx_init_indices1: &lean_obj::Nat, from_delayed2: bool) -> core::result::Result<lean_obj::LString, lean_types::lean::exception::Exception> = "l___private_Lean_PrettyPrinter_Delaborator_Metavariable_0__Lean_PrettyPrinter_Delaborator_describeMVar"(mvar_id0, lctx_init_indices1, from_delayed2, m..4);
     /// `Lean.PrettyPrinter.Delaborator.delabMVarAux`
+    #[slot]
     pub fn delab_m_var_aux(m: &mut lean_types::monad::DelabM<'_>, m0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::init::prelude::TSyntax, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_delabMVarAux"(m0, m..6);
 }

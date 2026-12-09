@@ -3,66 +3,97 @@
 // skipped `Lean.Compiler._aux_Lean_Compiler_LCNF_Types___unexpand_lcErased_1`: an auxiliary declaration (`_aux_Lean_Compiler_LCNF_Types___unexpand_lcErased_1`)
 lean_obj::import! {
     /// `Lean.Compiler.LCNF.ImpureType.Lean.Expr.boxed`
+    #[slot]
     pub fn boxed(a0: &lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = "l_Lean_Compiler_LCNF_ImpureType_Lean_Expr_boxed";
     /// `Lean.Expr.isVoid`
+    #[slot]
     pub fn is_void(e0: &lean_types::lean::expr::Expr) -> bool = "l_Lean_Expr_isVoid";
     /// `_private.Lean.Compiler.LCNF.Types.0.Lean.Compiler.LCNF.toLCNFType.whnfEta`
+    #[slot]
     pub fn whnf_eta(m: &mut lean_types::monad::MetaM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_Types_0__Lean_Compiler_LCNF_toLCNFType_whnfEta"(r_type0, m..4);
     /// `Lean.Compiler.LCNF.maybeTypeFormerType`
+    #[slot]
     pub fn maybe_type_former_type(r_type0: lean_types::lean::expr::Expr) -> bool = "l_Lean_Compiler_LCNF_maybeTypeFormerType";
     /// `Lean.Compiler.LCNF.toLCNFType`
+    #[slot]
     pub fn to_lcnf_type(m: &mut lean_types::monad::MetaM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_toLCNFType"(r_type0, m..4);
     /// `Lean.Compiler.LCNF.joinTypes`
+    #[slot]
     pub fn join_types(a0: lean_types::lean::expr::Expr, b1: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = "l_Lean_Compiler_LCNF_joinTypes";
     /// `Lean.Compiler.LCNF.ImpureType.Lean.Expr.isPossibleRef`
+    #[slot]
     pub fn is_possible_ref(a0: &lean_types::lean::expr::Expr) -> bool = "l_Lean_Compiler_LCNF_ImpureType_Lean_Expr_isPossibleRef";
     /// `Lean.Compiler.LCNF.isInductiveWithNoCtors`
+    #[slot]
     pub fn is_inductive_with_no_ctors(m: &mut lean_types::monad::CoreM<'_>, r_type0: &lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_isInductiveWithNoCtors"(r_type0, m..2);
     /// `Lean.Compiler.LCNF.isPredicateType`
+    #[slot]
     pub fn is_predicate_type(r_type0: lean_types::lean::expr::Expr) -> bool = "l_Lean_Compiler_LCNF_isPredicateType";
     /// `_private.Lean.Compiler.LCNF.Types.0.Lean.Compiler.LCNF.toLCNFType.visitApp`
+    #[slot]
     pub fn visit_app(m: &mut lean_types::monad::MetaM<'_>, f0: lean_types::lean::expr::Expr, args1: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_Types_0__Lean_Compiler_LCNF_toLCNFType_visitApp"(f0, args1, m..4);
     /// `Lean.Compiler.LCNF.instantiateForall`
+    #[slot]
     pub fn instantiate_forall(m: &mut lean_types::monad::CoreM<'_>, r_type0: lean_types::lean::expr::Expr, ps1: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_instantiateForall"(r_type0, ps1, m..2);
     /// `_private.Lean.Compiler.LCNF.Types.0.Lean.Compiler.LCNF.isPropFormerType.go`
+    #[slot]
     pub fn is_prop_former_type_go(m: &mut lean_types::monad::MetaM<'_>, r_type0: lean_types::lean::expr::Expr, xs1: lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_Types_0__Lean_Compiler_LCNF_isPropFormerType_go"(r_type0, xs1, m..4);
     /// `Lean.Compiler.LCNF.isClass?`
+    #[slot]
     pub fn is_class_q(m: &mut lean_types::monad::CoreM<'_>, r_type0: &lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::init::prelude::Name>, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_isClass_x3f"(r_type0, m..2);
     /// `Lean.Compiler.LCNF.isPropFormerTypeQuick`
+    #[slot]
     pub fn is_prop_former_type_quick(a0: &lean_types::lean::expr::Expr) -> bool = "l_Lean_Compiler_LCNF_isPropFormerTypeQuick";
     /// `Lean.Compiler.LCNF.isTypeFormerType`
+    #[slot]
     pub fn is_type_former_type(r_type0: lean_types::lean::expr::Expr) -> bool = "l_Lean_Compiler_LCNF_isTypeFormerType";
     /// `Lean.Compiler.LCNF.joinTypes?`
+    #[slot]
     pub fn join_types_q(a0: lean_types::lean::expr::Expr, b1: lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::lean::expr::Expr> = "l_Lean_Compiler_LCNF_joinTypes_x3f";
     /// `Lean.Compiler.LCNF.isPropFormer`
+    #[slot]
     pub fn is_prop_former(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_isPropFormer"(e0, m..4);
     /// `Lean.Compiler.LCNF.ImpureType.Lean.Expr.isObj`
+    #[slot]
     pub fn is_obj(a0: &lean_types::lean::expr::Expr) -> bool = "l_Lean_Compiler_LCNF_ImpureType_Lean_Expr_isObj";
     /// `Lean.Compiler.LCNF.ImpureType.Lean.Expr.isScalar`
+    #[slot]
     pub fn is_scalar(a0: &lean_types::lean::expr::Expr) -> bool = "l_Lean_Compiler_LCNF_ImpureType_Lean_Expr_isScalar";
     /// `Lean.Expr.isErased`
+    #[slot]
     pub fn is_erased(e0: &lean_types::lean::expr::Expr) -> bool = "l_Lean_Expr_isErased";
     /// `_private.Lean.Compiler.LCNF.Types.0.Lean.Compiler.LCNF.instantiateForall.go`
+    #[slot]
     pub fn instantiate_forall_go(m: &mut lean_types::monad::CoreM<'_>, ps0: &lean_obj::LArray<lean_types::lean::expr::Expr>, i1: lean_obj::Nat, r_type2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_Types_0__Lean_Compiler_LCNF_instantiateForall_go"(ps0, i1, r_type2, m..2);
     /// `Lean.Expr.isAny`
+    #[slot]
     pub fn is_any(e0: &lean_types::lean::expr::Expr) -> bool = "l_Lean_Expr_isAny";
     /// `Lean.Compiler.LCNF.ImpureType.Lean.Expr.isDefiniteRef`
+    #[slot]
     pub fn is_definite_ref(a0: &lean_types::lean::expr::Expr) -> bool = "l_Lean_Compiler_LCNF_ImpureType_Lean_Expr_isDefiniteRef";
     /// `_private.Lean.Compiler.LCNF.Types.0.Lean.Compiler.LCNF.toLCNFType.visitForall`
+    #[slot]
     pub fn visit_forall(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr, xs1: lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_Types_0__Lean_Compiler_LCNF_toLCNFType_visitForall"(e0, xs1, m..4);
     /// `_private.Lean.Compiler.LCNF.Types.0.Lean.Compiler.LCNF.toLCNFType.visitForall.match_9.splitter`
+    #[slot]
     pub fn splitter<T0: lean_obj::Value>(e1: lean_types::lean::expr::Expr, h_12: lean_obj::Obj, h_23: lean_obj::Obj) -> T0 = "l___private_Lean_Compiler_LCNF_Types_0__Lean_Compiler_LCNF_toLCNFType_visitForall_match__9_splitter"(_, e1, h_12, h_23);
     /// `_private.Lean.Compiler.LCNF.Types.0.Lean.Compiler.LCNF.toLCNFType.go`
+    #[slot]
     pub fn to_lcnf_type_go(m: &mut lean_types::monad::MetaM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_Types_0__Lean_Compiler_LCNF_toLCNFType_go"(r_type0, m..4);
     /// `Lean.Compiler.LCNF.isPropFormerType`
+    #[slot]
     pub fn is_prop_former_type(m: &mut lean_types::monad::MetaM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_isPropFormerType"(r_type0, m..4);
     /// `Lean.Compiler.LCNF.isBoxedName`
+    #[slot]
     pub fn is_boxed_name(name0: &lean_types::init::prelude::Name) -> bool = "l_Lean_Compiler_LCNF_isBoxedName";
     /// `Lean.Compiler.LCNF.getArrowArity`
+    #[slot]
     pub fn get_arrow_arity(e0: lean_types::lean::expr::Expr) -> lean_obj::Nat = "l_Lean_Compiler_LCNF_getArrowArity";
     /// `Lean.Compiler.LCNF.isArrowClass?`
+    #[slot]
     pub fn is_arrow_class_q(m: &mut lean_types::monad::CoreM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::init::prelude::Name>, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_isArrowClass_x3f"(r_type0, m..2);
     /// `Lean.Compiler.LCNF.mkBoxedName`
+    #[slot]
     pub fn mk_boxed_name(n0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name = "l_Lean_Compiler_LCNF_mkBoxedName";
 }
 lean_obj::global! {

@@ -2,24 +2,34 @@
 // `Lean.Elab.PreDefinition.Structural.IndGroupInfo`: 10 imports.
 lean_obj::import! {
     /// `Lean.Elab.Structural.instReprIndGroupInfo.repr`
+    #[slot]
     pub fn inst_repr_ind_group_info_repr(x0: lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Elab_Structural_instReprIndGroupInfo_repr";
     /// `Lean.Elab.Structural.IndGroupInfo.numMotives`
+    #[slot]
     pub fn num_motives(group0: &lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo) -> lean_obj::Nat = "l_Lean_Elab_Structural_IndGroupInfo_numMotives";
     /// `Lean.Elab.Structural.instReprIndGroupInst.repr`
+    #[slot]
     pub fn inst_repr_ind_group_inst_repr(x0: lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Elab_Structural_instReprIndGroupInst_repr";
     /// `Lean.Elab.Structural.IndGroupInst.isDefEq`
+    #[slot]
     pub fn is_def_eq(m: &mut lean_types::monad::MetaM<'_>, igi10: lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst, igi21: lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Elab_Structural_IndGroupInst_isDefEq"(igi10, igi21, m..4);
     /// `Lean.Elab.Structural.instBEqIndGroupInfo.beq`
+    #[slot]
     pub fn beq(x0: &lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo, x1: &lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo) -> bool = "l_Lean_Elab_Structural_instBEqIndGroupInfo_beq";
     /// `Lean.Elab.Structural.IndGroupInst.brecOn`
+    #[slot]
     pub fn brec_on(group0: &lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst, lvl1: lean_types::lean::level::Level, idx2: &lean_obj::Nat) -> lean_types::lean::expr::Expr = "l_Lean_Elab_Structural_IndGroupInst_brecOn";
     /// `Lean.Elab.Structural.IndGroupInfo.brecOnName`
+    #[slot]
     pub fn brec_on_name(info0: &lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo, idx1: &lean_obj::Nat) -> lean_types::init::prelude::Name = "l_Lean_Elab_Structural_IndGroupInfo_brecOnName";
     /// `Lean.Elab.Structural.IndGroupInfo.ofInductiveVal`
+    #[slot]
     pub fn of_inductive_val(ind_info0: lean_types::lean::declaration::InductiveVal) -> lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo = "l_Lean_Elab_Structural_IndGroupInfo_ofInductiveVal";
     /// `Lean.Elab.Structural.IndGroupInst.nestedTypeFormers`
+    #[slot]
     pub fn nested_type_formers(m: &mut lean_types::monad::MetaM<'_>, igi0: lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst) -> core::result::Result<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Structural_IndGroupInst_nestedTypeFormers"(igi0, m..4);
     /// `Lean.Elab.Structural.IndGroupInst.toMessageData`
+    #[slot]
     pub fn to_message_data(igi0: lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst) -> lean_types::lean::message::MessageData = "l_Lean_Elab_Structural_IndGroupInst_toMessageData";
 }
 lean_obj::global! {

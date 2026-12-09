@@ -2,111 +2,165 @@
 // `Lean.Meta.Tactic.Grind.Arith.Cutsat.Util`: 54 imports.
 lean_obj::import! {
     /// `Lean.Meta.Grind.Arith.Cutsat.addOcc`
+    #[slot]
     pub fn add_occ(m: &mut lean_types::monad::GoalM<'_>, x0: lean_obj::Nat, y1: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_addOcc"(x0, y1, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.CooperSplitPred.numCases`
+    #[slot]
     pub fn num_cases(pred0: &lean_types::lean::meta::tactic::grind::arith::cutsat::types::CooperSplitPred) -> lean_obj::Nat = "l_Lean_Meta_Grind_Arith_Cutsat_CooperSplitPred_numCases";
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Util.0.Int.Internal.Linear.Poly.pp.go`
+    #[slot]
     pub fn pp_go(m: &mut lean_types::monad::GoalM<'_>, r0: lean_types::lean::message::MessageData, p1: lean_types::init::data::int::linear::Poly) -> core::result::Result<lean_types::lean::message::MessageData, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util_0__Int_Internal_Linear_Poly_pp_go"(r0, p1, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.EqCnstr.pp`
+    #[slot]
     pub fn eq_cnstr_pp(m: &mut lean_types::monad::GoalM<'_>, c0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr) -> core::result::Result<lean_types::lean::message::MessageData, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_EqCnstr_pp"(c0, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.DiseqCnstr.denoteExpr`
+    #[slot]
     pub fn diseq_cnstr_denote_expr(m: &mut lean_types::monad::GoalM<'_>, c0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstr_denoteExpr"(c0, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.LeCnstr.throwUnexpected`
+    #[slot]
     pub fn le_cnstr_throw_unexpected<T0: lean_obj::Value>(m: &mut lean_types::monad::GoalM<'_>, c1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_LeCnstr_throwUnexpected"(_, c1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Util.0.Int.Internal.Linear.Poly.isSorted.go`
+    #[slot]
     pub fn is_sorted_go(a0: lean_types::Option<lean_obj::Nat>, a1: &lean_types::init::data::int::linear::Poly) -> bool = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util_0__Int_Internal_Linear_Poly_isSorted_go";
     /// `Lean.Meta.Grind.Arith.Cutsat.DiseqCnstr.isTrivial`
+    #[slot]
     pub fn diseq_cnstr_is_trivial(c0: &lean_types::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstr) -> bool = "l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstr_isTrivial";
     /// `Lean.Meta.Grind.Arith.Cutsat.mkVar`
+    #[slot]
     pub fn mk_var(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Nat, lean_types::lean::exception::Exception> = "lean_grind_cutsat_mk_var"(e0, m..10 owned(0, 1, 2, 3, 4, 5, 6, 7, 8, 9));
     /// `Lean.Meta.Grind.Arith.Cutsat.modify'`
+    #[slot]
     pub fn modify_prime(m: &mut lean_types::monad::GoalM<'_>, f0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_modify_x27"(f0, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.pp`
+    #[slot]
     pub fn dvd_cnstr_pp(m: &mut lean_types::monad::GoalM<'_>, c0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstr) -> core::result::Result<lean_types::lean::message::MessageData, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstr_pp"(c0, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.getVars`
+    #[slot]
     pub fn get_vars(m: &mut lean_types::monad::GoalM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_getVars"(m..10);
     /// `Int.Internal.Linear.Poly.pp`
+    #[slot]
     pub fn poly_pp(m: &mut lean_types::monad::GoalM<'_>, p0: lean_types::init::data::int::linear::Poly) -> core::result::Result<lean_types::lean::message::MessageData, lean_types::lean::exception::Exception> = "l_Int_Internal_Linear_Poly_pp"(p0, m..10);
     /// `Int.Internal.Linear.Poly.findVarToSubst`
+    #[slot]
     pub fn find_var_to_subst(m: &mut lean_types::monad::GoalM<'_>, p0: lean_types::init::data::int::linear::Poly) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_obj::Int, lean_types::Prod<lean_obj::Nat, lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr>>>, lean_types::lean::exception::Exception> = "l_Int_Internal_Linear_Poly_findVarToSubst"(p0, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.EqCnstr.throwUnexpected`
+    #[slot]
     pub fn eq_cnstr_throw_unexpected<T0: lean_obj::Value>(m: &mut lean_types::monad::GoalM<'_>, c1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_EqCnstr_throwUnexpected"(_, c1, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.EqCnstr.satisfied`
+    #[slot]
     pub fn eq_cnstr_satisfied(m: &mut lean_types::monad::GoalM<'_>, c0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_EqCnstr_satisfied"(c0, m..10);
     /// `Int.Internal.Linear.Poly.updateOccs`
+    #[slot]
     pub fn update_occs(m: &mut lean_types::monad::GoalM<'_>, p0: lean_types::init::data::int::linear::Poly) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Int_Internal_Linear_Poly_updateOccs"(p0, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.LeCnstr.pp`
+    #[slot]
     pub fn le_cnstr_pp(m: &mut lean_types::monad::GoalM<'_>, c0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr) -> core::result::Result<lean_types::lean::message::MessageData, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_LeCnstr_pp"(c0, m..10);
     /// `Int.Internal.Linear.Poly.isZero`
+    #[slot]
     pub fn is_zero(a0: &lean_types::init::data::int::linear::Poly) -> bool = "l_Int_Internal_Linear_Poly_isZero";
     /// `Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.isTrivial`
+    #[slot]
     pub fn dvd_cnstr_is_trivial(c0: &lean_types::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstr) -> bool = "l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstr_isTrivial";
     /// `Lean.Meta.Grind.Arith.Cutsat.hasVar`
+    #[slot]
     pub fn has_var(m: &mut lean_types::monad::GoalM<'_>, e0: &lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_hasVar"(e0, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.LeCnstr.satisfied`
+    #[slot]
     pub fn le_cnstr_satisfied(m: &mut lean_types::monad::GoalM<'_>, c0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_LeCnstr_satisfied"(c0, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.canBeEvaluated`
+    #[slot]
     pub fn can_be_evaluated(m: &mut lean_types::monad::GoalM<'_>, u3b10: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_canBeEvaluated"(u3b10, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.LeCnstr.isTrivial`
+    #[slot]
     pub fn le_cnstr_is_trivial(c0: &lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr) -> bool = "l_Lean_Meta_Grind_Arith_Cutsat_LeCnstr_isTrivial";
     /// `Int.Internal.Linear.Poly.isSorted`
+    #[slot]
     pub fn is_sorted(p0: &lean_types::init::data::int::linear::Poly) -> bool = "l_Int_Internal_Linear_Poly_isSorted";
     /// `Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.throwUnexpected`
+    #[slot]
     pub fn dvd_cnstr_throw_unexpected<T0: lean_obj::Value>(m: &mut lean_types::monad::GoalM<'_>, c1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstr) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstr_throwUnexpected"(_, c1, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.EqCnstr.isTrivial`
+    #[slot]
     pub fn eq_cnstr_is_trivial(c0: &lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr) -> bool = "l_Lean_Meta_Grind_Arith_Cutsat_EqCnstr_isTrivial";
     /// `Lean.Meta.Grind.Arith.Cutsat.isSupportedType`
+    #[slot]
     pub fn is_supported_type(m: &mut lean_types::monad::GoalM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_isSupportedType"(r_type0, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.UnsatProof.pp`
+    #[slot]
     pub fn unsat_proof_pp(m: &mut lean_types::monad::GoalM<'_>, h0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::UnsatProof) -> core::result::Result<lean_types::lean::message::MessageData, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_pp"(h0, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Util.0.Int.Internal.Linear.Poly.updateOccs.go`
+    #[slot]
     pub fn update_occs_go(m: &mut lean_types::monad::GoalM<'_>, y0: lean_obj::Nat, p1: lean_types::init::data::int::linear::Poly) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util_0__Int_Internal_Linear_Poly_updateOccs_go"(y0, p1, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.LeCnstr.denoteExpr`
+    #[slot]
     pub fn le_cnstr_denote_expr(m: &mut lean_types::monad::GoalM<'_>, c0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_LeCnstr_denoteExpr"(c0, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.EqCnstr.denoteExpr`
+    #[slot]
     pub fn eq_cnstr_denote_expr(m: &mut lean_types::monad::GoalM<'_>, c0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_EqCnstr_denoteExpr"(c0, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.EqCnstr.assert`
+    #[slot]
     pub fn eq_cnstr_assert(m: &mut lean_types::monad::GoalM<'_>, c0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "lean_grind_cutsat_assert_eq"(c0, m..10 owned(0, 1, 2, 3, 4, 5, 6, 7, 8, 9));
     /// `Lean.Meta.Grind.Arith.Cutsat.DiseqCnstr.throwUnexpected`
+    #[slot]
     pub fn diseq_cnstr_throw_unexpected<T0: lean_obj::Value>(m: &mut lean_types::monad::GoalM<'_>, c1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstr) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstr_throwUnexpected"(_, c1, m..10);
     /// `Int.Internal.Linear.Poly.satisfiedLe`
+    #[slot]
     pub fn satisfied_le(m: &mut lean_types::monad::GoalM<'_>, p0: lean_types::init::data::int::linear::Poly) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l_Int_Internal_Linear_Poly_satisfiedLe"(p0, m..10);
     /// `Int.Internal.Linear.Poly.denoteExpr'`
+    #[slot]
     pub fn denote_expr_prime(m: &mut lean_types::monad::GoalM<'_>, p0: lean_types::init::data::int::linear::Poly) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Int_Internal_Linear_Poly_denoteExpr_x27"(p0, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.LeCnstr.isUnsat`
+    #[slot]
     pub fn le_cnstr_is_unsat(c0: &lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr) -> bool = "l_Lean_Meta_Grind_Arith_Cutsat_LeCnstr_isUnsat";
     /// `Lean.Meta.Grind.Arith.Cutsat.DiseqCnstr.pp`
+    #[slot]
     pub fn diseq_cnstr_pp(m: &mut lean_types::monad::GoalM<'_>, c0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstr) -> core::result::Result<lean_types::lean::message::MessageData, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstr_pp"(c0, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Util.0.Int.Internal.Linear.Poly.eval?.go`
+    #[slot]
     pub fn eval_q_go(a0: &lean_obj::Obj, v1: lean_types::init::data::rat::basic::Rat, a2: lean_types::init::data::int::linear::Poly) -> lean_types::Option<lean_types::init::data::rat::basic::Rat> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util_0__Int_Internal_Linear_Poly_eval_x3f_go";
     /// `Lean.Meta.Grind.Arith.Cutsat.resetAssignmentFrom`
+    #[slot]
     pub fn reset_assignment_from(m: &mut lean_types::monad::GoalM<'_>, x0: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_resetAssignmentFrom"(x0, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.getOccursOf`
+    #[slot]
     pub fn get_occurs_of(m: &mut lean_types::monad::GoalM<'_>, x0: &lean_obj::Nat) -> core::result::Result<lean_types::lean_std::data::tree_set::basic::TreeSet<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_getOccursOf"(x0, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.inconsistent`
+    #[slot]
     pub fn inconsistent(m: &mut lean_types::monad::GoalM<'_>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_inconsistent"(m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.denoteExpr`
+    #[slot]
     pub fn dvd_cnstr_denote_expr(m: &mut lean_types::monad::GoalM<'_>, c0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstr_denoteExpr"(c0, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.LeCnstr.assert`
+    #[slot]
     pub fn le_cnstr_assert(m: &mut lean_types::monad::GoalM<'_>, c0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "lean_grind_cutsat_assert_le"(c0, m..10 owned(0, 1, 2, 3, 4, 5, 6, 7, 8, 9));
     /// `Lean.Meta.Grind.Arith.Cutsat.CooperSplitPred.pp`
+    #[slot]
     pub fn cooper_split_pred_pp(m: &mut lean_types::monad::GoalM<'_>, pred0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::CooperSplitPred) -> core::result::Result<lean_types::lean::message::MessageData, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_CooperSplitPred_pp"(pred0, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.isIntTerm`
+    #[slot]
     pub fn is_int_term(m: &mut lean_types::monad::GoalM<'_>, e0: &lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_isIntTerm"(e0, m..10);
     /// `Int.Internal.Linear.Poly.eval?`
+    #[slot]
     pub fn eval_q(m: &mut lean_types::monad::GoalM<'_>, p0: lean_types::init::data::int::linear::Poly) -> core::result::Result<lean_types::Option<lean_types::init::data::rat::basic::Rat>, lean_types::lean::exception::Exception> = "l_Int_Internal_Linear_Poly_eval_x3f"(p0, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.eliminated`
+    #[slot]
     pub fn eliminated(m: &mut lean_types::monad::GoalM<'_>, x0: &lean_obj::Nat) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_eliminated"(x0, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.get'`
+    #[slot]
     pub fn get_prime(m: &mut lean_types::monad::GoalM<'_>) -> core::result::Result<lean_types::lean::meta::tactic::grind::arith::cutsat::types::State, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_get_x27"(m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.isCutsatType`
+    #[slot]
     pub fn is_cutsat_type(m: &mut lean_types::monad::GoalM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_isCutsatType"(r_type0, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.isUnsat`
+    #[slot]
     pub fn dvd_cnstr_is_unsat(c0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstr) -> bool = "l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstr_isUnsat";
     /// `Lean.Meta.Grind.Arith.Cutsat.DiseqCnstr.satisfied`
+    #[slot]
     pub fn diseq_cnstr_satisfied(m: &mut lean_types::monad::GoalM<'_>, c0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstr) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstr_satisfied"(c0, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.getVar`
+    #[slot]
     pub fn get_var(m: &mut lean_types::monad::GoalM<'_>, x0: &lean_obj::Nat) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_getVar"(x0, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.satisfied`
+    #[slot]
     pub fn dvd_cnstr_satisfied(m: &mut lean_types::monad::GoalM<'_>, c0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstr) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstr_satisfied"(c0, m..10);
 }

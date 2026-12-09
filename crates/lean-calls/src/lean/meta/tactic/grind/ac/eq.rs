@@ -3,138 +3,205 @@
 // skipped `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC._aux_Lean_Meta_Tactic_Grind_AC_Eq___macroRules__private_Lean_Meta_Tactic_Grind_AC_Eq_0_Lean_Meta_Grind_AC_commandGen_cnstr_fns__1`: an auxiliary declaration (`_aux_Lean_Meta_Tactic_Grind_AC_Eq___macroRules__private_Lean_Meta_Tactic_Grind_AC_Eq_0_Lean_Meta_Grind_AC_commandGen_cnstr_fns__1`)
 lean_obj::import! {
     /// `Lean.Meta.Grind.AC.asACExpr`
+    #[slot]
     pub fn as_ac_expr(m: &mut lean_types::monad::ACM<'_>, e0: &lean_types::lean::expr::Expr) -> core::result::Result<lean_types::init::grind::ac::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_AC_asACExpr"(e0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.DiseqCnstr.eraseDup`
+    #[slot]
     pub fn diseq_cnstr_erase_dup(m: &mut lean_types::monad::ACM<'_>, c0: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstr) -> core::result::Result<lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_DiseqCnstr_eraseDup"(c0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.EqCnstr.superposeWithAC`
+    #[slot]
     pub fn superpose_with_ac(m: &mut lean_types::monad::ACM<'_>, c10: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_EqCnstr_superposeWithAC"(c10, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.EqCnstr.simplifyWithAC'`
+    #[slot]
     pub fn eq_cnstr_simplify_with_ac_prime(c0: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr, c_1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr) -> lean_types::Option<lean_types::lean::meta::tactic::grind::ac::types::EqCnstr> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_EqCnstr_simplifyWithAC_x27";
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.EqCnstr.superposeWithA`
+    #[slot]
     pub fn superpose_with_a(m: &mut lean_types::monad::ACM<'_>, c10: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_EqCnstr_superposeWithA"(c10, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.EqCnstr.superposeAIdempotent`
+    #[slot]
     pub fn superpose_a_idempotent(m: &mut lean_types::monad::ACM<'_>, c0: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_EqCnstr_superposeAIdempotent"(c0, m..11);
     /// `Lean.Meta.Grind.AC.processNewEq`
+    #[slot]
     pub fn process_new_eq(m: &mut lean_types::monad::GoalM<'_>, a0: lean_types::lean::expr::Expr, b1: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_AC_processNewEq"(a0, b1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.EqCnstr.addToBasisAfterSimp`
+    #[slot]
     pub fn add_to_basis_after_simp(m: &mut lean_types::monad::ACM<'_>, c0: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_EqCnstr_addToBasisAfterSimp"(c0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.withExprs.go.match_1.splitter`
+    #[slot]
     pub fn splitter<T0: lean_obj::Value>(x1: lean_types::List<lean_obj::Nat>, x2: lean_types::List<lean_obj::Nat>, h_13: lean_obj::Obj, h_24: lean_obj::Obj, h_35: lean_obj::Obj) -> T0 = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_withExprs_go_match__1_splitter"(_, x1, x2, h_13, h_24, h_35);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.withExprs.go`
+    #[slot]
     pub fn with_exprs_go(m: &mut lean_types::monad::GoalM<'_>, k0: lean_obj::Obj, a1: lean_types::List<lean_obj::Nat>, a2: &lean_types::List<lean_obj::Nat>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_withExprs_go"(k0, a1, a2, m..10);
     /// `Lean.Meta.Grind.AC.check`
+    #[slot]
     pub fn check(m: &mut lean_types::monad::GoalM<'_>) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_AC_check"(m..10);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.addSorted`
+    #[slot]
     pub fn add_sorted(c0: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr, a1: lean_types::List<lean_types::lean::meta::tactic::grind::ac::types::EqCnstr>) -> lean_types::List<lean_types::lean::meta::tactic::grind::ac::types::EqCnstr> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_addSorted";
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.EqCnstr.simplifyLhsWithA`
+    #[slot]
     pub fn eq_cnstr_simplify_lhs_with_a(c0: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr, c_1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr, r2: lean_types::lean::meta::tactic::grind::ac::seq::SubseqResult) -> lean_types::lean::meta::tactic::grind::ac::types::EqCnstr = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_EqCnstr_simplifyLhsWithA";
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.EqCnstr.superposeACIdempotent.goVar`
+    #[slot]
     pub fn go_var(m: &mut lean_types::monad::ACM<'_>, c0: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr, x1: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_EqCnstr_superposeACIdempotent_goVar"(c0, x1, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Grind.AC.Seq.findSimpA?`
+    #[slot]
     pub fn find_simp_a_q(m: &mut lean_types::monad::ACM<'_>, s0: lean_types::init::grind::ac::Seq) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::lean::meta::tactic::grind::ac::types::EqCnstr, lean_types::lean::meta::tactic::grind::ac::seq::SubseqResult>>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Grind_AC_Seq_findSimpA_x3f"(s0, m..11);
     /// `Lean.Meta.Grind.AC.mkEqData`
+    #[slot]
     pub fn mk_eq_data(m: &mut lean_types::monad::ACM<'_>, e0: lean_types::lean::expr::Expr, r1: lean_types::init::grind::ac::Expr) -> core::result::Result<lean_types::lean::meta::tactic::grind::ac::eq::EqData, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_AC_mkEqData"(e0, r1, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.DiseqCnstr.erase0`
+    #[slot]
     pub fn diseq_cnstr_erase0(m: &mut lean_types::monad::ACM<'_>, c0: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstr) -> core::result::Result<lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_DiseqCnstr_erase0"(c0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.EqCnstr.addToBasis`
+    #[slot]
     pub fn add_to_basis(m: &mut lean_types::monad::ACM<'_>, c0: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_EqCnstr_addToBasis"(c0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.EqCnstr.eraseDup`
+    #[slot]
     pub fn eq_cnstr_erase_dup(m: &mut lean_types::monad::ACM<'_>, c0: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr) -> core::result::Result<lean_types::lean::meta::tactic::grind::ac::types::EqCnstr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_EqCnstr_eraseDup"(c0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.propagateEqs.process`
+    #[slot]
     pub fn process(e0: lean_types::lean::expr::Expr, r1: lean_types::init::grind::ac::Expr, a2: lean_types::Prod<lean_types::Boxed<bool>, lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::init::grind::ac::Seq, lean_types::lean::meta::tactic::grind::ac::eq::EqData>>, a3: &lean_types::lean::meta::tactic::grind::ac::util::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::types::Goal>, a5: &lean_obj::Obj, a6: &lean_types::lean::meta::tactic::grind::types::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::types::GrindState>, a8: &lean_types::lean::meta::sym::sym_m::Context, a9: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::sym::sym_m::SymState>, a10: &lean_types::lean::meta::basic::Context, a11: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a12: &lean_types::lean::core_m::Context, a13: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Prod<lean_obj::Obj, lean_types::Prod<lean_types::Boxed<bool>, lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::init::grind::ac::Seq, lean_types::lean::meta::tactic::grind::ac::eq::EqData>>>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_propagateEqs_process";
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.DiseqCnstr.simplifyLhsWithAC`
+    #[slot]
     pub fn diseq_cnstr_simplify_lhs_with_ac(c0: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstr, c_1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr, r2: lean_types::lean::meta::tactic::grind::ac::seq::SubsetResult) -> lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstr = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_DiseqCnstr_simplifyLhsWithAC";
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.EqCnstr.simplifyRhsWithAC`
+    #[slot]
     pub fn eq_cnstr_simplify_rhs_with_ac(c0: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr, c_1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr, r2: lean_types::lean::meta::tactic::grind::ac::seq::SubsetResult) -> lean_types::lean::meta::tactic::grind::ac::types::EqCnstr = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_EqCnstr_simplifyRhsWithAC";
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.DiseqCnstr.simplifyRhsWithA`
+    #[slot]
     pub fn diseq_cnstr_simplify_rhs_with_a(c0: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstr, c_1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr, r2: lean_types::lean::meta::tactic::grind::ac::seq::SubseqResult) -> lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstr = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_DiseqCnstr_simplifyRhsWithA";
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.EqCnstr.simplifyA`
+    #[slot]
     pub fn eq_cnstr_simplify_a(m: &mut lean_types::monad::ACM<'_>, c0: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr) -> core::result::Result<lean_types::lean::meta::tactic::grind::ac::types::EqCnstr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_EqCnstr_simplifyA"(c0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.DiseqCnstr.simplifyA`
+    #[slot]
     pub fn diseq_cnstr_simplify_a(m: &mut lean_types::monad::ACM<'_>, c0: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstr) -> core::result::Result<lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_DiseqCnstr_simplifyA"(c0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.isQueueEmpty`
+    #[slot]
     pub fn is_queue_empty(m: &mut lean_types::monad::ACM<'_>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_isQueueEmpty"(m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.DiseqCnstr.simplifyWithA'`
+    #[slot]
     pub fn diseq_cnstr_simplify_with_a_prime(c0: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstr, c_1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr) -> lean_types::Option<lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstr> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_DiseqCnstr_simplifyWithA_x27";
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.EqCnstr.addToBasisCore`
+    #[slot]
     pub fn add_to_basis_core(m: &mut lean_types::monad::ACM<'_>, c0: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_EqCnstr_addToBasisCore"(c0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.DiseqCnstr.simplify`
+    #[slot]
     pub fn diseq_cnstr_simplify(m: &mut lean_types::monad::ACM<'_>, c0: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstr) -> core::result::Result<lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_DiseqCnstr_simplify"(c0, m..11);
     /// `Lean.Meta.Grind.AC.withExprs`
+    #[slot]
     pub fn with_exprs(m: &mut lean_types::monad::GoalM<'_>, a0: &lean_types::lean::expr::Expr, b1: &lean_types::lean::expr::Expr, k2: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_AC_withExprs"(a0, b1, k2, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.EqCnstr.addToQueue`
+    #[slot]
     pub fn add_to_queue(m: &mut lean_types::monad::ACM<'_>, c0: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_EqCnstr_addToQueue"(c0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.mkEqCnstr`
+    #[slot]
     pub fn mk_eq_cnstr(m: &mut lean_types::monad::ACM<'_>, lhs0: lean_types::init::grind::ac::Seq, rhs1: lean_types::init::grind::ac::Seq, h2: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof) -> core::result::Result<lean_types::lean::meta::tactic::grind::ac::types::EqCnstr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_mkEqCnstr"(lhs0, rhs1, h2, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.EqCnstr.superposeACIdempotent.go`
+    #[slot]
     pub fn superpose_ac_idempotent_go(m: &mut lean_types::monad::ACM<'_>, c0: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr, s1: lean_types::init::grind::ac::Seq) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_EqCnstr_superposeACIdempotent_go"(c0, s1, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.EqCnstr.simplify`
+    #[slot]
     pub fn eq_cnstr_simplify(m: &mut lean_types::monad::ACM<'_>, c0: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr) -> core::result::Result<lean_types::lean::meta::tactic::grind::ac::types::EqCnstr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_EqCnstr_simplify"(c0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.EqCnstr.simplifyLhsWithAC`
+    #[slot]
     pub fn eq_cnstr_simplify_lhs_with_ac(c0: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr, c_1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr, r2: lean_types::lean::meta::tactic::grind::ac::seq::SubsetResult) -> lean_types::lean::meta::tactic::grind::ac::types::EqCnstr = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_EqCnstr_simplifyLhsWithAC";
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.DiseqCnstr.cleanup`
+    #[slot]
     pub fn diseq_cnstr_cleanup(m: &mut lean_types::monad::ACM<'_>, c0: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstr) -> core::result::Result<lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_DiseqCnstr_cleanup"(c0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.saveDiseq`
+    #[slot]
     pub fn save_diseq(m: &mut lean_types::monad::ACM<'_>, c0: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_saveDiseq"(c0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.EqCnstr.erase0`
+    #[slot]
     pub fn eq_cnstr_erase0(m: &mut lean_types::monad::ACM<'_>, c0: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr) -> core::result::Result<lean_types::lean::meta::tactic::grind::ac::types::EqCnstr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_EqCnstr_erase0"(c0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.DiseqCnstr.assert`
+    #[slot]
     pub fn diseq_cnstr_assert(m: &mut lean_types::monad::ACM<'_>, c0: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_DiseqCnstr_assert"(c0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.EqCnstr.addToQueue'`
+    #[slot]
     pub fn add_to_queue_prime(m: &mut lean_types::monad::ACM<'_>, c0: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_EqCnstr_addToQueue_x27"(c0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.getNext?`
+    #[slot]
     pub fn get_next_q(m: &mut lean_types::monad::ACM<'_>) -> core::result::Result<lean_types::Option<lean_types::lean::meta::tactic::grind::ac::types::EqCnstr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_getNext_x3f"(m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.EqCnstr.cleanup`
+    #[slot]
     pub fn eq_cnstr_cleanup(m: &mut lean_types::monad::ACM<'_>, c0: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr) -> core::result::Result<lean_types::lean::meta::tactic::grind::ac::types::EqCnstr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_EqCnstr_cleanup"(c0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.propagateEqs`
+    #[slot]
     pub fn propagate_eqs(m: &mut lean_types::monad::ACM<'_>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_propagateEqs"(m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.EqCnstr.superposeWith`
+    #[slot]
     pub fn superpose_with(m: &mut lean_types::monad::ACM<'_>, c0: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_EqCnstr_superposeWith"(c0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Grind.AC.Seq.findSimpAC?`
+    #[slot]
     pub fn find_simp_ac_q(m: &mut lean_types::monad::ACM<'_>, s0: lean_types::init::grind::ac::Seq) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::lean::meta::tactic::grind::ac::types::EqCnstr, lean_types::lean::meta::tactic::grind::ac::seq::SubsetResult>>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Grind_AC_Seq_findSimpAC_x3f"(s0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.DiseqCnstr.simplifyRhsWithAC`
+    #[slot]
     pub fn diseq_cnstr_simplify_rhs_with_ac(c0: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstr, c_1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr, r2: lean_types::lean::meta::tactic::grind::ac::seq::SubsetResult) -> lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstr = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_DiseqCnstr_simplifyRhsWithAC";
     /// `Lean.Meta.Grind.AC.processNewDiseq`
+    #[slot]
     pub fn process_new_diseq(m: &mut lean_types::monad::GoalM<'_>, a0: lean_types::lean::expr::Expr, b1: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_AC_processNewDiseq"(a0, b1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.DiseqCnstr.simplifyLhsWithA`
+    #[slot]
     pub fn diseq_cnstr_simplify_lhs_with_a(c0: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstr, c_1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr, r2: lean_types::lean::meta::tactic::grind::ac::seq::SubseqResult) -> lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstr = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_DiseqCnstr_simplifyLhsWithA";
     /// `Lean.Meta.Grind.AC.check'`
+    #[slot]
     pub fn check_prime(m: &mut lean_types::monad::GoalM<'_>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_AC_check_x27"(m..10);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.needCheck`
+    #[slot]
     pub fn need_check(m: &mut lean_types::monad::ACM<'_>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_needCheck"(m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.EqCnstr.simplifyRhsWithA`
+    #[slot]
     pub fn eq_cnstr_simplify_rhs_with_a(c0: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr, c_1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr, r2: lean_types::lean::meta::tactic::grind::ac::seq::SubseqResult) -> lean_types::lean::meta::tactic::grind::ac::types::EqCnstr = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_EqCnstr_simplifyRhsWithA";
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.EqCnstr.simplifyAC`
+    #[slot]
     pub fn eq_cnstr_simplify_ac(m: &mut lean_types::monad::ACM<'_>, c0: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr) -> core::result::Result<lean_types::lean::meta::tactic::grind::ac::types::EqCnstr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_EqCnstr_simplifyAC"(c0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.DiseqCnstr.simplifyWith`
+    #[slot]
     pub fn diseq_cnstr_simplify_with(m: &mut lean_types::monad::ACM<'_>, c0: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstr, c_1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr) -> core::result::Result<lean_types::Option<lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_DiseqCnstr_simplifyWith"(c0, c_1, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.EqCnstr.simplifyWithA'`
+    #[slot]
     pub fn eq_cnstr_simplify_with_a_prime(c0: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr, c_1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr) -> lean_types::Option<lean_types::lean::meta::tactic::grind::ac::types::EqCnstr> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_EqCnstr_simplifyWithA_x27";
     /// `Lean.Meta.Grind.AC.EqCnstr.simplifyRHS`
+    #[slot]
     pub fn simplify_rhs(m: &mut lean_types::monad::ACM<'_>, c0: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr) -> core::result::Result<lean_types::lean::meta::tactic::grind::ac::types::EqCnstr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_AC_EqCnstr_simplifyRHS"(c0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.DiseqCnstr.simplifyAC`
+    #[slot]
     pub fn diseq_cnstr_simplify_ac(m: &mut lean_types::monad::ACM<'_>, c0: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstr) -> core::result::Result<lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_DiseqCnstr_simplifyAC"(c0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.EqCnstr.superposeACIdempotent`
+    #[slot]
     pub fn superpose_ac_idempotent(m: &mut lean_types::monad::ACM<'_>, c0: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_EqCnstr_superposeACIdempotent"(c0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.EqCnstr.simplifyWith`
+    #[slot]
     pub fn eq_cnstr_simplify_with(m: &mut lean_types::monad::ACM<'_>, c0: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr, c_1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr) -> core::result::Result<lean_types::Option<lean_types::lean::meta::tactic::grind::ac::types::EqCnstr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_EqCnstr_simplifyWith"(c0, c_1, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.checkStruct`
+    #[slot]
     pub fn check_struct(m: &mut lean_types::monad::ACM<'_>) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_checkStruct"(m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.checkDiseqs`
+    #[slot]
     pub fn check_diseqs(m: &mut lean_types::monad::ACM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_checkDiseqs"(m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.DiseqCnstr.simplifyWithAC'`
+    #[slot]
     pub fn diseq_cnstr_simplify_with_ac_prime(c0: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstr, c_1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr) -> lean_types::Option<lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstr> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_DiseqCnstr_simplifyWithAC_x27";
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.EqCnstr.simplifyBasis.go`
+    #[slot]
     pub fn simplify_basis_go(m: &mut lean_types::monad::ACM<'_>, c0: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr, basis1: lean_types::List<lean_types::lean::meta::tactic::grind::ac::types::EqCnstr>, acc2: lean_types::List<lean_types::lean::meta::tactic::grind::ac::types::EqCnstr>) -> core::result::Result<lean_types::List<lean_types::lean::meta::tactic::grind::ac::types::EqCnstr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_EqCnstr_simplifyBasis_go"(c0, basis1, acc2, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.EqCnstr.simplifyBasis`
+    #[slot]
     pub fn simplify_basis(m: &mut lean_types::monad::ACM<'_>, c0: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_EqCnstr_simplifyBasis"(c0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.EqCnstr.assert`
+    #[slot]
     pub fn eq_cnstr_assert(m: &mut lean_types::monad::ACM<'_>, c0: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_EqCnstr_assert"(c0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.EqCnstr.orient`
+    #[slot]
     pub fn orient(c0: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr) -> lean_types::lean::meta::tactic::grind::ac::types::EqCnstr = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_EqCnstr_orient";
     /// `Lean.Meta.Grind.AC.norm`
+    #[slot]
     pub fn norm(m: &mut lean_types::monad::ACM<'_>, e0: lean_types::init::grind::ac::Expr) -> core::result::Result<lean_types::init::grind::ac::Seq, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_AC_norm"(e0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.EqCnstr.superposeA`
+    #[slot]
     pub fn superpose_a(m: &mut lean_types::monad::ACM<'_>, c10: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr, c21: lean_types::lean::meta::tactic::grind::ac::types::EqCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_EqCnstr_superposeA"(c10, c21, m..11);
 }
 lean_obj::global! {

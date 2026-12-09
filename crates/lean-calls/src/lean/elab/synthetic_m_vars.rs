@@ -42,92 +42,136 @@
 // skipped `Lean.Elab.Term.instInhabitedPostponeBehavior.default`: a scalar constant (global! holds objects)
 lean_obj::import! {
     /// `Lean.Elab.Term.PostponeBehavior.no.elim`
+    #[slot]
     pub fn no_elim<T0: lean_obj::Value>(t1: u8, no3: &T0) -> T0 = "l_Lean_Elab_Term_PostponeBehavior_no_elim"(_, t1, _, no3);
     /// `_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeUsingDefaultPrio.synthesizeUsingDefaultInstance`
+    #[slot]
     pub fn synthesize_using_default_instance(m: &mut lean_types::monad::TermM<'_>, mvar_id0: lean_types::lean::expr::MVarId, default_instance1: lean_types::init::prelude::Name) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_synthesizeUsingDefaultPrio_synthesizeUsingDefaultInstance"(mvar_id0, default_instance1, m..6);
     /// `_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeSyntheticMVars.loop`
+    #[slot]
     pub fn r_loop(m: &mut lean_types::monad::TermM<'_>, postpone0: u8, ignore_stuck_tc1: bool, x2: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_synthesizeSyntheticMVars_loop"(postpone0, ignore_stuck_tc1, x2, m..6);
     /// `Lean.Elab.Term.PostponeBehavior.ctorElim`
+    #[slot]
     pub fn ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l_Lean_Elab_Term_PostponeBehavior_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Elab.Term.instBEqPostponeBehavior.beq`
+    #[slot]
     pub fn beq(x0: u8, y1: u8) -> bool = "l_Lean_Elab_Term_instBEqPostponeBehavior_beq";
     /// `Lean.Elab.Term.synthesizeSyntheticMVars`
+    #[slot]
     pub fn synthesize_synthetic_m_vars(m: &mut lean_types::monad::TermM<'_>, postpone0: u8, ignore_stuck_tc1: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_synthesizeSyntheticMVars"(postpone0, ignore_stuck_tc1, m..6);
     /// `_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeUsingDefault`
+    #[slot]
     pub fn term_synthesize_using_default(m: &mut lean_types::monad::TermM<'_>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_synthesizeUsingDefault"(m..6);
     /// `_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeUsingDefaultPrio.synthesizePending`
+    #[slot]
     pub fn synthesize_pending(m: &mut lean_types::monad::TermM<'_>, mvar_ids0: lean_types::List<lean_types::lean::expr::MVarId>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_synthesizeUsingDefaultPrio_synthesizePending"(mvar_ids0, m..6);
     /// `Lean.Elab.Term.withSynthesizeLight`
+    #[slot]
     pub fn with_synthesize_light<T0: lean_obj::Value>(inst2: lean_types::init::prelude::MonadFunctorT<lean_obj::Obj, T0>, k3: T0) -> T0 = "l_Lean_Elab_Term_withSynthesizeLight"(_, _, inst2, k3);
     /// `Lean.Elab.Term.explainStuckTypeclassProblem`
+    #[slot]
     pub fn explain_stuck_typeclass_problem(m: &mut lean_types::monad::TermM<'_>, typeclass_problem0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::message::MessageData>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_explainStuckTypeclassProblem"(typeclass_problem0, m..6);
     /// `_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.withSynthesizeLightImp`
+    #[slot]
     pub fn with_synthesize_light_imp<T0: lean_obj::Value>(m: &mut lean_types::monad::TermM<'_>, k1: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_withSynthesizeLightImp"(_, k1, m..6);
     /// `_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.getSomeSyntheticMVarsRef`
+    #[slot]
     pub fn get_some_synthetic_m_vars_ref(m: &mut lean_types::monad::TermM<'_>) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_getSomeSyntheticMVarsRef"(m..6);
     /// `_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeUsingDefaultLoop`
+    #[slot]
     pub fn synthesize_using_default_loop(m: &mut lean_types::monad::TermM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_synthesizeUsingDefaultLoop"(m..6);
     /// `Lean.Elab.Term.runPendingTacticsAt`
+    #[slot]
     pub fn run_pending_tactics_at(m: &mut lean_types::monad::TermM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_runPendingTacticsAt"(e0, m..6);
     /// `Lean.Elab.Term.instReprPostponeBehavior.repr`
+    #[slot]
     pub fn repr(x0: u8, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Elab_Term_instReprPostponeBehavior_repr";
     /// `_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeUsingDefaultPrio.synthesizeUsingDefault`
+    #[slot]
     pub fn synthesize_using_default_prio_synthesize_using_default(m: &mut lean_types::monad::TermM<'_>, mvar_id0: lean_types::lean::expr::MVarId) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_synthesizeUsingDefaultPrio_synthesizeUsingDefault"(mvar_id0, m..6);
     /// `Lean.Elab.Term.runTactic`
+    #[slot]
     pub fn run_tactic(m: &mut lean_types::monad::TermM<'_>, mvar_id0: lean_types::lean::expr::MVarId, tactic_code1: lean_types::init::prelude::Syntax, kind2: lean_types::lean::elab::term::term_elab_m::TacticMVarKind, report3: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_runTactic"(mvar_id0, tactic_code1, kind2, report3, m..6);
     /// `_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.withSynthesizeImp`
+    #[slot]
     pub fn with_synthesize_imp<T0: lean_obj::Value>(m: &mut lean_types::monad::TermM<'_>, k1: lean_obj::Obj, postpone2: u8) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_withSynthesizeImp"(_, k1, postpone2, m..6);
     /// `Lean.Elab.Term.synthesizeSyntheticMVarsNoPostponing`
+    #[slot]
     pub fn synthesize_synthetic_m_vars_no_postponing(m: &mut lean_types::monad::TermM<'_>, ignore_stuck_tc0: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_synthesizeSyntheticMVarsNoPostponing"(ignore_stuck_tc0, m..6);
     /// `_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeUsingDefaultPrio.synthesizeUsingInstances`
+    #[slot]
     pub fn synthesize_using_instances(m: &mut lean_types::monad::TermM<'_>, mvar_ids0: lean_types::List<lean_types::lean::expr::MVarId>) -> core::result::Result<lean_types::List<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_synthesizeUsingDefaultPrio_synthesizeUsingInstances"(mvar_ids0, m..6);
     /// `_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeSomeUsingDefaultPrio.visit`
+    #[slot]
     pub fn visit(m: &mut lean_types::monad::TermM<'_>, prio0: lean_obj::Nat, pending_m_vars1: lean_types::List<lean_types::lean::expr::MVarId>, pending_m_vars_new2: lean_types::List<lean_types::lean::expr::MVarId>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_synthesizeSomeUsingDefaultPrio_visit"(prio0, pending_m_vars1, pending_m_vars_new2, m..6);
     /// `_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.processPostponedUniverseConstraints`
+    #[slot]
     pub fn process_postponed_universe_constraints(m: &mut lean_types::monad::TermM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_processPostponedUniverseConstraints"(m..6);
     /// `Lean.Elab.Term.reportStuckSyntheticMVar`
+    #[slot]
     pub fn report_stuck_synthetic_m_var(m: &mut lean_types::monad::TermM<'_>, mvar_id0: lean_types::lean::expr::MVarId, mvar_decl1: lean_types::lean::elab::term::term_elab_m::SyntheticMVarDecl, ignore_stuck_tc2: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_reportStuckSyntheticMVar"(mvar_id0, mvar_decl1, ignore_stuck_tc2, m..6);
     /// `Lean.Elab.Term.synthesizeSyntheticMVarsUsingDefault`
+    #[slot]
     pub fn synthesize_synthetic_m_vars_using_default(m: &mut lean_types::monad::TermM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_synthesizeSyntheticMVarsUsingDefault"(m..6);
     /// `_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.throwStuckAtUniverseCnstr`
+    #[slot]
     pub fn throw_stuck_at_universe_cnstr(m: &mut lean_types::monad::TermM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_throwStuckAtUniverseCnstr"(m..6);
     /// `_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeUsingDefaultPrio.synthesizePendingInstMVar'`
+    #[slot]
     pub fn synthesize_pending_inst_m_var_prime(m: &mut lean_types::monad::TermM<'_>, mvar_id0: lean_types::lean::expr::MVarId) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_synthesizeUsingDefaultPrio_synthesizePendingInstMVar_x27"(mvar_id0, m..6);
     /// `Lean.Elab.Term.withSynthesize`
+    #[slot]
     pub fn with_synthesize<T0: lean_obj::Value>(inst2: lean_types::init::prelude::MonadFunctorT<lean_obj::Obj, T0>, k3: T0, postpone4: u8) -> T0 = "l_Lean_Elab_Term_withSynthesize"(_, _, inst2, k3, postpone4);
     /// `_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeSyntheticMVarsStep`
+    #[slot]
     pub fn synthesize_synthetic_m_vars_step(m: &mut lean_types::monad::TermM<'_>, postpone_on_error0: bool, run_tactics1: bool) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_synthesizeSyntheticMVarsStep"(postpone_on_error0, run_tactics1, m..6);
     /// `_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.markAsResolved`
+    #[slot]
     pub fn mark_as_resolved(m: &mut lean_types::monad::TermM<'_>, mvar_id0: &lean_types::lean::expr::MVarId) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_markAsResolved"(mvar_id0, m..6);
     /// `Lean.Elab.Term.PostponeBehavior.partial.elim`
+    #[slot]
     pub fn partial_elim<T0: lean_obj::Value>(t1: u8, partial3: &T0) -> T0 = "l_Lean_Elab_Term_PostponeBehavior_partial_elim"(_, t1, _, partial3);
     /// `_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeUsingDefaultPrio.synthesizeSomeUsingDefault?`
+    #[slot]
     pub fn synthesize_some_using_default_q(m: &mut lean_types::monad::TermM<'_>, mvar_ids0: lean_types::List<lean_types::lean::expr::MVarId>) -> core::result::Result<lean_types::Option<lean_types::List<lean_types::lean::expr::MVarId>>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_synthesizeUsingDefaultPrio_synthesizeSomeUsingDefault_x3f"(mvar_ids0, m..6);
     /// `_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.reportStuckSyntheticMVars`
+    #[slot]
     pub fn report_stuck_synthetic_m_vars(m: &mut lean_types::monad::TermM<'_>, ignore_stuck_tc0: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_reportStuckSyntheticMVars"(ignore_stuck_tc0, m..6);
     /// `_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.TacticMVarKind.maybeWithoutRecovery`
+    #[slot]
     pub fn maybe_without_recovery<T0: lean_obj::Value>(m: &mut lean_types::monad::TacticM<'_>, kind1: &lean_types::lean::elab::term::term_elab_m::TacticMVarKind, m2: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_TacticMVarKind_maybeWithoutRecovery"(_, kind1, m2, m..8);
     /// `Lean.Elab.Term.PostponeBehavior.yes.elim`
+    #[slot]
     pub fn yes_elim<T0: lean_obj::Value>(t1: u8, yes3: &T0) -> T0 = "l_Lean_Elab_Term_PostponeBehavior_yes_elim"(_, t1, _, yes3);
     /// `Lean.Elab.Term.elabTermAndSynthesize`
+    #[slot]
     pub fn elab_term_and_synthesize(m: &mut lean_types::monad::TermM<'_>, stx0: lean_types::init::prelude::Syntax, expected_type_q1: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_elabTermAndSynthesize"(stx0, expected_type_q1, m..6);
     /// `_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeSomeUsingDefaultPrio`
+    #[slot]
     pub fn synthesize_some_using_default_prio(m: &mut lean_types::monad::TermM<'_>, prio0: lean_obj::Nat) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_synthesizeSomeUsingDefaultPrio"(prio0, m..6);
     /// `_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.TacticMVarKind.logError`
+    #[slot]
     pub fn log_error(m: &mut lean_types::monad::TermM<'_>, tactic_code0: &lean_types::init::prelude::Syntax, kind1: lean_types::lean::elab::term::term_elab_m::TacticMVarKind) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_TacticMVarKind_logError"(tactic_code0, kind1, m..6);
     /// `_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.resumeElabTerm`
+    #[slot]
     pub fn resume_elab_term(m: &mut lean_types::monad::TermM<'_>, stx0: lean_types::init::prelude::Syntax, expected_type_q1: lean_types::Option<lean_types::lean::expr::Expr>, err_to_sorry2: bool) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_resumeElabTerm"(stx0, expected_type_q1, err_to_sorry2, m..6);
     /// `_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.resumePostponed`
+    #[slot]
     pub fn resume_postponed(m: &mut lean_types::monad::TermM<'_>, saved_context0: lean_types::lean::elab::term::term_elab_m::SavedContext, stx1: lean_types::init::prelude::Syntax, mvar_id2: lean_types::lean::expr::MVarId, postpone_on_error3: bool) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_resumePostponed"(saved_context0, stx1, mvar_id2, postpone_on_error3, m..6);
     /// `_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizePendingInstMVar`
+    #[slot]
     pub fn synthesize_pending_inst_m_var(m: &mut lean_types::monad::TermM<'_>, inst_m_var0: lean_types::lean::expr::MVarId, extra_error_msg_q1: lean_types::Option<lean_types::lean::message::MessageData>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_synthesizePendingInstMVar"(inst_m_var0, extra_error_msg_q1, m..6);
     /// `_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeUsingDefaultPrio`
+    #[slot]
     pub fn synthesize_using_default_prio(m: &mut lean_types::monad::TermM<'_>, mvar_id0: lean_types::lean::expr::MVarId, prio1: lean_obj::Nat) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_synthesizeUsingDefaultPrio"(mvar_id0, prio1, m..6);
     /// `Lean.Elab.Term.PostponeBehavior.ofBool`
+    #[slot]
     pub fn of_bool(a0: bool) -> u8 = "l_Lean_Elab_Term_PostponeBehavior_ofBool";
     /// `_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeSyntheticMVar`
+    #[slot]
     pub fn synthesize_synthetic_m_var(m: &mut lean_types::monad::TermM<'_>, mvar_id0: lean_types::lean::expr::MVarId, postpone_on_error1: bool, run_tactics2: bool) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_synthesizeSyntheticMVar"(mvar_id0, postpone_on_error1, run_tactics2, m..6);
     /// `_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeUsingDefaultPrio.synthesizeUsingInstancesStep`
+    #[slot]
     pub fn synthesize_using_instances_step(m: &mut lean_types::monad::TermM<'_>, mvar_ids0: lean_types::List<lean_types::lean::expr::MVarId>) -> core::result::Result<lean_types::List<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_synthesizeUsingDefaultPrio_synthesizeUsingInstancesStep"(mvar_ids0, m..6);
 }
 lean_obj::global! {

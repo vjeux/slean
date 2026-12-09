@@ -193,14 +193,19 @@
 // skipped `_private.Init.Data.Array.BinSearch.0.Array.binInsertAux._at_.Array.binInsertM._at_._private.Lean.Meta.DiscrTree.Basic.0.Lean.Meta.DiscrTree.insertAux._at_.Lean.Meta.DiscrTree.insertKeyValue._at_._private.Lean.Meta.Tactic.Symm.0.Lean.Meta.Symm.initFn.«_@».Lean.Meta.Tactic.Symm.1414739777._hygCtx._hyg.2.spec_0.spec_0.spec_1.spec_3._boxed`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.MVarId.applySymmAt`
+    #[slot]
     pub fn apply_symm_at(m: &mut lean_types::monad::MetaM<'_>, h0: lean_types::lean::expr::FVarId, g1: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::lean::expr::MVarId, lean_types::lean::exception::Exception> = "l_Lean_MVarId_applySymmAt"(h0, g1, m..4);
     /// `Lean.Expr.getSymmLems`
+    #[slot]
     pub fn get_symm_lems(m: &mut lean_types::monad::MetaM<'_>, tgt0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::LArray<lean_types::init::prelude::Name>, lean_types::lean::exception::Exception> = "l_Lean_Expr_getSymmLems"(tgt0, m..4);
     /// `Lean.MVarId.applySymm`
+    #[slot]
     pub fn m_var_id_apply_symm(m: &mut lean_types::monad::MetaM<'_>, g0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::lean::expr::MVarId, lean_types::lean::exception::Exception> = "l_Lean_MVarId_applySymm"(g0, m..4);
     /// `Lean.Expr.applySymm`
+    #[slot]
     pub fn expr_apply_symm(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Expr_applySymm"(e0, m..4);
     /// `Lean.MVarId.symmSaturate`
+    #[slot]
     pub fn symm_saturate(m: &mut lean_types::monad::MetaM<'_>, g0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::lean::expr::MVarId, lean_types::lean::exception::Exception> = "l_Lean_MVarId_symmSaturate"(g0, m..4);
 }
 lean_obj::global! {

@@ -30,38 +30,55 @@
 // skipped `_private.Lean.Elab.PreDefinition.Main.0.Lean.Elab.initFn._closed_4._@.Lean.Elab.PreDefinition.Main.3839929778._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `_private.Lean.Elab.PreDefinition.Main.0.Lean.Elab.partitionPreDefs`
+    #[slot]
     pub fn partition_pre_defs(pre_defs0: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>) -> lean_obj::LArray<lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>> = "l___private_Lean_Elab_PreDefinition_Main_0__Lean_Elab_partitionPreDefs";
     /// `Lean.Elab.shouldUsePartialFixpoint`
+    #[slot]
     pub fn should_use_partial_fixpoint(pre_defs0: &lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>) -> bool = "l_Lean_Elab_shouldUsePartialFixpoint";
     /// `_private.Lean.Elab.PreDefinition.Main.0.Lean.Elab.addAndCompilePartial`
+    #[slot]
     pub fn add_and_compile_partial(m: &mut lean_types::monad::TermM<'_>, doc_ctx0: lean_types::Prod<lean_types::lean::local_context::LocalContext, lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>>, pre_defs1: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, use_sorry2: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_PreDefinition_Main_0__Lean_Elab_addAndCompilePartial"(doc_ctx0, pre_defs1, use_sorry2, m..6);
     /// `_private.Lean.Elab.PreDefinition.Main.0.Lean.Elab.ensureNoUnassignedMVarsAtPreDef`
+    #[slot]
     pub fn ensure_no_unassigned_m_vars_at_pre_def(m: &mut lean_types::monad::TermM<'_>, pre_def0: lean_types::lean::elab::pre_definition::basic::PreDefinition) -> core::result::Result<lean_types::lean::elab::pre_definition::basic::PreDefinition, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_PreDefinition_Main_0__Lean_Elab_ensureNoUnassignedMVarsAtPreDef"(pre_def0, m..6);
     /// `_private.Lean.Elab.PreDefinition.Main.0.Lean.Elab.betaReduceLetRecApps`
+    #[slot]
     pub fn beta_reduce_let_rec_apps(m: &mut lean_types::monad::MetaM<'_>, pre_defs0: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>) -> core::result::Result<lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_PreDefinition_Main_0__Lean_Elab_betaReduceLetRecApps"(pre_defs0, m..4);
     /// `Lean.Elab.ensureFunIndReservedNamesAvailable`
+    #[slot]
     pub fn ensure_fun_ind_reserved_names_available(m: &mut lean_types::monad::MetaM<'_>, pre_defs0: &lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_ensureFunIndReservedNamesAvailable"(pre_defs0, m..4);
     /// `_private.Lean.Elab.PreDefinition.Main.0.Lean.Elab.setLevelMVarsAtPreDef`
+    #[slot]
     pub fn set_level_m_vars_at_pre_def(pre_def0: lean_types::lean::elab::pre_definition::basic::PreDefinition) -> lean_types::lean::elab::pre_definition::basic::PreDefinition = "l___private_Lean_Elab_PreDefinition_Main_0__Lean_Elab_setLevelMVarsAtPreDef";
     /// `Lean.Elab.addPreDefinitions`
+    #[slot]
     pub fn add_pre_definitions(m: &mut lean_types::monad::TermM<'_>, doc_ctx0: lean_types::Prod<lean_types::lean::local_context::LocalContext, lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>>, pre_defs1: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_addPreDefinitions"(doc_ctx0, pre_defs1, m..6);
     /// `_private.Lean.Elab.PreDefinition.Main.0.Lean.Elab.collectMVarsAtPreDef`
+    #[slot]
     pub fn collect_m_vars_at_pre_def(pre_def0: lean_types::lean::elab::pre_definition::basic::PreDefinition, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::util::collect_m_vars::State>, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_PreDefinition_Main_0__Lean_Elab_collectMVarsAtPreDef";
     /// `_private.Lean.Elab.PreDefinition.Main.0.Lean.Elab.ensureNoUnassignedLevelMVarsAtPreDef`
+    #[slot]
     pub fn ensure_no_unassigned_level_m_vars_at_pre_def(m: &mut lean_types::monad::TermM<'_>, pre_def0: lean_types::lean::elab::pre_definition::basic::PreDefinition) -> core::result::Result<lean_types::lean::elab::pre_definition::basic::PreDefinition, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_PreDefinition_Main_0__Lean_Elab_ensureNoUnassignedLevelMVarsAtPreDef"(pre_def0, m..6);
     /// `_private.Lean.Elab.PreDefinition.Main.0.Lean.Elab.isNonRecursive`
+    #[slot]
     pub fn is_non_recursive(pre_def0: lean_types::lean::elab::pre_definition::basic::PreDefinition) -> bool = "l___private_Lean_Elab_PreDefinition_Main_0__Lean_Elab_isNonRecursive";
     /// `Lean.Elab.elabTerminationByHints`
+    #[slot]
     pub fn elab_termination_by_hints(m: &mut lean_types::monad::TermM<'_>, pre_defs0: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>) -> core::result::Result<lean_obj::LArray<lean_types::Option<lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure>>, lean_types::lean::exception::Exception> = "l_Lean_Elab_elabTerminationByHints"(pre_defs0, m..6);
     /// `_private.Lean.Elab.PreDefinition.Main.0.Lean.Elab.addSorried`
+    #[slot]
     pub fn add_sorried(m: &mut lean_types::monad::TermM<'_>, doc_ctx0: lean_types::Prod<lean_types::lean::local_context::LocalContext, lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>>, pre_defs1: &lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_PreDefinition_Main_0__Lean_Elab_addSorried"(doc_ctx0, pre_defs1, m..6);
     /// `Lean.Elab.shouldUseStructural`
+    #[slot]
     pub fn should_use_structural(pre_defs0: &lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>) -> bool = "l_Lean_Elab_shouldUseStructural";
     /// `_private.Lean.Elab.PreDefinition.Main.0.Lean.Elab.getMVarsAtPreDef`
+    #[slot]
     pub fn get_m_vars_at_pre_def(m: &mut lean_types::monad::MetaM<'_>, pre_def0: lean_types::lean::elab::pre_definition::basic::PreDefinition) -> core::result::Result<lean_obj::LArray<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_PreDefinition_Main_0__Lean_Elab_getMVarsAtPreDef"(pre_def0, m..4);
     /// `Lean.Elab.shouldUseWF`
+    #[slot]
     pub fn should_use_wf(pre_defs0: &lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>) -> bool = "l_Lean_Elab_shouldUseWF";
     /// `Lean.Elab.checkTerminationByHints`
+    #[slot]
     pub fn check_termination_by_hints(m: &mut lean_types::monad::CoreM<'_>, pre_defs0: &lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_checkTerminationByHints"(pre_defs0, m..2);
 }
 // From calls-aux.txt, checked against the IR:

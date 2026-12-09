@@ -2,16 +2,22 @@
 // `Lean.Meta.Tactic.Grind.AC.PP`: 6 imports.
 lean_obj::import! {
     /// `Lean.Meta.Grind.AC.pp?`
+    #[slot]
     pub fn pp_q(m: &mut lean_types::monad::MetaM<'_>, goal0: &lean_types::lean::meta::tactic::grind::types::Goal) -> core::result::Result<lean_types::Option<lean_types::lean::message::MessageData>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_AC_pp_x3f"(goal0, m..4);
     /// `_private.Lean.Meta.Tactic.Grind.AC.PP.0.Lean.Meta.Grind.AC.ppBasis?`
+    #[slot]
     pub fn pp_basis_q(a0: lean_types::lean::meta::tactic::grind::ac::types::Struct, a1: &lean_types::lean::meta::basic::Context, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a3: &lean_types::lean::core_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Prod<lean_types::Option<lean_types::lean::message::MessageData>, lean_types::lean::meta::tactic::grind::ac::types::Struct>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_PP_0__Lean_Meta_Grind_AC_ppBasis_x3f";
     /// `_private.Lean.Meta.Tactic.Grind.AC.PP.0.Lean.Meta.Grind.AC.push`
+    #[slot]
     pub fn push(msgs0: lean_obj::LArray<lean_types::lean::message::MessageData>, msg_q1: lean_types::Option<lean_types::lean::message::MessageData>) -> lean_obj::LArray<lean_types::lean::message::MessageData> = "l___private_Lean_Meta_Tactic_Grind_AC_PP_0__Lean_Meta_Grind_AC_push";
     /// `_private.Lean.Meta.Tactic.Grind.AC.PP.0.Lean.Meta.Grind.AC.toOption`
+    #[slot]
     pub fn to_option(cls0: lean_types::init::prelude::Name, header1: &lean_types::Thunk<lean_types::lean::message::MessageData>, msgs2: lean_obj::LArray<lean_types::lean::message::MessageData>) -> lean_types::Option<lean_types::lean::message::MessageData> = "l___private_Lean_Meta_Tactic_Grind_AC_PP_0__Lean_Meta_Grind_AC_toOption";
     /// `_private.Lean.Meta.Tactic.Grind.AC.PP.0.Lean.Meta.Grind.AC.ppStruct?`
+    #[slot]
     pub fn pp_struct_q(a0: lean_types::lean::meta::tactic::grind::ac::types::Struct, a1: &lean_types::lean::meta::basic::Context, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a3: &lean_types::lean::core_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Prod<lean_types::Option<lean_types::lean::message::MessageData>, lean_types::lean::meta::tactic::grind::ac::types::Struct>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_PP_0__Lean_Meta_Grind_AC_ppStruct_x3f";
     /// `_private.Lean.Meta.Tactic.Grind.AC.PP.0.Lean.Meta.Grind.AC.ppDiseqs?`
+    #[slot]
     pub fn pp_diseqs_q(a0: lean_types::lean::meta::tactic::grind::ac::types::Struct, a1: &lean_types::lean::meta::basic::Context, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a3: &lean_types::lean::core_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Prod<lean_types::Option<lean_types::lean::message::MessageData>, lean_types::lean::meta::tactic::grind::ac::types::Struct>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_AC_PP_0__Lean_Meta_Grind_AC_ppDiseqs_x3f";
 }
 lean_obj::global! {

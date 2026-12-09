@@ -179,88 +179,130 @@
 // skipped `Lean.Meta.Simp.mkSimprocExt._auto_1`: an auxiliary declaration (`_auto_1`)
 lean_obj::import! {
     /// `Lean.Meta.Simp.eraseSimprocAttr`
+    #[slot]
     pub fn erase_simproc_attr(m: &mut lean_types::monad::CoreM<'_>, ext0: lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry, lean_types::lean::meta::tactic::simp::types::SimprocEntry, lean_types::lean::meta::tactic::simp::types::Simprocs>, decl_name1: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_eraseSimprocAttr"(ext0, decl_name1, m..2);
     /// `Lean.Meta.Simp.mkSimprocExt`
+    #[slot]
     pub fn mk_simproc_ext(name0: lean_types::init::prelude::Name, ref_q1: lean_types::Option<lean_obj::Obj>) -> core::result::Result<lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry, lean_types::lean::meta::tactic::simp::types::SimprocEntry, lean_types::lean::meta::tactic::simp::types::Simprocs>, lean_types::init::system::io_error::Error> = "l_Lean_Meta_Simp_mkSimprocExt";
     /// `Lean.Meta.Simp.simprocArrayCore`
+    #[slot]
     pub fn simproc_array_core(m: &mut lean_types::monad::MetaSimpM<'_>, post0: bool, ss1: &lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, e2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Step, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_simprocArrayCore"(post0, ss1, e2, m..7);
     /// `Lean.Meta.Simp.simprocCore`
+    #[slot]
     pub fn simproc_core(m: &mut lean_types::monad::MetaSimpM<'_>, post0: bool, s1: &lean_types::lean::meta::discr_tree::types::DiscrTree<lean_types::lean::meta::tactic::simp::types::SimprocEntry>, erased2: &lean_obj::Obj, e3: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Step, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_simprocCore"(post0, s1, erased2, e3, m..7);
     /// `Lean.Meta.Simp.toSimprocEntry`
+    #[slot]
     pub fn to_simproc_entry(e0: lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry, a1: &lean_types::lean::environment::Context) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::SimprocEntry, lean_types::init::system::io_error::Error> = "l_Lean_Meta_Simp_toSimprocEntry";
     /// `Lean.Meta.Simp.SimprocEntry.try`
+    #[slot]
     pub fn r_try(m: &mut lean_types::monad::MetaSimpM<'_>, s0: lean_types::lean::meta::tactic::simp::types::SimprocEntry, num_extra_args1: &lean_obj::Nat, e2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Step, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_SimprocEntry_try"(s0, num_extra_args1, e2, m..7);
     /// `Lean.Meta.Simp.registerSimproc`
+    #[slot]
     pub fn register_simproc(m: &mut lean_types::monad::CoreM<'_>, decl_name0: lean_types::init::prelude::Name, keys1: lean_obj::LArray<lean_types::lean::meta::discr_tree::types::Key>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_registerSimproc"(decl_name0, keys1, m..2);
     /// `Lean.Meta.Simp.SimprocDecl.lt`
+    #[slot]
     pub fn lt(decl10: &lean_types::lean::meta::tactic::simp::simproc::SimprocDecl, decl21: &lean_types::lean::meta::tactic::simp::simproc::SimprocDecl) -> bool = "l_Lean_Meta_Simp_SimprocDecl_lt";
     /// `Lean.Meta.Simp.mkSimprocAttr`
+    #[slot]
     pub fn mk_simproc_attr(attr_name0: lean_types::init::prelude::Name, attr_descr1: lean_obj::LString, ext2: lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry, lean_types::lean::meta::tactic::simp::types::SimprocEntry, lean_types::lean::meta::tactic::simp::types::Simprocs>, name3: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Meta_Simp_mkSimprocAttr";
     /// `Lean.Meta.Simp.dsimprocArrayCore`
+    #[slot]
     pub fn dsimproc_array_core(m: &mut lean_types::monad::MetaSimpM<'_>, post0: bool, ss1: &lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, e2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::transform::TransformStep, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_dsimprocArrayCore"(post0, ss1, e2, m..7);
     /// `Lean.Meta.Simp.getSimprocDeclKeys?`
+    #[slot]
     pub fn get_simproc_decl_keys_q(m: &mut lean_types::monad::CoreM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_obj::LArray<lean_types::lean::meta::discr_tree::types::Key>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_getSimprocDeclKeys_x3f"(decl_name0, m..2);
     /// `Lean.Meta.Simp.SimprocExtension.getSimprocs`
+    #[slot]
     pub fn simproc_extension_get_simprocs(m: &mut lean_types::monad::CoreM<'_>, ext0: &lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry, lean_types::lean::meta::tactic::simp::types::SimprocEntry, lean_types::lean::meta::tactic::simp::types::Simprocs>) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Simprocs, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_SimprocExtension_getSimprocs"(ext0, m..2);
     /// `Lean.Meta.Simp.dsimprocCore`
+    #[slot]
     pub fn dsimproc_core(m: &mut lean_types::monad::MetaSimpM<'_>, post0: bool, s1: &lean_types::lean::meta::discr_tree::types::DiscrTree<lean_types::lean::meta::tactic::simp::types::SimprocEntry>, erased2: &lean_obj::Obj, e3: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::transform::TransformStep, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_dsimprocCore"(post0, s1, erased2, e3, m..7);
     /// `Lean.Meta.Simp.addSimprocAttr`
+    #[slot]
     pub fn add_simproc_attr(m: &mut lean_types::monad::CoreM<'_>, attr_name0: lean_types::init::prelude::Name, ext1: lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry, lean_types::lean::meta::tactic::simp::types::SimprocEntry, lean_types::lean::meta::tactic::simp::types::Simprocs>, decl_name2: lean_types::init::prelude::Name, stx3: &lean_types::init::prelude::Syntax, attr_kind4: u8) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_addSimprocAttr"(attr_name0, ext1, decl_name2, stx3, attr_kind4, m..2);
     /// `Lean.Meta.Simp.getSimprocs`
+    #[slot]
     pub fn simp_get_simprocs(m: &mut lean_types::monad::CoreM<'_>) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Simprocs, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_getSimprocs"(m..2);
     /// `Lean.Meta.Simp.isSimproc`
+    #[slot]
     pub fn is_simproc(m: &mut lean_types::monad::CoreM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_isSimproc"(decl_name0, m..2);
     /// `Lean.Meta.Simp.Simprocs.add`
+    #[slot]
     pub fn simprocs_add(m: &mut lean_types::monad::CoreM<'_>, s0: lean_types::lean::meta::tactic::simp::types::Simprocs, decl_name1: lean_types::init::prelude::Name, post2: bool) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Simprocs, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_Simprocs_add"(s0, decl_name1, post2, m..2);
     /// `Lean.Meta.Simp.userPostSimprocs`
+    #[slot]
     pub fn user_post_simprocs(m: &mut lean_types::monad::MetaSimpM<'_>, s0: &lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, a1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Step, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_userPostSimprocs"(s0, a1, m..7);
     /// `Lean.Meta.Simp.SimprocEntry.tryD`
+    #[slot]
     pub fn try_d(m: &mut lean_types::monad::MetaSimpM<'_>, s0: lean_types::lean::meta::tactic::simp::types::SimprocEntry, num_extra_args1: &lean_obj::Nat, e2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::transform::TransformStep, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_SimprocEntry_tryD"(s0, num_extra_args1, e2, m..7);
     /// `Lean.Meta.Simp.getSimprocExtensionCore?`
+    #[slot]
     pub fn get_simproc_extension_core_q(attr_name0: &lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry, lean_types::lean::meta::tactic::simp::types::SimprocEntry, lean_types::lean::meta::tactic::simp::types::Simprocs>>, lean_types::init::system::io_error::Error> = "l_Lean_Meta_Simp_getSimprocExtensionCore_x3f";
     /// `Lean.Meta.Simp.userPreSimprocs`
+    #[slot]
     pub fn user_pre_simprocs(m: &mut lean_types::monad::MetaSimpM<'_>, s0: &lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, a1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Step, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_userPreSimprocs"(s0, a1, m..7);
     /// `Lean.Meta.Simp.registerSimprocAttr`
+    #[slot]
     pub fn register_simproc_attr(attr_name0: lean_types::init::prelude::Name, attr_descr1: lean_obj::LString, ref_q2: lean_types::Option<lean_obj::Obj>, name3: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry, lean_types::lean::meta::tactic::simp::types::SimprocEntry, lean_types::lean::meta::tactic::simp::types::Simprocs>, lean_types::init::system::io_error::Error> = "l_Lean_Meta_Simp_registerSimprocAttr";
     /// `Lean.Meta.Simp.registerBuiltinSimprocCore`
+    #[slot]
     pub fn register_builtin_simproc_core(decl_name0: lean_types::init::prelude::Name, key1: lean_obj::LArray<lean_types::lean::meta::discr_tree::types::Key>, proc2: lean_types::init::core::Sum<lean_obj::Obj, lean_obj::Obj>) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Meta_Simp_registerBuiltinSimprocCore";
     /// `Lean.Meta.Simp.userPreDSimprocs`
+    #[slot]
     pub fn user_pre_d_simprocs(m: &mut lean_types::monad::MetaSimpM<'_>, s0: &lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, a1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::transform::TransformStep, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_userPreDSimprocs"(s0, a1, m..7);
     /// `Lean.Meta.Simp.addSEvalprocBuiltinAttr`
+    #[slot]
     pub fn add_s_evalproc_builtin_attr(decl_name0: lean_types::init::prelude::Name, post1: bool, proc2: lean_types::init::core::Sum<lean_obj::Obj, lean_obj::Obj>) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Meta_Simp_addSEvalprocBuiltinAttr";
     /// `Lean.Meta.Simp.getSEvalSimprocs`
+    #[slot]
     pub fn get_s_eval_simprocs(m: &mut lean_types::monad::CoreM<'_>) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Simprocs, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_getSEvalSimprocs"(m..2);
     /// `Lean.Meta.Simp.Simprocs.addCore`
+    #[slot]
     pub fn add_core(s0: lean_types::lean::meta::tactic::simp::types::Simprocs, keys1: lean_obj::LArray<lean_types::lean::meta::discr_tree::types::Key>, decl_name2: lean_types::init::prelude::Name, post3: bool, proc4: lean_types::init::core::Sum<lean_obj::Obj, lean_obj::Obj>) -> lean_types::lean::meta::tactic::simp::types::Simprocs = "l_Lean_Meta_Simp_Simprocs_addCore";
     /// `Lean.Meta.Simp.Simprocs.erase`
+    #[slot]
     pub fn simprocs_erase(s0: lean_types::lean::meta::tactic::simp::types::Simprocs, decl_name1: lean_types::init::prelude::Name) -> lean_types::lean::meta::tactic::simp::types::Simprocs = "l_Lean_Meta_Simp_Simprocs_erase";
     /// `_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.addBuiltin`
+    #[slot]
     pub fn add_builtin(m: &mut lean_types::monad::CoreM<'_>, decl_name0: lean_types::init::prelude::Name, stx1: &lean_types::init::prelude::Syntax, add_decl_name2: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Simp_Simproc_0__Lean_Meta_Simp_addBuiltin"(decl_name0, stx1, add_decl_name2, m..2);
     /// `Lean.Meta.Simp.userPostDSimprocs`
+    #[slot]
     pub fn user_post_d_simprocs(m: &mut lean_types::monad::MetaSimpM<'_>, s0: &lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, a1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::transform::TransformStep, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_userPostDSimprocs"(s0, a1, m..7);
     /// `Lean.Meta.Simp.registerBuiltinSimproc`
+    #[slot]
     pub fn register_builtin_simproc(decl_name0: lean_types::init::prelude::Name, key1: lean_obj::LArray<lean_types::lean::meta::discr_tree::types::Key>, proc2: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Meta_Simp_registerBuiltinSimproc";
     /// `Lean.Meta.Simp.SimprocsArray.erase`
+    #[slot]
     pub fn simprocs_array_erase(ss0: lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, decl_name1: lean_types::init::prelude::Name) -> lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs> = "l_Lean_Meta_Simp_SimprocsArray_erase";
     /// `Lean.Meta.Simp.isBuiltinSimproc`
+    #[slot]
     pub fn is_builtin_simproc(m: &mut lean_types::monad::CoreM<'_>, decl_name0: &lean_types::init::prelude::Name) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_isBuiltinSimproc"(decl_name0, m..2);
     /// `Lean.Meta.Simp.getSimprocFromDeclImpl`
+    #[slot]
     pub fn get_simproc_from_decl_impl(decl_name0: lean_types::init::prelude::Name, a1: &lean_types::lean::environment::Context) -> core::result::Result<lean_types::init::core::Sum<lean_obj::Obj, lean_obj::Obj>, lean_types::init::system::io_error::Error> = "l_Lean_Meta_Simp_getSimprocFromDeclImpl";
     /// `Lean.Meta.Simp.registerBuiltinDSimproc`
+    #[slot]
     pub fn register_builtin_d_simproc(decl_name0: lean_types::init::prelude::Name, key1: lean_obj::LArray<lean_types::lean::meta::discr_tree::types::Key>, proc2: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Meta_Simp_registerBuiltinDSimproc";
     /// `Lean.Meta.Simp.addSimprocBuiltinAttrCore`
+    #[slot]
     pub fn add_simproc_builtin_attr_core(r_ref0: &lean_obj::Obj, decl_name1: lean_types::init::prelude::Name, post2: bool, proc3: lean_types::init::core::Sum<lean_obj::Obj, lean_obj::Obj>) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Meta_Simp_addSimprocBuiltinAttrCore";
     /// `Lean.Meta.Simp.SimprocsArray.isErased`
+    #[slot]
     pub fn is_erased(ss0: &lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, decl_name1: &lean_types::init::prelude::Name) -> bool = "l_Lean_Meta_Simp_SimprocsArray_isErased";
     /// `Lean.Meta.Simp.SimprocsArray.add`
+    #[slot]
     pub fn simprocs_array_add(m: &mut lean_types::monad::CoreM<'_>, ss0: lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, decl_name1: lean_types::init::prelude::Name, post2: bool) -> core::result::Result<lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_SimprocsArray_add"(ss0, decl_name1, post2, m..2);
     /// `Lean.Meta.Simp.addSimprocBuiltinAttr`
+    #[slot]
     pub fn add_simproc_builtin_attr(decl_name0: lean_types::init::prelude::Name, post1: bool, proc2: lean_types::init::core::Sum<lean_obj::Obj, lean_obj::Obj>) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Meta_Simp_addSimprocBuiltinAttr";
     /// `Lean.Meta.Simp.addSimprocAttrCore`
+    #[slot]
     pub fn add_simproc_attr_core(m: &mut lean_types::monad::CoreM<'_>, ext0: lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry, lean_types::lean::meta::tactic::simp::types::SimprocEntry, lean_types::lean::meta::tactic::simp::types::Simprocs>, decl_name1: lean_types::init::prelude::Name, kind2: u8, post3: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_addSimprocAttrCore"(ext0, decl_name1, kind2, post3, m..2);
     /// `Lean.Meta.Simp.getSimprocExtension?`
+    #[slot]
     pub fn get_simproc_extension_q(simproc_attr_name_orsimp_attr_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry, lean_types::lean::meta::tactic::simp::types::SimprocEntry, lean_types::lean::meta::tactic::simp::types::Simprocs>>, lean_types::init::system::io_error::Error> = "l_Lean_Meta_Simp_getSimprocExtension_x3f";
     /// `Lean.Meta.Simp.simpAttrNameToSimprocAttrName`
+    #[slot]
     pub fn simp_attr_name_to_simproc_attr_name(attr_name0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name = "l_Lean_Meta_Simp_simpAttrNameToSimprocAttrName";
 }
 lean_obj::global! {

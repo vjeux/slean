@@ -2,17 +2,24 @@
 // `Lean.Meta.BinderNameHint`: 7 imports.
 lean_obj::import! {
     /// `_private.Lean.Meta.BinderNameHint.0.Lean.enterScope`
+    #[slot]
     pub fn enter_scope(name0: lean_types::init::prelude::Name, xs1: lean_obj::LArray<lean_types::init::prelude::Name>) -> lean_obj::LArray<lean_types::init::prelude::Name> = "l___private_Lean_Meta_BinderNameHint_0__Lean_enterScope";
     /// `_private.Lean.Meta.BinderNameHint.0.Lean.rememberName`
+    #[slot]
     pub fn remember_name(bidx0: &lean_obj::Nat, name1: lean_types::init::prelude::Name, xs2: lean_obj::LArray<lean_types::init::prelude::Name>) -> lean_obj::LArray<lean_types::init::prelude::Name> = "l___private_Lean_Meta_BinderNameHint_0__Lean_rememberName";
     /// `Lean.Expr.resolveBinderNameHint`
+    #[slot]
     pub fn resolve_binder_name_hint(m: &mut lean_types::monad::CoreM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Expr_resolveBinderNameHint"(e0, m..2);
     /// `Lean.Expr.hasBinderNameHint`
+    #[slot]
     pub fn has_binder_name_hint(e0: &lean_types::lean::expr::Expr) -> bool = "l_Lean_Expr_hasBinderNameHint";
     /// `_private.Lean.Meta.BinderNameHint.0.Lean.Expr.resolveBinderNameHint.go`
+    #[slot]
     pub fn go(e0: lean_types::lean::expr::Expr, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::expr::ExprStructEq, lean_types::lean::expr::Expr>>, a2: lean_obj::LArray<lean_types::init::prelude::Name>, a3: &lean_types::lean::core_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Prod<lean_types::lean::expr::Expr, lean_obj::LArray<lean_types::init::prelude::Name>>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_BinderNameHint_0__Lean_Expr_resolveBinderNameHint_go";
     /// `_private.Lean.Meta.BinderNameHint.0.Lean.exitScope`
+    #[slot]
     pub fn exit_scope(xs0: lean_obj::LArray<lean_types::init::prelude::Name>) -> lean_types::Prod<lean_types::init::prelude::Name, lean_obj::LArray<lean_types::init::prelude::Name>> = "l___private_Lean_Meta_BinderNameHint_0__Lean_exitScope";
     /// `_private.Lean.Meta.BinderNameHint.0.Lean.makeFresh`
+    #[slot]
     pub fn make_fresh(m: &mut lean_types::monad::CoreM<'_>, bidx0: &lean_obj::Nat, xs1: lean_obj::LArray<lean_types::init::prelude::Name>) -> core::result::Result<lean_obj::LArray<lean_types::init::prelude::Name>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_BinderNameHint_0__Lean_makeFresh"(bidx0, xs1, m..2);
 }

@@ -2,30 +2,43 @@
 // `Lean.Compiler.LCNF.LCtx`: 13 imports.
 lean_obj::import! {
     /// `Lean.Compiler.LCNF.LCtx.eraseFunDecl`
+    #[slot]
     pub fn erase_fun_decl(pu0: u8, lctx1: lean_types::lean::compiler::lcnf::l_ctx::LCtx, decl2: &lean_types::lean::compiler::lcnf::basic::FunDecl, recursive3: bool) -> lean_types::lean::compiler::lcnf::l_ctx::LCtx = "l_Lean_Compiler_LCNF_LCtx_eraseFunDecl";
     /// `Lean.Compiler.LCNF.LCtx.letDecls`
+    #[slot]
     pub fn let_decls(lctx0: &lean_types::lean::compiler::lcnf::l_ctx::LCtx, pu1: u8) -> lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::expr::FVarId, lean_types::lean::compiler::lcnf::basic::LetDecl> = "l_Lean_Compiler_LCNF_LCtx_letDecls";
     /// `Lean.Compiler.LCNF.LCtx.eraseCode`
+    #[slot]
     pub fn erase_code(pu0: u8, code1: &lean_types::lean::compiler::lcnf::basic::Code, lctx2: lean_types::lean::compiler::lcnf::l_ctx::LCtx) -> lean_types::lean::compiler::lcnf::l_ctx::LCtx = "l_Lean_Compiler_LCNF_LCtx_eraseCode";
     /// `Lean.Compiler.LCNF.LCtx.toLocalContext`
+    #[slot]
     pub fn to_local_context(lctx0: &lean_types::lean::compiler::lcnf::l_ctx::LCtx, pu1: u8) -> lean_types::lean::local_context::LocalContext = "l_Lean_Compiler_LCNF_LCtx_toLocalContext";
     /// `Lean.Compiler.LCNF.LCtx.addLetDecl`
+    #[slot]
     pub fn add_let_decl(pu0: u8, lctx1: lean_types::lean::compiler::lcnf::l_ctx::LCtx, let_decl2: lean_types::lean::compiler::lcnf::basic::LetDecl) -> lean_types::lean::compiler::lcnf::l_ctx::LCtx = "l_Lean_Compiler_LCNF_LCtx_addLetDecl";
     /// `Lean.Compiler.LCNF.LCtx.addFunDecl`
+    #[slot]
     pub fn add_fun_decl(pu0: u8, lctx1: lean_types::lean::compiler::lcnf::l_ctx::LCtx, fun_decl2: lean_types::lean::compiler::lcnf::basic::FunDecl) -> lean_types::lean::compiler::lcnf::l_ctx::LCtx = "l_Lean_Compiler_LCNF_LCtx_addFunDecl";
     /// `Lean.Compiler.LCNF.LCtx.addParam`
+    #[slot]
     pub fn add_param(pu0: u8, lctx1: lean_types::lean::compiler::lcnf::l_ctx::LCtx, param2: lean_types::lean::compiler::lcnf::basic::Param) -> lean_types::lean::compiler::lcnf::l_ctx::LCtx = "l_Lean_Compiler_LCNF_LCtx_addParam";
     /// `Lean.Compiler.LCNF.LCtx.eraseLetDecl`
+    #[slot]
     pub fn erase_let_decl(pu0: u8, lctx1: lean_types::lean::compiler::lcnf::l_ctx::LCtx, decl2: &lean_types::lean::compiler::lcnf::basic::LetDecl) -> lean_types::lean::compiler::lcnf::l_ctx::LCtx = "l_Lean_Compiler_LCNF_LCtx_eraseLetDecl";
     /// `Lean.Compiler.LCNF.LCtx.eraseParam`
+    #[slot]
     pub fn erase_param(pu0: u8, lctx1: lean_types::lean::compiler::lcnf::l_ctx::LCtx, param2: &lean_types::lean::compiler::lcnf::basic::Param) -> lean_types::lean::compiler::lcnf::l_ctx::LCtx = "l_Lean_Compiler_LCNF_LCtx_eraseParam";
     /// `Lean.Compiler.LCNF.LCtx.eraseParams`
+    #[slot]
     pub fn erase_params(pu0: u8, lctx1: lean_types::lean::compiler::lcnf::l_ctx::LCtx, ps2: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Param>) -> lean_types::lean::compiler::lcnf::l_ctx::LCtx = "l_Lean_Compiler_LCNF_LCtx_eraseParams";
     /// `Lean.Compiler.LCNF.LCtx.funDecls`
+    #[slot]
     pub fn fun_decls(lctx0: &lean_types::lean::compiler::lcnf::l_ctx::LCtx, pu1: u8) -> lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::expr::FVarId, lean_types::lean::compiler::lcnf::basic::FunDecl> = "l_Lean_Compiler_LCNF_LCtx_funDecls";
     /// `Lean.Compiler.LCNF.LCtx.eraseAlts`
+    #[slot]
     pub fn erase_alts(pu0: u8, alts1: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Alt>, lctx2: lean_types::lean::compiler::lcnf::l_ctx::LCtx) -> lean_types::lean::compiler::lcnf::l_ctx::LCtx = "l_Lean_Compiler_LCNF_LCtx_eraseAlts";
     /// `Lean.Compiler.LCNF.LCtx.params`
+    #[slot]
     pub fn params(lctx0: &lean_types::lean::compiler::lcnf::l_ctx::LCtx, pu1: u8) -> lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::expr::FVarId, lean_types::lean::compiler::lcnf::basic::Param> = "l_Lean_Compiler_LCNF_LCtx_params";
 }
 lean_obj::global! {

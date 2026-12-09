@@ -54,22 +54,31 @@
 // skipped `_private.Lean.DefEqAttrib.0.Lean.initFn._closed_1._@.Lean.DefEqAttrib.1921203779._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.validateDefEqAttr`
+    #[slot]
     pub fn validate_def_eq_attr(m: &mut lean_types::monad::CoreM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_validateDefEqAttr"(decl_name0, m..2);
     /// `_private.Lean.DefEqAttrib.0.Lean.backwardDefeqAttr._regBuiltin.Lean.backwardDefeqAttr.docString_1`
+    #[slot]
     pub fn backward_defeq_attr_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_DefEqAttrib_0__Lean_backwardDefeqAttr___regBuiltin_Lean_backwardDefeqAttr_docString__1";
     /// `_private.Lean.DefEqAttrib.0.Lean.backwardDefeqAttr._regBuiltin.Lean.backwardDefeqAttr.declRange_3`
+    #[slot]
     pub fn backward_defeq_attr_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_DefEqAttrib_0__Lean_backwardDefeqAttr___regBuiltin_Lean_backwardDefeqAttr_declRange__3";
     /// `Lean.inferDefEqAttr`
+    #[slot]
     pub fn infer_def_eq_attr(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_inferDefEqAttr"(decl_name0, m..4);
     /// `_private.Lean.DefEqAttrib.0.Lean.defeqAttr._regBuiltin.Lean.defeqAttr.docString_1`
+    #[slot]
     pub fn defeq_attr_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_DefEqAttrib_0__Lean_defeqAttr___regBuiltin_Lean_defeqAttr_docString__1";
     /// `_private.Lean.DefEqAttrib.0.Lean.isDefEqCareful`
+    #[slot]
     pub fn is_def_eq_careful(m: &mut lean_types::monad::MetaM<'_>, e10: lean_types::lean::expr::Expr, e21: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_DefEqAttrib_0__Lean_isDefEqCareful"(e10, e21, m..4);
     /// `_private.Lean.DefEqAttrib.0.Lean.withEqLhsRhs`
+    #[slot]
     pub fn with_eq_lhs_rhs<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, r_type1: lean_types::lean::expr::Expr, k2: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_DefEqAttrib_0__Lean_withEqLhsRhs"(_, r_type1, k2, m..4);
     /// `_private.Lean.DefEqAttrib.0.Lean.defeqAttr._regBuiltin.Lean.defeqAttr.declRange_3`
+    #[slot]
     pub fn defeq_attr_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_DefEqAttrib_0__Lean_defeqAttr___regBuiltin_Lean_defeqAttr_declRange__3";
     /// `_private.Lean.DefEqAttrib.0.Lean.isRflProofCore`
+    #[slot]
     pub fn is_rfl_proof_core(m: &mut lean_types::monad::CoreM<'_>, r_type0: &lean_types::lean::expr::Expr, proof1: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_DefEqAttrib_0__Lean_isRflProofCore"(r_type0, proof1, m..2);
 }
 lean_obj::global! {

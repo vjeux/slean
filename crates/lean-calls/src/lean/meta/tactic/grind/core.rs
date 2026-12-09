@@ -2,61 +2,90 @@
 // `Lean.Meta.Tactic.Grind.Core`: 29 imports.
 lean_obj::import! {
     /// `_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.addEqStep`
+    #[slot]
     pub fn add_eq_step(m: &mut lean_types::monad::GoalM<'_>, lhs0: lean_types::lean::expr::Expr, rhs1: lean_types::lean::expr::Expr, proof2: lean_types::lean::expr::Expr, is_h_eq3: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Core_0__Lean_Meta_Grind_addEqStep"(lhs0, rhs1, proof2, is_h_eq3, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.getFunWithGivenDomain?`
+    #[slot]
     pub fn get_fun_with_given_domain_q(lams0: &lean_obj::LArray<lean_types::lean::expr::Expr>, d1: &lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::lean::expr::Expr> = "l___private_Lean_Meta_Tactic_Grind_Core_0__Lean_Meta_Grind_getFunWithGivenDomain_x3f";
     /// `_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.closeGoalWithValuesEq`
+    #[slot]
     pub fn close_goal_with_values_eq(m: &mut lean_types::monad::GoalM<'_>, lhs0: lean_types::lean::expr::Expr, rhs1: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Core_0__Lean_Meta_Grind_closeGoalWithValuesEq"(lhs0, rhs1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.propagateUnitConstFuns`
+    #[slot]
     pub fn propagate_unit_const_funs(m: &mut lean_types::monad::GoalM<'_>, lams10: &lean_obj::LArray<lean_types::lean::expr::Expr>, lams21: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Core_0__Lean_Meta_Grind_propagateUnitConstFuns"(lams10, lams21, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.storeFact`
+    #[slot]
     pub fn store_fact(m: &mut lean_types::monad::GoalM<'_>, fact0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Core_0__Lean_Meta_Grind_storeFact"(fact0, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.invertTrans.go`
+    #[slot]
     pub fn invert_trans_go(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr, flipped_new1: bool, target_new_q2: lean_types::Option<lean_types::lean::expr::Expr>, proof_new_q3: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Core_0__Lean_Meta_Grind_invertTrans_go"(e0, flipped_new1, target_new_q2, proof_new_q3, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.updateMT`
+    #[slot]
     pub fn update_mt(m: &mut lean_types::monad::GoalM<'_>, root0: &lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Core_0__Lean_Meta_Grind_updateMT"(root0, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.popToProcess?`
+    #[slot]
     pub fn pop_to_process_q(m: &mut lean_types::monad::GoalM<'_>) -> core::result::Result<lean_types::Option<lean_types::lean::meta::tactic::grind::types::ToProcessElement>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Core_0__Lean_Meta_Grind_popToProcess_x3f"(m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.addEqStep.updateRoots`
+    #[slot]
     pub fn update_roots(m: &mut lean_types::monad::GoalM<'_>, lhs0: lean_types::lean::expr::Expr, root_new1: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Core_0__Lean_Meta_Grind_addEqStep_updateRoots"(lhs0, root_new1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.addHEq`
+    #[slot]
     pub fn add_h_eq(m: &mut lean_types::monad::GoalM<'_>, lhs0: lean_types::lean::expr::Expr, rhs1: lean_types::lean::expr::Expr, proof2: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Core_0__Lean_Meta_Grind_addHEq"(lhs0, rhs1, proof2, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.invertTrans`
+    #[slot]
     pub fn invert_trans(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Core_0__Lean_Meta_Grind_invertTrans"(e0, m..10);
     /// `Lean.Meta.Grind.add`
+    #[slot]
     pub fn add(m: &mut lean_types::monad::GoalM<'_>, fact0: lean_types::lean::expr::Expr, proof1: lean_types::lean::expr::Expr, generation2: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_add"(fact0, proof1, generation2, m..10);
     /// `Lean.Meta.Grind.addNewEq`
+    #[slot]
     pub fn add_new_eq(m: &mut lean_types::monad::GoalM<'_>, lhs0: lean_types::lean::expr::Expr, rhs1: lean_types::lean::expr::Expr, proof2: lean_types::lean::expr::Expr, generation3: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_addNewEq"(lhs0, rhs1, proof2, generation3, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.isCongrRelevant`
+    #[slot]
     pub fn is_congr_relevant(parent0: &lean_types::lean::expr::Expr) -> bool = "l___private_Lean_Meta_Tactic_Grind_Core_0__Lean_Meta_Grind_isCongrRelevant";
     /// `_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.addEqStep.go`
+    #[slot]
     pub fn add_eq_step_go(m: &mut lean_types::monad::GoalM<'_>, proof0: lean_types::lean::expr::Expr, is_h_eq1: bool, lhs2: lean_types::lean::expr::Expr, rhs3: lean_types::lean::expr::Expr, lhs_node4: lean_types::lean::meta::tactic::grind::types::ENode, rhs_node5: lean_types::lean::meta::tactic::grind::types::ENode, lhs_root6: lean_types::lean::meta::tactic::grind::types::ENode, rhs_root7: lean_types::lean::meta::tactic::grind::types::ENode, flipped8: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Core_0__Lean_Meta_Grind_addEqStep_go"(proof0, is_h_eq1, lhs2, rhs3, lhs_node4, rhs_node5, lhs_root6, rhs_root7, flipped8, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.addEqCore`
+    #[slot]
     pub fn add_eq_core(m: &mut lean_types::monad::GoalM<'_>, lhs0: lean_types::lean::expr::Expr, rhs1: lean_types::lean::expr::Expr, proof2: lean_types::lean::expr::Expr, is_h_eq3: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Core_0__Lean_Meta_Grind_addEqCore"(lhs0, rhs1, proof2, is_h_eq3, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.addFactStep`
+    #[slot]
     pub fn add_fact_step(m: &mut lean_types::monad::GoalM<'_>, fact0: lean_types::lean::expr::Expr, proof1: lean_types::lean::expr::Expr, generation2: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Core_0__Lean_Meta_Grind_addFactStep"(fact0, proof1, generation2, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.addEq`
+    #[slot]
     pub fn add_eq(m: &mut lean_types::monad::GoalM<'_>, lhs0: lean_types::lean::expr::Expr, rhs1: lean_types::lean::expr::Expr, proof2: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Core_0__Lean_Meta_Grind_addEq"(lhs0, rhs1, proof2, m..10);
     /// `Lean.Meta.Grind.addHypothesis`
+    #[slot]
     pub fn add_hypothesis(m: &mut lean_types::monad::GoalM<'_>, fvar_id0: lean_types::lean::expr::FVarId, generation1: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_addHypothesis"(fvar_id0, generation1, m..10);
     /// `Lean.Meta.Grind.propagateBeta`
+    #[slot]
     pub fn propagate_beta(m: &mut lean_types::monad::GoalM<'_>, lams0: lean_obj::LArray<lean_types::lean::expr::Expr>, fns1: lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_propagateBeta"(lams0, fns1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.removeParents`
+    #[slot]
     pub fn remove_parents(m: &mut lean_types::monad::GoalM<'_>, root0: &lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::grind::types::ParentSet, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Core_0__Lean_Meta_Grind_removeParents"(root0, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.closeGoalWithTrueEqFalse`
+    #[slot]
     pub fn close_goal_with_true_eq_false(m: &mut lean_types::monad::GoalM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Core_0__Lean_Meta_Grind_closeGoalWithTrueEqFalse"(m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.addFactStep.goEq`
+    #[slot]
     pub fn go_eq(m: &mut lean_types::monad::GoalM<'_>, proof0: lean_types::lean::expr::Expr, generation1: lean_obj::Nat, p2: lean_types::lean::expr::Expr, lhs3: lean_types::lean::expr::Expr, rhs4: lean_types::lean::expr::Expr, is_neg5: bool, is_h_eq6: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Core_0__Lean_Meta_Grind_addFactStep_goEq"(proof0, generation1, p2, lhs3, rhs4, is_neg5, is_h_eq6, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.reinsertParents`
+    #[slot]
     pub fn reinsert_parents(m: &mut lean_types::monad::GoalM<'_>, parents0: &lean_types::lean::meta::tactic::grind::types::ParentSet) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Core_0__Lean_Meta_Grind_reinsertParents"(parents0, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.addFactStep.go`
+    #[slot]
     pub fn add_fact_step_go(m: &mut lean_types::monad::GoalM<'_>, proof0: lean_types::lean::expr::Expr, generation1: lean_obj::Nat, p2: lean_types::lean::expr::Expr, is_neg3: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Core_0__Lean_Meta_Grind_addFactStep_go"(proof0, generation1, p2, is_neg3, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.resetToProcess`
+    #[slot]
     pub fn reset_to_process(m: &mut lean_types::monad::GoalM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Core_0__Lean_Meta_Grind_resetToProcess"(m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.addFactStep.goFact`
+    #[slot]
     pub fn go_fact(m: &mut lean_types::monad::GoalM<'_>, proof0: lean_types::lean::expr::Expr, generation1: lean_obj::Nat, p2: lean_types::lean::expr::Expr, is_neg3: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Core_0__Lean_Meta_Grind_addFactStep_goFact"(proof0, generation1, p2, is_neg3, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.processToDoImpl`
+    #[slot]
     pub fn process_to_do_impl(m: &mut lean_types::monad::GoalM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "lean_grind_process_to_do"(m..10 owned(0, 1, 2, 3, 4, 5, 6, 7, 8, 9));
     /// `_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.addEqStep.checkDelayedThmInsts`
+    #[slot]
     pub fn check_delayed_thm_insts(m: &mut lean_types::monad::GoalM<'_>, to_propagate_down0: &lean_types::List<lean_types::lean::expr::Expr>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Core_0__Lean_Meta_Grind_addEqStep_checkDelayedThmInsts"(to_propagate_down0, m..10);
 }

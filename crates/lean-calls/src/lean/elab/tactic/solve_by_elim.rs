@@ -2,34 +2,49 @@
 // `Lean.Elab.Tactic.SolveByElim`: 15 imports.
 lean_obj::import! {
     /// `_private.Lean.Elab.Tactic.SolveByElim.0.Lean.Elab.Tactic.SolveByElim.evalApplyAssumption._regBuiltin.Lean.Elab.Tactic.SolveByElim.evalApplyAssumption_1`
+    #[slot]
     pub fn eval_apply_assumption_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_SolveByElim_0__Lean_Elab_Tactic_SolveByElim_evalApplyAssumption___regBuiltin_Lean_Elab_Tactic_SolveByElim_evalApplyAssumption__1";
     /// `_private.Lean.Elab.Tactic.SolveByElim.0.Lean.Elab.Tactic.SolveByElim.evalSolveByElim._regBuiltin.Lean.Elab.Tactic.SolveByElim.evalSolveByElim.declRange_3`
+    #[slot]
     pub fn eval_solve_by_elim_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_SolveByElim_0__Lean_Elab_Tactic_SolveByElim_evalSolveByElim___regBuiltin_Lean_Elab_Tactic_SolveByElim_evalSolveByElim_declRange__3";
     /// `_private.Lean.Elab.Tactic.SolveByElim.0.Lean.Elab.Tactic.SolveByElim.evalApplyRules._regBuiltin.Lean.Elab.Tactic.SolveByElim.evalApplyRules.docString_3`
+    #[slot]
     pub fn doc_string_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_SolveByElim_0__Lean_Elab_Tactic_SolveByElim_evalApplyRules___regBuiltin_Lean_Elab_Tactic_SolveByElim_evalApplyRules_docString__3";
     /// `_private.Lean.Elab.Tactic.SolveByElim.0.Lean.Elab.Tactic.SolveByElim.evalApplyRules._regBuiltin.Lean.Elab.Tactic.SolveByElim.evalApplyRules.declRange_5`
+    #[slot]
     pub fn decl_range_5() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_SolveByElim_0__Lean_Elab_Tactic_SolveByElim_evalApplyRules___regBuiltin_Lean_Elab_Tactic_SolveByElim_evalApplyRules_declRange__5";
     /// `Lean.Elab.Tactic.SolveByElim.parseArgs`
+    #[slot]
     pub fn parse_args(s0: lean_types::Option<lean_types::init::prelude::TSyntax>) -> lean_types::Prod<lean_types::Boxed<bool>, lean_types::Prod<lean_types::List<lean_types::init::prelude::TSyntax>, lean_types::List<lean_types::init::prelude::TSyntax>>> = "l_Lean_Elab_Tactic_SolveByElim_parseArgs";
     /// `_private.Lean.Elab.Tactic.SolveByElim.0.Lean.Elab.Tactic.SolveByElim.evalApplyRules._regBuiltin.Lean.Elab.Tactic.SolveByElim.evalApplyRules_1`
+    #[slot]
     pub fn eval_apply_rules_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_SolveByElim_0__Lean_Elab_Tactic_SolveByElim_evalApplyRules___regBuiltin_Lean_Elab_Tactic_SolveByElim_evalApplyRules__1";
     /// `_private.Lean.Elab.Tactic.SolveByElim.0.Lean.Elab.Tactic.SolveByElim.evalSolveByElim._regBuiltin.Lean.Elab.Tactic.SolveByElim.evalSolveByElim_1`
+    #[slot]
     pub fn eval_solve_by_elim_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_SolveByElim_0__Lean_Elab_Tactic_SolveByElim_evalSolveByElim___regBuiltin_Lean_Elab_Tactic_SolveByElim_evalSolveByElim__1";
     /// `Lean.Elab.Tactic.SolveByElim.evalApplyAssumption`
+    #[slot]
     pub fn eval_apply_assumption(m: &mut lean_types::monad::TacticM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_SolveByElim_evalApplyAssumption"(a0, m..8);
     /// `Lean.Elab.Tactic.SolveByElim.elabConfig`
+    #[slot]
     pub fn elab_config(m: &mut lean_types::monad::TacticM<'_>, cfg0: lean_types::init::prelude::Syntax, init1: lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig, log_exceptions2: bool) -> core::result::Result<lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_SolveByElim_elabConfig"(cfg0, init1, log_exceptions2, m..8);
     /// `_private.Lean.Elab.Tactic.SolveByElim.0.Lean.Elab.Tactic.SolveByElim.evalApplyAssumption._regBuiltin.Lean.Elab.Tactic.SolveByElim.evalApplyAssumption.declRange_3`
+    #[slot]
     pub fn eval_apply_assumption_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Tactic_SolveByElim_0__Lean_Elab_Tactic_SolveByElim_evalApplyAssumption___regBuiltin_Lean_Elab_Tactic_SolveByElim_evalApplyAssumption_declRange__3";
     /// `Lean.Elab.Tactic.SolveByElim.parseUsing`
+    #[slot]
     pub fn parse_using(s0: lean_types::Option<lean_types::init::prelude::TSyntax>) -> lean_obj::LArray<lean_types::init::prelude::TSyntax> = "l_Lean_Elab_Tactic_SolveByElim_parseUsing";
     /// `Lean.Elab.Tactic.SolveByElim.evalSolveByElim`
+    #[slot]
     pub fn eval_solve_by_elim(m: &mut lean_types::monad::TacticM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_SolveByElim_evalSolveByElim"(a0, m..8);
     /// `Lean.Elab.Tactic.SolveByElim.processSyntax`
+    #[slot]
     pub fn process_syntax(m: &mut lean_types::monad::MetaM<'_>, cfg0: lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig, only1: bool, star2: bool, add3: lean_types::List<lean_types::init::prelude::TSyntax>, remove4: lean_types::List<lean_types::init::prelude::TSyntax>, r_use5: lean_obj::LArray<lean_types::init::prelude::TSyntax>, goals6: lean_types::List<lean_types::lean::expr::MVarId>) -> core::result::Result<lean_types::List<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_SolveByElim_processSyntax"(cfg0, only1, star2, add3, remove4, r_use5, goals6, m..4);
     /// `Lean.Elab.Tactic.SolveByElim.elabApplyRulesConfig`
+    #[slot]
     pub fn elab_apply_rules_config(m: &mut lean_types::monad::TacticM<'_>, cfg0: lean_types::init::prelude::Syntax, init1: lean_types::lean::meta::tactic::solve_by_elim::ApplyRulesConfig, log_exceptions2: bool) -> core::result::Result<lean_types::lean::meta::tactic::solve_by_elim::ApplyRulesConfig, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_SolveByElim_elabApplyRulesConfig"(cfg0, init1, log_exceptions2, m..8);
     /// `Lean.Elab.Tactic.SolveByElim.evalApplyRules`
+    #[slot]
     pub fn eval_apply_rules(m: &mut lean_types::monad::TacticM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_SolveByElim_evalApplyRules"(a0, m..8);
 }
 lean_obj::global! {

@@ -890,6 +890,10 @@ fn write_calls(sysroot: &std::path::Path) -> Result<(), String> {
     );
     for m in &modules {
         let ir = lean_abi_gen::calls::module_ir(&search, m)?;
+        // spec 016 FR26: the imports of the modules being ported (not `Init`'s or `Std`'s) get slots.
+        lean_abi_gen::calls::skeleton::set_slot_module(
+            !(m.starts_with("Init.") || m.starts_with("Std.")),
+        );
         let sk =
             lean_abi_gen::calls::skeleton::module_imports(&tdb, &env, &mut st, &ir.decls, &inline);
         functions += sk.functions;

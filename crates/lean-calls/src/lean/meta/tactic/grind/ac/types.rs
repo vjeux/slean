@@ -9,64 +9,94 @@
 // skipped `Lean.Meta.Grind.AC.EqCnstrProof.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `Lean.Meta.Grind.AC.instHashableExpr_lean.hash`
+    #[slot]
     pub fn inst_hashable_expr_lean_hash(x0: &lean_types::init::grind::ac::Expr) -> u64 = "l_Lean_Meta_Grind_AC_instHashableExpr__lean_hash";
     /// `Lean.Meta.Grind.AC.EqCnstrProof.swap.elim`
+    #[slot]
     pub fn swap_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, swap3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_AC_EqCnstrProof_swap_elim"(_, t1, _, swap3);
     /// `Lean.Meta.Grind.AC.DiseqCnstrProof.simp_suffix.elim`
+    #[slot]
     pub fn simp_suffix_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstrProof, simp_suffix3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_AC_DiseqCnstrProof_simp__suffix_elim"(_, t1, _, simp_suffix3);
     /// `Lean.Meta.Grind.AC.DiseqCnstrProof.simp_prefix.elim`
+    #[slot]
     pub fn simp_prefix_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstrProof, simp_prefix3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_AC_DiseqCnstrProof_simp__prefix_elim"(_, t1, _, simp_prefix3);
     /// `Lean.Meta.Grind.AC.DiseqCnstrProof.erase_dup.elim`
+    #[slot]
     pub fn erase_dup_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstrProof, erase_dup3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_AC_DiseqCnstrProof_erase__dup_elim"(_, t1, _, erase_dup3);
     /// `Lean.Meta.Grind.AC.EqCnstrProof.superpose_ac_idempotent.elim`
+    #[slot]
     pub fn superpose_ac_idempotent_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, superpose_ac_idempotent3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_AC_EqCnstrProof_superpose__ac__idempotent_elim"(_, t1, _, superpose_ac_idempotent3);
     /// `Lean.Meta.Grind.AC.DiseqCnstrProof.core.elim`
+    #[slot]
     pub fn core_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstrProof, core3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_AC_DiseqCnstrProof_core_elim"(_, t1, _, core3);
     /// `Lean.Meta.Grind.AC.DiseqCnstrProof.simp_middle.elim`
+    #[slot]
     pub fn simp_middle_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstrProof, simp_middle3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_AC_DiseqCnstrProof_simp__middle_elim"(_, t1, _, simp_middle3);
     /// `Lean.Meta.Grind.AC.EqCnstrProof.erase0_rhs.elim`
+    #[slot]
     pub fn erase0_rhs_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, erase0_rhs3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_AC_EqCnstrProof_erase0__rhs_elim"(_, t1, _, erase0_rhs3);
     /// `Lean.Meta.Grind.AC.DiseqCnstrProof.erase0.elim`
+    #[slot]
     pub fn erase0_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstrProof, erase03: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_AC_DiseqCnstrProof_erase0_elim"(_, t1, _, erase03);
     /// `Lean.Meta.Grind.AC.instHashableSeq_lean.hash`
+    #[slot]
     pub fn inst_hashable_seq_lean_hash(x0: &lean_types::init::grind::ac::Seq) -> u64 = "l_Lean_Meta_Grind_AC_instHashableSeq__lean_hash";
     /// `Lean.Meta.Grind.AC.EqCnstrProof.superpose_ac.elim`
+    #[slot]
     pub fn superpose_ac_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, superpose_ac3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_AC_EqCnstrProof_superpose__ac_elim"(_, t1, _, superpose_ac3);
     /// `Lean.Meta.Grind.AC.EqCnstrProof.superpose_head_idempotent.elim`
+    #[slot]
     pub fn superpose_head_idempotent_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, superpose_head_idempotent3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_AC_EqCnstrProof_superpose__head__idempotent_elim"(_, t1, _, superpose_head_idempotent3);
     /// `Lean.Meta.Grind.AC.DiseqCnstrProof.ctorElim`
+    #[slot]
     pub fn diseq_cnstr_proof_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstrProof, k4: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_AC_DiseqCnstrProof_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Meta.Grind.AC.EqCnstrProof.simp_ac.elim`
+    #[slot]
     pub fn simp_ac_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, simp_ac3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_AC_EqCnstrProof_simp__ac_elim"(_, t1, _, simp_ac3);
     /// `Lean.Meta.Grind.AC.EqCnstrProof.erase0.elim`
+    #[slot]
     pub fn erase0_elim_<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, erase03: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_AC_EqCnstrProof_erase0_elim"(_, t1, _, erase03);
     /// `Lean.Meta.Grind.AC.EqCnstrProof.ctorElim`
+    #[slot]
     pub fn eq_cnstr_proof_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, k4: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_AC_EqCnstrProof_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Meta.Grind.AC.EqCnstrProof.erase_dup.elim`
+    #[slot]
     pub fn erase_dup_elim_<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, erase_dup3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_AC_EqCnstrProof_erase__dup_elim"(_, t1, _, erase_dup3);
     /// `Lean.Meta.Grind.AC.EqCnstrProof.simp_prefix.elim`
+    #[slot]
     pub fn simp_prefix_elim_<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, simp_prefix3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_AC_EqCnstrProof_simp__prefix_elim"(_, t1, _, simp_prefix3);
     /// `Lean.Meta.Grind.AC.EqCnstrProof.superpose_tail_idempotent.elim`
+    #[slot]
     pub fn superpose_tail_idempotent_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, superpose_tail_idempotent3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_AC_EqCnstrProof_superpose__tail__idempotent_elim"(_, t1, _, superpose_tail_idempotent3);
     /// `Lean.Meta.Grind.AC.EqCnstrProof.core.elim`
+    #[slot]
     pub fn core_elim_<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, core3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_AC_EqCnstrProof_core_elim"(_, t1, _, core3);
     /// `Lean.Meta.Grind.AC.DiseqCnstrProof.simp_ac.elim`
+    #[slot]
     pub fn simp_ac_elim_<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstrProof, simp_ac3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_AC_DiseqCnstrProof_simp__ac_elim"(_, t1, _, simp_ac3);
     /// `Lean.Meta.Grind.AC.EqCnstrProof.superpose.elim`
+    #[slot]
     pub fn superpose_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, superpose3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_AC_EqCnstrProof_superpose_elim"(_, t1, _, superpose3);
     /// `Lean.Meta.Grind.AC.EqCnstrProof.refl.elim`
+    #[slot]
     pub fn refl_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, refl3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_AC_EqCnstrProof_refl_elim"(_, t1, _, refl3);
     /// `Lean.Meta.Grind.AC.EqCnstr.compare`
+    #[slot]
     pub fn compare(c10: &lean_types::lean::meta::tactic::grind::ac::types::EqCnstr, c21: &lean_types::lean::meta::tactic::grind::ac::types::EqCnstr) -> u8 = "l_Lean_Meta_Grind_AC_EqCnstr_compare";
     /// `Lean.Meta.Grind.AC.EqCnstrProof.simp_suffix.elim`
+    #[slot]
     pub fn simp_suffix_elim_<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, simp_suffix3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_AC_EqCnstrProof_simp__suffix_elim"(_, t1, _, simp_suffix3);
     /// `Lean.Meta.Grind.AC.EqCnstrProof.simp_exact.elim`
+    #[slot]
     pub fn simp_exact_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, simp_exact3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_AC_EqCnstrProof_simp__exact_elim"(_, t1, _, simp_exact3);
     /// `Lean.Meta.Grind.AC.EqCnstrProof.simp_middle.elim`
+    #[slot]
     pub fn simp_middle_elim_<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, simp_middle3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_AC_EqCnstrProof_simp__middle_elim"(_, t1, _, simp_middle3);
     /// `Lean.Meta.Grind.AC.EqCnstrProof.erase_dup_rhs.elim`
+    #[slot]
     pub fn erase_dup_rhs_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, erase_dup_rhs3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_AC_EqCnstrProof_erase__dup__rhs_elim"(_, t1, _, erase_dup_rhs3);
     /// `Lean.Meta.Grind.AC.DiseqCnstrProof.simp_exact.elim`
+    #[slot]
     pub fn simp_exact_elim_<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstrProof, simp_exact3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_AC_DiseqCnstrProof_simp__exact_elim"(_, t1, _, simp_exact3);
 }
 lean_obj::global! {

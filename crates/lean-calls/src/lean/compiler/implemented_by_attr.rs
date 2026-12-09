@@ -107,14 +107,19 @@
 // skipped `Lean.withExporting._at_.Lean.withoutExporting._at_._private.Lean.Compiler.ImplementedByAttr.0.Lean.Compiler.initFn.«_@».Lean.Compiler.ImplementedByAttr.2873759278._hygCtx._hyg.2.spec_4.spec_6._redArg`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.Compiler.getImplementedBy?`
+    #[slot]
     pub fn get_implemented_by_q(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name> = "l_Lean_Compiler_getImplementedBy_x3f";
     /// `_private.Lean.Compiler.ImplementedByAttr.0.Lean.Compiler.implementedByAttr._regBuiltin.Lean.Compiler.implementedByAttr.declRange_3`
+    #[slot]
     pub fn decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_implementedByAttr___regBuiltin_Lean_Compiler_implementedByAttr_declRange__3";
     /// `Lean.setImplementedBy`
+    #[slot]
     pub fn lean_set_implemented_by<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>, inst3: lean_types::lean::exception::MonadError<T0>, decl_name4: lean_types::init::prelude::Name, imp_name5: lean_types::init::prelude::Name) -> T0 = "l_Lean_setImplementedBy"(_, inst1, inst2, inst3, decl_name4, imp_name5);
     /// `_private.Lean.Compiler.ImplementedByAttr.0.Lean.Compiler.implementedByAttr._regBuiltin.Lean.Compiler.implementedByAttr.docString_1`
+    #[slot]
     pub fn doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_implementedByAttr___regBuiltin_Lean_Compiler_implementedByAttr_docString__1";
     /// `Lean.Compiler.setImplementedBy`
+    #[slot]
     pub fn compiler_set_implemented_by(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name, imp_name2: lean_types::init::prelude::Name) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::environment::LeanEnvironment> = "l_Lean_Compiler_setImplementedBy";
 }
 lean_obj::global! {

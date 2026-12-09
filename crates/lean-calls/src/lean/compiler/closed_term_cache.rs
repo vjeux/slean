@@ -48,10 +48,13 @@
 // skipped `Lean.PersistentHashMap.insertAtCollisionNodeAux._at_.Lean.PersistentHashMap.insertAtCollisionNode._at_.Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_._private.Lean.Compiler.ClosedTermCache.0.Lean.initFn.«_@».Lean.Compiler.ClosedTermCache.3797750415._hygCtx._hyg.2.spec_0.spec_0.spec_2.spec_5._redArg`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.isClosedTermName`
+    #[slot]
     pub fn is_closed_term_name(env0: lean_types::lean::environment::LeanEnvironment, n1: &lean_types::init::prelude::Name) -> bool = "l_Lean_isClosedTermName";
     /// `Lean.getClosedTermName?`
+    #[slot]
     pub fn get_closed_term_name_q(env0: lean_types::lean::environment::LeanEnvironment, e1: &lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::init::prelude::Name> = "l_Lean_getClosedTermName_x3f";
     /// `Lean.cacheClosedTermName`
+    #[slot]
     pub fn cache_closed_term_name(env0: lean_types::lean::environment::LeanEnvironment, e1: lean_types::lean::expr::Expr, n2: lean_types::init::prelude::Name) -> lean_types::lean::environment::LeanEnvironment = "l_Lean_cacheClosedTermName";
 }
 lean_obj::global! {

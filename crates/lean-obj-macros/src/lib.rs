@@ -217,6 +217,12 @@ fn expand(item: &Import) -> syn::Result<Tokens> {
         call,
         ..
     } = item;
+    // spec 016 FR26: `#[slot]` marks the import of a ported declaration.
+    let slot = attrs.iter().any(|a| a.path().is_ident("slot"));
+    let attrs: Vec<&syn::Attribute> = attrs
+        .iter()
+        .filter(|a| !a.path().is_ident("slot"))
+        .collect();
     let generics: Vec<Ident> = sig
         .generics
         .params
@@ -338,9 +344,58 @@ fn expand(item: &Import) -> syn::Result<Tokens> {
         quote!(<#ret as ::lean_obj::ffi::Ret>::ret)
     };
     let raw = format_ident!("raw");
+    // spec 016 FR26: a non-generic `#[slot]` import first tries its symbol's registered Rust entry
+    // (not one taking a Rust callback, which has no slot form).
+    let callback = !params
+        .iter()
+        .all(|(_, t)| matches!(t, Type::Path(_) | Type::Reference(_)));
+    let fast = if slot && generics.is_empty() && !callback {
+        let lifetimes: Vec<&syn::Lifetime> = sig
+            .generics
+            .params
+            .iter()
+            .filter_map(|p| match p {
+                GenericParam::Lifetime(l) => Some(&l.lifetime),
+                _ => None,
+            })
+            .collect();
+        let mut slot_tys = Vec::new();
+        let mut slot_args = Vec::new();
+        for (n, ty) in &params {
+            match ty {
+                Type::Reference(r) if r.mutability.is_some() => {
+                    slot_tys.push(quote!(#ty));
+                    slot_args.push(quote!(&mut *#n));
+                }
+                Type::Reference(_) => {
+                    slot_tys.push(quote!(&::lean_obj::Obj));
+                    slot_args.push(quote!(::lean_obj::slot::slot_ref(#n)));
+                }
+                _ => {
+                    slot_tys.push(quote!(<#ty as ::lean_obj::slot::SlotOwned>::S));
+                    slot_args.push(quote!(::lean_obj::slot::SlotOwned::to_slot(#n)));
+                }
+            }
+        }
+        let binder = if lifetimes.is_empty() {
+            quote!()
+        } else {
+            quote!(for<#(#lifetimes),*>)
+        };
+        quote! {
+            static __SLOT: ::lean_obj::slot::Slot<#binder fn(#(#slot_tys),*) -> <#ret as ::lean_obj::slot::SlotRet>::S> =
+                ::lean_obj::slot::Slot::new();
+            if let Some(__slot_fn) = __SLOT.get(#symbol) {
+                return <#ret as ::lean_obj::slot::SlotRet>::from_slot(__slot_fn(#(#slot_args),*));
+            }
+        }
+    } else {
+        quote!()
+    };
     Ok(quote! {
         #(#attrs)*
         #vis #sig {
+            #fast
             unsafe extern "C" {
                 #[link_name = #symbol]
                 fn #raw(#(#c_params),*) -> #c_ret;

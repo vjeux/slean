@@ -2,21 +2,30 @@
 // `Lean.Meta.Tactic.Grind.Inv`: 9 imports.
 lean_obj::import! {
     /// `_private.Lean.Meta.Tactic.Grind.Inv.0.Lean.Meta.Grind.checkProofs`
+    #[slot]
     pub fn check_proofs(m: &mut lean_types::monad::GoalM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Inv_0__Lean_Meta_Grind_checkProofs"(m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Inv.0.Lean.Meta.Grind.checkPtrEqImpliesStructEq`
+    #[slot]
     pub fn check_ptr_eq_implies_struct_eq(m: &mut lean_types::monad::GoalM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Inv_0__Lean_Meta_Grind_checkPtrEqImpliesStructEq"(m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Inv.0.Lean.Meta.Grind.checkParents`
+    #[slot]
     pub fn check_parents(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Inv_0__Lean_Meta_Grind_checkParents"(e0, m..10);
     /// `Lean.Meta.Grind.Goal.checkInvariants`
+    #[slot]
     pub fn goal_check_invariants(m: &mut lean_types::monad::GrindM<'_>, goal0: lean_types::lean::meta::tactic::grind::types::Goal, expensive1: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Goal_checkInvariants"(goal0, expensive1, m..9);
     /// `Lean.Meta.Grind.checkInvariants`
+    #[slot]
     pub fn grind_check_invariants(m: &mut lean_types::monad::GoalM<'_>, expensive0: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_checkInvariants"(expensive0, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Inv.0.Lean.Meta.Grind.checkCongrTable`
+    #[slot]
     pub fn check_congr_table(m: &mut lean_types::monad::GoalM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Inv_0__Lean_Meta_Grind_checkCongrTable"(m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Inv.0.Lean.Meta.Grind.checkChild`
+    #[slot]
     pub fn check_child(m: &mut lean_types::monad::GoalM<'_>, e0: &lean_types::lean::expr::Expr, child1: &lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Inv_0__Lean_Meta_Grind_checkChild"(e0, child1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Inv.0.Lean.Meta.Grind.checkMatchCondParent`
+    #[slot]
     pub fn check_match_cond_parent(m: &mut lean_types::monad::GoalM<'_>, e0: &lean_types::lean::expr::Expr, parent1: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Inv_0__Lean_Meta_Grind_checkMatchCondParent"(e0, parent1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Inv.0.Lean.Meta.Grind.checkEqc`
+    #[slot]
     pub fn check_eqc(m: &mut lean_types::monad::GoalM<'_>, root0: lean_types::lean::meta::tactic::grind::types::ENode) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Inv_0__Lean_Meta_Grind_checkEqc"(root0, m..10);
 }

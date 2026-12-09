@@ -2,65 +2,96 @@
 // `Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq`: 31 imports.
 lean_obj::import! {
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.DiseqCnstr.assert`
+    #[slot]
     pub fn diseq_cnstr_assert(m: &mut lean_types::monad::LinearM<'_>, c0: lean_types::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq_0__Lean_Meta_Grind_Arith_Linear_DiseqCnstr_assert"(c0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.isImpliedEq`
+    #[slot]
     pub fn is_implied_eq(m: &mut lean_types::monad::LinearM<'_>, c0: &lean_types::lean::meta::tactic::grind::arith::linear::types::EqCnstr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq_0__Lean_Meta_Grind_Arith_Linear_isImpliedEq"(c0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.ensureLeadCoeffPos`
+    #[slot]
     pub fn ensure_lead_coeff_pos(m: &mut lean_types::monad::LinearM<'_>, c0: lean_types::lean::meta::tactic::grind::arith::linear::types::EqCnstr) -> core::result::Result<lean_types::lean::meta::tactic::grind::arith::linear::types::EqCnstr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq_0__Lean_Meta_Grind_Arith_Linear_ensureLeadCoeffPos"(c0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.EqCnstr.applySubsts`
+    #[slot]
     pub fn apply_substs(m: &mut lean_types::monad::LinearM<'_>, c0: lean_types::lean::meta::tactic::grind::arith::linear::types::EqCnstr) -> core::result::Result<lean_types::lean::meta::tactic::grind::arith::linear::types::EqCnstr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq_0__Lean_Meta_Grind_Arith_Linear_EqCnstr_applySubsts"(c0, m..11 owned(9));
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.splitIneqCnstrs`
+    #[slot]
     pub fn split_ineq_cnstrs(x0: &lean_obj::Nat, cs1: &lean_obj::Obj) -> lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::Prod<lean_obj::Int, lean_types::lean::meta::tactic::grind::arith::linear::types::IneqCnstr>>> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq_0__Lean_Meta_Grind_Arith_Linear_splitIneqCnstrs";
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.processNewIntModuleDiseq`
+    #[slot]
     pub fn process_new_int_module_diseq(m: &mut lean_types::monad::LinearM<'_>, a0: lean_types::lean::expr::Expr, b1: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq_0__Lean_Meta_Grind_Arith_Linear_processNewIntModuleDiseq"(a0, b1, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.processNewIntModuleEq'`
+    #[slot]
     pub fn process_new_int_module_eq_prime(m: &mut lean_types::monad::LinearM<'_>, a0: lean_types::lean::expr::Expr, b1: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq_0__Lean_Meta_Grind_Arith_Linear_processNewIntModuleEq_x27"(a0, b1, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.processNewNatModuleEq`
+    #[slot]
     pub fn process_new_nat_module_eq(m: &mut lean_types::monad::OfNatModuleM<'_>, a0: lean_types::lean::expr::Expr, b1: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq_0__Lean_Meta_Grind_Arith_Linear_processNewNatModuleEq"(a0, b1, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.updateDiseqs`
+    #[slot]
     pub fn update_diseqs(m: &mut lean_types::monad::LinearM<'_>, a0: &lean_obj::Int, x1: &lean_obj::Nat, c2: lean_types::lean::meta::tactic::grind::arith::linear::types::EqCnstr, y3: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq_0__Lean_Meta_Grind_Arith_Linear_updateDiseqs"(a0, x1, c2, y3, m..11);
     /// `Lean.Meta.Grind.Arith.Linear.processNewEq`
+    #[slot]
     pub fn process_new_eq(m: &mut lean_types::monad::GoalM<'_>, a0: lean_types::lean::expr::Expr, b1: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_processNewEq"(a0, b1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.EqCnstr.assert`
+    #[slot]
     pub fn eq_cnstr_assert(m: &mut lean_types::monad::LinearM<'_>, c0: lean_types::lean::meta::tactic::grind::arith::linear::types::EqCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq_0__Lean_Meta_Grind_Arith_Linear_EqCnstr_assert"(c0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.inSameStruct?`
+    #[slot]
     pub fn in_same_struct_q(m: &mut lean_types::monad::GoalM<'_>, a0: &lean_types::lean::expr::Expr, b1: &lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq_0__Lean_Meta_Grind_Arith_Linear_inSameStruct_x3f"(a0, b1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.EqCnstr.norm`
+    #[slot]
     pub fn norm(m: &mut lean_types::monad::LinearM<'_>, c0: lean_types::lean::meta::tactic::grind::arith::linear::types::EqCnstr) -> core::result::Result<lean_types::Prod<lean_obj::Nat, lean_types::Prod<lean_obj::Nat, lean_types::lean::meta::tactic::grind::arith::linear::types::EqCnstr>>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq_0__Lean_Meta_Grind_Arith_Linear_EqCnstr_norm"(c0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.updateUppers`
+    #[slot]
     pub fn update_uppers(m: &mut lean_types::monad::LinearM<'_>, a0: lean_obj::Nat, x1: lean_obj::Nat, c2: lean_types::lean::meta::tactic::grind::arith::linear::types::EqCnstr, y3: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq_0__Lean_Meta_Grind_Arith_Linear_updateUppers"(a0, x1, c2, y3, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.processNewCommRingDiseq`
+    #[slot]
     pub fn process_new_comm_ring_diseq(m: &mut lean_types::monad::LinearM<'_>, a0: lean_types::lean::expr::Expr, b1: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq_0__Lean_Meta_Grind_Arith_Linear_processNewCommRingDiseq"(a0, b1, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.updateOccsAt`
+    #[slot]
     pub fn update_occs_at(m: &mut lean_types::monad::LinearM<'_>, a0: lean_obj::Nat, x1: lean_obj::Nat, c2: lean_types::lean::meta::tactic::grind::arith::linear::types::EqCnstr, y3: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq_0__Lean_Meta_Grind_Arith_Linear_updateOccsAt"(a0, x1, c2, y3, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.processNewNatModuleDiseq`
+    #[slot]
     pub fn process_new_nat_module_diseq(m: &mut lean_types::monad::OfNatModuleM<'_>, a0: lean_types::lean::expr::Expr, b1: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq_0__Lean_Meta_Grind_Arith_Linear_processNewNatModuleDiseq"(a0, b1, m..11);
     /// `Lean.Meta.Grind.Arith.Linear.DiseqCnstr.applySubsts?`
+    #[slot]
     pub fn apply_substs_q(m: &mut lean_types::monad::LinearM<'_>, c20: lean_types::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr) -> core::result::Result<lean_types::Option<lean_types::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_DiseqCnstr_applySubsts_x3f"(c20, m..11 owned(9));
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.processNewIntModuleEq`
+    #[slot]
     pub fn process_new_int_module_eq(m: &mut lean_types::monad::LinearM<'_>, a0: lean_types::lean::expr::Expr, b1: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq_0__Lean_Meta_Grind_Arith_Linear_processNewIntModuleEq"(a0, b1, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.IneqCnstr.applyEq`
+    #[slot]
     pub fn apply_eq(m: &mut lean_types::monad::LinearM<'_>, a0: lean_obj::Nat, x1: lean_obj::Nat, c12: lean_types::lean::meta::tactic::grind::arith::linear::types::EqCnstr, b3: &lean_obj::Int, c24: lean_types::lean::meta::tactic::grind::arith::linear::types::IneqCnstr) -> core::result::Result<lean_types::lean::meta::tactic::grind::arith::linear::types::IneqCnstr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq_0__Lean_Meta_Grind_Arith_Linear_IneqCnstr_applyEq"(a0, x1, c12, b3, c24, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.processNewCommRingEq'`
+    #[slot]
     pub fn process_new_comm_ring_eq_prime(m: &mut lean_types::monad::LinearM<'_>, a0: lean_types::lean::expr::Expr, b1: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq_0__Lean_Meta_Grind_Arith_Linear_processNewCommRingEq_x27"(a0, b1, m..11);
     /// `Lean.Meta.Grind.Arith.Linear.processNewDiseq`
+    #[slot]
     pub fn process_new_diseq(m: &mut lean_types::monad::GoalM<'_>, a0: lean_types::lean::expr::Expr, b1: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_processNewDiseq"(a0, b1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.updateLowers`
+    #[slot]
     pub fn update_lowers(m: &mut lean_types::monad::LinearM<'_>, a0: lean_obj::Nat, x1: lean_obj::Nat, c2: lean_types::lean::meta::tactic::grind::arith::linear::types::EqCnstr, y3: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq_0__Lean_Meta_Grind_Arith_Linear_updateLowers"(a0, x1, c2, y3, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.DiseqCnstr.ignore`
+    #[slot]
     pub fn ignore(m: &mut lean_types::monad::LinearM<'_>, c0: &lean_types::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq_0__Lean_Meta_Grind_Arith_Linear_DiseqCnstr_ignore"(c0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.DiseqCnstr.applyEq?`
+    #[slot]
     pub fn apply_eq_q(m: &mut lean_types::monad::LinearM<'_>, a0: &lean_obj::Int, x1: &lean_obj::Nat, c12: lean_types::lean::meta::tactic::grind::arith::linear::types::EqCnstr, b3: lean_obj::Int, c24: lean_types::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr) -> core::result::Result<lean_types::Option<lean_types::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq_0__Lean_Meta_Grind_Arith_Linear_DiseqCnstr_applyEq_x3f"(a0, x1, c12, b3, c24, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.splitDiseqs`
+    #[slot]
     pub fn split_diseqs(x0: &lean_obj::Nat, cs1: &lean_obj::Obj) -> lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::Prod<lean_obj::Int, lean_types::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr>>> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq_0__Lean_Meta_Grind_Arith_Linear_splitDiseqs";
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.processNewCommRingEq`
+    #[slot]
     pub fn process_new_comm_ring_eq(m: &mut lean_types::monad::LinearM<'_>, a0: lean_types::lean::expr::Expr, b1: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq_0__Lean_Meta_Grind_Arith_Linear_processNewCommRingEq"(a0, b1, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.processNewNatModuleEq'`
+    #[slot]
     pub fn process_new_nat_module_eq_prime(m: &mut lean_types::monad::OfNatModuleM<'_>, a0: lean_types::lean::expr::Expr, b1: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq_0__Lean_Meta_Grind_Arith_Linear_processNewNatModuleEq_x27"(a0, b1, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.updateOccs`
+    #[slot]
     pub fn update_occs(m: &mut lean_types::monad::LinearM<'_>, a0: lean_obj::Nat, x1: lean_obj::Nat, c2: lean_types::lean::meta::tactic::grind::arith::linear::types::EqCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq_0__Lean_Meta_Grind_Arith_Linear_updateOccs"(a0, x1, c2, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Grind.Linarith.Poly.substVar`
+    #[slot]
     pub fn subst_var(m: &mut lean_types::monad::LinearM<'_>, p0: lean_types::init::grind::ordered::linarith::Poly) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_obj::Nat, lean_types::Prod<lean_types::lean::meta::tactic::grind::arith::linear::types::EqCnstr, lean_types::init::grind::ordered::linarith::Poly>>>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq_0__Lean_Grind_Linarith_Poly_substVar"(p0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.updateLeCnstrs`
+    #[slot]
     pub fn update_le_cnstrs(m: &mut lean_types::monad::LinearM<'_>, a0: lean_obj::Nat, x1: lean_obj::Nat, c12: lean_types::lean::meta::tactic::grind::arith::linear::types::EqCnstr, todo3: &lean_obj::LArray<lean_types::Prod<lean_obj::Int, lean_types::lean::meta::tactic::grind::arith::linear::types::IneqCnstr>>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq_0__Lean_Meta_Grind_Arith_Linear_updateLeCnstrs"(a0, x1, c12, todo3, m..11);
 }

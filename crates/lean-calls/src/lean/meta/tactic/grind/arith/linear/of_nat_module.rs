@@ -2,40 +2,58 @@
 // `Lean.Meta.Tactic.Grind.Arith.Linear.OfNatModule`: 18 imports.
 lean_obj::import! {
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.OfNatModule.0.Lean.Meta.Grind.Arith.Linear.isSMulInst`
+    #[slot]
     pub fn is_s_mul_inst(nat_struct0: &lean_types::lean::meta::tactic::grind::arith::linear::types::NatStruct, inst1: &lean_types::lean::expr::Expr) -> bool = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_OfNatModule_0__Lean_Meta_Grind_Arith_Linear_isSMulInst";
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.OfNatModule.0.Lean.Meta.Grind.Arith.Linear.reify`
+    #[slot]
     pub fn reify(e0: lean_types::lean::expr::Expr, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::arith::linear::of_nat_module::State>, a2: &lean_types::lean::meta::tactic::grind::arith::linear::of_nat_module::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::types::Goal>, a4: &lean_obj::Obj, a5: &lean_types::lean::meta::tactic::grind::types::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::types::GrindState>, a7: &lean_types::lean::meta::sym::sym_m::Context, a8: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::sym::sym_m::SymState>, a9: &lean_types::lean::meta::basic::Context, a10: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a11: &lean_types::lean::core_m::Context, a12: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::init::grind::ordered::linarith::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_OfNatModule_0__Lean_Meta_Grind_Arith_Linear_reify";
     /// `Lean.Meta.Grind.Arith.Linear.normNatModuleDiseq`
+    #[slot]
     pub fn norm_nat_module_diseq(m: &mut lean_types::monad::OfNatModuleM<'_>, a0: lean_types::lean::expr::Expr, b1: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_normNatModuleDiseq"(a0, b1, m..11);
     /// `Lean.Meta.Grind.Arith.Linear.getTermNatStructId?`
+    #[slot]
     pub fn get_term_nat_struct_id_q(m: &mut lean_types::monad::GoalM<'_>, e0: &lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_getTermNatStructId_x3f"(e0, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.OfNatModule.0.Lean.Meta.Grind.Arith.Linear.isZeroInst`
+    #[slot]
     pub fn is_zero_inst(nat_struct0: &lean_types::lean::meta::tactic::grind::arith::linear::types::NatStruct, inst1: &lean_types::lean::expr::Expr) -> bool = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_OfNatModule_0__Lean_Meta_Grind_Arith_Linear_isZeroInst";
     /// `Lean.Meta.Grind.Arith.Linear.ofNatModule`
+    #[slot]
     pub fn of_nat_module(m: &mut lean_types::monad::OfNatModuleM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_ofNatModule"(e0, m..11);
     /// `Lean.Meta.Grind.Arith.Linear.getNatStructId`
+    #[slot]
     pub fn get_nat_struct_id(m: &mut lean_types::monad::OfNatModuleM<'_>) -> core::result::Result<lean_obj::Nat, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_getNatStructId"(m..11);
     /// `Lean.Meta.Grind.Arith.Linear.getNatStruct`
+    #[slot]
     pub fn get_nat_struct(m: &mut lean_types::monad::OfNatModuleM<'_>) -> core::result::Result<lean_types::lean::meta::tactic::grind::arith::linear::types::NatStruct, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_getNatStruct"(m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.OfNatModule.0.Lean.Meta.Grind.Arith.Linear.ReifyM.run`
+    #[slot]
     pub fn reify_m_run<T0: lean_obj::Value>(m: &mut lean_types::monad::OfNatModuleM<'_>, x1: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_OfNatModule_0__Lean_Meta_Grind_Arith_Linear_ReifyM_run"(_, x1, m..11);
     /// `Lean.Meta.Grind.Arith.Linear.OfNatModuleM.run`
+    #[slot]
     pub fn of_nat_module_m_run<T0: lean_obj::Value>(m: &mut lean_types::monad::GoalM<'_>, nat_struct_id1: lean_obj::Nat, x2: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_OfNatModuleM_run"(_, nat_struct_id1, x2, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.OfNatModule.0.Lean.Meta.Grind.Arith.Linear.reifyVar`
+    #[slot]
     pub fn reify_var(e0: lean_types::lean::expr::Expr, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::arith::linear::of_nat_module::State>, a2: &lean_types::lean::meta::tactic::grind::arith::linear::of_nat_module::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::types::Goal>, a4: &lean_obj::Obj, a5: &lean_types::lean::meta::tactic::grind::types::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::types::GrindState>, a7: &lean_types::lean::meta::sym::sym_m::Context, a8: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::sym::sym_m::SymState>, a9: &lean_types::lean::meta::basic::Context, a10: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a11: &lean_types::lean::core_m::Context, a12: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::init::grind::ordered::linarith::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_OfNatModule_0__Lean_Meta_Grind_Arith_Linear_reifyVar";
     /// `Lean.Meta.Grind.Arith.Linear.inSameNatStruct?`
+    #[slot]
     pub fn in_same_nat_struct_q(m: &mut lean_types::monad::GoalM<'_>, a0: &lean_types::lean::expr::Expr, b1: &lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_inSameNatStruct_x3f"(a0, b1, m..10);
     /// `Lean.Meta.Grind.Arith.Linear.OfNatModuleM.getStruct`
+    #[slot]
     pub fn get_struct(m: &mut lean_types::monad::OfNatModuleM<'_>) -> core::result::Result<lean_types::lean::meta::tactic::grind::arith::linear::types::Struct, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_OfNatModuleM_getStruct"(m..11);
     /// `Lean.Meta.Grind.Arith.Linear.modifyNatStruct`
+    #[slot]
     pub fn modify_nat_struct(m: &mut lean_types::monad::OfNatModuleM<'_>, f0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_modifyNatStruct"(f0, m..11);
     /// `Lean.Meta.Grind.Arith.Linear.setTermNatStructId`
+    #[slot]
     pub fn set_term_nat_struct_id(m: &mut lean_types::monad::OfNatModuleM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_setTermNatStructId"(e0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.OfNatModule.0.Lean.Meta.Grind.Arith.Linear.mkOfNatModuleVar`
+    #[slot]
     pub fn mk_of_nat_module_var(m: &mut lean_types::monad::OfNatModuleM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_OfNatModule_0__Lean_Meta_Grind_Arith_Linear_mkOfNatModuleVar"(e0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.OfNatModule.0.Lean.Meta.Grind.Arith.Linear.isAddInst`
+    #[slot]
     pub fn is_add_inst(nat_struct0: &lean_types::lean::meta::tactic::grind::arith::linear::types::NatStruct, inst1: &lean_types::lean::expr::Expr) -> bool = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_OfNatModule_0__Lean_Meta_Grind_Arith_Linear_isAddInst";
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.OfNatModule.0.Lean.Meta.Grind.Arith.Linear.ofNatModule'`
+    #[slot]
     pub fn of_nat_module_prime(m: &mut lean_types::monad::OfNatModuleM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_OfNatModule_0__Lean_Meta_Grind_Arith_Linear_ofNatModule_x27"(e0, m..11);
 }
 lean_obj::global! {

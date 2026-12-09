@@ -2,47 +2,69 @@
 // `Lean.Compiler.LCNF.Internalize`: 22 imports.
 lean_obj::import! {
     /// `Lean.Compiler.LCNF.Internalize.internalizeArg`
+    #[slot]
     pub fn internalize_arg(pu0: u8, arg1: lean_types::lean::compiler::lcnf::basic::Arg, a2: bool, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Obj>, a4: &lean_types::lean::compiler::lcnf::compiler_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::compiler::lcnf::basic::Arg, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_Internalize_internalizeArg";
     /// `Lean.Compiler.LCNF.Internalize.internalizeArgs`
+    #[slot]
     pub fn internalize_args(pu0: u8, args1: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, a2: bool, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Obj>, a4: &lean_types::lean::compiler::lcnf::compiler_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_Internalize_internalizeArgs";
     /// `Lean.Compiler.LCNF.Internalize.internalizeCode`
+    #[slot]
     pub fn internalize_code(pu0: u8, code1: lean_types::lean::compiler::lcnf::basic::Code, a2: bool, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Obj>, a4: &lean_types::lean::compiler::lcnf::compiler_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::compiler::lcnf::basic::Code, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_Internalize_internalizeCode";
     /// `Lean.Compiler.LCNF.Code.internalize`
+    #[slot]
     pub fn code_internalize(m: &mut lean_types::monad::CompilerM<'_>, pu0: u8, code1: lean_types::lean::compiler::lcnf::basic::Code, s2: lean_obj::Obj, unique_idents3: bool) -> core::result::Result<lean_types::lean::compiler::lcnf::basic::Code, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_Code_internalize"(pu0, code1, s2, unique_idents3, m..4);
     /// `_private.Lean.Compiler.LCNF.Internalize.0.Lean.Compiler.LCNF.Internalize.internalizeLetValue`
+    #[slot]
     pub fn internalize_let_value(pu0: u8, e1: lean_types::lean::compiler::lcnf::basic::LetValue, a2: bool, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Obj>, a4: &lean_types::lean::compiler::lcnf::compiler_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::compiler::lcnf::basic::LetValue, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_Internalize_0__Lean_Compiler_LCNF_Internalize_internalizeLetValue";
     /// `_private.Lean.Compiler.LCNF.Internalize.0.Lean.Compiler.LCNF.Decl.internalize.go`
+    #[slot]
     pub fn internalize_go(pu0: u8, decl1: lean_types::lean::compiler::lcnf::basic::Decl, a2: bool, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Obj>, a4: &lean_types::lean::compiler::lcnf::compiler_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::compiler::lcnf::basic::Decl, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_Internalize_0__Lean_Compiler_LCNF_Decl_internalize_go";
     /// `Lean.Compiler.LCNF.cleanup`
+    #[slot]
     pub fn cleanup(m: &mut lean_types::monad::CompilerM<'_>, pu0: u8, decl1: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl>) -> core::result::Result<lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl>, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_cleanup"(pu0, decl1, m..4);
     /// `Lean.Compiler.LCNF.Internalize.instMonadFVarSubstStateInternalizeM`
+    #[slot]
     pub fn inst_monad_f_var_subst_state_internalize_m(pu0: u8) -> lean_types::lean::compiler::lcnf::compiler_m::MonadFVarSubstState<lean_obj::Obj> = "l_Lean_Compiler_LCNF_Internalize_instMonadFVarSubstStateInternalizeM";
     /// `Lean.Compiler.LCNF.Decl.internalize`
+    #[slot]
     pub fn decl_internalize(m: &mut lean_types::monad::CompilerM<'_>, pu0: u8, decl1: lean_types::lean::compiler::lcnf::basic::Decl, s2: lean_obj::Obj, unique_idents3: bool) -> core::result::Result<lean_types::lean::compiler::lcnf::basic::Decl, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_Decl_internalize"(pu0, decl1, s2, unique_idents3, m..4);
     /// `Lean.Compiler.LCNF.Internalize.internalizeCodeDecl`
+    #[slot]
     pub fn internalize_code_decl(pu0: u8, decl1: lean_types::lean::compiler::lcnf::basic::CodeDecl, a2: bool, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Obj>, a4: &lean_types::lean::compiler::lcnf::compiler_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::compiler::lcnf::basic::CodeDecl, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_Internalize_internalizeCodeDecl";
     /// `Lean.Compiler.LCNF.Internalize.internalizeParam`
+    #[slot]
     pub fn internalize_param(pu0: u8, p1: lean_types::lean::compiler::lcnf::basic::Param, a2: bool, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Obj>, a4: &lean_types::lean::compiler::lcnf::compiler_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::compiler::lcnf::basic::Param, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_Internalize_internalizeParam";
     /// `_private.Lean.Compiler.LCNF.Internalize.0.Lean.Compiler.LCNF.Internalize.internalizeExpr`
+    #[slot]
     pub fn internalize_expr(pu0: u8, e1: lean_types::lean::expr::Expr, a2: bool, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Obj>, a4: &lean_types::lean::compiler::lcnf::compiler_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_Internalize_0__Lean_Compiler_LCNF_Internalize_internalizeExpr";
     /// `_private.Lean.Compiler.LCNF.Internalize.0.Lean.Compiler.LCNF.Internalize.internalizeExpr.goApp`
+    #[slot]
     pub fn go_app(pu0: u8, e1: lean_types::lean::expr::Expr, a2: bool, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Obj>, a4: &lean_types::lean::compiler::lcnf::compiler_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_Internalize_0__Lean_Compiler_LCNF_Internalize_internalizeExpr_goApp";
     /// `Lean.Compiler.LCNF.Internalize.InternalizeM.run`
+    #[slot]
     pub fn run<T1: lean_obj::Value>(m: &mut lean_types::monad::CompilerM<'_>, pu0: u8, x2: lean_obj::Obj, state3: lean_obj::Obj, ctx4: bool) -> core::result::Result<lean_types::Prod<T1, lean_obj::Obj>, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_Internalize_InternalizeM_run"(pu0, _, x2, state3, ctx4, m..4);
     /// `_private.Lean.Compiler.LCNF.Internalize.0.Lean.Compiler.LCNF.Internalize.refreshBinderName`
+    #[slot]
     pub fn refresh_binder_name(pu0: u8, binder_name1: lean_types::init::prelude::Name, a2: bool, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Obj>, a4: &lean_types::lean::compiler::lcnf::compiler_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_Internalize_0__Lean_Compiler_LCNF_Internalize_refreshBinderName";
     /// `Lean.Compiler.LCNF.normalizeFVarIds`
+    #[slot]
     pub fn normalize_f_var_ids(m: &mut lean_types::monad::CoreM<'_>, pu0: u8, decl1: lean_types::lean::compiler::lcnf::basic::Decl) -> core::result::Result<lean_types::lean::compiler::lcnf::basic::Decl, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_normalizeFVarIds"(pu0, decl1, m..2);
     /// `Lean.Compiler.LCNF.Internalize.internalizeLetDecl`
+    #[slot]
     pub fn internalize_let_decl(pu0: u8, decl1: lean_types::lean::compiler::lcnf::basic::LetDecl, a2: bool, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Obj>, a4: &lean_types::lean::compiler::lcnf::compiler_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::compiler::lcnf::basic::LetDecl, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_Internalize_internalizeLetDecl";
     /// `_private.Lean.Compiler.LCNF.Internalize.0.Lean.Compiler.LCNF.Internalize.internalizeExpr.go`
+    #[slot]
     pub fn internalize_expr_go(pu0: u8, e1: lean_types::lean::expr::Expr, a2: bool, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Obj>, a4: &lean_types::lean::compiler::lcnf::compiler_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_Internalize_0__Lean_Compiler_LCNF_Internalize_internalizeExpr_go";
     /// `_private.Lean.Compiler.LCNF.Internalize.0.Lean.Compiler.LCNF.Internalize.mkNewFVarId`
+    #[slot]
     pub fn mk_new_f_var_id(pu0: u8, fvar_id1: lean_types::lean::expr::FVarId, a2: bool, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Obj>, a4: &lean_types::lean::compiler::lcnf::compiler_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::expr::FVarId, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_Internalize_0__Lean_Compiler_LCNF_Internalize_mkNewFVarId";
     /// `Lean.Compiler.LCNF.Internalize.internalizeFunDecl`
+    #[slot]
     pub fn internalize_fun_decl(pu0: u8, decl1: lean_types::lean::compiler::lcnf::basic::FunDecl, a2: bool, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Obj>, a4: &lean_types::lean::compiler::lcnf::compiler_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::compiler::lcnf::basic::FunDecl, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_Internalize_internalizeFunDecl";
     /// `Lean.Compiler.LCNF.Internalize.instMonadFVarSubstInternalizeMTrue`
+    #[slot]
     pub fn inst_monad_f_var_subst_internalize_m_true(pu0: u8) -> lean_types::lean::compiler::lcnf::compiler_m::MonadFVarSubst<lean_obj::Obj> = "l_Lean_Compiler_LCNF_Internalize_instMonadFVarSubstInternalizeMTrue";
     /// `Lean.Compiler.LCNF.Internalize.InternalizeM.run'`
+    #[slot]
     pub fn run_prime<T1: lean_obj::Value>(m: &mut lean_types::monad::CompilerM<'_>, pu0: u8, x2: lean_obj::Obj, state3: lean_obj::Obj, ctx4: bool) -> core::result::Result<T1, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_Internalize_InternalizeM_run_x27"(pu0, _, x2, state3, ctx4, m..4);
 }

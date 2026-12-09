@@ -32,62 +32,91 @@
 // skipped `Lean.Compiler.LCNF.FloatLetIn.Decision.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `_private.Lean.Compiler.LCNF.FloatLetIn.0.Lean.Compiler.LCNF.FloatLetIn.initialDecisions.goCases`
+    #[slot]
     pub fn initial_decisions_go_cases(cs0: &lean_types::lean::compiler::lcnf::basic::Cases, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::expr::FVarId, lean_types::lean::compiler::lcnf::float_let_in::Decision>>, a2: &lean_types::lean::compiler::lcnf::float_let_in::BaseFloatContext, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_FloatLetIn_0__Lean_Compiler_LCNF_FloatLetIn_initialDecisions_goCases";
     /// `_private.Lean.Compiler.LCNF.FloatLetIn.0.Lean.Compiler.LCNF.FloatLetIn.floatLetIn.goCases`
+    #[slot]
     pub fn float_let_in_go_cases(a0: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::float_let_in::FloatState>, a1: &lean_types::lean::compiler::lcnf::float_let_in::BaseFloatContext, a2: &lean_types::lean::compiler::lcnf::compiler_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_FloatLetIn_0__Lean_Compiler_LCNF_FloatLetIn_floatLetIn_goCases";
     /// `Lean.Compiler.LCNF.Decl.floatLetIn`
+    #[slot]
     pub fn decl_float_let_in(m: &mut lean_types::monad::CompilerM<'_>, decl0: lean_types::lean::compiler::lcnf::basic::Decl) -> core::result::Result<lean_types::lean::compiler::lcnf::basic::Decl, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_Decl_floatLetIn"(decl0, m..4);
     /// `_private.Lean.Compiler.LCNF.FloatLetIn.0.Lean.Compiler.LCNF.FloatLetIn.initialDecisions.visitDecl`
+    #[slot]
     pub fn visit_decl(env0: &lean_types::lean::environment::LeanEnvironment, value1: lean_types::lean::compiler::lcnf::basic::CodeDecl, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::FVarId>>, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_FloatLetIn_0__Lean_Compiler_LCNF_FloatLetIn_initialDecisions_visitDecl";
     /// `Lean.Compiler.LCNF.FloatLetIn.instHashableDecision.hash`
+    #[slot]
     pub fn hash(x0: &lean_types::lean::compiler::lcnf::float_let_in::Decision) -> u64 = "l_Lean_Compiler_LCNF_FloatLetIn_instHashableDecision_hash";
     /// `Lean.Compiler.LCNF.FloatLetIn.ignore?`
+    #[slot]
     pub fn ignore_q(decl0: lean_types::lean::compiler::lcnf::basic::LetDecl, a1: &lean_types::lean::compiler::lcnf::float_let_in::BaseFloatContext, a2: &lean_types::lean::compiler::lcnf::compiler_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_FloatLetIn_ignore_x3f";
     /// `Lean.Compiler.LCNF.FloatLetIn.initialDecisions`
+    #[slot]
     pub fn initial_decisions(cs0: lean_types::lean::compiler::lcnf::basic::Cases, a1: &lean_types::lean::compiler::lcnf::float_let_in::BaseFloatContext, a2: &lean_types::lean::compiler::lcnf::compiler_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::expr::FVarId, lean_types::lean::compiler::lcnf::float_let_in::Decision>, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_FloatLetIn_initialDecisions";
     /// `Lean.Compiler.LCNF.FloatLetIn.instBEqDecision.beq`
+    #[slot]
     pub fn beq(x0: &lean_types::lean::compiler::lcnf::float_let_in::Decision, x1: &lean_types::lean::compiler::lcnf::float_let_in::Decision) -> bool = "l_Lean_Compiler_LCNF_FloatLetIn_instBEqDecision_beq";
     /// `_private.Lean.Compiler.LCNF.FloatLetIn.0.Lean.Compiler.LCNF.FloatLetIn.initialDecisions.goFVar`
+    #[slot]
     pub fn initial_decisions_go_f_var(planned_decision0: lean_types::lean::compiler::lcnf::float_let_in::Decision, var1: lean_types::lean::expr::FVarId, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::expr::FVarId, lean_types::lean::compiler::lcnf::float_let_in::Decision>>, a3: &lean_types::lean::compiler::lcnf::float_let_in::BaseFloatContext, a4: &lean_types::lean::compiler::lcnf::compiler_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_FloatLetIn_0__Lean_Compiler_LCNF_FloatLetIn_initialDecisions_goFVar";
     /// `Lean.Compiler.LCNF.FloatLetIn.Decision.default.elim`
+    #[slot]
     pub fn default_elim<T0: lean_obj::Value>(t1: lean_types::lean::compiler::lcnf::float_let_in::Decision, default3: T0) -> T0 = "l_Lean_Compiler_LCNF_FloatLetIn_Decision_default_elim"(_, t1, _, default3);
     /// `_private.Lean.Compiler.LCNF.FloatLetIn.0.Lean.Compiler.LCNF.FloatLetIn.initialDecisions.visitArg`
+    #[slot]
     pub fn visit_arg(var0: lean_types::lean::compiler::lcnf::basic::Arg, borrowed1: bool, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::FVarId>>, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_FloatLetIn_0__Lean_Compiler_LCNF_FloatLetIn_initialDecisions_visitArg";
     /// `Lean.Compiler.LCNF.FloatLetIn.floatLetIn`
+    #[slot]
     pub fn float_let_in_float_let_in(m: &mut lean_types::monad::CompilerM<'_>, decl0: lean_types::lean::compiler::lcnf::basic::Decl) -> core::result::Result<lean_types::lean::compiler::lcnf::basic::Decl, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_FloatLetIn_floatLetIn"(decl0, m..4);
     /// `Lean.Compiler.LCNF.FloatLetIn.Decision.arm.elim`
+    #[slot]
     pub fn arm_elim<T0: lean_obj::Value>(t1: lean_types::lean::compiler::lcnf::float_let_in::Decision, arm3: lean_obj::Obj) -> T0 = "l_Lean_Compiler_LCNF_FloatLetIn_Decision_arm_elim"(_, t1, _, arm3);
     /// `Lean.Compiler.LCNF.floatLetIn`
+    #[slot]
     pub fn lcnf_float_let_in(phase0: u8, occurrence1: lean_obj::Nat) -> lean_types::lean::compiler::lcnf::pass_manager::Pass = "l_Lean_Compiler_LCNF_floatLetIn";
     /// `_private.Lean.Compiler.LCNF.FloatLetIn.0.Lean.Compiler.LCNF.FloatLetIn.dontFloat.goFVar`
+    #[slot]
     pub fn dont_float_go_f_var(fvar0: lean_types::lean::expr::FVarId, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::float_let_in::FloatState>, a2: &lean_types::lean::compiler::lcnf::float_let_in::BaseFloatContext, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_FloatLetIn_0__Lean_Compiler_LCNF_FloatLetIn_dontFloat_goFVar";
     /// `Lean.Compiler.LCNF.FloatLetIn.instReprDecision.repr`
+    #[slot]
     pub fn repr(x0: lean_types::lean::compiler::lcnf::float_let_in::Decision, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Compiler_LCNF_FloatLetIn_instReprDecision_repr";
     /// `_private.Lean.Compiler.LCNF.FloatLetIn.0.Lean.Compiler.LCNF.FloatLetIn.initialDecisions.visitLetValue`
+    #[slot]
     pub fn visit_let_value(env0: &lean_types::lean::environment::LeanEnvironment, value1: lean_types::lean::compiler::lcnf::basic::LetValue, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::FVarId>>, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_FloatLetIn_0__Lean_Compiler_LCNF_FloatLetIn_initialDecisions_visitLetValue";
     /// `_private.Lean.Compiler.LCNF.FloatLetIn.0.Lean.Compiler.LCNF.FloatLetIn.initialDecisions.goAlt`
+    #[slot]
     pub fn go_alt(alt0: lean_types::lean::compiler::lcnf::basic::Alt, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::expr::FVarId, lean_types::lean::compiler::lcnf::float_let_in::Decision>>, a2: &lean_types::lean::compiler::lcnf::float_let_in::BaseFloatContext, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_FloatLetIn_0__Lean_Compiler_LCNF_FloatLetIn_initialDecisions_goAlt";
     /// `Lean.Compiler.LCNF.FloatLetIn.initialNewArms`
+    #[slot]
     pub fn initial_new_arms(cs0: &lean_types::lean::compiler::lcnf::basic::Cases) -> lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::compiler::lcnf::float_let_in::Decision, lean_types::List<lean_types::lean::compiler::lcnf::basic::CodeDecl>> = "l_Lean_Compiler_LCNF_FloatLetIn_initialNewArms";
     /// `Lean.Compiler.LCNF.FloatLetIn.dontFloat`
+    #[slot]
     pub fn dont_float(decl0: lean_types::lean::compiler::lcnf::basic::CodeDecl, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::float_let_in::FloatState>, a2: &lean_types::lean::compiler::lcnf::float_let_in::BaseFloatContext, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_FloatLetIn_dontFloat";
     /// `Lean.Compiler.LCNF.FloatLetIn.Decision.unknown.elim`
+    #[slot]
     pub fn unknown_elim<T0: lean_obj::Value>(t1: lean_types::lean::compiler::lcnf::float_let_in::Decision, unknown3: T0) -> T0 = "l_Lean_Compiler_LCNF_FloatLetIn_Decision_unknown_elim"(_, t1, _, unknown3);
     /// `Lean.Compiler.LCNF.FloatLetIn.withNewScope`
+    #[slot]
     pub fn with_new_scope<T0: lean_obj::Value>(x1: lean_obj::Obj, a2: &lean_types::lean::compiler::lcnf::float_let_in::BaseFloatContext, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_FloatLetIn_withNewScope"(_, x1, a2, a3, a4, a5, a6);
     /// `Lean.Compiler.LCNF.FloatLetIn.float`
+    #[slot]
     pub fn float(decl0: lean_types::lean::compiler::lcnf::basic::CodeDecl, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::float_let_in::FloatState>, a2: &lean_types::lean::compiler::lcnf::float_let_in::BaseFloatContext, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_FloatLetIn_float";
     /// `_private.Lean.Compiler.LCNF.FloatLetIn.0.Lean.Compiler.LCNF.FloatLetIn.float.goFVar`
+    #[slot]
     pub fn float_go_f_var(fvar0: lean_types::lean::expr::FVarId, arm1: lean_types::lean::compiler::lcnf::float_let_in::Decision, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::float_let_in::FloatState>, a3: &lean_types::lean::compiler::lcnf::float_let_in::BaseFloatContext, a4: &lean_types::lean::compiler::lcnf::compiler_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_FloatLetIn_0__Lean_Compiler_LCNF_FloatLetIn_float_goFVar";
     /// `Lean.Compiler.LCNF.FloatLetIn.withNewCandidate`
+    #[slot]
     pub fn with_new_candidate<T0: lean_obj::Value>(decl1: lean_types::lean::compiler::lcnf::basic::CodeDecl, x2: lean_obj::Obj, a3: &lean_types::lean::compiler::lcnf::float_let_in::BaseFloatContext, a4: &lean_types::lean::compiler::lcnf::compiler_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_FloatLetIn_withNewCandidate"(_, decl1, x2, a3, a4, a5, a6, a7);
     /// `_private.Lean.Compiler.LCNF.FloatLetIn.0.Lean.Compiler.LCNF.FloatLetIn.floatLetIn.go`
+    #[slot]
     pub fn go(code0: lean_types::lean::compiler::lcnf::basic::Code, a1: &lean_types::lean::compiler::lcnf::float_let_in::BaseFloatContext, a2: &lean_types::lean::compiler::lcnf::compiler_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::compiler::lcnf::basic::Code, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_FloatLetIn_0__Lean_Compiler_LCNF_FloatLetIn_floatLetIn_go";
     /// `Lean.Compiler.LCNF.FloatLetIn.Decision.dont.elim`
+    #[slot]
     pub fn dont_elim<T0: lean_obj::Value>(t1: lean_types::lean::compiler::lcnf::float_let_in::Decision, dont3: T0) -> T0 = "l_Lean_Compiler_LCNF_FloatLetIn_Decision_dont_elim"(_, t1, _, dont3);
     /// `Lean.Compiler.LCNF.FloatLetIn.Decision.ctorElim`
+    #[slot]
     pub fn ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::compiler::lcnf::float_let_in::Decision, k4: lean_obj::Obj) -> T0 = "l_Lean_Compiler_LCNF_FloatLetIn_Decision_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Compiler.LCNF.FloatLetIn.Decision.ofAlt`
+    #[slot]
     pub fn of_alt(a0: &lean_types::lean::compiler::lcnf::basic::Alt) -> lean_types::lean::compiler::lcnf::float_let_in::Decision = "l_Lean_Compiler_LCNF_FloatLetIn_Decision_ofAlt";
 }
 lean_obj::global! {

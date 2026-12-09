@@ -291,22 +291,31 @@
 // skipped `_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_3._closed_28._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `_private.Lean.Linter.Deprecated.0.Lean.Linter.areTypesReduciblyDefEq`
+    #[slot]
     pub fn are_types_reducibly_def_eq(m: &mut lean_types::monad::MetaM<'_>, decl10: &lean_types::lean::declaration::ConstantInfo, decl21: &lean_types::lean::declaration::ConstantInfo) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Linter_Deprecated_0__Lean_Linter_areTypesReduciblyDefEq"(decl10, decl21, m..4);
     /// `Lean.Linter.checkDeprecated`
+    #[slot]
     pub fn check_deprecated(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name, allow_suggestion1: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Linter_checkDeprecated"(decl_name0, allow_suggestion1, m..4);
     /// `Lean.Linter.setDeprecated`
+    #[slot]
     pub fn set_deprecated<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>, inst3: lean_types::lean::exception::MonadError<T0>, decl_name4: lean_types::init::prelude::Name, entry5: lean_types::lean::linter::deprecated::DeprecationEntry) -> T0 = "l_Lean_Linter_setDeprecated"(_, inst1, inst2, inst3, decl_name4, entry5);
     /// `_private.Lean.Linter.Deprecated.0.Lean.Linter.currentDate`
+    #[slot]
     pub fn current_date() -> core::result::Result<lean_types::lean_std::time::date::plain_date::PlainDate, lean_types::init::system::io_error::Error> = "l___private_Lean_Linter_Deprecated_0__Lean_Linter_currentDate";
     /// `Lean.MessageData.isDeprecationWarning`
+    #[slot]
     pub fn is_deprecation_warning(msg0: lean_types::lean::message::MessageData) -> bool = "l_Lean_MessageData_isDeprecationWarning";
     /// `Lean.Linter.isDeprecated`
+    #[slot]
     pub fn is_deprecated(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> bool = "l_Lean_Linter_isDeprecated";
     /// `_private.Lean.Linter.Deprecated.0.Lean.Linter.mkDeprecationHint?`
+    #[slot]
     pub fn mk_deprecation_hint_q(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name, new_name1: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_types::lean::message::MessageData>, lean_types::lean::exception::Exception> = "l___private_Lean_Linter_Deprecated_0__Lean_Linter_mkDeprecationHint_x3f"(decl_name0, new_name1, m..4);
     /// `Lean.Linter.mkSinceHint`
+    #[slot]
     pub fn mk_since_hint(m: &mut lean_types::monad::CoreM<'_>, stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::lean::message::MessageData, lean_types::lean::exception::Exception> = "l_Lean_Linter_mkSinceHint"(stx0, m..2);
     /// `Lean.Linter.getDeprecatedNewName`
+    #[slot]
     pub fn get_deprecated_new_name(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name> = "l_Lean_Linter_getDeprecatedNewName";
 }
 lean_obj::global! {

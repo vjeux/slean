@@ -35,52 +35,76 @@
 // skipped `_private.Lean.Meta.Tactic.Split.0.Lean.Meta.initFn._closed_15._@.Lean.Meta.Tactic.Split.3995480609._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.generalizeMatchDiscrs.withNewAltEqs.go`
+    #[slot]
     pub fn with_new_alt_eqs_go(m: &mut lean_types::monad::MetaM<'_>, alt_eqs0: lean_obj::LArray<lean_types::lean::expr::Expr>, k1: lean_obj::Obj, eqs_2: lean_obj::LArray<lean_types::lean::expr::Expr>, i3: lean_obj::Nat, alt_eqs_new4: lean_obj::LArray<lean_types::lean::expr::Expr>, subst5: lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_generalizeMatchDiscrs_withNewAltEqs_go"(alt_eqs0, k1, eqs_2, i3, alt_eqs_new4, subst5, m..4);
     /// `_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.withEqs`
+    #[slot]
     pub fn with_eqs<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, lhs1: lean_obj::LArray<lean_types::lean::expr::Expr>, rhs2: lean_obj::LArray<lean_types::lean::expr::Expr>, k3: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_withEqs"(_, lhs1, rhs2, k3, m..4);
     /// `Lean.Meta.Split.simpMatch`
+    #[slot]
     pub fn simp_match(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Result, lean_types::lean::exception::Exception> = "l_Lean_Meta_Split_simpMatch"(e0, m..4);
     /// `_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.simpMatch.pre`
+    #[slot]
     pub fn simp_match_pre(m: &mut lean_types::monad::MetaSimpM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Step, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_simpMatch_pre"(e0, m..7);
     /// `_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.withEqs.go`
+    #[slot]
     pub fn with_eqs_go<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, lhs1: lean_obj::LArray<lean_types::lean::expr::Expr>, rhs2: lean_obj::LArray<lean_types::lean::expr::Expr>, k3: lean_obj::Obj, i4: lean_obj::Nat, hs5: lean_obj::LArray<lean_types::lean::expr::Expr>, rfls6: lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_withEqs_go"(_, lhs1, rhs2, k3, i4, hs5, rfls6, m..4);
     /// `Lean.Meta.Split.applyMatchSplitter`
+    #[slot]
     pub fn apply_match_splitter(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, matcher_decl_name1: lean_types::init::prelude::Name, us2: lean_obj::LArray<lean_types::lean::level::Level>, params3: &lean_obj::LArray<lean_types::lean::expr::Expr>, discrs4: lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::List<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Split_applyMatchSplitter"(mvar_id0, matcher_decl_name1, us2, params3, discrs4, m..4);
     /// `_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.generalizeMatchDiscrs.mkNewTarget`
+    #[slot]
     pub fn mk_new_target(m: &mut lean_types::monad::MetaM<'_>, matcher_decl_name0: lean_types::init::prelude::Name, discrs1: lean_obj::LArray<lean_types::lean::expr::Expr>, matcher_info2: lean_types::lean::meta::r#match::matcher_info::MatcherInfo, num_discr_eqs3: lean_obj::Nat, discr_vars4: lean_obj::LArray<lean_types::lean::expr::Expr>, eqs5: lean_obj::LArray<lean_types::lean::expr::Expr>, found_ref6: lean_obj::Obj, e7: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_generalizeMatchDiscrs_mkNewTarget"(matcher_decl_name0, discrs1, matcher_info2, num_discr_eqs3, discr_vars4, eqs5, found_ref6, e7, m..4);
     /// `_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.generalizeMatchDiscrs`
+    #[slot]
     pub fn generalize_match_discrs(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, matcher_decl_name1: lean_types::init::prelude::Name, motive_type2: lean_types::lean::expr::Expr, discrs3: lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::FVarId>, lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::FVarId>, lean_types::lean::expr::MVarId>>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_generalizeMatchDiscrs"(mvar_id0, matcher_decl_name1, motive_type2, discrs3, m..4);
     /// `Lean.Meta.Split.throwDiscrGenError`
+    #[slot]
     pub fn throw_discr_gen_error<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, e1: lean_types::lean::expr::Expr) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_Split_throwDiscrGenError"(_, e1, m..4);
     /// `Lean.Meta.splitLocalDecl?`
+    #[slot]
     pub fn split_local_decl_q(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, fvar_id1: lean_types::lean::expr::FVarId) -> core::result::Result<lean_types::Option<lean_types::List<lean_types::lean::expr::MVarId>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_splitLocalDecl_x3f"(mvar_id0, fvar_id1, m..4);
     /// `Lean.Meta.Split.mkDiscrGenErrorMsg`
+    #[slot]
     pub fn mk_discr_gen_error_msg(e0: lean_types::lean::expr::Expr) -> lean_types::lean::message::MessageData = "l_Lean_Meta_Split_mkDiscrGenErrorMsg";
     /// `Lean.Meta.Split.splitMatch`
+    #[slot]
     pub fn split_match(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, e1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::List<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Split_splitMatch"(mvar_id0, e1, m..4);
     /// `_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.simpMatchCore.pre`
+    #[slot]
     pub fn simp_match_core_pre(m: &mut lean_types::monad::MetaSimpM<'_>, match_decl_name0: &lean_types::init::prelude::Name, match_eq_decl_name1: lean_types::init::prelude::Name, e2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Step, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_simpMatchCore_pre"(match_decl_name0, match_eq_decl_name1, e2, m..7);
     /// `_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.simpMatchCore`
+    #[slot]
     pub fn simp_match_core(m: &mut lean_types::monad::MetaM<'_>, match_decl_name0: lean_types::init::prelude::Name, match_eq_decl_name1: lean_types::init::prelude::Name, e2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Result, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_simpMatchCore"(match_decl_name0, match_eq_decl_name1, e2, m..4);
     /// `Lean.Meta.splitTarget?`
+    #[slot]
     pub fn split_target_q(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, split_ite1: bool, use_new_semantics2: bool) -> core::result::Result<lean_types::Option<lean_types::List<lean_types::lean::expr::MVarId>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_splitTarget_x3f"(mvar_id0, split_ite1, use_new_semantics2, m..4);
     /// `_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.generalizeMatchDiscrs.withNewAltEqs`
+    #[slot]
     pub fn with_new_alt_eqs(m: &mut lean_types::monad::MetaM<'_>, matcher_info0: &lean_types::lean::meta::r#match::matcher_info::MatcherInfo, eqs1: &lean_obj::LArray<lean_types::lean::expr::Expr>, alt_eqs2: lean_obj::LArray<lean_types::lean::expr::Expr>, k3: lean_obj::Obj) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_generalizeMatchDiscrs_withNewAltEqs"(matcher_info0, eqs1, alt_eqs2, k3, m..4);
     /// `Lean.Meta.Split.simpMatchTarget`
+    #[slot]
     pub fn simp_match_target(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::lean::expr::MVarId, lean_types::lean::exception::Exception> = "l_Lean_Meta_Split_simpMatchTarget"(mvar_id0, m..4);
     /// `_private.Lean.Meta.Tactic.Split.0.Lean.Meta.splitTarget?.go`
+    #[slot]
     pub fn split_target_q_go(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, split_ite1: bool, use_new_semantics2: bool, target3: lean_types::lean::expr::Expr, bad_cases4: lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::Option<lean_types::List<lean_types::lean::expr::MVarId>>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_splitTarget_x3f_go"(mvar_id0, split_ite1, use_new_semantics2, target3, bad_cases4, m..4);
     /// `_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.throwInternalMisuseError`
+    #[slot]
     pub fn throw_internal_misuse_error<T0: lean_obj::Value>(inst2: lean_types::init::prelude::Monad<T0>, inst3: lean_types::lean::exception::MonadError<T0>, msg4: lean_types::lean::message::MessageData) -> T0 = "l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_throwInternalMisuseError"(_, _, inst2, inst3, msg4);
     /// `_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.substDiscrEqs`
+    #[slot]
     pub fn subst_discr_eqs(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, fvar_subst1: lean_types::lean::meta::tactic::f_var_subst::FVarSubst, discr_eqs2: lean_obj::LArray<lean_types::lean::expr::FVarId>) -> core::result::Result<lean_types::lean::expr::MVarId, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_substDiscrEqs"(mvar_id0, fvar_subst1, discr_eqs2, m..4);
     /// `Lean.Meta.Split.getSimpMatchContext`
+    #[slot]
     pub fn get_simp_match_context(m: &mut lean_types::monad::MetaM<'_>) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Context, lean_types::lean::exception::Exception> = "l_Lean_Meta_Split_getSimpMatchContext"(m..4);
     /// `_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.simpMatchTargetCore`
+    #[slot]
     pub fn simp_match_target_core(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, match_decl_name1: lean_types::init::prelude::Name, match_eq_decl_name2: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::expr::MVarId, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_simpMatchTargetCore"(mvar_id0, match_decl_name1, match_eq_decl_name2, m..4);
     /// `Lean.Meta.Split.isDiscrGenException`
+    #[slot]
     pub fn is_discr_gen_exception(ex0: &lean_types::lean::exception::Exception) -> bool = "l_Lean_Meta_Split_isDiscrGenException";
     /// `_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.generalizeMatchPropDiscrs`
+    #[slot]
     pub fn generalize_match_prop_discrs(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, discrs1: lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_generalizeMatchPropDiscrs"(mvar_id0, discrs1, m..4);
 }
 lean_obj::global! {

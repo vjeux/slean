@@ -58,638 +58,955 @@
 // skipped `_private.Lean.Parser.Do.0.Lean.Parser.initFn._closed_6._@.Lean.Parser.Do.3778045372._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.Parser.Term.doErased.parenthesizer`
+    #[slot]
     pub fn do_erased_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doErased_parenthesizer"(m..4);
     /// `Lean.Parser.Term.nestedAction.formatter`
+    #[slot]
     pub fn nested_action_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_nestedAction_formatter"(m..4);
     /// `Lean.Parser.Term.doRepeat.formatter`
+    #[slot]
     pub fn do_repeat_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doRepeat_formatter"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doDbgTrace._regBuiltin.Lean.Parser.Term.doDbgTrace.declRange_5`
+    #[slot]
     pub fn do_dbg_trace_decl_range_5() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doDbgTrace___regBuiltin_Lean_Parser_Term_doDbgTrace_declRange__5";
     /// `Lean.Parser.Term.doIfLet.formatter`
+    #[slot]
     pub fn do_if_let_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doIfLet_formatter"(m..4);
     /// `Lean.Parser.Term.doMatchExpr.parenthesizer`
+    #[slot]
     pub fn do_match_expr_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doMatchExpr_parenthesizer"(m..4);
     /// `Lean.Parser.Term.doNested.parenthesizer`
+    #[slot]
     pub fn do_nested_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doNested_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doContinue._regBuiltin.Lean.Parser.Term.doContinue.declRange_5`
+    #[slot]
     pub fn do_continue_decl_range_5() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doContinue___regBuiltin_Lean_Parser_Term_doContinue_declRange__5";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doLet._regBuiltin.Lean.Parser.Term.doLet_1`
+    #[slot]
     pub fn do_let_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doLet___regBuiltin_Lean_Parser_Term_doLet__1";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doReassign._regBuiltin.Lean.Parser.Term.doReassign.parenthesizer_15`
+    #[slot]
     pub fn do_reassign_parenthesizer_15() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doReassign___regBuiltin_Lean_Parser_Term_doReassign_parenthesizer__15";
     /// `Lean.Parser.Term.doWhile.formatter`
+    #[slot]
     pub fn do_while_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doWhile_formatter"(m..4);
     /// `Lean.Parser.Term.nestedAction.parenthesizer`
+    #[slot]
     pub fn nested_action_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_nestedAction_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doBreak._regBuiltin.Lean.Parser.Term.doBreak.parenthesizer_13`
+    #[slot]
     pub fn do_break_parenthesizer_13() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doBreak___regBuiltin_Lean_Parser_Term_doBreak_parenthesizer__13";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doRepeat._regBuiltin.Lean.Parser.Term.doRepeat_1`
+    #[slot]
     pub fn do_repeat_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doRepeat___regBuiltin_Lean_Parser_Term_doRepeat__1";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doErasedArrow._regBuiltin.Lean.Parser.Term.doErasedArrow.formatter_7`
+    #[slot]
     pub fn do_erased_arrow_formatter_7() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doErasedArrow___regBuiltin_Lean_Parser_Term_doErasedArrow_formatter__7";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doFor._regBuiltin.Lean.Parser.Term.doFor.parenthesizer_37`
+    #[slot]
     pub fn parenthesizer_37() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doFor___regBuiltin_Lean_Parser_Term_doFor_parenthesizer__37";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doRepeatUntil._regBuiltin.Lean.Parser.Term.doRepeatUntil.formatter_5`
+    #[slot]
     pub fn do_repeat_until_formatter_5() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doRepeatUntil___regBuiltin_Lean_Parser_Term_doRepeatUntil_formatter__5";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doAssert._regBuiltin.Lean.Parser.Term.doAssert.parenthesizer_13`
+    #[slot]
     pub fn do_assert_parenthesizer_13() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doAssert___regBuiltin_Lean_Parser_Term_doAssert_parenthesizer__13";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doMatch._regBuiltin.Lean.Parser.Term.dependentParam.parenthesizer_17`
+    #[slot]
     pub fn dependent_param_parenthesizer_17() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doMatch___regBuiltin_Lean_Parser_Term_dependentParam_parenthesizer__17";
     /// `Lean.Parser.Term.doLoopInvariant.parenthesizer`
+    #[slot]
     pub fn do_loop_invariant_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doLoopInvariant_parenthesizer"(m..4);
     /// `Lean.Parser.Term.doForward.formatter`
+    #[slot]
     pub fn do_forward_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doForward_formatter"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doLetRec._regBuiltin.Lean.Parser.Term.doLetRec.formatter_7`
+    #[slot]
     pub fn do_let_rec_formatter_7() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doLetRec___regBuiltin_Lean_Parser_Term_doLetRec_formatter__7";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doLetArrow._regBuiltin.Lean.Parser.Term.doLetArrow_1`
+    #[slot]
     pub fn do_let_arrow_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doLetArrow___regBuiltin_Lean_Parser_Term_doLetArrow__1";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doFor._regBuiltin.Lean.Parser.Term.doLoopDecreasing.formatter_17`
+    #[slot]
     pub fn formatter_17() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doFor___regBuiltin_Lean_Parser_Term_doLoopDecreasing_formatter__17";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doErased._regBuiltin.Lean.Parser.Term.letIdDeclNoBinders.parenthesizer_15`
+    #[slot]
     pub fn let_id_decl_no_binders_parenthesizer_15() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doErased___regBuiltin_Lean_Parser_Term_letIdDeclNoBinders_parenthesizer__15";
     /// `Lean.Parser.Term.doLetArrow.parenthesizer`
+    #[slot]
     pub fn do_let_arrow_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doLetArrow_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doLetMetaExpr._regBuiltin.Lean.Parser.Term.doLetMetaExpr_1`
+    #[slot]
     pub fn do_let_meta_expr_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doLetMetaExpr___regBuiltin_Lean_Parser_Term_doLetMetaExpr__1";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doLetElse._regBuiltin.Lean.Parser.Term.doLetElse.declRange_3`
+    #[slot]
     pub fn do_let_else_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doLetElse___regBuiltin_Lean_Parser_Term_doLetElse_declRange__3";
     /// `Lean.Parser.doElemParser.formatter`
+    #[slot]
     pub fn do_elem_parser_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: &lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_doElemParser_formatter"(_0, m..4);
     /// `Lean.Parser.Term.elseIf.parenthesizer`
+    #[slot]
     pub fn else_if_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_elseIf_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doFor._regBuiltin.Lean.Parser.Term.doFor.declRange_5`
+    #[slot]
     pub fn do_for_decl_range_5() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doFor___regBuiltin_Lean_Parser_Term_doFor_declRange__5";
     /// `Lean.Parser.Term.doRepeat.parenthesizer`
+    #[slot]
     pub fn do_repeat_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doRepeat_parenthesizer"(m..4);
     /// `Lean.Parser.Term.termBeforeDo.formatter`
+    #[slot]
     pub fn term_before_do_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_termBeforeDo_formatter"(m..4);
     /// `Lean.Parser.Term.termUnless.parenthesizer`
+    #[slot]
     pub fn term_unless_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_termUnless_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doLetArrow._regBuiltin.Lean.Parser.Term.doIdDecl.formatter_7`
+    #[slot]
     pub fn do_id_decl_formatter_7() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doLetArrow___regBuiltin_Lean_Parser_Term_doIdDecl_formatter__7";
     /// `Lean.Parser.Term.doIfLetBind.formatter`
+    #[slot]
     pub fn do_if_let_bind_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doIfLetBind_formatter"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doContinue._regBuiltin.Lean.Parser.Term.doContinue_1`
+    #[slot]
     pub fn do_continue_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doContinue___regBuiltin_Lean_Parser_Term_doContinue__1";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doMatchExpr._regBuiltin.Lean.Parser.Term.doMatchExpr.declRange_3`
+    #[slot]
     pub fn do_match_expr_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doMatchExpr___regBuiltin_Lean_Parser_Term_doMatchExpr_declRange__3";
     /// `Lean.Parser.Term.termBeforeDo.parenthesizer`
+    #[slot]
     pub fn term_before_do_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_termBeforeDo_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doContinue._regBuiltin.Lean.Parser.Term.doContinue.parenthesizer_13`
+    #[slot]
     pub fn do_continue_parenthesizer_13() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doContinue___regBuiltin_Lean_Parser_Term_doContinue_parenthesizer__13";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doIf._regBuiltin.Lean.Parser.Term.doIf_1`
+    #[slot]
     pub fn do_if_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doIf___regBuiltin_Lean_Parser_Term_doIf__1";
     /// `Lean.Parser.Term.doReassignArrow.parenthesizer`
+    #[slot]
     pub fn do_reassign_arrow_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doReassignArrow_parenthesizer"(m..4);
     /// `Lean.Parser.Term.doReturn.parenthesizer`
+    #[slot]
     pub fn do_return_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doReturn_parenthesizer"(m..4);
     /// `Lean.Parser.Term.doCatch.parenthesizer`
+    #[slot]
     pub fn do_catch_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doCatch_parenthesizer"(m..4);
     /// `Lean.Parser.Term.doMatch.formatter`
+    #[slot]
     pub fn do_match_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doMatch_formatter"(m..4);
     /// `Lean.Parser.Term.termTry.parenthesizer`
+    #[slot]
     pub fn term_try_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_termTry_parenthesizer"(m..4);
     /// `Lean.Parser.Term.elseIf.formatter`
+    #[slot]
     pub fn else_if_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_elseIf_formatter"(m..4);
     /// `Lean.Parser.Term.doFinally.parenthesizer`
+    #[slot]
     pub fn do_finally_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doFinally_parenthesizer"(m..4);
     /// `Lean.Parser.Term.doIfLetPure.parenthesizer`
+    #[slot]
     pub fn do_if_let_pure_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doIfLetPure_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doFor._regBuiltin.Lean.Parser.Term.doLoopInvariant.formatter_13`
+    #[slot]
     pub fn do_loop_invariant_formatter_13() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doFor___regBuiltin_Lean_Parser_Term_doLoopInvariant_formatter__13";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doIdbg._regBuiltin.Lean.Parser.Term.doIdbg.parenthesizer_11`
+    #[slot]
     pub fn do_idbg_parenthesizer_11() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doIdbg___regBuiltin_Lean_Parser_Term_doIdbg_parenthesizer__11";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doLetMetaExpr._regBuiltin.Lean.Parser.Term.doLetMetaExpr.declRange_3`
+    #[slot]
     pub fn do_let_meta_expr_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doLetMetaExpr___regBuiltin_Lean_Parser_Term_doLetMetaExpr_declRange__3";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doDbgTrace._regBuiltin.Lean.Parser.Term.doDbgTrace.parenthesizer_13`
+    #[slot]
     pub fn do_dbg_trace_parenthesizer_13() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doDbgTrace___regBuiltin_Lean_Parser_Term_doDbgTrace_parenthesizer__13";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doUnless._regBuiltin.Lean.Parser.Term.doUnless.formatter_7`
+    #[slot]
     pub fn do_unless_formatter_7() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doUnless___regBuiltin_Lean_Parser_Term_doUnless_formatter__7";
     /// `Lean.Parser.Term.doPatDecl.parenthesizer`
+    #[slot]
     pub fn do_pat_decl_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doPatDecl_parenthesizer"(m..4);
     /// `Lean.Parser.Term.doContinue.parenthesizer`
+    #[slot]
     pub fn do_continue_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doContinue_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doLetElse._regBuiltin.Lean.Parser.Term.doLetElse.parenthesizer_11`
+    #[slot]
     pub fn do_let_else_parenthesizer_11() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doLetElse___regBuiltin_Lean_Parser_Term_doLetElse_parenthesizer__11";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doTry._regBuiltin.Lean.Parser.Term.doTry.declRange_3`
+    #[slot]
     pub fn do_try_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doTry___regBuiltin_Lean_Parser_Term_doTry_declRange__3";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doErased._regBuiltin.Lean.Parser.Term.doErased.docString_3`
+    #[slot]
     pub fn do_erased_doc_string_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doErased___regBuiltin_Lean_Parser_Term_doErased_docString__3";
     /// `Lean.Parser.Term.doSeqIndent.formatter`
+    #[slot]
     pub fn do_seq_indent_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doSeqIndent_formatter"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doBreak._regBuiltin.Lean.Parser.Term.doBreak_1`
+    #[slot]
     pub fn do_break_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doBreak___regBuiltin_Lean_Parser_Term_doBreak__1";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doLetMetaExpr._regBuiltin.Lean.Parser.Term.doLetMetaExpr.formatter_7`
+    #[slot]
     pub fn do_let_meta_expr_formatter_7() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doLetMetaExpr___regBuiltin_Lean_Parser_Term_doLetMetaExpr_formatter__7";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.termFor._regBuiltin.Lean.Parser.Term.termFor_1`
+    #[slot]
     pub fn term_for_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_termFor___regBuiltin_Lean_Parser_Term_termFor__1";
     /// `Lean.Parser.Term.doLoopDecreasing.formatter`
+    #[slot]
     pub fn do_loop_decreasing_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doLoopDecreasing_formatter"(m..4);
     /// `Lean.Parser.Term.doExpr.parenthesizer`
+    #[slot]
     pub fn do_expr_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doExpr_parenthesizer"(m..4);
     /// `Lean.Parser.Term.doMatchAlts.parenthesizer`
+    #[slot]
     pub fn do_match_alts_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doMatchAlts_parenthesizer"(m..4);
     /// `Lean.Parser.Term.doReassign.formatter`
+    #[slot]
     pub fn do_reassign_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doReassign_formatter"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doAssert._regBuiltin.Lean.Parser.Term.doAssert.formatter_9`
+    #[slot]
     pub fn do_assert_formatter_9() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doAssert___regBuiltin_Lean_Parser_Term_doAssert_formatter__9";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doForward._regBuiltin.Lean.Parser.Term.doForward_1`
+    #[slot]
     pub fn do_forward_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doForward___regBuiltin_Lean_Parser_Term_doForward__1";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doMatchExpr._regBuiltin.Lean.Parser.Term.doMatchExpr_1`
+    #[slot]
     pub fn do_match_expr_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doMatchExpr___regBuiltin_Lean_Parser_Term_doMatchExpr__1";
     /// `Lean.Parser.Term.doRepeatUntil.parenthesizer`
+    #[slot]
     pub fn do_repeat_until_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doRepeatUntil_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doUnless._regBuiltin.Lean.Parser.Term.doUnless_1`
+    #[slot]
     pub fn do_unless_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doUnless___regBuiltin_Lean_Parser_Term_doUnless__1";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doForward._regBuiltin.Lean.Parser.Term.doForward.parenthesizer_11`
+    #[slot]
     pub fn do_forward_parenthesizer_11() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doForward___regBuiltin_Lean_Parser_Term_doForward_parenthesizer__11";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doLetElse._regBuiltin.Lean.Parser.Term.doLetElse.formatter_7`
+    #[slot]
     pub fn do_let_else_formatter_7() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doLetElse___regBuiltin_Lean_Parser_Term_doLetElse_formatter__7";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doSeq._regBuiltin.Lean.Parser.Term.doSeqBracketed.parenthesizer_21`
+    #[slot]
     pub fn parenthesizer_21() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doSeq___regBuiltin_Lean_Parser_Term_doSeqBracketed_parenthesizer__21";
     /// `Lean.Parser.Term.doLetExpr.parenthesizer`
+    #[slot]
     pub fn do_let_expr_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doLetExpr_parenthesizer"(m..4);
     /// `Lean.Parser.Term.doIfCond.formatter`
+    #[slot]
     pub fn do_if_cond_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doIfCond_formatter"(m..4);
     /// `Lean.Parser.Term.termUnless.formatter`
+    #[slot]
     pub fn term_unless_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_termUnless_formatter"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doFor._regBuiltin.Lean.Parser.Term.doFor_1`
+    #[slot]
     pub fn do_for_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doFor___regBuiltin_Lean_Parser_Term_doFor__1";
     /// `Lean.Parser.Term.doNested.formatter`
+    #[slot]
     pub fn do_nested_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doNested_formatter"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.termTry._regBuiltin.Lean.Parser.Term.termTry.declRange_3`
+    #[slot]
     pub fn term_try_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_termTry___regBuiltin_Lean_Parser_Term_termTry_declRange__3";
     /// `Lean.Parser.Term.doIfLetPure.formatter`
+    #[slot]
     pub fn do_if_let_pure_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doIfLetPure_formatter"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doTry._regBuiltin.Lean.Parser.Term.doCatchMatch.parenthesizer_27`
+    #[slot]
     pub fn do_catch_match_parenthesizer_27() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doTry___regBuiltin_Lean_Parser_Term_doCatchMatch_parenthesizer__27";
     /// `Lean.Parser.Term.doBreak.parenthesizer`
+    #[slot]
     pub fn do_break_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doBreak_parenthesizer"(m..4);
     /// `Lean.Parser.Term.termReturn.parenthesizer`
+    #[slot]
     pub fn term_return_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_termReturn_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doReassignArrow._regBuiltin.Lean.Parser.Term.doReassignArrow_1`
+    #[slot]
     pub fn do_reassign_arrow_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doReassignArrow___regBuiltin_Lean_Parser_Term_doReassignArrow__1";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doNested._regBuiltin.Lean.Parser.Term.doNested_1`
+    #[slot]
     pub fn do_nested_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doNested___regBuiltin_Lean_Parser_Term_doNested__1";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doHave._regBuiltin.Lean.Parser.Term.doHave.declRange_3`
+    #[slot]
     pub fn do_have_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doHave___regBuiltin_Lean_Parser_Term_doHave_declRange__3";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doLet._regBuiltin.Lean.Parser.Term.doLet.formatter_7`
+    #[slot]
     pub fn do_let_formatter_7() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doLet___regBuiltin_Lean_Parser_Term_doLet_formatter__7";
     /// `Lean.Parser.Term.doSeqIndent.parenthesizer`
+    #[slot]
     pub fn do_seq_indent_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doSeqIndent_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.termFor._regBuiltin.Lean.Parser.Term.termFor.declRange_3`
+    #[slot]
     pub fn term_for_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_termFor___regBuiltin_Lean_Parser_Term_termFor_declRange__3";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.termUnless._regBuiltin.Lean.Parser.Term.termUnless.formatter_9`
+    #[slot]
     pub fn term_unless_formatter_9() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_termUnless___regBuiltin_Lean_Parser_Term_termUnless_formatter__9";
     /// `Lean.Parser.Term.doCatchMatch.formatter`
+    #[slot]
     pub fn do_catch_match_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doCatchMatch_formatter"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doFor._regBuiltin.Lean.Parser.Term.doForDecl.parenthesizer_25`
+    #[slot]
     pub fn do_for_decl_parenthesizer_25() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doFor___regBuiltin_Lean_Parser_Term_doForDecl_parenthesizer__25";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doMatch._regBuiltin.Lean.Parser.Term.doMatch.formatter_13`
+    #[slot]
     pub fn do_match_formatter_13() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doMatch___regBuiltin_Lean_Parser_Term_doMatch_formatter__13";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doIf._regBuiltin.Lean.Parser.Term.doIfProp.parenthesizer_43`
+    #[slot]
     pub fn parenthesizer_43() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doIf___regBuiltin_Lean_Parser_Term_doIfProp_parenthesizer__43";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doFor._regBuiltin.Lean.Parser.Term.doFor.docString_3`
+    #[slot]
     pub fn do_for_doc_string_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doFor___regBuiltin_Lean_Parser_Term_doFor_docString__3";
     /// `Lean.Parser.Term.doDebugAssert.formatter`
+    #[slot]
     pub fn do_debug_assert_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doDebugAssert_formatter"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doNested._regBuiltin.Lean.Parser.Term.doNested.declRange_3`
+    #[slot]
     pub fn do_nested_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doNested___regBuiltin_Lean_Parser_Term_doNested_declRange__3";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doReassignArrow._regBuiltin.Lean.Parser.Term.doReassignArrow.formatter_7`
+    #[slot]
     pub fn do_reassign_arrow_formatter_7() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doReassignArrow___regBuiltin_Lean_Parser_Term_doReassignArrow_formatter__7";
     /// `Lean.Parser.Term.doTry.formatter`
+    #[slot]
     pub fn do_try_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doTry_formatter"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doReturn._regBuiltin.Lean.Parser.Term.doReturn.parenthesizer_13`
+    #[slot]
     pub fn do_return_parenthesizer_13() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doReturn___regBuiltin_Lean_Parser_Term_doReturn_parenthesizer__13";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doSeq._regBuiltin.Lean.Parser.Term.doSeqItem.parenthesizer_17`
+    #[slot]
     pub fn do_seq_item_parenthesizer_17() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doSeq___regBuiltin_Lean_Parser_Term_doSeqItem_parenthesizer__17";
     /// `Lean.Parser.Term.doLetRec.formatter`
+    #[slot]
     pub fn do_let_rec_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doLetRec_formatter"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doSeq._regBuiltin.Lean.Parser.Term.doSeqIndent.parenthesizer_25`
+    #[slot]
     pub fn do_seq_indent_parenthesizer_25() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doSeq___regBuiltin_Lean_Parser_Term_doSeqIndent_parenthesizer__25";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doMatch._regBuiltin.Lean.Parser.Term.dependentParam.formatter_7`
+    #[slot]
     pub fn dependent_param_formatter_7() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doMatch___regBuiltin_Lean_Parser_Term_dependentParam_formatter__7";
     /// `Lean.Parser.Term.doIdDecl.formatter`
+    #[slot]
     pub fn do_id_decl_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doIdDecl_formatter"(m..4);
     /// `Lean.Parser.Term.doSeqBracketed.formatter`
+    #[slot]
     pub fn do_seq_bracketed_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doSeqBracketed_formatter"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.termTry._regBuiltin.Lean.Parser.Term.termTry.formatter_7`
+    #[slot]
     pub fn term_try_formatter_7() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_termTry___regBuiltin_Lean_Parser_Term_termTry_formatter__7";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doForward._regBuiltin.Lean.Parser.Term.doForward.formatter_7`
+    #[slot]
     pub fn do_forward_formatter_7() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doForward___regBuiltin_Lean_Parser_Term_doForward_formatter__7";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.termUnless._regBuiltin.Lean.Parser.Term.termUnless.docString_3`
+    #[slot]
     pub fn term_unless_doc_string_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_termUnless___regBuiltin_Lean_Parser_Term_termUnless_docString__3";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doExpr._regBuiltin.Lean.Parser.Term.doExpr.formatter_7`
+    #[slot]
     pub fn do_expr_formatter_7() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doExpr___regBuiltin_Lean_Parser_Term_doExpr_formatter__7";
     /// `Lean.Parser.Term.doBreak.formatter`
+    #[slot]
     pub fn do_break_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doBreak_formatter"(m..4);
     /// `Lean.Parser.Term.doUnless.parenthesizer`
+    #[slot]
     pub fn do_unless_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doUnless_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doAssertion._regBuiltin.Lean.Parser.Term.doAssertion.parenthesizer_11`
+    #[slot]
     pub fn do_assertion_parenthesizer_11() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doAssertion___regBuiltin_Lean_Parser_Term_doAssertion_parenthesizer__11";
     /// `Lean.Parser.Term.doSeq.parenthesizer`
+    #[slot]
     pub fn do_seq_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doSeq_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doLetArrow._regBuiltin.Lean.Parser.Term.doLetArrow.parenthesizer_27`
+    #[slot]
     pub fn do_let_arrow_parenthesizer_27() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doLetArrow___regBuiltin_Lean_Parser_Term_doLetArrow_parenthesizer__27";
     /// `Lean.Parser.Term.doSeqItem.formatter`
+    #[slot]
     pub fn do_seq_item_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doSeqItem_formatter"(m..4);
     /// `Lean.Parser.doElemParser.parenthesizer`
+    #[slot]
     pub fn do_elem_parser_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_doElemParser_parenthesizer"(_0, m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doIdbg._regBuiltin.Lean.Parser.Term.doIdbg.formatter_7`
+    #[slot]
     pub fn do_idbg_formatter_7() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doIdbg___regBuiltin_Lean_Parser_Term_doIdbg_formatter__7";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doHave._regBuiltin.Lean.Parser.Term.doHave.formatter_7`
+    #[slot]
     pub fn do_have_formatter_7() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doHave___regBuiltin_Lean_Parser_Term_doHave_formatter__7";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doExpr._regBuiltin.Lean.Parser.Term.doExpr.parenthesizer_11`
+    #[slot]
     pub fn do_expr_parenthesizer_11() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doExpr___regBuiltin_Lean_Parser_Term_doExpr_parenthesizer__11";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doDebugAssert._regBuiltin.Lean.Parser.Term.doDebugAssert.parenthesizer_11`
+    #[slot]
     pub fn do_debug_assert_parenthesizer_11() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doDebugAssert___regBuiltin_Lean_Parser_Term_doDebugAssert_parenthesizer__11";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doSeq._regBuiltin.Lean.Parser.Term.doSeq.docString_1`
+    #[slot]
     pub fn doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doSeq___regBuiltin_Lean_Parser_Term_doSeq_docString__1";
     /// `Lean.Parser.Term.doUnless.formatter`
+    #[slot]
     pub fn do_unless_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doUnless_formatter"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doFor._regBuiltin.Lean.Parser.Term.doForDecl.formatter_9`
+    #[slot]
     pub fn do_for_decl_formatter_9() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doFor___regBuiltin_Lean_Parser_Term_doForDecl_formatter__9";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doLet._regBuiltin.Lean.Parser.Term.doLet.parenthesizer_11`
+    #[slot]
     pub fn do_let_parenthesizer_11() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doLet___regBuiltin_Lean_Parser_Term_doLet_parenthesizer__11";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doLetExpr._regBuiltin.Lean.Parser.Term.doLetExpr_1`
+    #[slot]
     pub fn do_let_expr_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doLetExpr___regBuiltin_Lean_Parser_Term_doLetExpr__1";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doAssertion._regBuiltin.Lean.Parser.Term.doAssertion.docString_3`
+    #[slot]
     pub fn do_assertion_doc_string_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doAssertion___regBuiltin_Lean_Parser_Term_doAssertion_docString__3";
     /// `Lean.Parser.Term.doFinally.formatter`
+    #[slot]
     pub fn do_finally_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doFinally_formatter"(m..4);
     /// `Lean.Parser.Term.notFollowedByRedefinedTermToken.formatter`
+    #[slot]
     pub fn not_followed_by_redefined_term_token_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_notFollowedByRedefinedTermToken_formatter"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doLetMetaExpr._regBuiltin.Lean.Parser.Term.doLetMetaExpr.parenthesizer_11`
+    #[slot]
     pub fn do_let_meta_expr_parenthesizer_11() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doLetMetaExpr___regBuiltin_Lean_Parser_Term_doLetMetaExpr_parenthesizer__11";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doReturn._regBuiltin.Lean.Parser.Term.doReturn.declRange_5`
+    #[slot]
     pub fn do_return_decl_range_5() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doReturn___regBuiltin_Lean_Parser_Term_doReturn_declRange__5";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doDbgTrace._regBuiltin.Lean.Parser.Term.doDbgTrace.docString_3`
+    #[slot]
     pub fn do_dbg_trace_doc_string_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doDbgTrace___regBuiltin_Lean_Parser_Term_doDbgTrace_docString__3";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doRepeat._regBuiltin.Lean.Parser.Term.doRepeat.formatter_5`
+    #[slot]
     pub fn do_repeat_formatter_5() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doRepeat___regBuiltin_Lean_Parser_Term_doRepeat_formatter__5";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doReassign._regBuiltin.Lean.Parser.Term.doReassign.declRange_3`
+    #[slot]
     pub fn do_reassign_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doReassign___regBuiltin_Lean_Parser_Term_doReassign_declRange__3";
     /// `Lean.Parser.Term.optMetaFalse.formatter`
+    #[slot]
     pub fn opt_meta_false_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_optMetaFalse_formatter"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doAssertion._regBuiltin.Lean.Parser.Term.doAssertion_1`
+    #[slot]
     pub fn do_assertion_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doAssertion___regBuiltin_Lean_Parser_Term_doAssertion__1";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doIf._regBuiltin.Lean.Parser.Term.doIfLetPure.formatter_7`
+    #[slot]
     pub fn do_if_let_pure_formatter_7() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doIf___regBuiltin_Lean_Parser_Term_doIfLetPure_formatter__7";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.termFor._regBuiltin.Lean.Parser.Term.termFor.formatter_7`
+    #[slot]
     pub fn term_for_formatter_7() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_termFor___regBuiltin_Lean_Parser_Term_termFor_formatter__7";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.do._regBuiltin.Lean.Parser.Term.do_1`
+    #[slot]
     pub fn do_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_do___regBuiltin_Lean_Parser_Term_do__1";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.termReturn._regBuiltin.Lean.Parser.Term.termReturn.declRange_5`
+    #[slot]
     pub fn term_return_decl_range_5() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_termReturn___regBuiltin_Lean_Parser_Term_termReturn_declRange__5";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doLetExpr._regBuiltin.Lean.Parser.Term.doLetExpr.formatter_7`
+    #[slot]
     pub fn do_let_expr_formatter_7() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doLetExpr___regBuiltin_Lean_Parser_Term_doLetExpr_formatter__7";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.do._regBuiltin.Lean.Parser.Term.do.declRange_3`
+    #[slot]
     pub fn r_do_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_do___regBuiltin_Lean_Parser_Term_do_declRange__3";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doNested._regBuiltin.Lean.Parser.Term.doNested.formatter_7`
+    #[slot]
     pub fn do_nested_formatter_7() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doNested___regBuiltin_Lean_Parser_Term_doNested_formatter__7";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doSeq._regBuiltin.Lean.Parser.Term.doSeqBracketed.formatter_7`
+    #[slot]
     pub fn do_seq_bracketed_formatter_7() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doSeq___regBuiltin_Lean_Parser_Term_doSeqBracketed_formatter__7";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doLetExpr._regBuiltin.Lean.Parser.Term.doLetExpr.declRange_3`
+    #[slot]
     pub fn do_let_expr_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doLetExpr___regBuiltin_Lean_Parser_Term_doLetExpr_declRange__3";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doAssert._regBuiltin.Lean.Parser.Term.doAssert_1`
+    #[slot]
     pub fn do_assert_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doAssert___regBuiltin_Lean_Parser_Term_doAssert__1";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doFor._regBuiltin.Lean.Parser.Term.doLoopDecreasing.parenthesizer_33`
+    #[slot]
     pub fn parenthesizer_33() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doFor___regBuiltin_Lean_Parser_Term_doLoopDecreasing_parenthesizer__33";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doDbgTrace._regBuiltin.Lean.Parser.Term.doDbgTrace_1`
+    #[slot]
     pub fn do_dbg_trace_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doDbgTrace___regBuiltin_Lean_Parser_Term_doDbgTrace__1";
     /// `Lean.Parser.Term.doLetElse.parenthesizer`
+    #[slot]
     pub fn do_let_else_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doLetElse_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doIf._regBuiltin.Lean.Parser.Term.doIfLetBind.formatter_11`
+    #[slot]
     pub fn do_if_let_bind_formatter_11() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doIf___regBuiltin_Lean_Parser_Term_doIfLetBind_formatter__11";
     /// `Lean.Parser.Term.doMatchExprAlts.formatter`
+    #[slot]
     pub fn do_match_expr_alts_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doMatchExprAlts_formatter"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doHave._regBuiltin.Lean.Parser.Term.doHave.parenthesizer_11`
+    #[slot]
     pub fn do_have_parenthesizer_11() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doHave___regBuiltin_Lean_Parser_Term_doHave_parenthesizer__11";
     /// `Lean.Parser.Term.doIf.parenthesizer`
+    #[slot]
     pub fn do_if_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doIf_parenthesizer"(m..4);
     /// `Lean.Parser.Term.doLet.formatter`
+    #[slot]
     pub fn do_let_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doLet_formatter"(m..4);
     /// `Lean.Parser.Term.doPatDecl.formatter`
+    #[slot]
     pub fn do_pat_decl_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doPatDecl_formatter"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doForward._regBuiltin.Lean.Parser.Term.doForward.docString_3`
+    #[slot]
     pub fn do_forward_doc_string_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doForward___regBuiltin_Lean_Parser_Term_doForward_docString__3";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doRepeatUntil._regBuiltin.Lean.Parser.Term.doRepeatUntil_1`
+    #[slot]
     pub fn do_repeat_until_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doRepeatUntil___regBuiltin_Lean_Parser_Term_doRepeatUntil__1";
     /// `Lean.Parser.Term.doIfCond.parenthesizer`
+    #[slot]
     pub fn do_if_cond_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doIfCond_parenthesizer"(m..4);
     /// `Lean.Parser.Term.doExpr.formatter`
+    #[slot]
     pub fn do_expr_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doExpr_formatter"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doAssertion._regBuiltin.Lean.Parser.Term.doAssertion.formatter_7`
+    #[slot]
     pub fn do_assertion_formatter_7() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doAssertion___regBuiltin_Lean_Parser_Term_doAssertion_formatter__7";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doExpr._regBuiltin.Lean.Parser.Term.doExpr_1`
+    #[slot]
     pub fn do_expr_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doExpr___regBuiltin_Lean_Parser_Term_doExpr__1";
     /// `Lean.Parser.Term.doLetMetaExpr.formatter`
+    #[slot]
     pub fn do_let_meta_expr_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doLetMetaExpr_formatter"(m..4);
     /// `Lean.Parser.Term.doMatch.parenthesizer`
+    #[slot]
     pub fn do_match_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doMatch_parenthesizer"(m..4);
     /// `Lean.Parser.Term.doReturn.formatter`
+    #[slot]
     pub fn do_return_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doReturn_formatter"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doLetArrow._regBuiltin.Lean.Parser.Term.doPatDecl.parenthesizer_23`
+    #[slot]
     pub fn do_pat_decl_parenthesizer_23() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doLetArrow___regBuiltin_Lean_Parser_Term_doPatDecl_parenthesizer__23";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.do._regBuiltin.Lean.Parser.Term.do.parenthesizer_11`
+    #[slot]
     pub fn r_do_parenthesizer_11() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_do___regBuiltin_Lean_Parser_Term_do_parenthesizer__11";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.termReturn._regBuiltin.Lean.Parser.Term.termReturn.parenthesizer_13`
+    #[slot]
     pub fn term_return_parenthesizer_13() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_termReturn___regBuiltin_Lean_Parser_Term_termReturn_parenthesizer__13";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.termReturn._regBuiltin.Lean.Parser.Term.termReturn.docString_3`
+    #[slot]
     pub fn term_return_doc_string_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_termReturn___regBuiltin_Lean_Parser_Term_termReturn_docString__3";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doIf._regBuiltin.Lean.Parser.Term.doIf.parenthesizer_51`
+    #[slot]
     pub fn parenthesizer_51() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doIf___regBuiltin_Lean_Parser_Term_doIf_parenthesizer__51";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doReturn._regBuiltin.Lean.Parser.Term.doReturn_1`
+    #[slot]
     pub fn do_return_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doReturn___regBuiltin_Lean_Parser_Term_doReturn__1";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.do._regBuiltin.Lean.Parser.Term.do.formatter_7`
+    #[slot]
     pub fn r_do_formatter_7() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_do___regBuiltin_Lean_Parser_Term_do_formatter__7";
     /// `Lean.Parser.Term.doSeqItem.parenthesizer`
+    #[slot]
     pub fn do_seq_item_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doSeqItem_parenthesizer"(m..4);
     /// `Lean.Parser.doElemParser`
+    #[slot]
     pub fn do_elem_parser(rbp0: lean_obj::Nat) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_doElemParser";
     /// `Lean.Parser.Term.doTry.parenthesizer`
+    #[slot]
     pub fn do_try_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doTry_parenthesizer"(m..4);
     /// `Lean.Parser.Term.do.formatter`
+    #[slot]
     pub fn r_do_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_do_formatter"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doTry._regBuiltin.Lean.Parser.Term.doTry.formatter_19`
+    #[slot]
     pub fn do_try_formatter_19() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doTry___regBuiltin_Lean_Parser_Term_doTry_formatter__19";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doReturn._regBuiltin.Lean.Parser.Term.doReturn.docString_3`
+    #[slot]
     pub fn do_return_doc_string_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doReturn___regBuiltin_Lean_Parser_Term_doReturn_docString__3";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doLetArrow._regBuiltin.Lean.Parser.Term.doLetArrow.formatter_15`
+    #[slot]
     pub fn do_let_arrow_formatter_15() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doLetArrow___regBuiltin_Lean_Parser_Term_doLetArrow_formatter__15";
     /// `Lean.Parser.Term.doAssert.parenthesizer`
+    #[slot]
     pub fn do_assert_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doAssert_parenthesizer"(m..4);
     /// `Lean.Parser.Term.doLetArrow.formatter`
+    #[slot]
     pub fn do_let_arrow_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doLetArrow_formatter"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doRepeatUntil._regBuiltin.Lean.Parser.Term.doRepeatUntil.parenthesizer_9`
+    #[slot]
     pub fn do_repeat_until_parenthesizer_9() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doRepeatUntil___regBuiltin_Lean_Parser_Term_doRepeatUntil_parenthesizer__9";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doBreak._regBuiltin.Lean.Parser.Term.doBreak.docString_3`
+    #[slot]
     pub fn do_break_doc_string_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doBreak___regBuiltin_Lean_Parser_Term_doBreak_docString__3";
     /// `Lean.Parser.Term.doCatch.formatter`
+    #[slot]
     pub fn do_catch_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doCatch_formatter"(m..4);
     /// `Lean.Parser.Term.doErased.formatter`
+    #[slot]
     pub fn do_erased_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doErased_formatter"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.termReturn._regBuiltin.Lean.Parser.Term.termReturn_1`
+    #[slot]
     pub fn term_return_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_termReturn___regBuiltin_Lean_Parser_Term_termReturn__1";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doSeq._regBuiltin.Lean.Parser.Term.doSeqItem.formatter_3`
+    #[slot]
     pub fn formatter_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doSeq___regBuiltin_Lean_Parser_Term_doSeqItem_formatter__3";
     /// `Lean.Parser.Term.doLetElse.formatter`
+    #[slot]
     pub fn do_let_else_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doLetElse_formatter"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doIf._regBuiltin.Lean.Parser.Term.doIfLetPure.parenthesizer_31`
+    #[slot]
     pub fn do_if_let_pure_parenthesizer_31() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doIf___regBuiltin_Lean_Parser_Term_doIfLetPure_parenthesizer__31";
     /// `Lean.Parser.Term.letIdDeclNoBinders.parenthesizer`
+    #[slot]
     pub fn let_id_decl_no_binders_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_letIdDeclNoBinders_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doTry._regBuiltin.Lean.Parser.Term.doCatch.formatter_7`
+    #[slot]
     pub fn do_catch_formatter_7() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doTry___regBuiltin_Lean_Parser_Term_doCatch_formatter__7";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doMatchExpr._regBuiltin.Lean.Parser.Term.doMatchExpr.parenthesizer_19`
+    #[slot]
     pub fn do_match_expr_parenthesizer_19() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doMatchExpr___regBuiltin_Lean_Parser_Term_doMatchExpr_parenthesizer__19";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.termUnless._regBuiltin.Lean.Parser.Term.termUnless.declRange_5`
+    #[slot]
     pub fn term_unless_decl_range_5() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_termUnless___regBuiltin_Lean_Parser_Term_termUnless_declRange__5";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doMatch._regBuiltin.Lean.Parser.Term.doMatch_1`
+    #[slot]
     pub fn do_match_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doMatch___regBuiltin_Lean_Parser_Term_doMatch__1";
     /// `Lean.Parser.Term.doIdbg.parenthesizer`
+    #[slot]
     pub fn do_idbg_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doIdbg_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.nestedAction._regBuiltin.Lean.Parser.Term.nestedAction_1`
+    #[slot]
     pub fn nested_action_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_nestedAction___regBuiltin_Lean_Parser_Term_nestedAction__1";
     /// `Lean.Parser.Term.dependentParam.formatter`
+    #[slot]
     pub fn dependent_param_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_dependentParam_formatter"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doLetArrow._regBuiltin.Lean.Parser.Term.doIdDecl.parenthesizer_19`
+    #[slot]
     pub fn do_id_decl_parenthesizer_19() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doLetArrow___regBuiltin_Lean_Parser_Term_doIdDecl_parenthesizer__19";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doIf._regBuiltin.Lean.Parser.Term.doIf.formatter_27`
+    #[slot]
     pub fn formatter_27() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doIf___regBuiltin_Lean_Parser_Term_doIf_formatter__27";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doLetElse._regBuiltin.Lean.Parser.Term.doLetElse_1`
+    #[slot]
     pub fn do_let_else_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doLetElse___regBuiltin_Lean_Parser_Term_doLetElse__1";
     /// `Lean.Parser.Term.doIdbg.formatter`
+    #[slot]
     pub fn do_idbg_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doIdbg_formatter"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doReassignArrow._regBuiltin.Lean.Parser.Term.doReassignArrow.declRange_3`
+    #[slot]
     pub fn do_reassign_arrow_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doReassignArrow___regBuiltin_Lean_Parser_Term_doReassignArrow_declRange__3";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doDebugAssert._regBuiltin.Lean.Parser.Term.doDebugAssert.formatter_7`
+    #[slot]
     pub fn do_debug_assert_formatter_7() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doDebugAssert___regBuiltin_Lean_Parser_Term_doDebugAssert_formatter__7";
     /// `Lean.Parser.Term.doLet.parenthesizer`
+    #[slot]
     pub fn do_let_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doLet_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doReassign._regBuiltin.Lean.Parser.Term.doReassign.formatter_9`
+    #[slot]
     pub fn do_reassign_formatter_9() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doReassign___regBuiltin_Lean_Parser_Term_doReassign_formatter__9";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doErased._regBuiltin.Lean.Parser.Term.letIdDeclNoBinders.formatter_7`
+    #[slot]
     pub fn let_id_decl_no_binders_formatter_7() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doErased___regBuiltin_Lean_Parser_Term_letIdDeclNoBinders_formatter__7";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doTry._regBuiltin.Lean.Parser.Term.doCatch.parenthesizer_23`
+    #[slot]
     pub fn do_catch_parenthesizer_23() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doTry___regBuiltin_Lean_Parser_Term_doCatch_parenthesizer__23";
     /// `Lean.Parser.Term.doCatchMatch.parenthesizer`
+    #[slot]
     pub fn do_catch_match_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doCatchMatch_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doTry._regBuiltin.Lean.Parser.Term.doTry_1`
+    #[slot]
     pub fn do_try_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doTry___regBuiltin_Lean_Parser_Term_doTry__1";
     /// `Lean.Parser.Term.doAssertion.formatter`
+    #[slot]
     pub fn do_assertion_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doAssertion_formatter"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doBreak._regBuiltin.Lean.Parser.Term.doBreak.declRange_5`
+    #[slot]
     pub fn do_break_decl_range_5() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doBreak___regBuiltin_Lean_Parser_Term_doBreak_declRange__5";
     /// `Lean.Parser.Term.doForward.parenthesizer`
+    #[slot]
     pub fn do_forward_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doForward_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doLet._regBuiltin.Lean.Parser.Term.doLet.declRange_3`
+    #[slot]
     pub fn do_let_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doLet___regBuiltin_Lean_Parser_Term_doLet_declRange__3";
     /// `Lean.Parser.Term.doHave.parenthesizer`
+    #[slot]
     pub fn do_have_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doHave_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.nestedAction._regBuiltin.Lean.Parser.Term.nestedAction.formatter_9`
+    #[slot]
     pub fn nested_action_formatter_9() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_nestedAction___regBuiltin_Lean_Parser_Term_nestedAction_formatter__9";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doErased._regBuiltin.Lean.Parser.Term.doErased.formatter_11`
+    #[slot]
     pub fn do_erased_formatter_11() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doErased___regBuiltin_Lean_Parser_Term_doErased_formatter__11";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doTry._regBuiltin.Lean.Parser.Term.doFinally.formatter_15`
+    #[slot]
     pub fn do_finally_formatter_15() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doTry___regBuiltin_Lean_Parser_Term_doFinally_formatter__15";
     /// `Lean.Parser.Term.doDbgTrace.parenthesizer`
+    #[slot]
     pub fn do_dbg_trace_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doDbgTrace_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.termUnless._regBuiltin.Lean.Parser.Term.termUnless_1`
+    #[slot]
     pub fn term_unless_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_termUnless___regBuiltin_Lean_Parser_Term_termUnless__1";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.termTry._regBuiltin.Lean.Parser.Term.termTry.parenthesizer_11`
+    #[slot]
     pub fn term_try_parenthesizer_11() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_termTry___regBuiltin_Lean_Parser_Term_termTry_parenthesizer__11";
     /// `Lean.Parser.Term.doIfProp.parenthesizer`
+    #[slot]
     pub fn do_if_prop_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doIfProp_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doFor._regBuiltin.Lean.Parser.Term.doFor.formatter_21`
+    #[slot]
     pub fn formatter_21() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doFor___regBuiltin_Lean_Parser_Term_doFor_formatter__21";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doIf._regBuiltin.Lean.Parser.Term.doIfProp.formatter_19`
+    #[slot]
     pub fn do_if_prop_formatter_19() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doIf___regBuiltin_Lean_Parser_Term_doIfProp_formatter__19";
     /// `Lean.Parser.Term.doIdDecl.parenthesizer`
+    #[slot]
     pub fn do_id_decl_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doIdDecl_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doErased._regBuiltin.Lean.Parser.Term.doErased_1`
+    #[slot]
     pub fn do_erased_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doErased___regBuiltin_Lean_Parser_Term_doErased__1";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doExpr._regBuiltin.Lean.Parser.Term.doExpr.declRange_3`
+    #[slot]
     pub fn do_expr_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doExpr___regBuiltin_Lean_Parser_Term_doExpr_declRange__3";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doRepeat._regBuiltin.Lean.Parser.Term.doRepeat.parenthesizer_9`
+    #[slot]
     pub fn do_repeat_parenthesizer_9() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doRepeat___regBuiltin_Lean_Parser_Term_doRepeat_parenthesizer__9";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doSeq._regBuiltin.Lean.Parser.Term.doSeqIndent.formatter_11`
+    #[slot]
     pub fn do_seq_indent_formatter_11() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doSeq___regBuiltin_Lean_Parser_Term_doSeqIndent_formatter__11";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doNested._regBuiltin.Lean.Parser.Term.doNested.parenthesizer_11`
+    #[slot]
     pub fn do_nested_parenthesizer_11() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doNested___regBuiltin_Lean_Parser_Term_doNested_parenthesizer__11";
     /// `Lean.Parser.Term.doHave.formatter`
+    #[slot]
     pub fn do_have_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doHave_formatter"(m..4);
     /// `Lean.Parser.Term.doIfLet.parenthesizer`
+    #[slot]
     pub fn do_if_let_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doIfLet_parenthesizer"(m..4);
     /// `Lean.Parser.Term.doAssert.formatter`
+    #[slot]
     pub fn do_assert_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doAssert_formatter"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doTry._regBuiltin.Lean.Parser.Term.doFinally.parenthesizer_31`
+    #[slot]
     pub fn do_finally_parenthesizer_31() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doTry___regBuiltin_Lean_Parser_Term_doFinally_parenthesizer__31";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doLetRec._regBuiltin.Lean.Parser.Term.doLetRec.parenthesizer_11`
+    #[slot]
     pub fn do_let_rec_parenthesizer_11() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doLetRec___regBuiltin_Lean_Parser_Term_doLetRec_parenthesizer__11";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doLetRec._regBuiltin.Lean.Parser.Term.doLetRec.declRange_3`
+    #[slot]
     pub fn do_let_rec_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doLetRec___regBuiltin_Lean_Parser_Term_doLetRec_declRange__3";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doIf._regBuiltin.Lean.Parser.Term.doIfLetBind.parenthesizer_35`
+    #[slot]
     pub fn do_if_let_bind_parenthesizer_35() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doIf___regBuiltin_Lean_Parser_Term_doIfLetBind_parenthesizer__35";
     /// `Lean.Parser.Term.doReassignArrow.formatter`
+    #[slot]
     pub fn do_reassign_arrow_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doReassignArrow_formatter"(m..4);
     /// `Lean.Parser.Term.doSeq.formatter`
+    #[slot]
     pub fn do_seq_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doSeq_formatter"(m..4);
     /// `Lean.Parser.Term.doLoopInvariant.formatter`
+    #[slot]
     pub fn do_loop_invariant_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doLoopInvariant_formatter"(m..4);
     /// `Lean.Parser.Term.doForDecl.parenthesizer`
+    #[slot]
     pub fn do_for_decl_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doForDecl_parenthesizer"(m..4);
     /// `Lean.Parser.Term.optMetaFalse.parenthesizer`
+    #[slot]
     pub fn opt_meta_false_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_optMetaFalse_parenthesizer"(m..4);
     /// `Lean.Parser.Term.doForDecl.formatter`
+    #[slot]
     pub fn do_for_decl_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doForDecl_formatter"(m..4);
     /// `Lean.Parser.Term.dependentParam.parenthesizer`
+    #[slot]
     pub fn dependent_param_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_dependentParam_parenthesizer"(m..4);
     /// `Lean.Parser.Term.notFollowedByRedefinedTermToken.parenthesizer`
+    #[slot]
     pub fn not_followed_by_redefined_term_token_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_notFollowedByRedefinedTermToken_parenthesizer"(m..4);
     /// `Lean.Parser.Term.leftArrow.parenthesizer`
+    #[slot]
     pub fn left_arrow_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_leftArrow_parenthesizer"(m..4);
     /// `Lean.Parser.Term.termReturn.formatter`
+    #[slot]
     pub fn term_return_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_termReturn_formatter"(m..4);
     /// `Lean.Parser.Term.doLetExpr.formatter`
+    #[slot]
     pub fn do_let_expr_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doLetExpr_formatter"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doDbgTrace._regBuiltin.Lean.Parser.Term.doDbgTrace.formatter_9`
+    #[slot]
     pub fn do_dbg_trace_formatter_9() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doDbgTrace___regBuiltin_Lean_Parser_Term_doDbgTrace_formatter__9";
     /// `Lean.Parser.Term.doIfProp.formatter`
+    #[slot]
     pub fn do_if_prop_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doIfProp_formatter"(m..4);
     /// `Lean.Parser.Term.doSeqBracketed.parenthesizer`
+    #[slot]
     pub fn do_seq_bracketed_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doSeqBracketed_parenthesizer"(m..4);
     /// `Lean.Parser.Term.doIfLetBind.parenthesizer`
+    #[slot]
     pub fn do_if_let_bind_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doIfLetBind_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doIf._regBuiltin.Lean.Parser.Term.doIfLet.parenthesizer_39`
+    #[slot]
     pub fn parenthesizer_39() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doIf___regBuiltin_Lean_Parser_Term_doIfLet_parenthesizer__39";
     /// `Lean.Parser.Term.doFor.parenthesizer`
+    #[slot]
     pub fn do_for_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doFor_parenthesizer"(m..4);
     /// `Lean.Parser.Term.doIf.formatter`
+    #[slot]
     pub fn do_if_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doIf_formatter"(m..4);
     /// `Lean.Parser.Term.doAssertion.parenthesizer`
+    #[slot]
     pub fn do_assertion_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doAssertion_parenthesizer"(m..4);
     /// `Lean.Parser.Term.doMatchAlts.formatter`
+    #[slot]
     pub fn do_match_alts_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doMatchAlts_formatter"(m..4);
     /// `Lean.Parser.Term.doLetRec.parenthesizer`
+    #[slot]
     pub fn do_let_rec_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doLetRec_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doLetArrow._regBuiltin.Lean.Parser.Term.doPatDecl.formatter_11`
+    #[slot]
     pub fn do_pat_decl_formatter_11() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doLetArrow___regBuiltin_Lean_Parser_Term_doPatDecl_formatter__11";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doContinue._regBuiltin.Lean.Parser.Term.doContinue.formatter_9`
+    #[slot]
     pub fn do_continue_formatter_9() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doContinue___regBuiltin_Lean_Parser_Term_doContinue_formatter__9";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doDebugAssert._regBuiltin.Lean.Parser.Term.doDebugAssert.docString_3`
+    #[slot]
     pub fn do_debug_assert_doc_string_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doDebugAssert___regBuiltin_Lean_Parser_Term_doDebugAssert_docString__3";
     /// `Lean.Parser.Term.doWhile.parenthesizer`
+    #[slot]
     pub fn do_while_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doWhile_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doUnless._regBuiltin.Lean.Parser.Term.doUnless.parenthesizer_11`
+    #[slot]
     pub fn do_unless_parenthesizer_11() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doUnless___regBuiltin_Lean_Parser_Term_doUnless_parenthesizer__11";
     /// `Lean.Parser.Term.leftArrow.formatter`
+    #[slot]
     pub fn left_arrow_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_leftArrow_formatter"(m..4);
     /// `Lean.Parser.Term.termFor.formatter`
+    #[slot]
     pub fn term_for_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_termFor_formatter"(m..4);
     /// `Lean.Parser.Term.doDebugAssert.parenthesizer`
+    #[slot]
     pub fn do_debug_assert_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doDebugAssert_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doWhile._regBuiltin.Lean.Parser.Term.doWhile_1`
+    #[slot]
     pub fn do_while_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doWhile___regBuiltin_Lean_Parser_Term_doWhile__1";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doLetArrow._regBuiltin.Lean.Parser.Term.doLetArrow.declRange_3`
+    #[slot]
     pub fn do_let_arrow_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doLetArrow___regBuiltin_Lean_Parser_Term_doLetArrow_declRange__3";
     /// `Lean.Parser.Term.doFor.formatter`
+    #[slot]
     pub fn do_for_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doFor_formatter"(m..4);
     /// `Lean.Parser.Term.doDbgTrace.formatter`
+    #[slot]
     pub fn do_dbg_trace_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doDbgTrace_formatter"(m..4);
     /// `Lean.Parser.Term.doMatchExprAlts.parenthesizer`
+    #[slot]
     pub fn do_match_expr_alts_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doMatchExprAlts_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doBreak._regBuiltin.Lean.Parser.Term.doBreak.formatter_9`
+    #[slot]
     pub fn do_break_formatter_9() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doBreak___regBuiltin_Lean_Parser_Term_doBreak_formatter__9";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doFor._regBuiltin.Lean.Parser.Term.doLoopInvariant.parenthesizer_29`
+    #[slot]
     pub fn parenthesizer_29() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doFor___regBuiltin_Lean_Parser_Term_doLoopInvariant_parenthesizer__29";
     /// `Lean.Parser.Term.doRepeatUntil.formatter`
+    #[slot]
     pub fn do_repeat_until_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doRepeatUntil_formatter"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doErasedArrow._regBuiltin.Lean.Parser.Term.doErasedArrow_1`
+    #[slot]
     pub fn do_erased_arrow_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doErasedArrow___regBuiltin_Lean_Parser_Term_doErasedArrow__1";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doDebugAssert._regBuiltin.Lean.Parser.Term.doDebugAssert_1`
+    #[slot]
     pub fn do_debug_assert_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doDebugAssert___regBuiltin_Lean_Parser_Term_doDebugAssert__1";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.termReturn._regBuiltin.Lean.Parser.Term.termReturn.formatter_9`
+    #[slot]
     pub fn term_return_formatter_9() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_termReturn___regBuiltin_Lean_Parser_Term_termReturn_formatter__9";
     /// `Lean.Parser.Term.doContinue.formatter`
+    #[slot]
     pub fn do_continue_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doContinue_formatter"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doLetExpr._regBuiltin.Lean.Parser.Term.doLetExpr.parenthesizer_11`
+    #[slot]
     pub fn do_let_expr_parenthesizer_11() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doLetExpr___regBuiltin_Lean_Parser_Term_doLetExpr_parenthesizer__11";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doMatch._regBuiltin.Lean.Parser.Term.doMatch.declRange_3`
+    #[slot]
     pub fn do_match_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doMatch___regBuiltin_Lean_Parser_Term_doMatch_declRange__3";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doAssert._regBuiltin.Lean.Parser.Term.doAssert.declRange_5`
+    #[slot]
     pub fn do_assert_decl_range_5() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doAssert___regBuiltin_Lean_Parser_Term_doAssert_declRange__5";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doLetRec._regBuiltin.Lean.Parser.Term.doLetRec_1`
+    #[slot]
     pub fn do_let_rec_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doLetRec___regBuiltin_Lean_Parser_Term_doLetRec__1";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doWhile._regBuiltin.Lean.Parser.Term.doWhile.parenthesizer_9`
+    #[slot]
     pub fn do_while_parenthesizer_9() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doWhile___regBuiltin_Lean_Parser_Term_doWhile_parenthesizer__9";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doHave._regBuiltin.Lean.Parser.Term.doHave_1`
+    #[slot]
     pub fn do_have_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doHave___regBuiltin_Lean_Parser_Term_doHave__1";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doReassignArrow._regBuiltin.Lean.Parser.Term.doReassignArrow.parenthesizer_11`
+    #[slot]
     pub fn do_reassign_arrow_parenthesizer_11() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doReassignArrow___regBuiltin_Lean_Parser_Term_doReassignArrow_parenthesizer__11";
     /// `Lean.Parser.Term.getDoElems`
+    #[slot]
     pub fn get_do_elems(do_seq0: lean_types::init::prelude::TSyntax) -> lean_obj::LArray<lean_types::init::prelude::TSyntax> = "l_Lean_Parser_Term_getDoElems";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.termTry._regBuiltin.Lean.Parser.Term.termTry_1`
+    #[slot]
     pub fn term_try_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_termTry___regBuiltin_Lean_Parser_Term_termTry__1";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doErased._regBuiltin.Lean.Parser.Term.doErased.parenthesizer_19`
+    #[slot]
     pub fn do_erased_parenthesizer_19() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doErased___regBuiltin_Lean_Parser_Term_doErased_parenthesizer__19";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doContinue._regBuiltin.Lean.Parser.Term.doContinue.docString_3`
+    #[slot]
     pub fn do_continue_doc_string_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doContinue___regBuiltin_Lean_Parser_Term_doContinue_docString__3";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.termUnless._regBuiltin.Lean.Parser.Term.termUnless.parenthesizer_13`
+    #[slot]
     pub fn term_unless_parenthesizer_13() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_termUnless___regBuiltin_Lean_Parser_Term_termUnless_parenthesizer__13";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doIdbg._regBuiltin.Lean.Parser.Term.doIdbg_1`
+    #[slot]
     pub fn do_idbg_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doIdbg___regBuiltin_Lean_Parser_Term_doIdbg__1";
     /// `Lean.Parser.Term.termTry.formatter`
+    #[slot]
     pub fn term_try_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_termTry_formatter"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doErasedArrow._regBuiltin.Lean.Parser.Term.doErasedArrow.parenthesizer_11`
+    #[slot]
     pub fn do_erased_arrow_parenthesizer_11() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doErasedArrow___regBuiltin_Lean_Parser_Term_doErasedArrow_parenthesizer__11";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doMatch._regBuiltin.Lean.Parser.Term.doMatch.parenthesizer_23`
+    #[slot]
     pub fn do_match_parenthesizer_23() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doMatch___regBuiltin_Lean_Parser_Term_doMatch_parenthesizer__23";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doIf._regBuiltin.Lean.Parser.Term.doIf.declRange_3`
+    #[slot]
     pub fn do_if_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doIf___regBuiltin_Lean_Parser_Term_doIf_declRange__3";
     /// `Lean.Parser.Term.termFor.parenthesizer`
+    #[slot]
     pub fn term_for_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_termFor_parenthesizer"(m..4);
     /// `Lean.Parser.Term.doMatchExpr.formatter`
+    #[slot]
     pub fn do_match_expr_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doMatchExpr_formatter"(m..4);
     /// `Lean.Parser.Term.do.parenthesizer`
+    #[slot]
     pub fn r_do_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_do_parenthesizer"(m..4);
     /// `Lean.Parser.Term.doLoopDecreasing.parenthesizer`
+    #[slot]
     pub fn do_loop_decreasing_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doLoopDecreasing_parenthesizer"(m..4);
     /// `Lean.Parser.Term.doReassign.parenthesizer`
+    #[slot]
     pub fn do_reassign_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doReassign_parenthesizer"(m..4);
     /// `Lean.Parser.Term.letIdDeclNoBinders.formatter`
+    #[slot]
     pub fn let_id_decl_no_binders_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_letIdDeclNoBinders_formatter"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doTry._regBuiltin.Lean.Parser.Term.doTry.parenthesizer_35`
+    #[slot]
     pub fn do_try_parenthesizer_35() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doTry___regBuiltin_Lean_Parser_Term_doTry_parenthesizer__35";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doWhile._regBuiltin.Lean.Parser.Term.doWhile.formatter_5`
+    #[slot]
     pub fn do_while_formatter_5() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doWhile___regBuiltin_Lean_Parser_Term_doWhile_formatter__5";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.termFor._regBuiltin.Lean.Parser.Term.termFor.parenthesizer_11`
+    #[slot]
     pub fn term_for_parenthesizer_11() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_termFor___regBuiltin_Lean_Parser_Term_termFor_parenthesizer__11";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doUnless._regBuiltin.Lean.Parser.Term.doUnless.declRange_3`
+    #[slot]
     pub fn do_unless_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doUnless___regBuiltin_Lean_Parser_Term_doUnless_declRange__3";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doReassign._regBuiltin.Lean.Parser.Term.doReassign_1`
+    #[slot]
     pub fn do_reassign_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doReassign___regBuiltin_Lean_Parser_Term_doReassign__1";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doTry._regBuiltin.Lean.Parser.Term.doCatchMatch.formatter_11`
+    #[slot]
     pub fn do_catch_match_formatter_11() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doTry___regBuiltin_Lean_Parser_Term_doCatchMatch_formatter__11";
     /// `Lean.Parser.Term.doErasedArrow.parenthesizer`
+    #[slot]
     pub fn do_erased_arrow_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doErasedArrow_parenthesizer"(m..4);
     /// `Lean.Parser.Term.doErasedArrow.formatter`
+    #[slot]
     pub fn do_erased_arrow_formatter(m: &mut lean_types::monad::FormatterM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doErasedArrow_formatter"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doIdbg._regBuiltin.Lean.Parser.Term.doIdbg.docString_3`
+    #[slot]
     pub fn do_idbg_doc_string_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doIdbg___regBuiltin_Lean_Parser_Term_doIdbg_docString__3";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doMatchExpr._regBuiltin.Lean.Parser.Term.doMatchExpr.formatter_11`
+    #[slot]
     pub fn do_match_expr_formatter_11() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doMatchExpr___regBuiltin_Lean_Parser_Term_doMatchExpr_formatter__11";
     /// `Lean.Parser.Term.doLetMetaExpr.parenthesizer`
+    #[slot]
     pub fn do_let_meta_expr_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_doLetMetaExpr_parenthesizer"(m..4);
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.nestedAction._regBuiltin.Lean.Parser.Term.nestedAction.parenthesizer_17`
+    #[slot]
     pub fn nested_action_parenthesizer_17() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_nestedAction___regBuiltin_Lean_Parser_Term_nestedAction_parenthesizer__17";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doReturn._regBuiltin.Lean.Parser.Term.doReturn.formatter_9`
+    #[slot]
     pub fn do_return_formatter_9() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doReturn___regBuiltin_Lean_Parser_Term_doReturn_formatter__9";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doIf._regBuiltin.Lean.Parser.Term.doIfLet.formatter_15`
+    #[slot]
     pub fn do_if_let_formatter_15() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doIf___regBuiltin_Lean_Parser_Term_doIfLet_formatter__15";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doAssert._regBuiltin.Lean.Parser.Term.doAssert.docString_3`
+    #[slot]
     pub fn do_assert_doc_string_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doAssert___regBuiltin_Lean_Parser_Term_doAssert_docString__3";
     /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.doErasedArrow._regBuiltin.Lean.Parser.Term.doErasedArrow.docString_3`
+    #[slot]
     pub fn do_erased_arrow_doc_string_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Parser_Do_0__Lean_Parser_Term_doErasedArrow___regBuiltin_Lean_Parser_Term_doErasedArrow_docString__3";
 }
 lean_obj::global! {

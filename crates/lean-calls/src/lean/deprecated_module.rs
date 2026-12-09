@@ -21,10 +21,13 @@
 // skipped `_private.Lean.DeprecatedModule.0.Lean.initFn._closed_1._@.Lean.DeprecatedModule.3390955509._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.Environment.getDeprecatedModuleByIdx?`
+    #[slot]
     pub fn get_deprecated_module_by_idx_q(env0: &lean_types::lean::environment::LeanEnvironment, idx1: &lean_obj::Nat) -> lean_types::Option<lean_types::lean::deprecated_module::DeprecatedModuleEntry> = "l_Lean_Environment_getDeprecatedModuleByIdx_x3f";
     /// `Lean.formatDeprecatedModuleWarning`
+    #[slot]
     pub fn format_deprecated_module_warning(env0: &lean_types::lean::environment::LeanEnvironment, idx1: &lean_obj::Nat, mod_name2: lean_types::init::prelude::Name, entry3: lean_types::lean::deprecated_module::DeprecatedModuleEntry) -> lean_obj::LString = "l_Lean_formatDeprecatedModuleWarning";
     /// `Lean.Environment.setDeprecatedModule`
+    #[slot]
     pub fn set_deprecated_module(entry0: lean_types::Option<lean_types::lean::deprecated_module::DeprecatedModuleEntry>, env1: lean_types::lean::environment::LeanEnvironment) -> lean_types::lean::environment::LeanEnvironment = "l_Lean_Environment_setDeprecatedModule";
 }
 lean_obj::global! {

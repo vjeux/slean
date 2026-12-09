@@ -2,11 +2,15 @@
 // `Lean.Meta.Tactic.Grind.Arith.CommRing.Reify`: 4 imports.
 lean_obj::import! {
     /// `Lean.Meta.Grind.Arith.CommRing.reify?`
+    #[slot]
     pub fn reify_q(m: &mut lean_types::monad::RingM<'_>, e0: lean_types::lean::expr::Expr, skip_var1: bool) -> core::result::Result<lean_types::Option<lean_types::init::grind::ring::comm_solver::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_reify_x3f"(e0, skip_var1, m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.ncsreify?`
+    #[slot]
     pub fn ncsreify_q(m: &mut lean_types::monad::NonCommSemiringM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::init::grind::ring::comm_solver::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_ncsreify_x3f"(e0, m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.ncreify?`
+    #[slot]
     pub fn ncreify_q(m: &mut lean_types::monad::NonCommRingM<'_>, e0: lean_types::lean::expr::Expr, skip_var1: bool) -> core::result::Result<lean_types::Option<lean_types::init::grind::ring::comm_solver::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_ncreify_x3f"(e0, skip_var1, m..11);
     /// `Lean.Meta.Grind.Arith.CommRing.sreify?`
+    #[slot]
     pub fn sreify_q(m: &mut lean_types::monad::SemiringM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::init::grind::ring::comm_solver::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_sreify_x3f"(e0, m..11);
 }

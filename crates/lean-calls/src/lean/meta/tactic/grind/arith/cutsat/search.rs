@@ -3,98 +3,145 @@
 // skipped `Lean.Meta.Grind.Arith.Cutsat.FindIntValResult.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Search.0.Lean.Meta.Grind.Arith.Cutsat.traceActiveCnstrs`
+    #[slot]
     pub fn trace_active_cnstrs(m: &mut lean_types::monad::GoalM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Search_0__Lean_Meta_Grind_Arith_Cutsat_traceActiveCnstrs"(m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Search.0.Lean.Meta.Grind.Arith.Cutsat.skipAssignment`
+    #[slot]
     pub fn skip_assignment(m: &mut lean_types::monad::GoalM<'_>, x0: &lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Search_0__Lean_Meta_Grind_Arith_Cutsat_skipAssignment"(x0, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.tightUsingDvd`
+    #[slot]
     pub fn tight_using_dvd(m: &mut lean_types::monad::GoalM<'_>, c0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr, dvd_q1: lean_types::Option<lean_types::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstr>) -> core::result::Result<lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_tightUsingDvd"(c0, dvd_q1, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.inDiseqValues`
+    #[slot]
     pub fn in_diseq_values(v0: &lean_obj::Int, dvals1: &lean_obj::LArray<lean_types::Prod<lean_types::init::data::rat::basic::Rat, lean_types::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstr>>) -> bool = "l_Lean_Meta_Grind_Arith_Cutsat_inDiseqValues";
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Search.0.Lean.Meta.Grind.Arith.Cutsat.checkIsNextVar`
+    #[slot]
     pub fn check_is_next_var(m: &mut lean_types::monad::GoalM<'_>, x0: &lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Search_0__Lean_Meta_Grind_Arith_Cutsat_checkIsNextVar"(x0, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Search.0.Lean.Meta.Grind.Arith.Cutsat.setAssignment`
+    #[slot]
     pub fn set_assignment(m: &mut lean_types::monad::GoalM<'_>, x0: &lean_obj::Nat, v1: lean_types::init::data::rat::basic::Rat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Search_0__Lean_Meta_Grind_Arith_Cutsat_setAssignment"(x0, v1, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.processVar`
+    #[slot]
     pub fn process_var(m: &mut lean_types::monad::SearchM<'_>, x0: &lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_processVar"(x0, m..12 scalar(0));
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Search.0.Lean.Meta.Grind.Arith.Cutsat.searchAssignmentMain`
+    #[slot]
     pub fn search_assignment_main(m: &mut lean_types::monad::SearchM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Search_0__Lean_Meta_Grind_Arith_Cutsat_searchAssignmentMain"(m..12 scalar(0));
     /// `Lean.Meta.Grind.Arith.Cutsat.resolveCooperDiseq`
+    #[slot]
     pub fn resolve_cooper_diseq(m: &mut lean_types::monad::SearchM<'_>, c10: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstr, c21: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr, c3_q2: lean_types::Option<lean_types::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstr>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_resolveCooperDiseq"(c10, c21, c3_q2, m..12 scalar(0));
     /// `Lean.Meta.Grind.Arith.Cutsat.hasAssignment`
+    #[slot]
     pub fn has_assignment(m: &mut lean_types::monad::GoalM<'_>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_hasAssignment"(m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.check`
+    #[slot]
     pub fn check(m: &mut lean_types::monad::GoalM<'_>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_check"(m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.resolveCooper`
+    #[slot]
     pub fn resolve_cooper(m: &mut lean_types::monad::SearchM<'_>, c10: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr, c21: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_resolveCooper"(c10, c21, m..12 scalar(0));
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Search.0.Lean.Meta.Grind.Arith.Cutsat.assignElimVars`
+    #[slot]
     pub fn assign_elim_vars(m: &mut lean_types::monad::GoalM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Search_0__Lean_Meta_Grind_Arith_Cutsat_assignElimVars"(m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.getBestLower?`
+    #[slot]
     pub fn get_best_lower_q(m: &mut lean_types::monad::GoalM<'_>, x0: &lean_obj::Nat, dvd_q1: lean_types::Option<lean_types::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstr>) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::init::data::rat::basic::Rat, lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_getBestLower_x3f"(x0, dvd_q1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Search.0.Lean.Meta.Grind.Arith.Cutsat.assignElimVars.go`
+    #[slot]
     pub fn assign_elim_vars_go(m: &mut lean_types::monad::GoalM<'_>, xs0: lean_types::List<lean_obj::Nat>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Search_0__Lean_Meta_Grind_Arith_Cutsat_assignElimVars_go"(xs0, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.DvdSolution.geAvoiding`
+    #[slot]
     pub fn ge_avoiding(s0: &lean_types::lean::meta::tactic::grind::arith::cutsat::search::DvdSolution, v1: lean_obj::Int, dvals2: &lean_obj::LArray<lean_types::Prod<lean_types::init::data::rat::basic::Rat, lean_types::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstr>>) -> lean_obj::Int = "l_Lean_Meta_Grind_Arith_Cutsat_DvdSolution_geAvoiding";
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Search.0.Lean.Meta.Grind.Arith.Cutsat.findIntVal.go`
+    #[slot]
     pub fn find_int_val_go(s0: &lean_types::lean::meta::tactic::grind::arith::cutsat::search::DvdSolution, upper1: &lean_obj::Int, dvals2: &lean_obj::LArray<lean_types::Prod<lean_types::init::data::rat::basic::Rat, lean_types::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstr>>, v3: lean_obj::Int) -> lean_types::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResult = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Search_0__Lean_Meta_Grind_Arith_Cutsat_findIntVal_go";
     /// `Lean.Meta.Grind.Arith.Cutsat.FindIntValResult.found.elim`
+    #[slot]
     pub fn found_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResult, found3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_Arith_Cutsat_FindIntValResult_found_elim"(_, t1, _, found3);
     /// `Lean.Meta.Grind.Arith.Cutsat.searchAssignment`
+    #[slot]
     pub fn search_assignment(m: &mut lean_types::monad::GoalM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_searchAssignment"(m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.FindIntValResult.diseq.elim`
+    #[slot]
     pub fn diseq_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResult, diseq3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_Arith_Cutsat_FindIntValResult_diseq_elim"(_, t1, _, diseq3);
     /// `Lean.Meta.Grind.Arith.Cutsat.FindIntValResult.ctorElim`
+    #[slot]
     pub fn ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResult, k4: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_Arith_Cutsat_FindIntValResult_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Meta.Grind.Arith.Cutsat.findIntVal`
+    #[slot]
     pub fn find_int_val(s0: &lean_types::lean::meta::tactic::grind::arith::cutsat::search::DvdSolution, lower1: &lean_obj::Int, upper2: &lean_obj::Int, dvals3: &lean_obj::LArray<lean_types::Prod<lean_types::init::data::rat::basic::Rat, lean_types::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstr>>) -> lean_types::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResult = "l_Lean_Meta_Grind_Arith_Cutsat_findIntVal";
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Search.0.Lean.Meta.Grind.Arith.Cutsat.resetDecisionStack`
+    #[slot]
     pub fn reset_decision_stack(m: &mut lean_types::monad::SearchM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Search_0__Lean_Meta_Grind_Arith_Cutsat_resetDecisionStack"(m..12 scalar(0));
     /// `Lean.Meta.Grind.Arith.Cutsat.resolveRealLowerUpperConflict`
+    #[slot]
     pub fn resolve_real_lower_upper_conflict(m: &mut lean_types::monad::GoalM<'_>, c10: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr, c21: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_resolveRealLowerUpperConflict"(c10, c21, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Search.0.Lean.Meta.Grind.Arith.Cutsat.searchQLiaAssignment`
+    #[slot]
     pub fn search_q_lia_assignment(m: &mut lean_types::monad::GoalM<'_>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Search_0__Lean_Meta_Grind_Arith_Cutsat_searchQLiaAssignment"(m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.resolveDvdConflict`
+    #[slot]
     pub fn resolve_dvd_conflict(m: &mut lean_types::monad::GoalM<'_>, c0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_resolveDvdConflict"(c0, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.getDiseqValues`
+    #[slot]
     pub fn get_diseq_values(m: &mut lean_types::monad::SearchM<'_>, x0: &lean_obj::Nat) -> core::result::Result<lean_obj::LArray<lean_types::Prod<lean_types::init::data::rat::basic::Rat, lean_types::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstr>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_getDiseqValues"(x0, m..12 scalar(0));
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Search.0.Lean.Meta.Grind.Arith.Cutsat.traceAssignment`
+    #[slot]
     pub fn trace_assignment(m: &mut lean_types::monad::GoalM<'_>, x0: &lean_obj::Nat, v1: lean_types::init::data::rat::basic::Rat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Search_0__Lean_Meta_Grind_Arith_Cutsat_traceAssignment"(x0, v1, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.FindIntValResult.dvd.elim`
+    #[slot]
     pub fn dvd_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResult, dvd3: T0) -> T0 = "l_Lean_Meta_Grind_Arith_Cutsat_FindIntValResult_dvd_elim"(_, t1, _, dvd3);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Search.0.Lean.Meta.Grind.Arith.Cutsat.findCase`
+    #[slot]
     pub fn find_case(m: &mut lean_types::monad::SearchM<'_>, dec_vars0: &lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>) -> core::result::Result<lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::Case, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Search_0__Lean_Meta_Grind_Arith_Cutsat_findCase"(dec_vars0, m..12 scalar(0));
     /// `Lean.Meta.Grind.Arith.Cutsat.resolveConflict`
+    #[slot]
     pub fn resolve_conflict(m: &mut lean_types::monad::SearchM<'_>, h0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::UnsatProof) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_resolveConflict"(h0, m..12 scalar(0));
     /// `Lean.Meta.Grind.Arith.Cutsat.DvdSolution.ge`
+    #[slot]
     pub fn ge(s0: &lean_types::lean::meta::tactic::grind::arith::cutsat::search::DvdSolution, v1: &lean_obj::Int) -> lean_obj::Int = "l_Lean_Meta_Grind_Arith_Cutsat_DvdSolution_ge";
     /// `Lean.Meta.Grind.Arith.Cutsat.resolveCooperPred`
+    #[slot]
     pub fn resolve_cooper_pred(m: &mut lean_types::monad::SearchM<'_>, pred0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::CooperSplitPred) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_resolveCooperPred"(pred0, m..12 scalar(0));
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Search.0.Lean.Meta.Grind.Arith.Cutsat.eqCoeffs`
+    #[slot]
     pub fn eq_coeffs(p10: &lean_types::init::data::int::linear::Poly, p21: &lean_types::init::data::int::linear::Poly, neg2: bool) -> bool = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Search_0__Lean_Meta_Grind_Arith_Cutsat_eqCoeffs";
     /// `Lean.Meta.Grind.Arith.Cutsat.DvdSolution.leAvoiding`
+    #[slot]
     pub fn le_avoiding(s0: &lean_types::lean::meta::tactic::grind::arith::cutsat::search::DvdSolution, v1: lean_obj::Int, dvals2: &lean_obj::LArray<lean_types::Prod<lean_types::init::data::rat::basic::Rat, lean_types::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstr>>) -> lean_obj::Int = "l_Lean_Meta_Grind_Arith_Cutsat_DvdSolution_leAvoiding";
     /// `Lean.Meta.Grind.Arith.Cutsat.DiseqCnstr.split`
+    #[slot]
     pub fn split(m: &mut lean_types::monad::SearchM<'_>, c0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstr) -> core::result::Result<lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstr_split"(c0, m..12 scalar(0));
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Search.0.Lean.Meta.Grind.Arith.Cutsat.searchLiaAssignment`
+    #[slot]
     pub fn search_lia_assignment(m: &mut lean_types::monad::GoalM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Search_0__Lean_Meta_Grind_Arith_Cutsat_searchLiaAssignment"(m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.getBestUpper?`
+    #[slot]
     pub fn get_best_upper_q(m: &mut lean_types::monad::GoalM<'_>, x0: &lean_obj::Nat, dvd_q1: lean_types::Option<lean_types::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstr>) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::init::data::rat::basic::Rat, lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_getBestUpper_x3f"(x0, dvd_q1, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.CooperSplit.assert`
+    #[slot]
     pub fn assert(m: &mut lean_types::monad::GoalM<'_>, cs0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::CooperSplit) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_CooperSplit_assert"(cs0, m..10);
     /// `Lean.Meta.Grind.Arith.Cutsat.findDiseq?`
+    #[slot]
     pub fn find_diseq_q(v0: &lean_obj::Int, dvals1: &lean_obj::LArray<lean_types::Prod<lean_types::init::data::rat::basic::Rat, lean_types::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstr>>) -> lean_types::Option<lean_types::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstr> = "l_Lean_Meta_Grind_Arith_Cutsat_findDiseq_x3f";
     /// `Lean.Meta.Grind.Arith.Cutsat.findRatVal`
+    #[slot]
     pub fn find_rat_val(lower0: lean_types::init::data::rat::basic::Rat, upper1: lean_types::init::data::rat::basic::Rat, diseq_vals2: &lean_obj::LArray<lean_types::Prod<lean_types::init::data::rat::basic::Rat, lean_types::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstr>>) -> lean_types::init::data::rat::basic::Rat = "l_Lean_Meta_Grind_Arith_Cutsat_findRatVal";
     /// `Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.getSolutions?`
+    #[slot]
     pub fn get_solutions_q(m: &mut lean_types::monad::SearchM<'_>, c0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstr) -> core::result::Result<lean_types::Option<lean_types::lean::meta::tactic::grind::arith::cutsat::search::DvdSolution>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstr_getSolutions_x3f"(c0, m..12 scalar(0));
     /// `Lean.Meta.Grind.Arith.Cutsat.resolveRatDiseq`
+    #[slot]
     pub fn resolve_rat_diseq(m: &mut lean_types::monad::SearchM<'_>, c10: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr, c1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_resolveRatDiseq"(c10, c1, m..12 scalar(0));
     /// `Lean.Meta.Grind.Arith.Cutsat.findRatDiseq?`
+    #[slot]
     pub fn find_rat_diseq_q(v0: &lean_types::init::data::rat::basic::Rat, dvals1: &lean_obj::LArray<lean_types::Prod<lean_types::init::data::rat::basic::Rat, lean_types::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstr>>) -> lean_types::Option<lean_types::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstr> = "l_Lean_Meta_Grind_Arith_Cutsat_findRatDiseq_x3f";
     /// `Lean.Meta.Grind.Arith.Cutsat.DvdSolution.le`
+    #[slot]
     pub fn le(s0: &lean_types::lean::meta::tactic::grind::arith::cutsat::search::DvdSolution, v1: &lean_obj::Int) -> lean_obj::Int = "l_Lean_Meta_Grind_Arith_Cutsat_DvdSolution_le";
     /// `Lean.Meta.Grind.Arith.Cutsat.resolveCooperUnary`
+    #[slot]
     pub fn resolve_cooper_unary(m: &mut lean_types::monad::SearchM<'_>, pred0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::CooperSplitPred) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_resolveCooperUnary"(pred0, m..12 scalar(0));
     /// `Lean.Meta.Grind.Arith.Cutsat.resolveCooperDvd`
+    #[slot]
     pub fn resolve_cooper_dvd(m: &mut lean_types::monad::SearchM<'_>, c10: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr, c21: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr, c32: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_resolveCooperDvd"(c10, c21, c32, m..12 scalar(0));
 }
 lean_obj::global! {

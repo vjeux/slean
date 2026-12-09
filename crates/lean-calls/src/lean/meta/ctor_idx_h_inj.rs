@@ -27,10 +27,13 @@
 // skipped `_private.Lean.Meta.CtorIdxHInj.0.Lean.Meta.initFn._lam_1._closed_6._@.Lean.Meta.CtorIdxHInj.1686831688._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `_private.Lean.Meta.CtorIdxHInj.0.Lean.Meta.mkHInjectiveTheorem?`
+    #[slot]
     pub fn mk_h_injective_theorem_q(m: &mut lean_types::monad::MetaM<'_>, thm_name0: lean_types::init::prelude::Name, ind_val1: lean_types::lean::declaration::InductiveVal) -> core::result::Result<lean_types::lean::declaration::TheoremVal, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_CtorIdxHInj_0__Lean_Meta_mkHInjectiveTheorem_x3f"(thm_name0, ind_val1, m..4);
     /// `Lean.Meta.mkCtorIdxHInjTheoremNameFor`
+    #[slot]
     pub fn mk_ctor_idx_h_inj_theorem_name_for(ind_name0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name = "l_Lean_Meta_mkCtorIdxHInjTheoremNameFor";
     /// `_private.Lean.Meta.CtorIdxHInj.0.Lean.Meta.mkHInjectiveTheorem?.repeatIntroSubstRefl`
+    #[slot]
     pub fn repeat_intro_subst_refl(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_CtorIdxHInj_0__Lean_Meta_mkHInjectiveTheorem_x3f_repeatIntroSubstRefl"(mvar_id0, m..4);
 }
 lean_obj::global! {

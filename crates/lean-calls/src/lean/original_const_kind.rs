@@ -25,10 +25,13 @@
 // skipped `_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_._private.Lean.OriginalConstKind.0.Lean.initFn.«_@».Lean.OriginalConstKind.661381987._hygCtx._hyg.2.spec_0`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.getOriginalConstKind?`
+    #[slot]
     pub fn get_original_const_kind_q(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::Boxed<lean_types::lean::environment::ConstantKind>> = "l_Lean_getOriginalConstKind_x3f";
     /// `Lean.wasOriginallyDefn`
+    #[slot]
     pub fn was_originally_defn(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> bool = "l_Lean_wasOriginallyDefn";
     /// `Lean.wasOriginallyTheorem`
+    #[slot]
     pub fn was_originally_theorem(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> bool = "l_Lean_wasOriginallyTheorem";
 }
 lean_obj::global! {

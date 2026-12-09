@@ -56,42 +56,61 @@
 // skipped `Lean.addMessageContextPartial._at_.Lean.throwError._at_.Lean.throwErrorAt._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_.Lean.isEnumType._at_._private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.initFn.«_@».Lean.Meta.Tactic.BVDecide.Normalize.Enums.253798575._hygCtx._hyg.2.spec_0.spec_0.spec_2.spec_3.spec_5.spec_7.spec_9.spec_10._boxed`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.enumToBitVecCtor`
+    #[slot]
     pub fn enum_to_bit_vec_ctor(m: &mut lean_types::monad::SimpM<'_>, a0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::simp::simp_m::Result, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_enumToBitVecCtor"(a0, m..9);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.getMatchEqCondForAux.handleEnumWithDefault`
+    #[slot]
     pub fn handle_enum_with_default(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name, thm_name1: lean_types::init::prelude::Name, inductive_info2: lean_types::lean::declaration::InductiveVal, ctors3: lean_obj::LArray<lean_types::lean::declaration::ConstructorVal>) -> core::result::Result<lean_types::lean::declaration::Declaration, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_getMatchEqCondForAux_handleEnumWithDefault"(decl_name0, thm_name1, inductive_info2, ctors3, m..4);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.enumCases`
+    #[slot]
     pub fn enum_cases<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, decl_name1: lean_types::init::prelude::Name, motive2: lean_types::lean::expr::Expr, value3: lean_types::lean::expr::Expr, context4: lean_types::List<T0>, f5: lean_obj::Obj) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_enumCases"(_, decl_name1, motive2, value3, context4, f5, m..4);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.enumEqToBitVecEq`
+    #[slot]
     pub fn enum_eq_to_bit_vec_eq(m: &mut lean_types::monad::SimpM<'_>, index0: &lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::init::prelude::Name, lean_types::lean::meta::tactic::bv_decide::normalize::enums::EnumInfo>, a1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::sym::simp::simp_m::Result, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_enumEqToBitVecEq"(index0, a1, m..9);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.getMatchEqCondForAux.handleEnumWithDefault.intersperseDefault`
+    #[slot]
     pub fn intersperse_default(m: &mut lean_types::monad::MetaM<'_>, inductive_info0: &lean_types::lean::declaration::InductiveVal, hdefault1: lean_types::lean::expr::Expr, discr_params2: lean_types::List<lean_types::lean::level::Level>, hs3: lean_types::List<lean_types::Prod<lean_obj::Nat, lean_types::lean::expr::Expr>>, idx4: lean_obj::Nat, acc5: lean_types::List<lean_types::Prod<lean_obj::Nat, lean_types::lean::expr::Expr>>) -> core::result::Result<lean_types::List<lean_types::Prod<lean_obj::Nat, lean_types::lean::expr::Expr>>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_getMatchEqCondForAux_handleEnumWithDefault_intersperseDefault"(inductive_info0, hdefault1, discr_params2, hs3, idx4, acc5, m..4);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.getMatchEqCondForAux`
+    #[slot]
     pub fn get_match_eq_cond_for_aux(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name, kind1: lean_types::lean::meta::tactic::bv_decide::normalize::basic::MatchKind) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_getMatchEqCondForAux"(decl_name0, kind1, m..4);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.isRealizedName?.isSupportedSuffix`
+    #[slot]
     pub fn is_supported_suffix(s0: &lean_obj::LString) -> bool = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_isRealizedName_x3f_isSupportedSuffix";
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.getMatchEqCondFor`
+    #[slot]
     pub fn get_match_eq_cond_for(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_getMatchEqCondFor"(decl_name0, m..4);
     /// `Lean.Meta.Tactic.BVDecide.Normalize.enumToBitVecType?`
+    #[slot]
     pub fn enum_to_bit_vec_type_q(env0: lean_types::lean::environment::LeanEnvironment, r_fn1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name> = "l_Lean_Meta_Tactic_BVDecide_Normalize_enumToBitVecType_x3f";
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.getEnumToBitVecFor`
+    #[slot]
     pub fn get_enum_to_bit_vec_for(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_getEnumToBitVecFor"(decl_name0, m..4);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.getEqIffEnumToBitVecEqFor`
+    #[slot]
     pub fn get_eq_iff_enum_to_bit_vec_eq_for(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_getEqIffEnumToBitVecEqFor"(decl_name0, m..4);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.mkRealizedName`
+    #[slot]
     pub fn mk_realized_name(env0: &lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name, suffix2: lean_obj::LString) -> lean_types::init::prelude::Name = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_mkRealizedName";
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.mkCondChain.go`
+    #[slot]
     pub fn go(m: &mut lean_types::monad::MetaM<'_>, w0: lean_obj::Nat, input1: lean_types::lean::expr::Expr, ret_type2: &lean_types::lean::expr::Expr, inst_b_eq3: lean_types::lean::expr::Expr, discrs4: lean_obj::Obj, values5: lean_types::List<lean_types::lean::expr::Expr>, counter6: lean_obj::Nat, acc7: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_mkCondChain_go"(w0, input1, ret_type2, inst_b_eq3, discrs4, values5, counter6, acc7, m..4);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.isRealizedName?`
+    #[slot]
     pub fn is_realized_name_q(env0: lean_types::lean::environment::LeanEnvironment, name1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::Prod<lean_types::init::prelude::Name, lean_obj::LString>> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_isRealizedName_x3f";
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.getMatchEqCondForAux.handleSimpleEnum`
+    #[slot]
     pub fn handle_simple_enum(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name, thm_name1: lean_types::init::prelude::Name, inductive_info2: lean_types::lean::declaration::InductiveVal, ctors3: lean_obj::LArray<lean_types::lean::declaration::ConstructorVal>) -> core::result::Result<lean_types::lean::declaration::Declaration, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_getMatchEqCondForAux_handleSimpleEnum"(decl_name0, thm_name1, inductive_info2, ctors3, m..4);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.getBitVecSize`
+    #[slot]
     pub fn get_bit_vec_size(domain_size0: &lean_obj::Nat) -> lean_obj::Nat = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_getBitVecSize";
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.getEnumToBitVecLeFor`
+    #[slot]
     pub fn get_enum_to_bit_vec_le_for(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_getEnumToBitVecLeFor"(decl_name0, m..4);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.mkCondChain`
+    #[slot]
     pub fn mk_cond_chain(m: &mut lean_types::monad::MetaM<'_>, w0: lean_obj::Nat, input1: lean_types::lean::expr::Expr, ret_type2: &lean_types::lean::expr::Expr, discrs3: lean_obj::Obj, values4: lean_types::List<lean_types::lean::expr::Expr>, acc5: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_mkCondChain"(w0, input1, ret_type2, discrs3, values4, acc5, m..4);
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.enumsPass.postprocess`
+    #[slot]
     pub fn postprocess(goal0: lean_types::lean::expr::MVarId, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::bv_decide::normalize::enums::PostProcessState>, a2: &lean_types::lean::meta::tactic::bv_decide::normalize::basic::PreProcessContext, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::bv_decide::normalize::basic::PreProcessState>, a4: &lean_obj::Obj, a5: &lean_types::lean::meta::tactic::grind::types::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::types::GrindState>, a7: &lean_types::lean::meta::sym::sym_m::Context, a8: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::sym::sym_m::SymState>, a9: &lean_types::lean::meta::basic::Context, a10: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a11: &lean_types::lean::core_m::Context, a12: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_enumsPass_postprocess";
 }
 lean_obj::global! {

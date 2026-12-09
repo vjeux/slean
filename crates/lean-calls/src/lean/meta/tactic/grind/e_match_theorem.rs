@@ -62,246 +62,367 @@
 // skipped `Lean.Meta.Grind.NormalizePattern.PatternArgKind.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `Lean.Meta.Grind.mkEMatchEqTheoremCore`
+    #[slot]
     pub fn mk_e_match_eq_theorem_core(m: &mut lean_types::monad::MetaM<'_>, origin0: lean_types::lean::meta::tactic::grind::theorems::Origin, level_params1: lean_obj::LArray<lean_types::init::prelude::Name>, proof2: lean_types::lean::expr::Expr, normalize_pattern3: bool, use_lhs4: bool, r_gen5: bool, show_info6: bool) -> core::result::Result<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_mkEMatchEqTheoremCore"(origin0, level_params1, proof2, normalize_pattern3, use_lhs4, r_gen5, show_info6, m..4);
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.collectPatterns?`
+    #[slot]
     pub fn collect_patterns_q(m: &mut lean_types::monad::MetaM<'_>, proof0: lean_types::lean::expr::Expr, xs1: lean_obj::LArray<lean_types::lean::expr::Expr>, search_places2: &lean_obj::LArray<lean_types::lean::expr::Expr>, sym_prios3: lean_types::lean::meta::tactic::grind::extension::SymbolPriorities, min_prio4: lean_obj::Nat, min_indexable5: bool) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::List<lean_types::lean::expr::Expr>, lean_types::List<lean_types::lean::head_index::HeadIndex>>>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_collectPatterns_x3f"(proof0, xs1, search_places2, sym_prios3, min_prio4, min_indexable5, m..4);
     /// `Lean.Meta.Grind.MinIndexableMode.both.elim`
+    #[slot]
     pub fn both_elim<T0: lean_obj::Value>(t1: u8, both3: &T0) -> T0 = "l_Lean_Meta_Grind_MinIndexableMode_both_elim"(_, t1, _, both3);
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.checkCoverage`
+    #[slot]
     pub fn check_coverage(m: &mut lean_types::monad::MetaM<'_>, thm_proof0: lean_types::lean::expr::Expr, num_params1: lean_obj::Nat, bvars_found2: lean_types::lean_std::data::hash_set::basic::HashSet<lean_obj::Nat>) -> core::result::Result<lean_types::lean::meta::tactic::grind::e_match_theorem::CheckCoverageResult, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_checkCoverage"(thm_proof0, num_params1, bvars_found2, m..4);
     /// `Lean.Meta.Grind.isOpaqueForIndexing`
+    #[slot]
     pub fn is_opaque_for_indexing(decl_name0: &lean_types::init::prelude::Name) -> bool = "l_Lean_Meta_Grind_isOpaqueForIndexing";
     /// `Lean.Meta.Grind.mkEMatchTheoremWithKind?`
+    #[slot]
     pub fn mk_e_match_theorem_with_kind_q(m: &mut lean_types::monad::MetaM<'_>, origin0: lean_types::lean::meta::tactic::grind::theorems::Origin, level_params1: lean_obj::LArray<lean_types::init::prelude::Name>, proof2: lean_types::lean::expr::Expr, kind3: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, sym_prios4: lean_types::lean::meta::tactic::grind::extension::SymbolPriorities, ground_patterns5: bool, show_info6: bool, min_indexable7: bool) -> core::result::Result<lean_types::Option<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_mkEMatchTheoremWithKind_x3f"(origin0, level_params1, proof2, kind3, sym_prios4, ground_patterns5, show_info6, min_indexable7, m..4);
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.detectOffsets`
+    #[slot]
     pub fn detect_offsets(m: &mut lean_types::monad::MetaM<'_>, pat0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_detectOffsets"(pat0, m..4);
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.canBeSynthesized`
+    #[slot]
     pub fn can_be_synthesized(m: &mut lean_types::monad::MetaM<'_>, thm_vars0: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>, fvars_found1: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>, inst_type2: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_canBeSynthesized"(thm_vars0, fvars_found1, inst_type2, m..4);
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.preprocessMatchCongrEqType`
+    #[slot]
     pub fn preprocess_match_congr_eq_type(m: &mut lean_types::monad::MetaM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_preprocessMatchCongrEqType"(r_type0, m..4);
     /// `Lean.Meta.Grind.mkGenHEqPattern`
+    #[slot]
     pub fn mk_gen_h_eq_pattern(u0: lean_types::List<lean_types::lean::level::Level>, u3b11: lean_types::lean::expr::Expr, u3b22: lean_types::lean::expr::Expr, h3: lean_types::lean::expr::Expr, x4: lean_types::lean::expr::Expr, val5: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = "l_Lean_Meta_Grind_mkGenHEqPattern";
     /// `Lean.Meta.Grind.EMatchTheoremKind.toAttribute`
+    #[slot]
     pub fn to_attribute(k0: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, min_indexable1: bool) -> lean_obj::LString = "l_Lean_Meta_Grind_EMatchTheoremKind_toAttribute";
     /// `Lean.Meta.Grind.isPatternDontCare`
+    #[slot]
     pub fn is_pattern_dont_care(e0: &lean_types::lean::expr::Expr) -> bool = "l_Lean_Meta_Grind_isPatternDontCare";
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.mkEMatchTheoremWithKind?.go`
+    #[slot]
     pub fn mk_e_match_theorem_with_kind_q_go(m: &mut lean_types::monad::MetaM<'_>, origin0: lean_types::lean::meta::tactic::grind::theorems::Origin, level_params1: lean_obj::LArray<lean_types::init::prelude::Name>, proof2: lean_types::lean::expr::Expr, kind3: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, sym_prios4: lean_types::lean::meta::tactic::grind::extension::SymbolPriorities, ground_patterns5: bool, show_info6: bool, min_indexable7: bool, xs8: lean_obj::LArray<lean_types::lean::expr::Expr>, search_places9: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::Option<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_mkEMatchTheoremWithKind_x3f_go"(origin0, level_params1, proof2, kind3, sym_prios4, ground_patterns5, show_info6, min_indexable7, xs8, search_places9, m..4);
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.collectGroundPattern?`
+    #[slot]
     pub fn collect_ground_pattern_q(m: &mut lean_types::monad::MetaM<'_>, proof0: lean_types::lean::expr::Expr, xs1: lean_obj::LArray<lean_types::lean::expr::Expr>, search_places2: &lean_obj::LArray<lean_types::lean::expr::Expr>, sym_prios3: lean_types::lean::meta::tactic::grind::extension::SymbolPriorities, min_prio4: lean_obj::Nat) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::List<lean_types::lean::head_index::HeadIndex>>>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_collectGroundPattern_x3f"(proof0, xs1, search_places2, sym_prios3, min_prio4, m..4);
     /// `Lean.Meta.Grind.NormalizePattern.PatternArgKind.ctorElim`
+    #[slot]
     pub fn pattern_arg_kind_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.mkEMatchTheoremWithKind?.collect`
+    #[slot]
     pub fn mk_e_match_theorem_with_kind_q_collect(m: &mut lean_types::monad::MetaM<'_>, proof0: lean_types::lean::expr::Expr, sym_prios1: lean_types::lean::meta::tactic::grind::extension::SymbolPriorities, ground_patterns2: bool, min_indexable3: bool, xs4: lean_obj::LArray<lean_types::lean::expr::Expr>, search_places5: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::List<lean_types::lean::expr::Expr>, lean_types::List<lean_types::lean::head_index::HeadIndex>>>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_mkEMatchTheoremWithKind_x3f_collect"(proof0, sym_prios1, ground_patterns2, min_indexable3, xs4, search_places5, m..4);
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.collect.go`
+    #[slot]
     pub fn collect_go(min_indexable0: bool, e1: lean_types::lean::expr::Expr, a2: &lean_types::lean::meta::tactic::grind::e_match_theorem::CollectorContext, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::e_match_theorem::CollectorState>, a4: &lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternContext, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternState>, a6: &lean_types::lean::meta::basic::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a8: &lean_types::lean::core_m::Context, a9: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_collect_go";
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.collect`
+    #[slot]
     pub fn grind_collect(e0: lean_types::lean::expr::Expr, min_indexable1: bool, a2: &lean_types::lean::meta::tactic::grind::e_match_theorem::CollectorContext, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::e_match_theorem::CollectorState>, a4: &lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternContext, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternState>, a6: &lean_types::lean::meta::basic::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a8: &lean_types::lean::core_m::Context, a9: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_collect";
     /// `Lean.Meta.Grind.NormalizePattern.instReprPatternArgKind.repr`
+    #[slot]
     pub fn inst_repr_pattern_arg_kind_repr(x0: u8, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Meta_Grind_NormalizePattern_instReprPatternArgKind_repr";
     /// `Lean.Meta.Grind.NormalizePattern.PatternArgKind.typeFormer.elim`
+    #[slot]
     pub fn type_former_elim<T0: lean_obj::Value>(t1: u8, type_former3: &T0) -> T0 = "l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_typeFormer_elim"(_, t1, _, type_former3);
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.isMatchCongrEqConst`
+    #[slot]
     pub fn is_match_congr_eq_const(m: &mut lean_types::monad::CoreM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_isMatchCongrEqConst"(e0, m..2);
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.logPatternWhen`
+    #[slot]
     pub fn log_pattern_when(m: &mut lean_types::monad::MetaM<'_>, show_info0: bool, origin1: lean_types::lean::meta::tactic::grind::theorems::Origin, patterns2: lean_types::List<lean_types::lean::expr::Expr>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_logPatternWhen"(show_info0, origin1, patterns2, m..4);
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.NormalizePattern.ParentKind.ctorElim`
+    #[slot]
     pub fn parent_kind_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_NormalizePattern_ParentKind_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.getProofFor`
+    #[slot]
     pub fn get_proof_for(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_getProofFor"(decl_name0, m..4);
     /// `Lean.Meta.Grind.NormalizePattern.PatternArgKind.proof.elim`
+    #[slot]
     pub fn proof_elim<T0: lean_obj::Value>(t1: u8, proof3: &T0) -> T0 = "l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_proof_elim"(_, t1, _, proof3);
     /// `Lean.Meta.Grind.EMatchTheoremKind.toAttributeCore`
+    #[slot]
     pub fn to_attribute_core(kind0: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind) -> lean_obj::LString = "l_Lean_Meta_Grind_EMatchTheoremKind_toAttributeCore";
     /// `Lean.Meta.Grind.EMatchTheorems.containsWithSamePatterns`
+    #[slot]
     pub fn e_match_theorems_contains_with_same_patterns(s0: &lean_types::lean::meta::tactic::grind::theorems::Theorems<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem>, origin1: &lean_types::lean::meta::tactic::grind::theorems::Origin, patterns2: &lean_types::List<lean_types::lean::expr::Expr>, cnstrs3: &lean_types::List<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint>) -> bool = "l_Lean_Meta_Grind_EMatchTheorems_containsWithSamePatterns";
     /// `Lean.Meta.Grind.NormalizePattern.PatternArgKind.isSupport`
+    #[slot]
     pub fn is_support(a0: u8) -> bool = "l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_isSupport";
     /// `Lean.Meta.Grind.Extension.addEMatchAttr`
+    #[slot]
     pub fn add_e_match_attr(m: &mut lean_types::monad::MetaM<'_>, ext0: lean_obj::Obj, decl_name1: lean_types::init::prelude::Name, attr_kind2: u8, thm_kind3: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, prios4: lean_types::lean::meta::tactic::grind::extension::SymbolPriorities, show_info5: bool, min_indexable6: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Extension_addEMatchAttr"(ext0, decl_name1, attr_kind2, thm_kind3, prios4, show_info5, min_indexable6, m..4);
     /// `Lean.Meta.Grind.mkGenPattern`
+    #[slot]
     pub fn mk_gen_pattern(u0: lean_types::List<lean_types::lean::level::Level>, u3b11: lean_types::lean::expr::Expr, h2: lean_types::lean::expr::Expr, x3: lean_types::lean::expr::Expr, val4: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = "l_Lean_Meta_Grind_mkGenPattern";
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.getPropTypes`
+    #[slot]
     pub fn get_prop_types(m: &mut lean_types::monad::MetaM<'_>, xs0: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_getPropTypes"(xs0, m..4);
     /// `Lean.Meta.Grind.ExtensionStateArray.containsWithSamePatterns`
+    #[slot]
     pub fn extension_state_array_contains_with_same_patterns(s0: &lean_obj::LArray<lean_types::lean::meta::tactic::grind::extension::ExtensionState>, origin1: &lean_types::lean::meta::tactic::grind::theorems::Origin, patterns2: &lean_types::List<lean_types::lean::expr::Expr>, cnstrs3: &lean_types::List<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint>) -> bool = "l_Lean_Meta_Grind_ExtensionStateArray_containsWithSamePatterns";
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.NormalizePattern.ParentKind.eqBwdPattern.elim`
+    #[slot]
     pub fn eq_bwd_pattern_elim<T0: lean_obj::Value>(t1: u8, eq_bwd_pattern3: &T0) -> T0 = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_NormalizePattern_ParentKind_eqBwdPattern_elim"(_, t1, _, eq_bwd_pattern3);
     /// `Lean.Meta.Grind.EMatchTheorem.getProofWithFreshMVarLevels`
+    #[slot]
     pub fn get_proof_with_fresh_m_var_levels(m: &mut lean_types::monad::MetaM<'_>, thm0: lean_types::lean::meta::tactic::grind::extension::EMatchTheorem) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_EMatchTheorem_getProofWithFreshMVarLevels"(thm0, m..4);
     /// `Lean.Meta.Grind.isEqBwdPattern?`
+    #[slot]
     pub fn is_eq_bwd_pattern_q(e0: lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>> = "l_Lean_Meta_Grind_isEqBwdPattern_x3f";
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.detectGeneralizedPatterns?`
+    #[slot]
     pub fn detect_generalized_patterns_q(m: &mut lean_types::monad::MetaM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_detectGeneralizedPatterns_x3f"(r_type0, m..4);
     /// `Lean.Meta.Grind.EMatchTheorems.eraseDecl`
+    #[slot]
     pub fn erase_decl(m: &mut lean_types::monad::MetaM<'_>, s0: lean_types::lean::meta::tactic::grind::theorems::Theorems<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem>, decl_name1: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::meta::tactic::grind::theorems::Theorems<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_EMatchTheorems_eraseDecl"(s0, decl_name1, m..4);
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.EMatchTheoremKind.explainFailure`
+    #[slot]
     pub fn explain_failure(a0: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind) -> lean_obj::LString = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_EMatchTheoremKind_explainFailure";
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.NormalizePattern.saveBVar`
+    #[slot]
     pub fn save_b_var(idx0: lean_obj::Nat, a1: &lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternContext, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternState>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_NormalizePattern_saveBVar";
     /// `Lean.Meta.Grind.preprocessPattern`
+    #[slot]
     pub fn preprocess_pattern(m: &mut lean_types::monad::MetaM<'_>, pat0: lean_types::lean::expr::Expr, normalize_pattern1: bool) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_preprocessPattern"(pat0, normalize_pattern1, m..4);
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.addNewPattern`
+    #[slot]
     pub fn add_new_pattern(p0: lean_types::lean::expr::Expr, a1: &lean_types::lean::meta::tactic::grind::e_match_theorem::CollectorContext, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::e_match_theorem::CollectorState>, a3: &lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternContext, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternState>, a5: &lean_types::lean::meta::basic::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a7: &lean_types::lean::core_m::Context, a8: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_addNewPattern";
     /// `Lean.Meta.Grind.isGenPattern?`
+    #[slot]
     pub fn is_gen_pattern_q(pat0: lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::Prod<lean_types::lean::meta::tactic::grind::e_match_theorem::GenPatternInfo, lean_types::lean::expr::Expr>> = "l_Lean_Meta_Grind_isGenPattern_x3f";
     /// `Lean.Meta.Grind.Extension.addEMatchEqTheorem`
+    #[slot]
     pub fn add_e_match_eq_theorem(m: &mut lean_types::monad::MetaM<'_>, ext0: lean_obj::Obj, decl_name1: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Extension_addEMatchEqTheorem"(ext0, decl_name1, m..4);
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.NormalizePattern.go.goArg`
+    #[slot]
     pub fn go_arg(arg0: lean_types::lean::expr::Expr, in_support1: bool, arg_kind2: u8, parent_kind3: u8, a4: &lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternContext, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternState>, a6: &lean_types::lean::meta::basic::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a8: &lean_types::lean::core_m::Context, a9: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_NormalizePattern_go_goArg";
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.mkEMatchTheoremUsingSingletonPatterns.go`
+    #[slot]
     pub fn mk_e_match_theorem_using_singleton_patterns_go(xs0: &lean_obj::LArray<lean_types::lean::expr::Expr>, r_type1: lean_types::lean::expr::Expr, a2: lean_obj::LArray<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::List<lean_types::lean::head_index::HeadIndex>>>, a3: &lean_types::lean::meta::tactic::grind::e_match_theorem::CollectorContext, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::e_match_theorem::CollectorState>, a5: &lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternContext, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternState>, a7: &lean_types::lean::meta::basic::Context, a8: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a9: &lean_types::lean::core_m::Context, a10: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::List<lean_types::lean::head_index::HeadIndex>>>>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_mkEMatchTheoremUsingSingletonPatterns_go";
     /// `Lean.Meta.Grind.groundPattern?`
+    #[slot]
     pub fn ground_pattern_q(e0: &lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::lean::expr::Expr> = "l_Lean_Meta_Grind_groundPattern_x3f";
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.isPatternFnCandidate`
+    #[slot]
     pub fn is_pattern_fn_candidate(f0: &lean_types::lean::expr::Expr, a1: &lean_types::lean::meta::tactic::grind::e_match_theorem::CollectorContext, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::e_match_theorem::CollectorState>, a3: &lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternContext, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternState>, a5: &lean_types::lean::meta::basic::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a7: &lean_types::lean::core_m::Context, a8: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_isPatternFnCandidate";
     /// `Lean.Meta.Grind.Extension.addEMatchTheorem`
+    #[slot]
     pub fn add_e_match_theorem(m: &mut lean_types::monad::MetaM<'_>, ext0: lean_obj::Obj, decl_name1: lean_types::init::prelude::Name, num_params2: lean_obj::Nat, patterns3: lean_types::List<lean_types::lean::expr::Expr>, kind4: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, min_indexable5: bool, attr_kind6: u8, cnstrs7: lean_types::List<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Extension_addEMatchTheorem"(ext0, decl_name1, num_params2, patterns3, kind4, min_indexable5, attr_kind6, cnstrs7, m..4);
     /// `Lean.Meta.Grind.mkEMatchTheorem`
+    #[slot]
     pub fn mk_e_match_theorem(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name, num_params1: lean_obj::Nat, patterns2: lean_types::List<lean_types::lean::expr::Expr>, kind3: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, min_indexable4: bool, cnstrs5: lean_types::List<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint>) -> core::result::Result<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_mkEMatchTheorem"(decl_name0, num_params1, patterns2, kind3, min_indexable4, cnstrs5, m..4);
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.NormalizePattern.ParentKind.regular.elim`
+    #[slot]
     pub fn regular_elim<T0: lean_obj::Value>(t1: u8, regular3: &T0) -> T0 = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_NormalizePattern_ParentKind_regular_elim"(_, t1, _, regular3);
     /// `Lean.Meta.Grind.MinIndexableMode.ctorElim`
+    #[slot]
     pub fn min_indexable_mode_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_MinIndexableMode_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Meta.Grind.MinIndexableMode.no.elim`
+    #[slot]
     pub fn no_elim<T0: lean_obj::Value>(t1: u8, no3: &T0) -> T0 = "l_Lean_Meta_Grind_MinIndexableMode_no_elim"(_, t1, _, no3);
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.normalizePattern?`
+    #[slot]
     pub fn normalize_pattern_q(e0: lean_types::lean::expr::Expr, arg_kinds1: lean_obj::LArray<lean_types::Boxed<lean_types::lean::meta::tactic::grind::e_match_theorem::PatternArgKind>>, min_indexable2: bool, a3: &lean_types::lean::meta::tactic::grind::e_match_theorem::CollectorContext, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::e_match_theorem::CollectorState>, a5: &lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternContext, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternState>, a7: &lean_types::lean::meta::basic::Context, a8: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a9: &lean_types::lean::core_m::Context, a10: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_normalizePattern_x3f";
     /// `Lean.Meta.Grind.isMatchCongrEqDeclName`
+    #[slot]
     pub fn is_match_congr_eq_decl_name(m: &mut lean_types::monad::CoreM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_isMatchCongrEqDeclName"(decl_name0, m..2);
     /// `Lean.Meta.Grind.splitWhileForbidden`
+    #[slot]
     pub fn split_while_forbidden(pat0: lean_types::lean::expr::Expr) -> lean_types::List<lean_types::lean::expr::Expr> = "l_Lean_Meta_Grind_splitWhileForbidden";
     /// `Lean.Meta.Grind.mkEMatchEqBwdTheoremCore`
+    #[slot]
     pub fn mk_e_match_eq_bwd_theorem_core(m: &mut lean_types::monad::MetaM<'_>, origin0: lean_types::lean::meta::tactic::grind::theorems::Origin, level_params1: lean_obj::LArray<lean_types::init::prelude::Name>, proof2: lean_types::lean::expr::Expr, show_info3: bool) -> core::result::Result<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_mkEMatchEqBwdTheoremCore"(origin0, level_params1, proof2, show_info3, m..4);
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.NormalizePattern.ParentKind.genPattern.elim`
+    #[slot]
     pub fn gen_pattern_elim<T0: lean_obj::Value>(t1: u8, gen_pattern3: &T0) -> T0 = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_NormalizePattern_ParentKind_genPattern_elim"(_, t1, _, gen_pattern3);
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.OldCollector.diff`
+    #[slot]
     pub fn diff(s0: lean_types::List<lean_obj::Nat>, found1: &lean_types::lean_std::data::hash_set::basic::HashSet<lean_obj::Nat>) -> lean_types::List<lean_obj::Nat> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_OldCollector_diff";
     /// `Lean.Meta.Grind.addSymbolPriorityAttr`
+    #[slot]
     pub fn add_symbol_priority_attr(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name, attr_kind1: u8, prio2: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_addSymbolPriorityAttr"(decl_name0, attr_kind1, prio2, m..4);
     /// `Lean.Meta.Grind.mkEMatchTheoremForDecl`
+    #[slot]
     pub fn mk_e_match_theorem_for_decl(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name, thm_kind1: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, prios2: lean_types::lean::meta::tactic::grind::extension::SymbolPriorities, show_info3: bool, min_indexable4: bool) -> core::result::Result<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_mkEMatchTheoremForDecl"(decl_name0, thm_kind1, prios2, show_info3, min_indexable4, m..4);
     /// `Lean.Meta.Grind.isOffsetPattern?`
+    #[slot]
     pub fn is_offset_pattern_q(pat0: lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_obj::Nat>> = "l_Lean_Meta_Grind_isOffsetPattern_x3f";
     /// `Lean.Meta.Grind.NormalizePattern.main`
+    #[slot]
     pub fn main(m: &mut lean_types::monad::MetaM<'_>, patterns0: lean_types::List<lean_types::lean::expr::Expr>, sym_prios1: lean_types::lean::meta::tactic::grind::extension::SymbolPriorities, min_prio2: lean_obj::Nat) -> core::result::Result<lean_types::Prod<lean_types::List<lean_types::lean::expr::Expr>, lean_types::Prod<lean_types::List<lean_types::lean::head_index::HeadIndex>, lean_types::lean_std::data::hash_set::basic::HashSet<lean_obj::Nat>>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_NormalizePattern_main"(patterns0, sym_prios1, min_prio2, m..4);
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.NormalizePattern.getPatternFn?`
+    #[slot]
     pub fn get_pattern_fn_q(pattern0: &lean_types::lean::expr::Expr, in_support1: bool, root2: bool, arg_kind3: u8, a4: &lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternContext, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternState>, a6: &lean_types::lean::meta::basic::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a8: &lean_types::lean::core_m::Context, a9: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_NormalizePattern_getPatternFn_x3f";
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.collectUsedPriorities`
+    #[slot]
     pub fn collect_used_priorities(prios0: lean_types::lean::meta::tactic::grind::extension::SymbolPriorities, search_places1: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> lean_obj::LArray<lean_obj::Nat> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_collectUsedPriorities";
     /// `Lean.Meta.Grind.EMatchTheoremKind.gen`
+    #[slot]
     pub fn r_gen(a0: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind) -> bool = "l_Lean_Meta_Grind_EMatchTheoremKind_gen";
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.NormalizePattern.foundBVar`
+    #[slot]
     pub fn found_b_var(idx0: &lean_obj::Nat, a1: &lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternContext, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternState>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_NormalizePattern_foundBVar";
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.NormalizePattern.normalizePattern`
+    #[slot]
     pub fn normalize_pattern(e0: lean_types::lean::expr::Expr, a1: &lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternContext, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternState>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_NormalizePattern_normalizePattern";
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.checkTypeFVars`
+    #[slot]
     pub fn check_type_f_vars(thm_vars0: &lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>, fvars_found1: &lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>, r_type2: lean_types::lean::expr::Expr) -> bool = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_checkTypeFVars";
     /// `Lean.Meta.Grind.SymbolPriorities.erase`
+    #[slot]
     pub fn erase(s0: lean_types::lean::meta::tactic::grind::extension::SymbolPriorities, decl_name1: &lean_types::init::prelude::Name) -> lean_types::lean::meta::tactic::grind::extension::SymbolPriorities = "l_Lean_Meta_Grind_SymbolPriorities_erase";
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.ppPattern.ppArg`
+    #[slot]
     pub fn pp_arg(arg0: lean_types::lean::expr::Expr) -> lean_types::lean::message::MessageData = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_ppPattern_ppArg";
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.OldCollector.hasChildWithSameNewBVars`
+    #[slot]
     pub fn has_child_with_same_new_b_vars(m: &mut lean_types::monad::CoreM<'_>, p0: lean_types::lean::expr::Expr, arg_kinds1: lean_obj::LArray<lean_types::Boxed<lean_types::lean::meta::tactic::grind::e_match_theorem::PatternArgKind>>, already_found2: &lean_types::lean_std::data::hash_set::basic::HashSet<lean_obj::Nat>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_OldCollector_hasChildWithSameNewBVars"(p0, arg_kinds1, already_found2, m..2);
     /// `Lean.Meta.Grind.mkEMatchEqTheorem`
+    #[slot]
     pub fn mk_e_match_eq_theorem(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name, normalize_pattern1: bool, use_lhs2: bool, r_gen3: bool, show_info4: bool) -> core::result::Result<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_mkEMatchEqTheorem"(decl_name0, normalize_pattern1, use_lhs2, r_gen3, show_info4, m..4);
     /// `Lean.Meta.Grind.NormalizePattern.getPatternArgKinds`
+    #[slot]
     pub fn get_pattern_arg_kinds(m: &mut lean_types::monad::MetaM<'_>, f0: lean_types::lean::expr::Expr, num_args1: lean_obj::Nat) -> core::result::Result<lean_obj::LArray<lean_types::Boxed<lean_types::lean::meta::tactic::grind::e_match_theorem::PatternArgKind>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_NormalizePattern_getPatternArgKinds"(f0, num_args1, m..4);
     /// `Lean.Meta.Grind.mkEMatchTheoremAndSuggest`
+    #[slot]
     pub fn mk_e_match_theorem_and_suggest(m: &mut lean_types::monad::MetaM<'_>, r_ref0: lean_types::init::prelude::Syntax, decl_name1: lean_types::init::prelude::Name, prios2: lean_types::lean::meta::tactic::grind::extension::SymbolPriorities, min_indexable3: bool, is_param4: bool) -> core::result::Result<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_mkEMatchTheoremAndSuggest"(r_ref0, decl_name1, prios2, min_indexable3, is_param4, m..4);
     /// `Lean.Meta.Grind.Extension.getEMatchTheorems`
+    #[slot]
     pub fn get_e_match_theorems(m: &mut lean_types::monad::CoreM<'_>, ext0: &lean_obj::Obj) -> core::result::Result<lean_types::lean::meta::tactic::grind::theorems::Theorems<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Extension_getEMatchTheorems"(ext0, m..2);
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.save`
+    #[slot]
     pub fn save(r_ref0: lean_types::init::prelude::Syntax, thm1: lean_types::lean::meta::tactic::grind::extension::EMatchTheorem, is_param2: bool, min_indexable3: bool, a4: lean_types::lean::meta::tactic::grind::e_match_theorem::SelectMState, a5: &lean_types::lean::meta::basic::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a7: &lean_types::lean::core_m::Context, a8: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Prod<lean_obj::Obj, lean_types::lean::meta::tactic::grind::e_match_theorem::SelectMState>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_save";
     /// `Lean.Meta.Grind.mkEqBwdPattern`
+    #[slot]
     pub fn mk_eq_bwd_pattern(u0: lean_types::List<lean_types::lean::level::Level>, u3b11: lean_types::lean::expr::Expr, lhs2: lean_types::lean::expr::Expr, rhs3: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = "l_Lean_Meta_Grind_mkEqBwdPattern";
     /// `Lean.Meta.Grind.CheckCoverageResult.missing.elim`
+    #[slot]
     pub fn missing_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::e_match_theorem::CheckCoverageResult, missing3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_CheckCoverageResult_missing_elim"(_, t1, _, missing3);
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.NormalizePattern.saveSymbol`
+    #[slot]
     pub fn save_symbol(h0: lean_types::lean::head_index::HeadIndex, a1: &lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternContext, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternState>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_NormalizePattern_saveSymbol";
     /// `Lean.Meta.Grind.EMatchTheoremKind.toSyntax`
+    #[slot]
     pub fn to_syntax(m: &mut lean_types::monad::CoreM<'_>, kind0: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind) -> core::result::Result<lean_types::init::prelude::TSyntax, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_EMatchTheoremKind_toSyntax"(kind0, m..2);
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.collectGroundPattern?.visit?`
+    #[slot]
     pub fn visit_q(e0: lean_types::lean::expr::Expr, a1: &lean_types::lean::meta::tactic::grind::e_match_theorem::CollectorContext, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::e_match_theorem::CollectorState>, a3: &lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternContext, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternState>, a5: &lean_types::lean::meta::basic::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a7: &lean_types::lean::core_m::Context, a8: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_collectGroundPattern_x3f_visit_x3f";
     /// `Lean.Meta.Grind.mkGroundPattern`
+    #[slot]
     pub fn mk_ground_pattern(e0: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = "l_Lean_Meta_Grind_mkGroundPattern";
     /// `Lean.Meta.Grind.mkEMatchTheoremUsingSingletonPatterns`
+    #[slot]
     pub fn mk_e_match_theorem_using_singleton_patterns(m: &mut lean_types::monad::MetaM<'_>, origin0: lean_types::lean::meta::tactic::grind::theorems::Origin, level_params1: lean_obj::LArray<lean_types::init::prelude::Name>, proof2: lean_types::lean::expr::Expr, min_prio3: lean_obj::Nat, sym_prios4: lean_types::lean::meta::tactic::grind::extension::SymbolPriorities, show_info5: bool) -> core::result::Result<lean_obj::LArray<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_mkEMatchTheoremUsingSingletonPatterns"(origin0, level_params1, proof2, min_prio3, sym_prios4, show_info5, m..4);
     /// `Lean.Meta.Grind.SymbolPriorities.contains`
+    #[slot]
     pub fn contains(s0: &lean_types::lean::meta::tactic::grind::extension::SymbolPriorities, decl_name1: &lean_types::init::prelude::Name) -> bool = "l_Lean_Meta_Grind_SymbolPriorities_contains";
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.isAtomicPattern`
+    #[slot]
     pub fn is_atomic_pattern(e0: &lean_types::lean::expr::Expr) -> bool = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_isAtomicPattern";
     /// `Lean.Meta.Grind.isEqBwdPattern`
+    #[slot]
     pub fn is_eq_bwd_pattern(e0: &lean_types::lean::expr::Expr) -> bool = "l_Lean_Meta_Grind_isEqBwdPattern";
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.NormalizePattern.saveSymbolsAt`
+    #[slot]
     pub fn save_symbols_at(e0: lean_types::lean::expr::Expr, a1: &lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternContext, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternState>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_NormalizePattern_saveSymbolsAt";
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.OldCollector.collect`
+    #[slot]
     pub fn old_collector_collect(e0: lean_types::lean::expr::Expr, a1: &lean_types::lean::meta::tactic::grind::e_match_theorem::CollectorContext, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::e_match_theorem::CollectorState>, a3: &lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternContext, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternState>, a5: &lean_types::lean::meta::basic::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a7: &lean_types::lean::core_m::Context, a8: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_OldCollector_collect";
     /// `Lean.Meta.Grind.NormalizePattern.PatternArgKind.instImplicit.elim`
+    #[slot]
     pub fn inst_implicit_elim<T0: lean_obj::Value>(t1: u8, inst_implicit3: &T0) -> T0 = "l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_instImplicit_elim"(_, t1, _, inst_implicit3);
     /// `Lean.Meta.Grind.MinIndexableMode.yes.elim`
+    #[slot]
     pub fn yes_elim<T0: lean_obj::Value>(t1: u8, yes3: &T0) -> T0 = "l_Lean_Meta_Grind_MinIndexableMode_yes_elim"(_, t1, _, yes3);
     /// `Lean.Meta.Grind.mkEMatchEqTheoremsForDef?`
+    #[slot]
     pub fn mk_e_match_eq_theorems_for_def_q(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name, show_info1: bool) -> core::result::Result<lean_types::Option<lean_obj::LArray<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_mkEMatchEqTheoremsForDef_x3f"(decl_name0, show_info1, m..4);
     /// `Lean.Meta.Grind.EMatchTheorems.getKindsFor`
+    #[slot]
     pub fn get_kinds_for(s0: &lean_types::lean::meta::tactic::grind::theorems::Theorems<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem>, origin1: &lean_types::lean::meta::tactic::grind::theorems::Origin) -> lean_types::List<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind> = "l_Lean_Meta_Grind_EMatchTheorems_getKindsFor";
     /// `Lean.Meta.Grind.Extension.isEMatchTheorem`
+    #[slot]
     pub fn is_e_match_theorem(m: &mut lean_types::monad::CoreM<'_>, ext0: &lean_obj::Obj, decl_name1: lean_types::init::prelude::Name) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Extension_isEMatchTheorem"(ext0, decl_name1, m..2);
     /// `Lean.Meta.Grind.ppPattern`
+    #[slot]
     pub fn pp_pattern(pattern0: lean_types::lean::expr::Expr) -> lean_types::lean::message::MessageData = "l_Lean_Meta_Grind_ppPattern";
     /// `Lean.Meta.Grind.Extension.getEMatchTheoremsForNamespace`
+    #[slot]
     pub fn get_e_match_theorems_for_namespace(m: &mut lean_types::monad::CoreM<'_>, ext0: &lean_obj::Obj, namespace_name1: &lean_types::init::prelude::Name) -> core::result::Result<lean_obj::LArray<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Extension_getEMatchTheoremsForNamespace"(ext0, namespace_name1, m..2);
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.inferEMatchProofType`
+    #[slot]
     pub fn infer_e_match_proof_type(m: &mut lean_types::monad::MetaM<'_>, proof0: lean_types::lean::expr::Expr, r_gen1: bool) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_inferEMatchProofType"(proof0, r_gen1, m..4);
     /// `Lean.Meta.Grind.resetSymbolPrioExt`
+    #[slot]
     pub fn reset_symbol_prio_ext(m: &mut lean_types::monad::CoreM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_resetSymbolPrioExt"(m..2);
     /// `Lean.Meta.Grind.EMatchTheoremKind.isDefault`
+    #[slot]
     pub fn is_default(a0: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind) -> bool = "l_Lean_Meta_Grind_EMatchTheoremKind_isDefault";
     /// `Lean.Meta.Grind.CheckCoverageResult.ctorElim`
+    #[slot]
     pub fn check_coverage_result_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::meta::tactic::grind::e_match_theorem::CheckCoverageResult, k4: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_CheckCoverageResult_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.collectSingletons`
+    #[slot]
     pub fn collect_singletons(e0: lean_types::lean::expr::Expr, a1: lean_obj::LArray<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::List<lean_types::lean::head_index::HeadIndex>>>, a2: &lean_types::lean::meta::tactic::grind::e_match_theorem::CollectorContext, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::e_match_theorem::CollectorState>, a4: &lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternContext, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternState>, a6: &lean_types::lean::meta::basic::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a8: &lean_types::lean::core_m::Context, a9: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::List<lean_types::lean::head_index::HeadIndex>>>>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_collectSingletons";
     /// `Lean.Meta.Grind.CheckCoverageResult.ok.elim`
+    #[slot]
     pub fn ok_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::e_match_theorem::CheckCoverageResult, ok3: T0) -> T0 = "l_Lean_Meta_Grind_CheckCoverageResult_ok_elim"(_, t1, _, ok3);
     /// `Lean.Meta.Grind.mkEMatchTheoremCore`
+    #[slot]
     pub fn mk_e_match_theorem_core(m: &mut lean_types::monad::MetaM<'_>, origin0: lean_types::lean::meta::tactic::grind::theorems::Origin, level_params1: lean_obj::LArray<lean_types::init::prelude::Name>, num_params2: lean_obj::Nat, proof3: lean_types::lean::expr::Expr, patterns4: lean_types::List<lean_types::lean::expr::Expr>, kind5: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, cnstrs6: lean_types::List<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint>, show_info7: bool, min_indexable8: bool) -> core::result::Result<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_mkEMatchTheoremCore"(origin0, level_params1, num_params2, proof3, patterns4, kind5, cnstrs6, show_info7, min_indexable8, m..4);
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.expandOffsetPatterns`
+    #[slot]
     pub fn expand_offset_patterns(m: &mut lean_types::monad::CoreM<'_>, pat0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_expandOffsetPatterns"(pat0, m..2);
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.NormalizePattern.toParentKind`
+    #[slot]
     pub fn to_parent_kind(f0: &lean_types::lean::expr::Expr) -> u8 = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_NormalizePattern_toParentKind";
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.collectPatternBVars`
+    #[slot]
     pub fn collect_pattern_b_vars(p0: &lean_types::lean::expr::Expr) -> lean_types::List<lean_obj::Nat> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_collectPatternBVars";
     /// `Lean.Meta.Grind.NormalizePattern.PatternArgKind.relevant.elim`
+    #[slot]
     pub fn relevant_elim<T0: lean_obj::Value>(t1: u8, relevant3: &T0) -> T0 = "l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_relevant_elim"(_, t1, _, relevant3);
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.NormalizePattern.isCandidateSymbol`
+    #[slot]
     pub fn is_candidate_symbol(decl_name0: &lean_types::init::prelude::Name, root1: bool, a2: &lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternContext, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternState>, a4: &lean_types::lean::meta::basic::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_NormalizePattern_isCandidateSymbol";
     /// `Lean.Meta.Grind.Extension.addEMatchAttrAndSuggest`
+    #[slot]
     pub fn add_e_match_attr_and_suggest(m: &mut lean_types::monad::MetaM<'_>, ext0: lean_obj::Obj, r_ref1: lean_types::init::prelude::Syntax, decl_name2: lean_types::init::prelude::Name, attr_kind3: u8, prios4: lean_types::lean::meta::tactic::grind::extension::SymbolPriorities, min_indexable5: bool, show_info6: bool, is_param7: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Extension_addEMatchAttrAndSuggest"(ext0, r_ref1, decl_name2, attr_kind3, prios4, min_indexable5, show_info6, is_param7, m..4);
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.collectPatternBVars.go`
+    #[slot]
     pub fn collect_pattern_b_vars_go(e0: &lean_types::lean::expr::Expr, a1: lean_types::List<lean_obj::Nat>) -> lean_obj::Obj = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_collectPatternBVars_go";
     /// `Lean.Meta.Grind.getGlobalSymbolPriorities`
+    #[slot]
     pub fn get_global_symbol_priorities(m: &mut lean_types::monad::CoreM<'_>) -> core::result::Result<lean_types::lean::meta::tactic::grind::extension::SymbolPriorities, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_getGlobalSymbolPriorities"(m..2);
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.isGroundPattern`
+    #[slot]
     pub fn is_ground_pattern(e0: &lean_types::lean::expr::Expr) -> bool = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_isGroundPattern";
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.NormalizePattern.go`
+    #[slot]
     pub fn normalize_pattern_go(pattern0: lean_types::lean::expr::Expr, in_support1: bool, root2: bool, a3: &lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternContext, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::e_match_theorem::NormalizePatternState>, a5: &lean_types::lean::meta::basic::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a7: &lean_types::lean::core_m::Context, a8: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_NormalizePattern_go";
     /// `Lean.Meta.Grind.NormalizePattern.PatternArgKind.outParam.elim`
+    #[slot]
     pub fn out_param_elim<T0: lean_obj::Value>(t1: u8, out_param3: &T0) -> T0 = "l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_outParam_elim"(_, t1, _, out_param3);
     /// `Lean.Meta.Grind.mkOffsetPattern`
+    #[slot]
     pub fn mk_offset_pattern(pat0: lean_types::lean::expr::Expr, k1: lean_obj::Nat) -> lean_types::lean::expr::Expr = "l_Lean_Meta_Grind_mkOffsetPattern";
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.Extension.addGrindEqAttr`
+    #[slot]
     pub fn add_grind_eq_attr(m: &mut lean_types::monad::MetaM<'_>, ext0: lean_obj::Obj, decl_name1: lean_types::init::prelude::Name, attr_kind2: u8, thm_kind3: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, use_lhs4: bool, show_info5: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_Extension_addGrindEqAttr"(ext0, decl_name1, attr_kind2, thm_kind3, use_lhs4, show_info5, m..4);
     /// `Lean.Meta.Grind.EMatchTheoremKind.isEqLhs`
+    #[slot]
     pub fn is_eq_lhs(a0: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind) -> bool = "l_Lean_Meta_Grind_EMatchTheoremKind_isEqLhs";
     /// `Lean.Meta.Grind.instReprGenPatternInfo.repr`
+    #[slot]
     pub fn inst_repr_gen_pattern_info_repr(x0: lean_types::lean::meta::tactic::grind::e_match_theorem::GenPatternInfo, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Meta_Grind_instReprGenPatternInfo_repr";
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.ppParamsAt`
+    #[slot]
     pub fn pp_params_at(m: &mut lean_types::monad::MetaM<'_>, proof0: lean_types::lean::expr::Expr, num_params1: lean_obj::Nat, param_pos2: lean_types::List<lean_obj::Nat>) -> core::result::Result<lean_types::lean::message::MessageData, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_ppParamsAt"(proof0, num_params1, param_pos2, m..4);
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.sizeOfDiff`
+    #[slot]
     pub fn size_of_diff(s10: lean_types::lean_std::data::hash_set::basic::HashSet<lean_obj::Nat>, s21: &lean_types::lean_std::data::hash_set::basic::HashSet<lean_obj::Nat>) -> lean_obj::Nat = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_sizeOfDiff";
     /// `Lean.Meta.Grind.SymbolPriorities.getPrio`
+    #[slot]
     pub fn get_prio(s0: &lean_types::lean::meta::tactic::grind::extension::SymbolPriorities, decl_name1: &lean_types::init::prelude::Name) -> lean_obj::Nat = "l_Lean_Meta_Grind_SymbolPriorities_getPrio";
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.ensureNoMinIndexable`
+    #[slot]
     pub fn ensure_no_min_indexable(m: &mut lean_types::monad::MetaM<'_>, min_indexable0: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_ensureNoMinIndexable"(min_indexable0, m..4);
 }
 lean_obj::global! {

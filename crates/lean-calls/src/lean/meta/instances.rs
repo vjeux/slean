@@ -148,46 +148,67 @@
 // skipped `Lean.throwAttrMustBeGlobal._at_._private.Lean.Meta.Instances.0.Lean.Meta.initFn.«_@».Lean.Meta.Instances.397728026._hygCtx._hyg.2.spec_0._redArg._boxed`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.Meta.getInstanceAttrKind?`
+    #[slot]
     pub fn get_instance_attr_kind_q(m: &mut lean_types::monad::CoreM<'_>, decl_name0: &lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_types::Boxed<lean_types::lean::attributes::AttributeKind>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_getInstanceAttrKind_x3f"(decl_name0, m..2);
     /// `Lean.Meta.Instances.eraseCore`
+    #[slot]
     pub fn erase_core(d0: lean_types::lean::meta::instances::Instances, decl_name1: lean_types::init::prelude::Name) -> lean_types::lean::meta::instances::Instances = "l_Lean_Meta_Instances_eraseCore";
     /// `_private.Lean.Meta.Instances.0.Lean.Meta.computeSynthOrder`
+    #[slot]
     pub fn compute_synth_order(m: &mut lean_types::monad::MetaM<'_>, inst0: lean_types::lean::expr::Expr, proj_info_q1: lean_types::Option<lean_types::lean::proj_fns::ProjectionFunctionInfo>) -> core::result::Result<lean_obj::LArray<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Instances_0__Lean_Meta_computeSynthOrder"(inst0, proj_info_q1, m..4);
     /// `_private.Lean.Meta.Instances.0.Lean.Meta.mkInstanceKey`
+    #[slot]
     pub fn mk_instance_key(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::LArray<lean_types::lean::meta::discr_tree::types::Key>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Instances_0__Lean_Meta_mkInstanceKey"(e0, m..4);
     /// `Lean.Meta.isInstanceCore`
+    #[slot]
     pub fn is_instance_core(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: &lean_types::init::prelude::Name) -> bool = "l_Lean_Meta_isInstanceCore";
     /// `Lean.Meta.getGlobalInstancesIndex`
+    #[slot]
     pub fn get_global_instances_index(m: &mut lean_types::monad::CoreM<'_>) -> core::result::Result<lean_types::lean::meta::discr_tree::types::DiscrTree<lean_types::lean::meta::instances::InstanceEntry>, lean_types::lean::exception::Exception> = "l_Lean_Meta_getGlobalInstancesIndex"(m..2);
     /// `Lean.Meta.checkImpossibleInstance`
+    #[slot]
     pub fn check_impossible_instance(m: &mut lean_types::monad::MetaM<'_>, cinfo0: &lean_types::lean::declaration::ConstantInfo) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_checkImpossibleInstance"(cinfo0, m..4);
     /// `Lean.Meta.checkNonClassInstance`
+    #[slot]
     pub fn check_non_class_instance(m: &mut lean_types::monad::MetaM<'_>, c0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_checkNonClassInstance"(c0, m..4);
     /// `Lean.Meta.addInstanceEntry`
+    #[slot]
     pub fn add_instance_entry(d0: lean_types::lean::meta::instances::Instances, e1: lean_types::lean::meta::instances::InstanceEntry) -> lean_types::lean::meta::instances::Instances = "l_Lean_Meta_addInstanceEntry";
     /// `_private.Lean.Meta.Instances.0.Lean.Meta.computeSynthOrder.getSemiOutParamPositionsOf`
+    #[slot]
     pub fn get_semi_out_param_positions_of(m: &mut lean_types::monad::MetaM<'_>, class_ty0: &lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::LArray<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Instances_0__Lean_Meta_computeSynthOrder_getSemiOutParamPositionsOf"(class_ty0, m..4);
     /// `Lean.Meta.isInstance`
+    #[slot]
     pub fn is_instance(m: &mut lean_types::monad::CoreM<'_>, decl_name0: &lean_types::init::prelude::Name) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_isInstance"(decl_name0, m..2);
     /// `Lean.Meta.addDefaultInstanceEntry`
+    #[slot]
     pub fn add_default_instance_entry(d0: lean_types::lean::meta::instances::DefaultInstances, e1: lean_types::lean::meta::instances::DefaultInstanceEntry) -> lean_types::lean::meta::instances::DefaultInstances = "l_Lean_Meta_addDefaultInstanceEntry";
     /// `Lean.Meta.Instances.erase`
+    #[slot]
     pub fn erase<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::exception::MonadError<T0>, d3: lean_types::lean::meta::instances::Instances, decl_name4: lean_types::init::prelude::Name) -> T0 = "l_Lean_Meta_Instances_erase"(_, inst1, inst2, d3, decl_name4);
     /// `Lean.Meta.getDefaultInstancesPriorities`
+    #[slot]
     pub fn get_default_instances_priorities<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>) -> T0 = "l_Lean_Meta_getDefaultInstancesPriorities"(_, inst1, inst2);
     /// `Lean.Meta.getDefaultInstances`
+    #[slot]
     pub fn get_default_instances<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>, class_name3: lean_types::init::prelude::Name) -> T0 = "l_Lean_Meta_getDefaultInstances"(_, inst1, inst2, class_name3);
     /// `_private.Lean.Meta.Instances.0.Lean.Meta.computeSynthOrder.assignMVarsIn`
+    #[slot]
     pub fn assign_m_vars_in(m: &mut lean_types::monad::MetaM<'_>, arg_m_vars0: &lean_obj::LArray<lean_types::lean::expr::Expr>, arg_vars1: &lean_obj::LArray<lean_types::lean::expr::Expr>, e2: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Instances_0__Lean_Meta_computeSynthOrder_assignMVarsIn"(arg_m_vars0, arg_vars1, e2, m..4);
     /// `Lean.Meta.registerInstance`
+    #[slot]
     pub fn register_instance(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name, attr_kind1: u8, prio2: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_registerInstance"(decl_name0, attr_kind1, prio2, m..4);
     /// `Lean.Meta.addInstance`
+    #[slot]
     pub fn add_instance(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name, attr_kind1: u8, prio2: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_addInstance"(decl_name0, attr_kind1, prio2, m..4);
     /// `Lean.Meta.addDefaultInstance`
+    #[slot]
     pub fn add_default_instance(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name, prio1: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_addDefaultInstance"(decl_name0, prio1, m..4);
     /// `Lean.Meta.getInstancePriority?`
+    #[slot]
     pub fn get_instance_priority_q(m: &mut lean_types::monad::CoreM<'_>, decl_name0: &lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l_Lean_Meta_getInstancePriority_x3f"(decl_name0, m..2);
     /// `Lean.Meta.getErasedInstances`
+    #[slot]
     pub fn get_erased_instances(m: &mut lean_types::monad::CoreM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_getErasedInstances"(m..2);
 }
 lean_obj::global! {

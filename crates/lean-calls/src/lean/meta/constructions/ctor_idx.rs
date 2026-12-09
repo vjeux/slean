@@ -23,16 +23,22 @@
 // skipped `_private.Lean.Meta.Constructions.CtorIdx.0.Lean.initFn._closed_8._@.Lean.Meta.Constructions.CtorIdx.2118508740._hygCtx._hyg.4`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `_private.Lean.Meta.Constructions.CtorIdx.0.Lean.mkCtorIdxImpl`
+    #[slot]
     pub fn mk_ctor_idx_impl(m: &mut lean_types::monad::MetaM<'_>, ind_name0: lean_types::init::prelude::Name, level_params1: lean_types::List<lean_types::init::prelude::Name>, decl_type2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Constructions_CtorIdx_0__Lean_mkCtorIdxImpl"(ind_name0, level_params1, decl_type2, m..4);
     /// `Lean.isCtorIdx?`
+    #[slot]
     pub fn is_ctor_idx_q(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_types::lean::declaration::InductiveVal>, lean_types::lean::exception::Exception> = "l_Lean_isCtorIdx_x3f"(decl_name0, m..4);
     /// `Lean.mkCtorIdxName`
+    #[slot]
     pub fn mk_ctor_idx_name(ind_name0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name = "l_Lean_mkCtorIdxName";
     /// `Lean.isCtorIdxCore?`
+    #[slot]
     pub fn is_ctor_idx_core_q(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::declaration::InductiveVal> = "l_Lean_isCtorIdxCore_x3f";
     /// `_private.Lean.Meta.Constructions.CtorIdx.0.Lean.mkCtorIdxImplName`
+    #[slot]
     pub fn mk_ctor_idx_impl_name(ind_name0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name = "l___private_Lean_Meta_Constructions_CtorIdx_0__Lean_mkCtorIdxImplName";
     /// `Lean.mkCtorIdx`
+    #[slot]
     pub fn mk_ctor_idx(m: &mut lean_types::monad::MetaM<'_>, ind_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_mkCtorIdx"(ind_name0, m..4);
 }
 lean_obj::global! {

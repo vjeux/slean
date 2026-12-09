@@ -76,22 +76,31 @@
 // skipped `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_3._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3898756595._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.Meta.getSimpCongrTheorems`
+    #[slot]
     pub fn get_simp_congr_theorems(m: &mut lean_types::monad::CoreM<'_>) -> core::result::Result<lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems, lean_types::lean::exception::Exception> = "l_Lean_Meta_getSimpCongrTheorems"(m..2);
     /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.mkSimpCongrTheorem.onlyMVarsAt`
+    #[slot]
     pub fn only_m_vars_at(t0: &lean_types::lean::expr::Expr, mvar_set1: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::MVarId>) -> bool = "l___private_Lean_Meta_Tactic_Simp_SimpCongrTheorems_0__Lean_Meta_mkSimpCongrTheorem_onlyMVarsAt";
     /// `Lean.Meta.SimpCongrTheorems.get`
+    #[slot]
     pub fn get(d0: &lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems, decl_name1: &lean_types::init::prelude::Name) -> lean_types::List<lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem> = "l_Lean_Meta_SimpCongrTheorems_get";
     /// `Lean.Meta.addSimpCongrTheorem`
+    #[slot]
     pub fn add_simp_congr_theorem(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name, attr_kind1: u8, prio2: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_addSimpCongrTheorem"(decl_name0, attr_kind1, prio2, m..4);
     /// `Lean.Meta.instReprSimpCongrTheorems.repr`
+    #[slot]
     pub fn inst_repr_simp_congr_theorems_repr(x0: &lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Meta_instReprSimpCongrTheorems_repr";
     /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.addSimpCongrTheoremEntry.insert`
+    #[slot]
     pub fn insert(e0: lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem, a1: lean_types::List<lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem>) -> lean_types::List<lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem> = "l___private_Lean_Meta_Tactic_Simp_SimpCongrTheorems_0__Lean_Meta_addSimpCongrTheoremEntry_insert";
     /// `Lean.Meta.addSimpCongrTheoremEntry`
+    #[slot]
     pub fn add_simp_congr_theorem_entry(d0: lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems, e1: lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem) -> lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems = "l_Lean_Meta_addSimpCongrTheoremEntry";
     /// `Lean.Meta.mkSimpCongrTheorem`
+    #[slot]
     pub fn mk_simp_congr_theorem(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name, prio1: lean_obj::Nat) -> core::result::Result<lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem, lean_types::lean::exception::Exception> = "l_Lean_Meta_mkSimpCongrTheorem"(decl_name0, prio1, m..4);
     /// `Lean.Meta.instReprSimpCongrTheorem.repr`
+    #[slot]
     pub fn inst_repr_simp_congr_theorem_repr(x0: lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Meta_instReprSimpCongrTheorem_repr";
 }
 lean_obj::global! {

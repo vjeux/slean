@@ -2,29 +2,42 @@
 // `Lean.Meta.Tactic.Grind.Arith.Linear.DenoteExpr`: 13 imports.
 lean_obj::import! {
     /// `Lean.Meta.Grind.Arith.Linear.EqCnstr.denoteExpr`
+    #[slot]
     pub fn eq_cnstr_denote_expr<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::meta::tactic::grind::arith::linear::linear_m::MonadGetStruct<T0>, c3: lean_types::lean::meta::tactic::grind::arith::linear::types::EqCnstr) -> T0 = "l_Lean_Meta_Grind_Arith_Linear_EqCnstr_denoteExpr"(_, inst1, inst2, c3);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.DenoteExpr.0.Lean.Grind.Linarith.Poly.denoteExpr.denoteTerm`
+    #[slot]
     pub fn denote_term<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::meta::tactic::grind::arith::linear::linear_m::MonadGetStruct<T0>, k3: lean_obj::Int, x4: lean_obj::Nat) -> T0 = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_DenoteExpr_0__Lean_Grind_Linarith_Poly_denoteExpr_denoteTerm"(_, inst1, inst2, k3, x4);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.DenoteExpr.0.Lean.Grind.Linarith.Expr.denoteExpr.go`
+    #[slot]
     pub fn denote_expr_go<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::meta::tactic::grind::arith::linear::linear_m::MonadGetStruct<T0>, a3: lean_types::init::grind::ordered::linarith::Expr) -> T0 = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_DenoteExpr_0__Lean_Grind_Linarith_Expr_denoteExpr_go"(_, inst1, inst2, a3);
     /// `Lean.Grind.Linarith.Poly.denoteExpr`
+    #[slot]
     pub fn poly_denote_expr<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::meta::tactic::grind::arith::linear::linear_m::MonadGetStruct<T0>, p3: lean_types::init::grind::ordered::linarith::Poly) -> T0 = "l_Lean_Grind_Linarith_Poly_denoteExpr"(_, inst1, inst2, p3);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.DenoteExpr.0.Lean.Meta.Grind.Arith.Linear.denoteNum`
+    #[slot]
     pub fn denote_num(m: &mut lean_types::monad::LinearM<'_>, k0: &lean_obj::Int) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_DenoteExpr_0__Lean_Meta_Grind_Arith_Linear_denoteNum"(k0, m..11);
     /// `Lean.Grind.Linarith.Expr.denoteExpr`
+    #[slot]
     pub fn expr_denote_expr<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::meta::tactic::grind::arith::linear::linear_m::MonadGetStruct<T0>, e3: lean_types::init::grind::ordered::linarith::Expr) -> T0 = "l_Lean_Grind_Linarith_Expr_denoteExpr"(_, inst1, inst2, e3);
     /// `Lean.Meta.Grind.Arith.Linear.DiseqCnstr.denoteExpr`
+    #[slot]
     pub fn diseq_cnstr_denote_expr<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::meta::tactic::grind::arith::linear::linear_m::MonadGetStruct<T0>, c3: lean_types::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr) -> T0 = "l_Lean_Meta_Grind_Arith_Linear_DiseqCnstr_denoteExpr"(_, inst1, inst2, c3);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.DenoteExpr.0.Lean.Meta.Grind.Arith.Linear.denoteIneq`
+    #[slot]
     pub fn denote_ineq<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::meta::tactic::grind::arith::linear::linear_m::MonadGetStruct<T0>, inst3: lean_types::lean::exception::MonadError<T0>, p4: lean_types::init::grind::ordered::linarith::Poly, strict5: bool) -> T0 = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_DenoteExpr_0__Lean_Meta_Grind_Arith_Linear_denoteIneq"(_, inst1, inst2, inst3, p4, strict5);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.DenoteExpr.0.Lean.Grind.Linarith.Poly.denoteExpr.go`
+    #[slot]
     pub fn denote_expr_go_private<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::meta::tactic::grind::arith::linear::linear_m::MonadGetStruct<T0>, p3: lean_types::init::grind::ordered::linarith::Poly, acc4: lean_types::lean::expr::Expr) -> T0 = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_DenoteExpr_0__Lean_Grind_Linarith_Poly_denoteExpr_go"(_, inst1, inst2, p3, acc4);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.DenoteExpr.0.Lean.Meta.Grind.Arith.Linear.mkEq`
+    #[slot]
     pub fn mk_eq<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::meta::tactic::grind::arith::linear::linear_m::MonadGetStruct<T0>, a3: lean_types::lean::expr::Expr, b4: lean_types::lean::expr::Expr) -> T0 = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_DenoteExpr_0__Lean_Meta_Grind_Arith_Linear_mkEq"(_, inst1, inst2, a3, b4);
     /// `Lean.Meta.Grind.Arith.Linear.IneqCnstr.denoteExpr`
+    #[slot]
     pub fn ineq_cnstr_denote_expr<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::meta::tactic::grind::arith::linear::linear_m::MonadGetStruct<T0>, inst3: lean_types::lean::exception::MonadError<T0>, c4: lean_types::lean::meta::tactic::grind::arith::linear::types::IneqCnstr) -> T0 = "l_Lean_Meta_Grind_Arith_Linear_IneqCnstr_denoteExpr"(_, inst1, inst2, inst3, c4);
     /// `Lean.Grind.CommRing.Poly.toIntModuleExpr`
+    #[slot]
     pub fn to_int_module_expr(m: &mut lean_types::monad::LinearM<'_>, p0: lean_types::init::grind::ring::comm_solver::Poly, generation1: lean_obj::Nat) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Grind_CommRing_Poly_toIntModuleExpr"(p0, generation1, m..11);
     /// `Lean.Grind.CommRing.Poly.denoteAsIntModuleExpr`
+    #[slot]
     pub fn denote_as_int_module_expr(m: &mut lean_types::monad::LinearM<'_>, p0: lean_types::init::grind::ring::comm_solver::Poly) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Grind_CommRing_Poly_denoteAsIntModuleExpr"(p0, m..11);
 }

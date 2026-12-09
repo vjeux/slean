@@ -72,138 +72,205 @@
 // skipped `_private.Lean.Meta.SynthInstance.0.Lean.Meta.PreprocessKind.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.cacheResult`
+    #[slot]
     pub fn cache_result(m: &mut lean_types::monad::MetaM<'_>, cache_key0: lean_types::lean::meta::basic::SynthInstanceCacheKey, raw_key1: lean_types::lean::meta::basic::SynthInstanceCacheKey, norm_q2: &lean_types::Option<lean_types::lean::meta::synth_instance::SynthNormContext>, log3: lean_types::lean::core_m::RecordedDeps, kind4: u8, abst_result_q5: &lean_types::Option<lean_types::lean::meta::basic::AbstractMVarsResult>, result_q6: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_SynthInstance_0__Lean_Meta_cacheResult"(cache_key0, raw_key1, norm_q2, log3, kind4, abst_result_q5, result_q6, m..4);
     /// `Lean.Meta.SynthInstance.isNewAnswer`
+    #[slot]
     pub fn is_new_answer(old_answers0: &lean_obj::LArray<lean_types::lean::meta::synth_instance::Answer>, answer1: &lean_types::lean::meta::synth_instance::Answer) -> bool = "l_Lean_Meta_SynthInstance_isNewAnswer";
     /// `Lean.Meta.SynthInstance.mkGeneratorNode?`
+    #[slot]
     pub fn mk_generator_node_q(m: &mut lean_types::monad::MetaM<'_>, key0: lean_types::lean::expr::Expr, mvar1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::meta::synth_instance::GeneratorNode>, lean_types::lean::exception::Exception> = "l_Lean_Meta_SynthInstance_mkGeneratorNode_x3f"(key0, mvar1, m..4);
     /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.SynthNorm.getClosure?`
+    #[slot]
     pub fn get_closure_q(m: &mut lean_types::monad::MetaM<'_>, local_insts0: lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>) -> core::result::Result<lean_types::Option<lean_types::lean::meta::basic::SynthNormClosure>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_SynthInstance_0__Lean_Meta_SynthNorm_getClosure_x3f"(local_insts0, m..4);
     /// `Lean.Meta.SynthInstance.instInhabitedSynthM`
+    #[slot]
     pub fn inst_inhabited_synth_m() -> lean_types::init::prelude::Inhabited<lean_obj::Obj> = "l_Lean_Meta_SynthInstance_instInhabitedSynthM"(_);
     /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.validEnvDeps`
+    #[slot]
     pub fn valid_env_deps(env0: lean_types::lean::environment::LeanEnvironment, deps1: lean_types::lean::core_m::RecordedDeps) -> bool = "l___private_Lean_Meta_SynthInstance_0__Lean_Meta_validEnvDeps";
     /// `Lean.Meta.SynthInstance.getInstances`
+    #[slot]
     pub fn get_instances(m: &mut lean_types::monad::MetaM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::LArray<lean_types::lean::meta::synth_instance::Instance>, lean_types::lean::exception::Exception> = "l_Lean_Meta_SynthInstance_getInstances"(r_type0, m..4);
     /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.insertCacheEntry`
+    #[slot]
     pub fn insert_cache_entry(m: &mut lean_types::monad::MetaM<'_>, key0: lean_types::lean::meta::basic::SynthInstanceCacheKey, entry1: lean_types::lean::meta::basic::SynthInstanceCacheEntry, persist2: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_SynthInstance_0__Lean_Meta_insertCacheEntry"(key0, entry1, persist2, m..4);
     /// `Lean.Meta.SynthInstance.synth`
+    #[slot]
     pub fn synth(a0: &lean_types::lean::meta::synth_instance::SynthInstanceContext, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::synth_instance::SynthInstanceState>, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Option<lean_types::lean::meta::basic::AbstractMVarsResult>, lean_types::lean::exception::Exception> = "l_Lean_Meta_SynthInstance_synth";
     /// `Lean.Meta.SynthInstance.Waiter.consumerNode.elim`
+    #[slot]
     pub fn consumer_node_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::synth_instance::Waiter, consumer_node3: lean_obj::Obj) -> T0 = "l_Lean_Meta_SynthInstance_Waiter_consumerNode_elim"(_, t1, _, consumer_node3);
     /// `Lean.Meta.trySynthInstance`
+    #[slot]
     pub fn try_synth_instance(m: &mut lean_types::monad::MetaM<'_>, r_type0: lean_types::lean::expr::Expr, max_result_size_q1: lean_types::Option<lean_obj::Nat>) -> core::result::Result<lean_types::lean::data::l_option::LOption<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_trySynthInstance"(r_type0, max_result_size_q1, m..4);
     /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.preprocess.norm`
+    #[slot]
     pub fn norm(key_expr_wildcard0: lean_types::lean::expr::Expr, out_params_pos1: &lean_obj::LArray<lean_obj::Nat>, c2: &lean_types::lean::expr::Expr, e3: lean_types::lean::expr::Expr, i4: &lean_obj::Nat) -> lean_types::lean::expr::Expr = "l___private_Lean_Meta_SynthInstance_0__Lean_Meta_preprocess_norm";
     /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.SynthInstanceCache.insertEntry`
+    #[slot]
     pub fn insert_entry(c0: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_types::lean::meta::basic::SynthInstanceCacheKey, lean_types::List<lean_types::lean::meta::basic::SynthInstanceCacheEntry>>, key1: lean_types::lean::meta::basic::SynthInstanceCacheKey, entry2: lean_types::lean::meta::basic::SynthInstanceCacheEntry) -> lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_types::lean::meta::basic::SynthInstanceCacheKey, lean_types::List<lean_types::lean::meta::basic::SynthInstanceCacheEntry>> = "l___private_Lean_Meta_SynthInstance_0__Lean_Meta_SynthInstanceCache_insertEntry";
     /// `_private.Lean.Meta.SynthInstance.0.Lean.RecordedDeps.mergeInto`
+    #[slot]
     pub fn merge_into(child0: &lean_types::lean::core_m::RecordedDeps, parent1: lean_types::lean::core_m::RecordedDeps) -> lean_types::lean::core_m::RecordedDeps = "l___private_Lean_Meta_SynthInstance_0__Lean_RecordedDeps_mergeInto";
     /// `Lean.Meta.SynthInstance.addAnswer`
+    #[slot]
     pub fn add_answer(c_node0: lean_types::lean::meta::synth_instance::ConsumerNode, a1: &lean_types::lean::meta::synth_instance::SynthInstanceContext, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::synth_instance::SynthInstanceState>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_SynthInstance_addAnswer";
     /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.preprocessOutParam.preprocessLevels`
+    #[slot]
     pub fn preprocess_levels(m: &mut lean_types::monad::MetaM<'_>, out_level_param_pos0: &lean_obj::LArray<lean_obj::Nat>, us1: lean_types::List<lean_types::lean::level::Level>, i2: &lean_obj::Nat) -> core::result::Result<lean_types::List<lean_types::lean::level::Level>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_SynthInstance_0__Lean_Meta_preprocessOutParam_preprocessLevels"(out_level_param_pos0, us1, i2, m..4);
     /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.PreprocessKind.noMVars.elim`
+    #[slot]
     pub fn no_m_vars_elim<T0: lean_obj::Value>(t1: u8, no_m_vars3: &T0) -> T0 = "l___private_Lean_Meta_SynthInstance_0__Lean_Meta_PreprocessKind_noMVars_elim"(_, t1, _, no_m_vars3);
     /// `Lean.Meta.SynthInstance.MkTableKey.normLevel`
+    #[slot]
     pub fn norm_level(u0: lean_types::lean::level::Level, a1: lean_types::lean::meta::synth_instance::MkTableKeyState) -> lean_obj::Obj = "l_Lean_Meta_SynthInstance_MkTableKey_normLevel";
     /// `Lean.Meta.SynthInstance.mkTableKey`
+    #[slot]
     pub fn mk_table_key<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::metavar_context::MonadMCtx<T0>, e3: lean_types::lean::expr::Expr) -> T0 = "l_Lean_Meta_SynthInstance_mkTableKey"(_, inst1, inst2, e3);
     /// `Lean.Meta.SynthInstance.getTop`
+    #[slot]
     pub fn get_top(a0: &lean_types::lean::meta::synth_instance::SynthInstanceContext, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::synth_instance::SynthInstanceState>, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::meta::synth_instance::GeneratorNode, lean_types::lean::exception::Exception> = "l_Lean_Meta_SynthInstance_getTop";
     /// `Lean.Meta.throwFailedToSynthesize`
+    #[slot]
     pub fn throw_failed_to_synthesize(m: &mut lean_types::monad::MetaM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_throwFailedToSynthesize"(r_type0, m..4);
     /// `Lean.Meta.SynthInstance.getEntry`
+    #[slot]
     pub fn get_entry(key0: &lean_types::lean::expr::Expr, a1: &lean_types::lean::meta::synth_instance::SynthInstanceContext, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::synth_instance::SynthInstanceState>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::meta::synth_instance::TableEntry, lean_types::lean::exception::Exception> = "l_Lean_Meta_SynthInstance_getEntry";
     /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.preprocessOutParam`
+    #[slot]
     pub fn preprocess_out_param(m: &mut lean_types::monad::MetaM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_SynthInstance_0__Lean_Meta_preprocessOutParam"(r_type0, m..4);
     /// `Lean.Meta.SynthInstance.modifyTop`
+    #[slot]
     pub fn modify_top(f0: lean_obj::Obj, a1: &lean_types::lean::meta::synth_instance::SynthInstanceContext, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::synth_instance::SynthInstanceState>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_SynthInstance_modifyTop";
     /// `Lean.Meta.SynthInstance.Waiter.isRoot`
+    #[slot]
     pub fn is_root(a0: &lean_types::lean::meta::synth_instance::Waiter) -> bool = "l_Lean_Meta_SynthInstance_Waiter_isRoot";
     /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.validOptionAccesses`
+    #[slot]
     pub fn valid_option_accesses(opts0: &lean_types::lean::data::options::Options, log1: &lean_types::lean::core_m::RecordedDeps) -> bool = "l___private_Lean_Meta_SynthInstance_0__Lean_Meta_validOptionAccesses";
     /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.SynthInstance.hasUnusedArguments`
+    #[slot]
     pub fn has_unused_arguments(a0: &lean_types::lean::expr::Expr) -> bool = "l___private_Lean_Meta_SynthInstance_0__Lean_Meta_SynthInstance_hasUnusedArguments";
     /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.synthPendingImp`
+    #[slot]
     pub fn synth_pending_imp(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "lean_synth_pending"(mvar_id0, m..4 owned(0, 1, 2, 3));
     /// `Lean.Meta.SynthInstance.consume`
+    #[slot]
     pub fn consume(c_node0: lean_types::lean::meta::synth_instance::ConsumerNode, a1: &lean_types::lean::meta::synth_instance::SynthInstanceContext, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::synth_instance::SynthInstanceState>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_SynthInstance_consume";
     /// `Lean.Meta.synthInstance`
+    #[slot]
     pub fn meta_synth_instance(m: &mut lean_types::monad::MetaM<'_>, r_type0: lean_types::lean::expr::Expr, max_result_size_q1: lean_types::Option<lean_obj::Nat>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_synthInstance"(r_type0, max_result_size_q1, m..4);
     /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.preprocess`
+    #[slot]
     pub fn preprocess(m: &mut lean_types::monad::MetaM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::synth_instance::PreprocessResult, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_SynthInstance_0__Lean_Meta_preprocess"(r_type0, m..4);
     /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.SynthNorm.normalizeContext?`
+    #[slot]
     pub fn normalize_context_q(m: &mut lean_types::monad::MetaM<'_>, cache_key_type0: lean_types::lean::expr::Expr, local_insts1: lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>) -> core::result::Result<lean_types::Option<lean_types::lean::meta::synth_instance::SynthNormContext>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_SynthInstance_0__Lean_Meta_SynthNorm_normalizeContext_x3f"(cache_key_type0, local_insts1, m..4);
     /// `Lean.Meta.SynthInstance.mkTableKeyFor`
+    #[slot]
     pub fn mk_table_key_for(mctx0: lean_types::lean::metavar_context::MetavarContext, mvar1: lean_types::lean::expr::Expr, a2: &lean_types::lean::meta::synth_instance::SynthInstanceContext, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::synth_instance::SynthInstanceState>, a4: &lean_types::lean::meta::basic::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_SynthInstance_mkTableKeyFor";
     /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.PreprocessKind.mvarsOutputParams.elim`
+    #[slot]
     pub fn mvars_output_params_elim<T0: lean_obj::Value>(t1: u8, mvars_output_params3: &T0) -> T0 = "l___private_Lean_Meta_SynthInstance_0__Lean_Meta_PreprocessKind_mvarsOutputParams_elim"(_, t1, _, mvars_output_params3);
     /// `Lean.Meta.SynthInstance.getMaxHeartbeats`
+    #[slot]
     pub fn get_max_heartbeats(opts0: &lean_types::lean::data::options::Options) -> lean_obj::Nat = "l_Lean_Meta_SynthInstance_getMaxHeartbeats";
     /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.PreprocessKind.ctorElim`
+    #[slot]
     pub fn preprocess_kind_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: u8, k4: &lean_obj::Obj) -> T0 = "l___private_Lean_Meta_SynthInstance_0__Lean_Meta_PreprocessKind_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Meta.SynthInstance.generate`
+    #[slot]
     pub fn generate(a0: &lean_types::lean::meta::synth_instance::SynthInstanceContext, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::synth_instance::SynthInstanceState>, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_SynthInstance_generate";
     /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.preprocessOutParam.preprocessArgs`
+    #[slot]
     pub fn preprocess_args(m: &mut lean_types::monad::MetaM<'_>, out_params_pos0: &lean_obj::LArray<lean_obj::Nat>, r_type1: lean_types::lean::expr::Expr, i2: lean_obj::Nat, args3: lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_SynthInstance_0__Lean_Meta_preprocessOutParam_preprocessArgs"(out_params_pos0, r_type1, i2, args3, m..4);
     /// `Lean.Meta.SynthInstance.Waiter.root.elim`
+    #[slot]
     pub fn root_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::synth_instance::Waiter, root3: T0) -> T0 = "l_Lean_Meta_SynthInstance_Waiter_root_elim"(_, t1, _, root3);
     /// `Lean.Meta.SynthInstance.findEntry?`
+    #[slot]
     pub fn find_entry_q(key0: &lean_types::lean::expr::Expr, a1: &lean_types::lean::meta::synth_instance::SynthInstanceContext, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::synth_instance::SynthInstanceState>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Option<lean_types::lean::meta::synth_instance::TableEntry>, lean_types::lean::exception::Exception> = "l_Lean_Meta_SynthInstance_findEntry_x3f";
     /// `Lean.Meta.SynthInstance.checkSystem`
+    #[slot]
     pub fn check_system(a0: &lean_types::lean::meta::synth_instance::SynthInstanceContext, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::synth_instance::SynthInstanceState>, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_SynthInstance_checkSystem";
     /// `Lean.Meta.SynthInstance.newSubgoal`
+    #[slot]
     pub fn new_subgoal(mctx0: lean_types::lean::metavar_context::MetavarContext, key1: lean_types::lean::expr::Expr, mvar2: lean_types::lean::expr::Expr, waiter3: lean_types::lean::meta::synth_instance::Waiter, a4: &lean_types::lean::meta::synth_instance::SynthInstanceContext, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::synth_instance::SynthInstanceState>, a6: &lean_types::lean::meta::basic::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a8: &lean_types::lean::core_m::Context, a9: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_SynthInstance_newSubgoal";
     /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.assignOutParams`
+    #[slot]
     pub fn assign_out_params(m: &mut lean_types::monad::MetaM<'_>, r_type0: lean_types::lean::expr::Expr, result1: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_SynthInstance_0__Lean_Meta_assignOutParams"(r_type0, result1, m..4);
     /// `Lean.Meta.synthInstanceCore?`
+    #[slot]
     pub fn synth_instance_core_q(m: &mut lean_types::monad::MetaM<'_>, r_type0: lean_types::lean::expr::Expr, max_result_size_q1: lean_types::Option<lean_obj::Nat>) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_synthInstanceCore_x3f"(r_type0, max_result_size_q1, m..4);
     /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.SynthInstance.mkAnswer`
+    #[slot]
     pub fn mk_answer(m: &mut lean_types::monad::MetaM<'_>, c_node0: lean_types::lean::meta::synth_instance::ConsumerNode) -> core::result::Result<lean_types::lean::meta::synth_instance::Answer, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_SynthInstance_0__Lean_Meta_SynthInstance_mkAnswer"(c_node0, m..4);
     /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.SynthInstance.removeUnusedArguments?`
+    #[slot]
     pub fn remove_unused_arguments_q(m: &mut lean_types::monad::MetaM<'_>, mctx0: lean_types::lean::metavar_context::MetavarContext, mvar1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_SynthInstance_0__Lean_Meta_SynthInstance_removeUnusedArguments_x3f"(mctx0, mvar1, m..4);
     /// `Lean.Meta.synthInstance?`
+    #[slot]
     pub fn synth_instance_q(m: &mut lean_types::monad::MetaM<'_>, r_type0: lean_types::lean::expr::Expr, max_result_size_q1: lean_types::Option<lean_obj::Nat>) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_synthInstance_x3f"(r_type0, max_result_size_q1, m..4);
     /// `Lean.Meta.SynthInstance.main`
+    #[slot]
     pub fn main(m: &mut lean_types::monad::MetaM<'_>, r_type0: lean_types::lean::expr::Expr, max_result_size1: lean_obj::Nat) -> core::result::Result<lean_types::Option<lean_types::lean::meta::basic::AbstractMVarsResult>, lean_types::lean::exception::Exception> = "l_Lean_Meta_SynthInstance_main"(r_type0, max_result_size1, m..4);
     /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.findCachedResult?`
+    #[slot]
     pub fn find_cached_result_q(m: &mut lean_types::monad::MetaM<'_>, key0: lean_types::lean::meta::basic::SynthInstanceCacheKey) -> core::result::Result<lean_types::Option<lean_types::lean::meta::basic::SynthInstanceCacheEntry>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_SynthInstance_0__Lean_Meta_findCachedResult_x3f"(key0, m..4);
     /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.applyAbstractResult?`
+    #[slot]
     pub fn apply_abstract_result_q(m: &mut lean_types::monad::MetaM<'_>, r_type0: lean_types::lean::expr::Expr, abst_result_q1: lean_types::Option<lean_types::lean::meta::basic::AbstractMVarsResult>) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_SynthInstance_0__Lean_Meta_applyAbstractResult_x3f"(r_type0, abst_result_q1, m..4);
     /// `Lean.Meta.SynthInstance.step`
+    #[slot]
     pub fn step(a0: &lean_types::lean::meta::synth_instance::SynthInstanceContext, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::synth_instance::SynthInstanceState>, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_SynthInstance_step";
     /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.PreprocessKind.mvarsNoOutputParams.elim`
+    #[slot]
     pub fn mvars_no_output_params_elim<T0: lean_obj::Value>(t1: u8, mvars_no_output_params3: &T0) -> T0 = "l___private_Lean_Meta_SynthInstance_0__Lean_Meta_PreprocessKind_mvarsNoOutputParams_elim"(_, t1, _, mvars_no_output_params3);
     /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.checkMayHaveSideEffects`
+    #[slot]
     pub fn check_may_have_side_effects(m: &mut lean_types::monad::MetaM<'_>, result0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_SynthInstance_0__Lean_Meta_checkMayHaveSideEffects"(result0, m..4);
     /// `Lean.Meta.SynthInstance.wakeUp`
+    #[slot]
     pub fn wake_up(answer0: lean_types::lean::meta::synth_instance::Answer, a1: lean_types::lean::meta::synth_instance::Waiter, a2: &lean_types::lean::meta::synth_instance::SynthInstanceContext, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::synth_instance::SynthInstanceState>, a4: &lean_types::lean::meta::basic::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_SynthInstance_wakeUp";
     /// `Lean.Meta.SynthInstance.tryAnswer`
+    #[slot]
     pub fn try_answer(mctx0: lean_types::lean::metavar_context::MetavarContext, mvar1: lean_types::lean::expr::Expr, answer2: lean_types::lean::meta::synth_instance::Answer, a3: &lean_types::lean::meta::synth_instance::SynthInstanceContext, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::synth_instance::SynthInstanceState>, a5: &lean_types::lean::meta::basic::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a7: &lean_types::lean::core_m::Context, a8: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Option<lean_types::lean::metavar_context::MetavarContext>, lean_types::lean::exception::Exception> = "l_Lean_Meta_SynthInstance_tryAnswer";
     /// `Lean.Meta.SynthInstance.getNextToResume`
+    #[slot]
     pub fn get_next_to_resume(a0: &lean_types::lean::meta::synth_instance::SynthInstanceContext, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::synth_instance::SynthInstanceState>, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Prod<lean_types::lean::meta::synth_instance::ConsumerNode, lean_types::lean::meta::synth_instance::Answer>, lean_types::lean::exception::Exception> = "l_Lean_Meta_SynthInstance_getNextToResume";
     /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.preprocess.normLevels`
+    #[slot]
     pub fn norm_levels(key_level_wildcard0: lean_types::lean::level::Level, out_level_param_pos1: &lean_obj::LArray<lean_obj::Nat>, us2: lean_types::List<lean_types::lean::level::Level>, i3: &lean_obj::Nat) -> lean_types::List<lean_types::lean::level::Level> = "l___private_Lean_Meta_SynthInstance_0__Lean_Meta_preprocess_normLevels";
     /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.panicCacheHitDiffers`
+    #[slot]
     pub fn panic_cache_hit_differs(msg0: &lean_obj::LString) -> lean_obj::Obj = "l___private_Lean_Meta_SynthInstance_0__Lean_Meta_panicCacheHitDiffers";
     /// `Lean.Meta.SynthInstance.getSubgoals`
+    #[slot]
     pub fn get_subgoals(m: &mut lean_types::monad::MetaM<'_>, lctx0: lean_types::lean::local_context::LocalContext, local_insts1: lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>, xs2: &lean_obj::LArray<lean_types::lean::expr::Expr>, inst3: lean_types::lean::meta::synth_instance::Instance) -> core::result::Result<lean_types::lean::meta::synth_instance::SubgoalsResult, lean_types::lean::exception::Exception> = "l_Lean_Meta_SynthInstance_getSubgoals"(lctx0, local_insts1, xs2, inst3, m..4);
     /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.applyCachedAbstractResult?`
+    #[slot]
     pub fn apply_cached_abstract_result_q(m: &mut lean_types::monad::MetaM<'_>, r_type0: lean_types::lean::expr::Expr, abst_result_q1: lean_types::Option<lean_types::lean::meta::basic::AbstractMVarsResult>) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_SynthInstance_0__Lean_Meta_applyCachedAbstractResult_x3f"(r_type0, abst_result_q1, m..4);
     /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.SynthNorm.addFVars`
+    #[slot]
     pub fn add_f_vars(e0: lean_types::lean::expr::Expr, a1: lean_types::lean::meta::synth_instance::SynthNormState, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Prod<lean_obj::Obj, lean_types::lean::meta::synth_instance::SynthNormState>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_SynthInstance_0__Lean_Meta_SynthNorm_addFVars";
     /// `Lean.Meta.SynthInstance.MkTableKey.normExpr`
+    #[slot]
     pub fn norm_expr(e0: lean_types::lean::expr::Expr, a1: lean_types::lean::meta::synth_instance::MkTableKeyState) -> lean_obj::Obj = "l_Lean_Meta_SynthInstance_MkTableKey_normExpr";
     /// `Lean.Meta.SynthInstance.getResult`
+    #[slot]
     pub fn get_result(a0: &lean_types::lean::meta::synth_instance::SynthInstanceContext, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::synth_instance::SynthInstanceState>, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Option<lean_types::lean::meta::basic::AbstractMVarsResult>, lean_types::lean::exception::Exception> = "l_Lean_Meta_SynthInstance_getResult";
     /// `Lean.Meta.SynthInstance.Waiter.ctorElim`
+    #[slot]
     pub fn waiter_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::meta::synth_instance::Waiter, k4: lean_obj::Obj) -> T0 = "l_Lean_Meta_SynthInstance_Waiter_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.Meta.SynthInstance.tryResolve`
+    #[slot]
     pub fn try_resolve(m: &mut lean_types::monad::MetaM<'_>, mvar0: lean_types::lean::expr::Expr, inst1: lean_types::lean::meta::synth_instance::Instance) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::lean::metavar_context::MetavarContext, lean_types::List<lean_types::lean::expr::Expr>>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_SynthInstance_tryResolve"(mvar0, inst1, m..4);
     /// `Lean.Meta.SynthInstance.resume`
+    #[slot]
     pub fn resume(a0: &lean_types::lean::meta::synth_instance::SynthInstanceContext, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::synth_instance::SynthInstanceState>, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_SynthInstance_resume";
     /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.cacheValue?`
+    #[slot]
     pub fn cache_value_q(kind0: u8, abst_result_q1: &lean_types::Option<lean_types::lean::meta::basic::AbstractMVarsResult>, result_q2: lean_types::Option<lean_types::lean::expr::Expr>) -> lean_types::Option<lean_types::lean::meta::basic::AbstractMVarsResult> = "l___private_Lean_Meta_SynthInstance_0__Lean_Meta_cacheValue_x3f";
 }
 lean_obj::global! {

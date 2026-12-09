@@ -2,53 +2,78 @@
 // `Lean.Meta.Tactic.Apply`: 25 imports.
 lean_obj::import! {
     /// `Lean.Meta.appendParentTag`
+    #[slot]
     pub fn append_parent_tag(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, new_m_vars1: &lean_obj::LArray<lean_types::lean::expr::Expr>, binder_infos2: &lean_obj::LArray<lean_types::Boxed<lean_types::lean::expr::BinderInfo>>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_appendParentTag"(mvar_id0, new_m_vars1, binder_infos2, m..4);
     /// `Lean.MVarId.splitAnd`
+    #[slot]
     pub fn split_and(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::List<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l_Lean_MVarId_splitAnd"(mvar_id0, m..4);
     /// `_private.Lean.Meta.Tactic.Apply.0.Lean.Meta.dependsOnOthers`
+    #[slot]
     pub fn depends_on_others(m: &mut lean_types::monad::MetaM<'_>, mvar0: lean_types::lean::expr::Expr, other_m_vars1: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Apply_0__Lean_Meta_dependsOnOthers"(mvar0, other_m_vars1, m..4);
     /// `Lean.MVarId.applyN`
+    #[slot]
     pub fn apply_n(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, e1: lean_types::lean::expr::Expr, n2: lean_obj::Nat, use_approx_def_eq3: bool) -> core::result::Result<lean_types::List<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l_Lean_MVarId_applyN"(mvar_id0, e1, n2, use_approx_def_eq3, m..4);
     /// `Lean.Meta.getExpectedNumArgs`
+    #[slot]
     pub fn get_expected_num_args(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Nat, lean_types::lean::exception::Exception> = "l_Lean_Meta_getExpectedNumArgs"(e0, m..4);
     /// `Lean.MVarId.iffOfEq`
+    #[slot]
     pub fn iff_of_eq(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::lean::expr::MVarId, lean_types::lean::exception::Exception> = "l_Lean_MVarId_iffOfEq"(mvar_id0, m..4);
     /// `_private.Lean.Meta.Tactic.Apply.0.Lean.MVarId.apply.go`
+    #[slot]
     pub fn apply_go(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, cfg1: &lean_types::init::meta::defs::ApplyConfig, term_q2: lean_types::Option<lean_types::lean::message::MessageData>, target_type3: lean_types::lean::expr::Expr, e_type4: lean_types::lean::expr::Expr, range_num_args5: &lean_types::init::data::range::polymorphic::p_range::Rco<lean_obj::Nat>, i6: lean_obj::Nat) -> core::result::Result<lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_obj::LArray<lean_types::Boxed<lean_types::lean::expr::BinderInfo>>>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Apply_0__Lean_MVarId_apply_go"(mvar_id0, cfg1, term_q2, target_type3, e_type4, range_num_args5, i6, m..4);
     /// `Lean.Meta.postprocessAppMVars`
+    #[slot]
     pub fn postprocess_app_m_vars(m: &mut lean_types::monad::MetaM<'_>, tactic_name0: lean_types::init::prelude::Name, mvar_id1: lean_types::lean::expr::MVarId, new_m_vars2: &lean_obj::LArray<lean_types::lean::expr::Expr>, binder_infos3: lean_obj::LArray<lean_types::Boxed<lean_types::lean::expr::BinderInfo>>, synth_assigned_instances4: bool, allow_synth_failures5: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_postprocessAppMVars"(tactic_name0, mvar_id1, new_m_vars2, binder_infos3, synth_assigned_instances4, allow_synth_failures5, m..4);
     /// `Lean.MVarId.splitAndCore`
+    #[slot]
     pub fn split_and_core(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::List<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l_Lean_MVarId_splitAndCore"(mvar_id0, m..4);
     /// `_private.Lean.Meta.Tactic.Apply.0.Lean.Meta.throwApplyError`
+    #[slot]
     pub fn throw_apply_error<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, mvar_id1: lean_types::lean::expr::MVarId, e_type2: lean_types::lean::expr::Expr, conclusion_type_q3: lean_types::Option<lean_types::lean::expr::Expr>, target_type4: lean_types::lean::expr::Expr, term_q5: lean_types::Option<lean_types::lean::message::MessageData>, approx6: bool) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Apply_0__Lean_Meta_throwApplyError"(_, mvar_id1, e_type2, conclusion_type_q3, target_type4, term_q5, approx6, m..4);
     /// `_private.Lean.Meta.Tactic.Apply.0.Lean.Meta.reorderGoals`
+    #[slot]
     pub fn reorder_goals(m: &mut lean_types::monad::MetaM<'_>, mvars0: lean_obj::LArray<lean_types::lean::expr::Expr>, a1: u8) -> core::result::Result<lean_types::List<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Apply_0__Lean_Meta_reorderGoals"(mvars0, a1, m..4);
     /// `Lean.Meta.synthAppInstances`
+    #[slot]
     pub fn synth_app_instances(m: &mut lean_types::monad::MetaM<'_>, tactic_name0: lean_types::init::prelude::Name, mvar_id1: lean_types::lean::expr::MVarId, mvars_new2: &lean_obj::LArray<lean_types::lean::expr::Expr>, binder_infos3: lean_obj::LArray<lean_types::Boxed<lean_types::lean::expr::BinderInfo>>, synth_assigned_instances4: bool, allow_synth_failures5: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_synthAppInstances"(tactic_name0, mvar_id1, mvars_new2, binder_infos3, synth_assigned_instances4, allow_synth_failures5, m..4);
     /// `Lean.MVarId.exfalso`
+    #[slot]
     pub fn exfalso(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::lean::expr::MVarId, lean_types::lean::exception::Exception> = "l_Lean_MVarId_exfalso"(mvar_id0, m..4);
     /// `_private.Lean.Meta.Tactic.Apply.0.Lean.Meta.synthAppInstances.step`
+    #[slot]
     pub fn step(m: &mut lean_types::monad::MetaM<'_>, tactic_name0: lean_types::init::prelude::Name, mvar_id1: lean_types::lean::expr::MVarId, allow_synth_failures2: bool, mvars3: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Apply_0__Lean_Meta_synthAppInstances_step"(tactic_name0, mvar_id1, allow_synth_failures2, mvars3, m..4);
     /// `Lean.MVarId.nthConstructor`
+    #[slot]
     pub fn nth_constructor(m: &mut lean_types::monad::MetaM<'_>, name0: lean_types::init::prelude::Name, idx1: lean_obj::Nat, expected_q2: lean_types::Option<lean_obj::Nat>, goal3: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::List<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l_Lean_MVarId_nthConstructor"(name0, idx1, expected_q2, goal3, m..4);
     /// `_private.Lean.Meta.Tactic.Apply.0.Lean.Meta.isDefEqApply`
+    #[slot]
     pub fn is_def_eq_apply(m: &mut lean_types::monad::MetaM<'_>, approx0: bool, a1: lean_types::lean::expr::Expr, b2: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Apply_0__Lean_Meta_isDefEqApply"(approx0, a1, b2, m..4);
     /// `Lean.MVarId.proofIrrelHeq`
+    #[slot]
     pub fn proof_irrel_heq(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_MVarId_proofIrrelHeq"(mvar_id0, m..4);
     /// `_private.Lean.Meta.Tactic.Apply.0.Lean.Meta.partitionDependentMVars`
+    #[slot]
     pub fn partition_dependent_m_vars(m: &mut lean_types::monad::MetaM<'_>, mvars0: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::MVarId>, lean_obj::LArray<lean_types::lean::expr::MVarId>>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Apply_0__Lean_Meta_partitionDependentMVars"(mvars0, m..4);
     /// `Lean.MVarId.propext`
+    #[slot]
     pub fn propext(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::lean::expr::MVarId, lean_types::lean::exception::Exception> = "l_Lean_MVarId_propext"(mvar_id0, m..4);
     /// `Lean.MVarId.apply`
+    #[slot]
     pub fn apply(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, e1: lean_types::lean::expr::Expr, cfg2: lean_types::init::meta::defs::ApplyConfig, term_q3: lean_types::Option<lean_types::lean::message::MessageData>) -> core::result::Result<lean_types::List<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l_Lean_MVarId_apply"(mvar_id0, e1, cfg2, term_q3, m..4);
     /// `_private.Lean.Meta.Tactic.Apply.0.Lean.MVarId.splitAndCore.go`
+    #[slot]
     pub fn split_and_core_go(tag0: lean_types::init::prelude::Name, r_type1: lean_types::lean::expr::Expr, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::LArray<lean_types::lean::expr::MVarId>>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Apply_0__Lean_MVarId_splitAndCore_go";
     /// `Lean.MVarId.applyConst`
+    #[slot]
     pub fn apply_const(m: &mut lean_types::monad::MetaM<'_>, mvar0: lean_types::lean::expr::MVarId, c1: lean_types::init::prelude::Name, cfg2: lean_types::init::meta::defs::ApplyConfig) -> core::result::Result<lean_types::List<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l_Lean_MVarId_applyConst"(mvar0, c1, cfg2, m..4);
     /// `Lean.Meta.getExpectedNumArgsAux`
+    #[slot]
     pub fn get_expected_num_args_aux(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Prod<lean_obj::Nat, lean_types::Boxed<bool>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_getExpectedNumArgsAux"(e0, m..4);
     /// `_private.Lean.Meta.Tactic.Apply.0.Lean.MVarId.apply.go.match_1.splitter`
+    #[slot]
     pub fn splitter<T0: lean_obj::Value>(x1: lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_types::Prod<lean_obj::LArray<lean_types::Boxed<lean_types::lean::expr::BinderInfo>>, lean_types::lean::expr::Expr>>, h_12: lean_obj::Obj) -> T0 = "l___private_Lean_Meta_Tactic_Apply_0__Lean_MVarId_apply_go_match__1_splitter"(_, x1, h_12);
     /// `Lean.MVarId.subsingletonElim`
+    #[slot]
     pub fn subsingleton_elim(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_MVarId_subsingletonElim"(mvar_id0, m..4);
 }

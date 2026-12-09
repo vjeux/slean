@@ -3,56 +3,82 @@
 // skipped `Lean.Compiler.LCNF.PP.instToFormatCtorInfo._private_1`: an auxiliary declaration (`_private_1`)
 lean_obj::import! {
     /// `_private.Lean.Compiler.LCNF.PrettyPrinter.0.Lean.Compiler.LCNF.PP.join`
+    #[slot]
     pub fn join<T0: lean_obj::Value>(r_as1: lean_obj::LArray<T0>, f2: lean_obj::Obj, a3: &lean_types::lean::local_context::LocalContext, a4: &lean_types::lean::compiler::lcnf::compiler_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_PrettyPrinter_0__Lean_Compiler_LCNF_PP_join"(_, r_as1, f2, a3, a4, a5, a6, a7);
     /// `Lean.Compiler.LCNF.PP.ppParam`
+    #[slot]
     pub fn pp_param(pu0: u8, param1: lean_types::lean::compiler::lcnf::basic::Param, a2: &lean_types::lean::local_context::LocalContext, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_PP_ppParam";
     /// `Lean.Compiler.LCNF.PP.ppCode`
+    #[slot]
     pub fn pp_pp_code(pu0: u8, c1: lean_types::lean::compiler::lcnf::basic::Code, a2: &lean_types::lean::local_context::LocalContext, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_PP_ppCode";
     /// `Lean.Compiler.LCNF.PP.ppExpr`
+    #[slot]
     pub fn pp_expr(e0: lean_types::lean::expr::Expr, a1: &lean_types::lean::local_context::LocalContext, a2: &lean_types::lean::compiler::lcnf::compiler_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_PP_ppExpr";
     /// `_private.Lean.Compiler.LCNF.PrettyPrinter.0.Lean.Compiler.LCNF.indentD`
+    #[slot]
     pub fn indent_d(f0: lean_types::init::data::format::basic::Format) -> lean_types::init::data::format::basic::Format = "l___private_Lean_Compiler_LCNF_PrettyPrinter_0__Lean_Compiler_LCNF_indentD";
     /// `Lean.Compiler.LCNF.PP.ppAlt`
+    #[slot]
     pub fn pp_alt(pu0: u8, alt1: lean_types::lean::compiler::lcnf::basic::Alt, a2: &lean_types::lean::local_context::LocalContext, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_PP_ppAlt";
     /// `Lean.Compiler.LCNF.runCompilerWithoutModifyingState`
+    #[slot]
     pub fn run_compiler_without_modifying_state<T0: lean_obj::Value>(m: &mut lean_types::monad::CoreM<'_>, phase1: u8, x2: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_runCompilerWithoutModifyingState"(_, phase1, x2, m..2);
     /// `Lean.Compiler.LCNF.PP.ppLetValue`
+    #[slot]
     pub fn pp_pp_let_value(pu0: u8, e1: lean_types::lean::compiler::lcnf::basic::LetValue, a2: &lean_types::lean::local_context::LocalContext, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_PP_ppLetValue";
     /// `Lean.Compiler.LCNF.PP.ppFunDecl`
+    #[slot]
     pub fn pp_pp_fun_decl(pu0: u8, fun_decl1: lean_types::lean::compiler::lcnf::basic::FunDecl, a2: &lean_types::lean::local_context::LocalContext, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_PP_ppFunDecl";
     /// `Lean.Compiler.LCNF.ppFunDecl`
+    #[slot]
     pub fn lcnf_pp_fun_decl(m: &mut lean_types::monad::CompilerM<'_>, pu0: u8, decl1: lean_types::lean::compiler::lcnf::basic::FunDecl) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_ppFunDecl"(pu0, decl1, m..4);
     /// `_private.Lean.Compiler.LCNF.PrettyPrinter.0.Lean.Compiler.LCNF.PP.prefixJoin`
+    #[slot]
     pub fn prefix_join<T0: lean_obj::Value>(pre1: lean_types::init::data::format::basic::Format, r_as2: &lean_obj::LArray<T0>, f3: lean_obj::Obj, a4: &lean_types::lean::local_context::LocalContext, a5: &lean_types::lean::compiler::lcnf::compiler_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a7: &lean_types::lean::core_m::Context, a8: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_PrettyPrinter_0__Lean_Compiler_LCNF_PP_prefixJoin"(_, pre1, r_as2, f3, a4, a5, a6, a7, a8);
     /// `Lean.Compiler.LCNF.ppCode`
+    #[slot]
     pub fn lcnf_pp_code(m: &mut lean_types::monad::CompilerM<'_>, pu0: u8, code1: lean_types::lean::compiler::lcnf::basic::Code) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_ppCode"(pu0, code1, m..4);
     /// `Lean.Compiler.LCNF.PP.getFunType`
+    #[slot]
     pub fn get_fun_type(m: &mut lean_types::monad::CoreM<'_>, pu0: u8, ps1: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Param>, r_type2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_PP_getFunType"(pu0, ps1, r_type2, m..2);
     /// `Lean.Compiler.LCNF.ppLetValue`
+    #[slot]
     pub fn lcnf_pp_let_value(m: &mut lean_types::monad::CompilerM<'_>, pu0: u8, e1: lean_types::lean::compiler::lcnf::basic::LetValue) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_ppLetValue"(pu0, e1, m..4);
     /// `Lean.Compiler.LCNF.PP.ppLitValue`
+    #[slot]
     pub fn pp_lit_value(lit0: lean_types::lean::compiler::lcnf::basic::LitValue, a1: &lean_types::lean::local_context::LocalContext, a2: &lean_types::lean::compiler::lcnf::compiler_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_PP_ppLitValue";
     /// `Lean.Compiler.LCNF.PP.ppFVar`
+    #[slot]
     pub fn pp_f_var(fvar_id0: lean_types::lean::expr::FVarId, a1: &lean_types::lean::local_context::LocalContext, a2: &lean_types::lean::compiler::lcnf::compiler_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_PP_ppFVar";
     /// `Lean.Compiler.LCNF.PP.ppArg`
+    #[slot]
     pub fn pp_arg(pu0: u8, e1: lean_types::lean::compiler::lcnf::basic::Arg, a2: &lean_types::lean::local_context::LocalContext, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_PP_ppArg";
     /// `_private.Lean.Compiler.LCNF.PrettyPrinter.0.Lean.Compiler.LCNF.PP.formatCtorInfo`
+    #[slot]
     pub fn format_ctor_info(a0: lean_types::lean::compiler::lcnf::basic::CtorInfo) -> lean_types::init::data::format::basic::Format = "l___private_Lean_Compiler_LCNF_PrettyPrinter_0__Lean_Compiler_LCNF_PP_formatCtorInfo";
     /// `Lean.Compiler.LCNF.PP.ppParams`
+    #[slot]
     pub fn pp_params(pu0: u8, params1: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Param>, a2: &lean_types::lean::local_context::LocalContext, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_PP_ppParams";
     /// `Lean.Compiler.LCNF.ppCode'`
+    #[slot]
     pub fn pp_code_prime(m: &mut lean_types::monad::CoreM<'_>, pu0: u8, code1: lean_types::lean::compiler::lcnf::basic::Code, phase2: u8) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_ppCode_x27"(pu0, code1, phase2, m..2);
     /// `Lean.Compiler.LCNF.PP.ppDeclValue`
+    #[slot]
     pub fn pp_decl_value(pu0: u8, b1: lean_types::lean::compiler::lcnf::basic::DeclValue, a2: &lean_types::lean::local_context::LocalContext, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_PP_ppDeclValue";
     /// `Lean.Compiler.LCNF.ppDecl`
+    #[slot]
     pub fn pp_decl(m: &mut lean_types::monad::CompilerM<'_>, pu0: u8, decl1: lean_types::lean::compiler::lcnf::basic::Decl) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_ppDecl"(pu0, decl1, m..4);
     /// `Lean.Compiler.LCNF.PP.ppArgs`
+    #[slot]
     pub fn pp_args(pu0: u8, args1: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, a2: &lean_types::lean::local_context::LocalContext, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_PP_ppArgs";
     /// `Lean.Compiler.LCNF.PP.ppLetDecl`
+    #[slot]
     pub fn pp_let_decl(pu0: u8, let_decl1: lean_types::lean::compiler::lcnf::basic::LetDecl, a2: &lean_types::lean::local_context::LocalContext, a3: &lean_types::lean::compiler::lcnf::compiler_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_PP_ppLetDecl";
     /// `Lean.Compiler.LCNF.ppDecl'`
+    #[slot]
     pub fn pp_decl_prime(m: &mut lean_types::monad::CoreM<'_>, pu0: u8, decl1: lean_types::lean::compiler::lcnf::basic::Decl, phase2: u8) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_ppDecl_x27"(pu0, decl1, phase2, m..2);
     /// `Lean.Compiler.LCNF.PP.run`
+    #[slot]
     pub fn run<T0: lean_obj::Value>(m: &mut lean_types::monad::CompilerM<'_>, x1: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_PP_run"(_, x1, m..4);
 }
 lean_obj::global! {

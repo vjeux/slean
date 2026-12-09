@@ -48,20 +48,28 @@
 // skipped `_private.Lean.Compiler.LCNF.MonoTypes.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.MonoTypes.735612717._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.Compiler.LCNF.setHasTrivialStructure?`
+    #[slot]
     pub fn set_has_trivial_structure_q(m: &mut lean_types::monad::CoreM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_setHasTrivialStructure_x3f"(decl_name0, m..2);
     /// `Lean.Compiler.LCNF.getParamTypes`
+    #[slot]
     pub fn get_param_types(r_type0: lean_types::lean::expr::Expr) -> lean_obj::LArray<lean_types::lean::expr::Expr> = "l_Lean_Compiler_LCNF_getParamTypes";
     /// `_private.Lean.Compiler.LCNF.MonoTypes.0.Lean.Compiler.LCNF.toMonoType.visitApp`
+    #[slot]
     pub fn visit_app(m: &mut lean_types::monad::CoreM<'_>, f0: lean_types::lean::expr::Expr, args1: lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_MonoTypes_0__Lean_Compiler_LCNF_toMonoType_visitApp"(f0, args1, m..2);
     /// `Lean.Compiler.LCNF.setOtherDeclMonoType`
+    #[slot]
     pub fn set_other_decl_mono_type(m: &mut lean_types::monad::CoreM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_setOtherDeclMonoType"(decl_name0, m..2);
     /// `Lean.Compiler.LCNF.toMonoType`
+    #[slot]
     pub fn to_mono_type(m: &mut lean_types::monad::CoreM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_toMonoType"(r_type0, m..2);
     /// `_private.Lean.Compiler.LCNF.MonoTypes.0.Lean.Compiler.LCNF.getParamTypes.go`
+    #[slot]
     pub fn go(r_type0: lean_types::lean::expr::Expr, r1: lean_obj::LArray<lean_types::lean::expr::Expr>) -> lean_obj::LArray<lean_types::lean::expr::Expr> = "l___private_Lean_Compiler_LCNF_MonoTypes_0__Lean_Compiler_LCNF_getParamTypes_go";
     /// `Lean.Compiler.LCNF.getOtherDeclMonoType`
+    #[slot]
     pub fn get_other_decl_mono_type(m: &mut lean_types::monad::CoreM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_getOtherDeclMonoType"(decl_name0, m..2);
     /// `Lean.Compiler.LCNF.hasTrivialStructure?`
+    #[slot]
     pub fn has_trivial_structure_q(m: &mut lean_types::monad::CoreM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_types::lean::compiler::lcnf::irrelevant::TrivialStructureInfo>, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_hasTrivialStructure_x3f"(decl_name0, m..2);
 }
 lean_obj::global! {

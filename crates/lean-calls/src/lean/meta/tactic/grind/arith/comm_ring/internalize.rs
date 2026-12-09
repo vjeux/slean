@@ -2,23 +2,33 @@
 // `Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize`: 10 imports.
 lean_obj::import! {
     /// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.pushInvFact`
+    #[slot]
     pub fn push_inv_fact(m: &mut lean_types::monad::RingM<'_>, expected0: lean_types::lean::expr::Expr, proof1: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_Internalize_0__Lean_Meta_Grind_Arith_CommRing_pushInvFact"(expected0, proof1, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.internalizeInv`
+    #[slot]
     pub fn internalize_inv(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_Internalize_0__Lean_Meta_Grind_Arith_CommRing_internalizeInv"(e0, m..10);
     /// `Lean.Meta.Grind.Arith.CommRing.internalize`
+    #[slot]
     pub fn internalize(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr, parent_q1: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_internalize"(e0, parent_q1, m..10);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.isForbiddenParent`
+    #[slot]
     pub fn is_forbidden_parent(parent_q0: lean_types::Option<lean_types::lean::expr::Expr>) -> bool = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_Internalize_0__Lean_Meta_Grind_Arith_CommRing_isForbiddenParent";
     /// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.processInv`
+    #[slot]
     pub fn process_inv(m: &mut lean_types::monad::RingM<'_>, e0: lean_types::lean::expr::Expr, inst1: &lean_types::lean::expr::Expr, a2: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_Internalize_0__Lean_Meta_Grind_Arith_CommRing_processInv"(e0, inst1, a2, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.isInvInst`
+    #[slot]
     pub fn is_inv_inst(m: &mut lean_types::monad::RingM<'_>, inst0: &lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_Internalize_0__Lean_Meta_Grind_Arith_CommRing_isInvInst"(inst0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.isIneqParent`
+    #[slot]
     pub fn is_ineq_parent(parent_q0: lean_types::Option<lean_types::lean::expr::Expr>) -> bool = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_Internalize_0__Lean_Meta_Grind_Arith_CommRing_isIneqParent";
     /// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.toInt?`
+    #[slot]
     pub fn to_int_q(m: &mut lean_types::monad::RingM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_obj::Int>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_Internalize_0__Lean_Meta_Grind_Arith_CommRing_toInt_x3f"(e0, m..11);
     /// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.getType?`
+    #[slot]
     pub fn get_type_q(e0: lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::lean::expr::Expr> = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_Internalize_0__Lean_Meta_Grind_Arith_CommRing_getType_x3f";
     /// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.processPowIdentityVars`
+    #[slot]
     pub fn process_pow_identity_vars(m: &mut lean_types::monad::RingM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_Internalize_0__Lean_Meta_Grind_Arith_CommRing_processPowIdentityVars"(m..11);
 }

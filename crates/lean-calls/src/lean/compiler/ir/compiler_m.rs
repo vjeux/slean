@@ -72,78 +72,115 @@
 // skipped `Lean.IR.LogEntry.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `Lean.IR.getDecl`
+    #[slot]
     pub fn get_decl(m: &mut lean_types::monad::CoreM<'_>, n0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::compiler::ir::basic::Decl, lean_types::lean::exception::Exception> = "l_Lean_IR_getDecl"(n0, m..2);
     /// `Lean.IR.findEnvDecl`
+    #[slot]
     pub fn find_env_decl(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::compiler::ir::basic::Decl> = "l_Lean_IR_findEnvDecl";
     /// `Lean.IR.LogEntry.fmt`
+    #[slot]
     pub fn fmt(a0: lean_types::lean::compiler::ir::compiler_m::LogEntry) -> lean_types::init::data::format::basic::Format = "l_Lean_IR_LogEntry_fmt";
     /// `_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.isLogEnabledFor`
+    #[slot]
     pub fn is_log_enabled_for(opts0: &lean_types::lean::data::options::Options, opt_name1: &lean_types::init::prelude::Name) -> bool = "l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_isLogEnabledFor";
     /// `Lean.IR.addDecl`
+    #[slot]
     pub fn add_decl(m: &mut lean_types::monad::CoreM<'_>, decl0: lean_types::lean::compiler::ir::basic::Decl) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_IR_addDecl"(decl0, m..2);
     /// `Lean.IR.Log.toString`
+    #[slot]
     pub fn to_string(log0: &lean_obj::LArray<lean_types::lean::compiler::ir::compiler_m::LogEntry>) -> lean_obj::LString = "l_Lean_IR_Log_toString";
     /// `Lean.IR.log`
+    #[slot]
     pub fn log(m: &mut lean_types::monad::CoreM<'_>, entry0: lean_types::lean::compiler::ir::compiler_m::LogEntry) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_IR_log"(entry0, m..2);
     /// `Lean.IR.addDecls`
+    #[slot]
     pub fn add_decls(m: &mut lean_types::monad::CoreM<'_>, decls0: &lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_IR_addDecls"(decls0, m..2);
     /// `Lean.IR.logMessageIf`
+    #[slot]
     pub fn log_message_if<T0: lean_obj::Value>(m: &mut lean_types::monad::CoreM<'_>, inst1: lean_types::init::data::format::basic::ToFormat<T0>, cls2: lean_types::init::prelude::Name, a3: T0) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_IR_logMessageIf"(_, inst1, cls2, a3, m..2);
     /// `Lean.IR.LogEntry.message.elim`
+    #[slot]
     pub fn message_elim<T0: lean_obj::Value>(t1: lean_types::lean::compiler::ir::compiler_m::LogEntry, message3: lean_obj::Obj) -> T0 = "l_Lean_IR_LogEntry_message_elim"(_, t1, _, message3);
     /// `Lean.IR.Log.format`
+    #[slot]
     pub fn format(log0: &lean_obj::LArray<lean_types::lean::compiler::ir::compiler_m::LogEntry>) -> lean_types::init::data::format::basic::Format = "l_Lean_IR_Log_format";
     /// `Lean.IR.findDecl`
+    #[slot]
     pub fn find_decl(m: &mut lean_types::monad::CoreM<'_>, n0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_types::lean::compiler::ir::basic::Decl>, lean_types::lean::exception::Exception> = "l_Lean_IR_findDecl"(n0, m..2);
     /// `_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.exportIREntries.unsafe_7`
+    #[slot]
     pub fn unsafe_7(mod_pkg0: &lean_obj::LArray<lean_types::Option<lean_obj::LString>>) -> lean_obj::LArray<lean_obj::Obj> = "l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_exportIREntries_unsafe__7";
     /// `_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.findInterpDecl`
+    #[slot]
     pub fn find_interp_decl(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::compiler::ir::basic::Decl> = "lean_ir_find_env_decl";
     /// `_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.logDeclsAux`
+    #[slot]
     pub fn log_decls_aux(m: &mut lean_types::monad::CoreM<'_>, opt_name0: &lean_types::init::prelude::Name, cls1: lean_types::init::prelude::Name, decls2: lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_logDeclsAux"(opt_name0, cls1, decls2, m..2);
     /// `Lean.IR.LogEntry.step.elim`
+    #[slot]
     pub fn step_elim<T0: lean_obj::Value>(t1: lean_types::lean::compiler::ir::compiler_m::LogEntry, step3: lean_obj::Obj) -> T0 = "l_Lean_IR_LogEntry_step_elim"(_, t1, _, step3);
     /// `Lean.IR.getSorryDep`
+    #[slot]
     pub fn get_sorry_dep(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name> = "lean_decl_get_sorry_dep";
     /// `Lean.IR.containsDecl'`
+    #[slot]
     pub fn contains_decl_prime(m: &mut lean_types::monad::CoreM<'_>, n0: lean_types::init::prelude::Name, decls1: &lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_IR_containsDecl_x27"(n0, decls1, m..2);
     /// `Lean.IR.findEnvDecl'`
+    #[slot]
     pub fn find_env_decl_prime(env0: lean_types::lean::environment::LeanEnvironment, n1: lean_types::init::prelude::Name, decls2: &lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>) -> lean_types::Option<lean_types::lean::compiler::ir::basic::Decl> = "l_Lean_IR_findEnvDecl_x27";
     /// `_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.exportIREntries.unsafe_4`
+    #[slot]
     pub fn unsafe_4(init_decls0: &lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Name>>) -> lean_obj::LArray<lean_obj::Obj> = "l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_exportIREntries_unsafe__4";
     /// `Lean.IR.getDecl'`
+    #[slot]
     pub fn get_decl_prime(m: &mut lean_types::monad::CoreM<'_>, n0: lean_types::init::prelude::Name, decls1: &lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>) -> core::result::Result<lean_types::lean::compiler::ir::basic::Decl, lean_types::lean::exception::Exception> = "l_Lean_IR_getDecl_x27"(n0, decls1, m..2);
     /// `Lean.IR.logDecls`
+    #[slot]
     pub fn log_decls(m: &mut lean_types::monad::CoreM<'_>, cls0: lean_types::init::prelude::Name, decl1: lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_IR_logDecls"(cls0, decl1, m..2);
     /// `_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.findAtSorted?`
+    #[slot]
     pub fn find_at_sorted_q(decls0: &lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>, decl_name1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::compiler::ir::basic::Decl> = "l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_findAtSorted_x3f";
     /// `Lean.IR.LogEntry.ctorElim`
+    #[slot]
     pub fn ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::compiler::ir::compiler_m::LogEntry, k4: lean_obj::Obj) -> T0 = "l_Lean_IR_LogEntry_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.IR.findLocalDecl`
+    #[slot]
     pub fn find_local_decl(m: &mut lean_types::monad::CoreM<'_>, n0: &lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_types::lean::compiler::ir::basic::Decl>, lean_types::lean::exception::Exception> = "l_Lean_IR_findLocalDecl"(n0, m..2);
     /// `_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.exportIREntries.unsafe_1`
+    #[slot]
     pub fn unsafe_1(ir_decls0: lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>) -> lean_obj::LArray<lean_obj::Obj> = "l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_exportIREntries_unsafe__1";
     /// `_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.logMessageIfAux`
+    #[slot]
     pub fn log_message_if_aux<T0: lean_obj::Value>(m: &mut lean_types::monad::CoreM<'_>, inst1: lean_types::init::data::format::basic::ToFormat<T0>, opt_name2: &lean_types::init::prelude::Name, a3: T0) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_logMessageIfAux"(_, inst1, opt_name2, a3, m..2);
     /// `_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.getIRExtraConstNames`
+    #[slot]
     pub fn get_ir_extra_const_names(env0: lean_types::lean::environment::LeanEnvironment, level1: u8, include_decls2: bool) -> lean_obj::LArray<lean_types::init::prelude::Name> = "lean_get_ir_extra_const_names";
     /// `Lean.IR.logMessage`
+    #[slot]
     pub fn log_message<T0: lean_obj::Value>(m: &mut lean_types::monad::CoreM<'_>, inst1: lean_types::init::data::format::basic::ToFormat<T0>, a2: T0) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_IR_logMessage"(_, inst1, a2, m..2);
     /// `Lean.IR.getDecls`
+    #[slot]
     pub fn get_decls(env0: lean_types::lean::environment::LeanEnvironment) -> lean_types::List<lean_types::lean::compiler::ir::basic::Decl> = "l_Lean_IR_getDecls";
     /// `Lean.IR.containsDecl`
+    #[slot]
     pub fn contains_decl(m: &mut lean_types::monad::CoreM<'_>, n0: lean_types::init::prelude::Name) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_IR_containsDecl"(n0, m..2);
     /// `_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.findInterpDeclBoxed`
+    #[slot]
     pub fn find_interp_decl_boxed(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::compiler::ir::basic::Decl> = "lean_ir_find_env_decl_boxed";
     /// `_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.exportIREntries`
+    #[slot]
     pub fn export_ir_entries(env0: lean_types::lean::environment::LeanEnvironment) -> lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_obj::LArray<lean_obj::Obj>>> = "lean_ir_export_entries";
     /// `_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.declLt`
+    #[slot]
     pub fn decl_lt(a0: &lean_types::lean::compiler::ir::basic::Decl, b1: &lean_types::lean::compiler::ir::basic::Decl) -> bool = "l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_declLt";
     /// `_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.hasCompileError`
+    #[slot]
     pub fn has_compile_error(env0: lean_types::lean::environment::LeanEnvironment, const_name1: lean_types::init::prelude::Name) -> bool = "lean_has_compile_error";
     /// `_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.sortDecls`
+    #[slot]
     pub fn sort_decls(decls0: lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>) -> lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl> = "l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_sortDecls";
     /// `Lean.IR.findDecl'`
+    #[slot]
     pub fn find_decl_prime(m: &mut lean_types::monad::CoreM<'_>, n0: lean_types::init::prelude::Name, decls1: &lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>) -> core::result::Result<lean_types::Option<lean_types::lean::compiler::ir::basic::Decl>, lean_types::lean::exception::Exception> = "l_Lean_IR_findDecl_x27"(n0, decls1, m..2);
 }
 lean_obj::global! {

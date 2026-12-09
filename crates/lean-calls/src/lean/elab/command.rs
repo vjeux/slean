@@ -91,118 +91,175 @@
 // skipped `Lean.Elab.Command.Linter.name._autoParam`: an auxiliary declaration (`_autoParam`)
 lean_obj::import! {
     /// `Lean.Elab.Command.logSnapshotTask`
+    #[slot]
     pub fn log_snapshot_task(m: &mut lean_types::monad::CommandM<'_>, task0: lean_types::lean::language::basic::SnapshotTask<lean_types::lean::language::basic::SnapshotTree>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_logSnapshotTask"(task0, m..2);
     /// `Lean.Elab.Command.liftTermElabM`
+    #[slot]
     pub fn lift_term_elab_m<T0: lean_obj::Value>(m: &mut lean_types::monad::CommandM<'_>, x1: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_liftTermElabM"(_, x1, m..2);
     /// `Lean.Elab.Command.registerStatefulLinterImpl`
+    #[slot]
     pub fn register_stateful_linter_impl<T0: lean_obj::Value, T1: lean_obj::Value>(init2: T0, pre3: lean_obj::Obj, post4: lean_obj::Obj) -> core::result::Result<lean_types::lean::elab::command::StatefulLinter<T0, T1>, lean_types::init::system::io_error::Error> = "l_Lean_Elab_Command_registerStatefulLinterImpl"(_, _, init2, pre3, post4);
     /// `_private.Lean.Elab.Command.0.Lean.Elab.Command.recordUsedSyntaxKinds`
+    #[slot]
     pub fn record_used_syntax_kinds(m: &mut lean_types::monad::CommandM<'_>, stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Command_0__Lean_Elab_Command_recordUsedSyntaxKinds"(stx0, m..2);
     /// `_private.Lean.Elab.Command.0.Lean.Elab.Command.mkInfoTree`
+    #[slot]
     pub fn mk_info_tree(m: &mut lean_types::monad::CommandM<'_>, elaborator0: lean_types::init::prelude::Name, stx1: lean_types::init::prelude::Syntax, trees2: lean_types::lean::data::persistent_array::PersistentArray<lean_types::lean::elab::info_tree::types::InfoTree>) -> core::result::Result<lean_types::lean::elab::info_tree::types::InfoTree, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Command_0__Lean_Elab_Command_mkInfoTree"(elaborator0, stx1, trees2, m..2);
     /// `Lean.Elab.Command.wrapAsync`
+    #[slot]
     pub fn wrap_async(m: &mut lean_types::monad::CommandM<'_>, act2: lean_obj::Obj, cancel_tk_q3: lean_types::Option<lean_types::init::system::cancel_token::CancelToken>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_wrapAsync"(_, _, act2, cancel_tk_q3, m..2);
     /// `Lean.Parser.Command.visibility.ofAttrKind`
+    #[slot]
     pub fn of_attr_kind(attr_kind0: lean_types::init::prelude::TSyntax) -> lean_types::init::prelude::TSyntax = "l_Lean_Parser_Command_visibility_ofAttrKind";
     /// `Lean.Elab.Command.elabCommandTopLevel`
+    #[slot]
     pub fn elab_command_top_level(m: &mut lean_types::monad::CommandM<'_>, stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_elabCommandTopLevel"(stx0, m..2);
     /// `Lean.Elab.Command.mkState`
+    #[slot]
     pub fn mk_state(env0: lean_types::lean::environment::LeanEnvironment, messages1: lean_types::lean::message::MessageLog, opts2: lean_types::lean::data::options::Options) -> lean_types::lean::elab::command::State = "l_Lean_Elab_Command_mkState";
     /// `_private.Lean.Elab.Command.0.Lean.Elab.Command.elabCommandUsing`
+    #[slot]
     pub fn elab_command_using(m: &mut lean_types::monad::CommandM<'_>, s0: lean_types::lean::elab::command::State, stx1: lean_types::init::prelude::Syntax, a2: lean_types::List<lean_types::lean::keyed_decls_attribute::AttributeEntry<lean_obj::Obj>>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Command_0__Lean_Elab_Command_elabCommandUsing"(s0, stx1, a2, m..2);
     /// `Lean.Elab.Command.runLintersAsync`
+    #[slot]
     pub fn run_linters_async(m: &mut lean_types::monad::CommandM<'_>, stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_runLintersAsync"(stx0, m..2);
     /// `Lean.Elab.Command.runStatefulLintersAsync`
+    #[slot]
     pub fn run_stateful_linters_async(m: &mut lean_types::monad::CommandM<'_>, stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_runStatefulLintersAsync"(stx0, m..2);
     /// `Lean.Elab.Command.elabCommand`
+    #[slot]
     pub fn elab_command(m: &mut lean_types::monad::CommandM<'_>, stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_elabCommand"(stx0, m..2);
     /// `Lean.Elab.Command.liftCoreM`
+    #[slot]
     pub fn lift_core_m<T0: lean_obj::Value>(m: &mut lean_types::monad::CommandM<'_>, x1: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_liftCoreM"(_, x1, m..2);
     /// `Lean.Elab.Command.getLevelNames`
+    #[slot]
     pub fn get_level_names(m: &mut lean_types::monad::CommandM<'_>) -> core::result::Result<lean_types::List<lean_types::init::prelude::Name>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_getLevelNames"(m..2);
     /// `Lean.Elab.Command.withInitQuotContext`
+    #[slot]
     pub fn with_init_quot_context(m: &mut lean_types::monad::CommandM<'_>, hint_q0: lean_types::Option<lean_types::Boxed<u64>>, act1: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_withInitQuotContext"(hint_q0, act1, m..2);
     /// `_private.Lean.Elab.Command.0.Lean.Elab.Command.mkTermContext`
+    #[slot]
     pub fn mk_term_context(m: &mut lean_types::monad::CommandM<'_>, ctx0: &lean_types::lean::elab::command::Context, s1: &lean_types::lean::elab::command::State) -> core::result::Result<lean_types::lean::elab::term::term_elab_m::Context, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Command_0__Lean_Elab_Command_mkTermContext"(ctx0, s1, m..2);
     /// `_private.Lean.Elab.Command.0.Lean.Elab.Command.StatefulLinter.prevStateImpl`
+    #[slot]
     pub fn prev_state_impl<T0: lean_obj::Value, T1: lean_obj::Value>(inst2: &lean_types::init::prelude::Inhabited<T0>, l3: &lean_types::lean::elab::command::StatefulLinter<T0, T1>, prev4: &lean_obj::LArray<lean_obj::Obj>) -> T0 = "l___private_Lean_Elab_Command_0__Lean_Elab_Command_StatefulLinter_prevStateImpl"(_, _, inst2, l3, prev4);
     /// `_private.Lean.Elab.Command.0.Lean.Elab.Command.liftAttrM`
+    #[slot]
     pub fn lift_attr_m<T0: lean_obj::Value>(m: &mut lean_types::monad::CommandM<'_>, x1: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Command_0__Lean_Elab_Command_liftAttrM"(_, x1, m..2);
     /// `Lean.Elab.Command.runModuleLinters`
+    #[slot]
     pub fn run_module_linters(m: &mut lean_types::monad::CommandM<'_>, cmds0: lean_obj::LArray<lean_types::init::prelude::Syntax>, code_quality_entries_promise_q1: lean_types::Option<lean_types::init::system::promise::Promise<lean_obj::LArray<lean_types::lean::linter::persistent_lint_log::CodeQualityLogEntry>>>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_runModuleLinters"(cmds0, code_quality_entries_promise_q1, m..2);
     /// `Lean.Elab.Command.prevLinterStatesTask`
+    #[slot]
     pub fn prev_linter_states_task(a0: &lean_types::Option<lean_types::Task<lean_obj::LArray<lean_obj::Obj>>>) -> lean_types::Task<lean_obj::LArray<lean_obj::Obj>> = "l_Lean_Elab_Command_prevLinterStatesTask";
     /// `Lean.Elab.Command.getBracketedBinderIds`
+    #[slot]
     pub fn get_bracketed_binder_ids(m: &mut lean_types::monad::CommandM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::LArray<lean_types::init::prelude::Name>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_getBracketedBinderIds"(a0, m..2);
     /// `Lean.Elab.Command.liftIO`
+    #[slot]
     pub fn lift_io<T0: lean_obj::Value>(m: &mut lean_types::monad::CommandM<'_>, x1: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_liftIO"(_, x1, m..2);
     /// `Lean.Elab.Command.getRef`
+    #[slot]
     pub fn get_ref(m: &mut lean_types::monad::CommandM<'_>) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_getRef"(m..2);
     /// `_private.Lean.Elab.Command.0.Lean.liftCommandElabMCore`
+    #[slot]
     pub fn lift_command_elab_m_core<T0: lean_obj::Value>(m: &mut lean_types::monad::CoreM<'_>, cmd1: lean_obj::Obj, throw_on_error2: bool) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Command_0__Lean_liftCommandElabMCore"(_, cmd1, throw_on_error2, m..2);
     /// `Lean.Elab.Command.runModuleLintersAsync`
+    #[slot]
     pub fn run_module_linters_async(m: &mut lean_types::monad::CommandM<'_>, cmds0: lean_obj::LArray<lean_types::init::prelude::Syntax>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_runModuleLintersAsync"(cmds0, m..2);
     /// `Lean.Elab.Command.runLinters`
+    #[slot]
     pub fn run_linters(m: &mut lean_types::monad::CommandM<'_>, stx0: lean_types::init::prelude::Syntax, info_tree_promise_q1: lean_types::Option<lean_types::init::system::promise::Promise<lean_types::lean::elab::info_tree::types::InfoTree>>, code_quality_entries_promise_q2: lean_types::Option<lean_types::init::system::promise::Promise<lean_obj::LArray<lean_types::lean::linter::persistent_lint_log::CodeQualityLogEntry>>>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_runLinters"(stx0, info_tree_promise_q1, code_quality_entries_promise_q2, m..2);
     /// `Lean.liftCommandElabM`
+    #[slot]
     pub fn lift_command_elab_m<T0: lean_obj::Value>(m: &mut lean_types::monad::CoreM<'_>, cmd1: lean_obj::Obj, throw_on_error2: bool) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_liftCommandElabM"(_, cmd1, throw_on_error2, m..2);
     /// `Lean.Elab.Command.withScope`
+    #[slot]
     pub fn with_scope<T0: lean_obj::Value>(m: &mut lean_types::monad::CommandM<'_>, f1: lean_obj::Obj, x2: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_withScope"(_, f1, x2, m..2);
     /// `Lean.Elab.Command.instInhabitedStatefulLinter.default`
+    #[slot]
     pub fn default<T0: lean_obj::Value, T1: lean_obj::Value>() -> lean_types::lean::elab::command::StatefulLinter<T0, T1> = "l_Lean_Elab_Command_instInhabitedStatefulLinter_default"(_, _);
     /// `Lean.Elab.Command.modifyScope`
+    #[slot]
     pub fn modify_scope(m: &mut lean_types::monad::CommandM<'_>, f0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_modifyScope"(f0, m..2);
     /// `Lean.Elab.Command.getCurrMacroScope`
+    #[slot]
     pub fn get_curr_macro_scope(m: &mut lean_types::monad::CommandM<'_>) -> core::result::Result<lean_obj::Nat, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_getCurrMacroScope"(m..2);
     /// `_private.Lean.Elab.Command.0.Lean.Elab.Command.StatefulLinter.preStateImpl`
+    #[slot]
     pub fn pre_state_impl<T0: lean_obj::Value, T1: lean_obj::Value>(l2: &lean_types::lean::elab::command::StatefulLinter<T0, T1>, pre_st3: &lean_obj::LArray<lean_types::Option<lean_obj::Obj>>) -> lean_types::Option<T1> = "l___private_Lean_Elab_Command_0__Lean_Elab_Command_StatefulLinter_preStateImpl"(_, _, l2, pre_st3);
     /// `Lean.Parser.Command.visibility.ofBool`
+    #[slot]
     pub fn of_bool(is_public0: bool) -> lean_types::init::prelude::TSyntax = "l_Lean_Parser_Command_visibility_ofBool";
     /// `Lean.Elab.Command.withLoggingExceptions`
+    #[slot]
     pub fn with_logging_exceptions(m: &mut lean_types::monad::CommandM<'_>, x0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_withLoggingExceptions"(x0, m..2);
     /// `Lean.Elab.Command.addLinter`
+    #[slot]
     pub fn add_linter(l0: lean_types::lean::elab::command::Linter) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Elab_Command_addLinter";
     /// `_private.Lean.Elab.Command.0.Lean.Elab.Command.elabCommand.go`
+    #[slot]
     pub fn go(m: &mut lean_types::monad::CommandM<'_>, stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Command_0__Lean_Elab_Command_elabCommand_go"(stx0, m..2);
     /// `Lean.Elab.Command.runTermElabM`
+    #[slot]
     pub fn run_term_elab_m<T0: lean_obj::Value>(m: &mut lean_types::monad::CommandM<'_>, elab_fn1: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_runTermElabM"(_, elab_fn1, m..2);
     /// `Lean.Elab.Command.runStatefulLinters`
+    #[slot]
     pub fn run_stateful_linters(m: &mut lean_types::monad::CommandM<'_>, stx0: lean_types::init::prelude::Syntax, prev1: lean_obj::LArray<lean_obj::Obj>, info_tree_promise_q2: lean_types::Option<lean_types::init::system::promise::Promise<lean_types::lean::elab::info_tree::types::InfoTree>>, code_quality_entries_promise_q3: lean_types::Option<lean_types::init::system::promise::Promise<lean_obj::LArray<lean_types::lean::linter::persistent_lint_log::CodeQualityLogEntry>>>) -> core::result::Result<lean_obj::LArray<lean_obj::Obj>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_runStatefulLinters"(stx0, prev1, info_tree_promise_q2, code_quality_entries_promise_q3, m..2);
     /// `Lean.Elab.Command.getScopes`
+    #[slot]
     pub fn get_scopes(m: &mut lean_types::monad::CommandM<'_>) -> core::result::Result<lean_types::List<lean_types::lean::elab::command::scope::Scope>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_getScopes"(m..2);
     /// `Lean.Elab.Command.addModuleLinter`
+    #[slot]
     pub fn add_module_linter(l0: lean_types::lean::elab::command::ModuleLinter) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Elab_Command_addModuleLinter";
     /// `Lean.Elab.Command.getScope`
+    #[slot]
     pub fn get_scope(m: &mut lean_types::monad::CommandM<'_>) -> core::result::Result<lean_types::lean::elab::command::scope::Scope, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_getScope"(m..2);
     /// `Lean.Elab.Command.adaptExpander`
+    #[slot]
     pub fn adapt_expander(m: &mut lean_types::monad::CommandM<'_>, exp0: lean_obj::Obj, a1: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_adaptExpander"(exp0, a1, m..2);
     /// `Lean.Elab.Command.withFreshMacroScope`
+    #[slot]
     pub fn with_fresh_macro_scope<T0: lean_obj::Value>(m: &mut lean_types::monad::CommandM<'_>, x1: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_withFreshMacroScope"(_, x1, m..2);
     /// `Lean.Elab.Command.getMainModule`
+    #[slot]
     pub fn get_main_module(m: &mut lean_types::monad::CommandM<'_>) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_getMainModule"(m..2);
     /// `Lean.Elab.Command.initialLinterStates`
+    #[slot]
     pub fn initial_linter_states() -> lean_obj::LArray<lean_obj::Obj> = "l_Lean_Elab_Command_initialLinterStates";
     /// `Lean.Elab.Command.instInhabitedCommandElabM`
+    #[slot]
     pub fn inst_inhabited_command_elab_m() -> lean_types::init::prelude::Inhabited<lean_obj::Obj> = "l_Lean_Elab_Command_instInhabitedCommandElabM"(_);
     /// `Lean.Elab.Command.wrapAsyncAsSnapshot`
+    #[slot]
     pub fn wrap_async_as_snapshot(m: &mut lean_types::monad::CommandM<'_>, act1: lean_obj::Obj, cancel_tk_q2: lean_types::Option<lean_types::init::system::cancel_token::CancelToken>, desc3: lean_obj::LString) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_wrapAsyncAsSnapshot"(_, act1, cancel_tk_q2, desc3, m..2);
     /// `Lean.Elab.Command.tryCatch`
+    #[slot]
     pub fn try_catch<T0: lean_obj::Value>(m: &mut lean_types::monad::CommandM<'_>, x1: lean_obj::Obj, h2: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_tryCatch"(_, x1, h2, m..2);
     /// `Lean.Elab.Command.addUnivLevel`
+    #[slot]
     pub fn add_univ_level(m: &mut lean_types::monad::CommandM<'_>, id_stx0: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_addUnivLevel"(id_stx0, m..2);
     /// `Lean.Elab.Command.withMacroExpansion`
+    #[slot]
     pub fn with_macro_expansion<T0: lean_obj::Value>(m: &mut lean_types::monad::CommandM<'_>, before_stx1: lean_types::init::prelude::Syntax, after_stx2: lean_types::init::prelude::Syntax, x3: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_withMacroExpansion"(_, before_stx1, after_stx2, x3, m..2);
     /// `Lean.Elab.Command.withoutCommandIncrementality`
+    #[slot]
     pub fn without_command_incrementality<T0: lean_obj::Value>(m: &mut lean_types::monad::CommandM<'_>, cond1: bool, act2: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_withoutCommandIncrementality"(_, cond1, act2, m..2);
     /// `_private.Lean.Elab.Command.0.Lean.Elab.Command.commandElabAttribute._regBuiltin.Lean.Elab.Command.commandElabAttribute.docString_1`
+    #[slot]
     pub fn doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Command_0__Lean_Elab_Command_commandElabAttribute___regBuiltin_Lean_Elab_Command_commandElabAttribute_docString__1";
     /// `Lean.Elab.Command.instInhabitedStatefulLinter`
+    #[slot]
     pub fn inst_inhabited_stateful_linter<T0: lean_obj::Value, T1: lean_obj::Value>() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::command::StatefulLinter<T0, T1>> = "l_Lean_Elab_Command_instInhabitedStatefulLinter"(_, _);
     /// `_private.Lean.Elab.Command.0.Lean.Elab.Command.runCore`
+    #[slot]
     pub fn run_core<T0: lean_obj::Value>(m: &mut lean_types::monad::CommandM<'_>, x1: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Command_0__Lean_Elab_Command_runCore"(_, x1, m..2);
     /// `_private.Lean.Elab.Command.0.Lean.Elab.Command.commandElabAttribute._regBuiltin.Lean.Elab.Command.commandElabAttribute.declRange_3`
+    #[slot]
     pub fn decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Command_0__Lean_Elab_Command_commandElabAttribute___regBuiltin_Lean_Elab_Command_commandElabAttribute_declRange__3";
     /// `_private.Lean.Elab.Command.0.Lean.Elab.Command.getVarDecls`
+    #[slot]
     pub fn get_var_decls(s0: &lean_types::lean::elab::command::State) -> lean_obj::LArray<lean_types::init::prelude::Syntax> = "l___private_Lean_Elab_Command_0__Lean_Elab_Command_getVarDecls";
 }
 lean_obj::global! {

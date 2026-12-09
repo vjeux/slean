@@ -47,54 +47,79 @@
 // skipped `Lean.Elab.mkElabAttribute._auto_1`: an auxiliary declaration (`_auto_1`)
 lean_obj::import! {
     /// `Lean.Elab.nestedExceptionToMessageData`
+    #[slot]
     pub fn nested_exception_to_message_data<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::log::MonadLog<T0>, ex3: lean_types::lean::exception::Exception) -> T0 = "l_Lean_Elab_nestedExceptionToMessageData"(_, inst1, inst2, ex3);
     /// `Lean.Elab.instMonadMacroAdapterOfMonadLiftOfMonadQuotation`
+    #[slot]
     pub fn inst_monad_macro_adapter_of_monad_lift_of_monad_quotation<T0: lean_obj::Value, T1: lean_obj::Value>(inst2: lean_types::init::prelude::MonadLift<T1>, inst3: lean_types::init::prelude::MonadQuotation<T1>, inst4: lean_types::lean::elab::util::MonadMacroAdapter<T0>) -> lean_types::lean::elab::util::MonadMacroAdapter<T1> = "l_Lean_Elab_instMonadMacroAdapterOfMonadLiftOfMonadQuotation"(_, _, inst2, inst3, inst4);
     /// `Lean.Elab.checkSyntaxNodeKind`
+    #[slot]
     pub fn check_syntax_node_kind<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>, inst3: lean_types::lean::exception::MonadError<T0>, k4: lean_types::init::prelude::Name) -> T0 = "l_Lean_Elab_checkSyntaxNodeKind"(_, inst1, inst2, inst3, k4);
     /// `Lean.Elab.throwErrorWithNestedErrors`
+    #[slot]
     pub fn throw_error_with_nested_errors<T0: lean_obj::Value>(inst2: lean_types::lean::exception::MonadError<T0>, inst3: lean_types::init::prelude::Monad<T0>, inst4: lean_types::lean::log::MonadLog<T0>, msg5: lean_types::lean::message::MessageData, exs6: lean_obj::LArray<lean_types::lean::exception::Exception>) -> T0 = "l_Lean_Elab_throwErrorWithNestedErrors"(_, _, inst2, inst3, inst4, msg5, exs6);
     /// `Lean.Elab.mkMacroAttributeUnsafe`
+    #[slot]
     pub fn mk_macro_attribute_unsafe(r_ref0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj>, lean_types::init::system::io_error::Error> = "l_Lean_Elab_mkMacroAttributeUnsafe";
     /// `Lean.Elab.expandMacroImpl?`
+    #[slot]
     pub fn expand_macro_impl_q(env0: lean_types::lean::environment::LeanEnvironment, a1: lean_types::init::prelude::Syntax, a2: &lean_types::init::prelude::Context, a3: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::Option<lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Except<lean_types::init::prelude::Exception, lean_types::init::prelude::Syntax>>>> = "l_Lean_Elab_expandMacroImpl_x3f";
     /// `Lean.MacroScopesView.format`
+    #[slot]
     pub fn format(view0: lean_types::init::prelude::MacroScopesView, main_module1: &lean_types::init::prelude::Name) -> lean_types::init::data::format::basic::Format = "l_Lean_MacroScopesView_format";
     /// `Lean.Elab.getBetterRef`
+    #[slot]
     pub fn get_better_ref(r_ref0: &lean_types::init::prelude::Syntax, macro_stack1: &lean_types::List<lean_types::lean::elab::util::MacroStackElem>) -> lean_types::init::prelude::Syntax = "l_Lean_Elab_getBetterRef";
     /// `_private.Lean.Elab.Util.0.Lean.Elab.macroAttribute._regBuiltin.Lean.Elab.macroAttribute.declRange_3`
+    #[slot]
     pub fn decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Util_0__Lean_Elab_macroAttribute___regBuiltin_Lean_Elab_macroAttribute_declRange__3";
     /// `_private.Lean.Elab.Util.0.Lean.Elab.mkUnusedBaseName.loop`
+    #[slot]
     pub fn r_loop(base_name0: lean_types::init::prelude::Name, curr_namespace1: lean_types::init::prelude::Name, idx2: lean_obj::Nat, a3: &lean_types::init::prelude::Context, a4: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Name> = "l___private_Lean_Elab_Util_0__Lean_Elab_mkUnusedBaseName_loop";
     /// `Lean.Elab.logException`
+    #[slot]
     pub fn log_exception<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::log::MonadLog<T0>, inst3: lean_types::lean::message::AddMessageContext<T0>, inst4: lean_types::lean::data::options::MonadOptions<T0>, inst5: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, T0>, ex6: lean_types::lean::exception::Exception) -> T0 = "l_Lean_Elab_logException"(_, inst1, inst2, inst3, inst4, inst5, ex6);
     /// `Lean.Elab.syntaxNodeKindOfAttrParam`
+    #[slot]
     pub fn syntax_node_kind_of_attr_param(m: &mut lean_types::monad::CoreM<'_>, default_parser_namespace0: lean_types::init::prelude::Name, stx1: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_Elab_syntaxNodeKindOfAttrParam"(default_parser_namespace0, stx1, m..2);
     /// `Lean.Elab.expandOptNamedPrio`
+    #[slot]
     pub fn expand_opt_named_prio(stx0: &lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_obj::Nat> = "l_Lean_Elab_expandOptNamedPrio";
     /// `Lean.Elab.checkSyntaxNodeKindAtCurrentNamespaces`
+    #[slot]
     pub fn check_syntax_node_kind_at_current_namespaces(m: &mut lean_types::monad::CoreM<'_>, k0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_Elab_checkSyntaxNodeKindAtCurrentNamespaces"(k0, m..2);
     /// `Lean.Elab.liftMacroM`
+    #[slot]
     pub fn lift_macro_m<T0: lean_obj::Value>(inst2: lean_types::init::prelude::Monad<T0>, inst3: lean_types::lean::elab::util::MonadMacroAdapter<T0>, inst4: lean_types::lean::environment::MonadEnv<T0>, inst5: lean_types::lean::exception::MonadRecDepth<T0>, inst6: lean_types::lean::exception::MonadError<T0>, inst7: lean_types::lean::resolve_name::MonadResolveName<T0>, inst8: lean_types::lean::util::trace::MonadTrace<T0>, inst9: lean_types::lean::data::options::MonadOptions<T0>, inst10: lean_types::lean::message::AddMessageContext<T0>, inst11: &lean_types::init::prelude::MonadLiftT<lean_obj::Obj, T0>, x12: lean_obj::Obj) -> T0 = "l_Lean_Elab_liftMacroM"(_, _, inst2, inst3, inst4, inst5, inst6, inst7, inst8, inst9, inst10, inst11, x12);
     /// `Lean.Elab.adaptMacro`
+    #[slot]
     pub fn adapt_macro<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::elab::util::MonadMacroAdapter<T0>, inst3: lean_types::lean::environment::MonadEnv<T0>, inst4: lean_types::lean::exception::MonadRecDepth<T0>, inst5: lean_types::lean::exception::MonadError<T0>, inst6: lean_types::lean::resolve_name::MonadResolveName<T0>, inst7: lean_types::lean::util::trace::MonadTrace<T0>, inst8: lean_types::lean::data::options::MonadOptions<T0>, inst9: lean_types::lean::message::AddMessageContext<T0>, inst10: &lean_types::init::prelude::MonadLiftT<lean_obj::Obj, T0>, x11: lean_obj::Obj, stx12: lean_types::init::prelude::Syntax) -> T0 = "l_Lean_Elab_adaptMacro"(_, inst1, inst2, inst3, inst4, inst5, inst6, inst7, inst8, inst9, inst10, x11, stx12);
     /// `Lean.Elab.addMacroStack`
+    #[slot]
     pub fn add_macro_stack<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::data::options::MonadOptions<T0>, msg_data3: lean_types::lean::message::MessageData, macro_stack4: lean_types::List<lean_types::lean::elab::util::MacroStackElem>) -> T0 = "l_Lean_Elab_addMacroStack"(_, inst1, inst2, msg_data3, macro_stack4);
     /// `Lean.Syntax.prettyPrint`
+    #[slot]
     pub fn pretty_print(stx0: lean_types::init::prelude::Syntax) -> lean_types::init::data::format::basic::Format = "l_Lean_Syntax_prettyPrint";
     /// `_private.Lean.Elab.Util.0.Lean.Elab.evalSyntaxConstantUnsafe`
+    #[slot]
     pub fn eval_syntax_constant_unsafe(env0: lean_types::lean::environment::LeanEnvironment, opts1: &lean_types::lean::data::options::Options, const_name2: lean_types::init::prelude::Name) -> lean_obj::Obj = "l___private_Lean_Elab_Util_0__Lean_Elab_evalSyntaxConstantUnsafe";
     /// `Lean.Elab.checkSyntaxNodeKindAtNamespaces`
+    #[slot]
     pub fn check_syntax_node_kind_at_namespaces<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::environment::MonadEnv<T0>, inst3: lean_types::lean::exception::MonadError<T0>, k4: lean_types::init::prelude::Name, a5: lean_types::init::prelude::Name) -> T0 = "l_Lean_Elab_checkSyntaxNodeKindAtNamespaces"(_, inst1, inst2, inst3, k4, a5);
     /// `Lean.Elab.mkUnusedBaseName`
+    #[slot]
     pub fn mk_unused_base_name(base_name0: lean_types::init::prelude::Name, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Name> = "l_Lean_Elab_mkUnusedBaseName";
     /// `Lean.Elab.mkElabAttribute`
+    #[slot]
     pub fn mk_elab_attribute<T0: lean_obj::Value>(attr_builtin_name1: lean_types::init::prelude::Name, attr_name2: lean_types::init::prelude::Name, parser_namespace3: lean_types::init::prelude::Name, type_name4: lean_types::init::prelude::Name, kind5: lean_obj::LString, attr_decl_name6: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<T0>, lean_types::init::system::io_error::Error> = "l_Lean_Elab_mkElabAttribute"(_, attr_builtin_name1, attr_name2, parser_namespace3, type_name4, kind5, attr_decl_name6);
     /// `Lean.Elab.withLogging`
+    #[slot]
     pub fn with_logging<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::log::MonadLog<T0>, inst3: lean_types::init::prelude::MonadExcept<T0>, inst4: lean_types::lean::message::AddMessageContext<T0>, inst5: lean_types::lean::data::options::MonadOptions<T0>, inst6: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, T0>, x7: T0) -> T0 = "l_Lean_Elab_withLogging"(_, inst1, inst2, inst3, inst4, inst5, inst6, x7);
     /// `_private.Lean.Elab.Util.0.Lean.Elab.macroAttribute._regBuiltin.Lean.Elab.macroAttribute.docString_1`
+    #[slot]
     pub fn doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Util_0__Lean_Elab_macroAttribute___regBuiltin_Lean_Elab_macroAttribute_docString__1";
     /// `Lean.MacroScopesView.equalScope`
+    #[slot]
     pub fn equal_scope(a0: &lean_types::init::prelude::MacroScopesView, b1: &lean_types::init::prelude::MacroScopesView) -> bool = "l_Lean_MacroScopesView_equalScope";
 }
 lean_obj::global! {

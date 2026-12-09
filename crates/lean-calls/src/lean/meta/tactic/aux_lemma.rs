@@ -11,10 +11,13 @@
 // skipped `_private.Lean.Meta.Tactic.AuxLemma.0.Lean.Meta.initFn._closed_4._@.Lean.Meta.Tactic.AuxLemma.830486828._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.Meta.instBEqAuxLemmaKey.beq`
+    #[slot]
     pub fn beq(x0: &lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey, x1: &lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey) -> bool = "l_Lean_Meta_instBEqAuxLemmaKey_beq";
     /// `Lean.Meta.mkAuxLemma`
+    #[slot]
     pub fn mk_aux_lemma(m: &mut lean_types::monad::MetaM<'_>, level_params0: lean_types::List<lean_types::init::prelude::Name>, r_type1: lean_types::lean::expr::Expr, value2: lean_types::lean::expr::Expr, kind_q3: lean_types::Option<lean_types::init::prelude::Name>, cache4: bool, infer_rfl5: bool, force_expose6: bool, defeq7: bool) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_Meta_mkAuxLemma"(level_params0, r_type1, value2, kind_q3, cache4, infer_rfl5, force_expose6, defeq7, m..4);
     /// `Lean.Meta.instHashableAuxLemmaKey.hash`
+    #[slot]
     pub fn hash(x0: &lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey) -> u64 = "l_Lean_Meta_instHashableAuxLemmaKey_hash";
 }
 lean_obj::global! {

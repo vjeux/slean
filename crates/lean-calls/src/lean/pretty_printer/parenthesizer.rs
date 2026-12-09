@@ -207,188 +207,280 @@
 // skipped `Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstVal._at_.Lean.mkConstWithLevelParams._at_.Lean.Elab.addConstInfo._at_._private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.initFn.«_@».Lean.PrettyPrinter.Parenthesizer.3524817857._hygCtx._hyg.2.spec_1.spec_4.spec_8.spec_12.spec_16._boxed`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `Lean.PrettyPrinter.Parenthesizer.recover.parenthesizer`
+    #[slot]
     pub fn recover_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, p0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_recover_parenthesizer"(p0, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.nameLitNoAntiquot.parenthesizer`
+    #[slot]
     pub fn name_lit_no_antiquot_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_nameLitNoAntiquot_parenthesizer"(m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.rawStx.parenthesizer`
+    #[slot]
     pub fn raw_stx_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, prec0: &lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_rawStx_parenthesizer"(prec0, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.checkKind`
+    #[slot]
     pub fn check_kind(m: &mut lean_types::monad::ParenthesizerM<'_>, k0: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_checkKind"(k0, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.strLitNoAntiquot.parenthesizer`
+    #[slot]
     pub fn str_lit_no_antiquot_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_strLitNoAntiquot_parenthesizer"(m..4);
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.parenthesizerAttribute._regBuiltin.Lean.PrettyPrinter.parenthesizerAttribute.declRange_3`
+    #[slot]
     pub fn parenthesizer_attribute_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_parenthesizerAttribute___regBuiltin_Lean_PrettyPrinter_parenthesizerAttribute_declRange__3";
     /// `Lean.PrettyPrinter.Parenthesizer.sepBy1NoAntiquot.parenthesizer`
+    #[slot]
     pub fn sep_by1_no_antiquot_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, p0: lean_obj::Obj, p_sep1: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_sepBy1NoAntiquot_parenthesizer"(p0, p_sep1, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.checkStackTop.parenthesizer`
+    #[slot]
     pub fn check_stack_top_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_checkStackTop_parenthesizer"(m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.pushNone.parenthesizer`
+    #[slot]
     pub fn push_none_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_pushNone_parenthesizer"(m..4);
     /// `Lean.PrettyPrinter.parenthesizeTerm`
+    #[slot]
     pub fn parenthesize_term(m: &mut lean_types::monad::CoreM<'_>, stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_parenthesizeTerm"(stx0, m..2);
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.categoryParenthesizerAttribute._regBuiltin.Lean.PrettyPrinter.categoryParenthesizerAttribute.docString_1`
+    #[slot]
     pub fn category_parenthesizer_attribute_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_categoryParenthesizerAttribute___regBuiltin_Lean_PrettyPrinter_categoryParenthesizerAttribute_docString__1";
     /// `Lean.PrettyPrinter.Parenthesizer.unicodeSymbolNoAntiquot.parenthesizer`
+    #[slot]
     pub fn unicode_symbol_no_antiquot_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, sym0: lean_obj::LString, ascii_sym1: lean_obj::LString, _preserve_for_pp2: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_unicodeSymbolNoAntiquot_parenthesizer"(sym0, ascii_sym1, _preserve_for_pp2, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.withAntiquotSuffixSplice.parenthesizer`
+    #[slot]
     pub fn with_antiquot_suffix_splice_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, x0: &lean_types::init::prelude::Name, p1: lean_obj::Obj, suffix2: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_withAntiquotSuffixSplice_parenthesizer"(x0, p1, suffix2, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.many1Unbox.parenthesizer`
+    #[slot]
     pub fn many1_unbox_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, p0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_many1Unbox_parenthesizer"(p0, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.interpretParserDescr'`
+    #[slot]
     pub fn interpret_parser_descr_prime(m: &mut lean_types::monad::CoreM<'_>, a0: lean_types::init::prelude::ParserDescr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "lean_pretty_printer_parenthesizer_interpret_parser_descr"(a0, m..2 owned(0, 1));
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.Parenthesizer.term.parenthesizer.wrapParens`
+    #[slot]
     pub fn wrap_parens(stx0: lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax = "l___private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_Parenthesizer_term_parenthesizer_wrapParens";
     /// `Lean.PrettyPrinter.Parenthesizer.checkColGt.parenthesizer`
+    #[slot]
     pub fn check_col_gt_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_checkColGt_parenthesizer"(m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.rawCh.parenthesizer`
+    #[slot]
     pub fn raw_ch_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _ch0: u32) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_rawCh_parenthesizer"(_ch0, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.parserOfStack.parenthesizer`
+    #[slot]
     pub fn parser_of_stack_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, offset0: &lean_obj::Nat, _prec1: &lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_parserOfStack_parenthesizer"(offset0, _prec1, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.addPrecCheck`
+    #[slot]
     pub fn add_prec_check(m: &mut lean_types::monad::ParenthesizerM<'_>, prec0: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_addPrecCheck"(prec0, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.checkColEq.parenthesizer`
+    #[slot]
     pub fn check_col_eq_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_checkColEq_parenthesizer"(m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.withFn.parenthesizer`
+    #[slot]
     pub fn with_fn_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, x0: &lean_obj::Obj, p1: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_withFn_parenthesizer"(x0, p1, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.hexnum.parenthesizer`
+    #[slot]
     pub fn hexnum_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_hexnum_parenthesizer"(m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.identNoAntiquot.parenthesizer`
+    #[slot]
     pub fn ident_no_antiquot_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_identNoAntiquot_parenthesizer"(m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.level.parenthesizer`
+    #[slot]
     pub fn level_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, prec0: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_level_parenthesizer"(prec0, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.categoryParser.parenthesizer`
+    #[slot]
     pub fn category_parser_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, cat0: lean_types::init::prelude::Name, prec1: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_categoryParser_parenthesizer"(cat0, prec1, m..4);
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.Parenthesizer.term.parenthesizer._regBuiltin.Lean.PrettyPrinter.Parenthesizer.term.parenthesizer_1`
+    #[slot]
     pub fn term_parenthesizer_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_Parenthesizer_term_parenthesizer___regBuiltin_Lean_PrettyPrinter_Parenthesizer_term_parenthesizer__1";
     /// `Lean.PrettyPrinter.Parenthesizer.skip.parenthesizer`
+    #[slot]
     pub fn skip_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_skip_parenthesizer"(m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.withPositionAfterLinebreak.parenthesizer`
+    #[slot]
     pub fn with_position_after_linebreak_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, p0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_withPositionAfterLinebreak_parenthesizer"(p0, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.tactic.parenthesizer`
+    #[slot]
     pub fn tactic_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, prec0: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_tactic_parenthesizer"(prec0, m..4);
     /// `Lean.PrettyPrinter.instOrElseParenthesizerM`
+    #[slot]
     pub fn inst_or_else_parenthesizer_m() -> lean_types::init::prelude::OrElse<lean_obj::Obj> = "l_Lean_PrettyPrinter_instOrElseParenthesizerM"(_);
     /// `Lean.PrettyPrinter.Parenthesizer.errorAtSavedPos.parenthesizer`
+    #[slot]
     pub fn error_at_saved_pos_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _msg0: &lean_obj::LString, _delta1: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_errorAtSavedPos_parenthesizer"(_msg0, _delta1, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.withForbiddens.parenthesizer`
+    #[slot]
     pub fn with_forbiddens_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, tks0: &lean_obj::LArray<lean_obj::LString>, p1: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_withForbiddens_parenthesizer"(tks0, p1, _, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.visitArgs`
+    #[slot]
     pub fn visit_args(m: &mut lean_types::monad::ParenthesizerM<'_>, x0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_visitArgs"(x0, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.sepByNoAntiquot.parenthesizer`
+    #[slot]
     pub fn sep_by_no_antiquot_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, p0: lean_obj::Obj, p_sep1: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_sepByNoAntiquot_parenthesizer"(p0, p_sep1, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.atomic.parenthesizer`
+    #[slot]
     pub fn atomic_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, p0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_atomic_parenthesizer"(p0, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.optionalNoAntiquot.parenthesizer`
+    #[slot]
     pub fn optional_no_antiquot_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, p0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_optionalNoAntiquot_parenthesizer"(p0, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.error.parenthesizer`
+    #[slot]
     pub fn error_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _msg0: &lean_obj::LString) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_error_parenthesizer"(_msg0, m..4);
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.Parenthesizer.rawStx.parenthesizer._regBuiltin.Lean.PrettyPrinter.Parenthesizer.rawStx.parenthesizer_1`
+    #[slot]
     pub fn raw_stx_parenthesizer_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_Parenthesizer_rawStx_parenthesizer___regBuiltin_Lean_PrettyPrinter_Parenthesizer_rawStx_parenthesizer__1";
     /// `Lean.PrettyPrinter.Parenthesizer.leadingNode.parenthesizer`
+    #[slot]
     pub fn leading_node_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, k0: lean_types::init::prelude::Name, prec1: lean_obj::Nat, p2: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_leadingNode_parenthesizer"(k0, prec1, p2, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.andthen.parenthesizer`
+    #[slot]
     pub fn andthen_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, p10: lean_obj::Obj, p21: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_andthen_parenthesizer"(p10, p21, m..4);
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.Parenthesizer.level.parenthesizer._regBuiltin.Lean.PrettyPrinter.Parenthesizer.level.parenthesizer_1`
+    #[slot]
     pub fn level_parenthesizer_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_Parenthesizer_level_parenthesizer___regBuiltin_Lean_PrettyPrinter_Parenthesizer_level_parenthesizer__1";
     /// `Lean.PrettyPrinter.Parenthesizer.recover'.parenthesizer`
+    #[slot]
     pub fn recover_prime_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, p0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_recover_x27_parenthesizer"(p0, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.parenthesizeCategoryCore`
+    #[slot]
     pub fn parenthesize_category_core(m: &mut lean_types::monad::ParenthesizerM<'_>, cat0: lean_types::init::prelude::Name, _prec1: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_parenthesizeCategoryCore"(cat0, _prec1, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.symbolNoAntiquot.parenthesizer`
+    #[slot]
     pub fn symbol_no_antiquot_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, sym0: lean_obj::LString) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_symbolNoAntiquot_parenthesizer"(sym0, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.visitToken`
+    #[slot]
     pub fn visit_token(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_visitToken"(m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.withPosition.parenthesizer`
+    #[slot]
     pub fn with_position_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, p0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_withPosition_parenthesizer"(p0, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.notFollowedBy.parenthesizer`
+    #[slot]
     pub fn not_followed_by_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, x0: &lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_notFollowedBy_parenthesizer"(x0, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.numLitNoAntiquot.parenthesizer`
+    #[slot]
     pub fn num_lit_no_antiquot_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_numLitNoAntiquot_parenthesizer"(m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.checkLinebreakBefore.parenthesizer`
+    #[slot]
     pub fn check_linebreak_before_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_checkLinebreakBefore_parenthesizer"(m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.interpolatedStr.parenthesizer`
+    #[slot]
     pub fn interpolated_str_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, p0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_interpolatedStr_parenthesizer"(p0, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.lookahead.parenthesizer`
+    #[slot]
     pub fn lookahead_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, x0: &lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_lookahead_parenthesizer"(x0, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.eoi.parenthesizer`
+    #[slot]
     pub fn eoi_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_eoi_parenthesizer"(m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.manyNoAntiquot.parenthesizer`
+    #[slot]
     pub fn many_no_antiquot_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, p0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_manyNoAntiquot_parenthesizer"(p0, m..4);
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.combinatorParenthesizerAttribute._regBuiltin.Lean.PrettyPrinter.combinatorParenthesizerAttribute.declRange_3`
+    #[slot]
     pub fn combinator_parenthesizer_attribute_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_combinatorParenthesizerAttribute___regBuiltin_Lean_PrettyPrinter_combinatorParenthesizerAttribute_declRange__3";
     /// `Lean.PrettyPrinter.Parenthesizer.identEq.parenthesizer`
+    #[slot]
     pub fn ident_eq_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _id0: &lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_identEq_parenthesizer"(_id0, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.withoutInfo.parenthesizer`
+    #[slot]
     pub fn without_info_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, p0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_withoutInfo_parenthesizer"(p0, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.withAntiquot.parenthesizer`
+    #[slot]
     pub fn with_antiquot_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, anti_p0: lean_obj::Obj, p1: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_withAntiquot_parenthesizer"(anti_p0, p1, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.checkColGe.parenthesizer`
+    #[slot]
     pub fn check_col_ge_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_checkColGe_parenthesizer"(m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.maybeParenthesize`
+    #[slot]
     pub fn maybe_parenthesize(m: &mut lean_types::monad::ParenthesizerM<'_>, cat0: lean_types::init::prelude::Name, can_juxtapose1: bool, mk_paren2: lean_obj::Obj, prec3: lean_obj::Nat, x4: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_maybeParenthesize"(cat0, can_juxtapose1, mk_paren2, prec3, x4, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.rawIdentNoAntiquot.parenthesizer`
+    #[slot]
     pub fn raw_ident_no_antiquot_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_rawIdentNoAntiquot_parenthesizer"(m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.checkWsBefore.parenthesizer`
+    #[slot]
     pub fn check_ws_before_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_checkWsBefore_parenthesizer"(m..4);
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.Parenthesizer.tactic.parenthesizer._regBuiltin.Lean.PrettyPrinter.Parenthesizer.tactic.parenthesizer_1`
+    #[slot]
     pub fn tactic_parenthesizer_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_Parenthesizer_tactic_parenthesizer___regBuiltin_Lean_PrettyPrinter_Parenthesizer_tactic_parenthesizer__1";
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.combinatorParenthesizerAttribute._regBuiltin.Lean.PrettyPrinter.combinatorParenthesizerAttribute.docString_1`
+    #[slot]
     pub fn combinator_parenthesizer_attribute_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_combinatorParenthesizerAttribute___regBuiltin_Lean_PrettyPrinter_combinatorParenthesizerAttribute_docString__1";
     /// `Lean.PrettyPrinter.parenthesizeCategory`
+    #[slot]
     pub fn parenthesize_category(m: &mut lean_types::monad::CoreM<'_>, cat0: lean_types::init::prelude::Name, stx1: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_parenthesizeCategory"(cat0, stx1, m..2);
     /// `Lean.PrettyPrinter.ParenthesizerM.orElse`
+    #[slot]
     pub fn or_else<T0: lean_obj::Value>(m: &mut lean_types::monad::ParenthesizerM<'_>, p11: lean_obj::Obj, p22: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_ParenthesizerM_orElse"(_, p11, p22, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.checkNoImmediateColon.parenthesizer`
+    #[slot]
     pub fn check_no_immediate_colon_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_checkNoImmediateColon_parenthesizer"(m..4);
     /// `Lean.PrettyPrinter.parenthesizeCommand`
+    #[slot]
     pub fn parenthesize_command(m: &mut lean_types::monad::CoreM<'_>, stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_parenthesizeCommand"(stx0, m..2);
     /// `Lean.PrettyPrinter.Parenthesizer.checkTailWs.parenthesizer`
+    #[slot]
     pub fn check_tail_ws_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_checkTailWs_parenthesizer"(m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.orelse.parenthesizer`
+    #[slot]
     pub fn orelse_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, p10: lean_obj::Obj, p21: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_orelse_parenthesizer"(p10, p21, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.trailingNode.parenthesizer`
+    #[slot]
     pub fn trailing_node_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, k0: lean_types::init::prelude::Name, prec1: lean_obj::Nat, lhs_prec2: lean_obj::Nat, p3: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_trailingNode_parenthesizer"(k0, prec1, lhs_prec2, p3, m..4);
     /// `Lean.PrettyPrinter.parenthesize`
+    #[slot]
     pub fn parenthesize(m: &mut lean_types::monad::CoreM<'_>, parenthesizer0: lean_obj::Obj, stx1: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_parenthesize"(parenthesizer0, stx1, m..2);
     /// `Lean.PrettyPrinter.Parenthesizer.tokenWithAntiquot.parenthesizer`
+    #[slot]
     pub fn token_with_antiquot_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, p0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_tokenWithAntiquot_parenthesizer"(p0, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.fieldIdx.parenthesizer`
+    #[slot]
     pub fn field_idx_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_fieldIdx_parenthesizer"(m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.mkAntiquot.parenthesizer'`
+    #[slot]
     pub fn parenthesizer_prime(m: &mut lean_types::monad::ParenthesizerM<'_>, name0: lean_obj::LString, kind1: lean_types::init::prelude::Name, anonymous2: bool, is_pseudo_kind3: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "lean_mk_antiquot_parenthesizer"(name0, kind1, anonymous2, is_pseudo_kind3, m..4 owned(0, 1, 2, 3));
     /// `Lean.PrettyPrinter.Parenthesizer.node.parenthesizer`
+    #[slot]
     pub fn node_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, k0: lean_types::init::prelude::Name, p1: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_node_parenthesizer"(k0, p1, m..4);
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.categoryParenthesizerAttribute._regBuiltin.Lean.PrettyPrinter.categoryParenthesizerAttribute.declRange_3`
+    #[slot]
     pub fn category_parenthesizer_attribute_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_categoryParenthesizerAttribute___regBuiltin_Lean_PrettyPrinter_categoryParenthesizerAttribute_declRange__3";
     /// `Lean.PrettyPrinter.parenthesizeTactic`
+    #[slot]
     pub fn parenthesize_tactic(m: &mut lean_types::monad::CoreM<'_>, stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_parenthesizeTactic"(stx0, m..2);
     /// `Lean.PrettyPrinter.Parenthesizer.checkPrec.parenthesizer`
+    #[slot]
     pub fn check_prec_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, prec0: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_checkPrec_parenthesizer"(prec0, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.checkNoWsBefore.parenthesizer`
+    #[slot]
     pub fn check_no_ws_before_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_checkNoWsBefore_parenthesizer"(m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.charLitNoAntiquot.parenthesizer`
+    #[slot]
     pub fn char_lit_no_antiquot_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_charLitNoAntiquot_parenthesizer"(m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.scientificLitNoAntiquot.parenthesizer`
+    #[slot]
     pub fn scientific_lit_no_antiquot_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_scientificLitNoAntiquot_parenthesizer"(m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.nonReservedSymbolNoAntiquot.parenthesizer`
+    #[slot]
     pub fn non_reserved_symbol_no_antiquot_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, sym0: lean_obj::LString) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_nonReservedSymbolNoAntiquot_parenthesizer"(sym0, m..4);
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.parenthesizerAttribute._regBuiltin.Lean.PrettyPrinter.parenthesizerAttribute.docString_1`
+    #[slot]
     pub fn parenthesizer_attribute_doc_string_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_parenthesizerAttribute___regBuiltin_Lean_PrettyPrinter_parenthesizerAttribute_docString__1";
     /// `Lean.PrettyPrinter.Parenthesizer.checkLineEq.parenthesizer`
+    #[slot]
     pub fn check_line_eq_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_checkLineEq_parenthesizer"(m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.hygieneInfoNoAntiquot.parenthesizer`
+    #[slot]
     pub fn hygiene_info_no_antiquot_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_hygieneInfoNoAntiquot_parenthesizer"(m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.many1NoAntiquot.parenthesizer`
+    #[slot]
     pub fn many1_no_antiquot_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, p0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_many1NoAntiquot_parenthesizer"(p0, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.liftCoreM`
+    #[slot]
     pub fn lift_core_m<T0: lean_obj::Value>(m: &mut lean_types::monad::ParenthesizerM<'_>, x1: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_liftCoreM"(_, x1, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.term.parenthesizer`
+    #[slot]
     pub fn term_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, prec0: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_term_parenthesizer"(prec0, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.throwBacktrack`
+    #[slot]
     pub fn throw_backtrack<T0: lean_obj::Value>(m: &mut lean_types::monad::ParenthesizerM<'_>) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_throwBacktrack"(_, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.parenthesizerForKindUnsafe`
+    #[slot]
     pub fn parenthesizer_for_kind_unsafe(m: &mut lean_types::monad::ParenthesizerM<'_>, k0: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Parenthesizer_parenthesizerForKindUnsafe"(k0, m..4);
     /// `Lean.PrettyPrinter.Parenthesizer.registerAlias`
+    #[slot]
     pub fn register_alias(alias_name0: lean_types::init::prelude::Name, v1: lean_types::lean::parser::extension::AliasValue<lean_obj::Obj>) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_PrettyPrinter_Parenthesizer_registerAlias";
 }
 lean_obj::global! {
