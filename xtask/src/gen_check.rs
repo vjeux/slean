@@ -128,12 +128,23 @@ pub fn matches(path: &str, pattern: &str) -> bool {
 /// with an input or an output among them.
 pub fn selected<'a>(all: &'a [Generator], changed: &[&str]) -> Vec<&'a Generator> {
     all.iter()
-        .filter(|g| {
-            changed.iter().any(|p| {
-                g.inputs.iter().any(|q| matches(p, q)) || g.outputs.iter().any(|q| matches(p, q))
-            })
-        })
+        .filter(|g| changed.iter().any(|p| touches(g, p)))
         .collect()
+}
+
+/// The lean-calls generator's own data files: under the shared `crates/lean-abi-gen/` but read by
+/// `abi-gen --calls` alone.
+const CALLS_DATA: &[&str] = &[
+    "crates/lean-abi-gen/calls.txt",
+    "crates/lean-abi-gen/calls-aux.txt",
+];
+
+/// Whether changing `path` concerns generator `g` (one of its inputs or outputs).
+fn touches(g: &Generator, path: &str) -> bool {
+    if CALLS_DATA.contains(&path) {
+        return g.name == "lean-calls";
+    }
+    g.inputs.iter().chain(&g.outputs).any(|q| matches(path, q))
 }
 
 fn git(root: &Path, args: &[&str]) -> Result<String, String> {
@@ -197,11 +208,36 @@ pub fn selected_both<'a>(
     ours: &[&str],
     theirs: &[&str],
 ) -> Vec<&'a Generator> {
-    let t = selected(all, theirs);
-    selected(all, ours)
-        .into_iter()
-        .filter(|g| t.iter().any(|x| x.name == g.name))
-        .collect()
+    all.iter().filter(|g| overlap(g, ours, theirs)).collect()
+}
+
+/// Whether both sides touch `g` in a way that can interact (spec 004 FR13): one side touches a
+/// shared source of it (a prefix pattern: `crates/lean-abi-gen/`, `lean-patches/`, its
+/// outputs' directory) and the other touches any of it, or both touch its per-crate sources (a
+/// suffix pattern: `/ports.txt`, `/src/gen/exports.rs`) in the same crate. Two crates' ports
+/// regenerate into their own exports.rs: no interaction.
+fn overlap(g: &Generator, ours: &[&str], theirs: &[&str]) -> bool {
+    let pats = || g.inputs.iter().chain(&g.outputs);
+    let shared = |p: &str| touches(g, p) && pats().any(|q| !q.starts_with('/') && matches(p, q));
+    let any = |p: &str| touches(g, p);
+    // The crate directory of a file a per-crate pattern matches (`crates/x` of
+    // `crates/x/ports.txt`).
+    let crate_of = |p: &str| -> Option<String> {
+        pats().filter(|q| q.starts_with('/')).find_map(|q| {
+            let suffix = &q[1..];
+            p.strip_suffix(suffix)
+                .map(|dir| dir.trim_end_matches('/').to_string())
+        })
+    };
+    if ours.iter().any(|p| shared(p)) && theirs.iter().any(|p| any(p))
+        || theirs.iter().any(|p| shared(p)) && ours.iter().any(|p| any(p))
+    {
+        return true;
+    }
+    let crates =
+        |files: &[&str]| -> Vec<String> { files.iter().filter_map(|p| crate_of(p)).collect() };
+    let (a, b) = (crates(ours), crates(theirs));
+    a.iter().any(|c| b.contains(c))
 }
 
 /// Reruns `run`, formats, and fails when the tree then differs from what it was.
@@ -320,7 +356,12 @@ mod tests {
             names(&["crates/lean-calls/src/lean/data.rs"]),
             vec!["lean-calls"]
         );
-        let abi = names(&["crates/lean-abi-gen/calls.txt"]);
+        // calls.txt and calls-aux.txt are read by `abi-gen --calls` alone.
+        assert_eq!(
+            names(&["crates/lean-abi-gen/calls.txt"]),
+            vec!["lean-calls"]
+        );
+        let abi = names(&["crates/lean-abi-gen/src/lib.rs"]);
         assert!(
             abi.contains(&"lean-calls".to_string()) && abi.contains(&"port exports".to_string())
         );
@@ -354,12 +395,38 @@ mod tests {
                 .map(|g| g.name.clone())
                 .collect()
         };
+        // Two crates' ports regenerate into their own exports.rs: no interaction (spec 004
+        // FR13); the same crate's, or a shared source of the generator, do interact.
+        assert!(
+            both(
+                &["crates/slean-elab/ports.txt"],
+                &[
+                    "crates/slean-meta/ports.txt",
+                    "crates/slean-meta/src/gen/exports.rs"
+                ]
+            )
+            .is_empty()
+        );
         assert_eq!(
             both(
                 &["crates/slean-elab/ports.txt"],
-                &["crates/slean-meta/ports.txt"]
+                &["crates/slean-elab/ports.txt"]
             ),
             vec!["port exports"]
+        );
+        assert!(
+            both(
+                &["crates/slean-elab/ports.txt"],
+                &["crates/lean-abi-gen/src/lib.rs"]
+            )
+            .contains(&"port exports".to_string())
+        );
+        assert_eq!(
+            both(
+                &["crates/lean-abi-gen/calls.txt"],
+                &["crates/lean-abi-gen/calls.txt"]
+            ),
+            vec!["lean-calls"]
         );
         assert!(
             both(

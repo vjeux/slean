@@ -54,6 +54,121 @@ fn cargo(args: &[&str]) -> Result<(), String> {
 }
 
 /// The workspace packages whose directory holds one of `files` (paths relative to the root).
+/// The workspace's crates, each with the workspace crates it depends on directly (`cargo
+/// metadata --no-deps`), keyed by the directory under the root (`crates/slean-lake`, `xtask`).
+pub fn crate_graph() -> Result<std::collections::BTreeMap<String, Vec<String>>, String> {
+    let root = repo_root();
+    let o = std::process::Command::new("cargo")
+        .args([
+            "metadata",
+            "--format-version",
+            "1",
+            "--no-deps",
+            "--offline",
+        ])
+        .current_dir(&root)
+        .output()
+        .map_err(|e| format!("cargo metadata: {e}"))?;
+    if !o.status.success() {
+        return Err(format!(
+            "cargo metadata: {}",
+            String::from_utf8_lossy(&o.stderr)
+        ));
+    }
+    let v: serde_json::Value = serde_json::from_slice(&o.stdout).map_err(|e| e.to_string())?;
+    let rel = |p: &str| -> String {
+        let dir = std::path::Path::new(p)
+            .parent()
+            .unwrap_or(std::path::Path::new(""));
+        dir.strip_prefix(&root)
+            .unwrap_or(dir)
+            .to_string_lossy()
+            .to_string()
+    };
+    let pkgs = v["packages"].as_array().cloned().unwrap_or_default();
+    let mut by_name = std::collections::BTreeMap::new();
+    for p in &pkgs {
+        by_name.insert(
+            p["name"].as_str().unwrap_or_default().to_string(),
+            rel(p["manifest_path"].as_str().unwrap_or_default()),
+        );
+    }
+    let mut graph = std::collections::BTreeMap::new();
+    for p in &pkgs {
+        let deps: Vec<String> = p["dependencies"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|d| by_name.get(d["name"].as_str().unwrap_or_default()).cloned())
+            .collect();
+        graph.insert(rel(p["manifest_path"].as_str().unwrap_or_default()), deps);
+    }
+    Ok(graph)
+}
+
+/// Why a retry after a clean rebase must build (spec 004 FR13), or `None`: when a global file
+/// changed (a manifest, the lock file, the toolchain, lean-patches), a generator's input or output
+/// changed on either side, or a crate the incoming commits change and a crate the pushed commits
+/// change are the same or one depends (transitively) on the other.
+pub fn retry_build_reason(
+    incoming: &[&str],
+    pushed: &[&str],
+    graph: &std::collections::BTreeMap<String, Vec<String>>,
+    gens: &[crate::gen_check::Generator],
+) -> Option<String> {
+    let global = |f: &&&str| {
+        f.ends_with("Cargo.toml")
+            || *f == &"Cargo.lock"
+            || f.starts_with("rust-toolchain")
+            || f.starts_with(".cargo/")
+            || f.starts_with("lean-patches/")
+    };
+    if let Some(f) = incoming.iter().chain(pushed).find(global) {
+        return Some(format!("{f} changed"));
+    }
+    if let Some(g) = crate::gen_check::selected_both(gens, pushed, incoming).first() {
+        return Some(format!(
+            "both sides change the {} generator's sources",
+            g.name
+        ));
+    }
+    let crate_of = |f: &str| {
+        graph
+            .keys()
+            .filter(|dir| f.starts_with(&format!("{dir}/")))
+            .max_by_key(|dir| dir.len())
+            .cloned()
+    };
+    let crates = |files: &[&str]| -> Vec<String> {
+        let mut v: Vec<String> = files.iter().filter_map(|f| crate_of(f)).collect();
+        v.sort();
+        v.dedup();
+        v
+    };
+    let deps_of = |c: &str| -> std::collections::BTreeSet<String> {
+        let mut seen = std::collections::BTreeSet::new();
+        let mut todo = vec![c.to_string()];
+        while let Some(x) = todo.pop() {
+            for d in graph.get(&x).into_iter().flatten() {
+                if seen.insert(d.clone()) {
+                    todo.push(d.clone());
+                }
+            }
+        }
+        seen
+    };
+    let (inc, pus) = (crates(incoming), crates(pushed));
+    for i in &inc {
+        for p in &pus {
+            if i == p || deps_of(p).contains(i) || deps_of(i).contains(p) {
+                return Some(format!("{i} (incoming) and {p} (pushed) are related"));
+            }
+        }
+    }
+    None
+}
+
 fn touched_packages(files: &[&str]) -> Vec<String> {
     let mut out: Vec<String> = vec![];
     for f in files {
@@ -107,6 +222,35 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     let ahead = git(&["rev-list", "--count", "origin/main..HEAD"])?;
     eprintln!("pre-push: HEAD {head}, {ahead} commit(s) on origin/main {main}");
+    // spec 004 FR13: a retry whose incoming and pushed commits change unrelated crates (neither
+    // side's crates a dependency of the other's) and nothing global needs no build: the clean
+    // rebase changed no file the pushed commits' checks saw.
+    if let Some(range) = &incoming {
+        let incoming_files = git(&["diff", "--name-only", range])?;
+        let pushed_files = git(&["diff", "--name-only", &format!("{main}..HEAD")])?;
+
+        let graph = crate_graph()?;
+        let gens = crate::gen_check::generators(&repo_root());
+        let inc: Vec<&str> = incoming_files.lines().collect();
+        let pushed: Vec<&str> = pushed_files.lines().collect();
+        match retry_build_reason(&inc, &pushed, &graph, &gens) {
+            None => {
+                eprintln!(
+                    "pre-push: the incoming and the pushed commits change unrelated crates: no build"
+                );
+                if inc.iter().chain(&pushed).any(|f| f.starts_with("specs/")) {
+                    eprintln!("pre-push: spec-check");
+                    crate::specs::run(std::iter::empty())?;
+                }
+                crate::unsafe_report::run(&["--check".to_string()])?;
+                println!(
+                    "pre-push: OK, {ahead} commit(s) ({head}) ready to push onto origin/main {main}"
+                );
+                return Ok(());
+            }
+            Some(why) => eprintln!("pre-push: the retry builds: {why}"),
+        }
+    }
     cargo(&["fmt", "--all", "--check"])?;
     // spec 004 FR1: the generated sources the pushed commits touch (inputs or outputs) match
     // their generators.
@@ -165,7 +309,75 @@ fn clean_index(porcelain: &str) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{clean_index, untracked_sources};
+    use super::{clean_index, retry_build_reason, untracked_sources};
+
+    /// spec 004 FR13: a retry inside the push lock skips the build when the incoming and the
+    /// pushed commits change unrelated crates and nothing global; it builds when a crate is
+    /// shared or one side's crate depends (transitively) on the other's, when a manifest or the
+    /// lock file changed, or when both sides change one generator's interacting sources.
+    #[test]
+    fn a_retry_builds_only_when_the_two_sides_are_related() {
+        let graph: std::collections::BTreeMap<String, Vec<String>> = [
+            ("crates/a", vec!["crates/b"]),
+            ("crates/b", vec!["crates/c"]),
+            ("crates/c", vec![]),
+            ("crates/d", vec![]),
+            ("crates/slean-meta", vec![]),
+            ("crates/slean-lake", vec![]),
+        ]
+        .into_iter()
+        .map(|(k, v)| (k.to_string(), v.into_iter().map(String::from).collect()))
+        .collect();
+        let gens = crate::gen_check::generators(&crate::util::repo_root());
+        let why = |inc: &[&str], pushed: &[&str]| retry_build_reason(inc, pushed, &graph, &gens);
+        assert_eq!(why(&["crates/d/src/x.rs"], &["crates/a/src/y.rs"]), None);
+        assert_eq!(
+            why(
+                &["specs/004-gates/spec.md", "porting/batches.tsv"],
+                &["crates/a/src/y.rs"]
+            ),
+            None
+        );
+        assert!(
+            why(&["crates/c/src/x.rs"], &["crates/a/src/y.rs"]).is_some(),
+            "a uses c"
+        );
+        assert!(
+            why(&["crates/a/src/x.rs"], &["crates/c/src/y.rs"]).is_some(),
+            "the other way"
+        );
+        assert!(
+            why(&["crates/b/src/x.rs"], &["crates/b/src/y.rs"]).is_some(),
+            "same crate"
+        );
+        assert!(why(&["Cargo.lock"], &["crates/a/src/y.rs"]).is_some());
+        assert!(why(&["crates/d/Cargo.toml"], &["crates/a/src/y.rs"]).is_some());
+        // Two porters' batches: their own ports.txt and exports.rs, unrelated crates.
+        assert_eq!(
+            why(
+                &[
+                    "crates/slean-meta/ports.txt",
+                    "crates/slean-meta/src/gen/exports.rs"
+                ],
+                &[
+                    "crates/slean-lake/ports.txt",
+                    "crates/slean-lake/src/gen/exports.rs"
+                ]
+            ),
+            None
+        );
+        assert!(
+            why(
+                &["crates/lean-abi-gen/calls.txt"],
+                &[
+                    "crates/lean-abi-gen/calls.txt",
+                    "crates/slean-lake/src/x.rs"
+                ]
+            )
+            .is_some(),
+            "both regenerate lean-calls"
+        );
+    }
 
     /// spec 004 FR12: untracked Rust sources (built when a module names them, never pushed) are
     /// refused; other untracked files are not.
