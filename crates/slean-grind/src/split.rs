@@ -10,7 +10,6 @@
 use crate::anchor::{anchor_ref_matches, split_info_get_anchor};
 use crate::handles::{Res, config, grind, meta, report_issue, trace_goal};
 use crate::util::{is_dite, is_ite};
-use lean_calls::lean::environment::environment_find_q_;
 use lean_calls::lean::meta::app_builder::mk_of_eq_true_core;
 use lean_calls::lean::meta::basic::{infer_type, is_inductive_predicate_q, whnf_d};
 use lean_calls::lean::meta::r#match::matcher_info::{is_matcher_app_core_q, num_alts};
@@ -203,16 +202,12 @@ fn check_default_split_status(g: &mut GoalM<'_>, e: &Expr) -> Res<SplitStatus> {
         let ExprView::Const { decl_name, .. } = app_fn(&ty).view() else {
             return report(g);
         };
-        let env = slean_core::rt::core_m::CoreOps::env(crate::handles::core(g));
-        let Some(cinfo) = environment_find_q_(env, decl_name.clone(), false)
-            .get()
-            .cloned()
-        else {
-            return crate::handles::throw_error(
-                g,
-                m!("Unknown constant `", decl_name.clone(), "`"),
-            );
-        };
+        // `getConstInfo` (MetaM's compiled specialization, for Lean's own unknown-constant error).
+        let cinfo =
+            lean_calls::lean::meta::basic::get_const_info_at_mk_const_with_fresh_mvar_levels(
+                meta(g),
+                decl_name.clone(),
+            )?;
         let ConstantInfoView::InductInfo { val } = cinfo.view() else {
             return report(g);
         };

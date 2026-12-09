@@ -8,3 +8,17 @@ _private.Lean.Meta.Tactic.Grind.MatchCond.0.Lean.Meta.Grind.isMatchCondFalseHyp 
 _private.Lean.Meta.Tactic.Grind.MatchCond.0.Lean.Meta.Grind.isSatisfied = match_cond::entry_is_satisfied
 _private.Lean.Meta.Tactic.Grind.MatchCond.0.Lean.Meta.Grind.mkMatchCondProof? = match_cond::entry_mk_match_cond_proof_q
 _private.Lean.Meta.Tactic.Grind.MatchCond.0.Lean.Meta.Grind.isPatternLike = match_cond::entry_is_pattern_like
+Lean.Meta.Grind.isBuiltinEagerCases = cases::is_builtin_eager_cases
+Lean.Meta.Grind.CasesTypes.contains = cases::cases_types_contains
+Lean.Meta.Grind.CasesTypes.erase = cases::cases_types_erase
+Lean.Meta.Grind.CasesTypes.find? = cases::cases_types_find_q
+Lean.Meta.Grind.CasesTypes.isEagerSplit = cases::cases_types_is_eager_split
+Lean.Meta.Grind.CasesTypes.isSplit = cases::cases_types_is_split
+Lean.Meta.Grind.isCasesAttrCandidate? = cases::is_cases_attr_candidate_q
+Lean.Meta.Grind.isCasesAttrCandidate = cases::is_cases_attr_candidate
+Lean.Meta.Grind.isCasesAttrPredicateCandidate? = cases::is_cases_attr_predicate_candidate_q
+Lean.Meta.Grind.validateCasesAttr = cases::validate_cases_attr
+Lean.Meta.Grind.CasesTypes.eraseDecl = cases::cases_types_erase_decl
+Lean.Meta.Grind.ensureNotBuiltinCases = cases::ensure_not_builtin_cases
+_private.Lean.Meta.Tactic.Grind.Cases.0.Lean.Meta.Grind.isSimpleFVar = cases::entry_is_simple_fvar
+Lean.Meta.Grind.cases = cases::cases

@@ -273,3 +273,8 @@ Lean.Meta.Tactic.Grind.Arith.Cutsat.Model
 Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC
 Lean.Meta.Eqns
 Lean.ResolveName
+Lean.Meta.Tactic.Cases
+Lean.Meta.Tactic.Induction
+Lean.Meta.Tactic.Assert
+Lean.Meta.Tactic.Intro
+Lean.Meta.Tactic.Grind.Extension

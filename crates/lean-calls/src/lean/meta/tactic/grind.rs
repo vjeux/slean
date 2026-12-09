@@ -3,6 +3,7 @@ pub mod arith;
 pub mod cases;
 pub mod diseq;
 pub mod e_match_theorem;
+pub mod extension;
 pub mod internalize;
 pub mod mark_nested_subsingletons;
 pub mod simp;
