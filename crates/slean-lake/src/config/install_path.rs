@@ -1,7 +1,7 @@
 //! Port of Lake's `Lake.Config.InstallPath` (`src/lake/Lake/Config/InstallPath.lean`): environment
 //! booleans, toolchain directories, the paths of a Lean installation's tools and shared
-//! libraries, and the detection of Elan and Lake installations. Lean's detection (`findLeanSysroot?`,
-//! `LeanInstall.get`, `findLeanInstall?`, `findInstall?`) and the derived instances are the original's.
+//! libraries, and the detection of Elan, Lean and Lake installations. The derived instances are the
+//! original's.
 //! Lake code is not under a heartbeat budget.
 //!
 //! An `ElanInstall` holds `home`, `elan`, `binDir`, `toolchainsDir`; a `Dynlib` holds `path`,
@@ -12,6 +12,7 @@
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::containers::{BoxedApi, ListApi, OptionApi};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
+use lean_types::init::system::io::OutputApi;
 use lean_types::{Boxed, Option as LOption};
 
 fn path(s: &str) -> FilePath {
@@ -364,6 +365,210 @@ pub fn find_lake_install_q() -> LOption<Obj> {
     }
 }
 
+/// `LeanInstall` with its 21 fields and the `customCc` byte.
+fn lean_install(fields: [Obj; 21], custom_cc: bool) -> Obj {
+    Obj::new_ctor(0, fields, 1).u8(0, custom_cc as u8).finish()
+}
+
+fn strings(a: LArray<LString>) -> Obj {
+    a.into_obj()
+}
+
+/// `{sysroot, githash, ar : LeanInstall}`: the other fields at their defaults (`cc`, custom,
+/// and Lean's C and linker flags).
+fn lean_install_default(sysroot: &FilePath, githash: LString, ar: FilePath) -> [Obj; 21] {
+    use lean_calls::lean::compiler::ffi;
+    let sub = |p: &str| join_fp(sysroot, p).into_obj();
+    let c_flags = ffi::GET_C_FLAGS_PRIME
+        .get()
+        .clone()
+        .push(LString::new("-Wno-unused-command-line-argument"));
+    let link_static = ffi::get_linker_flags_prime(true);
+    let link_shared = ffi::get_linker_flags_prime(false);
+    [
+        sysroot.clone().into_obj(),
+        githash.into_obj(),
+        sub("src/lean"),
+        sub("lib/lean"),
+        sub("include"),
+        sub("lib"),
+        sub("bin"),
+        lean_exe(sysroot.clone()).into_obj(),
+        leanir_exe(sysroot.clone()).into_obj(),
+        leanc_exe(sysroot.clone()).into_obj(),
+        leantar_exe(sysroot.clone()).into_obj(),
+        lean_shared_dynlibs(sysroot.clone()).into_obj(),
+        lean_shared_dynlib(sysroot.clone()),
+        ar.into_obj(),
+        path("cc").into_obj(),
+        strings(c_flags.clone()),
+        strings(link_static.clone()),
+        strings(link_shared.clone()),
+        strings(c_flags),
+        strings(link_static),
+        strings(link_shared),
+    ]
+}
+
+fn concat(a: &Obj, b: &Obj) -> Obj {
+    let (a, b) = (
+        LArray::<LString>::cast_ref(a),
+        LArray::<LString>::cast_ref(b),
+    );
+    let v: Vec<LString> = a.iter().chain(b.iter()).cloned().collect();
+    LArray::from_vec(v).into_obj()
+}
+
+/// `LeanInstall.get sysroot collocated`: Lean's githash (the running Lake's when collocated,
+/// else `lean --githash`), its `ar` (`LEAN_AR`, the bundled `llvm-ar`, `AR`, `ar`) and its C
+/// compiler (`LEAN_CC`, the bundled `clang` with Lean's internal flags, `CC`, `cc`).
+fn lean_install_get(sysroot: &FilePath, collocated: bool) -> Obj {
+    use lean_calls::init::system::io::{output, path_exists};
+    use lean_calls::lean::compiler::ffi;
+    let githash = if collocated {
+        lean_calls::init::meta::defs::GITHASH.get().clone()
+    } else {
+        let args = spawn_args(&s(&lean_exe(sysroot.clone())), &["--githash"]);
+        match output(args, &LOption::none()) {
+            Ok(out) => LString::new(trim(out.stdout().as_str())),
+            Err(_) => LString::new(""),
+        }
+    };
+    let ar = if let Some(ar) = get_env("LEAN_AR") {
+        path(&ar)
+    } else {
+        let bundled = lean_ar_exe(sysroot.clone());
+        if path_exists(&bundled) {
+            bundled
+        } else {
+            path(&get_env("AR").unwrap_or_else(|| "ar".to_string()))
+        }
+    };
+    let mut f = lean_install_default(sysroot, githash, ar);
+    let custom = |f: &mut [Obj; 21], cc: &str| f[14] = path(cc).into_obj();
+    if let Some(cc) = get_env("LEAN_CC") {
+        custom(&mut f, &cc);
+        return lean_install(f, true);
+    }
+    let bundled = lean_cc_exe(sysroot.clone());
+    if path_exists(&bundled) {
+        let link = ffi::get_internal_linker_flags(sysroot).into_obj();
+        f[14] = bundled.into_obj();
+        f[18] = concat(&f[15], &ffi::get_internal_c_flags(sysroot).into_obj());
+        f[19] = concat(&link, &f[16]);
+        f[20] = concat(&link, &f[17]);
+        return lean_install(f, false);
+    }
+    custom(&mut f, &get_env("CC").unwrap_or_else(|| "cc".to_string()));
+    lean_install(f, true)
+}
+
+/// `Lake.LeanInstall.get sysroot collocated`.
+pub fn lean_install_get_port(sysroot: FilePath, collocated: bool) -> Obj {
+    lean_install_get(&sysroot, collocated)
+}
+
+fn trim(s: &str) -> &str {
+    s.trim_matches([' ', '\t', '\r', '\n'])
+}
+
+fn s(p: &FilePath) -> String {
+    p.to_string().as_str().to_string()
+}
+
+/// `{cmd, args}` with the other `SpawnArgs` fields at their defaults.
+fn spawn_args(cmd: &str, args: &[&str]) -> lean_types::init::system::io::SpawnArgs {
+    use lean_types::init::system::io::{
+        SpawnArgs, SpawnArgsApi, Stdio, StdioConfig, StdioConfigApi,
+    };
+    let cfg = StdioConfig::mk(Stdio::Inherit, Stdio::Inherit, Stdio::Inherit);
+    let args = LArray::from_vec(args.iter().map(|a| LString::new(a)).collect());
+    SpawnArgs::mk(
+        cfg,
+        LString::new(cmd),
+        args,
+        LOption::none(),
+        LArray::new(),
+        true,
+        false,
+    )
+}
+
+fn lean_sysroot(lean: &str) -> Option<FilePath> {
+    match lean_calls::init::system::io::output(
+        spawn_args(lean, &["--print-prefix"]),
+        &LOption::none(),
+    ) {
+        Ok(out) if out.exit_code() == 0 => Some(path(trim(out.stdout().as_str()))),
+        _ => None,
+    }
+}
+
+/// `Lake.findLeanSysroot? lean`: what `lean --print-prefix` prints, when it succeeds.
+pub fn find_lean_sysroot_q(lean: LString) -> LOption<FilePath> {
+    LOption::from_option(lean_sysroot(lean.as_str()))
+}
+
+/// `Lake.findLeanCmdInstall? lean`.
+pub fn find_lean_cmd_install_q(lean: LString) -> LOption<Obj> {
+    LOption::from_option(lean_sysroot(lean.as_str()).map(|r| lean_install_get(&r, false)))
+}
+
+fn lean_install_of_env() -> Option<Obj> {
+    if let Some(sysroot) = get_env("LEAN_SYSROOT") {
+        return Some(lean_install_get(&path(&sysroot), false));
+    }
+    let lean = match get_env("LEAN") {
+        Some(lean) if is_blank(&lean) => return None,
+        Some(lean) => lean,
+        None => "lean".to_string(),
+    };
+    lean_sysroot(&lean).map(|r| lean_install_get(&r, false))
+}
+
+/// `Lake.findLeanInstall?`: `LEAN_SYSROOT`, else the sysroot of `LEAN` (blank disables Lean) or
+/// of the `lean` in `PATH`.
+pub fn find_lean_install_q() -> LOption<Obj> {
+    LOption::from_option(lean_install_of_env())
+}
+
+/// `Lake.findInstall?`: Elan, then Lean and Lake as one installation when `lake` sits next to
+/// `lean` (unless `LAKE_OVERRIDE_LEAN`), else each found on its own.
+pub fn find_install_q()
+-> lean_types::Prod<LOption<Obj>, lean_types::Prod<LOption<Obj>, LOption<Obj>>> {
+    let elan = find_elan_install_q().into_obj();
+    let (lean, lake) = match find_lake_lean_joint_home_q().get() {
+        Some(sysroot) => {
+            let overridden = get_env("LAKE_OVERRIDE_LEAN")
+                .and_then(|v| env_to_bool_q(LString::new(&v)).get().map(|b| b.get()))
+                .unwrap_or(false);
+            if overridden {
+                let bare = lean_install(
+                    lean_install_default(sysroot, LString::new(""), path("ar")),
+                    true,
+                );
+                let lake = lake_install_of_lean(bare);
+                (
+                    find_lean_install_q().into_obj(),
+                    LOption::some(lake).into_obj(),
+                )
+            } else {
+                let lean = lean_install_get(sysroot, true);
+                let lake = lake_install_of_lean(lean.clone());
+                (
+                    LOption::some(lean).into_obj(),
+                    LOption::some(lake).into_obj(),
+                )
+            }
+        }
+        None => (
+            find_lean_install_q().into_obj(),
+            find_lake_install_q().into_obj(),
+        ),
+    };
+    let inner = Obj::new_ctor(0, [lean, lake], 0).finish();
+    lean_types::Prod::from_obj(Obj::new_ctor(0, [elan, inner], 0).finish())
+}
 #[cfg(test)]
 mod tests {
     use super::*;
