@@ -380,3 +380,14 @@ _private.Lean.DocString.Parser.0.Lean.Doc.Parser.linkTargetFn = safe::doc_entrie
 _private.Lean.DocString.Parser.0.Lean.Doc.Parser.linkTargetFn.notUrlEnd = safe::doc_entries::link_target_fn_not_url_end
 _private.Lean.DocString.Parser.0.Lean.Doc.Parser.codeFn.codeContentsFn = safe::doc_entries::code_fn_code_contents_fn
 _private.Lean.DocString.Parser.0.Lean.Doc.Parser.codeFn.codeLine = safe::doc_entries::code_fn_code_line
+# Lean.DocString.Parser part 6 (block contexts):
+Lean.Doc.Parser.BlockCtxt.forDocString = safe::doc_entries::block_ctxt_for_doc_string
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.blockTrailingWs = safe::doc_entries::block_trailing_ws
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.blockSepFallback = safe::doc_entries::block_sep_fallback
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.minContentIndent = safe::doc_entries::min_content_indent
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atDocStart = safe::doc_entries::at_doc_start
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atBolAt = safe::doc_entries::at_bol_at
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atBol = safe::doc_entries::at_bol
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atBaseColumn = safe::doc_entries::at_base_column
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.bol = safe::doc_entries::bol
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.bolThen = safe::doc_entries::bol_then

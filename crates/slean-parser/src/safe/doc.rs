@@ -3091,3 +3091,184 @@ pub mod inline_parts {
         super::not_url_end(c, s)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Part 6: block contexts and line-start checks (lines 1385-1520)
+
+use lean_types::lean::data::position::{FileMap, FileMapApi, Position, PositionApi};
+use lean_types::lean::doc_string::parser::{BlockCtxt, BlockCtxtApi};
+
+fn nat_us(n: &Nat) -> usize {
+    n.to_small().unwrap_or(usize::MAX)
+}
+
+/// `blockTrailingWs ctxt`.
+pub fn block_trailing_ws(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserState {
+    if ctxt.record_trailing() {
+        line_tail_ws_fn(c, s)
+    } else {
+        s
+    }
+}
+
+/// `blockSepFallback base`.
+pub fn block_sep_fallback(base: usize, c: &ParserContext, s: ParserState) -> ParserState {
+    if s.recovered_errors().len() == 0 {
+        s
+    } else {
+        ws_fallback(&rs(line_tail_ws_fn), base, c, s)
+    }
+}
+
+/// The smallest character boundary of `s` at or after byte `p` (`String.posGE`).
+fn pos_ge(s: &str, p: usize) -> usize {
+    let mut p = p.min(s.len());
+    while !s.is_char_boundary(p) {
+        p += 1;
+    }
+    p
+}
+
+/// `minContentIndent text startPos endPos init`: the least column of a non-empty line after the
+/// first in the range.
+pub fn min_content_indent(text: &FileMap, start: usize, end: usize, init: usize) -> usize {
+    let src = text.source().clone();
+    let src = src.as_str();
+    let mut result = init;
+    let mut this_line_col = 0usize;
+    if end <= src.len() {
+        let end = pos_ge(src, end);
+        if start <= src.len() {
+            let mut i = pos_ge(src, start);
+            let mut after_newline = false;
+            while i < src.len() {
+                let ch = src[i..].chars().next().unwrap_or('\0');
+                i += ch.len_utf8();
+                if i > end {
+                    break;
+                }
+                if ch == '\n' {
+                    after_newline = true;
+                    this_line_col = 0;
+                } else if after_newline && ch != ' ' {
+                    result = result.min(this_line_col);
+                    after_newline = false;
+                } else {
+                    this_line_col += 1;
+                }
+            }
+        }
+    }
+    result
+}
+
+fn to_position(text: &FileMap, p: usize) -> Position {
+    lean_calls::lean::data::position::to_position(text.clone(), &pos(p))
+}
+
+/// `BlockCtxt.forDocString text openPos startPos endPos`.
+pub fn block_ctxt_for_doc_string(
+    text: &FileMap,
+    open_pos: usize,
+    start: usize,
+    end: usize,
+) -> BlockCtxt {
+    let open_col = nat_us(to_position(text, open_pos).column());
+    let close_col = nat_us(to_position(text, end).column());
+    let base = min_content_indent(text, start, end, open_col.min(close_col));
+    let position = to_position(text, start);
+    let mk = |doc_start: Position| {
+        BlockCtxt::mk(
+            true,
+            false,
+            lean_types::Option::none(),
+            doc_start,
+            Nat::small(base),
+        )
+    };
+    if nat_us(position.column()) <= base {
+        mk(Position::mk(Nat::small(1), Nat::small(0)))
+    } else {
+        let src = text.source().clone();
+        let src = src.as_str();
+        let p = if start <= src.len() {
+            let mut p = pos_ge(src, start);
+            while p < src.len() && src.as_bytes()[p] == b' ' {
+                p += 1;
+            }
+            p
+        } else {
+            src.len()
+        };
+        mk(to_position(text, p))
+    }
+}
+
+/// `atDocStart ctxt c pos`.
+pub fn at_doc_start(ctxt: &BlockCtxt, c: &ParserContext, p: usize) -> bool {
+    let position = to_position(input(c).file_map(), p);
+    let start = ctxt.doc_start_position();
+    position.line() == start.line() && nat_us(position.column()) <= nat_us(start.column())
+}
+
+/// `atBolAt ctxt c pos`: only spaces before `pos` on its line, or the document's start.
+pub fn at_bol_at(ctxt: &BlockCtxt, c: &ParserContext, p: usize) -> bool {
+    let fm = input(c).file_map();
+    let line = to_position(fm, p).line().clone();
+    let line_start = pos_usize(&lean_calls::lean::data::position::line_start(fm, &line));
+    let text = input_str(c);
+    let only_spaces = text
+        .as_str()
+        .get(line_start.min(p)..p)
+        .is_some_and(|t| t.chars().all(|ch| ch == ' '));
+    only_spaces || at_doc_start(ctxt, c, p)
+}
+
+/// `atBol ctxt c s`.
+pub fn at_bol(ctxt: &BlockCtxt, c: &ParserContext, s: &ParserState) -> bool {
+    at_bol_at(ctxt, c, state_pos(s))
+}
+
+/// `atBaseColumn ctxt c pos`.
+pub fn at_base_column(ctxt: &BlockCtxt, c: &ParserContext, p: usize) -> bool {
+    nat_us(to_position(input(c).file_map(), p).column()) <= nat_us(ctxt.base_column())
+        || at_doc_start(ctxt, c, p)
+}
+
+/// `bol ctxt`: fails unless at the beginning of a line.
+pub fn bol(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserState {
+    if at_bol(ctxt, c, &s) {
+        s
+    } else {
+        let p = state_pos(&s);
+        let position = to_position(input(c).file_map(), p);
+        let msg = format!(
+            "beginning of line at ⟨{}, {}⟩",
+            position.line().to_small().unwrap_or(0),
+            position.column().to_small().unwrap_or(0)
+        );
+        mk_error_at(s, &msg, p, None)
+    }
+}
+
+/// `bolThen ctxt p description`.
+pub fn bol_then(
+    ctxt: &BlockCtxt,
+    p: &Closure,
+    description: &LString,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    if at_bol(ctxt, c, &s) {
+        let s = run(p, c, s);
+        if has_error(&s) {
+            let q = state_pos(&s);
+            mk_error_at(s, description.as_str(), q, None)
+        } else {
+            s
+        }
+    } else {
+        let q = state_pos(&s);
+        mk_error_at(s, description.as_str(), q, None)
+    }
+}

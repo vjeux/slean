@@ -602,3 +602,70 @@ pub fn code_fn_code_line(
 ) -> ParserState {
     d::inline_parts::code_line(&ctxt, usize_of(&max_count), &c, s)
 }
+
+// Part 6.
+
+use lean_types::lean::data::position::FileMap;
+use lean_types::lean::doc_string::parser::BlockCtxt;
+
+/// `BlockCtxt.forDocString`.
+pub fn block_ctxt_for_doc_string(
+    text: FileMap,
+    open_pos: &PosRaw,
+    start: PosRaw,
+    end: PosRaw,
+) -> BlockCtxt {
+    d::block_ctxt_for_doc_string(
+        &text,
+        pos_usize(open_pos),
+        pos_usize(&start),
+        pos_usize(&end),
+    )
+}
+/// `blockTrailingWs`.
+pub fn block_trailing_ws(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserState {
+    d::block_trailing_ws(ctxt, c, s)
+}
+/// `blockSepFallback`.
+pub fn block_sep_fallback(base: &Nat, c: ParserContext, s: ParserState) -> ParserState {
+    d::block_sep_fallback(usize_of(base), &c, s)
+}
+/// `minContentIndent`.
+pub fn min_content_indent(text: FileMap, start: PosRaw, end: PosRaw, init: Nat) -> Nat {
+    Nat::small(d::min_content_indent(
+        &text,
+        pos_usize(&start),
+        pos_usize(&end),
+        usize_of(&init),
+    ))
+}
+/// `atDocStart`.
+pub fn at_doc_start(ctxt: &BlockCtxt, c: ParserContext, p: &PosRaw) -> bool {
+    d::at_doc_start(ctxt, &c, pos_usize(p))
+}
+/// `atBolAt`.
+pub fn at_bol_at(ctxt: &BlockCtxt, c: ParserContext, p: PosRaw) -> bool {
+    d::at_bol_at(ctxt, &c, pos_usize(&p))
+}
+/// `atBol`.
+pub fn at_bol(ctxt: &BlockCtxt, c: ParserContext, s: ParserState) -> bool {
+    d::at_bol(ctxt, &c, &s)
+}
+/// `atBaseColumn`.
+pub fn at_base_column(ctxt: &BlockCtxt, c: ParserContext, p: &PosRaw) -> bool {
+    d::at_base_column(ctxt, &c, pos_usize(p))
+}
+/// `bol`.
+pub fn bol(ctxt: &BlockCtxt, c: ParserContext, s: ParserState) -> ParserState {
+    d::bol(ctxt, &c, s)
+}
+/// `bolThen`.
+pub fn bol_then(
+    ctxt: &BlockCtxt,
+    p: Obj,
+    description: LString,
+    c: ParserContext,
+    s: ParserState,
+) -> ParserState {
+    d::bol_then(ctxt, &cl(&p), &description, &c, s)
+}
