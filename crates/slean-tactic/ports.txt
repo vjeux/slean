@@ -233,3 +233,7 @@ Lean.Elab.Tactic.evalDecide = elab::tactic::decide::exports::eval_decide
 Lean.Elab.Tactic.evalNativeDecide = elab::tactic::decide::exports::eval_native_decide
 Lean.Elab.Tactic.evalDecideCore = elab::tactic::decide::exports::eval_decide_core
 Lean.Elab.Tactic.elabNativeDecideCore = elab::tactic::decide::exports::elab_native_decide_core
+Lean.Elab.Tactic.Conv.evalRewrite = elab::tactic::conv::rewrite::exports::eval_rewrite
+Lean.Elab.Tactic.Conv.evalLiftLets = elab::tactic::conv::lets::exports::eval_lift_lets
+Lean.Elab.Tactic.Conv.evalLetToHave = elab::tactic::conv::lets::exports::eval_let_to_have
+Lean.Elab.Tactic.evalLiftLets = elab::tactic::lets::exports::eval_lift_lets
