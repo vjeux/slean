@@ -1171,3 +1171,12 @@ pub fn rcases_pat_to_rintro_pat(p: &Syntax) -> Syntax {
         LArray::from_vec(vec![p.clone()]),
     )
 }
+
+/// `withRef ref x` at `TermElabM` (for other modules).
+pub fn with_ref_term_pub<R>(
+    t: &mut TermM<'_>,
+    r: &Syntax,
+    f: impl FnOnce(&mut TermM<'_>) -> R,
+) -> R {
+    with_ref_term(t, r, f)
+}

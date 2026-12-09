@@ -116,6 +116,7 @@ Lean.Elab.Tactic.Monotonicity
 Lean.Meta.CoeAttr
 Lean.Meta.Tactic.NormCast
 Lean.Elab.Tactic.NormCast
+Lean.Elab.Tactic.Conv.Pattern
 Lean.Meta.MatchUtil
 Lean.Meta.LetToHave
 Init.Meta.Defs

@@ -5,6 +5,7 @@ pub mod change;
 pub mod congr;
 pub mod delta;
 pub mod lets;
+pub mod pattern;
 pub mod rewrite;
 pub mod simp;
 pub mod unfold;

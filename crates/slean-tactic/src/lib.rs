@@ -63,6 +63,7 @@ pub fn init_ports() {
         elab::tactic::monotonicity::init();
         meta::tactic::norm_cast::init();
         elab::tactic::norm_cast::init();
+        elab::tactic::conv::pattern::init();
         elab::tactic::location::init();
         elab::tactic::injection::init();
         elab::tactic::induction::init();

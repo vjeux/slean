@@ -1393,3 +1393,45 @@ pub fn default_fvar_id() -> FVarId {
     use lean_types::lean::expr::FVarIdApi;
     FVarId::mk(crate::names::anonymous())
 }
+
+/// `{ pre, post : Simp.Methods }` with Lean's defaults for the fields not given: `pre := fun _ =>
+/// return .continue`, `post := fun e => return .done { expr := e }`, `dpre := fun _ => return
+/// .continue`, `dpost := fun e => return .done e`, `discharge? := fun _ => return none`,
+/// `wellBehavedDischarge := true`.
+pub fn simp_methods(
+    pre: Option<Obj>,
+    post: Option<Obj>,
+) -> lean_types::lean::meta::tactic::simp::types::Methods {
+    use lean_types::lean::meta::tactic::simp::types::{
+        Methods, MethodsApi, Result as SimpResult, ResultApi, Step, StepApi,
+    };
+    use lean_types::lean::meta::transform::{TransformStep, TransformStepApi};
+    use lean_types::monad::MetaSimpFamily;
+    let pre = pre.unwrap_or_else(|| {
+        Closure::from_monadic_fn::<MetaSimpFamily>(1, |_, _| {
+            Ok(Step::r#continue(lean_types::Option::none()).into_obj())
+        })
+        .into_obj()
+    });
+    let post = post.unwrap_or_else(|| {
+        Closure::from_monadic_fn::<MetaSimpFamily>(1, |_, mut args| {
+            let e = Expr::from_obj(args.pop().expect("one argument"));
+            Ok(Step::done(SimpResult::mk(e, lean_types::Option::none(), true)).into_obj())
+        })
+        .into_obj()
+    });
+    let dpre = Closure::from_monadic_fn::<MetaSimpFamily>(1, |_, _| {
+        Ok(TransformStep::r#continue(lean_types::Option::none()).into_obj())
+    })
+    .into_obj();
+    let dpost = Closure::from_monadic_fn::<MetaSimpFamily>(1, |_, mut args| {
+        let e = Expr::from_obj(args.pop().expect("one argument"));
+        Ok(TransformStep::done(e).into_obj())
+    })
+    .into_obj();
+    let discharge = Closure::from_monadic_fn::<MetaSimpFamily>(1, |_, _| {
+        Ok(lean_types::Option::<Expr>::none().into_obj())
+    })
+    .into_obj();
+    Methods::mk(pre, post, dpre, dpost, discharge, true)
+}
