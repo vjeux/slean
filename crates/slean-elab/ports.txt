@@ -546,3 +546,4 @@ _private.Lean.Elab.MutualDef.0.Lean.Elab.Term.checkLetRecsToLiftTypes = mutual_d
 _private.Lean.Elab.MutualDef.0.Lean.Elab.Term.removeUnusedVars = mutual_def::remove_unused_vars
 _private.Lean.Elab.MutualDef.0.Lean.Elab.Term.withUsed = mutual_def::with_used
 Lean.Elab.Term.MutualClosure.getKindForLetRecs = mutual_def::get_kind_for_let_recs
+Lean.Elab.Term.elabAppArgs = app::elab_app_args

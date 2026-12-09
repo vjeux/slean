@@ -1873,3 +1873,380 @@ pub fn elab_elim_revert_args(
     }
     Ok(lean_types::Prod::new(f, expected_type))
 }
+
+// ---------------------------------------------------------------------------------------------
+// `elabAppArgs`: the entry point of the application elaborators.
+
+static INTERNAL_COE_M: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Internal", "coeM"]));
+
+/// `ToMessageData Arg`.
+fn arg_msg(a: &Arg) -> MessageData {
+    match a.view() {
+        ArgView::Stx { val } => lean_calls::lean::message::of_syntax(val.clone()),
+        ArgView::Expr { val } => lean_calls::lean::message::of_expr(val.clone()),
+        _ => unreachable!("Arg has two constructors"),
+    }
+}
+
+/// `ToMessageData NamedArg`: `({name} := {val})`.
+fn named_arg_msg(a: &NamedArg) -> MessageData {
+    MessageData::compose(
+        MessageData::compose(
+            MessageData::compose(
+                MessageData::compose(
+                    text("("),
+                    lean_calls::lean::message::of_name(a.name().clone()),
+                ),
+                text(" := "),
+            ),
+            arg_msg(a.val()),
+        ),
+        text(")"),
+    )
+}
+
+/// `ToMessageData (Array α)` from the elements' messages.
+fn array_msg(items: Vec<MessageData>) -> MessageData {
+    lean_calls::lean::message::of_list(List::from_vec(items))
+}
+
+fn bool_msg(b: bool) -> MessageData {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    lean_calls::lean::message::of_format(Format::text(LString::new(if b {
+        "true"
+    } else {
+        "false"
+    })))
+}
+
+/// `elabAppArgs.elabAsElim?`: the eliminator info when `f` is applied as an eliminator (its
+/// motive not given, or given as `_`).
+fn elab_as_elim_q(
+    m: &mut TermM<'_>,
+    f: &Expr,
+    named_args: &LArray<NamedArg>,
+    args: &LArray<Arg>,
+    explicit: bool,
+    ellipsis: bool,
+) -> Result<LOption<lean_types::lean::elab::app::ElabElimInfo>> {
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+    use lean_types::lean::expr::{BinderInfo, ExprView};
+    if !m.ctx().heed_elab_as_elim() || explicit || ellipsis {
+        return Ok(LOption::none());
+    }
+    let ExprView::Const { decl_name, .. } = f.view() else {
+        return Ok(LOption::none());
+    };
+    if !should_elab_as_elim(m.inner_mut().inner_mut(), decl_name.clone())? {
+        return Ok(LOption::none());
+    }
+    let elim_info = get_elab_elim_info(m.inner_mut(), decl_name.clone())?;
+    let f_type = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), f.clone())?;
+    let (named0, args0, info0) = (named_args.clone(), args.clone(), elim_info.clone());
+    let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(2, move |m, a| {
+        let xs = LArray::<Expr>::cast_ref(&a[0]).clone();
+        (|| -> Result<Obj> {
+            let motive_pos = info0.motive_pos().to_u64().expect("motive position fits") as usize;
+            let mut args: Vec<Arg> = args0.iter().cloned().collect();
+            let mut args_off = 0usize;
+            let mut named: List<NamedArg> = List::from_vec(named0.iter().cloned().collect());
+            for x in xs.iter().take(motive_pos) {
+                let decl =
+                    lean_calls::lean::meta::basic::f_var_id_get_decl(m.inner_mut(), fvar_id_of(x))?;
+                let user_name = lean_calls::lean::local_context::user_name(&decl);
+                if find_named_arg_q(&named, &user_name).get().is_some() {
+                    named = erase_named_arg(named, &user_name);
+                } else if lean_calls::lean::local_context::binder_info(&decl)
+                    == BinderInfo::Default as u8
+                {
+                    // `args.tailD []`
+                    if args_off < args.len() {
+                        args_off += 1;
+                    }
+                }
+            }
+            let x = xs
+                .get(motive_pos)
+                .cloned()
+                .expect("elabAsElim?: the motive is a parameter");
+            let decl =
+                lean_calls::lean::meta::basic::f_var_id_get_decl(m.inner_mut(), fvar_id_of(&x))?;
+            let user_name = lean_calls::lean::local_context::user_name(&decl);
+            let none =
+                || Ok(LOption::<lean_types::lean::elab::app::ElabElimInfo>::none().into_obj());
+            if find_named_arg_q(&named, &user_name).get().is_some() {
+                return none();
+            }
+            let explicit_motive =
+                lean_calls::lean::local_context::binder_info(&decl) == BinderInfo::Default as u8;
+            args.drain(..args_off);
+            if explicit_motive {
+                if let Some(first) = args.first() {
+                    match first.view() {
+                        ArgView::Expr { .. } => return none(),
+                        ArgView::Stx { val } => {
+                            return if lean_calls::init::prelude::is_of_kind(
+                                val.clone(),
+                                TERM_HOLE.get(),
+                            ) {
+                                Ok(LOption::some(info0.clone()).into_obj())
+                            } else {
+                                none()
+                            };
+                        }
+                        _ => unreachable!("Arg has two constructors"),
+                    }
+                }
+            }
+            Ok(LOption::some(info0.clone()).into_obj())
+        })()
+        .map_err(|e| e.into_obj())
+    });
+    let r = lean_calls::lean::elab::app::forall_telescope_reducing_at_elab_as_elim_q(
+        m,
+        f_type,
+        k.into_obj(),
+        false,
+        false,
+    )?;
+    Ok(LOption::from_obj(r))
+}
+
+/// `elabAppArgs f namedArgs args expectedType? explicit ellipsis resultIsOutParamSupport`: the
+/// application of `f` to the arguments, by `ElabElim` for eliminators and `ElabAppArgs` otherwise.
+#[allow(clippy::too_many_arguments)]
+pub fn elab_app_args(
+    m: &mut TermM<'_>,
+    f: Expr,
+    named_args: LArray<NamedArg>,
+    args: LArray<Arg>,
+    expected_type_q: LOption<Expr>,
+    explicit: bool,
+    ellipsis: bool,
+    result_is_out_param_support: bool,
+) -> Result<Expr> {
+    use lean_types::lean::core_m::StateApi as _;
+    let env = m.inner().inner().with_state(|s| s.env().clone());
+    let result_is_out_param_support =
+        lean_calls::lean::environment::contains(env, INTERNAL_COE_M.get().clone(), false)
+            && result_is_out_param_support
+            && !explicit;
+    let f_type = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), f.clone())?;
+    let f_type = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, f_type)?;
+    let (nargs, nnamed, f2) = (args.len(), named_args.len(), f.clone());
+    slean_core::rt::trace::with_trace_node_before(
+        m,
+        ELAB_APP_ARGS.get(),
+        slean_core::rt::trace::default_trace_result,
+        move |_| {
+            let mut msgs = Vec::new();
+            if explicit {
+                msgs.push(text("explicit"));
+            }
+            if ellipsis {
+                msgs.push(text("ellipsis"));
+            }
+            let count = |n: usize, what: &str| {
+                MessageData::compose(
+                    MessageData::compose(text("("), nat_msg(&Nat::from_u64(n as u64))),
+                    text(what),
+                )
+            };
+            if nargs > 0 {
+                msgs.push(count(nargs, " args)"));
+            }
+            if nnamed > 0 {
+                msgs.push(count(nnamed, " namedArgs)"));
+            }
+            let joined = lean_calls::lean::message::join_sep(List::from_vec(msgs), text(" "));
+            Ok(MessageData::compose(
+                MessageData::compose(text("elabAppArgs "), joined),
+                lean_calls::lean::message::inline_expr_trailing(f2, Nat::from_u64(30)),
+            ))
+        },
+        move |m| {
+            elab_app_args_body(
+                m,
+                f,
+                named_args,
+                args,
+                expected_type_q,
+                explicit,
+                ellipsis,
+                result_is_out_param_support,
+                f_type,
+            )
+        },
+        true,
+        "",
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn elab_app_args_body(
+    m: &mut TermM<'_>,
+    f: Expr,
+    named_args: LArray<NamedArg>,
+    args: LArray<Arg>,
+    expected_type_q: LOption<Expr>,
+    explicit: bool,
+    ellipsis: bool,
+    result_is_out_param_support: bool,
+    f_type: Expr,
+) -> Result<Expr> {
+    use lean_obj::monad::MonadHandle as _;
+    use lean_types::lean::elab::app::{
+        ElabAppArgsContext, ElabAppArgsContextApi as _, ElabElimContext, ElabElimContextApi as _,
+        ElabElimStateApi as _,
+    };
+    if !(named_args.len() == 0 && args.len() == 0) {
+        crate::term::term_elab_m::try_postpone_if_mvar(m, f_type.clone())?;
+    }
+    let tr = |m: &mut TermM<'_>, msg: Box<dyn FnOnce() -> MessageData>| {
+        slean_core::rt::trace::trace(m, ELAB_APP_ARGS.get(), msg)
+    };
+    let ft = f_type.clone();
+    tr(
+        m,
+        Box::new(move || {
+            MessageData::compose(text("fType: "), lean_calls::lean::message::of_expr(ft))
+        }),
+    )?;
+    let et = expected_type_q.clone();
+    tr(
+        m,
+        Box::new(move || MessageData::compose(text("expectedType: "), option_expr_msg(&et))),
+    )?;
+    let na = named_args.clone();
+    tr(
+        m,
+        Box::new(move || {
+            MessageData::compose(
+                text("namedArgs: "),
+                array_msg(na.iter().map(named_arg_msg).collect()),
+            )
+        }),
+    )?;
+    let aa = args.clone();
+    tr(
+        m,
+        Box::new(move || {
+            MessageData::compose(text("args: "), array_msg(aa.iter().map(arg_msg).collect()))
+        }),
+    )?;
+    tr(
+        m,
+        Box::new(move || {
+            let parts = [
+                (text("explicit: "), bool_msg(explicit)),
+                (text(", ellipsis: "), bool_msg(ellipsis)),
+                (
+                    text(", resultIsOutParamSupport: "),
+                    bool_msg(result_is_out_param_support),
+                ),
+            ];
+            parts.into_iter().fold(text(""), |acc, (l, v)| {
+                MessageData::compose(MessageData::compose(acc, l), v)
+            })
+        }),
+    )?;
+    if let Some(elim_info) = elab_as_elim_q(m, &f, &named_args, &args, explicit, ellipsis)?
+        .get()
+        .cloned()
+    {
+        crate::term::term_elab_m::try_postpone_if_none_or_mvar(m, expected_type_q.clone())?;
+        let ei = elim_info.clone();
+        tr(
+            m,
+            Box::new(move || {
+                MessageData::compose(
+                    MessageData::compose(
+                        MessageData::compose(
+                            text("Using ElabAsElim procedure. motivePos: "),
+                            nat_msg(ei.motive_pos()),
+                        ),
+                        text(", majorPos: "),
+                    ),
+                    array_msg(ei.majors_pos().iter().map(nat_msg).collect()),
+                )
+            }),
+        )?;
+        let not_available = "failed to elaborate eliminator, expected type is not available";
+        let Some(expected_type) = expected_type_q.get().cloned() else {
+            return lean_calls::lean::elab::term::term_elab_m::term_throw_error(
+                m,
+                text(not_available),
+            )
+            .map(|_| unreachable!("throwError returns no value"));
+        };
+        let expected_type =
+            lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, expected_type)?;
+        if matches!(
+            lean_calls::lean::expr::get_app_fn(&expected_type).view(),
+            lean_types::lean::expr::ExprView::Mvar { .. }
+        ) {
+            return lean_calls::lean::elab::term::term_elab_m::term_throw_error(
+                m,
+                text(not_available),
+            )
+            .map(|_| unreachable!("throwError returns no value"));
+        }
+        let ctx = ElabElimContext::mk(elim_info, expected_type);
+        let s = lean_types::lean::elab::app::ElabElimState::mk(
+            f,
+            f_type,
+            List::from_vec(named_args.iter().cloned().collect()),
+            List::from_vec(args.iter().cloned().collect()),
+            LArray::new(),
+            Nat::from_u64(0),
+            LOption::none(),
+        );
+        let (r, _) = lean_obj::monad::Layer::run(&ctx, s, m.reborrow(), |m2| {
+            let mut m3 = m2.reborrow();
+            elab_elim_main(&mut m3)
+        });
+        return r;
+    }
+    let num_implicit_params = named_args
+        .iter()
+        .map(|a| a.num_implicit_params().clone())
+        .fold(Nat::from_u64(0), |acc, n| if n > acc { n } else { acc });
+    if num_implicit_params > Nat::from_u64(0) {
+        let n = num_implicit_params.clone();
+        tr(
+            m,
+            Box::new(move || {
+                MessageData::compose(
+                    MessageData::compose(text("the first "), nat_msg(&n)),
+                    text(" parameters are overridden to be implicit"),
+                )
+            }),
+        )?;
+    }
+    let propagate_expected = propagate_expected_type_for(m, &f)?;
+    let ctx = ElabAppArgsContext::mk(
+        ellipsis,
+        explicit,
+        result_is_out_param_support,
+        num_implicit_params,
+    );
+    let s = lean_types::lean::elab::app::ElabAppArgsState::mk(
+        f,
+        f_type,
+        LArray::new(),
+        List::from_vec(args.iter().cloned().collect()),
+        List::from_vec(named_args.iter().cloned().collect()),
+        expected_type_q,
+        LArray::new(),
+        LArray::new(),
+        LArray::new(),
+        propagate_expected,
+        LOption::none(),
+        LArray::new(),
+    );
+    let (r, _) = lean_obj::monad::Layer::run(&ctx, s, m.reborrow(), |m2| {
+        let mut m3 = m2.reborrow();
+        elab_app_args_main(&mut m3)
+    });
+    r
+}

@@ -32,8 +32,6 @@ lean_obj::export! {
         l_Lean_Elab_Term_LValResolution_projIdx_elim(O, O, O, O) -> O; // Lean.Elab.Term.LValResolution.projIdx.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Elab_Term_LValResolution_projIdx_elim___redArg(O, O) -> O; // Lean.Elab.Term.LValResolution.projIdx.elim._redArg def (Object, TObject) : TObject
         l_Lean_Elab_Term_elabApp(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabApp def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_elabAppArgs(O, O, O, O, u8, u8, u8, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabAppArgs def (Object, Object, Object, TObject, UInt8, UInt8, UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_elabAppArgs___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabAppArgs (boxed)
         l_Lean_Elab_Term_elabApp___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabApp (boxed)
         l_Lean_Elab_Term_elabChoice(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabChoice def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Term_elabChoice___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabChoice (boxed)
@@ -309,6 +307,10 @@ lean_obj::export! {
     port "Lean.Elab.Term.ElabElim.revertArgs" = crate::app::elab_elim_revert_args {
         fn l_Lean_Elab_Term_ElabElim_revertArgs(x0: lean_types::List<lean_types::lean::elab::arg::Arg>, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr> via lean_types::monad::TermM<'_>;
         boxed l_Lean_Elab_Term_ElabElim_revertArgs___boxed;
+    }
+    port "Lean.Elab.Term.elabAppArgs" = crate::app::elab_app_args {
+        fn l_Lean_Elab_Term_elabAppArgs(x0: lean_types::lean::expr::Expr, x1: lean_obj::LArray<lean_types::lean::elab::arg::NamedArg>, x2: lean_obj::LArray<lean_types::lean::elab::arg::Arg>, x3: lean_types::Option<lean_types::lean::expr::Expr>, x4: bool, x5: bool, x6: bool, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_elabAppArgs___boxed;
     }
 }
 
