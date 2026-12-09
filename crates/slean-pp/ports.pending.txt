@@ -1,3 +1,7 @@
 # Ported declarations waiting for their batch's landing gate (spec 004 FR3).
 Lean.PrettyPrinter.Delaborator.omission = delab_basic::entries2::omission
 Lean.PrettyPrinter.Delaborator.addOmissionInfo = delab_basic::entries2::add_omission_info
+Lean.PrettyPrinter.ppCategory = pretty_printer::entries2::pp_category
+Lean.PrettyPrinter.ppTerm = pretty_printer::entries2::pp_term
+Lean.PrettyPrinter.ppTactic = pretty_printer::entries2::pp_tactic
+Lean.PrettyPrinter.ppCommand = pretty_printer::entries2::pp_command

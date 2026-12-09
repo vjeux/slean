@@ -16,6 +16,7 @@ pub mod error_explanation;
 pub mod exception;
 pub mod expr;
 pub mod head_index;
+pub mod hygiene;
 pub mod keyed_decls_attribute;
 pub mod language;
 pub mod level;

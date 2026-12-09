@@ -415,3 +415,4 @@ Lean.PrettyPrinter.Delaborator.FieldNotation
 Lean.Namespace
 # olean/db: Lean.Data.Html (character references, rendering)
 Lean.Data.Html.Basic
+Lean.Hygiene
