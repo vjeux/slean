@@ -781,3 +781,74 @@ pub fn register_mvar_arg_name(
     });
     Ok(())
 }
+
+/// `withReader` on the `Meta.Context` from `TermElabM`: `x` with the meta context `meta_ctx`.
+pub(crate) fn with_meta_ctx<T>(
+    m: &mut TermM<'_>,
+    meta_ctx: &lean_types::lean::meta::basic::Context,
+    x: impl FnOnce(&mut TermM<'_>) -> TermResult<T>,
+) -> TermResult<T> {
+    m.with_inner(|meta| meta.rebind(meta_ctx), |m| x(m))
+}
+
+/// `mvarId.withContext x`: `x` in the metavariable's local context and local instances.
+pub(crate) fn with_mvar_context<T>(
+    m: &mut TermM<'_>,
+    mvar_id: &MVarId,
+    x: impl FnOnce(&mut TermM<'_>) -> TermResult<T>,
+) -> TermResult<T> {
+    use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
+    use lean_types::lean::metavar_context::MetavarDeclApi;
+    let decl = lean_calls::lean::meta::basic::m_var_id_get_decl(m.inner_mut(), mvar_id.clone())?;
+    let meta_ctx = MetaContextApi::with_local_instances(
+        MetaContextApi::with_lctx(m.inner().ctx().clone(), decl.lctx().clone()),
+        decl.local_instances().clone(),
+    );
+    with_meta_ctx(m, &meta_ctx, x)
+}
+
+/// `try x catch ex => h ex` in `TermElabM` (`Core.tryCatch`): interrupts and runtime exceptions
+/// are not caught.
+pub(crate) fn try_catch<T>(
+    m: &mut TermM<'_>,
+    x: impl FnOnce(&mut TermM<'_>) -> TermResult<T>,
+    h: impl FnOnce(&mut TermM<'_>, Exception) -> TermResult<T>,
+) -> TermResult<T> {
+    match x(m) {
+        Ok(v) => Ok(v),
+        Err(ex) => {
+            if lean_calls::lean::exception::is_interrupt(&ex)
+                || lean_calls::lean::core_m::is_runtime(ex.clone())
+            {
+                Err(ex)
+            } else {
+                h(m, ex)
+            }
+        }
+    }
+}
+
+/// `commitWhen x` in `TermElabM`: the state `x` leaves when it returns `true`, the saved one
+/// otherwise (and when it throws a caught exception).
+pub(crate) fn commit_when(
+    m: &mut TermM<'_>,
+    x: impl FnOnce(&mut TermM<'_>) -> TermResult<bool>,
+) -> TermResult<bool> {
+    use lean_calls::lean::elab::term::term_elab_m::{restore, save_state};
+    let s = save_state(m)?;
+    let s2 = s.clone();
+    try_catch(
+        m,
+        |m| {
+            let b = x(m)?;
+            if !b {
+                restore(m, s, false)?;
+            }
+            Ok(b)
+        },
+        |m, ex| {
+            restore(m, s2, false)?;
+            Err(ex)
+        },
+    )
+}

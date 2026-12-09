@@ -286,3 +286,91 @@ pub fn resume_elab_term(
         lean_calls::lean::elab::term::term_elab_m::elab_term(m, stx, expected_type_q, false, true)
     })
 }
+
+/// `synthesizeUsingDefaultPrio.synthesizePendingInstMVar' mvarId`: whether type class resolution
+/// solves `mvarId` (in its context; the state is kept only when it does).
+pub fn synthesize_pending_inst_mvar_prime(m: &mut TermM<'_>, mvar_id: MVarId) -> TermResult<bool> {
+    use crate::term::term_elab_m::{commit_when, try_catch, with_mvar_context};
+    commit_when(m, |m| {
+        with_mvar_context(m, &mvar_id, |m| {
+            try_catch(
+                m,
+                |m| {
+                    lean_calls::lean::elab::term::term_elab_m::synthesize_inst_m_var_core(
+                        m,
+                        mvar_id.clone(),
+                        lean_types::Option::none(),
+                        &lean_types::Option::none(),
+                    )
+                },
+                |_, _| Ok(false),
+            )
+        })
+    })
+}
+
+/// `synthesizeUsingDefaultPrio.synthesizeUsingInstancesStep mvarIds`: the metavariables type
+/// class resolution does not solve.
+pub fn synthesize_using_instances_step(
+    m: &mut TermM<'_>,
+    mvar_ids: List<MVarId>,
+) -> TermResult<List<MVarId>> {
+    let mut kept = Vec::new();
+    for mvar_id in mvar_ids.iter() {
+        if !synthesize_pending_inst_mvar_prime(m, mvar_id.clone())? {
+            kept.push(mvar_id.clone());
+        }
+    }
+    Ok(List::from_vec(kept))
+}
+
+/// `synthesizeUsingDefaultPrio.synthesizeUsingInstances mvarIds`: steps while they make progress.
+pub fn synthesize_using_instances(
+    m: &mut TermM<'_>,
+    mvar_ids: List<MVarId>,
+) -> TermResult<List<MVarId>> {
+    let mut mvar_ids = mvar_ids;
+    loop {
+        let before = mvar_ids.iter().count();
+        let next = synthesize_using_instances_step(m, mvar_ids)?;
+        if next.iter().count() < before {
+            mvar_ids = next;
+        } else {
+            return Ok(next);
+        }
+    }
+}
+
+/// `synthesizeUsingDefaultPrio.synthesizeSomeUsingDefault? mvarIds`: the list without the first
+/// metavariable a default instance solves, or `none`.
+pub fn synthesize_some_using_default_q(
+    m: &mut TermM<'_>,
+    mvar_ids: List<MVarId>,
+) -> TermResult<lean_types::Option<List<MVarId>>> {
+    let ids: Vec<MVarId> = mvar_ids.iter().cloned().collect();
+    for (i, mvar_id) in ids.iter().enumerate() {
+        if synthesize_using_default_prio_synthesize_using_default(m, mvar_id.clone())? {
+            // The ones before it, then the ones after it.
+            let mut v: Vec<MVarId> = ids[..i].to_vec();
+            v.extend(ids[i + 1..].iter().cloned());
+            return Ok(lean_types::Option::some(List::from_vec(v)));
+        }
+    }
+    Ok(lean_types::Option::none())
+}
+
+/// `synthesizeUsingDefaultPrio.synthesizePending mvarIds`: whether instances and default
+/// instances solve them all.
+pub fn synthesize_pending(m: &mut TermM<'_>, mvar_ids: List<MVarId>) -> TermResult<bool> {
+    let mut mvar_ids = mvar_ids;
+    loop {
+        let rest = synthesize_using_instances(m, mvar_ids)?;
+        if rest.is_nil() {
+            return Ok(true);
+        }
+        match synthesize_some_using_default_q(m, rest)?.get().cloned() {
+            Some(ids) => mvar_ids = ids,
+            None => return Ok(false),
+        }
+    }
+}
