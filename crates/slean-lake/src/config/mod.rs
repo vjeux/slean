@@ -11,4 +11,5 @@ pub mod lang;
 pub mod lean_config;
 pub mod module;
 pub mod out_format;
+pub mod package;
 pub mod pattern;
