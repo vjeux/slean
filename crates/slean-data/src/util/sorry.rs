@@ -6,7 +6,7 @@ use lean_obj::{Nat, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
 
-use std::collections::HashSet;
+use slean_leanobj::fx::FxHashSet as HashSet;
 
 /// `e.isAppOf ``sorryAx`.
 fn is_sorry_app(e: &Expr) -> bool {
@@ -64,7 +64,7 @@ fn any_subterm(e: &Expr, p: &impl Fn(&Expr) -> bool) -> bool {
             _ => false,
         }
     }
-    go(e, p, &mut HashSet::new())
+    go(e, p, &mut HashSet::default())
 }
 /// `Expr.hasSorry e`.
 pub fn has_sorry(e: &Expr) -> bool {

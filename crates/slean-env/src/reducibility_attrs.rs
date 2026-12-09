@@ -4,9 +4,7 @@
 //! local state, and the status writes. The attribute handlers (`validate`, their errors) stay
 //! Lean's.
 
-use crate::environment::{
-    add_entry, get_module_entries, get_module_idx_for_q, persistent_get_state,
-};
+use crate::environment::{add_entry, get_module_entries, get_module_idx_for_q};
 use crate::scoped_env_extension as scoped;
 use lean_calls::lean::reducibility_attrs::{REDUCIBILITY_CORE_EXT, REDUCIBILITY_EXTRA_EXT};
 use lean_containers::name::quick_cmp;
@@ -104,7 +102,7 @@ pub fn get_reducibility_status_core(env: &LeanEnvironment, n: &Name) -> Reducibi
     let extra = extra_ext();
     let mode = extra.ext().to_env_extension().async_mode().clone();
     let inst = Inhabited::mk(EXTRA_DEFAULT.get().clone());
-    let m = scoped::get_state(&inst, extra, env.clone(), &mode, false);
+    let m = scoped::state_ref(&inst, extra, env, &mode, false);
     if let Some(s) = SMap::<Name, Obj>::cast_ref(&m).find(n) {
         return status_of(s);
     }
@@ -119,7 +117,14 @@ pub fn get_reducibility_status_core(env: &LeanEnvironment, n: &Name) -> Reducibi
         }
         None => {
             let cmode = core.to_env_extension().async_mode().clone();
-            let s = persistent_get_state(state_inst(), core, env.clone(), &cmode, n.clone(), false);
+            let s = crate::environment::persistent_state_ref(
+                || CORE_DEFAULT.get().clone(),
+                core,
+                env,
+                &cmode,
+                n,
+                false,
+            );
             TreeMap::<Name, Obj>::cast_ref(&s)
                 .get(quick_cmp, n)
                 .map(status_of)

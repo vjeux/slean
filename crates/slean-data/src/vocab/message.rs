@@ -1,0 +1,328 @@
+//! Lean/Message.lean, its pure part: severities and trace results as strings, the structural
+//! queries of `MessageData` (tags, kinds, traces, originating syntax), the error-name tags, and
+//! the `MessageLog` operations. Formatting (`MessageData.format`, the lazy `of*` constructors)
+//! and serialization stay Lean's.
+
+use lean_containers::TreeMapExt;
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
+use lean_types::init::data::format::basic::{Format, FormatApi};
+use lean_types::init::prelude::{Name, NameApi, NameView, Syntax};
+use lean_types::lean::data::persistent_array::PersistentArray;
+use lean_types::lean::message::{
+    BaseMessage, BaseMessageApi, MessageData, MessageDataApi, MessageDataView, MessageLog,
+    MessageLogApi, MessageSeverity, TraceDataApi, TraceResult,
+};
+use lean_types::lean::util::pp_ext::{FormatWithInfos, FormatWithInfosApi};
+use lean_types::lean_std::data::tree_map::basic::TreeMap;
+use lean_types::prelude::*;
+use lean_types::{List, Prod, ProdApi};
+
+type LOption<T> = lean_types::Option<T>;
+type Message = BaseMessage<MessageData>;
+type PArr = PersistentArray<Obj>;
+
+macro_rules! strings {
+    ($($id:ident = $s:literal;)*) => {$(
+        static $id: LeanLazy<LString> = LeanLazy::new(|| LString::new($s));
+    )*};
+}
+// Closed terms (spec 002 FR16).
+strings! {
+    S_INFORMATION = "information";
+    S_WARNING = "warning";
+    S_ERROR = "error";
+    S_SUCCESS_EMOJI = "✅️";
+    S_FAILURE_EMOJI = "❌️";
+    S_ERROR_EMOJI = "💥️";
+}
+/// `errorNameSuffix`.
+const ERROR_NAME_SUFFIX: &str = "_namedError";
+static NESTED: LeanLazy<LString> = LeanLazy::new(|| LString::new("nested"));
+static ERROR_NAME_SUFFIX_STR: LeanLazy<LString> = LeanLazy::new(|| LString::new(ERROR_NAME_SUFFIX));
+/// `MessageData.nil`'s and `indentD`'s formats: `ofFormat Format.nil`, `ofFormat Format.line`.
+static OF_LINE: LeanLazy<MessageData> = LeanLazy::new(|| of_format(Format::line()));
+
+/// `MessageSeverity.toString s`.
+pub fn severity_to_string(s: MessageSeverity) -> LString {
+    match s {
+        MessageSeverity::Information => &S_INFORMATION,
+        MessageSeverity::Warning => &S_WARNING,
+        MessageSeverity::Error => &S_ERROR,
+    }
+    .get()
+    .clone()
+}
+/// `TraceResult.toEmoji r`.
+pub fn trace_result_to_emoji(r: TraceResult) -> LString {
+    match r {
+        TraceResult::Success => &S_SUCCESS_EMOJI,
+        TraceResult::Failure => &S_FAILURE_EMOJI,
+        TraceResult::Error => &S_ERROR_EMOJI,
+    }
+    .get()
+    .clone()
+}
+/// `MessageData.ofFormat fmt`: no infos.
+fn of_format(fmt: Format) -> MessageData {
+    let infos = TreeMap::empty();
+    MessageData::of_format_with_infos(FormatWithInfos::mk(fmt, infos))
+}
+
+/// `MessageData.hasTag p msg`: a tag (or trace class) satisfying `p`, outside lazy subtrees.
+pub fn has_tag(p: Obj, msg: MessageData) -> bool {
+    let p = Closure::from_obj(p);
+    has_tag_u(
+        &|n: &Name| p.apply1(n.clone().into_obj()).unbox() == Some(1),
+        &msg,
+    )
+}
+fn has_tag_u(p: &dyn Fn(&Name) -> bool, msg: &MessageData) -> bool {
+    match msg.view() {
+        MessageDataView::WithContext { a1, .. }
+        | MessageDataView::WithNamingContext { a1, .. }
+        | MessageDataView::Nest { a1, .. }
+        | MessageDataView::OfOriginatingSyntax { a1, .. } => has_tag_u(p, a1),
+        MessageDataView::Group { a0 } => has_tag_u(p, a0),
+        MessageDataView::Compose { a0, a1 } => has_tag_u(p, a0) || has_tag_u(p, a1),
+        MessageDataView::Tagged { a0, a1 } => p(a0) || has_tag_u(p, a1),
+        MessageDataView::Trace {
+            data,
+            msg,
+            children,
+        } => p(data.cls()) || has_tag_u(p, msg) || children.iter().any(|c| has_tag_u(p, c)),
+        _ => false,
+    }
+}
+fn kind_u(msg: &MessageData) -> Name {
+    let mut m = msg;
+    loop {
+        match m.view() {
+            MessageDataView::WithContext { a1, .. }
+            | MessageDataView::WithNamingContext { a1, .. }
+            | MessageDataView::OfOriginatingSyntax { a1, .. } => m = a1,
+            MessageDataView::Tagged { a0, .. } => return a0.clone(),
+            MessageDataView::Trace { data, .. } => return data.cls().clone(),
+            _ => return Name::anonymous(),
+        }
+    }
+}
+/// `MessageData.kind msg`: the top-level tag, `anonymous` if none.
+pub fn kind(msg: &MessageData) -> Name {
+    kind_u(msg)
+}
+/// `MessageData.originatingSyntax? msg`.
+pub fn originating_syntax_q(msg: MessageData) -> Prod<LOption<Syntax>, MessageData> {
+    match msg.view() {
+        MessageDataView::OfOriginatingSyntax { a0, a1 } => {
+            Prod::new(LOption::from_option(Some(a0.clone())), a1.clone())
+        }
+        _ => Prod::new(LOption::from_option(None), msg),
+    }
+}
+fn is_trace_u(msg: &MessageData) -> bool {
+    let mut m = msg;
+    loop {
+        match m.view() {
+            MessageDataView::WithContext { a1, .. }
+            | MessageDataView::WithNamingContext { a1, .. }
+            | MessageDataView::Tagged { a1, .. }
+            | MessageDataView::OfOriginatingSyntax { a1, .. } => m = a1,
+            MessageDataView::Trace { .. } => return true,
+            _ => return false,
+        }
+    }
+}
+/// `MessageData.isTrace msg`.
+pub fn is_trace(msg: &MessageData) -> bool {
+    is_trace_u(msg)
+}
+/// `MessageData.composePreservingKind msg msg'`: `msg'` appended inside `msg`'s tag.
+pub fn compose_preserving_kind(msg: MessageData, msg2: MessageData) -> MessageData {
+    match msg.view() {
+        MessageDataView::WithContext { a0, a1 } => {
+            MessageData::with_context(a0.clone(), compose_preserving_kind(a1.clone(), msg2))
+        }
+        MessageDataView::WithNamingContext { a0, a1 } => {
+            MessageData::with_naming_context(a0.clone(), compose_preserving_kind(a1.clone(), msg2))
+        }
+        MessageDataView::Tagged { a0, a1 } => {
+            MessageData::tagged(a0.clone(), MessageData::compose(a1.clone(), msg2))
+        }
+        MessageDataView::OfOriginatingSyntax { a0, a1 } => MessageData::of_originating_syntax(
+            a0.clone(),
+            compose_preserving_kind(a1.clone(), msg2),
+        ),
+        _ => MessageData::compose(msg, msg2),
+    }
+}
+
+// ----- Error names -----
+
+/// `kindOfErrorName errorName`.
+pub fn kind_of_error_name(n: Name) -> Name {
+    Name::str(n, ERROR_NAME_SUFFIX_STR.get().clone())
+}
+/// `MessageData.tagWithErrorName msg name`.
+pub fn tag_with_error_name(msg: MessageData, name: Name) -> MessageData {
+    MessageData::tagged(kind_of_error_name(name), msg)
+}
+/// `stripNestedTags.stripNestedNamePrefix n`: `nested` right after the root dropped.
+fn strip_nested_name_prefix(n: &Name) -> Name {
+    match n.view() {
+        NameView::Str { pre, str } => {
+            let p = strip_nested_name_prefix(pre);
+            if p.view_is_anonymous() && str.as_str() == NESTED.get().as_str() {
+                Name::anonymous()
+            } else {
+                Name::str(p, str.clone())
+            }
+        }
+        NameView::Num { pre, i } => Name::num(strip_nested_name_prefix(pre), i.clone()),
+        _ => Name::anonymous(),
+    }
+}
+trait AnonymousTest {
+    fn view_is_anonymous(&self) -> bool;
+}
+impl AnonymousTest for Name {
+    fn view_is_anonymous(&self) -> bool {
+        matches!(self.view(), NameView::Anonymous)
+    }
+}
+/// `MessageData.stripNestedTags msg`.
+pub fn strip_nested_tags(msg: MessageData) -> MessageData {
+    match msg.view() {
+        MessageDataView::WithContext { a0, a1 } => {
+            MessageData::with_context(a0.clone(), strip_nested_tags(a1.clone()))
+        }
+        MessageDataView::WithNamingContext { a0, a1 } => {
+            MessageData::with_naming_context(a0.clone(), strip_nested_tags(a1.clone()))
+        }
+        MessageDataView::Tagged { a0, a1 } => {
+            MessageData::tagged(strip_nested_name_prefix(a0), a1.clone())
+        }
+        MessageDataView::OfOriginatingSyntax { a0, a1 } => {
+            MessageData::of_originating_syntax(a0.clone(), strip_nested_tags(a1.clone()))
+        }
+        _ => msg,
+    }
+}
+fn error_name_of_kind(n: &Name) -> Option<Name> {
+    match n.view() {
+        NameView::Str { pre, str } if str.as_str() == ERROR_NAME_SUFFIX => Some(pre.clone()),
+        _ => None,
+    }
+}
+/// `errorNameOfKind? n`.
+pub fn error_name_of_kind_q(n: &Name) -> LOption<Name> {
+    LOption::from_option(error_name_of_kind(n))
+}
+/// `MessageData.errorName? msg`.
+pub fn message_data_error_name_q(msg: &MessageData) -> LOption<Name> {
+    LOption::from_option(error_name_of_kind(&kind_u(msg)))
+}
+/// `Message.errorName? msg`.
+pub fn message_error_name_q(msg: &Message) -> LOption<Name> {
+    LOption::from_option(error_name_of_kind(&kind_u(msg.data())))
+}
+/// `Message.isTrace msg`.
+pub fn message_is_trace(msg: &Message) -> bool {
+    is_trace_u(msg.data())
+}
+
+// ----- MessageLog -----
+
+use crate::data::persistent_array as pa;
+
+fn severity_of(m: &Obj) -> MessageSeverity {
+    Message::cast_ref(m).severity()
+}
+fn parr(p: &PersistentArray<Message>) -> PArr {
+    PArr::from_obj(p.clone().into_obj())
+}
+fn typed(p: PArr) -> PersistentArray<Message> {
+    PersistentArray::from_obj(p.into_obj())
+}
+fn log_of(unreported: PArr) -> MessageLog {
+    // `{ unreported := … }`: a fresh log, `reported` and `loggedKinds` at their defaults.
+    let empty: &MessageLog = lean_calls::lean::message::EMPTY.get();
+    empty.clone().with_unreported(typed(unreported))
+}
+/// `MessageLog.reportedPlusUnreported log`.
+pub fn reported_plus_unreported(log: MessageLog) -> PersistentArray<Message> {
+    typed(pa::append(parr(log.reported()), &parr(log.unreported())))
+}
+/// `MessageLog.hasUnreported log`.
+pub fn has_unreported(log: &MessageLog) -> bool {
+    !pa::is_empty(&parr(log.unreported()))
+}
+/// `MessageLog.add msg log`.
+pub fn add(msg: Message, log: MessageLog) -> MessageLog {
+    let u = parr(log.unreported());
+    log.with_unreported(typed(pa::push(u, msg.into_obj())))
+}
+fn any_error(p: &PArr) -> bool {
+    pa::elems(p)
+        .iter()
+        .any(|m| severity_of(m) == MessageSeverity::Error)
+}
+/// `MessageLog.hasErrors log`: an error, reported or not.
+pub fn has_errors(log: &MessageLog) -> bool {
+    any_error(&parr(log.reported())) || any_error(&parr(log.unreported()))
+}
+/// `MessageLog.markAllReported log`.
+pub fn mark_all_reported(log: MessageLog) -> MessageLog {
+    let reported = pa::append(parr(log.reported()), &parr(log.unreported()));
+    log.with_unreported(typed(pa::empty()))
+        .with_reported(typed(reported))
+}
+fn map_severity(log: &MessageLog, to: MessageSeverity) -> MessageLog {
+    let f = Closure::from_fn(1, move |mut args| {
+        let m = args.remove(0);
+        if severity_of(&m) == MessageSeverity::Error {
+            Message::from_obj(m).with_severity(to).into_obj()
+        } else {
+            m
+        }
+    });
+    log_of(pa::map(f.into_obj(), parr(log.unreported())))
+}
+/// `MessageLog.errorsToWarnings log`.
+pub fn errors_to_warnings(log: MessageLog) -> MessageLog {
+    map_severity(&log, MessageSeverity::Warning)
+}
+/// `MessageLog.errorsToInfos log`.
+pub fn errors_to_infos(log: MessageLog) -> MessageLog {
+    map_severity(&log, MessageSeverity::Information)
+}
+fn only(log: &MessageLog, s: MessageSeverity) -> MessageLog {
+    let p = Closure::from_fn(1, move |args| {
+        Obj::boxed((severity_of(&args[0]) == s) as usize)
+    });
+    log_of(pa::filter(parr(log.unreported()), p.into_obj()))
+}
+/// `MessageLog.getInfoMessages log`.
+pub fn get_info_messages(log: MessageLog) -> MessageLog {
+    only(&log, MessageSeverity::Information)
+}
+/// `MessageLog.getWarningMessages log`.
+pub fn get_warning_messages(log: MessageLog) -> MessageLog {
+    only(&log, MessageSeverity::Warning)
+}
+/// `MessageLog.toList log`.
+pub fn to_list(log: &MessageLog) -> List<Message> {
+    List::from_obj(pa::to_list(&parr(log.unreported())).into_obj())
+}
+/// `MessageLog.toArray log`.
+pub fn to_array(log: &MessageLog) -> LArray<Message> {
+    LArray::from_obj(pa::to_array(&parr(log.unreported())).into_obj())
+}
+/// `MessageData.nestD msg`.
+pub fn nest_d(msg: MessageData) -> MessageData {
+    MessageData::nest(Nat::small(2), msg)
+}
+/// `indentD msg`: `nestD (Format.line ++ msg)`.
+pub fn indent_d(msg: MessageData) -> MessageData {
+    nest_d(MessageData::compose(OF_LINE.get().clone(), msg))
+}

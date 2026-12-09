@@ -1,0 +1,357 @@
+//! Lean/ResolveName.lean: reserved names, the aliases of `export`, and the pure global and
+//! namespace resolution (`ResolveName.resolveGlobalName`, `ResolveName.resolveNamespace`). The
+//! monadic front ends (`resolveGlobalConst*`, `ensureNonAmbiguous`, `unresolveNameGlobal`) and
+//! `getRevAliases` (a fold in hash-map order, used by the pretty printer only) stay Lean's.
+
+use crate::env_extension::{is_tagged, simple_state_ref};
+use crate::environment::{contains, contains_on_branch};
+use lean_calls::init::meta::defs::replace_prefix;
+use lean_calls::init::prelude::{extract_macro_scopes, name_append, review};
+use lean_calls::lean::modifiers::{PROTECTED_EXT, mk_private_name};
+use lean_calls::lean::namespace::is_namespace as is_namespace_c;
+use lean_calls::lean::private_name::mk_private_name_core;
+use lean_calls::lean::resolve_name::{ALIAS_EXTENSION, RESERVED_NAME_PREDICATES_EXT};
+use lean_containers::SMapExt;
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, LString, LeanLazy, Obj, Value};
+use lean_types::init::prelude::{
+    Inhabited, InhabitedApi, MacroScopesViewApi, Name, NameApi, NameView,
+};
+use lean_types::lean::data::open_decl::{OpenDecl, OpenDeclView};
+use lean_types::lean::data::options::Options;
+use lean_types::lean::data::s_map::SMap;
+use lean_types::lean::environment::{
+    EnvExtension, EnvExtensionApi, LeanEnvironment, PersistentEnvExtension,
+    PersistentEnvExtensionApi,
+};
+use lean_types::prelude::*;
+use lean_types::{List, Prod, ProdApi};
+use slean_data::data::name::{is_atomic, is_prefix_of};
+
+type LOption<T> = lean_types::Option<T>;
+type AliasState = SMap<Name, List<Name>>;
+
+/// `_root_` (closed term).
+static ROOT_NAMESPACE: LeanLazy<Name> =
+    LeanLazy::new(|| Name::str(Name::anonymous(), LString::new("_root_")));
+/// The `Inhabited` state of `aliasExtension`, built once (spec 002 FR16).
+static ALIAS_DEFAULT: LeanLazy<Obj> = LeanLazy::new(|| AliasState::empty().into_obj());
+/// The `Inhabited` state of `reservedNamePredicatesExt`: `#[]`.
+static PREDICATES_DEFAULT: LeanLazy<Obj> =
+    LeanLazy::new(|| LArray::<Obj>::from_vec(Vec::new()).into_obj());
+
+/// `isReservedName env name`: one of the registered predicates holds.
+pub fn is_reserved_name(env: LeanEnvironment, n: Name) -> bool {
+    reserved(&env, &n)
+}
+pub(crate) fn reserved(env: &LeanEnvironment, n: &Name) -> bool {
+    let ext = EnvExtension::<Obj>::cast_ref(RESERVED_NAME_PREDICATES_EXT.get().as_obj());
+    let mode = ext.async_mode().clone();
+    let ps = crate::environment::env_state_ref(
+        || PREDICATES_DEFAULT.get().clone(),
+        ext,
+        env,
+        &mode,
+        &Name::anonymous(),
+        false,
+    );
+    LArray::<Obj>::cast_ref(&ps).iter().any(|p| {
+        Closure::cast_ref(p)
+            .apply2(env.clone().into_obj(), n.clone().into_obj())
+            .unbox()
+            == Some(1)
+    })
+}
+
+/// `addAliasEntry s e`: `e.2` joins the aliases of `e.1` unless already there.
+pub fn add_alias_entry(s: AliasState, e: Prod<Name, Name>) -> AliasState {
+    let (a, target) = (e.fst(), e.snd());
+    match s.find(a) {
+        None => s
+            .clone()
+            .insert(a.clone(), List::from_vec(vec![target.clone()])),
+        Some(es) if es.iter().any(|x| x == target) => s,
+        Some(es) => {
+            let es = List::cons(target.clone(), es.clone());
+            s.insert(a.clone(), es)
+        }
+    }
+}
+fn alias_state(env: &LeanEnvironment) -> AliasState {
+    let ext = ALIAS_EXTENSION.get();
+    let mode = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext)
+        .to_env_extension()
+        .async_mode()
+        .clone();
+    let inst = Inhabited::mk(ALIAS_DEFAULT.get().clone());
+    AliasState::from_obj(simple_state_ref(inst, ext, env, &mode, &Name::anonymous()))
+}
+/// `getAliasState env`.
+pub fn get_alias_state(env: LeanEnvironment) -> AliasState {
+    alias_state(&env)
+}
+fn is_protected(env: &LeanEnvironment, n: &Name) -> bool {
+    let ext = PROTECTED_EXT.get();
+    let mode = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext)
+        .to_env_extension()
+        .async_mode()
+        .clone();
+    is_tagged(ext, env.clone(), n.clone(), &mode)
+}
+fn aliases(env: &LeanEnvironment, a: &Name, skip_protected: bool) -> Vec<Name> {
+    match alias_state(env).find(a) {
+        None => Vec::new(),
+        Some(es) => es
+            .iter()
+            .filter(|e| !skip_protected || !is_protected(env, e))
+            .cloned()
+            .collect(),
+    }
+}
+/// `getAliases env a skipProtected`.
+pub fn get_aliases(env: LeanEnvironment, a: &Name, skip_protected: bool) -> List<Name> {
+    List::from_vec(aliases(&env, a, skip_protected))
+}
+
+// ----- Global name resolution -----
+
+/// `containsDeclOrReserved env declName`, without blocking when it can.
+fn contains_decl_or_reserved(env: &LeanEnvironment, n: &Name) -> bool {
+    contains_on_branch(env, n) || reserved(env, n) || contains(env.clone(), n.clone(), true)
+}
+/// `backward.privateInPublic`.
+static PRIVATE_IN_PUBLIC: LeanLazy<Name> =
+    LeanLazy::new(|| slean_data::vocab::closed::mk_name("backward.privateInPublic"));
+fn resolve_private_name(env: &LeanEnvironment, opts: &Options, n: &Name) -> Option<Name> {
+    if env.is_exporting()
+        && !slean_data::data::options::get_bool(opts, PRIVATE_IN_PUBLIC.get(), false)
+    {
+        return None;
+    }
+    let prv = mk_private_name(env, n.clone());
+    if contains_decl_or_reserved(env, &prv) {
+        return Some(prv);
+    }
+    let header = crate::environment::header(env);
+    if !header.is_module() {
+        return None;
+    }
+    header.import_all_modules().iter().find_map(|i| {
+        let c = mk_private_name_core(i.to_import().module().clone(), n.clone());
+        contains_decl_or_reserved(env, &c).then_some(c)
+    })
+}
+fn resolve_qualified_name(
+    env: &LeanEnvironment,
+    opts: &Options,
+    ns: &Name,
+    id: &Name,
+) -> Vec<Name> {
+    let resolved = name_append(ns.clone(), id.clone());
+    let atomic = is_atomic(id);
+    let mut ids = aliases(env, &resolved, atomic);
+    if !atomic || !is_protected(env, &resolved) {
+        if contains_decl_or_reserved(env, &resolved) {
+            ids.insert(0, resolved);
+        } else if let Some(prv) = resolve_private_name(env, opts, &resolved) {
+            ids.insert(0, prv);
+        }
+    }
+    ids
+}
+fn resolve_using_namespace(
+    env: &LeanEnvironment,
+    opts: &Options,
+    id: &Name,
+    ns: &Name,
+) -> Vec<Name> {
+    let mut ns = ns.clone();
+    loop {
+        let p = match ns.view() {
+            NameView::Str { pre, .. } => pre.clone(),
+            _ => return Vec::new(),
+        };
+        let r = resolve_qualified_name(env, opts, &ns, id);
+        if !r.is_empty() {
+            return r;
+        }
+        ns = p;
+    }
+}
+fn resolve_exact(env: &LeanEnvironment, opts: &Options, id: &Name) -> Option<Name> {
+    if is_atomic(id) {
+        return None;
+    }
+    let resolved = replace_prefix(id.clone(), ROOT_NAMESPACE.get(), &Name::anonymous());
+    if contains_decl_or_reserved(env, &resolved) {
+        Some(resolved)
+    } else {
+        resolve_private_name(env, opts, &resolved)
+    }
+}
+/// `resolveOpenDecls env opts id openDecls resolvedIds`: `resolved` is Lean's list, front first.
+fn resolve_open_decls(
+    env: &LeanEnvironment,
+    opts: &Options,
+    id: &Name,
+    decls: &List<OpenDecl>,
+    mut resolved: Vec<Name>,
+) -> Vec<Name> {
+    for d in decls.iter() {
+        match d.view() {
+            OpenDeclView::Simple { ns, except } => {
+                if !except.iter().any(|x| x == id) {
+                    let mut new = resolve_qualified_name(env, opts, ns, id);
+                    new.extend(resolved);
+                    resolved = new;
+                }
+            }
+            OpenDeclView::Explicit {
+                id: opened,
+                decl_name: target,
+            } => {
+                if opened == id {
+                    resolved.insert(0, target.clone());
+                } else if is_prefix_of(opened, id) {
+                    let candidate = replace_prefix(id.clone(), opened, target);
+                    if contains(env.clone(), candidate.clone(), true) {
+                        resolved.insert(0, candidate);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    resolved
+}
+/// `List.eraseDups`: first occurrences, in order.
+fn erase_dups(v: Vec<Name>) -> Vec<Name> {
+    let mut out: Vec<Name> = Vec::with_capacity(v.len());
+    for n in v {
+        if !out.iter().any(|x| *x == n) {
+            out.push(n);
+        }
+    }
+    out
+}
+/// `ResolveName.resolveGlobalName env opts ns openDecls id`.
+pub fn resolve_global_name(
+    env: LeanEnvironment,
+    opts: &Options,
+    ns: Name,
+    open_decls: List<OpenDecl>,
+    id: Name,
+) -> List<Prod<Name, List<LString>>> {
+    let opts = opts.clone();
+    let view = extract_macro_scopes(id);
+    let mut cur = view.name().clone();
+    let mut projs: Vec<LString> = Vec::new();
+    loop {
+        let (p, s) = match cur.view() {
+            NameView::Str { pre, str } => (pre.clone(), str.clone()),
+            _ => return List::nil(),
+        };
+        let id = review(view.clone().with_name(cur.clone()));
+        let pair = |ids: Vec<Name>, projs: &Vec<LString>| {
+            let ps = List::from_vec(projs.clone());
+            List::from_vec(
+                erase_dups(ids)
+                    .into_iter()
+                    .map(|i| Prod::new(i, ps.clone()))
+                    .collect(),
+            )
+        };
+        let r = resolve_using_namespace(&env, &opts, &id, &ns);
+        if !r.is_empty() {
+            return pair(r, &projs);
+        }
+        if let Some(new_id) = resolve_exact(&env, &opts, &id) {
+            return List::from_vec(vec![Prod::new(new_id, List::from_vec(projs.clone()))]);
+        }
+        let mut ids = if contains_decl_or_reserved(&env, &id) {
+            vec![id.clone()]
+        } else {
+            Vec::new()
+        };
+        if let Some(prv) = resolve_private_name(&env, &opts, &id) {
+            ids.insert(0, prv);
+        }
+        let ids = resolve_open_decls(&env, &opts, &id, &open_decls, ids);
+        let mut all = aliases(&env, &id, is_atomic(&id));
+        all.extend(ids);
+        if !all.is_empty() {
+            return pair(all, &projs);
+        }
+        projs.insert(0, s);
+        cur = p;
+    }
+}
+
+// ----- Namespace resolution -----
+
+fn is_namespace(env: &LeanEnvironment, n: &Name) -> bool {
+    is_namespace_c(env.clone(), n)
+}
+fn using_scope(env: &LeanEnvironment, n: &Name, ns: &Name) -> Option<Name> {
+    let mut ns = ns.clone();
+    loop {
+        match ns.view() {
+            NameView::Str { pre, .. } => {
+                let c = name_append(ns.clone(), n.clone());
+                if is_namespace(env, &c) {
+                    return Some(c);
+                }
+                ns = pre.clone();
+            }
+            NameView::Anonymous => {
+                let n = replace_prefix(n.clone(), ROOT_NAMESPACE.get(), &Name::anonymous());
+                return is_namespace(env, &n).then_some(n);
+            }
+            // `unreachable!` on a numeric component: the original panics with its message.
+            _ => {
+                return crate::exports::lean_resolvename::originals::resolve_namespace_using_scope_q(
+                    env.clone(),
+                    n.clone(),
+                    ns.clone(),
+                )
+                .get()
+                .cloned();
+            }
+        }
+    }
+}
+/// `ResolveName.resolveNamespaceUsingScope? env n ns`.
+pub fn resolve_namespace_using_scope_q(env: LeanEnvironment, n: Name, ns: Name) -> LOption<Name> {
+    LOption::from_option(using_scope(&env, &n, &ns))
+}
+fn using_open_decls(env: &LeanEnvironment, n: &Name, decls: &List<OpenDecl>) -> Vec<Name> {
+    decls
+        .iter()
+        .filter_map(|d| match d.view() {
+            OpenDeclView::Simple { ns, except } => {
+                let c = name_append(ns.clone(), n.clone());
+                (is_namespace(env, &c) && !except.iter().any(|x| x == n)).then_some(c)
+            }
+            _ => None,
+        })
+        .collect()
+}
+/// `ResolveName.resolveNamespaceUsingOpenDecls env n openDecls`.
+pub fn resolve_namespace_using_open_decls(
+    env: LeanEnvironment,
+    n: Name,
+    decls: List<OpenDecl>,
+) -> List<Name> {
+    List::from_vec(using_open_decls(&env, &n, &decls))
+}
+/// `ResolveName.resolveNamespace env ns openDecls id`.
+pub fn resolve_namespace(
+    env: LeanEnvironment,
+    ns: Name,
+    decls: List<OpenDecl>,
+    id: Name,
+) -> List<Name> {
+    let mut v: Vec<Name> = using_scope(&env, &id, &ns).into_iter().collect();
+    v.extend(using_open_decls(&env, &id, &decls));
+    List::from_vec(v)
+}

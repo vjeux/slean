@@ -27,6 +27,7 @@ pub mod meta;
 pub mod metavar_context;
 pub mod modifiers;
 pub mod monad_env;
+pub mod namespace;
 pub mod original_const_kind;
 pub mod parser;
 pub mod pretty_printer;

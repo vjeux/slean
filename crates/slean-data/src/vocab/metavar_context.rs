@@ -1,0 +1,298 @@
+//! Lean/MetavarContext.lean, the declaration side: adding expression and level metavariable
+//! declarations, the user-name table, the declaration updates (`setMVar*`, `modifyExprMVar*`,
+//! `setFVar*`), level depths and indices, `incDepth`, the assignment domain and
+//! `LocalInstances.erase`. Updates take the context's maps out of an exclusive context and put
+//! them back, in place as Lean's `{ mctx with … }`. The lookups and assignments (`getDecl`,
+//! `getExprAssignmentCore?`, `assign`, …) stay compiled: they are a field read or one map
+//! operation called from every unifier step, where the export wrapper would cost more than the
+//! body. `MkBinding`, `DependsOn`, `instantiateMVars` and `levelMVarToParam` stay Lean's.
+
+use super::local_context::{lctx_set_binder_info, lctx_set_kind, lctx_set_type};
+use lean_containers::PersistentHashMapExt;
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, Nat, Obj, Value};
+use lean_types::init::prelude::{Name, NameView};
+use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, MVarId};
+use lean_types::lean::level::LevelMVarId;
+use lean_types::lean::local_context::{LocalContext, LocalDeclKind};
+use lean_types::lean::metavar_context::{
+    LevelMetavarDecl, LevelMetavarDeclApi, LocalInstance, LocalInstanceApi, MetavarContext,
+    MetavarContextApi, MetavarDecl, MetavarDeclApi, MetavarKind,
+};
+use lean_types::prelude::*;
+
+type LOption<T> = lean_types::Option<T>;
+type Decls = PersistentHashMap<MVarId, MetavarDecl>;
+type LDecls = PersistentHashMap<LevelMVarId, LevelMetavarDecl>;
+type UserNames = PersistentHashMap<Name, MVarId>;
+
+macro_rules! orig {
+    ($f:ident($($a:expr),*)) => {
+        crate::exports::lean_metavarcontext::originals::$f($($a),*)
+    };
+}
+
+// Field indices of `MetavarContext` (its declaration order).
+const DECLS: usize = 5;
+const L_DECLS: usize = 4;
+const USER_NAMES: usize = 6;
+
+/// Field `i` of an owned value, moved out (the value keeps `box(0)` there), so that updating it
+/// and putting it back is in place when the value was exclusive.
+fn take_field<F: Value>(x: MetavarContext, i: usize) -> (MetavarContext, F) {
+    let mut o = x.into_obj();
+    let f = o.make_mut().expect("a constructor").take(i);
+    (MetavarContext::from_obj(o), F::from_obj(f))
+}
+fn is_anonymous(n: &Name) -> bool {
+    matches!(n.view(), NameView::Anonymous)
+}
+fn find_decl(mctx: &MetavarContext, m: &MVarId) -> Option<MetavarDecl> {
+    mctx.decls().find(m).cloned()
+}
+fn insert_decl(mctx: MetavarContext, m: MVarId, d: MetavarDecl) -> MetavarContext {
+    let (mctx, decls): (_, Decls) = take_field(mctx, DECLS);
+    mctx.with_decls(decls.insert(m, d))
+}
+
+/// `MetavarContext.addExprMVarDecl mctx mvarId userName lctx localInstances type kind numScopeArgs`.
+#[allow(clippy::too_many_arguments)]
+pub fn add_expr_mvar_decl(
+    mctx: MetavarContext,
+    m: MVarId,
+    user_name: Name,
+    lctx: LocalContext,
+    local_instances: LArray<LocalInstance>,
+    ty: Expr,
+    kind: MetavarKind,
+    num_scope_args: Nat,
+) -> MetavarContext {
+    let depth = mctx.depth().clone();
+    let index = mctx.mvar_counter().clone();
+    let anonymous = is_anonymous(&user_name);
+    let decl = MetavarDecl::mk(
+        user_name.clone(),
+        lctx,
+        ty,
+        depth,
+        local_instances,
+        kind,
+        num_scope_args,
+        index.clone(),
+    );
+    let mctx = mctx.with_mvar_counter(index.add(&Nat::small(1)));
+    let mctx = insert_decl(mctx, m.clone(), decl);
+    if anonymous {
+        mctx
+    } else {
+        let (mctx, names): (_, UserNames) = take_field(mctx, USER_NAMES);
+        mctx.with_user_names(names.insert(user_name, m))
+    }
+}
+/// `MetavarContext.addExprMVarDeclExp` (`@[export lean_mk_metavar_decl]` callers): the
+/// declaration with no scope arguments.
+pub fn add_expr_mvar_decl_exp(
+    mctx: MetavarContext,
+    m: MVarId,
+    user_name: Name,
+    lctx: LocalContext,
+    local_instances: LArray<LocalInstance>,
+    ty: Expr,
+    kind: MetavarKind,
+) -> MetavarContext {
+    add_expr_mvar_decl(
+        mctx,
+        m,
+        user_name,
+        lctx,
+        local_instances,
+        ty,
+        kind,
+        Nat::small(0),
+    )
+}
+/// `MetavarContext.addLevelMVarDecl mctx mvarId`.
+pub fn add_level_mvar_decl(mctx: MetavarContext, m: LevelMVarId) -> MetavarContext {
+    let depth = mctx.depth().clone();
+    let index = mctx.lmvar_counter().clone();
+    let mctx = mctx.with_lmvar_counter(index.add(&Nat::small(1)));
+    let (mctx, l_decls): (_, LDecls) = take_field(mctx, L_DECLS);
+    mctx.with_l_decls(l_decls.insert(m, LevelMetavarDecl::mk(depth, index)))
+}
+/// `MetavarContext.findUserName? mctx userName`.
+pub fn find_user_name_q(mctx: &MetavarContext, user_name: &Name) -> LOption<MVarId> {
+    LOption::from_option(mctx.user_names().find(user_name).cloned())
+}
+/// `MetavarContext.modifyExprMVarDecl mctx mvarId f`: unchanged when `mvarId` is undeclared.
+pub fn modify_expr_mvar_decl(mctx: MetavarContext, m: MVarId, f: Obj) -> MetavarContext {
+    match find_decl(&mctx, &m) {
+        Some(d) => {
+            let d = MetavarDecl::from_obj(Closure::cast_ref(&f).apply1(d.into_obj()));
+            insert_decl(mctx, m, d)
+        }
+        None => mctx,
+    }
+}
+/// The declaration of `m`; `None` where `getDecl` panics.
+fn with_decl(
+    mctx: MetavarContext,
+    m: MVarId,
+    f: impl FnOnce(MetavarDecl) -> MetavarDecl,
+) -> Result<MetavarContext, (MetavarContext, MVarId)> {
+    match find_decl(&mctx, &m) {
+        Some(d) => Ok(insert_decl(mctx, m, f(d))),
+        None => Err((mctx, m)),
+    }
+}
+/// `MetavarContext.setMVarKind mctx mvarId kind`.
+pub fn set_mvar_kind(mctx: MetavarContext, m: MVarId, kind: MetavarKind) -> MetavarContext {
+    with_decl(mctx, m, |d| d.with_kind(kind))
+        .unwrap_or_else(|(mctx, m)| orig!(set_mvar_kind(mctx, m, kind as u8)))
+}
+/// `MetavarContext.setMVarUserName mctx mvarId userName`: the user-name table follows.
+pub fn set_mvar_user_name(mctx: MetavarContext, m: MVarId, user_name: Name) -> MetavarContext {
+    let Some(d) = find_decl(&mctx, &m) else {
+        return orig!(set_mvar_user_name(mctx, m, user_name));
+    };
+    let old = d.user_name().clone();
+    let mctx = insert_decl(mctx, m.clone(), d.with_user_name(user_name.clone()));
+    let (mctx, names): (_, UserNames) = take_field(mctx, USER_NAMES);
+    let names = names.erase(&old);
+    let names = if is_anonymous(&user_name) {
+        names
+    } else {
+        names.insert(user_name, m)
+    };
+    mctx.with_user_names(names)
+}
+/// `MetavarContext.setMVarUserNameTemporarily mctx mvarId userName`: the table is left alone.
+pub fn set_mvar_user_name_temporarily(
+    mctx: MetavarContext,
+    m: MVarId,
+    user_name: Name,
+) -> MetavarContext {
+    let n = user_name.clone();
+    with_decl(mctx, m, |d| d.with_user_name(n))
+        .unwrap_or_else(|(mctx, m)| orig!(set_mvar_user_name_temporarily(mctx, m, user_name)))
+}
+/// `MetavarContext.setMVarType mctx mvarId type`.
+pub fn set_mvar_type(mctx: MetavarContext, m: MVarId, ty: Expr) -> MetavarContext {
+    let t = ty.clone();
+    with_decl(mctx, m, |d| d.with_type(t))
+        .unwrap_or_else(|(mctx, m)| orig!(set_mvar_type(mctx, m, ty)))
+}
+fn modify_lctx(
+    mctx: MetavarContext,
+    m: MVarId,
+    f: impl FnOnce(LocalContext) -> LocalContext,
+) -> MetavarContext {
+    match find_decl(&mctx, &m) {
+        Some(d) => {
+            let lctx = f(d.lctx().clone());
+            insert_decl(mctx, m, d.with_lctx(lctx))
+        }
+        None => mctx,
+    }
+}
+/// `MetavarContext.modifyExprMVarLCtx mctx mvarId f`.
+pub fn modify_expr_mvar_lctx(mctx: MetavarContext, m: MVarId, f: Obj) -> MetavarContext {
+    modify_lctx(mctx, m, |l| {
+        LocalContext::from_obj(Closure::cast_ref(&f).apply1(l.into_obj()))
+    })
+}
+/// `MetavarContext.setFVarKind mctx mvarId fvarId kind`.
+pub fn set_fvar_kind(
+    mctx: MetavarContext,
+    m: MVarId,
+    fvar_id: FVarId,
+    kind: LocalDeclKind,
+) -> MetavarContext {
+    modify_lctx(mctx, m, |l| lctx_set_kind(l, fvar_id, kind))
+}
+/// `MetavarContext.setFVarBinderInfo mctx mvarId fvarId bi`.
+pub fn set_fvar_binder_info(
+    mctx: MetavarContext,
+    m: MVarId,
+    fvar_id: FVarId,
+    bi: BinderInfo,
+) -> MetavarContext {
+    modify_lctx(mctx, m, |l| lctx_set_binder_info(l, fvar_id, bi))
+}
+/// `MetavarContext.setFVarType mctx mvarId fvarId type`.
+pub fn set_fvar_type(mctx: MetavarContext, m: MVarId, fvar_id: FVarId, ty: Expr) -> MetavarContext {
+    modify_lctx(mctx, m, |l| lctx_set_type(l, fvar_id, ty))
+}
+/// `MetavarContext.findLevelDepth? mctx mvarId`.
+pub fn find_level_depth_q(mctx: &MetavarContext, m: &LevelMVarId) -> LOption<Nat> {
+    LOption::from_option(mctx.l_decls().find(m).map(|d| d.depth().clone()))
+}
+/// `MetavarContext.getLevelDepth mctx mvarId`; an unknown metavariable panics as the original does.
+pub fn get_level_depth(mctx: &MetavarContext, m: LevelMVarId) -> Nat {
+    match mctx.l_decls().find(&m) {
+        Some(d) => d.depth().clone(),
+        None => orig!(get_level_depth(mctx, m)),
+    }
+}
+/// `MetavarContext.findLevelIndex? mctx mvarId`.
+pub fn find_level_index_q(mctx: &MetavarContext, m: &LevelMVarId) -> LOption<Nat> {
+    LOption::from_option(mctx.l_decls().find(m).map(|d| d.index().clone()))
+}
+/// `MetavarContext.isAnonymousMVar mctx mvarId`.
+pub fn is_anonymous_mvar(mctx: &MetavarContext, m: &MVarId) -> bool {
+    mctx.decls()
+        .find(m)
+        .is_some_and(|d| is_anonymous(d.user_name()))
+}
+/// `MetavarContext.incDepth mctx allowLevelAssignments`.
+pub fn inc_depth(mctx: MetavarContext, allow_level_assignments: bool) -> MetavarContext {
+    let depth = mctx.depth().add(&Nat::small(1));
+    let level_assign_depth = if allow_level_assignments {
+        mctx.level_assign_depth().clone()
+    } else {
+        depth.clone()
+    };
+    mctx.with_depth(depth)
+        .with_level_assign_depth(level_assign_depth)
+}
+/// `MetavarContext.getExprAssignmentDomain mctx`: the assigned metavariables, in the map's order.
+pub fn get_expr_assignment_domain(mctx: &MetavarContext) -> LArray<MVarId> {
+    let v = mctx.e_assignment().foldl(Vec::new(), |mut v, k, _| {
+        v.push(k.clone());
+        v
+    });
+    LArray::from_vec(v)
+}
+/// `LocalInstances.erase localInsts fvarId`: the first instance whose fvar is `fvarId` dropped.
+pub fn local_instances_erase(
+    insts: LArray<LocalInstance>,
+    fvar_id: FVarId,
+) -> LArray<LocalInstance> {
+    let mut pos = None;
+    let mut non_fvar = false;
+    for (i, inst) in insts.iter().enumerate() {
+        match inst.fvar().view() {
+            ExprView::Fvar { fvar_id: f } if *f == fvar_id => {
+                pos = Some(i);
+                break;
+            }
+            ExprView::Fvar { .. } => {}
+            _ => {
+                non_fvar = true;
+                break;
+            }
+        }
+    }
+    if non_fvar {
+        // `fvarId!` panics on a non-fvar: the original, with its message.
+        return orig!(local_instances_erase(insts, fvar_id));
+    }
+    match pos {
+        Some(i) => {
+            let mut v: Vec<LocalInstance> = insts.iter().cloned().collect();
+            v.remove(i);
+            LArray::from_vec(v)
+        }
+        None => insts,
+    }
+}

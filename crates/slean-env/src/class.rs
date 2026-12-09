@@ -1,7 +1,7 @@
 //! Lean/Class.lean: the type class extension's queries (`isClass`, the output parameter
 //! positions) and its state's operations. `addClass` and its parameter checks stay Lean's.
 
-use crate::env_extension::simple_get_state;
+use crate::env_extension::simple_state_ref;
 use lean_calls::lean::class::CLASS_EXTENSION;
 use lean_containers::SMapExt;
 use lean_containers::name::quick_cmp;
@@ -51,13 +51,7 @@ fn class_state(env: &LeanEnvironment) -> ClassState {
         .async_mode()
         .clone();
     let inst = Inhabited::mk(CLASS_DEFAULT.get().clone());
-    ClassState::from_obj(simple_get_state(
-        inst,
-        ext,
-        env.clone(),
-        &mode,
-        Name::anonymous(),
-    ))
+    ClassState::from_obj(simple_state_ref(inst, ext, env, &mode, &Name::anonymous()))
 }
 /// `isClass env n`.
 pub fn is_class(env: LeanEnvironment, n: &Name) -> bool {

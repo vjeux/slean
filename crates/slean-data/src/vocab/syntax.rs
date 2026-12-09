@@ -7,8 +7,8 @@ use super::closed::mk_name;
 use lean_calls::init::prelude::name_append;
 use lean_obj::{LArray, LString, LeanLazy, Nat};
 use lean_types::init::prelude::{
-    Name, NameApi, NameView, PosRaw, PosRawApi, SourceInfo, SourceInfoApi, SourceInfoView,
-    SubstringRaw, Syntax, SyntaxApi, SyntaxView,
+    Name, NameApi, NameView, PosRaw, PosRawApi, Preresolved, PreresolvedView, SourceInfo,
+    SourceInfoApi, SourceInfoView, SubstringRaw, SubstringRawApi, Syntax, SyntaxApi, SyntaxView,
 };
 use lean_types::lean::syntax::{Range, RangeApi, Traverser, TraverserApi};
 use lean_types::prelude::*;
@@ -39,6 +39,11 @@ names! {
     HOLE = "Lean.Parser.Term.hole";
     TOKEN_ANTIQUOT = "token_antiquot";
     ANTIQUOT_SUFFIX_SPLICE = "antiquot_suffix_splice";
+    ANTIQUOT_SPLICE = "antiquot_splice";
+    ANTIQUOT_NESTED_EXPR = "antiquotNestedExpr";
+    ANTIQUOT_NAME = "antiquotName";
+    PSEUDO = "pseudo";
+    ANTIQUOT = "antiquot";
 }
 strings! {
     S_EMPTY = "";
@@ -466,4 +471,344 @@ pub fn traverser_right(t: Traverser) -> Traverser {
     }
     let i = last_idx(&t).unwrap_or(0);
     down_u(up_u(t), (i + 1) as usize)
+}
+
+// ----- Positions, equality and trailing whitespace -----
+
+/// `SourceInfo.getPos? info canonicalOnly` (Init/Prelude.lean).
+fn info_pos(info: &SourceInfo, canonical_only: bool) -> Option<&PosRaw> {
+    match info.view() {
+        SourceInfoView::Original { pos, .. } => Some(pos),
+        SourceInfoView::Synthetic { pos, canonical, .. } if canonical || !canonical_only => {
+            Some(pos)
+        }
+        _ => None,
+    }
+}
+/// `SourceInfo.getTailPos? info canonicalOnly`.
+fn info_tail_pos(info: &SourceInfo, canonical_only: bool) -> Option<&PosRaw> {
+    match info.view() {
+        SourceInfoView::Original { end_pos, .. } => Some(end_pos),
+        SourceInfoView::Synthetic {
+            end_pos, canonical, ..
+        } if canonical || !canonical_only => Some(end_pos),
+        _ => None,
+    }
+}
+/// `SourceInfo.getTrailingTailPos? info canonicalOnly`.
+fn info_trailing_tail_pos(info: &SourceInfo, canonical_only: bool) -> Option<&PosRaw> {
+    match info.view() {
+        SourceInfoView::Original { trailing, .. } => Some(trailing.stop_pos()),
+        _ => info_tail_pos(info, canonical_only),
+    }
+}
+fn mk_range(start: &PosRaw, stop: &PosRaw) -> Range {
+    Range::mk(start.clone(), stop.clone())
+}
+/// `SourceInfo.getRange? canonicalOnly info`.
+pub fn source_info_get_range_q(canonical_only: bool, info: &SourceInfo) -> LOption<Range> {
+    LOption::from_option(
+        info_pos(info, canonical_only)
+            .zip(info_tail_pos(info, canonical_only))
+            .map(|(a, b)| mk_range(a, b)),
+    )
+}
+/// `SourceInfo.getRangeWithTrailing? canonicalOnly info`.
+pub fn source_info_get_range_with_trailing_q(
+    canonical_only: bool,
+    info: &SourceInfo,
+) -> LOption<Range> {
+    LOption::from_option(
+        info_pos(info, canonical_only)
+            .zip(info_trailing_tail_pos(info, canonical_only))
+            .map(|(a, b)| mk_range(a, b)),
+    )
+}
+/// `info.getRange? == info'.getRange?` (byte positions).
+fn same_range(a: &SourceInfo, b: &SourceInfo) -> bool {
+    let r = |i: &SourceInfo| {
+        info_pos(i, false)
+            .zip(info_tail_pos(i, false))
+            .map(|(p, q)| (byte_idx(p).clone(), byte_idx(q).clone()))
+    };
+    r(a) == r(b)
+}
+/// `Substring.Raw`'s `==`: the same bytes (`bsize` and `substrEq`).
+fn substring_eq(a: &SubstringRaw, b: &SubstringRaw) -> bool {
+    let span = |s: &SubstringRaw| -> Option<(usize, usize)> {
+        let start = usize::try_from(byte_idx(s.start_pos()).to_u64()?).ok()?;
+        let stop = usize::try_from(byte_idx(s.stop_pos()).to_u64()?).ok()?;
+        Some((start, stop.saturating_sub(start)))
+    };
+    match (span(a), span(b)) {
+        (Some((sa, la)), Some((sb, lb))) if la == lb => {
+            let (xa, xb) = (a.str().as_str().as_bytes(), b.str().as_str().as_bytes());
+            match (xa.get(sa..sa + la), xb.get(sb..sb + lb)) {
+                (Some(p), Some(q)) => p == q,
+                // `substrEq` reads past the end as unequal bytes.
+                _ => false,
+            }
+        }
+        _ => false,
+    }
+}
+/// The derived `SourceInfo` `==`.
+fn source_info_eq(a: &SourceInfo, b: &SourceInfo) -> bool {
+    match (a.view(), b.view()) {
+        (
+            SourceInfoView::Original {
+                leading: l1,
+                pos: p1,
+                trailing: t1,
+                end_pos: e1,
+            },
+            SourceInfoView::Original {
+                leading: l2,
+                pos: p2,
+                trailing: t2,
+                end_pos: e2,
+            },
+        ) => {
+            substring_eq(l1, l2)
+                && byte_idx(p1) == byte_idx(p2)
+                && substring_eq(t1, t2)
+                && byte_idx(e1) == byte_idx(e2)
+        }
+        (
+            SourceInfoView::Synthetic {
+                pos: p1,
+                end_pos: e1,
+                canonical: c1,
+            },
+            SourceInfoView::Synthetic {
+                pos: p2,
+                end_pos: e2,
+                canonical: c2,
+            },
+        ) => byte_idx(p1) == byte_idx(p2) && byte_idx(e1) == byte_idx(e2) && c1 == c2,
+        (SourceInfoView::None, SourceInfoView::None) => true,
+        _ => false,
+    }
+}
+/// The derived `Syntax.Preresolved` list `==`.
+fn preresolved_eq(a: &List<Preresolved>, b: &List<Preresolved>) -> bool {
+    let (va, vb): (Vec<_>, Vec<_>) = (a.iter().collect(), b.iter().collect());
+    va.len() == vb.len()
+        && va
+            .iter()
+            .zip(vb.iter())
+            .all(|(x, y)| match (x.view(), y.view()) {
+                (PreresolvedView::Namespace { ns: n1 }, PreresolvedView::Namespace { ns: n2 }) => {
+                    n1 == n2
+                }
+                (
+                    PreresolvedView::Decl { n: n1, fields: f1 },
+                    PreresolvedView::Decl { n: n2, fields: f2 },
+                ) => {
+                    n1 == n2 && {
+                        let (g1, g2): (Vec<_>, Vec<_>) = (f1.iter().collect(), f2.iter().collect());
+                        g1.len() == g2.len()
+                            && g1
+                                .iter()
+                                .zip(g2.iter())
+                                .all(|(s, t)| s.as_str() == t.as_str())
+                    }
+                }
+                _ => false,
+            })
+}
+/// `Syntax.structRangeEq a b`: the same trees and position ranges, whitespace aside.
+pub fn struct_range_eq(a: Syntax, b: Syntax) -> bool {
+    struct_range_eq_u(&a, &b)
+}
+fn struct_range_eq_u(a: &Syntax, b: &Syntax) -> bool {
+    match (a.view(), b.view()) {
+        (SyntaxView::Missing, SyntaxView::Missing) => true,
+        (
+            SyntaxView::Node {
+                info: i1,
+                kind: k1,
+                args: a1,
+            },
+            SyntaxView::Node {
+                info: i2,
+                kind: k2,
+                args: a2,
+            },
+        ) => {
+            same_range(i1, i2)
+                && k1 == k2
+                && a1.len() == a2.len()
+                && a1
+                    .iter()
+                    .zip(a2.iter())
+                    .all(|(x, y)| struct_range_eq_u(x, y))
+        }
+        (SyntaxView::Atom { info: i1, val: v1 }, SyntaxView::Atom { info: i2, val: v2 }) => {
+            same_range(i1, i2) && v1.as_str() == v2.as_str()
+        }
+        (
+            SyntaxView::Ident {
+                info: i1,
+                raw_val: r1,
+                val: v1,
+                preresolved: p1,
+            },
+            SyntaxView::Ident {
+                info: i2,
+                raw_val: r2,
+                val: v2,
+                preresolved: p2,
+            },
+        ) => same_range(i1, i2) && substring_eq(r1, r2) && v1 == v2 && preresolved_eq(p1, p2),
+        _ => false,
+    }
+}
+/// `Syntax.eqWithInfo a b`: the same trees and source infos.
+pub fn eq_with_info(a: Syntax, b: Syntax) -> bool {
+    eq_with_info_u(&a, &b)
+}
+fn eq_with_info_u(a: &Syntax, b: &Syntax) -> bool {
+    match (a.view(), b.view()) {
+        (SyntaxView::Missing, SyntaxView::Missing) => true,
+        (
+            SyntaxView::Node {
+                info: i1,
+                kind: k1,
+                args: a1,
+            },
+            SyntaxView::Node {
+                info: i2,
+                kind: k2,
+                args: a2,
+            },
+        ) => {
+            source_info_eq(i1, i2)
+                && k1 == k2
+                && a1.len() == a2.len()
+                && a1.iter().zip(a2.iter()).all(|(x, y)| eq_with_info_u(x, y))
+        }
+        (SyntaxView::Atom { info: i1, val: v1 }, SyntaxView::Atom { info: i2, val: v2 }) => {
+            source_info_eq(i1, i2) && v1.as_str() == v2.as_str()
+        }
+        (
+            SyntaxView::Ident {
+                info: i1,
+                raw_val: r1,
+                val: v1,
+                preresolved: p1,
+            },
+            SyntaxView::Ident {
+                info: i2,
+                raw_val: r2,
+                val: v2,
+                preresolved: p2,
+            },
+        ) => source_info_eq(i1, i2) && substring_eq(r1, r2) && v1 == v2 && preresolved_eq(p1, p2),
+        _ => false,
+    }
+}
+/// `Syntax.updateTrailing trailing stx`: the trailing whitespace of the last token.
+pub fn update_trailing(trailing: SubstringRaw, stx: Syntax) -> Syntax {
+    match stx.view() {
+        SyntaxView::Atom { info, val } => Syntax::atom(
+            source_info_update_trailing(trailing, info.clone()),
+            val.clone(),
+        ),
+        SyntaxView::Ident {
+            info,
+            raw_val,
+            val,
+            preresolved,
+        } => Syntax::ident(
+            source_info_update_trailing(trailing, info.clone()),
+            raw_val.clone(),
+            val.clone(),
+            preresolved.clone(),
+        ),
+        SyntaxView::Node { info, kind, args } if !args.is_empty() => {
+            let i = args.len() - 1;
+            let last = args.get(i).cloned().unwrap_or_else(Syntax::missing);
+            let last = update_trailing(trailing, last);
+            Syntax::node(info.clone(), kind.clone(), args.clone().set(i, last))
+        }
+        _ => stx,
+    }
+}
+/// `Syntax.hasMissing stx`: a `missing` node anywhere.
+pub fn has_missing(stx: &Syntax) -> bool {
+    match stx.view() {
+        SyntaxView::Missing => true,
+        SyntaxView::Node { args, .. } => args.iter().any(has_missing),
+        _ => false,
+    }
+}
+fn atom(s: &str) -> Syntax {
+    Syntax::atom(SourceInfo::none(), LString::new(s))
+}
+fn nesting_node(nesting: &Nat) -> Syntax {
+    let n = nesting.to_u64().unwrap_or(0) as usize;
+    null_node(LArray::from_vec((0..n).map(|_| atom("$")).collect()))
+}
+/// `Syntax.mkAntiquotNode kind term nesting name isPseudoKind`.
+pub fn mk_antiquot_node(
+    kind: Name,
+    term: Syntax,
+    nesting: Nat,
+    name: LOption<LString>,
+    is_pseudo_kind: bool,
+) -> Syntax {
+    let nest = nesting_node(&nesting);
+    let term = if is_ident(&term) {
+        term
+    } else if is_of_kind(&term, HOLE.get()) {
+        arg(&term, 0)
+    } else {
+        Syntax::node(
+            SourceInfo::none(),
+            ANTIQUOT_NESTED_EXPR.get().clone(),
+            LArray::from_vec(vec![atom("("), term, atom(")")]),
+        )
+    };
+    let name = match name.get() {
+        Some(n) => Syntax::node(
+            SourceInfo::none(),
+            ANTIQUOT_NAME.get().clone(),
+            LArray::from_vec(vec![atom(":"), Syntax::atom(SourceInfo::none(), n.clone())]),
+        ),
+        None => null_node(LArray::from_vec(Vec::new())),
+    };
+    let k = if is_pseudo_kind {
+        name_append(kind, PSEUDO.get().clone())
+    } else {
+        name_append(kind, Name::anonymous())
+    };
+    let k = name_append(k, ANTIQUOT.get().clone());
+    Syntax::node(
+        SourceInfo::none(),
+        k,
+        LArray::from_vec(vec![atom("$"), nest, term, name]),
+    )
+}
+/// `Syntax.mkAntiquotSpliceNode kind contents suffix nesting`.
+pub fn mk_antiquot_splice_node(
+    kind: Name,
+    contents: LArray<Syntax>,
+    suffix: LString,
+    nesting: Nat,
+) -> Syntax {
+    let nest = nesting_node(&nesting);
+    let k = name_append(kind, ANTIQUOT_SPLICE.get().clone());
+    Syntax::node(
+        SourceInfo::none(),
+        k,
+        LArray::from_vec(vec![
+            atom("$"),
+            nest,
+            atom("["),
+            null_node(contents),
+            atom("]"),
+            Syntax::atom(SourceInfo::none(), suffix),
+        ]),
+    )
 }

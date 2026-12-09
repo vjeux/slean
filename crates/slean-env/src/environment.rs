@@ -162,6 +162,34 @@ pub fn get_state_unsafe(
     }
 }
 
+/// `EnvExtension.getState` on a borrowed environment, the default built only on the original's
+/// panic paths.
+pub(crate) fn env_state_ref(
+    default: impl FnOnce() -> Obj,
+    ext: &EnvExtension<Obj>,
+    env: &LeanEnvironment,
+    async_mode: &AsyncMode,
+    async_decl: &Name,
+    gen_recorded: bool,
+) -> Obj {
+    if slean_record::active() {
+        slean_record::record_ext(ext_key(ext));
+    }
+    match get_state_port(ext, env, async_mode, async_decl, gen_recorded) {
+        Some(s) => s,
+        None => {
+            let inst = Inhabited::mk(default());
+            orig::get_state_unsafe(
+                &inst,
+                ext,
+                env.clone(),
+                async_mode,
+                async_decl.clone(),
+                gen_recorded,
+            )
+        }
+    }
+}
 /// `getStateUnsafe`'s state, `None` where it panics.
 fn get_state_port(
     ext: &EnvExtension<Obj>,
@@ -424,16 +452,51 @@ pub fn persistent_get_state(
     async_decl: Name,
     gen_recorded: bool,
 ) -> Obj {
-    // The `Inhabited (PersistentEnvExtensionState α σ)` instance `getState` is called with.
-    let pinst = Inhabited::mk(
-        PersistentEnvExtensionState::<Obj, Obj>::mk(
-            LArray::from_vec(Vec::new()),
-            inst.default().clone(),
-        )
-        .into_obj(),
-    );
-    let e = EnvExtension::<Obj>::cast_ref(ext.to_env_extension().as_obj()).clone();
-    let s = get_state_unsafe(&pinst, &e, env, async_mode, async_decl, gen_recorded);
+    persistent_state_ref(
+        || inst.default().clone(),
+        ext,
+        &env,
+        async_mode,
+        &async_decl,
+        gen_recorded,
+    )
+}
+/// `PersistentEnvExtension.getState` on a borrowed environment, the `Inhabited` default built only
+/// where the original needs it (its panic paths): no allocation and no reference-count traffic
+/// on the shared environment on the way to the state.
+pub(crate) fn persistent_state_ref(
+    default: impl FnOnce() -> Obj,
+    ext: &PersistentEnvExtension<Obj, Obj, Obj>,
+    env: &LeanEnvironment,
+    async_mode: &AsyncMode,
+    async_decl: &Name,
+    gen_recorded: bool,
+) -> Obj {
+    let e = EnvExtension::<Obj>::cast_ref(ext.to_env_extension().as_obj());
+    if slean_record::active() {
+        slean_record::record_ext(ext_key(e));
+    }
+    let s = match get_state_port(e, env, async_mode, async_decl, gen_recorded) {
+        Some(s) => s,
+        None => {
+            // The `Inhabited (PersistentEnvExtensionState α σ)` instance `getState` is called with.
+            let pinst = Inhabited::mk(
+                PersistentEnvExtensionState::<Obj, Obj>::mk(
+                    LArray::from_vec(Vec::new()),
+                    default(),
+                )
+                .into_obj(),
+            );
+            orig::get_state_unsafe(
+                &pinst,
+                e,
+                env.clone(),
+                async_mode,
+                async_decl.clone(),
+                gen_recorded,
+            )
+        }
+    };
     PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&s)
         .state()
         .clone()
@@ -465,7 +528,7 @@ fn find_info(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<Cons
     if let Some(c) = base_get(env).constants().map1().get(n) {
         return Some(c.clone());
     }
-    find_async_core(env, n, skip_realize).map(|c| c.const_info().get().clone())
+    find_found(env, n, skip_realize).map(|f| f.constant_info())
 }
 
 /// `Environment.findAsync? env n skipRealize`: a read of a local constant's kind.
@@ -493,7 +556,7 @@ fn find_const_val(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option
     if let Some(c) = base_get(env).constants().map1().get(n) {
         return Some(decl::to_constant_val(c));
     }
-    find_async_core(env, n, skip_realize).map(|c| c.sig().get().clone())
+    find_found(env, n, skip_realize).map(|f| f.constant_val())
 }
 
 // ----- Kernel.Environment (Lean/Environment.lean, `namespace Kernel`) -----
@@ -610,11 +673,10 @@ type NameMapOf<V> = TreeMap<Name, V>;
 fn private_to_user_name(n: &Name) -> Name {
     lean_calls::lean::private_name::private_to_user_name(n.clone())
 }
-/// `AsyncConsts.find? aconsts declName`.
-fn async_consts_find(ac: &AsyncConsts, n: &Name) -> Option<AsyncConst> {
-    NameMapOf::<AsyncConst>::cast_ref(ac.map())
-        .get(quick_cmp, n)
-        .cloned()
+/// `AsyncConsts.find? aconsts declName`, borrowed from the map (the environment's objects are
+/// shared between threads, so every reference count change is an atomic operation).
+fn async_consts_find<'a>(ac: &'a AsyncConsts, n: &Name) -> Option<&'a AsyncConst> {
+    NameMapOf::<AsyncConst>::cast_ref(ac.map()).get(quick_cmp, n)
 }
 /// `AsyncConsts.findPrefix? aconsts declName`: the constant whose user name is the longest
 /// prefix of `declName`'s.
@@ -645,34 +707,71 @@ fn async_consts(env: &LeanEnvironment) -> &AsyncConsts {
         m.private()
     }
 }
+/// A constant `findAsyncCore?` finds: borrowed from the environment's maps where it can be, owned
+/// off the nested-branch path.
+enum Found<'a> {
+    Async(&'a AsyncConst),
+    AsyncOwned(AsyncConst),
+    Kernel(&'a ConstantInfo),
+}
+impl Found<'_> {
+    fn info(&self) -> AsyncConstantInfo {
+        match self {
+            Found::Async(c) => c.const_info().clone(),
+            Found::AsyncOwned(c) => c.const_info().clone(),
+            Found::Kernel(c) => aci_of((*c).clone()),
+        }
+    }
+    fn constant_info(&self) -> ConstantInfo {
+        match self {
+            Found::Async(c) => c.const_info().const_info().get().clone(),
+            Found::AsyncOwned(c) => c.const_info().const_info().get().clone(),
+            Found::Kernel(c) => (*c).clone(),
+        }
+    }
+    fn constant_val(&self) -> ConstantVal {
+        match self {
+            Found::Async(c) => c.const_info().sig().get().clone(),
+            Found::AsyncOwned(c) => c.const_info().sig().get().clone(),
+            Found::Kernel(c) => decl::to_constant_val(c),
+        }
+    }
+}
 /// `Environment.findAsyncConst? env n skipRealize`.
-fn find_async_const(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<AsyncConst> {
+fn find_async_const<'a>(
+    env: &'a LeanEnvironment,
+    n: &Name,
+    skip_realize: bool,
+) -> Option<Found<'a>> {
     let ac = async_consts(env);
     if let Some(c) = async_consts_find(ac, n) {
-        return Some(c);
+        return Some(Found::Async(c));
     }
     if let Some(c) = async_consts_find_rec(ac, n) {
-        return Some(c);
+        return Some(Found::AsyncOwned(c));
     }
-    if !skip_realize && lean_calls::lean::environment::is_reserved_name(env.clone(), n.clone()) {
+    if !skip_realize && crate::resolve_name::reserved(env, n) {
         let all = NameMapOf::<AsyncConst>::cast_ref(env.all_realizations().get());
         if let Some(c) = all.get(quick_cmp, n) {
-            return Some(c.clone());
+            return Some(Found::Async(c));
         }
     }
     None
 }
 /// `Environment.findAsyncCore? env n skipRealize`: after the imported constants.
+fn find_found<'a>(env: &'a LeanEnvironment, n: &Name, skip_realize: bool) -> Option<Found<'a>> {
+    if let Some(c) = find_async_const(env, n, skip_realize) {
+        return Some(c);
+    }
+    let map2 = PersistentHashMap::<Name, ConstantInfo>::cast_ref(base_get(env).constants().map2());
+    map2.find(n).map(Found::Kernel)
+}
 fn find_async_core(
     env: &LeanEnvironment,
     n: &Name,
     skip_realize: bool,
 ) -> Option<AsyncConstantInfo> {
-    if let Some(c) = find_async_const(env, n, skip_realize) {
-        return Some(c.const_info().clone());
-    }
-    let map2 = PersistentHashMap::<Name, ConstantInfo>::cast_ref(base_get(env).constants().map2());
-    map2.find(n).map(|c| aci_of(c.clone()))
+    find_found(env, n, skip_realize).map(|f| f.info())
 }
 /// `Environment.findAsyncCore? env n skipRealize` (private, exported for its compiled callers).
 pub fn find_async_core_q(
@@ -912,4 +1011,120 @@ pub fn instantiate_value_level_params_bang(
     let v = decl::value_bang(c, allow_opaque);
     let ps = decl::to_constant_val(c).level_params().clone();
     lean_calls::lean::util::instantiate_level_params::instantiate_level_params(&v, ps, ls)
+}
+
+// ----- Definition heights -----
+
+/// `defHeightOverrideExt`'s `Inhabited` state (`{}`), built once (spec 002 FR16).
+static HEIGHT_DEFAULT: lean_obj::LeanLazy<Obj> =
+    lean_obj::LeanLazy::new(|| TreeMap::<Name, Obj>::empty().into_obj());
+/// The regular height of a definition, as `getMaxHeight` reads it (`info.get.hints`).
+fn defn_height(c: &ConstantInfo) -> Option<u32> {
+    match c.view() {
+        ConstantInfoView::DefnInfo { val } => match val.hints().view() {
+            lean_types::lean::declaration::ReducibilityHintsView::Regular { a0 } => Some(a0),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+/// `env.findAsync? n` read for its kind and, for a definition, its height (recorded as
+/// `findAsync?` records).
+fn async_defn_height(env: &LeanEnvironment, n: &Name) -> Option<u32> {
+    record_local(env, n, ConstPart::Kind);
+    if let Some(c) = base_get(env).constants().map1().get(n) {
+        return defn_height(c);
+    }
+    let aci_height = |aci: &AsyncConstantInfo| match aci.kind() {
+        ConstantKind::Defn => defn_height(aci.const_info().get()),
+        _ => None,
+    };
+    match find_found(env, n, false)? {
+        Found::Async(c) => aci_height(c.const_info()),
+        Found::AsyncOwned(c) => aci_height(c.const_info()),
+        Found::Kernel(c) => defn_height(c),
+    }
+}
+/// `getMaxHeight env e`: the largest height among the definitions `e` mentions, an override
+/// first, through `foldConsts` (each subterm and each constant visited once; the maximum does not
+/// depend on the order).
+pub fn get_max_height(env: LeanEnvironment, e: Expr) -> u32 {
+    max_height(&env, &e)
+}
+fn max_height(env: &LeanEnvironment, e: &Expr) -> u32 {
+    use lean_types::lean::expr::ExprView;
+    let ext = lean_calls::lean::environment::DEF_HEIGHT_OVERRIDE_EXT.get();
+    let mode = ext.async_mode().clone();
+    let overrides = env_state_ref(
+        || HEIGHT_DEFAULT.get().clone(),
+        ext,
+        env,
+        &mode,
+        &Name::anonymous(),
+        false,
+    );
+    let overrides = TreeMap::<Name, Obj>::cast_ref(&overrides);
+    let mut visited: slean_leanobj::fx::FxHashSet<usize> = Default::default();
+    let mut seen: slean_leanobj::fx::FxHashMap<u64, Vec<Name>> = Default::default();
+    let mut max = 0u32;
+    let mut visit_const = |c: &Name, max: &mut u32| {
+        let bucket = seen.entry(c.hash()).or_default();
+        if bucket.iter().any(|x| x == c) {
+            return;
+        }
+        bucket.push(c.clone());
+        let h = match overrides.get(quick_cmp, c) {
+            Some(h) => Some(h.unbox().map_or(0, |v| v as u32)),
+            None => async_defn_height(env, c),
+        };
+        if let Some(h) = h
+            && h > *max
+        {
+            *max = h;
+        }
+    };
+    let mut stack: Vec<&Expr> = vec![e];
+    while let Some(e) = stack.pop() {
+        if !visited.insert(e.obj().addr()) {
+            continue;
+        }
+        // Children pushed in reverse so that they are visited in `fold.visit`'s order.
+        match e.view() {
+            ExprView::ForallE {
+                binder_type, body, ..
+            }
+            | ExprView::Lam {
+                binder_type, body, ..
+            } => {
+                stack.push(body);
+                stack.push(binder_type);
+            }
+            ExprView::Mdata { expr, .. } => stack.push(expr),
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => {
+                stack.push(body);
+                stack.push(value);
+                stack.push(r#type);
+            }
+            ExprView::App { r#fn, arg } => {
+                stack.push(arg);
+                stack.push(r#fn);
+            }
+            ExprView::Proj {
+                type_name,
+                r#struct,
+                ..
+            } => {
+                visit_const(type_name, &mut max);
+                stack.push(r#struct);
+            }
+            ExprView::Const { decl_name, .. } => visit_const(decl_name, &mut max),
+            _ => {}
+        }
+    }
+    max
 }

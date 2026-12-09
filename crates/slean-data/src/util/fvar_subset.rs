@@ -7,7 +7,7 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::lean::util::collect_f_vars::StateApi;
 use lean_types::prelude::*;
-use std::collections::HashSet;
+use slean_leanobj::fx::FxHashSet as HashSet;
 
 /// `a.findExt? f |>.isNone` for `fvarsSubset`'s `f`: no free variable of `a` outside `s`
 /// (subterms without free variables are skipped; each shared subterm is visited once).
@@ -48,7 +48,7 @@ fn all_fvars_in(
             _ => true,
         }
     }
-    go(e, s, &mut HashSet::new())
+    go(e, s, &mut HashSet::default())
 }
 
 /// `Expr.fvarsSubset a b`.

@@ -10,7 +10,7 @@ use lean_types::List;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::level::{Level, LevelView};
 use lean_types::prelude::*;
-use std::collections::HashMap;
+use slean_leanobj::fx::FxHashMap as HashMap;
 
 type LOption<T> = lean_types::Option<T>;
 
@@ -102,7 +102,7 @@ pub fn replace_level(f: Obj, e: Expr) -> Expr {
     let f = Closure::from_obj(f);
     Replacer {
         f: &f,
-        cache: HashMap::new(),
+        cache: HashMap::default(),
     }
     .visit(&e)
 }

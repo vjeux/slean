@@ -151,15 +151,28 @@ pub fn simple_get_state(
     mode: &AsyncMode,
     decl: Name,
 ) -> Obj {
-    let s = env::get_state(
-        Inhabited::mk(simple_default(inst)),
-        simple(ext),
+    simple_state_ref(inst, ext, &environment, mode, &decl)
+}
+/// `SimplePersistentEnvExtension.getState` on a borrowed environment (see
+/// `environment::persistent_state_ref`).
+pub(crate) fn simple_state_ref(
+    inst: Inhabited<Obj>,
+    ext: &Obj,
+    environment: &LeanEnvironment,
+    mode: &AsyncMode,
+    decl: &Name,
+) -> Obj {
+    let pext =
+        lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext);
+    let s = crate::environment::persistent_state_ref(
+        || simple_default(inst).into_obj(),
+        pext,
         environment,
         mode,
         decl,
         false,
     );
-    s.snd().clone()
+    Prod::<Obj, Obj>::cast_ref(&s).snd().clone()
 }
 
 /// `PersistentEnvExtension.modifyState ext env g` with its defaults (the extension's async mode,

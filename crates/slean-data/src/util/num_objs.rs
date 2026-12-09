@@ -7,11 +7,11 @@ use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
-use std::collections::HashSet;
+use slean_leanobj::fx::FxHashSet as HashSet;
 
 /// `NumObjs.main e`: the number of distinct `Expr` objects in `e`.
 pub fn num_objs_main(e: Expr) -> Nat {
-    let mut visited = HashSet::new();
+    let mut visited = HashSet::default();
     let mut stack = vec![e];
     let mut counter = 0u64;
     while let Some(e) = stack.pop() {
@@ -101,7 +101,7 @@ pub fn num_apps_main(e: Expr) -> Obj {
         }
     }
     let mut s = S {
-        visited: HashSet::new(),
+        visited: HashSet::default(),
         counters: TreeMap::empty(),
     };
     visit(&e, &mut s);

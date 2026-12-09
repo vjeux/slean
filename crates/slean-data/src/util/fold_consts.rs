@@ -14,7 +14,7 @@ use lean_types::lean_std::data::tree_set::basic::TreeSet;
 /// The constants of `e` in `foldUnsafe`'s order, each once.
 fn constants(e: &Expr) -> Vec<Name> {
     struct V {
-        visited: std::collections::HashSet<usize>,
+        visited: slean_leanobj::fx::FxHashSet<usize>,
         consts: HashSet<Name>,
         out: Vec<Name>,
     }
@@ -70,7 +70,7 @@ fn constants(e: &Expr) -> Vec<Name> {
         }
     }
     let mut v = V {
-        visited: std::collections::HashSet::new(),
+        visited: slean_leanobj::fx::FxHashSet::default(),
         consts: HashSet::empty(),
         out: Vec::new(),
     };

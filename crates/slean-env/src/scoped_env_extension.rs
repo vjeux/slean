@@ -397,14 +397,28 @@ pub fn get_state(
     mode: &AsyncMode,
     gen_recorded: bool,
 ) -> Obj {
-    let s = env::get_state(
-        Inhabited::mk(default_stack()),
-        ext.ext(),
+    state_ref(inst, ext, &env, mode, gen_recorded)
+}
+/// `ScopedEnvExtension.getState` on a borrowed environment, the default stack built only on the
+/// original's panic paths (see `environment::persistent_state_ref`).
+pub(crate) fn state_ref(
+    inst: &Inhabited<Obj>,
+    ext: &Ext,
+    env: &LeanEnvironment,
+    mode: &AsyncMode,
+    gen_recorded: bool,
+) -> Obj {
+    let pext = lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(
+        ext.ext().as_obj(),
+    );
+    let s = Stack::from_obj(crate::environment::persistent_state_ref(
+        || default_stack().into_obj(),
+        pext,
         env,
         mode,
-        Name::anonymous(),
+        &Name::anonymous(),
         gen_recorded,
-    );
+    ));
     match s.state_stack().view() {
         ListView::Cons { head, .. } => head.state().clone(),
         // `unreachable!`: Lean panics and returns the default.

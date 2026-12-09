@@ -12,8 +12,10 @@ pub mod env_extension;
 pub mod environment;
 pub mod hygiene;
 pub mod internal_exception_id;
+pub mod keyed_decls_attribute;
 pub mod monad_env;
 pub mod reducibility_attrs;
+pub mod resolve_name;
 pub mod scoped_env_extension;
 pub mod structure;
 

@@ -4,6 +4,7 @@ pub mod array;
 pub mod assoc_list;
 pub mod edit_distance;
 pub mod fuzzy_matching;
+pub mod html;
 pub mod json;
 pub mod kv_map;
 pub mod l_bool;

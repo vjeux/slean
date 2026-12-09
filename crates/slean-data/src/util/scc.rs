@@ -7,7 +7,7 @@ use lean_obj::{Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::{BEq, Hashable};
 use lean_types::prelude::*;
-use std::collections::HashMap;
+use slean_leanobj::fx::FxHashMap as HashMap;
 
 #[derive(Clone, Copy, Default)]
 struct Data {
@@ -124,7 +124,7 @@ pub fn scc(
             hash: hash.as_obj(),
         },
         succ: &succ,
-        data: HashMap::new(),
+        data: HashMap::default(),
         stack: Vec::new(),
         next_index: 0,
         sccs: Vec::new(),

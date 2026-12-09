@@ -4,9 +4,7 @@
 //! tests. Registration (`registerStructure`, `setStructureParents`) and the resolution orders
 //! stay Lean's.
 
-use crate::environment::{
-    contains, find_q, get_module_entries, get_module_idx_for_q, persistent_get_state,
-};
+use crate::environment::{contains, find_q, get_module_entries, get_module_idx_for_q};
 use lean_calls::init::prelude::name_append;
 use lean_calls::lean::data::name::is_suffix_of;
 use lean_calls::lean::structure::STRUCTURE_EXT;
@@ -27,8 +25,8 @@ use lean_types::lean::structure::{
 };
 use lean_types::prelude::*;
 use lean_types::{List, Prod, ProdApi};
+use slean_leanobj::fx::FxHashSet as HashSet;
 use std::cmp::Ordering;
-use std::collections::HashSet;
 
 type LOption<T> = lean_types::Option<T>;
 type Ext = PersistentEnvExtension<Obj, Obj, Obj>;
@@ -120,12 +118,12 @@ fn structure_info(env: &LeanEnvironment, n: &Name) -> Option<StructureInfo> {
         }
         None => {
             let mode = ext.to_env_extension().async_mode().clone();
-            let s = persistent_get_state(
-                state_inst(),
+            let s = crate::environment::persistent_state_ref(
+                || STATE_DEFAULT.get().clone(),
                 ext,
-                env.clone(),
+                env,
                 &mode,
-                Name::anonymous(),
+                &Name::anonymous(),
                 false,
             );
             InfoMap::cast_ref(Prod::<Obj, Obj>::cast_ref(&s).snd())
@@ -228,7 +226,7 @@ pub fn find_parent_proj_struct_q(env: LeanEnvironment, s: Name, proj: &Name) -> 
             .iter()
             .find_map(|p| go(env, p.struct_name(), proj, seen))
     }
-    LOption::from_option(go(&env, s, proj, &mut HashSet::new()))
+    LOption::from_option(go(&env, s, proj, &mut HashSet::default()))
 }
 /// `mkFlatCtorOfStructCtorName structCtorName`.
 pub fn mk_flat_ctor_of_struct_ctor_name(n: Name) -> Name {
@@ -361,7 +359,7 @@ pub fn get_path_to_base_structure_q(
         None
     }
     // `path` holds the projections outermost first: Lean's consed list, reversed at the end.
-    LOption::from_option(go(&env, base, s, Vec::new(), &mut HashSet::new()).map(List::from_vec))
+    LOption::from_option(go(&env, base, s, Vec::new(), &mut HashSet::default()).map(List::from_vec))
 }
 /// The single constructor of a non-recursive inductive type without indices.
 fn non_rec_ctor(env: &LeanEnvironment, n: &Name) -> Option<Name> {
