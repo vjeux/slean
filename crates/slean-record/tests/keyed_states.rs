@@ -202,3 +202,21 @@ fn typed_thunk_states_version_by_value() {
         "not versioned by content"
     );
 }
+
+/// spec 030 FR8: outside a recording, keyed reads and writes compute no extension fingerprint
+/// (each is a blake3 hash of the extension's name).
+#[test]
+fn lazy_keys_compute_nothing_outside_a_recording() {
+    // `Name.anonymous`, built without compiled Lean.
+    let key = <lean_types::init::prelude::Name as Value>::from_obj(Obj::boxed(0));
+    // No frame on this thread: the read computes nothing.
+    keyed::read_lazy(|| panic!("a fingerprint computed outside a frame"), &key);
+    // Recording off on this thread (other tests may turn the process's recording on).
+    slean_record::unrecorded(|| {
+        keyed::write_lazy(
+            || panic!("a fingerprint computed with recording off"),
+            &key,
+            key.as_obj(),
+        )
+    });
+}

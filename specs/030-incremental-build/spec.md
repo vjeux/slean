@@ -39,7 +39,7 @@ After an edit, slean re-elaborates only the commands the edit can affect. Each c
 | FR5 | `added_constants_get_fingerprints_from_their_command`; `local_constants_are_read_with_their_fingerprints` | unit |
 | FR6 | `volatile_results_are_not_cached` | unit |
 | FR7 | `verifying_traces_cut_off_on_unread_changes` | unit |
-| FR8 | `oracle heartbeats`; `oracle lean-tests` | integration |
+| FR8 | `oracle heartbeats`; `oracle lean-tests`; `lazy_keys_compute_nothing_outside_a_recording` (crates/slean-record/tests/keyed_states.rs: no extension fingerprint, a blake3 hash, is computed outside a recording) | integration, unit |
 | FR9 | TODO: an oracle corpus that records the file before and after the edit and runs `slean-record-report` (by hand on main: 196 of 275 reused, and recording the unedited file twice reuses all 275; the other 78 depend on extraModUses read whole by recordExtraModUseCore's `contains`, which a lean-patch keying it by entry would make precise) | corpus |
 | FR10 | `name_keys_are_the_databases`; `name_fps_match_the_database` | unit |
 

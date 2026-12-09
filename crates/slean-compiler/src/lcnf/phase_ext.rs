@@ -63,10 +63,12 @@ pub fn get_decl_core(
     ext: &Obj,
     decl_name: Name,
 ) -> LOption<Decl> {
-    let (env2, key) = (env.clone(), decl_name.clone());
+    let rec = slean_record::active().then(|| (env.clone(), decl_name.clone()));
     let found = unrecorded(|| orig::get_decl_core(pu as u8, env, ext, decl_name));
-    if reads_state(&env2, &key, &found) {
-        keyed::read(persistent_fp(ext), &key);
+    if let Some((env2, key)) = &rec
+        && reads_state(env2, key, &found)
+    {
+        keyed::read_lazy(|| persistent_fp(ext), key);
     }
     found
 }
@@ -78,10 +80,12 @@ pub fn get_sig_core(
     ext: &Obj,
     decl_name: Name,
 ) -> LOption<Signature> {
-    let (env2, key) = (env.clone(), decl_name.clone());
+    let rec = slean_record::active().then(|| (env.clone(), decl_name.clone()));
     let found = unrecorded(|| orig::get_sig_core(pu as u8, env, ext, decl_name));
-    if reads_state(&env2, &key, &found) {
-        keyed::read(persistent_fp(ext), &key);
+    if let Some((env2, key)) = &rec
+        && reads_state(env2, key, &found)
+    {
+        keyed::read_lazy(|| persistent_fp(ext), key);
     }
     found
 }
@@ -94,13 +98,14 @@ fn core_lookup<T: Value>(
     decl_name: Name,
     run: impl FnOnce(&mut CoreM<'_>, Name) -> CoreResult<LOption<T>>,
 ) -> CoreResult<LOption<T>> {
-    let env = m.with_state(|s| s.env().clone());
-    let key = decl_name.clone();
+    let rec =
+        slean_record::active().then(|| (m.with_state(|s| s.env().clone()), decl_name.clone()));
     let r = unrecorded(|| run(m, decl_name));
     if let Ok(found) = &r
-        && reads_state(&env, &key, found)
+        && let Some((env, key)) = &rec
+        && reads_state(env, key, found)
     {
-        keyed::read(persistent_fp(ext), &key);
+        keyed::read_lazy(|| persistent_fp(ext), key);
     }
     r
 }
@@ -127,7 +132,7 @@ pub fn get_impure_signature(m: &mut CoreM<'_>, decl_name: Name) -> CoreResult<LO
 
 /// `getLocalImpureDecl? declName`: `impureExt.getState env |>.find? declName`, a read at the key.
 pub fn get_local_impure_decl(m: &mut CoreM<'_>, decl_name: &Name) -> CoreResult<LOption<Decl>> {
-    keyed::read(impure_fp(), decl_name);
+    keyed::read_lazy(impure_fp, decl_name);
     unrecorded(|| orig::get_local_impure_decl(m, decl_name))
 }
 
@@ -150,12 +155,14 @@ pub fn get_local_decl_at(
     decl_name: &Name,
     phase: Phase,
 ) -> CoreResult<LOption<Decl>> {
-    let fp = match phase {
-        Phase::Base => persistent_fp(BASE_EXT.get().as_obj()),
-        Phase::Mono => persistent_fp(MONO_EXT.get().as_obj()),
-        Phase::Impure => impure_fp(),
-    };
-    keyed::read(fp, decl_name);
+    keyed::read_lazy(
+        || match phase {
+            Phase::Base => persistent_fp(BASE_EXT.get().as_obj()),
+            Phase::Mono => persistent_fp(MONO_EXT.get().as_obj()),
+            Phase::Impure => impure_fp(),
+        },
+        decl_name,
+    );
     unrecorded(|| orig::get_local_decl_at(m, decl_name, phase as u8))
 }
 
@@ -164,12 +171,20 @@ pub fn get_local_decl_at(
 fn record_save(phase: Phase, decl: &Decl) {
     let name = decl_name(decl);
     match phase {
-        Phase::Base => keyed::write(persistent_fp(BASE_EXT.get().as_obj()), name, decl.as_obj()),
-        Phase::Mono => keyed::write(persistent_fp(MONO_EXT.get().as_obj()), name, decl.as_obj()),
+        Phase::Base => keyed::write_lazy(
+            || persistent_fp(BASE_EXT.get().as_obj()),
+            name,
+            decl.as_obj(),
+        ),
+        Phase::Mono => keyed::write_lazy(
+            || persistent_fp(MONO_EXT.get().as_obj()),
+            name,
+            decl.as_obj(),
+        ),
         Phase::Impure => {
-            keyed::write(impure_fp(), name, decl.as_obj());
-            keyed::write(
-                persistent_fp(IMPURE_SIG_EXT.get().as_obj()),
+            keyed::write_lazy(impure_fp, name, decl.as_obj());
+            keyed::write_lazy(
+                || persistent_fp(IMPURE_SIG_EXT.get().as_obj()),
                 name,
                 decl.to_signature().as_obj(),
             );

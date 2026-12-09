@@ -42,6 +42,22 @@ pub fn ext_fp(ext_name: &Name) -> Fp {
     name_fp(ext_name)
 }
 
+/// [`read`] with the extension's fingerprint computed only while a frame records (spec 030
+/// FR8): an extension's fingerprint hashes its name with blake3, too costly for every lookup of a
+/// plain run.
+pub fn read_lazy(ext: impl FnOnce() -> Fp, key: &Name) {
+    if crate::active() {
+        read(ext(), key);
+    }
+}
+
+/// [`write`] with the extension's fingerprint computed only while recording is on (spec 030 FR8).
+pub fn write_lazy(ext: impl FnOnce() -> Fp, key: &Name, entry: &lean_obj::Obj) {
+    if crate::recording_enabled() {
+        write(ext(), key, entry);
+    }
+}
+
 /// A read of extension `ext` at the declaration `key` only.
 pub fn read(ext: Fp, key: &Name) {
     if crate::active() {
