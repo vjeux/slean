@@ -446,10 +446,16 @@ fn unix_now() -> u64 {
         .unwrap_or(0)
 }
 
-/// Whether a push-lock error is final: a free lock whose push git still refused (permissions, a
-/// protected branch). Everything else (network errors, a lock released mid-read) is retried.
+/// Whether a push-lock error is final: a free lock whose push the server refuses for good
+/// (permission denied, HTTP 403, a protected branch). Everything else is retried: network errors,
+/// a lock released mid-read, and a push that lost a race for a free lock (GitHub answers two
+/// concurrent ref creations with "[remote rejected] (failed)").
 pub fn is_permanent_lock_error(e: &str) -> bool {
+    let l = e.to_lowercase();
     e.starts_with("push: cannot take the push lock")
+        && ["denied", "403", "protected", "not allowed"]
+            .iter()
+            .any(|w| l.contains(w))
 }
 
 /// Waits (up to `max_wait` seconds, re-reading every 10 s) for the push lock and takes it.
