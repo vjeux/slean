@@ -1,4 +1,6 @@
 //! Ports of `Lean.Meta.Tactic.BVDecide` (kernel-perf track), Lean v4.36.0's
 //! `src/Lean/Meta/Tactic/BVDecide/`.
 
+pub mod counterexample;
+pub mod external;
 pub mod lrat;

@@ -4,6 +4,169 @@
 //! and its initializers, so the module swaps whole (spec 016).
 
 lean_obj::export! {
+    module lean_cadical_basic = "Lean.Cadical.Basic";
+    initializers runtime_initialize_Lean_Cadical_Basic, meta_initialize_Lean_Cadical_Basic, initialize_Lean_Cadical_Basic;
+    imports [
+        Lean_Cadical_Internal: runtime_initialize_Lean_Cadical_Internal, initialize_Lean_Cadical_Internal;
+        Std_Sat_CNF_Basic: runtime_initialize_Std_Sat_CNF_Basic, initialize_Std_Sat_CNF_Basic;
+        Init_Data_SInt_Basic: runtime_initialize_Init_Data_SInt_Basic, initialize_Init_Data_SInt_Basic;
+        Init_System_IO: runtime_initialize_Init_System_IO, initialize_Init_System_IO;
+    ];
+    phases runtime [runtime_initialize_Lean_Cadical_Internal, runtime_initialize_Std_Sat_CNF_Basic, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Init_System_IO] meta [];
+    forward [
+        l_Lean_Cadical_Status_ctorElim(O, O, u8, O, O) -> O; // Lean.Cadical.Status.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Cadical_Status_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Cadical.Status.ctorElim (boxed)
+        l_Lean_Cadical_Status_ctorElim___redArg(O) -> O; // Lean.Cadical.Status.ctorElim._redArg def (@& TObject) : TObject
+        l_Lean_Cadical_Status_ctorElim___redArg___boxed(O) -> O; // Lean.Cadical.Status.ctorElim._redArg (boxed)
+        l_Lean_Cadical_Status_ofNat(O) -> u8; // Lean.Cadical.Status.ofNat def (@& TObject) : UInt8
+        l_Lean_Cadical_Status_ofNat___boxed(O) -> O; // Lean.Cadical.Status.ofNat (boxed)
+        l_Lean_Cadical_Status_satisfiable_elim(O, u8, O, O) -> O; // Lean.Cadical.Status.satisfiable.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Cadical_Status_satisfiable_elim___boxed(O, O, O, O) -> O; // Lean.Cadical.Status.satisfiable.elim (boxed)
+        l_Lean_Cadical_Status_satisfiable_elim___redArg(O) -> O; // Lean.Cadical.Status.satisfiable.elim._redArg def (@& TObject) : TObject
+        l_Lean_Cadical_Status_satisfiable_elim___redArg___boxed(O) -> O; // Lean.Cadical.Status.satisfiable.elim._redArg (boxed)
+        l_Lean_Cadical_Status_unknown_elim(O, u8, O, O) -> O; // Lean.Cadical.Status.unknown.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Cadical_Status_unknown_elim___boxed(O, O, O, O) -> O; // Lean.Cadical.Status.unknown.elim (boxed)
+        l_Lean_Cadical_Status_unknown_elim___redArg(O) -> O; // Lean.Cadical.Status.unknown.elim._redArg def (@& TObject) : TObject
+        l_Lean_Cadical_Status_unknown_elim___redArg___boxed(O) -> O; // Lean.Cadical.Status.unknown.elim._redArg (boxed)
+        l_Lean_Cadical_Status_unsatisfiable_elim(O, u8, O, O) -> O; // Lean.Cadical.Status.unsatisfiable.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Cadical_Status_unsatisfiable_elim___boxed(O, O, O, O) -> O; // Lean.Cadical.Status.unsatisfiable.elim (boxed)
+        l_Lean_Cadical_Status_unsatisfiable_elim___redArg(O) -> O; // Lean.Cadical.Status.unsatisfiable.elim._redArg def (@& TObject) : TObject
+        l_Lean_Cadical_Status_unsatisfiable_elim___redArg___boxed(O) -> O; // Lean.Cadical.Status.unsatisfiable.elim._redArg (boxed)
+        l_Lean_Cadical_instDecidableEqState(u16, u16) -> u8; // Lean.Cadical.instDecidableEqState def (UInt16, UInt16) : UInt8
+        l_Lean_Cadical_instDecidableEqState___boxed(O, O) -> O; // Lean.Cadical.instDecidableEqState (boxed)
+        l_Lean_Cadical_instDecidableEqState_decEq(u16, u16) -> u8; // Lean.Cadical.instDecidableEqState.decEq def (UInt16, UInt16) : UInt8
+        l_Lean_Cadical_instDecidableEqState_decEq___boxed(O, O) -> O; // Lean.Cadical.instDecidableEqState.decEq (boxed)
+        l_Lean_Cadical_instDecidableEqStatus(u8, u8) -> u8; // Lean.Cadical.instDecidableEqStatus def (UInt8, UInt8) : UInt8
+        l_Lean_Cadical_instDecidableEqStatus___boxed(O, O) -> O; // Lean.Cadical.instDecidableEqStatus (boxed)
+        l_Lean_Cadical_instHashableState_hash(u16) -> u64; // Lean.Cadical.instHashableState.hash def (UInt16) : UInt64
+        l_Lean_Cadical_instHashableState_hash___boxed(O) -> O; // Lean.Cadical.instHashableState.hash (boxed)
+        l_Lean_Cadical_instHashableStatus_hash(u8) -> u64; // Lean.Cadical.instHashableStatus.hash def (UInt8) : UInt64
+        l_Lean_Cadical_instHashableStatus_hash___boxed(O) -> O; // Lean.Cadical.instHashableStatus.hash (boxed)
+        l_Lean_Cadical_instReprStatus_repr(u8, O) -> O; // Lean.Cadical.instReprStatus.repr def (UInt8, @& TObject) : TObject
+        l_Lean_Cadical_instReprStatus_repr___boxed(O, O) -> O; // Lean.Cadical.instReprStatus.repr (boxed)
+    ];
+    aliases [l_Lean_Cadical_State_instToString, l_Lean_Cadical_Status_instToString, l_Lean_Cadical_instHashableState, l_Lean_Cadical_instHashableStatus, l_Lean_Cadical_instReprStatus];
+    globals [];
+    scalar_globals [l_Lean_Cadical_State_adding: u16, l_Lean_Cadical_State_configuring: u16, l_Lean_Cadical_State_deleting: u16, l_Lean_Cadical_State_inconclusive: u16, l_Lean_Cadical_State_initializing: u16, l_Lean_Cadical_State_satisfied: u16, l_Lean_Cadical_State_solving: u16, l_Lean_Cadical_State_steady: u16, l_Lean_Cadical_State_unsatisfied: u16, l_Lean_Cadical_instInhabitedState: u16, l_Lean_Cadical_instInhabitedState_default: u16, l_Lean_Cadical_instInhabitedStatus: u8, l_Lean_Cadical_instInhabitedStatus_default: u8, l___private_Lean_Cadical_Basic_0__Lean_Cadical_State_invalid: u16, l___private_Lean_Cadical_Basic_0__Lean_Cadical_State_ready: u16, l___private_Lean_Cadical_Basic_0__Lean_Cadical_State_valid: u16];
+    port "Lean.Cadical.State.toString" = crate::cadical::basic::entry_state_to_string {
+        fn l_Lean_Cadical_State_toString(x0: u16) -> lean_obj::LString;
+        boxed l_Lean_Cadical_State_toString___boxed;
+    }
+    port "Lean.Cadical.State.isReady" = crate::cadical::basic::entry_state_is_ready {
+        fn l_Lean_Cadical_State_isReady(x0: u16) -> bool;
+        boxed l_Lean_Cadical_State_isReady___boxed;
+    }
+    port "Lean.Cadical.State.isValid" = crate::cadical::basic::entry_state_is_valid {
+        fn l_Lean_Cadical_State_isValid(x0: u16) -> bool;
+        boxed l_Lean_Cadical_State_isValid___boxed;
+    }
+    port "Lean.Cadical.State.isInvalid" = crate::cadical::basic::entry_state_is_invalid {
+        fn l_Lean_Cadical_State_isInvalid(x0: u16) -> bool;
+        boxed l_Lean_Cadical_State_isInvalid___boxed;
+    }
+    port "Lean.Cadical.Status.toInt32" = crate::cadical::basic::entry_status_to_int32 {
+        fn l_Lean_Cadical_Status_toInt32(x0: u8 as lean_types::lean::cadical::basic::Status) -> u32;
+        boxed l_Lean_Cadical_Status_toInt32___boxed;
+    }
+    port "Lean.Cadical.Status.toString" = crate::cadical::basic::entry_status_to_string {
+        fn l_Lean_Cadical_Status_toString(x0: u8 as lean_types::lean::cadical::basic::Status) -> lean_obj::LString;
+        boxed l_Lean_Cadical_Status_toString___boxed;
+    }
+    port "Lean.Cadical.Solver.new" = crate::cadical::basic::entry_solver_new {
+        fn l_Lean_Cadical_Solver_new(x0: void) -> lean_types::lean::cadical::basic::Solver;
+        boxed l_Lean_Cadical_Solver_new___boxed;
+    }
+    port "Lean.Cadical.Solver.state" = crate::cadical::basic::entry_solver_state {
+        fn l_Lean_Cadical_Solver_state(x0: &lean_types::lean::cadical::basic::Solver, x1: void) -> u16;
+        boxed l_Lean_Cadical_Solver_state___boxed;
+    }
+    port "Lean.Cadical.Solver.clause" = crate::cadical::basic::entry_solver_clause {
+        fn l_Lean_Cadical_Solver_clause(x0: &lean_types::lean::cadical::basic::Solver, x1: &lean_types::lean_std::sat::cnf::basic::Clause<lean_obj::Nat>, x2: void) -> eio ();
+        boxed l_Lean_Cadical_Solver_clause___boxed;
+    }
+    port "Lean.Cadical.Solver.inconsistent" = crate::cadical::basic::entry_solver_inconsistent {
+        fn l_Lean_Cadical_Solver_inconsistent(x0: &lean_types::lean::cadical::basic::Solver, x1: void) -> bool;
+        boxed l_Lean_Cadical_Solver_inconsistent___boxed;
+    }
+    port "Lean.Cadical.Solver.assume" = crate::cadical::basic::entry_solver_assume {
+        fn l_Lean_Cadical_Solver_assume(x0: lean_types::lean::cadical::basic::Solver, x1: &lean_obj::Nat, x2: bool, x3: void) -> eio ();
+        boxed l_Lean_Cadical_Solver_assume___boxed;
+    }
+    port "Lean.Cadical.Solver.solve" = crate::cadical::basic::entry_solver_solve {
+        fn l_Lean_Cadical_Solver_solve(x0: &lean_types::lean::cadical::basic::Solver, x1: void) -> u8 as lean_types::lean::cadical::basic::Status;
+        boxed l_Lean_Cadical_Solver_solve___boxed;
+    }
+    port "Lean.Cadical.Solver.val" = crate::cadical::basic::entry_solver_val {
+        fn l_Lean_Cadical_Solver_val(x0: lean_types::lean::cadical::basic::Solver, x1: &lean_obj::Nat, x2: void) -> eio bool;
+        boxed l_Lean_Cadical_Solver_val___boxed;
+    }
+    port "Lean.Cadical.Solver.resetAssumptions" = crate::cadical::basic::entry_solver_reset_assumptions {
+        fn l_Lean_Cadical_Solver_resetAssumptions(x0: &lean_types::lean::cadical::basic::Solver, x1: void) -> ();
+        boxed l_Lean_Cadical_Solver_resetAssumptions___boxed;
+    }
+    port "Lean.Cadical.Solver.status" = crate::cadical::basic::entry_solver_status {
+        fn l_Lean_Cadical_Solver_status(x0: &lean_types::lean::cadical::basic::Solver, x1: void) -> u8 as lean_types::lean::cadical::basic::Status;
+        boxed l_Lean_Cadical_Solver_status___boxed;
+    }
+    port "Lean.Cadical.Solver.isValidOption" = crate::cadical::basic::entry_solver_is_valid_option {
+        fn l_Lean_Cadical_Solver_isValidOption(x0: &lean_obj::LString) -> bool;
+        boxed l_Lean_Cadical_Solver_isValidOption___boxed;
+    }
+    port "Lean.Cadical.Solver.isPreprocessingOption" = crate::cadical::basic::entry_solver_is_preprocessing_option {
+        fn l_Lean_Cadical_Solver_isPreprocessingOption(x0: &lean_obj::LString) -> bool;
+        boxed l_Lean_Cadical_Solver_isPreprocessingOption___boxed;
+    }
+    port "Lean.Cadical.Solver.isValidLongOption" = crate::cadical::basic::entry_solver_is_valid_long_option {
+        fn l_Lean_Cadical_Solver_isValidLongOption(x0: &lean_obj::LString) -> bool;
+        boxed l_Lean_Cadical_Solver_isValidLongOption___boxed;
+    }
+    port "Lean.Cadical.Solver.getOption" = crate::cadical::basic::entry_solver_get_option {
+        fn l_Lean_Cadical_Solver_getOption(x0: &lean_types::lean::cadical::basic::Solver, x1: &lean_obj::LString, x2: void) -> u32;
+        boxed l_Lean_Cadical_Solver_getOption___boxed;
+    }
+    port "Lean.Cadical.Solver.setOption" = crate::cadical::basic::entry_solver_set_option {
+        fn l_Lean_Cadical_Solver_setOption(x0: &lean_types::lean::cadical::basic::Solver, x1: &lean_obj::LString, x2: u32, x3: void) -> bool;
+        boxed l_Lean_Cadical_Solver_setOption___boxed;
+    }
+    port "Lean.Cadical.Solver.setLongOption" = crate::cadical::basic::entry_solver_set_long_option {
+        fn l_Lean_Cadical_Solver_setLongOption(x0: &lean_types::lean::cadical::basic::Solver, x1: &lean_obj::LString, x2: void) -> bool;
+        boxed l_Lean_Cadical_Solver_setLongOption___boxed;
+    }
+    port "Lean.Cadical.Solver.isValidConfiguration" = crate::cadical::basic::entry_solver_is_valid_configuration {
+        fn l_Lean_Cadical_Solver_isValidConfiguration(x0: &lean_obj::LString) -> bool;
+        boxed l_Lean_Cadical_Solver_isValidConfiguration___boxed;
+    }
+    port "Lean.Cadical.Solver.configure" = crate::cadical::basic::entry_solver_configure {
+        fn l_Lean_Cadical_Solver_configure(x0: &lean_types::lean::cadical::basic::Solver, x1: &lean_obj::LString, x2: void) -> bool;
+        boxed l_Lean_Cadical_Solver_configure___boxed;
+    }
+    port "Lean.Cadical.Solver.terminate" = crate::cadical::basic::entry_solver_terminate {
+        fn l_Lean_Cadical_Solver_terminate(x0: &lean_types::lean::cadical::basic::Solver, x1: void) -> ();
+        boxed l_Lean_Cadical_Solver_terminate___boxed;
+    }
+    port "Lean.Cadical.Solver.printConfigurations" = crate::cadical::basic::entry_solver_print_configurations {
+        fn l_Lean_Cadical_Solver_printConfigurations(x0: void) -> eio ();
+        boxed l_Lean_Cadical_Solver_printConfigurations___boxed;
+    }
+    port "Lean.Cadical.Solver.printStatistics" = crate::cadical::basic::entry_solver_print_statistics {
+        fn l_Lean_Cadical_Solver_printStatistics(x0: &lean_types::lean::cadical::basic::Solver, x1: void) -> eio ();
+        boxed l_Lean_Cadical_Solver_printStatistics___boxed;
+    }
+    port "Lean.Cadical.Solver.printResources" = crate::cadical::basic::entry_solver_print_resources {
+        fn l_Lean_Cadical_Solver_printResources(x0: &lean_types::lean::cadical::basic::Solver, x1: void) -> eio ();
+        boxed l_Lean_Cadical_Solver_printResources___boxed;
+    }
+    port "_private.Lean.Cadical.Basic.0.Lean.Cadical.Status.ofInternal" = crate::cadical::basic::entry_status_of_internal {
+        fn l___private_Lean_Cadical_Basic_0__Lean_Cadical_Status_ofInternal(x0: u8 as lean_types::lean::cadical::internal::Status) -> u8 as lean_types::lean::cadical::basic::Status;
+        boxed l___private_Lean_Cadical_Basic_0__Lean_Cadical_Status_ofInternal___boxed;
+    }
+    port "_private.Lean.Cadical.Basic.0.Lean.Cadical.Solver.toApiLit" = crate::cadical::basic::entry_to_api_lit {
+        fn l___private_Lean_Cadical_Basic_0__Lean_Cadical_Solver_toApiLit(x0: &lean_obj::Nat, x1: bool, x2: void) -> eio u32;
+        boxed l___private_Lean_Cadical_Basic_0__Lean_Cadical_Solver_toApiLit___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_meta_sym_abstracts = "Lean.Meta.Sym.AbstractS";
     initializers runtime_initialize_Lean_Meta_Sym_AbstractS, meta_initialize_Lean_Meta_Sym_AbstractS, initialize_Lean_Meta_Sym_AbstractS;
     imports [
@@ -3112,6 +3275,129 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_meta_tactic_bvdecide_counterexample = "Lean.Meta.Tactic.BVDecide.Counterexample";
+    initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_Counterexample, meta_initialize_Lean_Meta_Tactic_BVDecide_Counterexample, initialize_Lean_Meta_Tactic_BVDecide_Counterexample;
+    imports [
+        Lean_Meta_Tactic_BVDecide_Reflect_SatAtBVLogical: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_SatAtBVLogical, initialize_Lean_Meta_Tactic_BVDecide_Reflect_SatAtBVLogical;
+        Lean_Meta_Tactic_BVDecide_Normalize_Enums: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Enums, initialize_Lean_Meta_Tactic_BVDecide_Normalize_Enums;
+        Std_Tactic_BVDecide_Bitblast_BVExpr_Basic: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic;
+        Std_Sat_AIG_Basic: runtime_initialize_Std_Sat_AIG_Basic, initialize_Std_Sat_AIG_Basic;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_SatAtBVLogical, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Enums, runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Std_Sat_AIG_Basic] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Meta.Tactic.BVDecide.reconstructCounterExample" = crate::bv_decide::counterexample::entry_reconstruct_counter_example {
+        fn l_Lean_Meta_Tactic_BVDecide_reconstructCounterExample(x0: lean_types::lean_std::sat::aig::basic::AIG<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit>, x1: &lean_obj::LArray<lean_types::Prod<lean_types::Boxed<bool>, lean_obj::Nat>>, x2: &lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, lean_types::Prod<lean_obj::Nat, lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Boxed<bool>>>>) -> lean_obj::LArray<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Prod<lean_types::Boxed<bool>, lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec>>>;
+        boxed l_Lean_Meta_Tactic_BVDecide_reconstructCounterExample___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.explainCounterExampleQuality" = crate::bv_decide::counterexample::entry_explain_counter_example_quality {
+        fn l_Lean_Meta_Tactic_BVDecide_explainCounterExampleQuality(x0: lean_types::lean::meta::tactic::bv_decide::counterexample::CounterExample, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::message::MessageData via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_explainCounterExampleQuality___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_bvdecide_external = "Lean.Meta.Tactic.BVDecide.External";
+    initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_External, meta_initialize_Lean_Meta_Tactic_BVDecide_External, initialize_Lean_Meta_Tactic_BVDecide_External;
+    imports [
+        Std_Tactic_BVDecide_LRAT_Parser: runtime_initialize_Std_Tactic_BVDecide_LRAT_Parser, initialize_Std_Tactic_BVDecide_LRAT_Parser;
+        Lean_CoreM: runtime_initialize_Lean_CoreM, initialize_Lean_CoreM;
+        Std_Tactic_BVDecide_Syntax: runtime_initialize_Std_Tactic_BVDecide_Syntax, initialize_Std_Tactic_BVDecide_Syntax;
+        Lean_Cadical_Basic: runtime_initialize_Lean_Cadical_Basic, initialize_Lean_Cadical_Basic;
+    ];
+    phases runtime [runtime_initialize_Std_Tactic_BVDecide_LRAT_Parser, runtime_initialize_Lean_CoreM, runtime_initialize_Std_Tactic_BVDecide_Syntax, runtime_initialize_Lean_Cadical_Basic] meta [];
+    forward [
+        l_Lean_Meta_Tactic_BVDecide_External_SolverResult_ctorElim(O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.External.SolverResult.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Lean_Meta_Tactic_BVDecide_External_SolverResult_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.External.SolverResult.ctorElim (boxed)
+        l_Lean_Meta_Tactic_BVDecide_External_SolverResult_ctorElim___redArg(O, O) -> O; // Lean.Meta.Tactic.BVDecide.External.SolverResult.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Lean_Meta_Tactic_BVDecide_External_SolverResult_sat_elim(O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.External.SolverResult.sat.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Meta_Tactic_BVDecide_External_SolverResult_sat_elim___redArg(O, O) -> O; // Lean.Meta.Tactic.BVDecide.External.SolverResult.sat.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Meta_Tactic_BVDecide_External_SolverResult_unsat_elim(O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.External.SolverResult.unsat.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Meta_Tactic_BVDecide_External_SolverResult_unsat_elim___redArg(O, O) -> O; // Lean.Meta.Tactic.BVDecide.External.SolverResult.unsat.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Meta_Tactic_BVDecide_External_TimedOut_ctorElim(O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.External.TimedOut.ctorElim def (Erased, Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Lean_Meta_Tactic_BVDecide_External_TimedOut_ctorElim___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.External.TimedOut.ctorElim (boxed)
+        l_Lean_Meta_Tactic_BVDecide_External_TimedOut_ctorElim___redArg(O, O) -> O; // Lean.Meta.Tactic.BVDecide.External.TimedOut.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Lean_Meta_Tactic_BVDecide_External_TimedOut_success_elim(O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.External.TimedOut.success.elim def (Erased, Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Meta_Tactic_BVDecide_External_TimedOut_success_elim___redArg(O, O) -> O; // Lean.Meta.Tactic.BVDecide.External.TimedOut.success.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Meta_Tactic_BVDecide_External_TimedOut_timeout_elim(O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.External.TimedOut.timeout.elim def (Erased, Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Meta_Tactic_BVDecide_External_TimedOut_timeout_elim___redArg(O, O) -> O; // Lean.Meta.Tactic.BVDecide.External.TimedOut.timeout.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Meta_Tactic_BVDecide_External_runInterruptible(O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.External.runInterruptible def (@& TObject, Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Tactic_BVDecide_External_runInterruptible___boxed(O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.External.runInterruptible (boxed)
+    ];
+    aliases [];
+    globals [l_Lean_Meta_Tactic_BVDecide_External_SatOptions_addIncremental___closed__2___boxed__const__1, l_Lean_Meta_Tactic_BVDecide_External_SatOptions_ofMode___closed__3___boxed__const__1];
+    scalar_globals [];
+    port "Lean.Meta.Tactic.BVDecide.External.throwSatTimeout" = crate::bv_decide::external::entry_throw_sat_timeout {
+        fn l_Lean_Meta_Tactic_BVDecide_External_throwSatTimeout(x0: _ O, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_External_throwSatTimeout___boxed;
+        red_arg l_Lean_Meta_Tactic_BVDecide_External_throwSatTimeout___redArg(x1 borrowed, x2 borrowed, void) boxed l_Lean_Meta_Tactic_BVDecide_External_throwSatTimeout___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.External.SatOptions.ofMode" = crate::bv_decide::external::entry_of_mode {
+        fn l_Lean_Meta_Tactic_BVDecide_External_SatOptions_ofMode(x0: u8 as lean_types::lean_std::tactic::bv_decide::syntax::SolverMode) -> lean_types::lean::meta::tactic::bv_decide::external::SatOptions;
+        boxed l_Lean_Meta_Tactic_BVDecide_External_SatOptions_ofMode___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.External.SatOptions.addLrat" = crate::bv_decide::external::entry_add_lrat {
+        fn l_Lean_Meta_Tactic_BVDecide_External_SatOptions_addLrat(x0: lean_types::lean::meta::tactic::bv_decide::external::SatOptions, x1: bool) -> lean_types::lean::meta::tactic::bv_decide::external::SatOptions;
+        boxed l_Lean_Meta_Tactic_BVDecide_External_SatOptions_addLrat___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.External.SatOptions.addIncremental" = crate::bv_decide::external::entry_add_incremental {
+        fn l_Lean_Meta_Tactic_BVDecide_External_SatOptions_addIncremental(x0: lean_types::lean::meta::tactic::bv_decide::external::SatOptions) -> lean_types::lean::meta::tactic::bv_decide::external::SatOptions;
+    }
+    port "Lean.Meta.Tactic.BVDecide.External.SatOptions.toArgs" = crate::bv_decide::external::entry_to_args {
+        fn l_Lean_Meta_Tactic_BVDecide_External_SatOptions_toArgs(x0: &lean_types::lean::meta::tactic::bv_decide::external::SatOptions) -> lean_obj::LArray<lean_obj::LString>;
+        boxed l_Lean_Meta_Tactic_BVDecide_External_SatOptions_toArgs___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.External.SatOptions.configureSolver" = crate::bv_decide::external::entry_configure_solver {
+        fn l_Lean_Meta_Tactic_BVDecide_External_SatOptions_configureSolver(x0: &lean_types::lean::meta::tactic::bv_decide::external::SatOptions, x1: &lean_types::lean::cadical::basic::Solver, x2: void) -> ();
+        boxed l_Lean_Meta_Tactic_BVDecide_External_SatOptions_configureSolver___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.SatOptions.toArgs.flag" = crate::bv_decide::external::entry_flag {
+        fn l___private_Lean_Meta_Tactic_BVDecide_External_0__Lean_Meta_Tactic_BVDecide_External_SatOptions_toArgs_flag(x0: &lean_obj::LString) -> lean_obj::LString;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_External_0__Lean_Meta_Tactic_BVDecide_External_SatOptions_toArgs_flag___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.SatOptions.toArgs.flagValue" = crate::bv_decide::external::entry_flag_value {
+        fn l___private_Lean_Meta_Tactic_BVDecide_External_0__Lean_Meta_Tactic_BVDecide_External_SatOptions_toArgs_flagValue(x0: &lean_obj::LString, x1: u32) -> lean_obj::LString;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_External_0__Lean_Meta_Tactic_BVDecide_External_SatOptions_toArgs_flagValue___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.External.satQuery" = crate::bv_decide::external::entry_sat_query {
+        fn l_Lean_Meta_Tactic_BVDecide_External_satQuery(x0: lean_types::init::system::file_path::FilePath, x1: lean_types::init::system::file_path::FilePath, x2: lean_types::init::system::file_path::FilePath, x3: &lean_obj::Nat, x4: bool, x5: u8 as lean_types::lean_std::tactic::bv_decide::syntax::SolverMode, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::bv_decide::external::SolverResult via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_External_satQuery___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_bvdecide_lrat_cert = "Lean.Meta.Tactic.BVDecide.LRAT.Cert";
+    initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_LRAT_Cert, meta_initialize_Lean_Meta_Tactic_BVDecide_LRAT_Cert, initialize_Lean_Meta_Tactic_BVDecide_LRAT_Cert;
+    imports [
+        Std_Tactic_BVDecide_LRAT_Checker: runtime_initialize_Std_Tactic_BVDecide_LRAT_Checker, initialize_Std_Tactic_BVDecide_LRAT_Checker;
+        Lean_CoreM: runtime_initialize_Lean_CoreM, initialize_Lean_CoreM;
+        Std_Tactic_BVDecide_Syntax: runtime_initialize_Std_Tactic_BVDecide_Syntax, initialize_Std_Tactic_BVDecide_Syntax;
+        Lean_Meta_Tactic_BVDecide_LRAT_Trim: runtime_initialize_Lean_Meta_Tactic_BVDecide_LRAT_Trim, initialize_Lean_Meta_Tactic_BVDecide_LRAT_Trim;
+        Std_Tactic_BVDecide_LRAT_Parser: runtime_initialize_Std_Tactic_BVDecide_LRAT_Parser, initialize_Std_Tactic_BVDecide_LRAT_Parser;
+        Lean_Meta_Tactic_BVDecide_External: runtime_initialize_Lean_Meta_Tactic_BVDecide_External, initialize_Lean_Meta_Tactic_BVDecide_External;
+    ];
+    phases runtime [runtime_initialize_Std_Tactic_BVDecide_LRAT_Checker, runtime_initialize_Lean_CoreM, runtime_initialize_Std_Tactic_BVDecide_Syntax, runtime_initialize_Lean_Meta_Tactic_BVDecide_LRAT_Trim, runtime_initialize_Std_Tactic_BVDecide_LRAT_Parser, runtime_initialize_Lean_Meta_Tactic_BVDecide_External] meta [];
+    forward [
+        l_Lean_Meta_Tactic_BVDecide_runExternal(O, O, O, u8, O, u8, u8, O, O) -> O; // Lean.Meta.Tactic.BVDecide.runExternal def (Object, Object, Object, UInt8, TObject, UInt8, UInt8, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Tactic_BVDecide_runExternal___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.runExternal (boxed)
+    ];
+    aliases [];
+    globals [l___private_Lean_Meta_Tactic_BVDecide_LRAT_Cert_0__Lean_Meta_Tactic_BVDecide_instToExprIntAction];
+    scalar_globals [];
+    port "Lean.Meta.Tactic.BVDecide.LratCert.load" = crate::bv_decide::lrat::cert::entry_load {
+        fn l_Lean_Meta_Tactic_BVDecide_LratCert_load(x0: &lean_types::init::system::file_path::FilePath, x1: bool, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::LArray<lean_types::lean_std::tactic::bv_decide::lrat::actions::Action<lean_obj::LArray<lean_obj::Int>, lean_obj::Nat>> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_LratCert_load___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.LratCert.ofFile" = crate::bv_decide::lrat::cert::entry_of_file {
+        fn l_Lean_Meta_Tactic_BVDecide_LratCert_ofFile(x0: &lean_types::init::system::file_path::FilePath, x1: bool, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::LString via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_LratCert_ofFile___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_meta_tactic_bvdecide_lrat_trim = "Lean.Meta.Tactic.BVDecide.LRAT.Trim";
     initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_LRAT_Trim, meta_initialize_Lean_Meta_Tactic_BVDecide_LRAT_Trim, initialize_Lean_Meta_Tactic_BVDecide_LRAT_Trim;
     imports [
@@ -3134,5 +3420,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_meta_sym_abstracts, lean_meta_sym_alphasharebuilder, lean_meta_sym_alphasharecommon, lean_meta_sym_apply, lean_meta_sym_arith_classify, lean_meta_sym_arith_evalnum, lean_meta_sym_arith_insts, lean_meta_sym_arith_norm, lean_meta_sym_arith_poly, lean_meta_sym_arith_safepoly, lean_meta_sym_arith_toexpr, lean_meta_sym_arith_types, lean_meta_sym_arith_varrename, lean_meta_sym_canon, lean_meta_sym_dsimp_app, lean_meta_sym_dsimp_dsimpm, lean_meta_sym_dsimp_evalground, lean_meta_sym_dsimp_forall, lean_meta_sym_dsimp_lambda, lean_meta_sym_dsimp_let, lean_meta_sym_dsimp_main, lean_meta_sym_dsimp_reduce, lean_meta_sym_dsimp_result, lean_meta_sym_dsimp_rewrite, lean_meta_sym_eta, lean_meta_sym_exprptr, lean_meta_sym_grind, lean_meta_sym_infertype, lean_meta_sym_instantiatemvarss, lean_meta_sym_instantiates, lean_meta_sym_intro, lean_meta_sym_isclass, lean_meta_sym_lettohave, lean_meta_sym_liftlet, lean_meta_sym_litvalues, lean_meta_sym_loosebvarss, lean_meta_sym_maxfvar, lean_meta_sym_offset, lean_meta_sym_pattern, lean_meta_sym_proofinstinfo, lean_meta_sym_reduce, lean_meta_sym_simp_app, lean_meta_sym_simp_arith, lean_meta_sym_simp_congrinfo, lean_meta_sym_simp_controlflow, lean_meta_sym_simp_discharger, lean_meta_sym_simp_discrtree, lean_meta_sym_simp_evalground, lean_meta_sym_simp_forall, lean_meta_sym_simp_goal, lean_meta_sym_simp_have, lean_meta_sym_simp_lambda, lean_meta_sym_simp_main, lean_meta_sym_simp_reduce, lean_meta_sym_simp_result, lean_meta_sym_simp_simpm, lean_meta_sym_simp_telescope, lean_meta_sym_simp_theorems, lean_meta_sym_symm, lean_meta_sym_synthinstance, lean_meta_sym_util, lean_meta_tactic_bvdecide_lrat_trim];
+    entry_points [lean_cadical_basic, lean_meta_sym_abstracts, lean_meta_sym_alphasharebuilder, lean_meta_sym_alphasharecommon, lean_meta_sym_apply, lean_meta_sym_arith_classify, lean_meta_sym_arith_evalnum, lean_meta_sym_arith_insts, lean_meta_sym_arith_norm, lean_meta_sym_arith_poly, lean_meta_sym_arith_safepoly, lean_meta_sym_arith_toexpr, lean_meta_sym_arith_types, lean_meta_sym_arith_varrename, lean_meta_sym_canon, lean_meta_sym_dsimp_app, lean_meta_sym_dsimp_dsimpm, lean_meta_sym_dsimp_evalground, lean_meta_sym_dsimp_forall, lean_meta_sym_dsimp_lambda, lean_meta_sym_dsimp_let, lean_meta_sym_dsimp_main, lean_meta_sym_dsimp_reduce, lean_meta_sym_dsimp_result, lean_meta_sym_dsimp_rewrite, lean_meta_sym_eta, lean_meta_sym_exprptr, lean_meta_sym_grind, lean_meta_sym_infertype, lean_meta_sym_instantiatemvarss, lean_meta_sym_instantiates, lean_meta_sym_intro, lean_meta_sym_isclass, lean_meta_sym_lettohave, lean_meta_sym_liftlet, lean_meta_sym_litvalues, lean_meta_sym_loosebvarss, lean_meta_sym_maxfvar, lean_meta_sym_offset, lean_meta_sym_pattern, lean_meta_sym_proofinstinfo, lean_meta_sym_reduce, lean_meta_sym_simp_app, lean_meta_sym_simp_arith, lean_meta_sym_simp_congrinfo, lean_meta_sym_simp_controlflow, lean_meta_sym_simp_discharger, lean_meta_sym_simp_discrtree, lean_meta_sym_simp_evalground, lean_meta_sym_simp_forall, lean_meta_sym_simp_goal, lean_meta_sym_simp_have, lean_meta_sym_simp_lambda, lean_meta_sym_simp_main, lean_meta_sym_simp_reduce, lean_meta_sym_simp_result, lean_meta_sym_simp_simpm, lean_meta_sym_simp_telescope, lean_meta_sym_simp_theorems, lean_meta_sym_symm, lean_meta_sym_synthinstance, lean_meta_sym_util, lean_meta_tactic_bvdecide_counterexample, lean_meta_tactic_bvdecide_external, lean_meta_tactic_bvdecide_lrat_cert, lean_meta_tactic_bvdecide_lrat_trim];
 }

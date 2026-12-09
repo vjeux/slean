@@ -6,6 +6,7 @@ pub mod assert;
 pub mod assumption;
 pub mod aux_lemma;
 pub mod backtrack;
+pub mod bv_decide;
 pub mod cases;
 pub mod cases_on_stuck_lhs;
 pub mod clear;

@@ -19,6 +19,7 @@ pub mod alpha_share_common_safe;
 pub mod apply;
 pub mod arith;
 pub mod bv_decide;
+pub mod cadical;
 pub mod canon;
 pub mod d_simp;
 pub mod eta;

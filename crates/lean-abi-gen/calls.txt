@@ -54,6 +54,12 @@ Init.Data.Nat.Log2
 Init.Data.Fin.Basic
 Lean.Meta.StringLitProof
 Init.Grind.Ring.FieldSolver
+Lean.Cadical.Internal
+Lean.Meta.Tactic.BVDecide.External
+Std.Internal.Parsec.ByteArray
+Std.Tactic.BVDecide.LRAT.Parser
+Lean.Meta.Tactic.BVDecide.Normalize.Basic
+Lean.Meta.Tactic.BVDecide.Normalize.Enums
 Lean.Meta.Tactic.Grind.Types
 Lean.Meta.Tactic.Grind.Simp
 Lean.Meta.Tactic.Grind.VarRename

@@ -378,7 +378,7 @@ pub fn get_arith_type_q(e: &Expr) -> Option<Expr> {
 }
 
 /// The dotted string of a name of string components.
-fn name_str(n: &Name) -> Option<String> {
+pub(crate) fn name_str(n: &Name) -> Option<String> {
     use lean_types::init::prelude::NameView;
     let mut parts = Vec::new();
     let mut cur = n.clone();

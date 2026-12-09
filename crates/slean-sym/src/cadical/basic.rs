@@ -1,0 +1,472 @@
+//! Port of Lean v4.36.0's `src/Lean/Cadical/Basic.lean` (Copyright (c) 2025 Lean FRO, LLC,
+//! Apache 2.0): the safe interface to the bundled CaDiCaL SAT solver, its states and statuses,
+//! over `Lean.Cadical.Internal`'s `@[extern]` bindings (called through lean-calls).
+//!
+//! The derived instances (`DecidableEq`, `Hashable`, `Repr`, the `ctorElim`s) stay Lean's.
+//! Safe code over lean-types handles; its C entries are generated (`ports.txt`,
+//! `gen/exports.rs`).
+
+use lean_calls::lean::cadical::internal as ffi;
+use lean_obj::{LString, Nat, Value};
+use lean_types::init::system::io_error::{Error as IoError, ErrorApi};
+use lean_types::lean::cadical::basic::{Solver, SolverApi, State, Status};
+use lean_types::lean::cadical::internal::Status as IStatus;
+use lean_types::prelude::*;
+
+type IoRes<T> = Result<T, IoError>;
+
+/// `State.initializing` … `State.inconclusive`: the solver's state bits.
+pub mod state {
+    use super::State;
+    /// `State.initializing`.
+    pub const INITIALIZING: State = 1;
+    /// `State.configuring`.
+    pub const CONFIGURING: State = 2;
+    /// `State.steady`.
+    pub const STEADY: State = 4;
+    /// `State.adding`.
+    pub const ADDING: State = 8;
+    /// `State.solving`.
+    pub const SOLVING: State = 16;
+    /// `State.satisfied`.
+    pub const SATISFIED: State = 32;
+    /// `State.unsatisfied`.
+    pub const UNSATISFIED: State = 64;
+    /// `State.deleting`.
+    pub const DELETING: State = 128;
+    /// `State.inconclusive`.
+    pub const INCONCLUSIVE: State = 256;
+    /// `State.ready` (private).
+    pub const READY: State = CONFIGURING | STEADY | SATISFIED | UNSATISFIED | INCONCLUSIVE;
+    /// `State.valid` (private).
+    pub const VALID: State = READY | ADDING;
+    /// `State.invalid` (private).
+    pub const INVALID: State = INITIALIZING | DELETING;
+}
+
+/// `State.isReady s`.
+pub fn state_is_ready(s: State) -> bool {
+    s & state::READY != 0
+}
+
+/// `State.isValid s`.
+pub fn state_is_valid(s: State) -> bool {
+    s & state::VALID != 0
+}
+
+/// `State.isInvalid s`.
+pub fn state_is_invalid(s: State) -> bool {
+    s & state::INVALID != 0
+}
+
+/// `State.toString s`.
+pub fn state_to_string(s: State) -> &'static str {
+    match s {
+        state::INITIALIZING => "INITIALIZING",
+        state::CONFIGURING => "CONFIGURING",
+        state::STEADY => "STEADY",
+        state::ADDING => "ADDING",
+        state::SOLVING => "SOLVING",
+        state::SATISFIED => "SATISFIED",
+        state::UNSATISFIED => "UNSATISFIED",
+        state::INCONCLUSIVE => "INCONCLUSIVE",
+        _ => "INVALID_STATE",
+    }
+}
+
+/// `Status.toInt32 s`.
+pub fn status_to_int32(s: Status) -> u32 {
+    match s {
+        Status::Satisfiable => 10,
+        Status::Unsatisfiable => 20,
+        Status::Unknown => 0,
+    }
+}
+
+/// `Status.toString s`.
+pub fn status_to_string(s: Status) -> &'static str {
+    match s {
+        Status::Satisfiable => "SAT",
+        Status::Unsatisfiable => "UNSAT",
+        Status::Unknown => "UNKNOWN",
+    }
+}
+
+/// `Status.ofInternal s` (private).
+pub fn status_of_internal(s: IStatus) -> Status {
+    match s {
+        IStatus::Satisfiable => Status::Satisfiable,
+        IStatus::Unsatisfiable => Status::Unsatisfiable,
+        IStatus::Unknown => Status::Unknown,
+    }
+}
+
+/// A failed `assert!`: Lean's panic, the rest of the action skipped.
+fn assert_failed(decl: &str, line: u32, msg: &str) {
+    crate::sym_m::lean_panic(&format!(
+        "PANIC at {decl} Lean.Cadical.Basic:{line}:2: {msg}"
+    ));
+}
+
+/// The value an `IO` action's panic yields: the `Inhabited (EIO IO.Error α)` default, a throw.
+fn io_default<T>() -> IoRes<T> {
+    Err(IoError::user_error(LString::new(
+        "(`Inhabited.default` for `IO.Error`)",
+    )))
+}
+
+/// `Solver.toApiLit lit pol` (private): the solver's signed literal of a variable.
+pub fn to_api_lit(lit: &Nat, pol: bool) -> IoRes<u32> {
+    let lit = lit.add(&Nat::small(1));
+    if lit > Nat::from_u64(i32::MAX as u64) {
+        return Err(IoError::user_error(LString::new(
+            "Literal {lit} too large for SAT API",
+        )));
+    }
+    let l = lit.to_u64().unwrap_or(0) as u32;
+    Ok(if pol {
+        l
+    } else {
+        (l as i32).wrapping_neg() as u32
+    })
+}
+
+/// The internal solver of a `Solver`.
+fn inner(s: &Solver) -> &lean_obj::Obj {
+    s.solver()
+}
+
+/// `Solver.new`.
+pub fn solver_new() -> Solver {
+    Solver::mk(ffi::new())
+}
+
+/// `Solver.state s`.
+pub fn solver_state(s: &Solver) -> State {
+    ffi::state(inner(s))
+}
+
+/// `Solver.clause s clause`: the clause's literals added, then its terminating 0.
+pub fn solver_clause(
+    s: &Solver,
+    clause: &lean_types::lean_std::sat::cnf::basic::Clause<Nat>,
+) -> IoRes<()> {
+    if !state_is_valid(solver_state(s)) {
+        assert_failed(
+            "Lean.Cadical.Solver.clause",
+            176,
+            "assertion violation: ( __do_lift._@.Lean.Cadical.Basic.3562234251._hygCtx._hyg.11.0 ).isValid\n  ",
+        );
+        return io_default();
+    }
+    let pols = lean_obj::LByteArray::cast_ref(clause.polarities().obj()).as_slice();
+    for (i, lit) in clause.atoms().iter().enumerate() {
+        let pol = pols.get(i).copied().unwrap_or(0) == 1;
+        let l = to_api_lit(lit, pol)?;
+        let _ = ffi::add(inner(s), l);
+    }
+    let _ = ffi::add(inner(s), 0);
+    Ok(())
+}
+
+/// `Solver.inconsistent s`.
+pub fn solver_inconsistent(s: &Solver) -> bool {
+    ffi::inconsistent(inner(s))
+}
+
+/// `Solver.assume s lit pol`.
+pub fn solver_assume(s: &Solver, lit: &Nat, pol: bool) -> IoRes<()> {
+    if !state_is_ready(solver_state(s)) {
+        assert_failed(
+            "Lean.Cadical.Solver.assume",
+            191,
+            "assertion violation: ( __do_lift._@.Lean.Cadical.Basic.3174909903._hygCtx._hyg.11.0 ).isReady\n  ",
+        );
+        return io_default();
+    }
+    let l = to_api_lit(lit, pol)?;
+    let _ = ffi::assume(inner(s), l);
+    Ok(())
+}
+
+/// `Solver.solve s`.
+pub fn solver_solve(s: &Solver) -> Status {
+    if !state_is_ready(solver_state(s)) {
+        assert_failed(
+            "Lean.Cadical.Solver.solve",
+            198,
+            "assertion violation: ( __do_lift._@.Lean.Cadical.Basic.3198481143._hygCtx._hyg.9.0 ).isReady\n  ",
+        );
+        return Status::Satisfiable;
+    }
+    status_of_internal(IStatus::from_repr(ffi::solve(inner(s))))
+}
+
+/// `Solver.val s lit`: whether the satisfying assignment makes the variable true.
+pub fn solver_val(s: &Solver, lit: &Nat) -> IoRes<bool> {
+    let st = solver_state(s);
+    if st != state::SATISFIED {
+        let msg = format!(
+            "State should be {} but is {}",
+            state_to_string(state::SATISFIED),
+            state_to_string(st)
+        );
+        return Err(IoError::user_error(LString::new(&msg)));
+    }
+    let l = to_api_lit(lit, true)?;
+    let v = ffi::val(inner(s), l);
+    Ok(l == v)
+}
+
+/// `Solver.resetAssumptions s`.
+pub fn solver_reset_assumptions(s: &Solver) {
+    let _ = ffi::reset_assumptions(inner(s));
+}
+
+/// `Solver.status s`.
+pub fn solver_status(s: &Solver) -> Status {
+    status_of_internal(IStatus::from_repr(ffi::status(inner(s))))
+}
+
+/// `Solver.isValidOption opt`.
+pub fn solver_is_valid_option(opt: &LString) -> bool {
+    ffi::is_valid_option(opt)
+}
+
+/// `Solver.isPreprocessingOption opt`.
+pub fn solver_is_preprocessing_option(opt: &LString) -> bool {
+    ffi::is_preprocessing_option(opt)
+}
+
+/// `Solver.isValidLongOption opt`.
+pub fn solver_is_valid_long_option(opt: &LString) -> bool {
+    ffi::is_valid_long_option(opt)
+}
+
+/// `Solver.getOption s opt`.
+pub fn solver_get_option(s: &Solver, opt: &LString) -> u32 {
+    ffi::get(inner(s), opt)
+}
+
+/// `Solver.setOption s opt val`.
+pub fn solver_set_option(s: &Solver, opt: &LString, val: u32) -> bool {
+    if solver_state(s) != state::CONFIGURING {
+        assert_failed(
+            "Lean.Cadical.Solver.setOption",
+            235,
+            "assertion violation: ( __do_lift._@.Lean.Cadical.Basic.2432095391._hygCtx._hyg.11.0 ) == .configuring\n  ",
+        );
+        return false;
+    }
+    ffi::set(inner(s), opt, val)
+}
+
+/// `Solver.setLongOption s opt`.
+pub fn solver_set_long_option(s: &Solver, opt: &LString) -> bool {
+    if solver_state(s) != state::CONFIGURING {
+        assert_failed(
+            "Lean.Cadical.Solver.setLongOption",
+            239,
+            "assertion violation: ( __do_lift._@.Lean.Cadical.Basic.2675852425._hygCtx._hyg.10.0 ) == .configuring\n  ",
+        );
+        return false;
+    }
+    ffi::set_long_option(inner(s), opt)
+}
+
+/// `Solver.isValidConfiguration opt`.
+pub fn solver_is_valid_configuration(opt: &LString) -> bool {
+    ffi::is_valid_configuration(opt)
+}
+
+/// `Solver.configure s opt`.
+pub fn solver_configure(s: &Solver, opt: &LString) -> bool {
+    if solver_state(s) != state::CONFIGURING {
+        assert_failed(
+            "Lean.Cadical.Solver.configure",
+            245,
+            "assertion violation: ( __do_lift._@.Lean.Cadical.Basic.3118119930._hygCtx._hyg.10.0 ) == .configuring\n  ",
+        );
+        return false;
+    }
+    ffi::configure(inner(s), opt)
+}
+
+/// `Solver.terminate s`.
+pub fn solver_terminate(s: &Solver) {
+    let st = solver_state(s);
+    if !(st == state::SOLVING || state_is_ready(st)) {
+        assert_failed(
+            "Lean.Cadical.Solver.terminate",
+            250,
+            "assertion violation: state == .solving || state.isReady\n  ",
+        );
+        return;
+    }
+    let _ = ffi::terminate(inner(s));
+}
+
+/// `Solver.printConfigurations`.
+pub fn solver_print_configurations() -> IoRes<()> {
+    ffi::configurations().map(|_| ())
+}
+
+/// `Solver.printStatistics s`.
+pub fn solver_print_statistics(s: &Solver) -> IoRes<()> {
+    ffi::statistics(inner(s)).map(|_| ())
+}
+
+/// `Solver.printResources s`.
+pub fn solver_print_resources(s: &Solver) -> IoRes<()> {
+    ffi::resources(inner(s)).map(|_| ())
+}
+
+// ----- C entries (the compiled signatures' argument forms)
+
+/// `State.toString s`.
+pub fn entry_state_to_string(s: State) -> LString {
+    LString::new(state_to_string(s))
+}
+
+/// `State.isReady s`.
+pub fn entry_state_is_ready(s: State) -> bool {
+    state_is_ready(s)
+}
+
+/// `State.isValid s`.
+pub fn entry_state_is_valid(s: State) -> bool {
+    state_is_valid(s)
+}
+
+/// `State.isInvalid s`.
+pub fn entry_state_is_invalid(s: State) -> bool {
+    state_is_invalid(s)
+}
+
+/// `Status.toInt32 s`.
+pub fn entry_status_to_int32(s: Status) -> u32 {
+    status_to_int32(s)
+}
+
+/// `Status.toString s`.
+pub fn entry_status_to_string(s: Status) -> LString {
+    LString::new(status_to_string(s))
+}
+
+/// `Status.ofInternal s`.
+pub fn entry_status_of_internal(s: IStatus) -> Status {
+    status_of_internal(s)
+}
+
+/// `Solver.toApiLit lit pol`.
+pub fn entry_to_api_lit(lit: &Nat, pol: bool) -> IoRes<u32> {
+    to_api_lit(lit, pol)
+}
+
+/// `Solver.new`.
+pub fn entry_solver_new() -> Solver {
+    solver_new()
+}
+
+/// `Solver.state s`.
+pub fn entry_solver_state(s: &Solver) -> State {
+    solver_state(s)
+}
+
+/// `Solver.clause s clause`.
+pub fn entry_solver_clause(
+    s: &Solver,
+    clause: &lean_types::lean_std::sat::cnf::basic::Clause<Nat>,
+) -> IoRes<()> {
+    solver_clause(s, clause)
+}
+
+/// `Solver.inconsistent s`.
+pub fn entry_solver_inconsistent(s: &Solver) -> bool {
+    solver_inconsistent(s)
+}
+
+/// `Solver.assume s lit pol`.
+pub fn entry_solver_assume(s: Solver, lit: &Nat, pol: bool) -> IoRes<()> {
+    solver_assume(&s, lit, pol)
+}
+
+/// `Solver.solve s`.
+pub fn entry_solver_solve(s: &Solver) -> Status {
+    solver_solve(s)
+}
+
+/// `Solver.val s lit`.
+pub fn entry_solver_val(s: Solver, lit: &Nat) -> IoRes<bool> {
+    solver_val(&s, lit)
+}
+
+/// `Solver.resetAssumptions s`.
+pub fn entry_solver_reset_assumptions(s: &Solver) {
+    solver_reset_assumptions(s)
+}
+
+/// `Solver.status s`.
+pub fn entry_solver_status(s: &Solver) -> Status {
+    solver_status(s)
+}
+
+/// `Solver.isValidOption opt`.
+pub fn entry_solver_is_valid_option(opt: &LString) -> bool {
+    solver_is_valid_option(opt)
+}
+
+/// `Solver.isPreprocessingOption opt`.
+pub fn entry_solver_is_preprocessing_option(opt: &LString) -> bool {
+    solver_is_preprocessing_option(opt)
+}
+
+/// `Solver.isValidLongOption opt`.
+pub fn entry_solver_is_valid_long_option(opt: &LString) -> bool {
+    solver_is_valid_long_option(opt)
+}
+
+/// `Solver.getOption s opt`.
+pub fn entry_solver_get_option(s: &Solver, opt: &LString) -> u32 {
+    solver_get_option(s, opt)
+}
+
+/// `Solver.setOption s opt val`.
+pub fn entry_solver_set_option(s: &Solver, opt: &LString, val: u32) -> bool {
+    solver_set_option(s, opt, val)
+}
+
+/// `Solver.setLongOption s opt`.
+pub fn entry_solver_set_long_option(s: &Solver, opt: &LString) -> bool {
+    solver_set_long_option(s, opt)
+}
+
+/// `Solver.isValidConfiguration opt`.
+pub fn entry_solver_is_valid_configuration(opt: &LString) -> bool {
+    solver_is_valid_configuration(opt)
+}
+
+/// `Solver.configure s opt`.
+pub fn entry_solver_configure(s: &Solver, opt: &LString) -> bool {
+    solver_configure(s, opt)
+}
+
+/// `Solver.terminate s`.
+pub fn entry_solver_terminate(s: &Solver) {
+    solver_terminate(s)
+}
+
+/// `Solver.printConfigurations`.
+pub fn entry_solver_print_configurations() -> IoRes<()> {
+    solver_print_configurations()
+}
+
+/// `Solver.printStatistics s`.
+pub fn entry_solver_print_statistics(s: &Solver) -> IoRes<()> {
+    solver_print_statistics(s)
+}
+
+/// `Solver.printResources s`.
+pub fn entry_solver_print_resources(s: &Solver) -> IoRes<()> {
+    solver_print_resources(s)
+}
