@@ -121,6 +121,12 @@ Lean.Elab.Tactic.Basic
 Lean.Runtime
 # Build.
 Init.Meta
+# IR (slean-ir's capi: the `@[export]` functions Lean's interpreter calls).
+Lean.Compiler.IR.CompilerM
+Lean.Compiler.ExportAttr
+Lean.Compiler.InitAttr
+Lean.Compiler.ModPkgExt
+Lean.Compiler.NameMangling
 Lean.Elab.SyntheticMVars
 Lean.Elab.Tactic.ElabTerm
 Lean.Elab.Tactic.Location
