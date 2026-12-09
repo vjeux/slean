@@ -349,6 +349,51 @@ thread_local! {
     /// there cost more than the walk itself.
     static PERSISTENT_DIGESTS: std::cell::RefCell<FxHashMap<usize, u64>> =
         std::cell::RefCell::new(FxHashMap::default());
+    /// Content digests of heap data, cached the same way: each object is held by a reference of
+    /// ours while its entry lives, so its address is not reused and Lean code, seeing it shared,
+    /// never updates it in place. A check whose values reach the current environment or
+    /// context (`Info.updateContext?`, an error message's context) digests their unchanged parts
+    /// once, not at every call.
+    static HEAP_DIGESTS: std::cell::RefCell<FxHashMap<usize, u64>> =
+        std::cell::RefCell::new(FxHashMap::default());
+}
+
+/// At most this many retained heap digests per thread; then all are released.
+const HEAP_DIGESTS_MAX: usize = 1 << 14;
+
+/// The cache key of `o`: its address, and whether tasks digest as running (bit 0; objects are
+/// aligned), since a subgraph holding a task digests differently in the two modes.
+fn cache_key(o: *mut lean_object) -> usize {
+    o as usize | opaque_tasks() as usize
+}
+
+/// Whether tasks digest as running here (see [`with_opaque_tasks`]).
+fn opaque_tasks() -> bool {
+    TASK_PASS.with(|p| matches!(*p.borrow(), TaskPass::Opaque))
+}
+
+/// Caches the digest of heap object `o`, holding a reference to it (see [`HEAP_DIGESTS`]).
+fn cache_heap_digest(o: *mut lean_object, h: u64) {
+    HEAP_DIGESTS.with(|c| {
+        let mut c = c.borrow_mut();
+        let release: Vec<usize> = if c.len() >= HEAP_DIGESTS_MAX {
+            c.drain().map(|(k, _)| k & !1).collect()
+        } else {
+            Vec::new()
+        };
+        let new = c.insert(cache_key(o), h).is_none();
+        // SAFETY: each released key is an object we held a reference to (taken here when its
+        // entry was inserted); `o` is a live object (the walk visits it), whose new reference is
+        // released when the cache is cleared.
+        unsafe {
+            for k in release {
+                lean_dec(k as *mut lean_object);
+            }
+            if new {
+                lean_inc(o);
+            }
+        }
+    });
 }
 
 /// At most this many cached persistent digests per thread (about 160 MB).
@@ -439,14 +484,20 @@ unsafe fn digest(
     // Persistent data is digested once per process (see [`PERSISTENT_DIGESTS`]): only for
     // content digests (no old version) of unbounded walks, so budgeted walks (the contents of
     // closures, refs and thunks) cost what they always did.
-    let cacheable = old.is_null()
-        && *budget > usize::MAX / 2
-        && unsafe {
-            lean_is_persistent(new)
-                && (is_data(lean_ptr_tag(new)) || lean_ptr_tag(new) == LeanClosure)
-        };
+    let (cacheable, persistent) = unsafe {
+        let c = old.is_null()
+            && *budget > usize::MAX / 2
+            && (is_data(lean_ptr_tag(new)) || lean_ptr_tag(new) == LeanClosure);
+        (c, c && lean_is_persistent(new))
+    };
     if cacheable {
-        if let Some(h) = PERSISTENT_DIGESTS.with(|c| c.borrow().get(&(new as usize)).copied()) {
+        let key = cache_key(new);
+        let hit = if persistent {
+            PERSISTENT_DIGESTS.with(|c| c.borrow().get(&key).copied())
+        } else {
+            HEAP_DIGESTS.with(|c| c.borrow().get(&key).copied())
+        };
+        if let Some(h) = hit {
             memo.insert((new as usize, 0), h);
             return Some(h);
         }
@@ -555,7 +606,8 @@ unsafe fn digest(
         }
         // A persistent closure never changes (its function and fixed arguments are fixed): what
         // its arguments reach does not taint it.
-        let impure = if tag == LeanThunk || tag == LeanTask || tag == LeanRef {
+        // A task digests as running in opaque mode, whatever it does meanwhile.
+        let impure = if tag == LeanThunk || tag == LeanRef || (tag == LeanTask && !opaque_tasks()) {
             true
         } else if tag == LeanClosure {
             false
@@ -568,12 +620,16 @@ unsafe fn digest(
         }
         let cost = VISITS.with(|v| v.get()) - visits0;
         if cacheable && !impure && cost >= CACHED_MIN_NODES {
-            PERSISTENT_DIGESTS.with(|c| {
-                let mut c = c.borrow_mut();
-                if c.len() < PERSISTENT_DIGESTS_MAX {
-                    c.insert(new as usize, h);
-                }
-            });
+            if persistent {
+                PERSISTENT_DIGESTS.with(|c| {
+                    let mut c = c.borrow_mut();
+                    if c.len() < PERSISTENT_DIGESTS_MAX {
+                        c.insert(cache_key(new), h);
+                    }
+                });
+            } else {
+                cache_heap_digest(new, h);
+            }
         }
         h
     };
@@ -1054,6 +1110,20 @@ mod structural_tests {
                 "only that path, its cached siblings and the small ones in full ({} nodes)",
                 v2 - v1
             );
+            // Heap data is cached too, while we hold it: a second content digest of the same tree
+            // is one lookup, and the tree is no longer exclusive (Lean code copies it rather
+            // than updating it in place).
+            let heap = tree(9, 1);
+            let v5 = digest_visits();
+            let d1 = structural(heap, std::ptr::null_mut(), &mut fresh());
+            let v6 = digest_visits();
+            let d2 = structural(heap, std::ptr::null_mut(), &mut fresh());
+            let v7 = digest_visits();
+            assert_eq!(d1, d2);
+            assert!(v6 - v5 >= 1023, "the first digest walks the tree");
+            assert!(v7 - v6 <= 2, "the second is a lookup ({} nodes)", v7 - v6);
+            assert!(!lean_is_exclusive(heap));
+            lean_dec(heap);
         }
     }
 
@@ -1067,8 +1137,11 @@ mod structural_tests {
         }
     }
 
-    unsafe fn digest_of(o: *mut lean_object) -> u64 {
-        unsafe { structural(o, std::ptr::null_mut(), &mut FxHashMap::default()) }
+    /// The content digest of `o` (in the callers' unsafe blocks).
+    macro_rules! digest_of {
+        ($o:expr) => {
+            structural($o, std::ptr::null_mut(), &mut FxHashMap::default())
+        };
     }
 
     #[test]
@@ -1080,9 +1153,9 @@ mod structural_tests {
             let unshared = ctor(0, &[ctor(1, &[lean_box(5)]), ctor(1, &[lean_box(5)])]);
             let other = ctor(0, &[ctor(1, &[lean_box(5)]), ctor(1, &[lean_box(6)])]);
             let other_tag = ctor(0, &[ctor(1, &[lean_box(5)]), ctor(2, &[lean_box(5)])]);
-            assert_eq!(digest_of(shared), digest_of(unshared));
-            assert_ne!(digest_of(shared), digest_of(other));
-            assert_ne!(digest_of(shared), digest_of(other_tag));
+            assert_eq!(digest_of!(shared), digest_of!(unshared));
+            assert_ne!(digest_of!(shared), digest_of!(other));
+            assert_ne!(digest_of!(shared), digest_of!(other_tag));
             // Large positions holding the old version's own objects digest as such (one marker).
             let big = tree(6, 1);
             lean_inc(big);
