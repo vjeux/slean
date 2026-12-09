@@ -509,3 +509,4 @@ Lean.Meta.CollectFVars
 Lean.Elab.Extra
 Lean.Elab.BuiltinNotation
 Lean.Elab.Match
+Lean.Elab.StructInst

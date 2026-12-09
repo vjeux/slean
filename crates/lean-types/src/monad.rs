@@ -375,3 +375,16 @@ impl lean_obj::closure::MonadFamily for OmegaPrimeFamily {
 impl lean_obj::closure::MonadFamily for OmegaFamily {
     type Handle<'a> = OmegaM<'a>;
 }
+
+/// `Lean.Elab.Term.StructInst.StructInstM := ReaderT StructInstContext (StateRefT StructInstState
+/// TermElabM)` (`Lean/Elab/StructInst.lean`; frontend track).
+pub type StructInstM<'a> = Layer<
+    'a,
+    crate::lean::elab::struct_inst::StructInstContext,
+    crate::lean::elab::struct_inst::StructInstState,
+    TermM<'a>,
+>;
+pub struct StructInstFamily;
+impl lean_obj::closure::MonadFamily for StructInstFamily {
+    type Handle<'a> = StructInstM<'a>;
+}

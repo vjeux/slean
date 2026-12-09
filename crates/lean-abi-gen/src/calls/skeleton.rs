@@ -123,6 +123,20 @@ pub(crate) const HANDLES: &[(&str, &str, &[&str])] = &[
             "term.meta.core.st",
         ],
     ),
+    (
+        "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.StructInstM",
+        "crate::monad::StructInstM<'_>",
+        &[
+            "ctx",
+            "st",
+            "term.ctx",
+            "term.st",
+            "term.meta.ctx",
+            "term.meta.st",
+            "term.meta.core.ctx",
+            "term.meta.core.st",
+        ],
+    ),
 ];
 
 /// A `_redArg` declaration: the reduced form of `full` that compiled callers use, taking only the
@@ -527,6 +541,12 @@ pub(crate) const IMPORT_HANDLES: &[(&str, &str, usize, &str)] = &[
         "-c-c-c-c",
     ),
     ("Lean.Elab.Term.ElabElim.M", "ElabElimM", 8, "-c-c-c-c"),
+    (
+        "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.StructInstM",
+        "StructInstM",
+        8,
+        "-c-c-c-c",
+    ),
     ("Lean.Elab.Command.CommandElabM", "CommandM", 2, "-c"),
     ("Lean.Compiler.LCNF.CompilerM", "CompilerM", 4, "-c-c"),
     ("Lean.PrettyPrinter.FormatterM", "FormatterM", 4, "-c-c"),

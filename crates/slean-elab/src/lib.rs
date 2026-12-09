@@ -61,6 +61,7 @@ pub mod pre_definition {
     }
 }
 pub mod rec_app_syntax;
+pub mod struct_inst;
 pub mod util;
 pub mod term {
     pub mod term_elab_m;
