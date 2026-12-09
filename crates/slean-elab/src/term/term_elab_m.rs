@@ -261,10 +261,12 @@ pub fn mk_no_implicit_lambda_annotation(r#type: Expr) -> Expr {
 pub fn save_context(m: &mut TermM<'_>) -> TermResult<SavedContext> {
     let ctx = m.ctx().clone();
     let cold = m.inner().inner().ctx().to_cold().clone();
+    // `getOptions`: the options, checked against reads inside a recording computation.
+    let options = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
     let level_names = m.with_state(|s| s.level_names().clone());
     Ok(SavedContext::mk(
         ctx.decl_name_q().clone(),
-        cold.options().clone(),
+        options,
         cold.open_decls().clone(),
         ctx.macro_stack().clone(),
         ctx.err_to_sorry(),
@@ -679,7 +681,7 @@ fn lift_level_m<A: lean_obj::Value>(
     >,
 ) -> TermResult<A> {
     use lean_types::init::prelude::ResultView;
-    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _, StateApi as CoreStateApi};
+    use lean_types::lean::core_m::{ContextApi as _, StateApi as CoreStateApi};
     use lean_types::lean::elab::auto_bound::AutoBoundImplicitContextApi as _;
     use lean_types::lean::elab::level::{Context, ContextApi as _, State, StateApi as _};
     use lean_types::lean::meta::basic::StateApi as _;
@@ -690,7 +692,7 @@ fn lift_level_m<A: lean_obj::Value>(
         .is_some_and(|c| c.auto_implicit_enabled());
     let core_ctx = m.inner().inner().ctx().clone();
     let lvl_ctx = Context::mk(
-        core_ctx.to_cold().options().clone(),
+        lean_calls::lean::core_m::checked_options(&core_ctx),
         core_ctx.r#ref().clone(),
         auto_bound,
     );
@@ -1075,7 +1077,7 @@ pub fn mk_tactic_mvar(
 ) -> TermResult<Expr> {
     use lean_types::lean::elab::term::term_elab_m::{SyntheticMVarKind, SyntheticMVarKindApi};
     use lean_types::lean::metavar_context::MetavarKind;
-    let opts = m.inner().inner().ctx().to_cold().options().clone();
+    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
     if crate::options::get_bool_option(&opts, DEBUG_BY_AS_SORRY.get(), false)
         && lean_calls::lean::meta::infer_type::is_prop(m.inner_mut(), r#type.clone())?
     {

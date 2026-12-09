@@ -40,7 +40,11 @@ fn name_beq(a: &Name, b: &Name) -> bool {
 /// current reference when `ref` has no position).
 fn throw_error_at<T>(m: &mut MetaM<'_>, r#ref: &Syntax, msg: MessageData) -> MetaResult<T> {
     let ctx = MessageDataContext::mk(
-        m.inner().with_state(|s| s.env().clone()),
+        // `addMessageContextFull`: rendering a message is not a dependency.
+        lean_calls::lean::environment::set_recording_deps(
+            m.inner().with_state(|s| s.env().clone()),
+            false,
+        ),
         m.with_state(|s| s.mctx().clone()),
         m.ctx().lctx().clone(),
         m.inner().ctx().to_cold().options().clone(),
