@@ -1048,6 +1048,7 @@ dependencies = [
  "lean-types",
  "slean-leanobj",
  "slean-rt",
+ "slean-rt-std",
 ]
 
 [[package]]

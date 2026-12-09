@@ -16,6 +16,7 @@ pub mod exception;
 pub mod info_tree {
     pub mod main;
 }
+pub mod parse_imports_fast;
 pub mod rec_app_syntax;
 pub mod where_finally;
 

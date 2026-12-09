@@ -12,6 +12,8 @@ lean-types = { path = "../lean-types" }
 lean-calls = { path = "../lean-calls" }
 slean-leanobj = { path = "../slean-leanobj" }
 slean-rt = { path = "../slean-rt" }
+# Strings and UTF-8 positions as Lean's runtime has them (the header parsers).
+slean-rt-std = { path = "../slean-rt-std" }
 
 [dev-dependencies]
 slean-rt = { path = "../slean-rt", features = ["abi"] }
