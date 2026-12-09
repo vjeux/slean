@@ -23,3 +23,6 @@ Lean.Elab.realizeGlobalNameWithInfos = info_tree::main::realize_global_name_with
 # pending (batch off until the landing gate): Lean.Elab.isAbortExceptionId = exception::is_abort_exception_id
 # pending (batch off until the landing gate): Lean.Elab.isAbortException = exception::is_abort_exception
 # pending (batch off until the landing gate): Lean.Elab.mkMessageCore = exception::mk_message_core
+# pending (batch off until the landing gate): Lean.Elab.Term.setElabConfig = config::set_elab_config
+# pending (batch off until the landing gate): Lean.Elab.WhereFinallyView.none = where_finally::none
+# pending (batch off until the landing gate): Lean.Elab.WhereFinallyView.isNone = where_finally::is_none

@@ -7,12 +7,14 @@
 
 #![forbid(unsafe_code)]
 
+pub mod config;
 pub mod error_utils;
 pub mod exception;
 pub mod info_tree {
     pub mod main;
 }
 pub mod rec_app_syntax;
+pub mod where_finally;
 
 #[path = "gen/exports.rs"]
 pub mod exports;
