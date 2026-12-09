@@ -5,6 +5,7 @@
 pub mod artifact;
 pub mod env;
 pub mod glob;
+pub mod install_path;
 pub mod kinds;
 pub mod lang;
 pub mod out_format;
