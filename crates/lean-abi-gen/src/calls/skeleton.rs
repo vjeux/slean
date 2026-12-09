@@ -430,6 +430,7 @@ pub(crate) const IMPORT_HANDLES: &[(&str, &str, usize, &str)] = &[
     ("Lean.Meta.MetaM", "MetaM", 4, "-c-c"),
     ("Lean.Elab.Term.TermElabM", "TermM", 6, "-c-c-c"),
     ("Lean.Elab.Tactic.TacticM", "TacticM", 8, "-c-c-c-c"),
+    ("Lean.Compiler.LCNF.CompilerM", "CompilerM", 4, "-c-c"),
     ("Lean.Meta.Sym.SymM", "SymM", 6, "-r-c-c"),
     ("Lean.Meta.Grind.GrindM", "GrindM", 9, "--r-r-c-c"),
     ("Lean.Meta.Grind.GoalM", "GoalM", 10, "r--r-r-c-c"),

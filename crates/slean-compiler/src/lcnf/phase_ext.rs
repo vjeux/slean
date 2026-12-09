@@ -1,0 +1,221 @@
+//! Port of `Lean.Compiler.LCNF.PhaseExt` (`src/Lean/Compiler/LCNF/PhaseExt.lean`): the lookups and
+//! saves of the LCNF declaration extensions, recorded key by key for incremental reuse
+//! (INCREMENTAL.md §11, build's B2). Each entry records its read or write at the declaration's
+//! key (`slean_record::keyed`, keyed by the extension's `EnvExtension` name, as olean/db's
+//! EnvExtension port keys `getState`) and runs the compiled original with recording off, so the
+//! whole-extension access underneath is not recorded and the behavior is exactly the compiled
+//! one. The original's internal calls stay in the original (spec 016 DEC-3), so every exported
+//! entry that reaches a lookup or a save is ported.
+
+use crate::exports::lean_compiler_lcnf_phaseext::originals as orig;
+use lean_calls::lean::compiler::lcnf::phase_ext::{BASE_EXT, IMPURE_EXT, IMPURE_SIG_EXT, MONO_EXT};
+use lean_obj::{Obj, Value};
+use lean_types::init::prelude::Name;
+use lean_types::lean::compiler::lcnf::basic::{Decl, Purity, Signature};
+use lean_types::lean::compiler::lcnf::compiler_m::Phase;
+use lean_types::lean::environment::{self as environment, LeanEnvironment};
+use lean_types::lean::exception::Exception;
+use lean_types::monad::{CompilerM, CoreM};
+use lean_types::prelude::*;
+use slean_record::{Fp, keyed, unrecorded};
+
+type LOption<T> = lean_types::Option<T>;
+type CoreResult<T> = Result<T, Exception>;
+
+/// The recording key of a `DeclExt` or `SigExt` (a `PersistentEnvExtension`): the name of its
+/// `toEnvExtension`.
+fn persistent_fp(ext: &Obj) -> Fp {
+    let ext = ext
+        .downcast::<environment::kinds::PersistentEnvExtension<Obj, Obj, Obj>>()
+        .expect("a DeclExt or SigExt is a PersistentEnvExtension");
+    keyed::ext_fp(ext.to_env_extension().name())
+}
+
+/// `impureExt`'s recording key: the name of the `EnvExtension` it is.
+fn impure_fp() -> Fp {
+    let ext = IMPURE_EXT
+        .get()
+        .as_obj()
+        .downcast::<environment::kinds::EnvExtension<Obj>>()
+        .expect("impureExt is an EnvExtension");
+    keyed::ext_fp(ext.name())
+}
+
+/// Whether `findExtEntry?` (Basic.lean) read the local state to find `decl_name`: the declaration
+/// is not imported, or its module's entries lack it, which leaves the result `none` unless the
+/// local state has it.
+fn reads_state<T: Value>(env: &LeanEnvironment, decl_name: &Name, found: &LOption<T>) -> bool {
+    lean_calls::lean::environment::get_module_idx_for_q(env, decl_name)
+        .get()
+        .is_none()
+        || found.get().is_none()
+}
+
+/// A declaration's name (`decl.name`, a field of the `Signature` it extends).
+fn decl_name(decl: &Decl) -> &Name {
+    decl.to_signature().name()
+}
+
+/// `getDeclCore? env ext declName`
+pub fn get_decl_core(
+    pu: Purity,
+    env: LeanEnvironment,
+    ext: &Obj,
+    decl_name: Name,
+) -> LOption<Decl> {
+    let (env2, key) = (env.clone(), decl_name.clone());
+    let found = unrecorded(|| orig::get_decl_core(pu as u8, env, ext, decl_name));
+    if reads_state(&env2, &key, &found) {
+        keyed::read(persistent_fp(ext), &key);
+    }
+    found
+}
+
+/// `getSigCore? env ext declName`
+pub fn get_sig_core(
+    pu: Purity,
+    env: LeanEnvironment,
+    ext: &Obj,
+    decl_name: Name,
+) -> LOption<Signature> {
+    let (env2, key) = (env.clone(), decl_name.clone());
+    let found = unrecorded(|| orig::get_sig_core(pu as u8, env, ext, decl_name));
+    if reads_state(&env2, &key, &found) {
+        keyed::read(persistent_fp(ext), &key);
+    }
+    found
+}
+
+/// A `getDeclCore?`/`getSigCore?` lookup at a CoreM entry: the original runs unrecorded, and the
+/// key is read when the local state was.
+fn core_lookup<T: Value>(
+    m: &mut CoreM<'_>,
+    ext: &Obj,
+    decl_name: Name,
+    run: impl FnOnce(&mut CoreM<'_>, Name) -> CoreResult<LOption<T>>,
+) -> CoreResult<LOption<T>> {
+    let env = m.with_state(|s| s.env().clone());
+    let key = decl_name.clone();
+    let r = unrecorded(|| run(m, decl_name));
+    if let Ok(found) = &r
+        && reads_state(&env, &key, found)
+    {
+        keyed::read(persistent_fp(ext), &key);
+    }
+    r
+}
+
+/// `getBaseDecl? declName`
+pub fn get_base_decl(m: &mut CoreM<'_>, decl_name: Name) -> CoreResult<LOption<Decl>> {
+    core_lookup(m, BASE_EXT.get().as_obj(), decl_name, orig::get_base_decl)
+}
+
+/// `getMonoDecl? declName`
+pub fn get_mono_decl(m: &mut CoreM<'_>, decl_name: Name) -> CoreResult<LOption<Decl>> {
+    core_lookup(m, MONO_EXT.get().as_obj(), decl_name, orig::get_mono_decl)
+}
+
+/// `getImpureSignature? declName`
+pub fn get_impure_signature(m: &mut CoreM<'_>, decl_name: Name) -> CoreResult<LOption<Signature>> {
+    core_lookup(
+        m,
+        IMPURE_SIG_EXT.get().as_obj(),
+        decl_name,
+        orig::get_impure_signature,
+    )
+}
+
+/// `getLocalImpureDecl? declName`: `impureExt.getState env |>.find? declName`, a read at the key.
+pub fn get_local_impure_decl(m: &mut CoreM<'_>, decl_name: &Name) -> CoreResult<LOption<Decl>> {
+    keyed::read(impure_fp(), decl_name);
+    unrecorded(|| orig::get_local_impure_decl(m, decl_name))
+}
+
+/// `getDeclAt? declName phase`: `getBaseDecl?`, `getMonoDecl?`, or the error of the impure phase.
+pub fn get_decl_at(m: &mut CoreM<'_>, decl_name: Name, phase: Phase) -> CoreResult<LOption<Decl>> {
+    match phase {
+        Phase::Base => core_lookup(m, BASE_EXT.get().as_obj(), decl_name, |m, n| {
+            orig::get_decl_at(m, n, Phase::Base as u8)
+        }),
+        Phase::Mono => core_lookup(m, MONO_EXT.get().as_obj(), decl_name, |m, n| {
+            orig::get_decl_at(m, n, Phase::Mono as u8)
+        }),
+        Phase::Impure => unrecorded(|| orig::get_decl_at(m, decl_name, Phase::Impure as u8)),
+    }
+}
+
+/// `getLocalDeclAt? declName phase`: the phase's extension's state, looked up at the key.
+pub fn get_local_decl_at(
+    m: &mut CompilerM<'_>,
+    decl_name: &Name,
+    phase: Phase,
+) -> CoreResult<LOption<Decl>> {
+    let fp = match phase {
+        Phase::Base => persistent_fp(BASE_EXT.get().as_obj()),
+        Phase::Mono => persistent_fp(MONO_EXT.get().as_obj()),
+        Phase::Impure => impure_fp(),
+    };
+    keyed::read(fp, decl_name);
+    unrecorded(|| orig::get_local_decl_at(m, decl_name, phase as u8))
+}
+
+/// The writes of saving `decl` in `phase`: its extension at its name (and, for the impure phase,
+/// its signature in `impureSigExt`).
+fn record_save(phase: Phase, decl: &Decl) {
+    let name = decl_name(decl);
+    match phase {
+        Phase::Base => keyed::write(persistent_fp(BASE_EXT.get().as_obj()), name, decl.as_obj()),
+        Phase::Mono => keyed::write(persistent_fp(MONO_EXT.get().as_obj()), name, decl.as_obj()),
+        Phase::Impure => {
+            keyed::write(impure_fp(), name, decl.as_obj());
+            keyed::write(
+                persistent_fp(IMPURE_SIG_EXT.get().as_obj()),
+                name,
+                decl.to_signature().as_obj(),
+            );
+        }
+    }
+}
+
+/// `saveBaseDeclCore env decl`
+pub fn save_base_decl_core(env: LeanEnvironment, decl: Decl) -> LeanEnvironment {
+    record_save(Phase::Base, &decl);
+    unrecorded(|| orig::save_base_decl_core(env, decl))
+}
+
+/// `saveMonoDeclCore env decl`
+pub fn save_mono_decl_core(env: LeanEnvironment, decl: Decl) -> LeanEnvironment {
+    record_save(Phase::Mono, &decl);
+    unrecorded(|| orig::save_mono_decl_core(env, decl))
+}
+
+/// `saveImpureDeclCore env decl`
+pub fn save_impure_decl_core(env: LeanEnvironment, decl: Decl) -> LeanEnvironment {
+    record_save(Phase::Impure, &decl);
+    unrecorded(|| orig::save_impure_decl_core(env, decl))
+}
+
+/// `Decl.saveBase decl`
+pub fn decl_save_base(m: &mut CoreM<'_>, decl: Decl) -> CoreResult<Obj> {
+    record_save(Phase::Base, &decl);
+    unrecorded(|| orig::decl_save_base(m, decl))
+}
+
+/// `Decl.saveMono decl`
+pub fn decl_save_mono(m: &mut CoreM<'_>, decl: Decl) -> CoreResult<Obj> {
+    record_save(Phase::Mono, &decl);
+    unrecorded(|| orig::decl_save_mono(m, decl))
+}
+
+/// `Decl.saveImpure decl`
+pub fn decl_save_impure(m: &mut CoreM<'_>, decl: Decl) -> CoreResult<Obj> {
+    record_save(Phase::Impure, &decl);
+    unrecorded(|| orig::decl_save_impure(m, decl))
+}
+
+/// `Decl.save decl`: saved in the current phase's extension (a purity mismatch throws, after a
+/// conservatively recorded write).
+pub fn decl_save(m: &mut CompilerM<'_>, pu: Purity, decl: Decl) -> CoreResult<Obj> {
+    record_save(m.ctx().phase(), &decl);
+    unrecorded(|| orig::decl_save(m, pu as u8, decl))
+}

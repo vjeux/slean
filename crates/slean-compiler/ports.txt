@@ -3,3 +3,20 @@
 Lean.Compiler.LCNF.Code.size = lcnf::basic::code_size
 Lean.Compiler.LCNF.Code.sizeLe = lcnf::basic::size_le
 Lean.Compiler.LCNF.instInhabitedLitValue.default = lcnf::basic::inst_inhabited_lit_value_default
+# Lean.Compiler.LCNF.PhaseExt: keyed recording for build's B2 reuse (INCREMENTAL.md 11). Every
+# entry that reaches a lookup or a save is ported (the original's internal calls stay internal).
+Lean.Compiler.LCNF.getDeclCore? = lcnf::phase_ext::get_decl_core
+Lean.Compiler.LCNF.getSigCore? = lcnf::phase_ext::get_sig_core
+Lean.Compiler.LCNF.getBaseDecl? = lcnf::phase_ext::get_base_decl
+Lean.Compiler.LCNF.getMonoDecl? = lcnf::phase_ext::get_mono_decl
+Lean.Compiler.LCNF.getLocalImpureDecl? = lcnf::phase_ext::get_local_impure_decl
+Lean.Compiler.LCNF.getImpureSignature? = lcnf::phase_ext::get_impure_signature
+Lean.Compiler.LCNF.getDeclAt? = lcnf::phase_ext::get_decl_at
+Lean.Compiler.LCNF.getLocalDeclAt? = lcnf::phase_ext::get_local_decl_at
+Lean.Compiler.LCNF.saveBaseDeclCore = lcnf::phase_ext::save_base_decl_core
+Lean.Compiler.LCNF.saveMonoDeclCore = lcnf::phase_ext::save_mono_decl_core
+Lean.Compiler.LCNF.saveImpureDeclCore = lcnf::phase_ext::save_impure_decl_core
+Lean.Compiler.LCNF.Decl.saveBase = lcnf::phase_ext::decl_save_base
+Lean.Compiler.LCNF.Decl.saveMono = lcnf::phase_ext::decl_save_mono
+Lean.Compiler.LCNF.Decl.saveImpure = lcnf::phase_ext::decl_save_impure
+Lean.Compiler.LCNF.Decl.save = lcnf::phase_ext::decl_save

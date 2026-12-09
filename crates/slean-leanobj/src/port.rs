@@ -596,6 +596,7 @@ macro_rules! module_init {
         imports: [$($imp:ident: $imp_rt:ident, $imp_init:ident),* $(,)?];
         globals: $globals:tt;
         $(scalar_globals: $sg:tt;)?
+        $(ported_globals: $pg:tt;)?
         aliases: $aliases:tt;
         $(local_aliases: $la:tt;)?
         $(once_aliases: $oa:tt;)?
@@ -609,6 +610,7 @@ macro_rules! module_init {
             phases: runtime [$($imp_rt),*], meta [];
             globals: $globals;
             $(scalar_globals: $sg;)?
+            $(ported_globals: $pg;)?
             aliases: $aliases;
             $(local_aliases: $la;)?
             $(once_aliases: $oa;)?
@@ -626,6 +628,9 @@ macro_rules! module_init {
         phases: runtime [$($rimp:ident),* $(,)?], meta [$($mimp:ident),* $(,)?];
         globals: [$($g:ident),* $(,)?];
         $(scalar_globals: [$($sg:ident: $st:ty),* $(,)?];)?
+        // Constants a port defines (export!'s `global`): set by the port's body when the module is
+        // on, copied from the original's when it is off (spec 016 FR13).
+        $(ported_globals: [$($pg:ident),* $(,)?];)?
         aliases: [$($alias:ident),* $(,)?];
         $(local_aliases: [$($la:ident = $lsym:expr),* $(,)?];)?
         $(once_aliases: [$($oa:ident = $osym:expr),* $(,)?];)?
@@ -660,12 +665,20 @@ macro_rules! module_init {
 
         #[allow(unused_variables)]
         unsafe fn __copy_globals() {
-            $(
-                unsafe { $g = $crate::port::original_global(stringify!($g)) };
-            )*
-            $($(
-                unsafe { $sg = *($crate::port::original_addr(stringify!($sg)) as *const $st) };
-            )*)?
+            // SAFETY: called once, from the module's initializer before any reader runs; the
+            // statics are this module's own, and the original's globals are initialized (its
+            // initializer ran first).
+            unsafe {
+                $(
+                    $g = $crate::port::original_global(stringify!($g));
+                )*
+                $($(
+                    $sg = *($crate::port::original_addr(stringify!($sg)) as *const $st);
+                )*)?
+                $($(
+                    $pg = $crate::port::original_global(stringify!($pg));
+                )*)?
+            }
         }
 
         #[allow(unused_variables)]

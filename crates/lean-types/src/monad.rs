@@ -18,6 +18,13 @@ pub type TermM<'a> =
 pub type TacticM<'a> =
     Layer<'a, elab::tactic::basic::Context, elab::term::term_elab_m::TacticState, TermM<'a>>;
 pub type CommandM<'a> = Layer<'a, elab::command::Context, elab::command::State, Io<'a>>;
+/// `CompilerM := ReaderT CompilerM.Context (StateRefT CompilerM.State CoreM)` (LCNF).
+pub type CompilerM<'a> = Layer<
+    'a,
+    crate::lean::compiler::lcnf::compiler_m::Context,
+    crate::lean::compiler::lcnf::compiler_m::State,
+    CoreM<'a>,
+>;
 
 /// The closure families (`lean_obj::closure::MonadFamily`) of the monads.
 pub struct CoreFamily;

@@ -8,6 +8,7 @@
 
 pub mod lcnf {
     pub mod basic;
+    pub mod phase_ext;
 }
 
 #[path = "gen/exports.rs"]

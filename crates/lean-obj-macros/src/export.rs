@@ -276,7 +276,9 @@ impl RetKind {
     }
 }
 
-fn parse_ret(input: ParseStream) -> syn::Result<RetKind> {
+/// The result: how it is encoded, and its written type (the `T` of `eio T`, a plain type, or an
+/// enumeration's representation), for the port's typed original.
+fn parse_ret(input: ParseStream) -> syn::Result<(RetKind, Type)> {
     let eio = input.peek(Ident) && input.fork().parse::<Ident>()? == "eio";
     if eio {
         input.parse::<Ident>()?;
@@ -284,7 +286,7 @@ fn parse_ret(input: ParseStream) -> syn::Result<RetKind> {
     let ty: Type = input.parse()?;
     let unit = matches!(&ty, Type::Tuple(t) if t.elems.is_empty());
     if eio {
-        return Ok(RetKind::Eio(if unit {
+        let v = if unit {
             EioValue::Unit
         } else {
             match scalar_type(&ty) {
@@ -298,10 +300,11 @@ fn parse_ret(input: ParseStream) -> syn::Result<RetKind> {
                 }
                 None => EioValue::Object,
             }
-        }));
+        };
+        return Ok((RetKind::Eio(v), ty));
     }
     if unit {
-        return Ok(RetKind::Unit);
+        return Ok((RetKind::Unit, ty));
     }
     if input.peek(Token![as]) {
         input.parse::<Token![as]>()?;
@@ -312,14 +315,15 @@ fn parse_ret(input: ParseStream) -> syn::Result<RetKind> {
                 "an enumeration's representation is an unsigned scalar",
             ));
         };
-        return Ok(RetKind::Enum(repr));
+        return Ok((RetKind::Enum(repr), ty));
     }
-    Ok(match scalar_type(&ty) {
+    let kind = match scalar_type(&ty) {
         Some(Kind::Bool) => RetKind::Bool,
         Some(Kind::Char) => RetKind::Char,
         Some(Kind::Scalar(c)) => RetKind::Scalar(c),
         _ => RetKind::Object,
-    })
+    };
+    Ok((kind, ty))
 }
 
 /// A kept argument of the `_redArg` form: the full form's argument it is, and whether the reduced
@@ -357,6 +361,8 @@ struct Port {
     symbol: Ident,
     params: Vec<Param>,
     ret: RetKind,
+    /// The result's written type (see [`parse_ret`]).
+    ret_ty: Type,
     handle: Option<Type>,
     boxed: Option<Ident>,
     red_arg: Option<RedArg>,
@@ -394,7 +400,7 @@ impl Parse for Port {
             .into_iter()
             .collect();
         body.parse::<Token![->]>()?;
-        let ret = parse_ret(&body)?;
+        let (ret, ret_ty) = parse_ret(&body)?;
         let handle = if peek_kw(&body, "via") {
             body.parse::<Ident>()?;
             Some(body.parse::<Type>()?)
@@ -438,6 +444,7 @@ impl Parse for Port {
             symbol,
             params,
             ret,
+            ret_ty,
             handle,
             boxed,
             red_arg,
@@ -635,7 +642,7 @@ impl Parse for Native {
             }
         }
         input.parse::<Token![->]>()?;
-        let ret = parse_ret(input)?;
+        let (ret, _) = parse_ret(input)?;
         let handle = if peek_kw(input, "via") {
             input.parse::<Ident>()?;
             Some(input.parse::<Type>()?)
@@ -1036,6 +1043,89 @@ fn expand_port(port: &Port) -> syn::Result<(Tokens, Vec<Ident>)> {
     Ok((out, symbols))
 }
 
+/// The `import!` item calling the compiled original of `port` (`slean_lean_<symbol>`, which the
+/// swap links renamed) with the port's own signature, so that a port can delegate to it: an
+/// instrumentation port (recording, say) runs exactly the compiled behavior.
+fn original_item(port: &Port) -> syn::Result<Tokens> {
+    let name = &port
+        .rust
+        .segments
+        .last()
+        .expect("a path has a last segment")
+        .ident;
+    let sym = LitStr::new(&format!("slean_lean_{}", port.symbol), port.symbol.span());
+    let lean = &port.lean;
+    let mut params = Vec::new();
+    let mut call = Vec::new();
+    let (mut slots, mut owned) = (0usize, Vec::new());
+    if let Some(h) = &port.handle {
+        params.push(quote!(m: &mut #h));
+    }
+    for p in &port.params {
+        let n = &p.name;
+        match &p.kind {
+            Kind::Void => {}
+            Kind::Erased(CTy::O) => call.push(quote!(_)),
+            Kind::Erased(_) => {
+                return Err(syn::Error::new(
+                    n.span(),
+                    "an erased scalar argument (no original import)",
+                ));
+            }
+            Kind::Slot { owned: o, .. } => {
+                if *o {
+                    owned.push(proc_macro2::Literal::usize_unsuffixed(slots));
+                }
+                slots += 1;
+            }
+            Kind::Scalar(c) | Kind::Enum { repr: c, .. } => {
+                let t = c.tokens();
+                params.push(quote!(#n: #t));
+                call.push(quote!(#n));
+            }
+            Kind::Bool => {
+                params.push(quote!(#n: bool));
+                call.push(quote!(#n));
+            }
+            Kind::Char => {
+                params.push(quote!(#n: char));
+                call.push(quote!(#n));
+            }
+            Kind::Object { ty, borrowed, .. } => {
+                if *borrowed {
+                    params.push(quote!(#n: &#ty));
+                } else {
+                    params.push(quote!(#n: #ty));
+                }
+                call.push(quote!(#n));
+            }
+        }
+    }
+    if port.handle.is_some() {
+        let k = proc_macro2::Literal::usize_unsuffixed(slots);
+        if owned.is_empty() {
+            call.push(quote!(m .. #k));
+        } else {
+            call.push(quote!(m .. #k owned(#(#owned),*)));
+        }
+    }
+    let rt = &port.ret_ty;
+    let ret = match &port.ret {
+        RetKind::Unit => quote!(::lean_obj::Obj),
+        RetKind::Eio(EioValue::Unit) => {
+            quote!(::core::result::Result<::lean_obj::Obj, ::lean_types::lean::exception::Exception>)
+        }
+        RetKind::Eio(_) => {
+            quote!(::core::result::Result<#rt, ::lean_types::lean::exception::Exception>)
+        }
+        _ => quote!(#rt),
+    };
+    Ok(quote! {
+        #[doc = concat!("The compiled original of `", #lean, "`.")]
+        pub fn #name(#(#params),*) -> #ret = #sym(#(#call),*);
+    })
+}
+
 fn expand_module(m: &Module) -> syn::Result<Tokens> {
     let ident = &m.ident;
     let name = &m.name;
@@ -1077,11 +1167,26 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
     let mt_s = mt.to_string();
     let mut ports = Tokens::new();
     let mut port_symbols = Vec::new();
+    let mut originals = Vec::new();
     for p in &m.ports {
         let (t, s) = expand_port(p)?;
         ports.extend(t);
         port_symbols.extend(s);
+        originals.push(original_item(p)?);
     }
+    let originals = if originals.is_empty() {
+        Tokens::new()
+    } else {
+        quote! {
+            /// The compiled originals of the ported declarations, typed as their ports, for ports
+            /// that delegate to them.
+            pub mod originals {
+                ::lean_obj::import! {
+                    #(#originals)*
+                }
+            }
+        }
+    };
     // After the original's initializer: its zero-initialized globals copied into the Rust ones, and
     // the constants defined in Rust stored (once, persistent, as Lean's initializer stores its
     // constants).
@@ -1133,6 +1238,7 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                 phases: runtime [#(#phase_rt),*], meta [#(#phase_meta),*];
                 globals: [#(#globals),*];
                 scalar_globals: [#(#scalar_names: #scalar_types),*];
+                ported_globals: [#(#gp_syms),*];
                 aliases: [#(#aliases),*];
                 runtime: |builtin| unsafe {
                     type Init = unsafe extern "C" fn(u8) -> O;
@@ -1175,6 +1281,7 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
             }
 
             #ports
+            #originals
         }
     })
 }
