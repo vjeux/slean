@@ -77,6 +77,20 @@ impl lean_obj::closure::MonadFamily for ParenthesizerFamily {
     type Handle<'a> = ParenthesizerM<'a>;
 }
 
+/// `Lean.Meta.Simp.SimpM := ReaderT MethodsRef $ ReaderT Simp.Context $ StateRefT Simp.State
+/// MetaM` (`Lean/Meta/Tactic/Simp/Types.lean`; `SimpM` here is Sym's). The `MethodsRef` is the `Methods` object itself
+/// (`MethodsRef.toMethods` is an `unsafeCast`).
+pub type MetaSimpM<'a> = ReaderLayer<
+    'a,
+    meta::tactic::simp::types::Methods,
+    Layer<'a, meta::tactic::simp::types::Context, meta::tactic::simp::types::State, MetaM<'a>>,
+>;
+/// The closure family of `Lean.Meta.Simp.SimpM` (simprocs, dischargers and `Methods`' fields are
+/// `SimpM` actions).
+pub struct MetaSimpFamily;
+impl lean_obj::closure::MonadFamily for MetaSimpFamily {
+    type Handle<'a> = MetaSimpM<'a>;
+}
 /// `SymM := ReaderT Sym.Context (StateRefT Sym.State MetaM)` (`Lean/Meta/Sym/SymM.lean`).
 pub type SymM<'a> = Layer<'a, meta::sym::sym_m::Context, meta::sym::sym_m::SymState, MetaM<'a>>;
 /// `GrindM := ReaderT MethodsRef (ReaderT Grind.Context (StateRefT Grind.State SymM))`

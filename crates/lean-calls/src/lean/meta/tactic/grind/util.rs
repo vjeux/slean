@@ -21,7 +21,7 @@ lean_obj::import! {
     /// `Lean.MVarId.clearImplDetails`
     pub fn clear_impl_details(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::lean::expr::MVarId, lean_types::lean::exception::Exception> = "l_Lean_MVarId_clearImplDetails"(mvar_id0, m..4);
     /// `Lean.Meta.Grind.reducePreMatchCond`
-    pub fn reduce_pre_match_cond(a0: lean_types::lean::expr::Expr, a1: &lean_obj::Obj, a2: &lean_types::lean::meta::tactic::simp::types::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::simp::types::State>, a4: &lean_types::lean::meta::basic::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::meta::transform::TransformStep, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_reducePreMatchCond";
+    pub fn reduce_pre_match_cond(m: &mut lean_types::monad::MetaSimpM<'_>, a0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::transform::TransformStep, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_reducePreMatchCond"(a0, m..7);
     /// `Lean.MVarId.betaReduce`
     pub fn beta_reduce(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::lean::expr::MVarId, lean_types::lean::exception::Exception> = "l_Lean_MVarId_betaReduce"(mvar_id0, m..4);
     /// `Lean.Meta.Grind.normalize`

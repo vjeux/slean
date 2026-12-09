@@ -476,6 +476,8 @@ pub(crate) const IMPORT_HANDLES: &[(&str, &str, usize, &str)] = &[
         4,
         "-c-c",
     ),
+    // `ReaderT MethodsRef $ ReaderT Simp.Context $ StateRefT Simp.State MetaM`.
+    ("Lean.Meta.Simp.SimpM", "MetaSimpM", 7, "--c-c-c"),
     ("Lean.Meta.Sym.SymM", "SymM", 6, "-r-c-c"),
     // Sym's simplifiers, `ReaderT MethodsRef (ReaderT Context (StateRefT State SymM))`: the
     // state's cache is keyed by pointer, so it is restored rather than compared.
