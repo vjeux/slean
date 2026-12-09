@@ -45,7 +45,7 @@ Lean's implementation (about 210k lines of Lean: elaborator, Meta, tactics, comp
 | FR8 | `review: each subsystem's optimization pass lands with same-machine Mathlib numbers` | review |
 | FR9 | `xtask port-reach --check` (no reference to a ported original; lists inlined copies); `xtask record-added` (each def, theorem and structure command records the constants it adds, through registerConstAdded reached from addDeclCore inside Lean.Environment) | integration |
 | FR10 | `digests_cost_the_change`; `nested_checked_calls_run_one_side` | unit |
-| FR11 | `sharing_does_not_change_the_digest` (a pending and a finished task); `oracle lean-tests --landing-gate --gate-check Lean.AuxRecursor` (markAuxRecursor's results with compiler.postponeCompile off: tests/compile/arity_bug1.lean and 41 other items) | unit, integration |
+| FR11 | `sharing_does_not_change_the_digest` (a pending and a finished task, promises); `refs_in_states_are_digested_once_per_pair`; `oracle lean-tests --landing-gate --gate-check Lean.AuxRecursor` (markAuxRecursor's results with compiler.postponeCompile off: tests/compile/arity_bug1.lean and 41 other items) | unit, integration |
 | FR12 | `check_mode_samples_calls_per_function` | unit |
 | FR13 | `check_mode_skips_the_imports` | unit |
 | FR14 | `caches_are_not_compared` | unit |

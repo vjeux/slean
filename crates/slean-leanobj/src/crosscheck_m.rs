@@ -154,6 +154,9 @@ pub unsafe fn compare(
         let start = heartbeats();
         let r_port = port::as_side(port::Side::Port, &port);
         let h_port = heartbeats() - start;
+        // A ref or thunk both runs' values and states reach is digested once, at the port's
+        // turn: other threads change their contents in between (spec 002 FR11).
+        crate::crosscheck::begin_pair();
         let words_port = serialize_value(r_port);
         let states_port = serialize_states(refs, &snapshot);
         // Under SLEAN_RUST_CHECK_VERBOSE, the port's final states are kept to locate a difference.
@@ -176,8 +179,10 @@ pub unsafe fn compare(
         }
         let r_lean = port::as_side(port::Side::Lean, lean);
         let h_lean = heartbeats() - start;
+        crate::crosscheck::second_of_pair();
         let words_lean = serialize_value(r_lean);
         let states_lean = serialize_states(refs, &snapshot);
+        crate::crosscheck::end_pair();
         // A heartbeat difference is confirmed by one more run of the port from the same state
         // (see `port::warm_heartbeats`: the first use of a shared closed term allocates in
         // whichever implementation runs first); Lean's resulting state is put back after it.
@@ -700,14 +705,15 @@ mod tests {
         panic!("lean_io_eprintln is defined by Lean's Init, not linked into unit tests")
     }
 
-    /// A state `{ n : Nat, log : List Nat }` (a 2-field constructor).
-    unsafe fn state(n: usize, log: *mut lean_object) -> *mut lean_object {
-        unsafe {
+    /// A state `{ n : Nat, log : List Nat }` (a 2-field constructor; in the callers' unsafe
+    /// blocks).
+    macro_rules! state {
+        ($n:expr, $log:expr) => {{
             let s = lean_alloc_ctor(0, 2, 0);
-            lean_ctor_set(s, 0, lean_box(n));
-            lean_ctor_set(s, 1, log);
+            lean_ctor_set(s, 0, lean_box($n));
+            lean_ctor_set(s, 1, $log);
             s
-        }
+        }};
     }
 
     /// `x :: l` (in the callers' unsafe blocks).
@@ -738,12 +744,39 @@ mod tests {
             let log = lean_ctor_get(s, 1);
             lean_inc(log);
             lean_dec(s);
-            let s2 = state(n + k, cons!(n, log));
+            let s2 = state!(n + k, cons!(n, log));
             lean_dec(lean_st_ref_put(r, s2));
             for _ in 0..extra {
                 lean_dec(ok!(lean_box(0)));
             }
             ok!(lean_box(n))
+        }
+    }
+
+    /// spec 002 FR11: a ref both runs' states reach is digested once per pair, at the port's
+    /// turn: contents another thread changes in between (here, the second run) do not differ.
+    #[test]
+    fn refs_in_states_are_digested_once_per_pair() {
+        unsafe {
+            let shared = lean_st_mk_ref(lean_box(1));
+            let r = lean_st_mk_ref(lean_box(0));
+            let set = |touch: bool| {
+                if touch {
+                    lean_dec(lean_st_ref_put(shared, lean_box(2)));
+                }
+                lean_inc(shared);
+                let s = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(s, 0, shared);
+                lean_dec(lean_st_ref_put(r, s));
+                ok!(lean_box(0))
+            };
+            let c = compare(&[r], &[], || set(false), || set(true));
+            assert!(
+                c.mismatches.is_empty(),
+                "the ref is digested at the port's turn"
+            );
+            lean_dec(r);
+            lean_dec(shared);
         }
     }
 
@@ -782,7 +815,7 @@ mod tests {
     /// call).
     fn run(port_k: usize, port_extra: usize) -> (usize, Vec<Mismatch>) {
         unsafe {
-            let r = lean_st_mk_ref(state(5, lean_box(0)));
+            let r = lean_st_mk_ref(state!(5, lean_box(0)));
             let c = compare(&[r], &[], || step(r, port_k, port_extra), || step(r, 1, 0));
             let v = lean_unbox(lean_ctor_get(c.result, 0));
             lean_dec(c.result);
@@ -825,7 +858,7 @@ mod tests {
     #[test]
     fn owned_arguments_get_one_reference_per_run() {
         unsafe {
-            let r = lean_st_mk_ref(state(0, lean_box(0)));
+            let r = lean_st_mk_ref(state!(0, lean_box(0)));
             let arg = cons!(7, lean_box(0));
             // Our own reference, to observe the count afterwards; the caller's is the other.
             lean_inc(arg);
