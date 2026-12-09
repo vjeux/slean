@@ -225,3 +225,5 @@ Lean.Elab.Term.tryPostpone = term::term_elab_m::try_postpone
 # pending (batch off until the landing gate): Lean.Elab.Term.isMVarApp = term::term_elab_m::is_mvar_app
 # pending (batch off until the landing gate): Lean.Elab.Term.tryPostponeIfMVar = term::term_elab_m::try_postpone_if_mvar
 # pending (batch off until the landing gate): Lean.Elab.Term.tryPostponeIfNoneOrMVar = term::term_elab_m::try_postpone_if_none_or_mvar
+# pending (batch off until the landing gate): Lean.MacroScopesView.equalScope = util::macro_scopes_view_equal_scope
+# pending (batch off until the landing gate): Lean.Elab.getBetterRef = util::get_better_ref

@@ -39,6 +39,7 @@ pub mod pre_definition {
     }
 }
 pub mod rec_app_syntax;
+pub mod util;
 pub mod term {
     pub mod term_elab_m;
 }
