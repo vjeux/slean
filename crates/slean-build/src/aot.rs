@@ -111,14 +111,23 @@ fn trace_reads(trace: &Value, ir_hash: &str, compiler: &str) -> Option<Vec<(Name
         .collect()
 }
 
-/// At startup, with `SLEAN_AOT=1`: notes the package library directories of `LEAN_PATH` that
-/// have an ahead-of-time library ([`aot::register`]: one `stat` each). Loading is opt-in while
-/// native code is an optimization behind a switch (slean's default is the interpreter): a library
-/// built for one run never changes what a default run executes. A library is loaded only once
-/// modules of it are imported and all of those are current ([`note_import`],
-/// [`aot::ensure_loaded`]); `SLEAN_AOT_VERBOSE=1` says what was decided.
+/// Whether AOT libraries are built and loaded: unless `SLEAN_AOT=0` (spec 015 FR4, DEC-1).
+pub fn aot_enabled() -> bool {
+    enabled_by(std::env::var_os("SLEAN_AOT").as_deref())
+}
+
+/// [`aot_enabled`] for a value of `SLEAN_AOT`.
+fn enabled_by(v: Option<&std::ffi::OsStr>) -> bool {
+    v.is_none_or(|v| v != "0")
+}
+
+/// At startup, unless `SLEAN_AOT=0`: notes the package library directories of `LEAN_PATH` that
+/// have an ahead-of-time library ([`aot::register`]: one `stat` each). A library is loaded only
+/// once modules of it are imported and all of those are current ([`note_import`],
+/// [`aot::ensure_loaded`]), so every result is the interpreter's (spec 015 FR1);
+/// `SLEAN_AOT_VERBOSE=1` says what was decided.
 pub fn load_from_env() {
-    if std::env::var_os("SLEAN_AOT").is_none_or(|v| v != "1") {
+    if !aot_enabled() {
         return;
     }
     let Some(lp) = std::env::var_os("LEAN_PATH") else {
@@ -425,5 +434,15 @@ mod tests {
         assert_eq!(trace_reads(&t, "h2", "c1"), None);
         assert_eq!(trace_reads(&t, "h1", "c2"), None);
         assert_eq!(trace_reads(&json!({"ir": "h1"}), "h1", "c1"), None);
+    }
+
+    /// spec 015 FR4: AOT libraries are built and loaded by default, and not with `SLEAN_AOT=0`.
+    #[test]
+    fn aot_is_on_unless_slean_aot_is_zero() {
+        use std::ffi::OsStr;
+        assert!(enabled_by(None));
+        assert!(enabled_by(Some(OsStr::new("1"))));
+        assert!(enabled_by(Some(OsStr::new(""))));
+        assert!(!enabled_by(Some(OsStr::new("0"))));
     }
 }

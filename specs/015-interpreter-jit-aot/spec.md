@@ -30,7 +30,7 @@ slean-ir runs compiled Lean IR in place of Lean's C++ interpreter (`ir_interpret
 | FR1 | `oracle lean-tests` | integration |
 | FR2 | `oracle heartbeats` | integration |
 | FR3 | TODO: a unit test that the JIT stays off without `SLEAN_JIT`; `oracle lean-tests` with `SLEAN_JIT=1 SLEAN_JIT_THRESHOLD=1` | unit, integration |
-| FR4 | TODO: a unit test of slean-build's AOT loading by default and with `SLEAN_AOT=0`; `oracle lean-tests`; `oracle mathlib-modules` | unit, integration, corpus |
+| FR4 | slean-build `aot::tests::aot_is_on_unless_slean_aot_is_zero`; `oracle lean-tests`; `oracle mathlib-modules` | unit, integration, corpus |
 | FR5 | TODO: a unit test in which two threads use a JIT-loaded constant while another loads it | unit |
 | FR6 | `oracle lean-tests` (tests/pkg/user_attr, with `SLEAN_JIT=1 SLEAN_JIT_THRESHOLD=1`) | integration |
 

@@ -18,9 +18,9 @@ options:
   -j <n>            parallel jobs (default: the number of cores)
   -H, --rehash      rehash outputs instead of trusting `.hash` files
   --no-build        fail if anything is out of date
-  --aot             also compile the packages' modules to native code (slean-ir, Cranelift)
-                    into `<root>/.lake/build/slean/lib<root>.slean.so`, which slean loads with
-                    SLEAN_AOT=1 while every module's IR is unchanged
+  --aot             compile the packages' modules to native code (slean-ir, Cranelift), the
+                    default unless SLEAN_AOT=0, into `<root>/.lake/build/slean/lib<root>.slean.so`,
+                    which slean loads (unless SLEAN_AOT=0) while every module's IR is unchanged
   --dry-run         compute every module's trace and compare it with its `.trace` file,
                     without building or writing anything
   -v, --verbose     print every module's depHash
@@ -85,7 +85,8 @@ pub fn main(args: &[String]) -> i32 {
     let mut dir = PathBuf::from(".");
     let mut targets = Vec::new();
     let mut critical_path = false;
-    let mut aot = false;
+    // spec 015 FR4: the AOT library is built unless `SLEAN_AOT=0`.
+    let mut aot = crate::aot::aot_enabled();
     let mut opts = BuildOptions {
         jobs: default_jobs(),
         rehash: false,

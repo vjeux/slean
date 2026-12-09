@@ -140,7 +140,8 @@ fn main() {
         }
         _ => {}
     }
-    // Native code of the packages, from `slean build --aot`: decided from the imported modules.
+    // Native code of the packages, from `slean build` (unless SLEAN_AOT=0): decided from the
+    // imported modules (spec 015 FR4).
     slean_build::aot::load_from_env();
     slean_olean_abi::externs::set_olean_read_hook(slean_build::aot::note_import);
     match slean_frontend::lean_main_with(&args) {
