@@ -241,3 +241,5 @@ Lake.Toml.ppKey = toml::value::pp_key
 Lake.LeanLib.libName = config::lean_lib::lib_name
 Lake.LeanLib.isPlugin = config::lean_lib::is_plugin
 Lake.formatCycle = util::cycle::format_cycle
+# pending (batch off until the landing gate): Lake.ModuleOutputDescrs.oleanParts = build::module_artifacts::olean_parts
+# pending (batch off until the landing gate): Lake.ModuleOutputArtifacts.descrs = build::module_artifacts::descrs
