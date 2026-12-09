@@ -31,6 +31,7 @@ mod port_skeleton;
 mod porting;
 mod prepush;
 mod push;
+mod ra;
 mod record_added;
 mod rt;
 mod rust_bisect;
@@ -66,6 +67,7 @@ fn usage() -> String {
         perf::USAGE,
         porting::USAGE,
         prepush::USAGE,
+        ra::USAGE,
         push::USAGE,
         images_aot_check::USAGE,
         gen_check::USAGE,
@@ -128,6 +130,7 @@ fn main() {
         Some("porting") => porting::run(args),
         Some("pre-push") => prepush::run(args),
         Some("push") => push::run(args),
+        Some("ra") => ra::main(&args.collect::<Vec<_>>()),
         Some("images-aot-check") => images_aot_check::run(args),
         Some("gen-check") => gen_check::run(args),
         Some("grammar-gen") => grammar_gen::run(args),
