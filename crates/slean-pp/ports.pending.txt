@@ -7,3 +7,6 @@ Lean.PrettyPrinter.Delaborator.annotateTermInfo = delab_basic::entries3::annotat
 Lean.PrettyPrinter.Delaborator.annotateTermInfoUnlessAnnotated = delab_basic::entries3::annotate_term_info_unless_annotated
 Lean.PrettyPrinter.Delaborator.withAnnotateTermInfo = delab_basic::entries3::with_annotate_term_info
 Lean.PrettyPrinter.Delaborator.withAnnotateTermInfoUnlessAnnotated = delab_basic::entries3::with_annotate_term_info_unless_annotated
+Lean.PrettyPrinter.Delaborator.delab = delab_basic::entries4::delab
+Lean.PrettyPrinter.Delaborator.delabFor = delab_basic::entries4::delab_for
+Lean.PrettyPrinter.Delaborator.shouldOmitProof = delab_basic::entries4::should_omit_proof

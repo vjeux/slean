@@ -485,3 +485,275 @@ pub mod entries3 {
         super::annotate_term_info_unless_annotated(m, stx)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// The main loop: `delab`, `delabFor`, `shouldOmitProof`
+
+use lean_types::init::prelude::{
+    PosRaw, PosRawApi, Preresolved, PreresolvedApi, SubstringRaw, SubstringRawApi,
+};
+use lean_types::lean::message::{MessageData, MessageDataApi};
+use lean_types::lean::pretty_printer::delaborator::basic::OmissionReasonApi;
+
+type R<T> = Result<T, Exception>;
+
+fn delab_failure_idx() -> usize {
+    lean_calls::lean::pretty_printer::delaborator::basic::DELAB_FAILURE_ID
+        .get()
+        .idx()
+        .to_small()
+        .unwrap_or(usize::MAX)
+}
+
+/// `failure`.
+fn failure<T: Value>(m: &mut DelabM<'_>) -> R<T> {
+    lean_calls::lean::pretty_printer::delaborator::basic::failure(m)
+}
+
+/// `d₁ <|> d₂` (`Delaborator.orElse`): `d₂` when `d₁` throws the delaborator's failure.
+pub fn or_else<T>(
+    m: &mut DelabM<'_>,
+    d1: impl FnOnce(&mut DelabM<'_>) -> R<T>,
+    d2: impl FnOnce(&mut DelabM<'_>) -> R<T>,
+) -> R<T> {
+    lean_obj::except::catch_internal_id(m, delab_failure_idx(), d1, |m, _| d2(m))
+}
+
+/// `descend child childIdx x`.
+pub fn descend<T>(
+    m: &mut DelabM<'_>,
+    child: Expr,
+    idx: usize,
+    x: impl FnOnce(&mut DelabM<'_>) -> R<T>,
+) -> R<T> {
+    use lean_types::lean::sub_expr::SubExpr;
+    let ctx = m.ctx().clone();
+    let pos = ctx
+        .sub_expr()
+        .pos()
+        .mul(&Nat::small(4))
+        .add(&Nat::small(idx));
+    let ctx2 = ctx.with_sub_expr(SubExpr::mk(child, pos));
+    m.with_ctx(&ctx2, |m| x(m))
+}
+
+/// `withType x`: `x` on the type of the current subexpression, at its phantom type position.
+pub fn with_type<T>(m: &mut DelabM<'_>, x: impl FnOnce(&mut DelabM<'_>) -> R<T>) -> R<T> {
+    let e = get_expr(m);
+    let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e)?;
+    descend(m, ty, 3, x)
+}
+
+/// `withIncDepth act`.
+pub fn with_inc_depth<T>(m: &mut DelabM<'_>, x: impl FnOnce(&mut DelabM<'_>) -> R<T>) -> R<T> {
+    let ctx = m.ctx().clone();
+    let d = ctx.depth().add(&Nat::small(1));
+    let ctx2 = ctx.with_depth(d);
+    m.with_ctx(&ctx2, |m| x(m))
+}
+
+/// `shouldOmitProof e`: a proof that is not shallow, unless `pp.proofs`.
+pub fn should_omit_proof(m: &mut DelabM<'_>, e: &Expr) -> R<bool> {
+    if lean_calls::lean::expr::is_atomic(e) {
+        return Ok(false);
+    }
+    let opts = get_options_at_curr_pos(m)?;
+    if crate::delab_options::get_pp_proofs(&opts) {
+        return Ok(false);
+    }
+    let e2 = e.clone();
+    let is_proof = lean_obj::except::try_catch(
+        m,
+        |m| lean_calls::lean::meta::infer_type::is_proof(m.inner_mut(), e2),
+        |_, _| Ok(false),
+    )?;
+    if !is_proof {
+        return Ok(false);
+    }
+    let opts = get_options_at_curr_pos(m)?;
+    Ok(!is_shallow_expression(
+        &crate::delab_options::get_pp_proofs_threshold(&opts),
+        e,
+    ))
+}
+
+fn env(m: &DelabM<'_>) -> lean_types::lean::environment::LeanEnvironment {
+    m.inner().inner().with_state(|s| s.env().clone())
+}
+
+/// `delabFor k`: the delaborators registered for `k`, then for its root.
+pub fn delab_for(m: &mut DelabM<'_>, k: &Name) -> R<TSyntax> {
+    if lean_calls::lean::data::name::is_anonymous(k) {
+        return failure(m);
+    }
+    or_else(
+        m,
+        |m| {
+            let vals = lean_calls::lean::keyed_decls_attribute::get_values(
+                lean_calls::lean::pretty_printer::delaborator::basic::DELAB_ATTRIBUTE.get(),
+                env(m),
+                k,
+            );
+            let ds: Vec<Obj> = vals.iter().cloned().collect();
+            let stx = first_m(m, &ds)?;
+            annotate_term_info_unless_annotated(m, stx)
+        },
+        |m| {
+            if lean_calls::lean::data::name::is_atomic(k) {
+                failure(m)
+            } else {
+                delab_for(m, &lean_calls::init::meta::defs::get_root(k))
+            }
+        },
+    )
+}
+
+/// `ds.firstM id`.
+fn first_m(m: &mut DelabM<'_>, ds: &[Obj]) -> R<TSyntax> {
+    match ds.split_first() {
+        None => failure(m),
+        Some((d, rest)) => or_else(
+            m,
+            |m| {
+                lean_obj::closure::Closure::from_obj(d.clone())
+                    .call(m, Vec::new())
+                    .map(TSyntax::from_obj)
+                    .map_err(Exception::from_obj)
+            },
+            |m| first_m(m, rest),
+        ),
+    }
+}
+
+/// `($x : $y)`, the hygienic quotation `delab` builds: a `hygienicLParen` whose `hygieneInfo`
+/// ident carries the quotation's macro scope and the namespaces open at its site.
+fn type_ascription(m: &DelabM<'_>, x: TSyntax, y: TSyntax) -> TSyntax {
+    let core = m.inner().inner().ctx();
+    let info = lean_calls::init::prelude::from_ref(core.r#ref(), false);
+    let cold = core.to_cold();
+    let val = lean_calls::init::prelude::lean_add_macro_scope(
+        cold.quot_context().clone(),
+        Name::anonymous(),
+        cold.curr_macro_scope().clone(),
+    );
+    let ns = |parts: &[&str]| Preresolved::namespace(name(parts));
+    let preresolved = lean_types::List::from_vec(vec![
+        ns(&["Lean", "PrettyPrinter", "Delaborator"]),
+        ns(&["Lean", "PrettyPrinter", "Delaborator", "SubExpr"]),
+        ns(&["Lean", "SubExpr"]),
+        ns(&["Lean", "Meta"]),
+    ]);
+    let empty = SubstringRaw::mk(
+        LString::new(""),
+        PosRaw::mk(Nat::small(0)),
+        PosRaw::mk(Nat::small(0)),
+    );
+    let id = Syntax::ident(info.clone(), empty, val, preresolved);
+    let arr = |v: Vec<Syntax>| lean_obj::LArray::from_vec(v);
+    let hyg = Syntax::node(info.clone(), name(&["hygieneInfo"]), arr(vec![id]));
+    let lp = Syntax::node(
+        info.clone(),
+        name(&["Lean", "Parser", "Term", "hygienicLParen"]),
+        arr(vec![Syntax::atom(info.clone(), LString::new("(")), hyg]),
+    );
+    let ty = Syntax::node(info.clone(), name(&["null"]), arr(vec![y.raw().clone()]));
+    TSyntax::mk(Syntax::node(
+        info.clone(),
+        name(&["Lean", "Parser", "Term", "typeAscription"]),
+        arr(vec![
+            lp,
+            x.raw().clone(),
+            Syntax::atom(info.clone(), LString::new(":")),
+            ty,
+            Syntax::atom(info, LString::new(")")),
+        ]),
+    ))
+}
+
+/// `throwError "don't know how to delaborate `{k}`"` in `MetaM`.
+fn throw_dont_know<T>(m: &mut DelabM<'_>, k: &Name) -> R<T> {
+    use slean_core::rt::trace::TraceM;
+    let text = |s: &str| {
+        slean_core::rt::message::of_format(lean_types::init::data::format::basic::Format::text(
+            LString::new(s),
+        ))
+    };
+    let msg = MessageData::compose(
+        MessageData::compose(
+            text("don't know how to delaborate `"),
+            slean_core::rt::message::of_format(
+                lean_types::init::data::format::basic::Format::text(
+                    lean_calls::init::data::to_string::name::to_string(k.clone(), true),
+                ),
+            ),
+        ),
+        text("`"),
+    );
+    let r = m.inner().inner().ctx().r#ref().clone();
+    let msg = m.inner_mut().add_message_context(msg)?;
+    Err(Exception::error(r, msg))
+}
+
+/// `delab`: the delaborator's main loop.
+pub fn delab(m: &mut DelabM<'_>) -> R<TSyntax> {
+    lean_calls::lean::core_m::check_system(m.inner_mut().inner_mut(), LString::new("delab"))?;
+    let steps = m.with_state(|s| s.steps().clone());
+    let opts = get_options_at_curr_pos(m)?;
+    if steps >= crate::delab_options::get_pp_max_steps(&opts) {
+        return omission(m, &OmissionReason::max_steps());
+    }
+    m.state().update(|s| {
+        let n = s.steps().add(&Nat::small(1));
+        s.with_steps(n)
+    });
+    let e = get_expr(m);
+    if should_omit_expr(m, &e)? {
+        return omission(m, &OmissionReason::deep());
+    }
+    if should_omit_proof(m, &e)? {
+        let pf = omission(m, &OmissionReason::proof())?;
+        let opts = get_options_at_curr_pos(m)?;
+        if crate::delab_options::get_pp_proofs_with_type(&opts) {
+            let stx = with_type(m, delab)?;
+            let q = type_ascription(m, pf, stx);
+            return annotate_cur_pos(m, q);
+        }
+        return Ok(pf);
+    }
+    let k = get_expr_kind(m)?;
+    let stx = with_inc_depth(m, |m| {
+        or_else(m, |m| delab_for(m, &k), |m| throw_dont_know(m, &k))
+    })?;
+    let opts = get_options_at_curr_pos(m)?;
+    let ascribe = crate::delab_options::get_pp_analyze_type_ascriptions(&opts)
+        && {
+            let opts = get_options_at_curr_pos(m)?;
+            crate::delab_options::get_pp_analysis_needs_type(&opts)
+        }
+        && !lean_calls::lean::expr::is_m_data(&e);
+    if ascribe {
+        let ty = with_type(m, delab)?;
+        let q = type_ascription(m, stx, ty);
+        annotate_cur_pos(m, q)
+    } else {
+        Ok(stx)
+    }
+}
+
+/// Port entries of the main loop.
+pub mod entries4 {
+    use super::*;
+
+    /// `delab`.
+    pub fn delab(m: &mut DelabM<'_>) -> R<TSyntax> {
+        super::delab(m)
+    }
+    /// `delabFor`.
+    pub fn delab_for(m: &mut DelabM<'_>, k: Name) -> R<TSyntax> {
+        super::delab_for(m, &k)
+    }
+    /// `shouldOmitProof`.
+    pub fn should_omit_proof(m: &mut DelabM<'_>, e: Expr) -> R<bool> {
+        super::should_omit_proof(m, &e)
+    }
+}
