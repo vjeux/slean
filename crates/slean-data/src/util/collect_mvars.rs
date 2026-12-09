@@ -1,0 +1,89 @@
+//! Lean/Util/CollectMVars.lean: the expression metavariables of an expression, in first-visit
+//! order (with repetitions only across separate calls), skipping subterms without metavariables
+//! and subterms already visited.
+
+use lean_containers::HashSetExt;
+use lean_obj::{LArray, Value};
+use lean_types::lean::expr::{Expr, ExprView, MVarId};
+use lean_types::lean::util::collect_m_vars::{State, StateApi};
+use lean_types::lean_std::data::hash_set::basic::HashSet;
+use lean_types::prelude::*;
+
+/// The state's fields, owned (in place when the state is exclusive).
+struct St {
+    visited: HashSet<Expr>,
+    result: LArray<MVarId>,
+}
+
+impl St {
+    fn of(s: State) -> St {
+        let mut o = s.into_obj();
+        let mut m = o.make_mut().expect("a CollectMVars.State");
+        St {
+            visited: HashSet::from_obj(m.take(0)),
+            result: LArray::from_obj(m.take(1)),
+        }
+    }
+    fn state(self) -> State {
+        State::mk(self.visited, self.result)
+    }
+    fn visit(&mut self, e: &Expr) {
+        if !e.has_expr_mvar() || self.visited.contains(e) {
+            return;
+        }
+        let v = std::mem::replace(&mut self.visited, HashSet::empty());
+        self.visited = v.insert(e.clone());
+        self.main(e);
+    }
+    fn main(&mut self, e: &Expr) {
+        match e.view() {
+            ExprView::Proj { r#struct, .. } => self.visit(r#struct),
+            ExprView::ForallE {
+                binder_type, body, ..
+            }
+            | ExprView::Lam {
+                binder_type, body, ..
+            } => {
+                self.visit(binder_type);
+                self.visit(body);
+            }
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => {
+                self.visit(r#type);
+                self.visit(value);
+                self.visit(body);
+            }
+            ExprView::App { r#fn, arg } => {
+                self.visit(r#fn);
+                self.visit(arg);
+            }
+            ExprView::Mdata { expr, .. } => self.visit(expr),
+            ExprView::Mvar { mvar_id } => {
+                let r = std::mem::replace(&mut self.result, LArray::new());
+                self.result = r.push(mvar_id.clone());
+            }
+            _ => {}
+        }
+    }
+}
+
+/// `visit e s`.
+pub fn visit(e: Expr, s: State) -> State {
+    let mut st = St::of(s);
+    st.visit(&e);
+    st.state()
+}
+/// `main e s`.
+pub fn main(e: Expr, s: State) -> State {
+    let mut st = St::of(s);
+    st.main(&e);
+    st.state()
+}
+/// `Expr.collectMVars s e`: `visit e s`.
+pub fn collect_mvars(s: State, e: Expr) -> State {
+    visit(e, s)
+}
