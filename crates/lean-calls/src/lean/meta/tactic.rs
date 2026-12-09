@@ -17,6 +17,7 @@ pub mod independent_of;
 pub mod induction;
 pub mod injection;
 pub mod intro;
+pub mod norm_cast;
 pub mod refl;
 pub mod repeat;
 pub mod rfl;

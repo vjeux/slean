@@ -19,6 +19,7 @@ pub mod induction;
 pub mod injection;
 pub mod intro;
 pub mod lets;
+pub mod norm_cast;
 pub mod refl;
 pub mod rename;
 pub mod repeat;

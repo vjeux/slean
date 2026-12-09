@@ -18,6 +18,7 @@ pub mod injection;
 pub mod lets;
 pub mod location;
 pub mod monotonicity;
+pub mod norm_cast;
 pub mod rcases;
 pub mod repeat;
 pub mod rewrite;

@@ -113,6 +113,9 @@ Lean.Meta.Iterator
 Lean.Meta.Tactic.IndependentOf
 Lean.Meta.Tactic.Backtrack
 Lean.Elab.Tactic.Monotonicity
+Lean.Meta.CoeAttr
+Lean.Meta.Tactic.NormCast
+Lean.Elab.Tactic.NormCast
 Lean.Meta.MatchUtil
 Lean.Meta.LetToHave
 Init.Meta.Defs
@@ -338,6 +341,5 @@ Lean.Data.Json.Parser
 # Runtime's Delaborator port, in DelabM's handle form.
 Lean.PrettyPrinter.Delaborator.Basic
 Lean.Meta.Tactic.Grind.CasesMatch
-Lean.Meta.Match.MatchEqs
 # olean/db: the environment batch (Lean.Environment's instantiate*LevelParams, Lean.CoreM, Lean.MonadEnv callees)
 Lean.Util.InstantiateLevelParams

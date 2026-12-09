@@ -61,6 +61,8 @@ pub fn init_ports() {
         meta::tactic::split_if::init();
         meta::tactic::split::init();
         elab::tactic::monotonicity::init();
+        meta::tactic::norm_cast::init();
+        elab::tactic::norm_cast::init();
         elab::tactic::location::init();
         elab::tactic::injection::init();
         elab::tactic::induction::init();

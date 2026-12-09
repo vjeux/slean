@@ -6,6 +6,7 @@ pub mod basic;
 pub mod binder_name_hint;
 pub mod check;
 pub mod coe;
+pub mod coe_attr;
 pub mod collect_m_vars;
 pub mod congr_theorems;
 pub mod constructions;
