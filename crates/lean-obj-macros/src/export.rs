@@ -844,6 +844,98 @@ fn call_body(
     })
 }
 
+/// `slean_orig_<symbol>`: the compiled original of a port's full form, with the full form's C
+/// signature, for check mode's Lean side and the typed `originals`. With a `_redArg` form, it
+/// calls the original `_redArg` body with the kept arguments, reconciling ownership as the
+/// compiled full form does (whose body is only that call, which with weak originals would reach
+/// the port's own `_redArg` entry: spec 002 DEC-8): dropped owned arguments released first, an
+/// argument the full form borrows but `_redArg` owns retained, one the full form owns but
+/// `_redArg` borrows released after.
+fn original_fn(port: &Port, cps: &[(Ident, CTy)]) -> syn::Result<Tokens> {
+    let o = format_ident!("slean_orig_{}", port.symbol);
+    let c_ret_t = port.ret.cty().tokens();
+    let decl: Vec<Tokens> = cps
+        .iter()
+        .map(|(n, t)| {
+            let t = t.tokens();
+            quote!(#n: #t)
+        })
+        .collect();
+    let Some(red) = &port.red_arg else {
+        let types: Vec<Tokens> = cps.iter().map(|(_, t)| t.tokens()).collect();
+        let names: Vec<&Ident> = cps.iter().map(|(n, _)| n).collect();
+        let sym = port.symbol.to_string();
+        return Ok(quote! {
+            #[unsafe(no_mangle)]
+            pub unsafe extern "C" fn #o(#(#decl),*) -> #c_ret_t {
+                static ORIGINAL: ::core::sync::atomic::AtomicUsize = ::core::sync::atomic::AtomicUsize::new(0);
+                type F = unsafe extern "C" fn(#(#types),*) -> #c_ret_t;
+                // SAFETY: the original, linked as `slean_lean_<symbol>`, has this C signature.
+                unsafe { ::slean_leanobj::port::original_cached::<F>(&ORIGINAL, #sym)(#(#names),*) }
+            }
+        });
+    };
+    let object = |p: &Param| matches!(p.kind, Kind::Slot { .. } | Kind::Object { .. });
+    let owned_full = |p: &Param| {
+        matches!(
+            p.kind,
+            Kind::Slot { owned: true, .. }
+                | Kind::Object {
+                    borrowed: false,
+                    ..
+                }
+        )
+    };
+    let (mut kept_names, mut kept_types) = (Vec::new(), Vec::new());
+    let (mut before, mut after) = (Vec::new(), Vec::new());
+    let mut kept = std::collections::BTreeSet::new();
+    for rp in &red.params {
+        let RedParam::Kept { name, borrowed } = rp else {
+            continue;
+        };
+        let p = port
+            .params
+            .iter()
+            .find(|p| &p.name == name)
+            .ok_or_else(|| syn::Error::new(name.span(), "not an argument of the full form"))?;
+        kept.insert(name.to_string());
+        kept_names.push(name.clone());
+        kept_types.push(p.kind.cty().tokens());
+        if object(p) {
+            match (owned_full(p), !*borrowed) {
+                (true, false) => after.push(quote!(::slean_rt::lean::lean_dec(#name);)),
+                (false, true) => before.push(quote!(::slean_rt::lean::lean_inc(#name);)),
+                _ => {}
+            }
+        }
+    }
+    let mut released = Vec::new();
+    for p in &port.params {
+        if object(p) && owned_full(p) && !kept.contains(&p.name.to_string()) {
+            let n = &p.name;
+            released.push(quote!(::slean_rt::lean::lean_dec(#n);));
+        }
+    }
+    let rsym = red.symbol.to_string();
+    Ok(quote! {
+        #[unsafe(no_mangle)]
+        #[allow(unused_variables)]
+        pub unsafe extern "C" fn #o(#(#decl),*) -> #c_ret_t {
+            static ORIGINAL: ::core::sync::atomic::AtomicUsize = ::core::sync::atomic::AtomicUsize::new(0);
+            type F = unsafe extern "C" fn(#(#kept_types),*) -> #c_ret_t;
+            // SAFETY: the `_redArg` original (`slean_lean_<redArg symbol>`) takes the kept
+            // arguments with these C types; each owned reference is released or passed on once.
+            unsafe {
+                #(#released)*
+                #(#before)*
+                let r = ::slean_leanobj::port::original_cached::<F>(&ORIGINAL, #rsym)(#(#kept_names),*);
+                #(#after)*
+                r
+            }
+        }
+    })
+}
+
 /// One C entry: `symbol` with parameters `cps` (name, C type), the original's arguments in order,
 /// the Rust call's body, and the owned and state-cell arguments the check needs.
 fn entry(
@@ -882,6 +974,15 @@ fn entry(
             // signature.
             let lean = move || unsafe { #o(#(#names),*) };
         },
+        // The full form: the compiled original through `slean_orig_<symbol>` (`original_fn`),
+        // which goes to the `_redArg` body when there is one.
+        None if symbol == &port.symbol => {
+            let o = format_ident!("slean_orig_{}", port.symbol);
+            quote! {
+                // SAFETY: `slean_orig_<symbol>` has the full form's C signature.
+                let lean = move || unsafe { #o(#(#names),*) };
+            }
+        }
         None => quote! {
             static ORIGINAL: ::core::sync::atomic::AtomicUsize = ::core::sync::atomic::AtomicUsize::new(0);
             type F = unsafe extern "C" fn(#(#types),*) -> #c_ret_t;
@@ -1031,6 +1132,9 @@ fn expand_port(port: &Port) -> syn::Result<(Tokens, Vec<Ident>)> {
         &cells,
         &restored,
     )?);
+    if port.hook.is_none() {
+        out.extend(original_fn(port, &cps)?);
+    }
     symbols.push(port.symbol.clone());
     if let Some(b) = &port.boxed {
         let ps: Vec<(Ident, CTy, bool, bool)> = port
@@ -1122,8 +1226,8 @@ fn expand_port(port: &Port) -> syn::Result<(Tokens, Vec<Ident>)> {
     Ok((out, symbols))
 }
 
-/// The `import!` item calling the compiled original of `port` (`slean_lean_<symbol>`, which the
-/// swap links renamed) with the port's own signature, so that a port can delegate to it: an
+/// The `import!` item calling the compiled original of `port` (`slean_orig_<symbol>`, see
+/// [`original_fn`]) with the port's own signature, so that a port can delegate to it: an
 /// instrumentation port (recording, say) runs exactly the compiled behavior.
 fn original_item(port: &Port) -> syn::Result<Tokens> {
     let name = &port
@@ -1132,7 +1236,7 @@ fn original_item(port: &Port) -> syn::Result<Tokens> {
         .last()
         .expect("a path has a last segment")
         .ident;
-    let sym = LitStr::new(&format!("slean_lean_{}", port.symbol), port.symbol.span());
+    let sym = LitStr::new(&format!("slean_orig_{}", port.symbol), port.symbol.span());
     let lean = &port.lean;
     let mut params = Vec::new();
     let mut call = Vec::new();
@@ -1538,5 +1642,44 @@ mod tests {
             .expect("the _redArg entry");
         assert!(red.contains("& [x4] , & [x0]"), "{red}");
         assert!(red.contains("erased ()"), "{red}");
+    }
+
+    /// spec 016 FR15: with a `_redArg` form, the full form's original (check mode's Lean side
+    /// and the typed `originals`) is the original `_redArg` body called with the kept arguments,
+    /// never the full form's own body, which with weak originals calls the port's `_redArg`
+    /// entry: a dropped owned argument released first, one the full form borrows but `_redArg`
+    /// owns retained, one the full form owns but `_redArg` borrows released after.
+    #[test]
+    fn originals_go_through_the_red_arg_body() {
+        let s = expanded(
+            r#"port "Lean.Meta.k" = crate::k {
+                fn l_k(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+                red_arg l_k___redArg(x1, x2 borrowed, x3);
+            }"#,
+        );
+        let orig = s
+            .split("fn slean_orig_l_k")
+            .nth(1)
+            .expect("the original")
+            .split("pub unsafe extern")
+            .next()
+            .expect("its body");
+        assert!(orig.contains("lean_dec (x0)"), "{orig}");
+        assert!(orig.contains("lean_inc (x1)"), "{orig}");
+        assert!(orig.contains("\"l_k___redArg\") (x1 , x2 , x3)"), "{orig}");
+        let after = orig.split("(x1 , x2 , x3)").nth(1).expect("after the call");
+        assert!(after.contains("lean_dec (x2)"), "{after}");
+        assert!(!after.contains("lean_dec (x3)"), "{after}");
+        // The full form's Lean side calls it, and the typed original imports it.
+        assert!(s.contains("slean_orig_l_k (x0 , x1 , x2 , x3)"), "{s}");
+        let p: Port = syn::parse_str(
+            r#"port "Lean.Meta.k" = crate::k {
+                fn l_k(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+                red_arg l_k___redArg(x1, x2 borrowed, x3);
+            }"#,
+        )
+        .expect("a port item");
+        let typed = original_item(&p).expect("an original").to_string();
+        assert!(typed.contains("\"slean_orig_l_k\""), "{typed}");
     }
 }
