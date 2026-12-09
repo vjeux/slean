@@ -1,0 +1,19 @@
+# Ports written on the safe API and switched off until their batch's landing gate (spec 004 FR3):
+# they move to ports.txt in the commit that switches the batch on.
+Lean.Meta.Grind.CheckResult.lt = check_result::lt
+Lean.Meta.Grind.CheckResult.le = check_result::le
+Lean.Meta.Grind.CheckResult.join = check_result::join
+Lean.Meta.Grind.Origin.key = theorems::key
+Lean.Meta.Grind.Origin.pp = theorems::pp
+Lean.Meta.Grind.Theorems.insert = theorems::insert
+Lean.Meta.Grind.Theorems.contains = theorems::contains
+Lean.Meta.Grind.Theorems.erase = theorems::erase
+Lean.Meta.Grind.Theorems.isErased = theorems::is_erased
+Lean.Meta.Grind.Theorems.retrieve? = theorems::retrieve_q
+Lean.Meta.Grind.Theorems.find = theorems::find
+Lean.Meta.Grind.Theorems.getOrigins = theorems::get_origins
+Lean.Meta.Grind.Theorems.mkEmpty = theorems::mk_empty
+Lean.Meta.Grind.TheoremsArray.retrieve? = theorems::array_retrieve_q
+Lean.Meta.Grind.TheoremsArray.insert = theorems::array_insert
+Lean.Meta.Grind.TheoremsArray.isErased = theorems::array_is_erased
+Lean.Meta.Grind.TheoremsArray.find = theorems::array_find

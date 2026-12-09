@@ -16,9 +16,7 @@ pub mod handles;
 
 pub mod monad;
 pub mod order;
-pub mod synth_instance;
 pub mod theorems;
-mod util;
 pub mod var_rename;
 
 #[path = "gen/exports.rs"]
@@ -27,11 +25,8 @@ pub mod exports;
 /// The entry points of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
     let mut v = exports::entry_points();
-    v.extend(check_result::entry_points());
-    v.extend(synth_instance::entry_points());
 
     v.extend(ac::seq::entry_points());
-    v.extend(theorems::entry_points());
     v.extend(arith::main::entry_points());
     v
 }
@@ -39,5 +34,5 @@ pub fn entry_points() -> Vec<*const ()> {
 /// The ports that still forward some entry points to the original: (module, real Rust entry
 /// points, required ones), for `slean --slean-ported`.
 pub fn port_status() -> Vec<(&'static str, usize, usize)> {
-    vec![theorems::status()]
+    Vec::new()
 }
