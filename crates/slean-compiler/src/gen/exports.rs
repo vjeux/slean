@@ -1006,6 +1006,82 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_compiler_lcnf_joinpoints = "Lean.Compiler.LCNF.JoinPoints";
+    initializers runtime_initialize_Lean_Compiler_LCNF_JoinPoints, meta_initialize_Lean_Compiler_LCNF_JoinPoints, initialize_Lean_Compiler_LCNF_JoinPoints;
+    imports [
+        Lean_Compiler_LCNF_PullFunDecls: runtime_initialize_Lean_Compiler_LCNF_PullFunDecls, initialize_Lean_Compiler_LCNF_PullFunDecls;
+        Lean_Compiler_LCNF_FVarUtil: runtime_initialize_Lean_Compiler_LCNF_FVarUtil, initialize_Lean_Compiler_LCNF_FVarUtil;
+        Lean_Compiler_LCNF_ScopeM: runtime_initialize_Lean_Compiler_LCNF_ScopeM, initialize_Lean_Compiler_LCNF_ScopeM;
+        Lean_Compiler_LCNF_InferType: runtime_initialize_Lean_Compiler_LCNF_InferType, initialize_Lean_Compiler_LCNF_InferType;
+    ];
+    phases runtime [runtime_initialize_Lean_Compiler_LCNF_PullFunDecls, runtime_initialize_Lean_Compiler_LCNF_FVarUtil, runtime_initialize_Lean_Compiler_LCNF_ScopeM, runtime_initialize_Lean_Compiler_LCNF_InferType] meta [];
+    forward [
+        l_Lean_Compiler_LCNF_Decl_findJoinPoints_x3f(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Decl.findJoinPoints? def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_Decl_findJoinPoints_x3f___boxed(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Decl.findJoinPoints? (boxed)
+        l_Lean_Compiler_LCNF_JoinPointCommonArgs_isInJpScope(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointCommonArgs.isInJpScope def (@& TObject, @& TObject, @& TObject, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_JoinPointCommonArgs_isInJpScope___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointCommonArgs.isInJpScope (boxed)
+        l_Lean_Compiler_LCNF_JoinPointCommonArgs_isInJpScope___redArg(O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointCommonArgs.isInJpScope._redArg def (@& TObject, @& TObject, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_JoinPointCommonArgs_isInJpScope___redArg___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointCommonArgs.isInJpScope._redArg (boxed)
+        l_Lean_Compiler_LCNF_JoinPointCommonArgs_reduce(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointCommonArgs.reduce def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_JoinPointCommonArgs_reduce___boxed(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointCommonArgs.reduce (boxed)
+        l_Lean_Compiler_LCNF_JoinPointContextExtender_extend(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointContextExtender.extend def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_JoinPointContextExtender_extendByIfNecessary(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointContextExtender.extendByIfNecessary def (TObject, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_JoinPointContextExtender_extendByIfNecessary___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointContextExtender.extendByIfNecessary (boxed)
+        l_Lean_Compiler_LCNF_JoinPointContextExtender_extend___boxed(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointContextExtender.extend (boxed)
+        l_Lean_Compiler_LCNF_JoinPointContextExtender_mergeJpContextIfNecessary(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointContextExtender.mergeJpContextIfNecessary def (@& TObject, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_JoinPointContextExtender_mergeJpContextIfNecessary___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointContextExtender.mergeJpContextIfNecessary (boxed)
+        l_Lean_Compiler_LCNF_JoinPointContextExtender_replaceFVar(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointContextExtender.replaceFVar def (TObject, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_JoinPointContextExtender_replaceFVar___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointContextExtender.replaceFVar (boxed)
+        l_Lean_Compiler_LCNF_JoinPointContextExtender_replaceFVar___redArg(O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointContextExtender.replaceFVar._redArg def (TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_JoinPointContextExtender_replaceFVar___redArg___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointContextExtender.replaceFVar._redArg (boxed)
+        l_Lean_Compiler_LCNF_JoinPointContextExtender_withNewAltScope(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointContextExtender.withNewAltScope def (Erased, @& Object, Object, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_JoinPointContextExtender_withNewAltScope___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointContextExtender.withNewAltScope (boxed)
+        l_Lean_Compiler_LCNF_JoinPointContextExtender_withNewAltScope___redArg(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointContextExtender.withNewAltScope._redArg def (@& Object, Object, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_JoinPointContextExtender_withNewAltScope___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointContextExtender.withNewAltScope._redArg (boxed)
+        l_Lean_Compiler_LCNF_JoinPointContextExtender_withNewCandidate(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointContextExtender.withNewCandidate def (Erased, TObject, Object, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_JoinPointContextExtender_withNewCandidate___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointContextExtender.withNewCandidate (boxed)
+        l_Lean_Compiler_LCNF_JoinPointContextExtender_withNewCandidate___redArg(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointContextExtender.withNewCandidate._redArg def (TObject, Object, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_JoinPointContextExtender_withNewCandidate___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointContextExtender.withNewCandidate._redArg (boxed)
+        l_Lean_Compiler_LCNF_JoinPointContextExtender_withNewCandidates(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointContextExtender.withNewCandidates def (Erased, @& Object, Object, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_JoinPointContextExtender_withNewCandidates___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointContextExtender.withNewCandidates (boxed)
+        l_Lean_Compiler_LCNF_JoinPointContextExtender_withNewCandidates___redArg(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointContextExtender.withNewCandidates._redArg def (@& Object, Object, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_JoinPointContextExtender_withNewCandidates___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointContextExtender.withNewCandidates._redArg (boxed)
+        l_Lean_Compiler_LCNF_JoinPointContextExtender_withNewFunScope(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointContextExtender.withNewFunScope def (Erased, Object, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_JoinPointContextExtender_withNewFunScope___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointContextExtender.withNewFunScope (boxed)
+        l_Lean_Compiler_LCNF_JoinPointContextExtender_withNewFunScope___redArg(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointContextExtender.withNewFunScope._redArg def (Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_JoinPointContextExtender_withNewFunScope___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointContextExtender.withNewFunScope._redArg (boxed)
+        l_Lean_Compiler_LCNF_JoinPointContextExtender_withNewJpScope(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointContextExtender.withNewJpScope def (Erased, Object, Object, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_JoinPointContextExtender_withNewJpScope___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointContextExtender.withNewJpScope (boxed)
+        l_Lean_Compiler_LCNF_JoinPointContextExtender_withNewJpScope___redArg(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointContextExtender.withNewJpScope._redArg def (Object, Object, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_JoinPointContextExtender_withNewJpScope___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointContextExtender.withNewJpScope._redArg (boxed)
+        l_Lean_Compiler_LCNF_JoinPointFinder_find(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointFinder.find def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_JoinPointFinder_find___boxed(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointFinder.find (boxed)
+        l_Lean_Compiler_LCNF_JoinPointFinder_replace(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointFinder.replace def (Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_JoinPointFinder_replace___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.JoinPointFinder.replace (boxed)
+        l_Lean_Compiler_LCNF_extendJoinPointContext(O, u8, O) -> O; // Lean.Compiler.LCNF.extendJoinPointContext def (TObject, UInt8, Erased) : Object
+        l_Lean_Compiler_LCNF_extendJoinPointContext___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.extendJoinPointContext (boxed)
+        l_Lean_Compiler_LCNF_extendJoinPointContext___redArg(O, u8) -> O; // Lean.Compiler.LCNF.extendJoinPointContext._redArg def (TObject, UInt8) : TObject
+        l_Lean_Compiler_LCNF_extendJoinPointContext___redArg___boxed(O, O) -> O; // Lean.Compiler.LCNF.extendJoinPointContext._redArg (boxed)
+        l_Lean_Compiler_LCNF_findJoinPoints(O) -> O; // Lean.Compiler.LCNF.findJoinPoints def (TObject) : Object
+    ];
+    aliases [];
+    globals [l_Lean_Compiler_LCNF_JoinPointFinder_instInhabitedCandidateInfo, l_Lean_Compiler_LCNF_JoinPointFinder_instInhabitedCandidateInfo_default, l_Lean_Compiler_LCNF_commonJoinPointArgs, l_Lean_Compiler_LCNF_extendJoinPointContext___auto__1];
+    scalar_globals [];
+    port "Lean.Compiler.LCNF.Decl.findJoinPoints" = crate::lcnf::join_points::decl_find_join_points {
+        fn l_Lean_Compiler_LCNF_Decl_findJoinPoints(x0: lean_types::lean::compiler::lcnf::basic::Decl, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::compiler::lcnf::basic::Decl via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_Decl_findJoinPoints___boxed;
+    }
+    port "Lean.Compiler.LCNF.Decl.extendJoinPointContext" = crate::lcnf::join_points::decl_extend_join_point_context {
+        fn l_Lean_Compiler_LCNF_Decl_extendJoinPointContext(x0: lean_types::lean::compiler::lcnf::basic::Decl, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::compiler::lcnf::basic::Decl via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_Decl_extendJoinPointContext___boxed;
+    }
+    port "Lean.Compiler.LCNF.Decl.commonJoinPointArgs" = crate::lcnf::join_points::decl_common_join_point_args {
+        fn l_Lean_Compiler_LCNF_Decl_commonJoinPointArgs(x0: lean_types::lean::compiler::lcnf::basic::Decl, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::compiler::lcnf::basic::Decl via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_Decl_commonJoinPointArgs___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_compiler_lcnf_lambdalifting = "Lean.Compiler.LCNF.LambdaLifting";
     initializers runtime_initialize_Lean_Compiler_LCNF_LambdaLifting, meta_initialize_Lean_Compiler_LCNF_LambdaLifting, initialize_Lean_Compiler_LCNF_LambdaLifting;
     imports [
@@ -1408,5 +1484,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_compiler_lcnf_alphaeqv, lean_compiler_lcnf_basic, lean_compiler_lcnf_cse, lean_compiler_lcnf_elimdead, lean_compiler_lcnf_elimdeadbranches, lean_compiler_lcnf_extractclosed, lean_compiler_lcnf_floatletin, lean_compiler_lcnf_internalize, lean_compiler_lcnf_lambdalifting, lean_compiler_lcnf_phaseext, lean_compiler_lcnf_pullfundecls, lean_compiler_lcnf_pushproj, lean_compiler_lcnf_reducearity, lean_compiler_lcnf_reducejparity, lean_compiler_lcnf_renaming, lean_compiler_lcnf_simp, lean_compiler_lcnf_structprojcases];
+    entry_points [lean_compiler_lcnf_alphaeqv, lean_compiler_lcnf_basic, lean_compiler_lcnf_cse, lean_compiler_lcnf_elimdead, lean_compiler_lcnf_elimdeadbranches, lean_compiler_lcnf_extractclosed, lean_compiler_lcnf_floatletin, lean_compiler_lcnf_internalize, lean_compiler_lcnf_joinpoints, lean_compiler_lcnf_lambdalifting, lean_compiler_lcnf_phaseext, lean_compiler_lcnf_pullfundecls, lean_compiler_lcnf_pushproj, lean_compiler_lcnf_reducearity, lean_compiler_lcnf_reducejparity, lean_compiler_lcnf_renaming, lean_compiler_lcnf_simp, lean_compiler_lcnf_structprojcases];
 }

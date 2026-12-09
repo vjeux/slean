@@ -1,0 +1,1002 @@
+//! Port of `Lean.Compiler.LCNF.JoinPoints` (`src/Lean/Compiler/LCNF/JoinPoints.lean`): local
+//! functions that are always fully applied in tail position become join points
+//! (`JoinPointFinder`), join points take the variables they use from outer scopes as parameters
+//! (`JoinPointContextExtender`), and arguments every jump passes alike move into the join point
+//! (`JoinPointCommonArgs`).
+//!
+//! Maps whose iteration order reaches the output are Lean `Std.HashMap`s built by the same
+//! operations: the finder's candidates (folded to name the join points) and the extender's
+//! per-join-point parameter maps (their `toArray` orders the new parameters and arguments).
+//! The other maps and sets are Rust, scoped as the readers scope them.
+
+use crate::lcnf::basic::{
+    FKey, alt_code, alt_update_code, code_update_cases, code_update_fun, code_update_jmp,
+    code_update_let, code_update_return, map_mono_m,
+};
+use crate::lcnf::compiler_m::{
+    CompilerTrace, FVarSubst, lctx_add_fun_decl, modify_lctx, norm_code,
+};
+use crate::lcnf::fvar_util::{arg_for_fvar, let_value_for_fvar};
+use lean_calls::lean::compiler::lcnf::{basic as lcnf_basic, compiler_m, infer_type};
+use lean_containers::hash_map::HashMapExt;
+use lean_containers::key::Key;
+use lean_obj::{LArray, Nat, Value};
+use lean_types::init::prelude::Name;
+use lean_types::lean::compiler::lcnf::basic::{
+    AltView, Arg, ArgView, Code, CodeView, Decl, DeclValue, DeclValueView, FunDecl, LetValue,
+    LetValueView, Param, Purity,
+};
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId};
+use lean_types::lean_std::data::hash_map::basic::HashMap;
+use lean_types::monad::CompilerM;
+use lean_types::prelude::*;
+use rustc_hash::{FxHashMap, FxHashSet};
+use slean_core::rt::views::ExprUpdate;
+
+type Res<T> = Result<T, Exception>;
+
+const PURE: u8 = Purity::Pure as u8;
+
+/// `decl.value.mapCodeM f`.
+fn map_decl_code(decl: &Decl, f: impl FnOnce(&Code) -> Res<Code>) -> Res<Decl> {
+    let value = match decl.value().view() {
+        DeclValueView::Code { code } => DeclValue::code(f(code)?),
+        DeclValueView::Extern { .. } => decl.value().clone(),
+    };
+    Ok(decl.clone().with_value(value))
+}
+
+/// `decl.updateValue value` (`updateFunDeclImp` with the same type and parameters).
+fn fun_decl_update_value(m: &mut CompilerM<'_>, decl: &FunDecl, value: Code) -> Res<FunDecl> {
+    let (ty, params) = (decl.r#type().clone(), decl.params().clone());
+    compiler_m::update_fun_decl_imp(m, PURE, decl.clone(), ty, params, value)
+}
+
+// --- FVarUtil's `mapFVarM` (the extender's `goFVar`), with Lean's `update!` identities.
+
+/// `Expr.mapFVarM`.
+fn expr_map_fvar(e: &Expr, f: &mut impl FnMut(&FVarId) -> Res<FVarId>) -> Res<Expr> {
+    if !e.has_fvar() {
+        return Ok(e.clone());
+    }
+    Ok(match e.view() {
+        ExprView::App { r#fn, arg } => {
+            let f2 = expr_map_fvar(r#fn, f)?;
+            let a2 = expr_map_fvar(arg, f)?;
+            e.update_app(f2, a2)
+        }
+        ExprView::Fvar { fvar_id } => {
+            let id = f(fvar_id)?;
+            if id.as_obj().ptr_eq(fvar_id.as_obj()) {
+                e.clone()
+            } else {
+                Expr::fvar(id)
+            }
+        }
+        ExprView::Lam {
+            binder_type, body, ..
+        } => {
+            let t = expr_map_fvar(binder_type, f)?;
+            let b = expr_map_fvar(body, f)?;
+            e.update_lambda(t, b)
+        }
+        ExprView::ForallE {
+            binder_type, body, ..
+        } => {
+            let t = expr_map_fvar(binder_type, f)?;
+            let b = expr_map_fvar(body, f)?;
+            e.update_forall(t, b)
+        }
+        _ => e.clone(),
+    })
+}
+
+/// `Arg.mapFVarM`.
+fn arg_map_fvar(a: &Arg, f: &mut impl FnMut(&FVarId) -> Res<FVarId>) -> Res<Arg> {
+    Ok(match a.view() {
+        ArgView::Erased => Arg::erased(),
+        ArgView::Type { expr } => {
+            let e = expr_map_fvar(expr, f)?;
+            if e.as_obj().ptr_eq(expr.as_obj()) {
+                a.clone()
+            } else {
+                Arg::r#type(e)
+            }
+        }
+        ArgView::Fvar { fvar_id } => {
+            let id = f(fvar_id)?;
+            if id.as_obj().ptr_eq(fvar_id.as_obj()) {
+                a.clone()
+            } else {
+                Arg::fvar(id)
+            }
+        }
+    })
+}
+
+/// `args.mapM (mapFVarM f)`: the same array when empty, a new one otherwise (the array is
+/// shared, so `mapMUnsafe`'s writes copy it).
+fn args_map_fvar(
+    args: &LArray<Arg>,
+    f: &mut impl FnMut(&FVarId) -> Res<FVarId>,
+) -> Res<LArray<Arg>> {
+    if args.is_empty() {
+        return Ok(args.clone());
+    }
+    let v: Vec<Arg> = args
+        .iter()
+        .map(|a| arg_map_fvar(a, f))
+        .collect::<Res<_>>()?;
+    Ok(LArray::from_vec(v))
+}
+
+/// `LetValue.mapFVarM` (pure values).
+fn let_value_map_fvar(e: &LetValue, f: &mut impl FnMut(&FVarId) -> Res<FVarId>) -> Res<LetValue> {
+    Ok(match e.view() {
+        LetValueView::Lit { .. } | LetValueView::Erased => e.clone(),
+        LetValueView::Proj {
+            type_name,
+            idx,
+            r#struct,
+        } => {
+            let id = f(r#struct)?;
+            if id.as_obj().ptr_eq(r#struct.as_obj()) {
+                e.clone()
+            } else {
+                LetValue::proj(type_name.clone(), idx.clone(), id)
+            }
+        }
+        LetValueView::Const {
+            decl_name,
+            us,
+            args,
+        } => {
+            let args2 = args_map_fvar(args, f)?;
+            if args2.as_obj().ptr_eq(args.as_obj()) {
+                e.clone()
+            } else {
+                LetValue::r#const(decl_name.clone(), us.clone(), args2)
+            }
+        }
+        LetValueView::Fvar { fvar_id, args } => {
+            let id = f(fvar_id)?;
+            let args2 = args_map_fvar(args, f)?;
+            if id.as_obj().ptr_eq(fvar_id.as_obj()) && args2.as_obj().ptr_eq(args.as_obj()) {
+                e.clone()
+            } else {
+                LetValue::fvar(id, args2)
+            }
+        }
+        _ => unreachable!("JoinPoints: an impure value"),
+    })
+}
+
+// --- JoinPointFinder
+
+/// `JoinPointFinder.FindCtx`; `scope` (only looked up) is restored after each `fun`'s
+/// continuation.
+struct Find {
+    definition_depth: usize,
+    scope: FxHashMap<FKey, usize>,
+    current_function: Option<FVarId>,
+    /// `FindState.candidates`, as Lean builds it (its order names the join points), with each
+    /// candidate's arity.
+    candidates: HashMap<FVarId, Nat>,
+    /// `CandidateInfo.associated` of each candidate.
+    associated: FxHashMap<FKey, Vec<FVarId>>,
+}
+
+impl Find {
+    /// `eraseCandidate`: the candidate and, recursively, the ones relying on it.
+    fn erase_candidate(&mut self, f: &FVarId) {
+        let mut stack = vec![f.clone()];
+        while let Some(f) = stack.pop() {
+            if self.candidates.get(&f).is_none() {
+                continue;
+            }
+            let c = std::mem::replace(&mut self.candidates, HashMapExt::empty());
+            self.candidates = c.erase(&f);
+            if let Some(assoc) = self.associated.get(&FKey(f.clone())) {
+                stack.extend(assoc.iter().rev().cloned());
+            }
+        }
+    }
+
+    fn remove_candidates_in_arg(&mut self, a: &Arg) {
+        let _ = arg_for_fvar::<()>(a, &mut |f| {
+            self.erase_candidate(f);
+            Ok(())
+        });
+    }
+
+    fn remove_candidates_in_let_value(&mut self, e: &LetValue) {
+        let _ = let_value_for_fvar::<()>(e, &mut |f| {
+            self.erase_candidate(f);
+            Ok(())
+        });
+    }
+
+    /// `addDependency src target`: recorded only while `target` is a candidate (`modify`).
+    fn add_dependency(&mut self, src: &FVarId, target: &FVarId) {
+        if self.candidates.get(target).is_none() {
+            return;
+        }
+        let assoc = self.associated.entry(FKey(target.clone())).or_default();
+        if !assoc.iter().any(|a| a.key_eq(src)) {
+            assoc.push(src.clone());
+        }
+    }
+
+    /// `find.go`.
+    fn go(&mut self, m: &mut CompilerM<'_>, code: &Code) -> Res<()> {
+        let mut c = code;
+        let mut restore: Vec<(FKey, Option<usize>)> = Vec::new();
+        let r = loop {
+            match c.view() {
+                CodeView::Let { decl, k } => {
+                    if let (
+                        CodeView::Return { fvar_id: val_id },
+                        LetValueView::Fvar { fvar_id, args },
+                    ) = (k.view(), decl.value().view())
+                    {
+                        for a in args.iter() {
+                            self.remove_candidates_in_arg(a);
+                        }
+                        if let Some(arity) = self.candidates.get(fvar_id).cloned() {
+                            if !val_id.key_eq(decl.fvar_id()) || Nat::small(args.len()) != arity {
+                                self.erase_candidate(fvar_id);
+                            } else {
+                                let curr_depth = self.definition_depth;
+                                // `scope.get!`.
+                                let callee_depth =
+                                    self.scope.get(&FKey(fvar_id.clone())).copied().unwrap_or(0);
+                                if curr_depth == callee_depth {
+                                } else if callee_depth + 1 == curr_depth {
+                                    let current =
+                                        self.current_function.clone().expect("currentFunction");
+                                    self.add_dependency(fvar_id, &current);
+                                } else {
+                                    self.erase_candidate(fvar_id);
+                                }
+                            }
+                        }
+                        break Ok(());
+                    }
+                    self.remove_candidates_in_let_value(decl.value());
+                    c = k;
+                }
+                CodeView::Fun { decl, k } => {
+                    // `addCandidate`.
+                    let cs = std::mem::replace(&mut self.candidates, HashMapExt::empty());
+                    self.candidates =
+                        cs.insert(decl.fvar_id().clone(), Nat::small(decl.params().len()));
+                    self.associated.remove(&FKey(decl.fvar_id().clone()));
+                    // `withFnBody`.
+                    let saved = (self.definition_depth, self.current_function.clone());
+                    self.definition_depth += 1;
+                    self.current_function = Some(decl.fvar_id().clone());
+                    let r = self.go(m, decl.value());
+                    (self.definition_depth, self.current_function) = saved;
+                    if let Err(e) = r {
+                        break Err(e);
+                    }
+                    // `withFnDefined`, for the rest of the walk.
+                    let key = FKey(decl.fvar_id().clone());
+                    let old = self.scope.insert(key.clone(), self.definition_depth);
+                    restore.push((key, old));
+                    c = k;
+                }
+                CodeView::Jp { decl, k } => {
+                    if let Err(e) = self.go(m, decl.value()) {
+                        break Err(e);
+                    }
+                    c = k;
+                }
+                CodeView::Jmp { args, .. } => {
+                    for a in args.iter() {
+                        self.remove_candidates_in_arg(a);
+                    }
+                    break Ok(());
+                }
+                CodeView::Return { fvar_id } => {
+                    self.erase_candidate(fvar_id);
+                    break Ok(());
+                }
+                CodeView::Cases { cases } => {
+                    let mut r = Ok(());
+                    for alt in cases.alts().iter() {
+                        r = self.go(m, alt_code(alt));
+                        if r.is_err() {
+                            break;
+                        }
+                    }
+                    break r;
+                }
+                CodeView::Unreach { .. } => break Ok(()),
+                _ => unreachable!("JoinPoints: impure code"),
+            }
+        };
+        for (key, old) in restore.into_iter().rev() {
+            match old {
+                Some(v) => self.scope.insert(key, v),
+                None => self.scope.remove(&key),
+            };
+        }
+        r
+    }
+}
+
+/// `JoinPointFinder.replace.go`: `replace` maps each candidate to its join point name.
+fn replace_go(m: &mut CompilerM<'_>, ctx: &FxHashMap<FKey, Name>, code: &Code) -> Res<Code> {
+    enum Pending {
+        Let(Code, lean_types::lean::compiler::lcnf::basic::LetDecl),
+        Fun(Code, FunDecl),
+        NewJp(FunDecl),
+    }
+    let mut pending = Vec::new();
+    let mut c = code.clone();
+    let mut k = loop {
+        match c.view() {
+            CodeView::Let { decl, k } => {
+                if let (
+                    CodeView::Return { fvar_id: val_id },
+                    LetValueView::Fvar { fvar_id, args },
+                ) = (k.view(), decl.value().view())
+                {
+                    if val_id.key_eq(decl.fvar_id()) && ctx.contains_key(&FKey(fvar_id.clone())) {
+                        compiler_m::erase_let_decl(m, PURE, decl)?;
+                        break Code::jmp(fvar_id.clone(), args.clone());
+                    }
+                    break c.clone();
+                }
+                pending.push(Pending::Let(c.clone(), decl.clone()));
+                let k = k.clone();
+                c = k;
+            }
+            CodeView::Fun { decl, k } => {
+                if let Some(replacement) = ctx.get(&FKey(decl.fvar_id().clone())) {
+                    let new_value = replace_go(m, ctx, decl.value())?;
+                    let new_decl = FunDecl::mk(
+                        decl.fvar_id().clone(),
+                        replacement.clone(),
+                        decl.params().clone(),
+                        decl.r#type().clone(),
+                        new_value,
+                    );
+                    let d2 = new_decl.clone();
+                    modify_lctx(m, |lctx| lctx_add_fun_decl(lctx, Purity::Pure, d2));
+                    pending.push(Pending::NewJp(new_decl));
+                } else {
+                    let new_value = replace_go(m, ctx, decl.value())?;
+                    let new_decl = fun_decl_update_value(m, decl, new_value)?;
+                    pending.push(Pending::Fun(c.clone(), new_decl));
+                }
+                let k = k.clone();
+                c = k;
+            }
+            CodeView::Jp { decl, k } => {
+                let new_value = replace_go(m, ctx, decl.value())?;
+                let new_decl = fun_decl_update_value(m, decl, new_value)?;
+                pending.push(Pending::Fun(c.clone(), new_decl));
+                let k = k.clone();
+                c = k;
+            }
+            CodeView::Cases { cases } => {
+                let alts = map_mono_m(cases.alts(), |alt| {
+                    Ok(alt_update_code(alt, replace_go(m, ctx, alt_code(alt))?))
+                })?;
+                break code_update_cases(
+                    &c,
+                    cases.result_type().clone(),
+                    cases.discr().clone(),
+                    alts,
+                );
+            }
+            CodeView::Jmp { .. } | CodeView::Return { .. } | CodeView::Unreach { .. } => {
+                break c.clone();
+            }
+            _ => unreachable!("JoinPoints: impure code"),
+        }
+    };
+    while let Some(p) = pending.pop() {
+        k = match p {
+            Pending::Let(node, decl) => code_update_let(&node, decl, k),
+            Pending::Fun(node, decl) => code_update_fun(&node, decl, k),
+            Pending::NewJp(decl) => Code::jp(decl, k),
+        };
+    }
+    Ok(k)
+}
+
+/// `Lean.Compiler.LCNF.Decl.findJoinPoints` (`findJoinPoints?` with the declaration itself for
+/// `none`).
+pub fn decl_find_join_points(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
+    let mut f = Find {
+        definition_depth: 0,
+        scope: FxHashMap::default(),
+        current_function: None,
+        candidates: HashMapExt::empty(),
+        associated: FxHashMap::default(),
+    };
+    if let DeclValueView::Code { code } = decl.value().view() {
+        f.go(m, code)?;
+    }
+    let size = f.candidates.size();
+    let c = Name::str(
+        Name::str(Name::anonymous(), lean_obj::LString::new("Compiler")),
+        lean_obj::LString::new("findJoinPoints"),
+    );
+    if slean_core::rt::trace::is_tracing_enabled_for(m.inner(), &c) {
+        let msg = slean_core::m!(
+            "Found ",
+            size,
+            " jp candidates for ",
+            decl.to_signature().name().clone()
+        );
+        slean_core::rt::trace::add_trace(&mut CompilerTrace(m), &c, msg)?;
+    }
+    if size == 0 {
+        return Ok(decl);
+    }
+    // `state.candidates.foldM (init := ∅) mapper`: fresh names in the map's order.
+    let names: Vec<FVarId> = f.candidates.fold(Vec::new(), |mut acc, k, _| {
+        acc.push(k.clone());
+        acc
+    });
+    let mut ctx: FxHashMap<FKey, Name> = FxHashMap::default();
+    for k in names {
+        let n = compiler_m::mk_fresh_jp_name(m)?;
+        ctx.insert(FKey(k), n);
+    }
+    map_decl_code(&decl, |code| replace_go(m, &ctx, code))
+}
+
+// --- JoinPointContextExtender
+
+/// `ExtendContext`, `ExtendState` and `ScopeM`'s scope.
+struct Extend {
+    current_jp: Option<FVarId>,
+    candidates: FxHashSet<FKey>,
+    /// `fvarMap`: each join point's map from outer variables to its new parameters, as Lean
+    /// builds it (`toArray` orders the parameters and arguments).
+    fvar_map: FxHashMap<FKey, HashMap<FVarId, Param>>,
+    scope: FxHashSet<FKey>,
+}
+
+impl Extend {
+    /// `fvarMap[jp]!`.
+    fn translator(&self, jp: &FVarId) -> HashMap<FVarId, Param> {
+        self.fvar_map
+            .get(&FKey(jp.clone()))
+            .cloned()
+            .unwrap_or_else(HashMapExt::empty)
+    }
+
+    /// `replaceFVar`.
+    fn replace_fvar(&self, f: &FVarId) -> FVarId {
+        if self.candidates.contains(&FKey(f.clone())) {
+            if let Some(jp) = &self.current_jp {
+                if let Some(p) = self.fvar_map.get(&FKey(jp.clone())).and_then(|t| t.get(f)) {
+                    return p.fvar_id().clone();
+                }
+            }
+        }
+        f.clone()
+    }
+
+    /// `extendByIfNecessary`.
+    fn extend_by_if_necessary(&mut self, m: &mut CompilerM<'_>, f: &FVarId) -> Res<()> {
+        let Some(jp) = self.current_jp.clone() else {
+            return Ok(());
+        };
+        let translator = self.translator(&jp);
+        let key = FKey(f.clone());
+        if !self.scope.contains(&key)
+            && translator.get(f).is_none()
+            && self.candidates.contains(&key)
+        {
+            let ty = compiler_m::get_type(m, f.clone())?;
+            let p = compiler_m::mk_aux_param(m, PURE, ty, false)?;
+            let translator = translator.insert(f.clone(), p);
+            self.fvar_map.insert(FKey(jp), translator);
+        }
+        Ok(())
+    }
+
+    /// `goFVar`.
+    fn go_fvar(&mut self, m: &mut CompilerM<'_>, f: &FVarId) -> Res<FVarId> {
+        self.extend_by_if_necessary(m, f)?;
+        Ok(self.replace_fvar(f))
+    }
+
+    /// `withNewCandidates` (inside a join point only, the variables also enter the scope).
+    fn with_new_candidates<R>(&mut self, fvars: &[FVarId], x: impl FnOnce(&mut Self) -> R) -> R {
+        if self.current_jp.is_none() {
+            return x(self);
+        }
+        let mut added = Vec::new();
+        for f in fvars {
+            let key = FKey(f.clone());
+            self.scope.insert(key.clone());
+            if self.candidates.insert(key.clone()) {
+                added.push(key);
+            }
+        }
+        let r = x(self);
+        for key in added {
+            self.candidates.remove(&key);
+        }
+        r
+    }
+
+    /// `ScopeM.withNewScope`: an empty scope for `x`, then the previous one.
+    fn with_new_scope<R>(&mut self, x: impl FnOnce(&mut Self) -> R) -> R {
+        let saved = std::mem::take(&mut self.scope);
+        let r = x(self);
+        self.scope = saved;
+        r
+    }
+
+    /// `ScopeM.withBackTrackingScope`.
+    fn with_back_tracking_scope<R>(&mut self, x: impl FnOnce(&mut Self) -> R) -> R {
+        let saved = self.scope.clone();
+        let r = x(self);
+        self.scope = saved;
+        r
+    }
+
+    /// `mergeJpContextIfNecessary`.
+    fn merge_jp_context_if_necessary(&mut self, m: &mut CompilerM<'_>, jp: &FVarId) -> Res<()> {
+        if self.current_jp.is_none() {
+            return Ok(());
+        }
+        let fvars: Vec<FVarId> = self.translator(jp).fold(Vec::new(), |mut acc, k, _| {
+            acc.push(k.clone());
+            acc
+        });
+        for f in fvars {
+            self.extend_by_if_necessary(m, &f)?;
+        }
+        Ok(())
+    }
+
+    /// `extend.go`: the declarations of the spine are handled in order, each in scope (and a
+    /// candidate) for the rest of the spine, which `go` walks iteratively.
+    fn go(&mut self, m: &mut CompilerM<'_>, code: &Code) -> Res<Code> {
+        let mut pending: Vec<SpinePending> = Vec::new();
+        let mut added: Vec<FKey> = Vec::new();
+        let r = self.go_spine(m, code, &mut pending, &mut added);
+        for key in added.into_iter().rev() {
+            self.candidates.remove(&key);
+        }
+        let mut k = r?;
+        while let Some(p) = pending.pop() {
+            k = match p {
+                SpinePending::Let(node, decl) => code_update_let(&node, decl, k),
+                SpinePending::Fun(node, decl) => code_update_fun(&node, decl, k),
+            };
+        }
+        Ok(k)
+    }
+
+    /// `withNewCandidate fvar` for the rest of the spine: in scope from now on, and a candidate
+    /// (inside a join point) until the spine's end.
+    fn new_candidate(&mut self, f: &FVarId, added: &mut Vec<FKey>) {
+        self.scope.insert(FKey(f.clone()));
+        if self.current_jp.is_some() {
+            let key = FKey(f.clone());
+            if self.candidates.insert(key.clone()) {
+                added.push(key);
+            }
+        }
+    }
+
+    fn go_spine(
+        &mut self,
+        m: &mut CompilerM<'_>,
+        code: &Code,
+        pending: &mut Vec<SpinePending>,
+        added: &mut Vec<FKey>,
+    ) -> Res<Code> {
+        let mut c = code.clone();
+        loop {
+            match c.view() {
+                CodeView::Let { decl, k } => {
+                    let value = let_value_map_fvar(decl.value(), &mut |f| self.go_fvar(m, f))?;
+                    let ty = decl.r#type().clone();
+                    let decl2 = compiler_m::update_let_decl_imp(m, PURE, decl.clone(), ty, value)?;
+                    self.new_candidate(decl2.fvar_id(), added);
+                    pending.push(SpinePending::Let(c.clone(), decl2));
+                    let k = k.clone();
+                    c = k;
+                }
+                CodeView::Jp { decl, k } => {
+                    // `withNewJpScope`.
+                    let saved_jp = self.current_jp.replace(decl.fvar_id().clone());
+                    self.fvar_map
+                        .insert(FKey(decl.fvar_id().clone()), HashMapExt::empty());
+                    let params: Vec<FVarId> =
+                        decl.params().iter().map(|p| p.fvar_id().clone()).collect();
+                    let r = self.with_new_scope(|s| {
+                        s.with_new_candidates(&params, |s| -> Res<FunDecl> {
+                            let value = s.go(m, decl.value())?;
+                            let additional: Vec<Param> =
+                                s.translator(decl.fvar_id())
+                                    .fold(Vec::new(), |mut acc, _, p| {
+                                        acc.push(p.clone());
+                                        acc
+                                    });
+                            let new_type =
+                                additional
+                                    .iter()
+                                    .rev()
+                                    .fold(decl.r#type().clone(), |acc, p| {
+                                        Expr::forall_e(
+                                            p.binder_name().clone(),
+                                            p.r#type().clone(),
+                                            acc,
+                                            BinderInfo::Default,
+                                        )
+                                    });
+                            // `additionalParams ++ decl.params`: a new array.
+                            let mut new_params = additional;
+                            new_params.extend(decl.params().iter().cloned());
+                            compiler_m::update_fun_decl_imp(
+                                m,
+                                PURE,
+                                decl.clone(),
+                                new_type,
+                                LArray::from_vec(new_params),
+                                value,
+                            )
+                        })
+                    });
+                    self.current_jp = saved_jp;
+                    let decl2 = r?;
+                    self.merge_jp_context_if_necessary(m, decl2.fvar_id())?;
+                    self.new_candidate(decl2.fvar_id(), added);
+                    pending.push(SpinePending::Fun(c.clone(), decl2));
+                    let k = k.clone();
+                    c = k;
+                }
+                CodeView::Fun { decl, k } => {
+                    // `withNewFunScope`.
+                    let saved_jp = self.current_jp.take();
+                    let saved_candidates = std::mem::take(&mut self.candidates);
+                    let r = self.with_new_scope(|s| {
+                        let value = s.go(m, decl.value())?;
+                        fun_decl_update_value(m, decl, value)
+                    });
+                    self.current_jp = saved_jp;
+                    self.candidates = saved_candidates;
+                    let decl2 = r?;
+                    self.new_candidate(decl2.fvar_id(), added);
+                    pending.push(SpinePending::Fun(c.clone(), decl2));
+                    let k = k.clone();
+                    c = k;
+                }
+                CodeView::Cases { cases } => {
+                    self.extend_by_if_necessary(m, cases.discr())?;
+                    let discr = self.replace_fvar(cases.discr());
+                    let alts = map_mono_m(cases.alts(), |alt| {
+                        let params: Vec<FVarId> = match alt.view() {
+                            AltView::Alt { params, .. } => {
+                                params.iter().map(|p| p.fvar_id().clone()).collect()
+                            }
+                            _ => Vec::new(),
+                        };
+                        self.with_back_tracking_scope(|s| {
+                            s.with_new_candidates(&params, |s| {
+                                Ok(alt_update_code(alt, s.go(m, alt_code(alt))?))
+                            })
+                        })
+                    })?;
+                    return Ok(code_update_cases(
+                        &c,
+                        cases.result_type().clone(),
+                        discr,
+                        alts,
+                    ));
+                }
+                CodeView::Jmp { fvar_id, args } => {
+                    let new_args = args_map_fvar(args, &mut |f| self.go_fvar(m, f))?;
+                    let additional: Vec<FVarId> =
+                        self.translator(fvar_id).fold(Vec::new(), |mut acc, k, _| {
+                            acc.push(k.clone());
+                            acc
+                        });
+                    let mut all: Vec<Arg> = Vec::new();
+                    if self.current_jp.is_some() {
+                        for f in &additional {
+                            all.push(Arg::fvar(self.go_fvar(m, f)?));
+                        }
+                    } else {
+                        all.extend(additional.into_iter().map(Arg::fvar));
+                    }
+                    all.extend(new_args.iter().cloned());
+                    return Ok(code_update_jmp(&c, fvar_id.clone(), LArray::from_vec(all)));
+                }
+                CodeView::Return { fvar_id } => {
+                    self.extend_by_if_necessary(m, fvar_id)?;
+                    return Ok(code_update_return(&c, self.replace_fvar(fvar_id)));
+                }
+                CodeView::Unreach { .. } => return Ok(c.clone()),
+                _ => unreachable!("JoinPoints: impure code"),
+            }
+        }
+    }
+}
+
+/// A spine declaration waiting for its continuation.
+enum SpinePending {
+    Let(Code, lean_types::lean::compiler::lcnf::basic::LetDecl),
+    Fun(Code, FunDecl),
+}
+
+/// `Lean.Compiler.LCNF.Decl.extendJoinPointContext` (`JoinPointContextExtender.extend`).
+pub fn decl_extend_join_point_context(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
+    let mut s = Extend {
+        current_jp: None,
+        candidates: FxHashSet::default(),
+        fvar_map: FxHashMap::default(),
+        scope: FxHashSet::default(),
+    };
+    let decl = map_decl_code(&decl, |code| s.go(m, code))?;
+    crate::lcnf::pull_fun_decls::decl_pull_fun_decls(m, decl)
+}
+
+// --- JoinPointCommonArgs
+
+/// `ReduceAnalysisM`'s context, state and scope.
+struct Analysis {
+    /// `jpScopes`: the scope at each join point's definition.
+    jp_scopes: FxHashMap<FKey, FxHashSet<FKey>>,
+    /// `jpJmpArgs`: for each join point, the arguments all its jumps so far pass alike.
+    jp_jmp_args: FxHashMap<FKey, FVarSubst>,
+    scope: FxHashSet<FKey>,
+}
+
+impl Analysis {
+    fn with_new_scope<R>(&mut self, x: impl FnOnce(&mut Self) -> R) -> R {
+        let saved = std::mem::take(&mut self.scope);
+        let r = x(self);
+        self.scope = saved;
+        r
+    }
+
+    /// `goAnalyzeFunDecl`.
+    fn fun_decl(&mut self, m: &mut CompilerM<'_>, decl: &FunDecl) -> Res<()> {
+        self.with_new_scope(|s| {
+            for p in decl.params().iter() {
+                s.scope.insert(FKey(p.fvar_id().clone()));
+            }
+            s.go(m, decl.value())
+        })
+    }
+
+    /// `goAnalyze`.
+    fn go(&mut self, m: &mut CompilerM<'_>, code: &Code) -> Res<()> {
+        let mut c = code;
+        let mut restore: Vec<(FKey, Option<FxHashSet<FKey>>)> = Vec::new();
+        let r = loop {
+            match c.view() {
+                CodeView::Let { decl, k } => {
+                    self.scope.insert(FKey(decl.fvar_id().clone()));
+                    c = k;
+                }
+                CodeView::Jp { decl, k } => {
+                    if let Err(e) = self.fun_decl(m, decl) {
+                        break Err(e);
+                    }
+                    // `withReader (jpScopes.insert decl.fvarId scope)` for the rest of the walk.
+                    let key = FKey(decl.fvar_id().clone());
+                    let old = self.jp_scopes.insert(key.clone(), self.scope.clone());
+                    restore.push((key, old));
+                    self.scope.insert(FKey(decl.fvar_id().clone()));
+                    c = k;
+                }
+                CodeView::Fun { decl, k } => {
+                    if let Err(e) = self.fun_decl(m, decl) {
+                        break Err(e);
+                    }
+                    self.scope.insert(FKey(decl.fvar_id().clone()));
+                    c = k;
+                }
+                CodeView::Cases { cases } => {
+                    let mut r = Ok(());
+                    for alt in cases.alts().iter() {
+                        r = self.with_new_scope(|s| {
+                            if let AltView::Alt { params, .. } = alt.view() {
+                                for p in params.iter() {
+                                    s.scope.insert(FKey(p.fvar_id().clone()));
+                                }
+                            }
+                            s.go(m, alt_code(alt))
+                        });
+                        if r.is_err() {
+                            break;
+                        }
+                    }
+                    break r;
+                }
+                CodeView::Jmp { fvar_id, args } => {
+                    break self.jmp(m, fvar_id, args);
+                }
+                CodeView::Return { .. } | CodeView::Unreach { .. } => break Ok(()),
+                _ => unreachable!("JoinPoints: impure code"),
+            }
+        };
+        for (key, old) in restore.into_iter().rev() {
+            match old {
+                Some(v) => self.jp_scopes.insert(key, v),
+                None => self.jp_scopes.remove(&key),
+            };
+        }
+        r
+    }
+
+    /// `goAnalyze`'s `jmp` case.
+    fn jmp(&mut self, m: &mut CompilerM<'_>, f: &FVarId, args: &LArray<Arg>) -> Res<()> {
+        let decl = compiler_m::get_fun_decl(m, PURE, f.clone())?;
+        let key = FKey(f.clone());
+        if let Some(known) = self.jp_jmp_args.get(&key).cloned() {
+            let mut new_args = known;
+            for (param, arg) in decl.params().iter().zip(args.iter()) {
+                if let Some(known_val) = new_args.get(param.fvar_id()) {
+                    if !lcnf_basic::inst_b_eq_arg_beq(PURE, arg, known_val) {
+                        new_args = new_args.erase(param.fvar_id());
+                    }
+                }
+            }
+            self.jp_jmp_args.insert(key, new_args);
+        } else {
+            // `isInJpScope`: `jpScopes.get!`.
+            let scope = self.jp_scopes.get(&key);
+            let mut interesting: FVarSubst = HashMapExt::empty();
+            for (param, arg) in decl.params().iter().zip(args.iter()) {
+                let in_scope = arg_for_fvar::<()>(arg, &mut |v| {
+                    if scope.is_some_and(|s| s.contains(&FKey(v.clone()))) {
+                        Ok(())
+                    } else {
+                        Err(())
+                    }
+                })
+                .is_ok();
+                if in_scope {
+                    interesting = interesting.insert(param.fvar_id().clone(), arg.clone());
+                }
+            }
+            self.jp_jmp_args.insert(key, interesting);
+        }
+        Ok(())
+    }
+}
+
+/// `goReduce`, walking the spine iteratively. A reduced join point is updated after its
+/// continuation is reduced, as Lean orders it.
+fn reduce_go(m: &mut CompilerM<'_>, a: &FxHashMap<FKey, FVarSubst>, code: &Code) -> Res<Code> {
+    enum Pending {
+        Let(Code, lean_types::lean::compiler::lcnf::basic::LetDecl),
+        Fun(Code, FunDecl),
+        Jp(Code, FunDecl, Expr, LArray<Param>, Code),
+    }
+    let mut pending = Vec::new();
+    let mut c = code.clone();
+    let mut k = loop {
+        match c.view() {
+            CodeView::Jp { decl, k } => {
+                let Some(reducible) = a.get(&FKey(decl.fvar_id().clone())) else {
+                    pending.push(Pending::Fun(c.clone(), decl.clone()));
+                    let k = k.clone();
+                    c = k;
+                    continue;
+                };
+                // `decl.params.filterM`: a new array, or the module's `#[]` when none is kept.
+                let mut kept: Vec<Param> = Vec::new();
+                for p in decl.params().iter() {
+                    if reducible.get(p.fvar_id()).is_some() {
+                        compiler_m::erase_param(m, PURE, p)?;
+                    } else {
+                        kept.push(p.clone());
+                    }
+                }
+                let new_params = if kept.is_empty() {
+                    crate::closed!(LArray<Param>, LArray::new())
+                } else {
+                    LArray::from_vec(kept)
+                };
+                let new_value = reduce_go(m, a, decl.value())?;
+                let new_value = norm_code(m, reducible, &new_value, false)?;
+                let new_type = if new_params.len() != decl.params().len() {
+                    let ty = infer_type::code_infer_type(m, PURE, new_value.clone())?;
+                    crate::lcnf::reduce_arity::mk_forall_params(m, &new_params, ty)?
+                } else {
+                    decl.r#type().clone()
+                };
+                pending.push(Pending::Jp(
+                    c.clone(),
+                    decl.clone(),
+                    new_type,
+                    new_params,
+                    new_value,
+                ));
+                let k = k.clone();
+                c = k;
+            }
+            CodeView::Jmp { fvar_id, args } => {
+                // `jpJmpArgs.get!`.
+                let empty: FVarSubst = HashMapExt::empty();
+                let reducible = a.get(&FKey(fvar_id.clone())).unwrap_or(&empty);
+                let decl = compiler_m::get_fun_decl(m, PURE, fvar_id.clone())?;
+                // `decl.params.zip args |>.filter … |>.map Prod.snd`: the module's `#[]` when
+                // none is kept.
+                let kept: Vec<Arg> = decl
+                    .params()
+                    .iter()
+                    .zip(args.iter())
+                    .filter(|(p, _)| reducible.get(p.fvar_id()).is_none())
+                    .map(|(_, a)| a.clone())
+                    .collect();
+                let new_args = if kept.is_empty() {
+                    crate::closed!(LArray<Arg>, LArray::new())
+                } else {
+                    LArray::from_vec(kept)
+                };
+                break code_update_jmp(&c, fvar_id.clone(), new_args);
+            }
+            CodeView::Let { decl, k } => {
+                pending.push(Pending::Let(c.clone(), decl.clone()));
+                let k = k.clone();
+                c = k;
+            }
+            CodeView::Fun { decl, k } => {
+                let value = reduce_go(m, a, decl.value())?;
+                let decl = fun_decl_update_value(m, decl, value)?;
+                pending.push(Pending::Fun(c.clone(), decl));
+                let k = k.clone();
+                c = k;
+            }
+            CodeView::Cases { cases } => {
+                let alts = map_mono_m(cases.alts(), |alt| {
+                    Ok(alt_update_code(alt, reduce_go(m, a, alt_code(alt))?))
+                })?;
+                break code_update_cases(
+                    &c,
+                    cases.result_type().clone(),
+                    cases.discr().clone(),
+                    alts,
+                );
+            }
+            CodeView::Return { .. } | CodeView::Unreach { .. } => break c.clone(),
+            _ => unreachable!("JoinPoints: impure code"),
+        }
+    };
+    while let Some(p) = pending.pop() {
+        k = match p {
+            Pending::Let(node, decl) => code_update_let(&node, decl, k),
+            Pending::Fun(node, decl) => code_update_fun(&node, decl, k),
+            Pending::Jp(node, decl, new_type, new_params, new_value) => {
+                let decl = compiler_m::update_fun_decl_imp(
+                    m, PURE, decl, new_type, new_params, new_value,
+                )?;
+                code_update_fun(&node, decl, k)
+            }
+        };
+    }
+    Ok(k)
+}
+
+/// `Lean.Compiler.LCNF.Decl.commonJoinPointArgs` (`JoinPointCommonArgs.reduce`).
+pub fn decl_common_join_point_args(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
+    let mut an = Analysis {
+        jp_scopes: FxHashMap::default(),
+        jp_jmp_args: FxHashMap::default(),
+        scope: FxHashSet::default(),
+    };
+    if let DeclValueView::Code { code } = decl.value().view() {
+        an.go(m, code)?;
+    }
+    let jp_jmp_args = an.jp_jmp_args;
+    map_decl_code(&decl, |code| reduce_go(m, &jp_jmp_args, code))
+}

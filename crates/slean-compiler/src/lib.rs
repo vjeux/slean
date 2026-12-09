@@ -20,6 +20,7 @@ pub mod lcnf {
     pub mod float_let_in;
     pub mod fvar_util;
     pub mod internalize;
+    pub mod join_points;
     pub mod lambda_lifting;
     pub mod phase_ext;
     pub mod pull_fun_decls;
