@@ -274,3 +274,13 @@ impl lean_obj::closure::MonadFamily for GrindFamily {
 impl lean_obj::closure::MonadFamily for GoalFamily {
     type Handle<'a> = GoalM<'a>;
 }
+/// bv_decide's reflection monads (kernel-perf track): Rust closures as `ReifyM`/`LemmaM` actions
+/// (the reified terms' lazy proofs).
+pub struct ReifyFamily;
+pub struct LemmaFamily;
+impl lean_obj::closure::MonadFamily for ReifyFamily {
+    type Handle<'a> = ReifyM<'a>;
+}
+impl lean_obj::closure::MonadFamily for LemmaFamily {
+    type Handle<'a> = LemmaM<'a>;
+}

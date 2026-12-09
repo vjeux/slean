@@ -437,7 +437,7 @@ pub fn proj_ctor_proc(
 // ----- TypeAnalysis.lean
 
 /// `isEnumType declName` (`Lean/MonadEnv.lean`) in `MetaM`.
-fn is_enum_type(m: &mut MetaM<'_>, decl_name: &Name) -> Res<bool> {
+pub(crate) fn is_enum_type(m: &mut MetaM<'_>, decl_name: &Name) -> Res<bool> {
     let info = get_const_info(m, decl_name.clone())?;
     let ConstantInfoView::InductInfo { val } = info.view() else {
         return Ok(false);
@@ -684,7 +684,10 @@ pub fn entry_is_supported_match(
 }
 
 /// `getConstInfo c` in `MetaM`: the constant, or Lean's unknown-constant error.
-fn get_const_info(m: &mut MetaM<'_>, n: Name) -> Res<lean_types::lean::declaration::ConstantInfo> {
+pub(crate) fn get_const_info(
+    m: &mut MetaM<'_>,
+    n: Name,
+) -> Res<lean_types::lean::declaration::ConstantInfo> {
     let env = {
         use slean_core::rt::core_m::CoreOps;
         m.inner().env()

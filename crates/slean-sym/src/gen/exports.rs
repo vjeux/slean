@@ -3473,6 +3473,75 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_meta_tactic_bvdecide_normalize_ac = "Lean.Meta.Tactic.BVDecide.Normalize.AC";
+    initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_AC, meta_initialize_Lean_Meta_Tactic_BVDecide_Normalize_AC, initialize_Lean_Meta_Tactic_BVDecide_Normalize_AC;
+    imports [
+        Lean_Meta_Tactic_AC_Main: runtime_initialize_Lean_Meta_Tactic_AC_Main, initialize_Lean_Meta_Tactic_AC_Main;
+        Lean_Meta_Tactic_BVDecide_Normalize_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_AC_Main, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic] meta [];
+    forward [
+        l_Lean_Meta_Tactic_BVDecide_Normalize_CoefficientsMap_toExpr(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.CoefficientsMap.toExpr def (@& Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Tactic_BVDecide_Normalize_CoefficientsMap_toExpr___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.CoefficientsMap.toExpr (boxed)
+        l_Lean_Meta_Tactic_BVDecide_Normalize_Op_isSameKind(O, O) -> u8; // Lean.Meta.Tactic.BVDecide.Normalize.Op.isSameKind def (@& Object, Object) : UInt8
+        l_Lean_Meta_Tactic_BVDecide_Normalize_Op_isSameKind___boxed(O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.Op.isSameKind (boxed)
+        l_Lean_Meta_Tactic_BVDecide_Normalize_Op_isSameKind___redArg(O) -> u8; // Lean.Meta.Tactic.BVDecide.Normalize.Op.isSameKind._redArg def (Object) : UInt8
+        l_Lean_Meta_Tactic_BVDecide_Normalize_Op_isSameKind___redArg___boxed(O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.Op.isSameKind._redArg (boxed)
+        l_Lean_Meta_Tactic_BVDecide_Normalize_Op_neutralElement(O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.Op.neutralElement def (Object) : Object
+        l_Lean_Meta_Tactic_BVDecide_Normalize_Op_ofApp2_x3f(O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.Op.ofApp2? def (Object) : TObject
+        l_Lean_Meta_Tactic_BVDecide_Normalize_Op_ofExpr_x3f(O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.Op.ofExpr? def (Object) : TObject
+        l_Lean_Meta_Tactic_BVDecide_Normalize_Op_toExpr(O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.Op.toExpr def (Object) : Object
+        l_Lean_Meta_Tactic_BVDecide_Normalize_SharedCoefficients_compute(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.SharedCoefficients.compute def (Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Tactic_BVDecide_Normalize_SharedCoefficients_compute___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.SharedCoefficients.compute (boxed)
+        l_Lean_Meta_Tactic_BVDecide_Normalize_SharedCoefficients_compute___redArg(O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.SharedCoefficients.compute._redArg def (Object, Object, Object, Void) : Object
+        l_Lean_Meta_Tactic_BVDecide_Normalize_SharedCoefficients_compute___redArg___boxed(O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.SharedCoefficients.compute._redArg (boxed)
+        l_Lean_Meta_Tactic_BVDecide_Normalize_VarStateM_computeCoefficients(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.VarStateM.computeCoefficients def (Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Tactic_BVDecide_Normalize_VarStateM_computeCoefficients___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.VarStateM.computeCoefficients (boxed)
+        l_Lean_Meta_Tactic_BVDecide_Normalize_VarStateM_exprToVar(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.VarStateM.exprToVar def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Tactic_BVDecide_Normalize_VarStateM_exprToVar___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.VarStateM.exprToVar (boxed)
+        l_Lean_Meta_Tactic_BVDecide_Normalize_VarStateM_exprToVar___redArg(O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.VarStateM.exprToVar._redArg def (Object, Object, Void) : Object
+        l_Lean_Meta_Tactic_BVDecide_Normalize_VarStateM_exprToVar___redArg___boxed(O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.VarStateM.exprToVar._redArg (boxed)
+        l_Lean_Meta_Tactic_BVDecide_Normalize_VarStateM_run_x27(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.VarStateM.run' def (Erased, Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Tactic_BVDecide_Normalize_VarStateM_run_x27___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.VarStateM.run' (boxed)
+        l_Lean_Meta_Tactic_BVDecide_Normalize_VarStateM_run_x27___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.VarStateM.run'._redArg def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Tactic_BVDecide_Normalize_VarStateM_run_x27___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.VarStateM.run'._redArg (boxed)
+        l_Lean_Meta_Tactic_BVDecide_Normalize_VarStateM_varToExpr(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.VarStateM.varToExpr def (TObject, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Tactic_BVDecide_Normalize_VarStateM_varToExpr___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.VarStateM.varToExpr (boxed)
+        l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqOp_beq(O, O) -> u8; // Lean.Meta.Tactic.BVDecide.Normalize.instBEqOp.beq def (@& Object, @& Object) : UInt8
+        l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqOp_beq___boxed(O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.instBEqOp.beq (boxed)
+        l_Lean_Meta_Tactic_BVDecide_Normalize_instReprOp_repr(O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.instReprOp.repr def (Object, @& TObject) : TObject
+        l_Lean_Meta_Tactic_BVDecide_Normalize_instReprOp_repr___boxed(O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.instReprOp.repr (boxed)
+    ];
+    aliases [l_Lean_Meta_Tactic_BVDecide_Normalize_Op_instToMessageData, l_Lean_Meta_Tactic_BVDecide_Normalize_bvAcNormalizePass, l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqOp, l_Lean_Meta_Tactic_BVDecide_Normalize_instReprOp];
+    globals [];
+    scalar_globals [];
+    port "Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkType" = crate::bv_decide::normalize::ac::entry_mk_type {
+        fn l_Lean_Meta_Tactic_BVDecide_Normalize_BitVec_mkType(x0: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
+    }
+    port "Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkInstMul" = crate::bv_decide::normalize::ac::entry_mk_inst_mul {
+        fn l_Lean_Meta_Tactic_BVDecide_Normalize_BitVec_mkInstMul(x0: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
+    }
+    port "Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkInstHMul" = crate::bv_decide::normalize::ac::entry_mk_inst_hmul {
+        fn l_Lean_Meta_Tactic_BVDecide_Normalize_BitVec_mkInstHMul(x0: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
+    }
+    port "Lean.Meta.Tactic.BVDecide.Normalize.mkBitVecLit" = crate::bv_decide::normalize::ac::entry_mk_bit_vec_lit {
+        fn l_Lean_Meta_Tactic_BVDecide_Normalize_mkBitVecLit(x0: lean_types::lean::expr::Expr, x1: lean_obj::Nat) -> lean_types::lean::expr::Expr;
+    }
+    port "Lean.Meta.Tactic.BVDecide.Normalize.proveEqualityByAC" = crate::bv_decide::normalize::ac::entry_prove_equality_by_ac {
+        fn l_Lean_Meta_Tactic_BVDecide_Normalize_proveEqualityByAC(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_Normalize_proveEqualityByAC___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.Normalize.canonicalizeWithSharing" = crate::bv_decide::normalize::ac::entry_canonicalize_with_sharing {
+        fn l_Lean_Meta_Tactic_BVDecide_Normalize_canonicalizeWithSharing(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_Normalize_canonicalizeWithSharing___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.Normalize.bvAcNfpost" = crate::bv_decide::normalize::ac::entry_bv_ac_nfpost {
+        fn l_Lean_Meta_Tactic_BVDecide_Normalize_bvAcNfpost(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_Normalize_bvAcNfpost___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_meta_tactic_bvdecide_normalize_applycontrolflow = "Lean.Meta.Tactic.BVDecide.Normalize.ApplyControlFlow";
     initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_ApplyControlFlow, meta_initialize_Lean_Meta_Tactic_BVDecide_Normalize_ApplyControlFlow, initialize_Lean_Meta_Tactic_BVDecide_Normalize_ApplyControlFlow;
     imports [
@@ -3494,6 +3563,53 @@ lean_obj::export! {
     port "Lean.Meta.Tactic.BVDecide.Normalize.applyCondSimproc" = crate::bv_decide::normalize::procs::entry_apply_cond_simproc {
         fn l_Lean_Meta_Tactic_BVDecide_Normalize_applyCondSimproc(x0: &lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::init::prelude::Name>, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_Normalize_applyCondSimproc___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_bvdecide_normalize_enums = "Lean.Meta.Tactic.BVDecide.Normalize.Enums";
+    initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Enums, meta_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Enums, initialize_Lean_Meta_Tactic_BVDecide_Normalize_Enums;
+    imports [
+        Lean_Meta_Tactic_BVDecide_Normalize_Structures: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Structures, initialize_Lean_Meta_Tactic_BVDecide_Normalize_Structures;
+        Lean_Meta_Tactic_BVDecide_Normalize_ApplyControlFlow: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_ApplyControlFlow, initialize_Lean_Meta_Tactic_BVDecide_Normalize_ApplyControlFlow;
+        Lean_Meta_Sym_Simp_Theorems: runtime_initialize_Lean_Meta_Sym_Simp_Theorems, initialize_Lean_Meta_Sym_Simp_Theorems;
+        Lean_Meta_Sym_Simp_Rewrite: runtime_initialize_Lean_Meta_Sym_Simp_Rewrite, initialize_Lean_Meta_Sym_Simp_Rewrite;
+        Lean_Meta_Sym_Util: runtime_initialize_Lean_Meta_Sym_Util, initialize_Lean_Meta_Sym_Util;
+        Lean_Meta_Tactic_BVDecide_Normalize_IntToBitVec: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_IntToBitVec, initialize_Lean_Meta_Tactic_BVDecide_Normalize_IntToBitVec;
+        Init_Data_Nat_Power2_Bitwise: runtime_initialize_Init_Data_Nat_Power2_Bitwise, initialize_Init_Data_Nat_Power2_Bitwise;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Structures, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_ApplyControlFlow, runtime_initialize_Lean_Meta_Sym_Simp_Theorems, runtime_initialize_Lean_Meta_Sym_Simp_Rewrite, runtime_initialize_Lean_Meta_Sym_Util, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_IntToBitVec, runtime_initialize_Init_Data_Nat_Power2_Bitwise] meta [];
+    forward [
+    ];
+    aliases [l_Lean_Meta_Tactic_BVDecide_Normalize_enumsPass];
+    globals [];
+    scalar_globals [];
+    port "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.getBitVecSize" = crate::bv_decide::normalize::enums::entry_get_bit_vec_size {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_getBitVecSize(x0: &lean_obj::Nat) -> lean_obj::Nat;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_getBitVecSize___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.mkRealizedName" = crate::bv_decide::normalize::enums::entry_mk_realized_name {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_mkRealizedName(x0: &lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_obj::LString) -> lean_types::init::prelude::Name;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_mkRealizedName___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.isRealizedName?.isSupportedSuffix" = crate::bv_decide::normalize::enums::entry_is_supported_suffix {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_isRealizedName_x3f_isSupportedSuffix(x0: &lean_obj::LString) -> bool;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_isRealizedName_x3f_isSupportedSuffix___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.isRealizedName?" = crate::bv_decide::normalize::enums::entry_is_realized_name_q {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_isRealizedName_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::Prod<lean_types::init::prelude::Name, lean_obj::LString>>;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.enumToBitVecCtor" = crate::bv_decide::normalize::enums::entry_enum_to_bit_vec_ctor {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_enumToBitVecCtor(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_enumToBitVecCtor___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.enumEqToBitVecEq" = crate::bv_decide::normalize::enums::entry_enum_eq_to_bit_vec_eq {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_enumEqToBitVecEq(x0: &lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::init::prelude::Name, lean_types::lean::meta::tactic::bv_decide::normalize::enums::EnumInfo>, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_enumEqToBitVecEq___boxed;
+        red_arg l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_enumEqToBitVecEq___redArg(x0 borrowed, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_enumEqToBitVecEq___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.Normalize.enumToBitVecType?" = crate::bv_decide::normalize::enums::entry_enum_to_bit_vec_type_q {
+        fn l_Lean_Meta_Tactic_BVDecide_Normalize_enumToBitVecType_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name>;
     }
 }
 
@@ -4072,5 +4188,412 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_cadical_basic, lean_elab_deriving_util, lean_meta_sym_abstracts, lean_meta_sym_alphasharebuilder, lean_meta_sym_alphasharecommon, lean_meta_sym_apply, lean_meta_sym_arith_classify, lean_meta_sym_arith_evalnum, lean_meta_sym_arith_insts, lean_meta_sym_arith_norm, lean_meta_sym_arith_poly, lean_meta_sym_arith_safepoly, lean_meta_sym_arith_toexpr, lean_meta_sym_arith_types, lean_meta_sym_arith_varrename, lean_meta_sym_canon, lean_meta_sym_dsimp_app, lean_meta_sym_dsimp_dsimpm, lean_meta_sym_dsimp_evalground, lean_meta_sym_dsimp_forall, lean_meta_sym_dsimp_lambda, lean_meta_sym_dsimp_let, lean_meta_sym_dsimp_main, lean_meta_sym_dsimp_reduce, lean_meta_sym_dsimp_result, lean_meta_sym_dsimp_rewrite, lean_meta_sym_eta, lean_meta_sym_exprptr, lean_meta_sym_grind, lean_meta_sym_infertype, lean_meta_sym_instantiatemvarss, lean_meta_sym_instantiates, lean_meta_sym_intro, lean_meta_sym_isclass, lean_meta_sym_lettohave, lean_meta_sym_liftlet, lean_meta_sym_litvalues, lean_meta_sym_loosebvarss, lean_meta_sym_maxfvar, lean_meta_sym_offset, lean_meta_sym_pattern, lean_meta_sym_proofinstinfo, lean_meta_sym_reduce, lean_meta_sym_simp_app, lean_meta_sym_simp_arith, lean_meta_sym_simp_congrinfo, lean_meta_sym_simp_controlflow, lean_meta_sym_simp_discharger, lean_meta_sym_simp_discrtree, lean_meta_sym_simp_evalground, lean_meta_sym_simp_forall, lean_meta_sym_simp_goal, lean_meta_sym_simp_have, lean_meta_sym_simp_lambda, lean_meta_sym_simp_main, lean_meta_sym_simp_reduce, lean_meta_sym_simp_result, lean_meta_sym_simp_simpm, lean_meta_sym_simp_telescope, lean_meta_sym_simp_theorems, lean_meta_sym_symm, lean_meta_sym_synthinstance, lean_meta_sym_util, lean_meta_tactic_bvdecide_counterexample, lean_meta_tactic_bvdecide_external, lean_meta_tactic_bvdecide_lrat_cert, lean_meta_tactic_bvdecide_lrat_trim, lean_meta_tactic_bvdecide_normalize_applycontrolflow, lean_meta_tactic_bvdecide_normalize_inttobitvec, lean_meta_tactic_bvdecide_normalize_reduction, lean_meta_tactic_bvdecide_normalize_shortcircuit, lean_meta_tactic_bvdecide_normalize_simproc, lean_meta_tactic_bvdecide_normalize_structures, lean_meta_tactic_bvdecide_normalize_typeanalysis, lean_meta_tactic_bvdecide_prover_bitblast, lean_meta_tactic_bvdecide_prover_cegar_basic];
+    module lean_meta_tactic_bvdecide_reflect_basic = "Lean.Meta.Tactic.BVDecide.Reflect.Basic";
+    initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, meta_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic;
+    imports [
+        Std_Data_HashMap: runtime_initialize_Std_Data_HashMap, initialize_Std_Data_HashMap;
+        Std_Tactic_BVDecide_Bitblast_BVExpr_Basic: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic;
+        Lean_Data_RArray: runtime_initialize_Lean_Data_RArray, initialize_Lean_Data_RArray;
+        Lean_Meta_Sym_SymM: runtime_initialize_Lean_Meta_Sym_SymM, initialize_Lean_Meta_Sym_SymM;
+        Lean_Meta_Tactic_BVDecide_Normalize_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic;
+    ];
+    phases runtime [runtime_initialize_Std_Data_HashMap, runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Lean_Data_RArray, runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic] meta [];
+    forward [
+        l_Lean_Meta_Tactic_BVDecide_LemmaM_run(O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.LemmaM.run def (Erased, Object, Object, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Tactic_BVDecide_LemmaM_run___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.LemmaM.run (boxed)
+        l_Lean_Meta_Tactic_BVDecide_LemmaM_run___redArg(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.LemmaM.run._redArg def (Object, Object, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Tactic_BVDecide_LemmaM_run___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.LemmaM.run._redArg (boxed)
+        l_Lean_Meta_Tactic_BVDecide_LemmaM_withBVExprCache(O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.LemmaM.withBVExprCache def (Object, Object, @& TObject, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Tactic_BVDecide_LemmaM_withBVExprCache___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.LemmaM.withBVExprCache (boxed)
+        l_Lean_Meta_Tactic_BVDecide_LemmaM_withBVLogicalCache(O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.LemmaM.withBVLogicalCache def (Object, Object, @& TObject, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Tactic_BVDecide_LemmaM_withBVLogicalCache___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.LemmaM.withBVLogicalCache (boxed)
+        l_Lean_Meta_Tactic_BVDecide_LemmaM_withBVPredCache(O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.LemmaM.withBVPredCache def (Object, Object, @& TObject, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Tactic_BVDecide_LemmaM_withBVPredCache___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.LemmaM.withBVPredCache (boxed)
+        l_Lean_Meta_Tactic_BVDecide_ReifyM_atomsAssignmentExpr(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.ReifyM.atomsAssignmentExpr def (@& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Tactic_BVDecide_ReifyM_atomsAssignmentExpr___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.ReifyM.atomsAssignmentExpr (boxed)
+        l_Lean_Meta_Tactic_BVDecide_ReifyM_getHyps(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.ReifyM.getHyps def (@& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Tactic_BVDecide_ReifyM_getHyps___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.ReifyM.getHyps (boxed)
+        l_Lean_Meta_Tactic_BVDecide_ReifyM_getHyps___redArg(O) -> O; // Lean.Meta.Tactic.BVDecide.ReifyM.getHyps._redArg def (@& Object, Void) : Object
+        l_Lean_Meta_Tactic_BVDecide_ReifyM_getHyps___redArg___boxed(O, O) -> O; // Lean.Meta.Tactic.BVDecide.ReifyM.getHyps._redArg (boxed)
+        l_Lean_Meta_Tactic_BVDecide_ReifyM_modifyTheoryState(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.ReifyM.modifyTheoryState def (Object, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Tactic_BVDecide_ReifyM_modifyTheoryState___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.ReifyM.modifyTheoryState (boxed)
+        l_Lean_Meta_Tactic_BVDecide_ReifyM_modifyTheoryState___redArg(O, O) -> O; // Lean.Meta.Tactic.BVDecide.ReifyM.modifyTheoryState._redArg def (Object, @& TObject, Void) : Object
+        l_Lean_Meta_Tactic_BVDecide_ReifyM_modifyTheoryState___redArg___boxed(O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.ReifyM.modifyTheoryState._redArg (boxed)
+        l_Lean_Meta_Tactic_BVDecide_ReifyM_run(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.ReifyM.run def (Erased, Object, Object, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Tactic_BVDecide_ReifyM_run___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.ReifyM.run (boxed)
+        l_Lean_Meta_Tactic_BVDecide_ReifyM_run___redArg(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.ReifyM.run._redArg def (Object, Object, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Tactic_BVDecide_ReifyM_run___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.ReifyM.run._redArg (boxed)
+        l_Lean_Meta_Tactic_BVDecide_ReifyM_simplifyBinaryProof(O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.ReifyM.simplifyBinaryProof def (Object, Object, TObject, Object, TObject) : TObject
+        l_Lean_Meta_Tactic_BVDecide_ReifyM_simplifyBinaryProof_x27(O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.ReifyM.simplifyBinaryProof' def (Object, Object, TObject, Object, Object, TObject) : TObject
+        l_Lean_Meta_Tactic_BVDecide_ReifyM_simplifyTernaryProof(O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.ReifyM.simplifyTernaryProof def (Object, Object, TObject, Object, TObject, Object, TObject) : TObject
+        l_Lean_Meta_Tactic_BVDecide_instToExprBVExpr(O) -> O; // Lean.Meta.Tactic.BVDecide.instToExprBVExpr def (TObject) : Object
+        l_Lean_Meta_Tactic_BVDecide_instToExprBoolExpr(O, O) -> O; // Lean.Meta.Tactic.BVDecide.instToExprBoolExpr def (Erased, Object) : Object
+        l_Lean_Meta_Tactic_BVDecide_instToExprBoolExpr___redArg(O) -> O; // Lean.Meta.Tactic.BVDecide.instToExprBoolExpr._redArg def (Object) : Object
+        l_Lean_Meta_Tactic_BVDecide_instToExprBoolExpr_go(O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.instToExprBoolExpr.go def (Erased, Object, Object) : Object
+        l_Lean_Meta_Tactic_BVDecide_instToExprBoolExpr_go___redArg(O, O) -> O; // Lean.Meta.Tactic.BVDecide.instToExprBoolExpr.go._redArg def (Object, Object) : Object
+    ];
+    aliases [];
+    globals [l_Lean_Meta_Tactic_BVDecide_instToExprBVBinOp, l_Lean_Meta_Tactic_BVDecide_instToExprBVBinPred, l_Lean_Meta_Tactic_BVDecide_instToExprBVPred, l_Lean_Meta_Tactic_BVDecide_instToExprBVUnOp, l_Lean_Meta_Tactic_BVDecide_instToExprGate];
+    scalar_globals [];
+    port "Lean.Meta.Tactic.BVDecide.instToExprBVExpr.go" = crate::bv_decide::reflect::basic::entry_bv_expr_go {
+        fn l_Lean_Meta_Tactic_BVDecide_instToExprBVExpr_go(x0: lean_obj::Nat, x1: lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr) -> lean_types::lean::expr::Expr;
+    }
+    port "Lean.Meta.Tactic.BVDecide.instToExprBVPred.go" = crate::bv_decide::reflect::basic::entry_bv_pred_go {
+        fn l_Lean_Meta_Tactic_BVDecide_instToExprBVPred_go(x0: lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVPred) -> lean_types::lean::expr::Expr;
+    }
+    port "Lean.Meta.Tactic.BVDecide.mkBoolAtomWrapper" = crate::bv_decide::reflect::basic::entry_mk_bool_atom_wrapper {
+        fn l_Lean_Meta_Tactic_BVDecide_mkBoolAtomWrapper(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::SymM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_mkBoolAtomWrapper___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.FunAtom.atomExpr" = crate::bv_decide::reflect::basic::entry_fun_atom_atom_expr {
+        fn l_Lean_Meta_Tactic_BVDecide_FunAtom_atomExpr(x0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::FunAtom, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::SymM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_FunAtom_atomExpr___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.ReifyM.isAtom" = crate::bv_decide::reflect::basic::entry_is_atom {
+        fn l_Lean_Meta_Tactic_BVDecide_ReifyM_isAtom(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio bool via lean_types::monad::ReifyM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_ReifyM_isAtom___boxed;
+        red_arg l_Lean_Meta_Tactic_BVDecide_ReifyM_isAtom___redArg(x0 borrowed, x2 borrowed, void) boxed l_Lean_Meta_Tactic_BVDecide_ReifyM_isAtom___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.ReifyM.getAtomNumber" = crate::bv_decide::reflect::basic::entry_get_atom_number {
+        fn l_Lean_Meta_Tactic_BVDecide_ReifyM_getAtomNumber(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::Option<lean_obj::Nat> via lean_types::monad::ReifyM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_ReifyM_getAtomNumber___boxed;
+        red_arg l_Lean_Meta_Tactic_BVDecide_ReifyM_getAtomNumber___redArg(x0 borrowed, x2 borrowed, void) boxed l_Lean_Meta_Tactic_BVDecide_ReifyM_getAtomNumber___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.ReifyM.lookup" = crate::bv_decide::reflect::basic::entry_lookup {
+        fn l_Lean_Meta_Tactic_BVDecide_ReifyM_lookup(x0: lean_types::lean::expr::Expr, x1: lean_obj::Nat, x2: bool, x3: slot, x4: slot restored, x5: slot, x6: slot, x7: slot restored, x8: slot, x9: slot restored, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_obj::Nat via lean_types::monad::ReifyM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_ReifyM_lookup___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.ReifyM.atoms" = crate::bv_decide::reflect::basic::entry_atoms {
+        fn l_Lean_Meta_Tactic_BVDecide_ReifyM_atoms(x0: slot, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::LArray<lean_types::Prod<lean_obj::Nat, lean_types::lean::expr::Expr>> via lean_types::monad::ReifyM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_ReifyM_atoms___boxed;
+        red_arg l_Lean_Meta_Tactic_BVDecide_ReifyM_atoms___redArg(x1 borrowed, void) boxed l_Lean_Meta_Tactic_BVDecide_ReifyM_atoms___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.ReifyM.atomsAssignmentMap" = crate::bv_decide::reflect::basic::entry_atoms_assignment_map {
+        fn l_Lean_Meta_Tactic_BVDecide_ReifyM_atomsAssignmentMap(x0: slot, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, lean_types::Prod<lean_obj::Nat, lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Boxed<bool>>>> via lean_types::monad::ReifyM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_ReifyM_atomsAssignmentMap___boxed;
+        red_arg l_Lean_Meta_Tactic_BVDecide_ReifyM_atomsAssignmentMap___redArg(x1 borrowed, void) boxed l_Lean_Meta_Tactic_BVDecide_ReifyM_atomsAssignmentMap___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.LemmaM.addLemma" = crate::bv_decide::reflect::basic::entry_lemma_add_lemma {
+        fn l_Lean_Meta_Tactic_BVDecide_LemmaM_addLemma(x0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogical, x1: slot restored, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio () via lean_types::monad::LemmaM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_LemmaM_addLemma___boxed;
+        red_arg l_Lean_Meta_Tactic_BVDecide_LemmaM_addLemma___redArg(x0, x1 borrowed, void) boxed l_Lean_Meta_Tactic_BVDecide_LemmaM_addLemma___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.LemmaM.resetLemmas" = crate::bv_decide::reflect::basic::entry_lemma_reset_lemmas {
+        fn l_Lean_Meta_Tactic_BVDecide_LemmaM_resetLemmas(x0: slot restored, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio () via lean_types::monad::LemmaM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_LemmaM_resetLemmas___boxed;
+        red_arg l_Lean_Meta_Tactic_BVDecide_LemmaM_resetLemmas___redArg(x0 borrowed, void) boxed l_Lean_Meta_Tactic_BVDecide_LemmaM_resetLemmas___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.LemmaM.getLemmas" = crate::bv_decide::reflect::basic::entry_lemma_get_lemmas {
+        fn l_Lean_Meta_Tactic_BVDecide_LemmaM_getLemmas(x0: slot restored, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::LArray<lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogical> via lean_types::monad::LemmaM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_LemmaM_getLemmas___boxed;
+        red_arg l_Lean_Meta_Tactic_BVDecide_LemmaM_getLemmas___redArg(x0 borrowed, void) boxed l_Lean_Meta_Tactic_BVDecide_LemmaM_getLemmas___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.evalsAtAtoms" = crate::bv_decide::reflect::reify::entry_bv_expr_evals_at_atoms {
+        fn l_Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_evalsAtAtoms(x0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVExpr, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::ReifyM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_evalsAtAtoms___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.ReifiedBVPred.evalsAtAtoms" = crate::bv_decide::reflect::reify::entry_bv_pred_evals_at_atoms {
+        fn l_Lean_Meta_Tactic_BVDecide_ReifiedBVPred_evalsAtAtoms(x0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVPred, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::ReifyM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_ReifiedBVPred_evalsAtAtoms___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.evalsAtAtoms" = crate::bv_decide::reflect::reify::entry_bv_logical_evals_at_atoms {
+        fn l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_evalsAtAtoms(x0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::ReifyM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_evalsAtAtoms___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_bvdecide_reflect_reifiedbvexpr = "Lean.Meta.Tactic.BVDecide.Reflect.ReifiedBVExpr";
+    initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVExpr, meta_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVExpr, initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVExpr;
+    imports [
+        Lean_Meta_Tactic_BVDecide_Reflect_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic;
+        Std_Tactic_BVDecide_Reflect: runtime_initialize_Std_Tactic_BVDecide_Reflect, initialize_Std_Tactic_BVDecide_Reflect;
+        Lean_Meta_LitValues: runtime_initialize_Lean_Meta_LitValues, initialize_Lean_Meta_LitValues;
+        Lean_Meta_Sym_LitValues: runtime_initialize_Lean_Meta_Sym_LitValues, initialize_Lean_Meta_Sym_LitValues;
+        Lean_Meta_Sym_InferType: runtime_initialize_Lean_Meta_Sym_InferType, initialize_Lean_Meta_Sym_InferType;
+        Lean_Meta_Sym_InstantiateMVarsS: runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, initialize_Lean_Meta_Sym_InstantiateMVarsS;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, runtime_initialize_Std_Tactic_BVDecide_Reflect, runtime_initialize_Lean_Meta_LitValues, runtime_initialize_Lean_Meta_Sym_LitValues, runtime_initialize_Lean_Meta_Sym_InferType, runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.getNatOrBvValue?" = crate::bv_decide::reflect::reify::entry_get_nat_or_bv_value_q {
+        fn l_Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_getNatOrBvValue_x3f(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::Option<lean_obj::Nat> via lean_types::monad::ReifyM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_getNatOrBvValue_x3f___boxed;
+        red_arg l_Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_getNatOrBvValue_x3f___redArg(x0, x1, x10 borrowed, void) boxed l_Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_getNatOrBvValue_x3f___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.mkBVConst" = crate::bv_decide::reflect::reify::entry_mk_bv_const {
+        fn l_Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_mkBVConst(x0: lean_obj::Nat, x1: lean_types::init::prelude::BitVec, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVExpr via lean_types::monad::ReifyM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_mkBVConst___boxed;
+        red_arg l_Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_mkBVConst___redArg(x0, x1, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void) boxed l_Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_mkBVConst___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.mkBVRefl" = crate::bv_decide::reflect::reify::entry_mk_bv_refl {
+        fn l_Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_mkBVRefl(x0: lean_obj::Nat, x1: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
+    }
+    port "Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.mkEvalExpr" = crate::bv_decide::reflect::reify::entry_bv_expr_mk_eval_expr {
+        fn l_Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_mkEvalExpr(x0: lean_obj::Nat, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::ReifyM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_mkEvalExpr___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_bvdecide_reflect_reifiedbvlogical = "Lean.Meta.Tactic.BVDecide.Reflect.ReifiedBVLogical";
+    initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical, meta_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical, initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical;
+    imports [
+        Lean_Meta_Tactic_BVDecide_Reflect_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic;
+        Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred, initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred;
+        Std_Tactic_BVDecide_Reflect: runtime_initialize_Std_Tactic_BVDecide_Reflect, initialize_Std_Tactic_BVDecide_Reflect;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred, runtime_initialize_Std_Tactic_BVDecide_Reflect] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkBoolConst" = crate::bv_decide::reflect::reify::entry_mk_bool_const {
+        fn l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_mkBoolConst(x0: bool, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical via lean_types::monad::ReifyM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_mkBoolConst___boxed;
+        red_arg l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_mkBoolConst___redArg(x0, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_mkBoolConst___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkEvalExpr" = crate::bv_decide::reflect::reify::entry_logical_mk_eval_expr {
+        fn l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_mkEvalExpr(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::ReifyM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_mkEvalExpr___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkGate" = crate::bv_decide::reflect::reify::entry_mk_gate {
+        fn l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_mkGate(x0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical, x1: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical, x2: lean_types::lean::expr::Expr, x3: lean_types::lean::expr::Expr, x4: u8 as lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::Gate, x5: lean_types::lean::expr::Expr, x6: slot, x7: slot restored, x8: slot, x9: slot, x10: slot restored, x11: slot, x12: slot restored, x13: slot, x14: slot cell, x15: slot, x16: slot cell, x17: void) -> eio lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical via lean_types::monad::ReifyM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_mkGate___boxed;
+        red_arg l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_mkGate___redArg(x0, x1, x2, x3, x4, x5, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, x15 borrowed, x16 borrowed, void) boxed l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_mkGate___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkIte" = crate::bv_decide::reflect::reify::entry_mk_ite {
+        fn l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_mkIte(x0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical, x1: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical, x2: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical, x3: lean_types::lean::expr::Expr, x4: lean_types::lean::expr::Expr, x5: lean_types::lean::expr::Expr, x6: lean_types::lean::expr::Expr, x7: slot, x8: slot restored, x9: slot, x10: slot, x11: slot restored, x12: slot, x13: slot restored, x14: slot, x15: slot cell, x16: slot, x17: slot cell, x18: void) -> eio lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical via lean_types::monad::ReifyM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_mkIte___boxed;
+        red_arg l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_mkIte___redArg(x0, x1, x2, x3, x4, x5, x6, x12 borrowed, x13 borrowed, x14 borrowed, x15 borrowed, x16 borrowed, x17 borrowed, void) boxed l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_mkIte___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkNot" = crate::bv_decide::reflect::reify::entry_mk_not {
+        fn l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_mkNot(x0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot restored, x5: slot, x6: slot, x7: slot restored, x8: slot, x9: slot restored, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical via lean_types::monad::ReifyM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_mkNot___boxed;
+        red_arg l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_mkNot___redArg(x0, x1, x2, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void) boxed l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_mkNot___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkRefl" = crate::bv_decide::reflect::reify::entry_logical_mk_refl {
+        fn l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_mkRefl(x0: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
+    }
+    port "Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkTrans" = crate::bv_decide::reflect::reify::entry_logical_mk_trans {
+        fn l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_mkTrans(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: lean_types::lean::expr::Expr, x4: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
+    }
+    port "Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.ofPred" = crate::bv_decide::reflect::reify::entry_of_pred {
+        fn l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_ofPred(x0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVPred, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical via lean_types::monad::ReifyM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_ofPred___boxed;
+        red_arg l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_ofPred___redArg(x0, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_ofPred___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_bvdecide_reflect_reifiedbvpred = "Lean.Meta.Tactic.BVDecide.Reflect.ReifiedBVPred";
+    initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred, meta_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred, initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred;
+    imports [
+        Lean_Meta_Tactic_BVDecide_Reflect_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic;
+        Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVExpr: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVExpr, initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVExpr;
+        Lean_Meta_Sym_InferType: runtime_initialize_Lean_Meta_Sym_InferType, initialize_Lean_Meta_Sym_InferType;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVExpr, runtime_initialize_Lean_Meta_Sym_InferType] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Meta.Tactic.BVDecide.ReifiedBVPred.mkBinPred" = crate::bv_decide::reflect::reify::entry_mk_bin_pred {
+        fn l_Lean_Meta_Tactic_BVDecide_ReifiedBVPred_mkBinPred(x0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVExpr, x1: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVExpr, x2: lean_types::lean::expr::Expr, x3: lean_types::lean::expr::Expr, x4: u8 as lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBinPred, x5: lean_types::lean::expr::Expr, x6: slot, x7: slot restored, x8: slot, x9: slot, x10: slot restored, x11: slot, x12: slot restored, x13: slot, x14: slot cell, x15: slot, x16: slot cell, x17: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVPred> via lean_types::monad::ReifyM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_ReifiedBVPred_mkBinPred___boxed;
+        red_arg l_Lean_Meta_Tactic_BVDecide_ReifiedBVPred_mkBinPred___redArg(x0, x1, x2, x3, x4, x5, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, x15 borrowed, x16 borrowed, void) boxed l_Lean_Meta_Tactic_BVDecide_ReifiedBVPred_mkBinPred___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.ReifiedBVPred.mkGetLsbD" = crate::bv_decide::reflect::reify::entry_mk_get_lsb_d {
+        fn l_Lean_Meta_Tactic_BVDecide_ReifiedBVPred_mkGetLsbD(x0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVExpr, x1: lean_types::lean::expr::Expr, x2: lean_obj::Nat, x3: lean_types::lean::expr::Expr, x4: slot, x5: slot restored, x6: slot, x7: slot, x8: slot restored, x9: slot, x10: slot restored, x11: slot, x12: slot cell, x13: slot, x14: slot cell, x15: void) -> eio lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVPred via lean_types::monad::ReifyM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_ReifiedBVPred_mkGetLsbD___boxed;
+        red_arg l_Lean_Meta_Tactic_BVDecide_ReifiedBVPred_mkGetLsbD___redArg(x0, x1, x2, x3, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, void) boxed l_Lean_Meta_Tactic_BVDecide_ReifiedBVPred_mkGetLsbD___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_bvdecide_reflect_reifiedlemmas = "Lean.Meta.Tactic.BVDecide.Reflect.ReifiedLemmas";
+    initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas, meta_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas, initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas;
+    imports [
+        Lean_Meta_Tactic_BVDecide_Reflect_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic;
+        Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical, initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical;
+        Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred, initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred;
+        Lean_Meta_AppBuilder: runtime_initialize_Lean_Meta_AppBuilder, initialize_Lean_Meta_AppBuilder;
+        Std_Tactic_BVDecide_Reflect: runtime_initialize_Std_Tactic_BVDecide_Reflect, initialize_Std_Tactic_BVDecide_Reflect;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred, runtime_initialize_Lean_Meta_AppBuilder, runtime_initialize_Std_Tactic_BVDecide_Reflect] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Meta.Tactic.BVDecide.addCondLemmas" = crate::bv_decide::reflect::reify::entry_add_cond_lemmas {
+        fn l_Lean_Meta_Tactic_BVDecide_addCondLemmas(x0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical, x1: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVExpr, x2: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVExpr, x3: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVExpr, x4: lean_types::lean::expr::Expr, x5: lean_types::lean::expr::Expr, x6: lean_types::lean::expr::Expr, x7: lean_types::lean::expr::Expr, x8: slot restored, x9: slot, x10: slot restored, x11: slot, x12: slot, x13: slot restored, x14: slot, x15: slot restored, x16: slot, x17: slot cell, x18: slot, x19: slot cell, x20: void) -> eio () via lean_types::monad::LemmaM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_addCondLemmas___boxed;
+        red_arg l_Lean_Meta_Tactic_BVDecide_addCondLemmas___redArg(x0, x1, x2, x3, x4, x5, x6, x7, x8 borrowed, x14 borrowed, x15 borrowed, x16 borrowed, x17 borrowed, x18 borrowed, x19 borrowed, void) boxed l_Lean_Meta_Tactic_BVDecide_addCondLemmas___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Reflect.ReifiedLemmas.0.Lean.Meta.Tactic.BVDecide.addCondLemmas.mkCondTrueLemma" = crate::bv_decide::reflect::reify::entry_mk_cond_true_lemma {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas_0__Lean_Meta_Tactic_BVDecide_addCondLemmas_mkCondTrueLemma(x0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical, x1: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVExpr, x2: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVExpr, x3: lean_types::lean::expr::Expr, x4: lean_types::lean::expr::Expr, x5: lean_types::lean::expr::Expr, x6: lean_types::lean::expr::Expr, x7: slot, x8: slot restored, x9: slot, x10: slot, x11: slot restored, x12: slot, x13: slot restored, x14: slot, x15: slot cell, x16: slot, x17: slot cell, x18: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogical> via lean_types::monad::ReifyM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas_0__Lean_Meta_Tactic_BVDecide_addCondLemmas_mkCondTrueLemma___boxed;
+        red_arg l___private_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas_0__Lean_Meta_Tactic_BVDecide_addCondLemmas_mkCondTrueLemma___redArg(x0, x1, x2, x3, x4, x5, x6, x12 borrowed, x13 borrowed, x14 borrowed, x15 borrowed, x16 borrowed, x17 borrowed, void) boxed l___private_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas_0__Lean_Meta_Tactic_BVDecide_addCondLemmas_mkCondTrueLemma___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Reflect.ReifiedLemmas.0.Lean.Meta.Tactic.BVDecide.addCondLemmas.mkCondFalseLemma" = crate::bv_decide::reflect::reify::entry_mk_cond_false_lemma {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas_0__Lean_Meta_Tactic_BVDecide_addCondLemmas_mkCondFalseLemma(x0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical, x1: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVExpr, x2: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVExpr, x3: lean_types::lean::expr::Expr, x4: lean_types::lean::expr::Expr, x5: lean_types::lean::expr::Expr, x6: lean_types::lean::expr::Expr, x7: slot, x8: slot restored, x9: slot, x10: slot, x11: slot restored, x12: slot, x13: slot restored, x14: slot, x15: slot cell, x16: slot, x17: slot cell, x18: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogical> via lean_types::monad::ReifyM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas_0__Lean_Meta_Tactic_BVDecide_addCondLemmas_mkCondFalseLemma___boxed;
+        red_arg l___private_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas_0__Lean_Meta_Tactic_BVDecide_addCondLemmas_mkCondFalseLemma___redArg(x0, x1, x2, x3, x4, x5, x6, x12 borrowed, x13 borrowed, x14 borrowed, x15 borrowed, x16 borrowed, x17 borrowed, void) boxed l___private_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas_0__Lean_Meta_Tactic_BVDecide_addCondLemmas_mkCondFalseLemma___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_bvdecide_reflect_reify = "Lean.Meta.Tactic.BVDecide.Reflect.Reify";
+    initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Reify, meta_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Reify, initialize_Lean_Meta_Tactic_BVDecide_Reflect_Reify;
+    imports [
+        Lean_Meta_Tactic_BVDecide_Reflect_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic;
+        Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas, initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas;
+        Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVExpr: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVExpr, initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVExpr;
+        Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred, initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred;
+        Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical, initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical;
+        Lean_Meta_Sym_LitValues: runtime_initialize_Lean_Meta_Sym_LitValues, initialize_Lean_Meta_Sym_LitValues;
+        Lean_Meta_AppBuilder: runtime_initialize_Lean_Meta_AppBuilder, initialize_Lean_Meta_AppBuilder;
+        Std_Tactic_BVDecide_Reflect: runtime_initialize_Std_Tactic_BVDecide_Reflect, initialize_Std_Tactic_BVDecide_Reflect;
+        Lean_Meta_Sym_InferType: runtime_initialize_Lean_Meta_Sym_InferType, initialize_Lean_Meta_Sym_InferType;
+        Lean_Meta_Sym_InstantiateMVarsS: runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, initialize_Lean_Meta_Sym_InstantiateMVarsS;
+        Lean_Meta_Sym_Simp_CongrInfo: runtime_initialize_Lean_Meta_Sym_Simp_CongrInfo, initialize_Lean_Meta_Sym_Simp_CongrInfo;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVExpr, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical, runtime_initialize_Lean_Meta_Sym_LitValues, runtime_initialize_Lean_Meta_AppBuilder, runtime_initialize_Std_Tactic_BVDecide_Reflect, runtime_initialize_Lean_Meta_Sym_InferType, runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, runtime_initialize_Lean_Meta_Sym_Simp_CongrInfo] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Meta.Tactic.BVDecide.isValidBitVecAtom" = crate::bv_decide::reflect::reify::entry_is_valid_bit_vec_atom {
+        fn l_Lean_Meta_Tactic_BVDecide_isValidBitVecAtom(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::Option<lean_obj::Nat> via lean_types::monad::ReifyM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_isValidBitVecAtom___boxed;
+        red_arg l_Lean_Meta_Tactic_BVDecide_isValidBitVecAtom___redArg(x0, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l_Lean_Meta_Tactic_BVDecide_isValidBitVecAtom___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.isValidBoolAtom" = crate::bv_decide::reflect::reify::entry_is_valid_bool_atom {
+        fn l_Lean_Meta_Tactic_BVDecide_isValidBoolAtom(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio bool via lean_types::monad::ReifyM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_isValidBoolAtom___boxed;
+        red_arg l_Lean_Meta_Tactic_BVDecide_isValidBoolAtom___redArg(x0, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l_Lean_Meta_Tactic_BVDecide_isValidBoolAtom___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.bitVecAtom" = crate::bv_decide::reflect::reify::entry_bit_vec_atom {
+        fn l_Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_bitVecAtom(x0: lean_types::lean::expr::Expr, x1: bool, x2: slot restored, x3: slot, x4: slot restored, x5: slot, x6: slot, x7: slot restored, x8: slot, x9: slot restored, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVExpr> via lean_types::monad::LemmaM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_bitVecAtom___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.of" = crate::bv_decide::reflect::reify::entry_bv_expr_of {
+        fn l_Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_of(x0: lean_types::lean::expr::Expr, x1: slot restored, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVExpr> via lean_types::monad::LemmaM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_of___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.boolAtom" = crate::bv_decide::reflect::reify::entry_logical_bool_atom {
+        fn l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_boolAtom(x0: lean_types::lean::expr::Expr, x1: slot restored, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical> via lean_types::monad::LemmaM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_boolAtom___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.of" = crate::bv_decide::reflect::reify::entry_logical_of {
+        fn l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_of(x0: lean_types::lean::expr::Expr, x1: slot restored, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical> via lean_types::monad::LemmaM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_of___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.ReifiedBVPred.boolAtom" = crate::bv_decide::reflect::reify::entry_pred_bool_atom {
+        fn l_Lean_Meta_Tactic_BVDecide_ReifiedBVPred_boolAtom(x0: lean_types::lean::expr::Expr, x1: slot restored, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVPred> via lean_types::monad::LemmaM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_ReifiedBVPred_boolAtom___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.ReifiedBVPred.of" = crate::bv_decide::reflect::reify::entry_pred_of {
+        fn l_Lean_Meta_Tactic_BVDecide_ReifiedBVPred_of(x0: lean_types::lean::expr::Expr, x1: slot restored, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVPred> via lean_types::monad::LemmaM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_ReifiedBVPred_of___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.registerAtom" = crate::bv_decide::reflect::reify::entry_register_atom {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_registerAtom(x0: lean_types::lean::expr::Expr, x1: lean_obj::Nat, x2: bool, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot, x8: slot restored, x9: slot, x10: slot restored, x11: slot, x12: slot cell, x13: slot, x14: slot cell, x15: void) -> eio lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVExpr via lean_types::monad::LemmaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_registerAtom___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.of.binaryCongrProof" = crate::bv_decide::reflect::reify::entry_binary_congr_proof {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_of_binaryCongrProof(x0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVExpr, x1: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVExpr, x2: lean_types::lean::expr::Expr, x3: lean_types::lean::expr::Expr, x4: lean_types::lean::expr::Expr, x5: slot, x6: slot restored, x7: slot, x8: slot, x9: slot restored, x10: slot, x11: slot restored, x12: slot, x13: slot cell, x14: slot, x15: slot cell, x16: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::ReifyM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_of_binaryCongrProof___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.of.binaryReflection" = crate::bv_decide::reflect::reify::entry_binary_reflection {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_of_binaryReflection(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: u8 as lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBinOp, x3: lean_types::init::prelude::Name, x4: lean_types::lean::expr::Expr, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot, x10: slot restored, x11: slot, x12: slot restored, x13: slot, x14: slot cell, x15: slot, x16: slot cell, x17: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVExpr> via lean_types::monad::LemmaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_of_binaryReflection___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.of.go" = crate::bv_decide::reflect::reify::entry_expr_go {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_of_go(x0: lean_types::lean::expr::Expr, x1: slot restored, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVExpr> via lean_types::monad::LemmaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_of_go___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.of.goBvLit" = crate::bv_decide::reflect::reify::entry_go_bv_lit {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_of_goBvLit(x0: lean_types::lean::expr::Expr, x1: slot restored, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVExpr> via lean_types::monad::LemmaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_of_goBvLit___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.of.goOrAtom" = crate::bv_decide::reflect::reify::entry_expr_go_or_atom {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_of_goOrAtom(x0: lean_types::lean::expr::Expr, x1: slot restored, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVExpr> via lean_types::monad::LemmaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_of_goOrAtom___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.of.unaryCongrProof" = crate::bv_decide::reflect::reify::entry_unary_congr_proof {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_of_unaryCongrProof(x0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVExpr, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot restored, x5: slot, x6: slot, x7: slot restored, x8: slot, x9: slot restored, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::ReifyM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_of_unaryCongrProof___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.of.unaryReflection" = crate::bv_decide::reflect::reify::entry_unary_reflection {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_of_unaryReflection(x0: lean_types::lean::expr::Expr, x1: lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVUnOp, x2: lean_types::init::prelude::Name, x3: lean_types::lean::expr::Expr, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot, x9: slot restored, x10: slot, x11: slot restored, x12: slot, x13: slot cell, x14: slot, x15: slot cell, x16: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVExpr> via lean_types::monad::LemmaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_of_unaryReflection___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.of.gateReflection" = crate::bv_decide::reflect::reify::entry_gate_reflection {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_of_gateReflection(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: u8 as lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::Gate, x3: lean_types::lean::expr::Expr, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot, x9: slot restored, x10: slot, x11: slot restored, x12: slot, x13: slot cell, x14: slot, x15: slot cell, x16: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical> via lean_types::monad::LemmaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_of_gateReflection___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.of.go" = crate::bv_decide::reflect::reify::entry_logical_go {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_of_go(x0: lean_types::lean::expr::Expr, x1: slot restored, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical> via lean_types::monad::LemmaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_of_go___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.of.goOrAtom" = crate::bv_decide::reflect::reify::entry_logical_go_or_atom {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_of_goOrAtom(x0: lean_types::lean::expr::Expr, x1: slot restored, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical> via lean_types::monad::LemmaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_of_goOrAtom___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.of.goPred" = crate::bv_decide::reflect::reify::entry_go_pred {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_of_goPred(x0: lean_types::lean::expr::Expr, x1: slot restored, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical> via lean_types::monad::LemmaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_of_goPred___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVPred.of.binaryReflection" = crate::bv_decide::reflect::reify::entry_pred_binary_reflection {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVPred_of_binaryReflection(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: u8 as lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBinPred, x3: lean_types::lean::expr::Expr, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot, x9: slot restored, x10: slot, x11: slot restored, x12: slot, x13: slot cell, x14: slot, x15: slot cell, x16: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVPred> via lean_types::monad::LemmaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVPred_of_binaryReflection___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVPred.of.go" = crate::bv_decide::reflect::reify::entry_pred_go {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVPred_of_go(x0: lean_types::lean::expr::Expr, x1: slot restored, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVPred> via lean_types::monad::LemmaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVPred_of_go___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_bvdecide_reflect_satatbvlogical = "Lean.Meta.Tactic.BVDecide.Reflect.SatAtBVLogical";
+    initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_SatAtBVLogical, meta_initialize_Lean_Meta_Tactic_BVDecide_Reflect_SatAtBVLogical, initialize_Lean_Meta_Tactic_BVDecide_Reflect_SatAtBVLogical;
+    imports [
+        Lean_Meta_Tactic_BVDecide_Reflect_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic;
+        Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical, initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical;
+        Lean_Meta_Tactic_BVDecide_Reflect_Reify: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Reify, initialize_Lean_Meta_Tactic_BVDecide_Reflect_Reify;
+        Lean_Meta_Sym_InferType: runtime_initialize_Lean_Meta_Sym_InferType, initialize_Lean_Meta_Sym_InferType;
+        Lean_Meta_Sym_InstantiateMVarsS: runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, initialize_Lean_Meta_Sym_InstantiateMVarsS;
+        Std_Tactic_BVDecide_Reflect: runtime_initialize_Std_Tactic_BVDecide_Reflect, initialize_Std_Tactic_BVDecide_Reflect;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Reify, runtime_initialize_Lean_Meta_Sym_InferType, runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, runtime_initialize_Std_Tactic_BVDecide_Reflect] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Meta.Tactic.BVDecide.SatAtBVLogical.and" = crate::bv_decide::reflect::reify::entry_sat_and {
+        fn l_Lean_Meta_Tactic_BVDecide_SatAtBVLogical_and(x0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogical, x1: lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogical, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogical via lean_types::monad::ReifyM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_SatAtBVLogical_and___boxed;
+        red_arg l_Lean_Meta_Tactic_BVDecide_SatAtBVLogical_and___redArg(x0, x1, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void) boxed l_Lean_Meta_Tactic_BVDecide_SatAtBVLogical_and___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.SatAtBVLogical.of" = crate::bv_decide::reflect::reify::entry_sat_of {
+        fn l_Lean_Meta_Tactic_BVDecide_SatAtBVLogical_of(x0: lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp, x1: slot restored, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogical> via lean_types::monad::LemmaM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_SatAtBVLogical_of___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.SatAtBVLogical.proveFalse" = crate::bv_decide::reflect::reify::entry_prove_false {
+        fn l_Lean_Meta_Tactic_BVDecide_SatAtBVLogical_proveFalse(x0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogical, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::ReifyM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_SatAtBVLogical_proveFalse___boxed;
+    }
+}
+
+lean_obj::export! {
+    entry_points [lean_cadical_basic, lean_elab_deriving_util, lean_meta_sym_abstracts, lean_meta_sym_alphasharebuilder, lean_meta_sym_alphasharecommon, lean_meta_sym_apply, lean_meta_sym_arith_classify, lean_meta_sym_arith_evalnum, lean_meta_sym_arith_insts, lean_meta_sym_arith_norm, lean_meta_sym_arith_poly, lean_meta_sym_arith_safepoly, lean_meta_sym_arith_toexpr, lean_meta_sym_arith_types, lean_meta_sym_arith_varrename, lean_meta_sym_canon, lean_meta_sym_dsimp_app, lean_meta_sym_dsimp_dsimpm, lean_meta_sym_dsimp_evalground, lean_meta_sym_dsimp_forall, lean_meta_sym_dsimp_lambda, lean_meta_sym_dsimp_let, lean_meta_sym_dsimp_main, lean_meta_sym_dsimp_reduce, lean_meta_sym_dsimp_result, lean_meta_sym_dsimp_rewrite, lean_meta_sym_eta, lean_meta_sym_exprptr, lean_meta_sym_grind, lean_meta_sym_infertype, lean_meta_sym_instantiatemvarss, lean_meta_sym_instantiates, lean_meta_sym_intro, lean_meta_sym_isclass, lean_meta_sym_lettohave, lean_meta_sym_liftlet, lean_meta_sym_litvalues, lean_meta_sym_loosebvarss, lean_meta_sym_maxfvar, lean_meta_sym_offset, lean_meta_sym_pattern, lean_meta_sym_proofinstinfo, lean_meta_sym_reduce, lean_meta_sym_simp_app, lean_meta_sym_simp_arith, lean_meta_sym_simp_congrinfo, lean_meta_sym_simp_controlflow, lean_meta_sym_simp_discharger, lean_meta_sym_simp_discrtree, lean_meta_sym_simp_evalground, lean_meta_sym_simp_forall, lean_meta_sym_simp_goal, lean_meta_sym_simp_have, lean_meta_sym_simp_lambda, lean_meta_sym_simp_main, lean_meta_sym_simp_reduce, lean_meta_sym_simp_result, lean_meta_sym_simp_simpm, lean_meta_sym_simp_telescope, lean_meta_sym_simp_theorems, lean_meta_sym_symm, lean_meta_sym_synthinstance, lean_meta_sym_util, lean_meta_tactic_bvdecide_counterexample, lean_meta_tactic_bvdecide_external, lean_meta_tactic_bvdecide_lrat_cert, lean_meta_tactic_bvdecide_lrat_trim, lean_meta_tactic_bvdecide_normalize_ac, lean_meta_tactic_bvdecide_normalize_applycontrolflow, lean_meta_tactic_bvdecide_normalize_enums, lean_meta_tactic_bvdecide_normalize_inttobitvec, lean_meta_tactic_bvdecide_normalize_reduction, lean_meta_tactic_bvdecide_normalize_shortcircuit, lean_meta_tactic_bvdecide_normalize_simproc, lean_meta_tactic_bvdecide_normalize_structures, lean_meta_tactic_bvdecide_normalize_typeanalysis, lean_meta_tactic_bvdecide_prover_bitblast, lean_meta_tactic_bvdecide_prover_cegar_basic, lean_meta_tactic_bvdecide_reflect_basic, lean_meta_tactic_bvdecide_reflect_reifiedbvexpr, lean_meta_tactic_bvdecide_reflect_reifiedbvlogical, lean_meta_tactic_bvdecide_reflect_reifiedbvpred, lean_meta_tactic_bvdecide_reflect_reifiedlemmas, lean_meta_tactic_bvdecide_reflect_reify, lean_meta_tactic_bvdecide_reflect_satatbvlogical];
 }

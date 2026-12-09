@@ -79,8 +79,9 @@ These change the generated IR and C, which must stay byte-identical to Lean's (s
 
 | Opportunity | Evidence | Constraint |
 |---|---|---|
-| Inductive blocks through the reference port | measured: 9% of Mathlib export cycles (32.6 s → 29.5 s when skipped) | checking constructor types needs an environment with only the block's types visible |
-| Compact term table (16–17-byte columns instead of 32-byte nodes) | measured: nodes are 3.4 GB on Mathlib; gruszka's IPC is 1.55 vs our 1.25 | none |
+| Inductive blocks through the reference port | measured: 9% of Mathlib export cycles (32.6 s → 29.5 s when skipped); a first NbE check of the block's types gave only −0.5% instructions / −2% cycles on typeclass, and its regression test did not catch an injected bug (a discriminating case needs a parameter domain that mentions a block constructor) | checking constructor types needs an environment with only the block's types visible |
+| Compact term table (16–17-byte columns instead of 32-byte nodes) | measured: nodes are 3.4 GB on Mathlib; term reads in the evaluator's slow path are ~9% of its cycles; gruszka's IPC is 1.55 vs our 1.25 | none |
+| Export reader: intern names off the main thread | measured: the records stage (names, 1.75 s) is one of three ~2 s stages of the Mathlib export read; deferring declarations alone gave nothing | none |
 | Lazy arguments, designed in from the start | measured: never-compared arguments are 9–15% of evaluation misses; a bolt-on prototype rejected valid exports and was slower | none |
 | Keep facts about constants across sessions | measured: session resets redo work (+4% instructions after the memory-footprint change) | `-j` independence (spec 014 FR4) |
 | Current gap | Mathlib export 31.0 s; gruszka 28.7 s; nano-lean 42.9 s | |
