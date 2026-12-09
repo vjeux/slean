@@ -2478,3 +2478,210 @@ pub mod entries16 {
         super::delab_m_data(m)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// do notation
+
+fn do_expr(info: &SourceInfo, t: Syntax) -> Syntax {
+    node(info, term_kind("doExpr"), vec![t])
+}
+
+/// `let pat ← ma` (`doLetArrow` over `doPatDecl`).
+fn do_let_arrow(info: &SourceInfo, pat: Syntax, ma: Syntax) -> Syntax {
+    let empty = || null_node(info, vec![]);
+    node(
+        info,
+        term_kind("doLetArrow"),
+        vec![
+            atom(info, "let"),
+            empty(),
+            node(info, term_kind("letConfig"), vec![empty()]),
+            node(
+                info,
+                term_kind("doPatDecl"),
+                vec![pat, empty(), atom(info, "←"), do_expr(info, ma), empty()],
+            ),
+        ],
+    )
+}
+
+/// `letDecl` of `n : t := v`.
+fn do_let_decl(info: &SourceInfo, n: Name, t: Syntax, v: Syntax) -> Syntax {
+    let id = lean_calls::init::meta::defs::lean_mk_ident(n).raw().clone();
+    node(
+        info,
+        term_kind("letDecl"),
+        vec![node(
+            info,
+            term_kind("letIdDecl"),
+            vec![
+                node(info, term_kind("letId"), vec![id]),
+                null_node(info, vec![]),
+                null_node(
+                    info,
+                    vec![node(info, term_kind("typeSpec"), vec![atom(info, ":"), t])],
+                ),
+                atom(info, ":="),
+                v,
+            ],
+        )],
+    )
+}
+
+/// `delabDoElems.prependAndRec x`.
+fn prepend_and_rec(m: &mut DelabM<'_>, x: Syntax) -> Result<Vec<Syntax>, Exception> {
+    let mut v = vec![x];
+    v.extend(delab_do_elems(m)?);
+    Ok(v)
+}
+
+/// `delabDoElems`: the `do` elements of a chain of binds and lets.
+pub fn delab_do_elems(m: &mut DelabM<'_>) -> Result<Vec<Syntax>, Exception> {
+    use crate::delab_basic::{
+        delab, descend, get_unused_name, with_app_arg, with_app_fn, with_binding_body_unused_name,
+        with_let_decl,
+    };
+    let e = get_expr(m);
+    if lean_calls::lean::expr::is_app_of_arity(&e, &name(&["Bind", "bind"]), Nat::small(6)) {
+        let n = lean_calls::lean::expr::get_app_num_args(&e);
+        let alpha = lean_calls::lean::expr::get_arg_bang(&e, &Nat::small(2), &n);
+        let ma = with_app_fn(m, |m| with_app_arg(m, delab))?;
+        return with_app_arg(m, move |m| {
+            let cur = get_expr(m);
+            let ExprView::Lam { body, .. } = cur.view() else {
+                return lean_calls::lean::pretty_printer::delaborator::basic::failure::<Obj>(m)
+                    .map(|_| Vec::new());
+            };
+            let body = body.clone();
+            with_binding_body_unused_name(m, false, &empty_name_set(), move |m, n| {
+                let info = ref_info(m);
+                let elem = if lean_calls::lean::expr::has_loose_b_vars(&body) {
+                    do_let_arrow(&info, n.raw().clone(), ma.raw().clone())
+                } else if lean_calls::lean::expr::is_const_of(&alpha, &name(&["Unit"]))
+                    || lean_calls::lean::expr::is_const_of(&alpha, &name(&["PUnit"]))
+                {
+                    do_expr(&info, ma.raw().clone())
+                } else {
+                    let hole = node(&info, term_kind("hole"), vec![atom(&info, "_")]);
+                    do_let_arrow(&info, hole, ma.raw().clone())
+                };
+                prepend_and_rec(m, elem)
+            })
+        });
+    }
+    if let ExprView::LetE {
+        decl_name,
+        r#type,
+        value,
+        body,
+        nondep,
+    } = e.view()
+    {
+        let (n, t, v, b, nondep) = (
+            decl_name.clone(),
+            r#type.clone(),
+            value.clone(),
+            body.clone(),
+            nondep,
+        );
+        let n = get_unused_name(m, &n, &b, false, &empty_name_set())?;
+        let stx_t = descend(m, t.clone(), 0, delab)?;
+        let stx_v = descend(m, v.clone(), 1, delab)?;
+        let n2 = n.clone();
+        return with_let_decl(m, n, t, v, nondep, move |m, fvar| {
+            let b = lean_calls::lean::expr::instantiate1(&b, &fvar);
+            descend(m, b, 2, move |m| {
+                let info = ref_info(m);
+                let decl = do_let_decl(&info, n2, stx_t.raw().clone(), stx_v.raw().clone());
+                let elem = if nondep {
+                    node(
+                        &info,
+                        term_kind("doHave"),
+                        vec![
+                            atom(&info, "have"),
+                            node(
+                                &info,
+                                term_kind("letConfig"),
+                                vec![null_node(&info, vec![])],
+                            ),
+                            decl,
+                        ],
+                    )
+                } else {
+                    node(
+                        &info,
+                        term_kind("doLet"),
+                        vec![
+                            atom(&info, "let"),
+                            null_node(&info, vec![]),
+                            node(
+                                &info,
+                                term_kind("letConfig"),
+                                vec![null_node(&info, vec![])],
+                            ),
+                            decl,
+                        ],
+                    )
+                };
+                prepend_and_rec(m, elem)
+            })
+        });
+    }
+    let stx = delab(m)?;
+    let info = ref_info(m);
+    Ok(vec![do_expr(&info, stx.raw().clone())])
+}
+
+/// `delabDo`: a chain of binds as a `do` block.
+pub fn delab_do(m: &mut DelabM<'_>) -> RS {
+    if opt(m, crate::delab_options::get_pp_explicit)?
+        || !opt(m, crate::delab_options::get_pp_notation)?
+    {
+        return failure(m);
+    }
+    if !lean_calls::lean::expr::is_app_of_arity(
+        &get_expr(m),
+        &name(&["Bind", "bind"]),
+        Nat::small(6),
+    ) {
+        return failure(m);
+    }
+    let elems = delab_do_elems(m)?;
+    let info = ref_info(m);
+    let items: Vec<Syntax> = elems
+        .into_iter()
+        .map(|el| {
+            node(
+                &info,
+                term_kind("doSeqItem"),
+                vec![el, null_node(&info, vec![])],
+            )
+        })
+        .collect();
+    Ok(TSyntax::mk(node(
+        &info,
+        term_kind("do"),
+        vec![
+            atom(&info, "do"),
+            node(
+                &info,
+                term_kind("doSeqIndent"),
+                vec![null_node(&info, items)],
+            ),
+        ],
+    )))
+}
+
+/// Port entries of the `do` delaborator.
+pub mod entries17 {
+    use super::*;
+
+    /// `delabDoElems`.
+    pub fn delab_do_elems(m: &mut DelabM<'_>) -> Result<lean_types::List<Syntax>, Exception> {
+        Ok(lean_types::List::from_vec(super::delab_do_elems(m)?))
+    }
+    /// `delabDo`.
+    pub fn delab_do(m: &mut DelabM<'_>) -> RS {
+        super::delab_do(m)
+    }
+}
