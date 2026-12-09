@@ -2007,3 +2007,100 @@ pub fn resolve_name_prime(
     }
     Ok(Prod::new(n, List::from_vec(rc)))
 }
+
+/// `universeConstraintsCheckpoint x`: `x`, then an attempt at the postponed universe constraints
+/// (stuck ones are kept).
+pub fn universe_constraints_checkpoint(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
+    let a = run(m, &x)?;
+    lean_calls::lean::meta::basic::process_postponed(m.inner_mut(), true, true)?;
+    Ok(a)
+}
+
+/// `applyAttributesAt declName attrs applicationTime`.
+pub fn apply_attributes_at(
+    m: &mut TermM<'_>,
+    decl_name: Name,
+    attrs: LArray<lean_types::lean::elab::attributes::Attribute>,
+    application_time: lean_types::lean::attributes::AttributeApplicationTime,
+) -> TermResult<()> {
+    use lean_types::BoxedApi;
+    lean_calls::lean::elab::term::term_elab_m::apply_attributes_core(
+        m,
+        decl_name,
+        attrs,
+        LOption::some(lean_types::Boxed::new(application_time)),
+    )?;
+    Ok(())
+}
+
+/// `applyAttributes declName attrs`: the attributes at every application time.
+pub fn apply_attributes(
+    m: &mut TermM<'_>,
+    decl_name: Name,
+    attrs: LArray<lean_types::lean::elab::attributes::Attribute>,
+) -> TermResult<()> {
+    lean_calls::lean::elab::term::term_elab_m::apply_attributes_core(
+        m,
+        decl_name,
+        attrs,
+        LOption::none(),
+    )?;
+    Ok(())
+}
+
+/// `mkTypeMismatchError header? e eType expectedType`.
+pub fn mk_type_mismatch_error(
+    m: &mut lean_types::monad::MetaM<'_>,
+    header_q: &LOption<MessageData>,
+    e: Expr,
+    e_type: Expr,
+    expected_type: Expr,
+) -> TermResult<MessageData> {
+    use lean_calls::lean::message::{indent_expr, string_to_message_data};
+    let header = match header_q.get() {
+        Some(h) => MessageData::compose(h.clone(), string_to_message_data(LString::new(" "))),
+        None => MessageData::compose(
+            MessageData::compose(
+                string_to_message_data(LString::new("Type mismatch")),
+                indent_expr(e),
+            ),
+            string_to_message_data(LString::new("\n")),
+        ),
+    };
+    let msg = lean_calls::lean::meta::check::mk_has_type_but_is_expected_msg(
+        m,
+        e_type,
+        expected_type,
+        LOption::none(),
+        &LArray::new(),
+    )?;
+    Ok(MessageData::compose(header, msg))
+}
+
+/// `throwTypeMismatchError header? expectedType eType e f? extraMsg?` (`extraMsg?` unused, as in
+/// Lean).
+pub fn throw_type_mismatch_error(
+    m: &mut lean_types::monad::MetaM<'_>,
+    header_q: &LOption<MessageData>,
+    expected_type: Expr,
+    e_type: Expr,
+    e: Expr,
+    f_q: LOption<Expr>,
+    _extra_msg_q: &LOption<MessageData>,
+) -> TermResult<Obj> {
+    match f_q.get().cloned() {
+        None => {
+            let msg = mk_type_mismatch_error(m, header_q, e, e_type, expected_type)?;
+            let msg = MessageData::compose(
+                msg,
+                lean_calls::lean::message::of_format(
+                    lean_types::init::data::format::basic::Format::nil(),
+                ),
+            );
+            lean_calls::lean::elab::term::term_elab_m::meta_throw_error_at_throw_type_mismatch_error(
+                m, msg,
+            )
+        }
+        Some(f) => lean_calls::lean::meta::check::throw_app_type_mismatch(m, f, e),
+    }
+}
