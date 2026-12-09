@@ -542,21 +542,26 @@ pub fn should_show_motive(
     motive: &Expr,
     opts: &lean_types::lean::data::options::Options,
 ) -> Result<bool, Exception> {
-    use lean_calls::lean::pretty_printer::delaborator::top_down_analyze as tda;
     if crate::delab_options::get_pp_motives_all(opts) {
         return Ok(true);
     }
-    if crate::delab_options::get_pp_motives_pi(opts) && tda::returns_pi(m, motive.clone())? {
+    // `returnsPi` stays compiled: its `lambdaTelescope` advances the name generator
+    if crate::delab_options::get_pp_motives_pi(opts)
+        && lean_calls::lean::pretty_printer::delaborator::top_down_analyze::returns_pi(
+            m,
+            motive.clone(),
+        )?
+    {
         return Ok(true);
     }
-    Ok(crate::delab_options::get_pp_motives_non_const(opts) && tda::is_non_const_fun(m, motive)?)
+    Ok(crate::delab_options::get_pp_motives_non_const(opts)
+        && crate::delab_analyze::is_non_const_fun(motive))
 }
 
 /// `appFieldNotationCandidate?`: the argument index and field for field notation, if any.
 pub fn app_field_notation_candidate_q(
     m: &mut DelabM<'_>,
 ) -> Result<Option<(usize, Name)>, Exception> {
-    use lean_types::ProdApi;
     let e = get_expr(m);
     if !matches!(e.view(), ExprView::App { .. }) {
         return Ok(None);
@@ -564,18 +569,20 @@ pub fn app_field_notation_candidate_q(
     let opts = crate::delab_basic::get_options_at_curr_pos(m)?;
     let generalized = crate::delab_options::get_pp_field_notation_generalized(&opts);
     let f = lean_calls::lean::expr::get_app_fn(&e);
-    let args = lean_calls::lean::expr::get_app_args(e.clone());
-    let cand =
-        lean_calls::lean::pretty_printer::delaborator::field_notation::field_notation_candidate_q(
-            m.inner_mut(),
-            f,
-            args,
-            generalized,
-        )?;
-    let Some(p) = cand.get() else {
+    let args: Vec<Expr> = lean_calls::lean::expr::get_app_args(e.clone())
+        .iter()
+        .cloned()
+        .collect();
+    let cand = crate::delab_field_notation::field_notation_candidate_q(
+        m.inner_mut(),
+        &f,
+        &args,
+        generalized,
+    )?;
+    let Some((field, idx)) = cand else {
         return Ok(None);
     };
-    let (field, idx) = (p.fst().clone(), p.snd().clone());
+    let idx = Nat::small(idx);
     let n = lean_calls::lean::expr::get_app_num_args(&e);
     if idx >= n {
         return Ok(None);
@@ -4420,7 +4427,7 @@ pub fn delab_const_with_signature(m: &mut DelabM<'_>, universes: bool) -> RS {
             let info = ref_info(m);
             Ok(TSyntax::mk(node(
                 &info,
-                name(&["Lean", "Parser", "Command", "declSigWithId"]),
+                name(&["Lean", "PrettyPrinter", "Delaborator", "declSigWithId"]),
                 vec![
                     id_stx.raw().clone(),
                     node(

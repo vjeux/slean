@@ -1,9 +1,9 @@
 //! Port of part of Lean v4.36.0's `src/Lean/PrettyPrinter/Delaborator/TopDownAnalyze.lean`
 //! (Copyright (c) 2021 Microsoft Corporation, Apache 2.0; see NOTICE): the MetaM helpers the
-//! delaborator and the analysis share (`returnsPi`, `isSimpleHOFun`, `isType2Type`, `isFOLike`,
-//! `isIdLike`, `isStructureInstance`, and `TopDownAnalyze`'s predicates on expressions).
-//! `isDefEqAssigning` and `checkpointDefEq` (a Meta configuration change) and the analysis itself
-//! (`AnalyzeM`) stay compiled.
+//! delaborator and the analysis share (`isNonConstFun`, `isType2Type`, `isFOLike`, `isIdLike`,
+//! `isStructureInstance`, and `TopDownAnalyze`'s predicates on expressions). `returnsPi` and
+//! `isSimpleHOFun` (whose `lambdaTelescope` advances the name generator), `isDefEqAssigning` and
+//! `checkpointDefEq` (a Meta configuration change) and the analysis itself (`AnalyzeM`) stay compiled.
 
 use lean_obj::Nat;
 use lean_types::init::prelude::Name;
@@ -23,31 +23,12 @@ fn name(parts: &[&str]) -> Name {
     n
 }
 
-/// `returnsPi motive`: the body under the motive's lambdas is a `∀` (`lambdaTelescope` without
-/// whnf or annotation cleanup: instantiating the bound variables keeps the head constructor).
-pub fn returns_pi(motive: &Expr) -> bool {
-    let mut e = motive.clone();
-    loop {
-        let next = match e.view() {
-            ExprView::Lam { body, .. } => body.clone(),
-            ExprView::ForallE { .. } => return true,
-            _ => return false,
-        };
-        e = next;
-    }
-}
-
 /// `isNonConstFun motive`.
 pub fn is_non_const_fun(motive: &Expr) -> bool {
     match motive.view() {
         ExprView::Lam { body, .. } => is_non_const_fun(body),
         _ => lean_calls::lean::expr::has_loose_b_vars(motive),
     }
-}
-
-/// `isSimpleHOFun motive`.
-pub fn is_simple_ho_fun(motive: &Expr) -> bool {
-    !returns_pi(motive) && !is_non_const_fun(motive)
 }
 
 /// `isType2Type motive`: its type is `Sort u → Sort v`.
@@ -300,17 +281,9 @@ pub fn contains_bad_max(l: &Level) -> bool {
 pub mod entries {
     use super::*;
 
-    /// `returnsPi`.
-    pub fn returns_pi(_m: &mut MetaM<'_>, motive: Expr) -> R<bool> {
-        Ok(super::returns_pi(&motive))
-    }
     /// `isNonConstFun`.
     pub fn is_non_const_fun(_m: &mut MetaM<'_>, motive: &Expr) -> R<bool> {
         Ok(super::is_non_const_fun(motive))
-    }
-    /// `isSimpleHOFun`.
-    pub fn is_simple_ho_fun(_m: &mut MetaM<'_>, motive: Expr) -> R<bool> {
-        Ok(super::is_simple_ho_fun(&motive))
     }
     /// `isType2Type`.
     pub fn is_type2_type(m: &mut MetaM<'_>, motive: Expr) -> R<bool> {
