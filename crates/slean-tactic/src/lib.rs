@@ -74,6 +74,7 @@ pub fn init_ports() {
         elab::tactic::location::init();
         elab::tactic::injection::init();
         elab::tactic::induction::init();
+        elab::tactic::induction::init_entry_points();
         elab::tactic::rfl::init();
         elab::tactic::symm::init();
         elab::tactic::delta::init();

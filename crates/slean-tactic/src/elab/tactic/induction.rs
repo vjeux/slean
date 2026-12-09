@@ -1573,3 +1573,305 @@ pub fn get_user_generalizing_fvar_ids(
         crate::elab::tactic::elab_term::get_fvar_ids(t, &vars)
     })
 }
+
+static OPT_FUN_INDUCTION_UNFOLDING: LeanStatic<Name> = LeanStatic::new();
+static TRACE_CASES: LeanStatic<Name> = LeanStatic::new();
+
+/// The closed terms of the induction tactics' entry points.
+pub fn init_entry_points() {
+    OPT_FUN_INDUCTION_UNFOLDING.set(dotted(&["tactic", "fun_induction", "unfolding"]));
+    TRACE_CASES.set(dotted(&["Elab", "cases"]));
+}
+
+fn fun_induction_unfolding(t: &mut TacticM<'_>) -> bool {
+    let opts = calls::options(meta(t));
+    calls::options_get_bool(&opts, OPT_FUN_INDUCTION_UNFOLDING.get(), true)
+}
+
+/// `match expandInduction? stx with | some stxNew => withMacroExpansion stx stxNew (evalTactic
+/// stxNew) | none => focus x`.
+fn expand_or_focus(
+    t: &mut TacticM<'_>,
+    stx: &Syntax,
+    x: impl FnOnce(&mut TacticM<'_>) -> TacticResult<()>,
+) -> TacticResult<()> {
+    use lean_obj::closure::Closure;
+    use lean_obj::{Obj, Value};
+    if let Some(stx_new) = expand_induction_q(stx) {
+        let s2 = stx_new.clone();
+        let act = Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(0, move |t, _| {
+            crate::elab::tactic::basic::eval_tactic(t, s2.clone())
+                .map(|()| Obj::boxed(0))
+                .map_err(|e| e.into_obj())
+        });
+        return lean_calls::lean::elab::tactic::basic::with_macro_expansion::<Obj>(
+            t,
+            stx.clone(),
+            stx_new,
+            act.into_obj(),
+        )
+        .map(drop);
+    }
+    crate::elab::tactic::basic::focus(t, x)
+}
+
+/// `evalInduction`.
+pub fn eval_induction(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    expand_or_focus(t, stx, |t| {
+        let (targets, to_tag, elim_info) =
+            crate::elab::tactic::elab_term::without_tactic_incrementality(t, true, |t| {
+                let target_stxs = syntax::sep_args(&syntax::arg(stx, 1));
+                let (targets, to_tag) = elab_elim_targets(t, &target_stxs)?;
+                let elim_info = with_main_context(t, |t| {
+                    get_elim_name_info(t, &syntax::arg(stx, 2), &targets, true)
+                })?;
+                let targets = with_main_context(t, |t| {
+                    Ok(crate::meta::tactic::elim_info::add_implicit_targets(
+                        meta(t),
+                        &elim_info,
+                        &targets,
+                    )?)
+                })?;
+                Ok((targets, to_tag, elim_info))
+            })?;
+        eval_induction_core(t, stx, &elim_info, &targets, to_tag)
+    })
+}
+
+/// `evalCases`.
+pub fn eval_cases(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    expand_or_focus(t, stx, |t| {
+        let (targets, to_tag, elim_info) =
+            crate::elab::tactic::elab_term::without_tactic_incrementality(t, true, |t| {
+                let target_stxs = syntax::sep_args(&syntax::arg(stx, 1));
+                let (targets, to_tag) = elab_elim_targets(t, &target_stxs)?;
+                let elim_info = with_main_context(t, |t| {
+                    get_elim_name_info(t, &syntax::arg(stx, 2), &targets, false)
+                })?;
+                let targets = with_main_context(t, |t| {
+                    Ok(crate::meta::tactic::elim_info::add_implicit_targets(
+                        meta(t),
+                        &elim_info,
+                        &targets,
+                    )?)
+                })?;
+                Ok((targets, to_tag, elim_info))
+            })?;
+        eval_cases_core(t, stx, &elim_info, &targets, to_tag)
+    })
+}
+
+fn no_fun_ind_theorem<T>(t: &mut TacticM<'_>, cases: bool, fn_name: &Name) -> TacticResult<T> {
+    let kind = if cases { "cases" } else { "induction" };
+    let msg = m!(
+        "No functional ",
+        calls::string_to_message_data(kind),
+        " theorem for `",
+        lean_calls::lean::message::of_const_name(fn_name.clone(), false),
+        "`, or the function is mutually recursive"
+    );
+    throw_error(meta(t), msg)
+}
+
+/// `elabFunTargetCall cases stx`: the call `f` stands for when it is unique in the goal, else the
+/// elaborated term.
+pub fn elab_fun_target_call(t: &mut TacticM<'_>, cases: bool, stx: &Syntax) -> TacticResult<Expr> {
+    if !syntax::is_ident(stx) {
+        return crate::elab::tactic::elab_term::elab_term(t, stx, None, false);
+    }
+    let fn_name =
+        lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+            meta(t).inner_mut(),
+            stx.clone(),
+            lean_types::Option::none(),
+        )?;
+    let unfolding = fun_induction_unfolding(t);
+    let Some(info) = crate::meta::tactic::fun_ind_info::get_fun_ind_info_q(
+        meta(t).inner_mut(),
+        cases,
+        unfolding,
+        &fn_name,
+    )?
+    else {
+        return no_fun_ind_theorem(t, cases, &fn_name);
+    };
+    let g = crate::elab::tactic::basic::get_main_goal(t)?;
+    let candidates = crate::meta::tactic::fun_ind_collect::collect(meta(t), &info, &g)?;
+    if candidates.is_empty() {
+        let msg = m!(
+            "Could not find suitable call of `",
+            lean_calls::lean::message::of_const_name(fn_name.clone(), false),
+            "` in the goal"
+        );
+        return throw_error(meta(t), msg);
+    }
+    if candidates.len() > 1 {
+        let msg = m!(
+            "Found more than one suitable call of `",
+            lean_calls::lean::message::of_const_name(fn_name.clone(), false),
+            "` in the goal. Please include the desired arguments."
+        );
+        return throw_error(meta(t), msg);
+    }
+    Ok(candidates[0].clone())
+}
+
+/// `elabFunTarget cases stx`: the functional induction (or cases) principle of the call, with the
+/// targets among its arguments.
+pub fn elab_fun_target(
+    t: &mut TacticM<'_>,
+    cases: bool,
+    stx: &Syntax,
+) -> TacticResult<(ElimInfo, Vec<Expr>)> {
+    use lean_types::lean::meta::tactic::fun_ind_info::FunIndInfoApi;
+    t.with_ref_tactic(stx, |t| {
+        with_main_context(t, |t| {
+            let fun_call = elab_fun_target_call(t, cases, stx)?;
+            let (f, fun_args) = app_fn_args(&fun_call);
+            let ExprView::Const {
+                decl_name: fn_name,
+                us: fn_us,
+            } = f.view()
+            else {
+                let msg = calls::string_to_message_data(
+                    "Expected application headed by a function constant",
+                );
+                return throw_error(meta(t), msg);
+            };
+            let (fn_name, fn_us) = (fn_name.clone(), fn_us.clone());
+            let unfolding = fun_induction_unfolding(t);
+            let Some(info) = crate::meta::tactic::fun_ind_info::get_fun_ind_info_q(
+                meta(t).inner_mut(),
+                cases,
+                unfolding,
+                &fn_name,
+            )?
+            else {
+                return no_fun_ind_theorem(t, cases, &fn_name);
+            };
+            let n_params = info.params().iter().count();
+            if fun_args.len() != n_params {
+                let msg = m!(
+                    "Expected fully applied application of `",
+                    lean_calls::lean::message::of_const_name(fn_name.clone(), false),
+                    "` with ",
+                    calls::string_to_message_data(&n_params.to_string()),
+                    " arguments, but found ",
+                    calls::string_to_message_data(&fun_args.len().to_string()),
+                    " arguments"
+                );
+                return throw_error(meta(t), msg);
+            }
+            let mut us = Vec::new();
+            for (u, b) in fn_us.iter().zip(info.level_mask().iter()) {
+                if lean_types::BoxedApi::get(b) {
+                    us.push(u.clone());
+                }
+            }
+            let (mut params, mut targets) = (Vec::new(), Vec::new());
+            for (a, kind) in fun_args.iter().zip(info.params().iter()) {
+                match lean_types::BoxedApi::get(kind) as u8 {
+                    0 => {}
+                    1 => params.push(a.clone()),
+                    _ => targets.push(a.clone()),
+                }
+            }
+            let cls = if cases {
+                TRACE_CASES.get()
+            } else {
+                TRACE_INDUCTION.get()
+            };
+            let (us2, p2, t2) = (us.clone(), params.clone(), targets.clone());
+            trace(meta(t), cls, || {
+                let lv: Vec<lean_types::lean::message::MessageData> = us2
+                    .iter()
+                    .map(|u| lean_calls::lean::message::of_level(u.clone()))
+                    .collect();
+                let pv: Vec<lean_types::lean::message::MessageData> =
+                    p2.iter().map(|e| m!(e.clone())).collect();
+                let tv: Vec<lean_types::lean::message::MessageData> =
+                    t2.iter().map(|e| m!(e.clone())).collect();
+                m!(
+                    "us: ",
+                    slean_core::rt::message::of_list(List::from_vec(lv)),
+                    "\nparams: ",
+                    slean_core::rt::message::of_list(List::from_vec(pv)),
+                    "\ntargets: ",
+                    slean_core::rt::message::of_list(List::from_vec(tv))
+                )
+            })?;
+            let elim_expr = crate::expr_util::mk_app_n(
+                Expr::r#const(info.fun_ind_name().clone(), List::from_vec(us)),
+                params,
+            );
+            let elim_info = get_elim_expr_info(meta(t), elim_expr, None)?;
+            let n_targets_pos = elim_info.targets_pos().iter().count();
+            if targets.len() != n_targets_pos {
+                let tac = if cases { "fun_cases" } else { "fun_induction" };
+                let msg = m!(
+                    calls::string_to_message_data(tac),
+                    " got confused trying to use `",
+                    lean_calls::lean::message::of_const_name(info.fun_ind_name().clone(), false),
+                    "`. Does it take ",
+                    calls::string_to_message_data(&targets.len().to_string()),
+                    " or ",
+                    calls::string_to_message_data(&n_targets_pos.to_string()),
+                    " targets?"
+                );
+                return throw_error(meta(t), msg);
+            }
+            Ok((elim_info, targets))
+        })
+    })
+}
+
+/// `evalFunInduction`.
+pub fn eval_fun_induction(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    expand_or_focus(t, stx, |t| {
+        let (elim_info, targets) =
+            crate::elab::tactic::elab_term::without_tactic_incrementality(t, true, |t| {
+                let (elim_info, targets) = elab_fun_target(t, false, &syntax::arg(stx, 1))?;
+                let targets = generalize_targets(t, &targets)?;
+                Ok((elim_info, targets))
+            })?;
+        eval_induction_core(t, stx, &elim_info, &targets, Vec::new())
+    })
+}
+
+/// `evalFunCases`.
+pub fn eval_fun_cases(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    expand_or_focus(t, stx, |t| {
+        let (elim_info, targets) =
+            crate::elab::tactic::elab_term::without_tactic_incrementality(t, true, |t| {
+                let (elim_info, targets) = elab_fun_target(t, true, &syntax::arg(stx, 1))?;
+                let targets = generalize_targets(t, &targets)?;
+                Ok((elim_info, targets))
+            })?;
+        eval_cases_core(t, stx, &elim_info, &targets, Vec::new())
+    })
+}
+
+/// Entries for the generated exports of the entry points (`ports.txt`).
+pub mod entry_exports {
+    use super::*;
+
+    pub fn eval_induction(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_induction(t, &stx)
+    }
+
+    pub fn eval_cases(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_cases(t, &stx)
+    }
+
+    pub fn eval_fun_induction(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_fun_induction(t, &stx)
+    }
+
+    pub fn eval_fun_cases(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_fun_cases(t, &stx)
+    }
+}
