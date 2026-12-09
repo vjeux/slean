@@ -238,3 +238,5 @@ Lake.removeFileIfExists = util::io::remove_file_if_exists
 # pending (batch off until the landing gate): Lake.Toml.ppString = toml::value::pp_string
 # pending (batch off until the landing gate): Lake.Toml.ppSimpleKey = toml::value::pp_simple_key
 # pending (batch off until the landing gate): Lake.Toml.ppKey = toml::value::pp_key
+# pending (batch off until the landing gate): Lake.LeanLib.libName = config::lean_lib::lib_name
+# pending (batch off until the landing gate): Lake.LeanLib.isPlugin = config::lean_lib::is_plugin
