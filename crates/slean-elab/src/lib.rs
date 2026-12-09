@@ -15,7 +15,10 @@ pub mod error_utils;
 pub mod exception;
 pub mod import;
 pub mod info_tree {
+    pub mod basic;
+    pub mod inlay_hints;
     pub mod main;
+    pub mod types;
 }
 pub mod language {
     pub mod basic;

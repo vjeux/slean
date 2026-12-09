@@ -9,6 +9,7 @@ pub mod doc_string;
 pub mod elab;
 pub mod env_extension;
 pub mod environment;
+pub mod error_explanation;
 pub mod exception;
 pub mod expr;
 pub mod head_index;

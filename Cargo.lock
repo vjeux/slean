@@ -1044,6 +1044,7 @@ name = "slean-elab"
 version = "0.0.0"
 dependencies = [
  "lean-calls",
+ "lean-containers",
  "lean-obj",
  "lean-types",
  "slean-leanobj",

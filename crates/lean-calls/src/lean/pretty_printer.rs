@@ -3,3 +3,109 @@ pub mod basic;
 pub mod delaborator;
 pub mod formatter;
 pub mod parenthesizer;
+// `Lean.PrettyPrinter`: 19 imports.
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._lam_1._@.Lean.PrettyPrinter.4173001584._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.withoutContext._at_._private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn.«_@».Lean.PrettyPrinter.4173001584._hygCtx._hyg.2.spec_1._boxed`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._closed_3._@.Lean.PrettyPrinter.1740541145._hygCtx._hyg.4`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn.«_@».Lean.PrettyPrinter.675687902._hygCtx._hyg.2._boxed`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._closed_4._@.Lean.PrettyPrinter.4173001584._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._closed_9._@.Lean.PrettyPrinter.675687902._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._closed_2._@.Lean.PrettyPrinter.4173001584._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.withoutContext._at_._private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn.«_@».Lean.PrettyPrinter.4173001584._hygCtx._hyg.2.spec_0._redArg`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._closed_19._@.Lean.PrettyPrinter.675687902._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `Lean.Option.register._at_._private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn.«_@».Lean.PrettyPrinter.1740541145._hygCtx._hyg.4.spec_0`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._lam_3._@.Lean.PrettyPrinter.4173001584._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._lam_0._closed_0._@.Lean.PrettyPrinter.4173001584._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._closed_6._@.Lean.PrettyPrinter.1740541145._hygCtx._hyg.4`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._closed_2._@.Lean.PrettyPrinter.675687902._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._closed_12._@.Lean.PrettyPrinter.675687902._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._closed_1._@.Lean.PrettyPrinter.675687902._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._lam_4.«_@».Lean.PrettyPrinter.4173001584._hygCtx._hyg.2._boxed`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.withoutContext._at_._private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn.«_@».Lean.PrettyPrinter.4173001584._hygCtx._hyg.2.spec_1._redArg`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._lam_0._@.Lean.PrettyPrinter.4173001584._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn.«_@».Lean.PrettyPrinter.4173001584._hygCtx._hyg.2._boxed`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._lam_4._@.Lean.PrettyPrinter.4173001584._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._closed_4._@.Lean.PrettyPrinter.675687902._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._closed_6._@.Lean.PrettyPrinter.675687902._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._closed_11._@.Lean.PrettyPrinter.675687902._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._lam_3.«_@».Lean.PrettyPrinter.4173001584._hygCtx._hyg.2._boxed`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._lam_2.«_@».Lean.PrettyPrinter.4173001584._hygCtx._hyg.2._boxed`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._closed_8._@.Lean.PrettyPrinter.675687902._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._closed_0._@.Lean.PrettyPrinter.675687902._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._closed_13._@.Lean.PrettyPrinter.675687902._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._closed_17._@.Lean.PrettyPrinter.675687902._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.withoutContext._at_._private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn.«_@».Lean.PrettyPrinter.4173001584._hygCtx._hyg.2.spec_0`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._@.Lean.PrettyPrinter.675687902._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._lam_2._@.Lean.PrettyPrinter.4173001584._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._closed_7._@.Lean.PrettyPrinter.1740541145._hygCtx._hyg.4`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._closed_1._@.Lean.PrettyPrinter.4173001584._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.withoutContext._at_._private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn.«_@».Lean.PrettyPrinter.4173001584._hygCtx._hyg.2.spec_1`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._lam_0.«_@».Lean.PrettyPrinter.4173001584._hygCtx._hyg.2._boxed`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.withoutContext._at_._private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn.«_@».Lean.PrettyPrinter.4173001584._hygCtx._hyg.2.spec_0._boxed`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._closed_5._@.Lean.PrettyPrinter.675687902._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `Lean.Option.register._at_._private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn.«_@».Lean.PrettyPrinter.1740541145._hygCtx._hyg.4.spec_0._boxed`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._closed_4._@.Lean.PrettyPrinter.1740541145._hygCtx._hyg.4`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._closed_1._@.Lean.PrettyPrinter.1740541145._hygCtx._hyg.4`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._@.Lean.PrettyPrinter.4173001584._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn.«_@».Lean.PrettyPrinter.1740541145._hygCtx._hyg.4._boxed`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._closed_5._@.Lean.PrettyPrinter.1740541145._hygCtx._hyg.4`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._@.Lean.PrettyPrinter.1740541145._hygCtx._hyg.4`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._closed_7._@.Lean.PrettyPrinter.675687902._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._closed_16._@.Lean.PrettyPrinter.675687902._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._closed_15._@.Lean.PrettyPrinter.675687902._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._closed_0._@.Lean.PrettyPrinter.1740541145._hygCtx._hyg.4`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._closed_18._@.Lean.PrettyPrinter.675687902._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._closed_10._@.Lean.PrettyPrinter.675687902._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._closed_3._@.Lean.PrettyPrinter.675687902._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._closed_14._@.Lean.PrettyPrinter.675687902._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._closed_0._@.Lean.PrettyPrinter.4173001584._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._closed_3._@.Lean.PrettyPrinter.4173001584._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._lam_1.«_@».Lean.PrettyPrinter.4173001584._hygCtx._hyg.2._boxed`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._closed_2._@.Lean.PrettyPrinter.1740541145._hygCtx._hyg.4`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._closed_5._@.Lean.PrettyPrinter.4173001584._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.withoutContext._at_._private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn.«_@».Lean.PrettyPrinter.4173001584._hygCtx._hyg.2.spec_1._redArg._boxed`: a hygienic name (macro-generated, run by the initializer or its callers)
+// skipped `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.withoutContext._at_._private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn.«_@».Lean.PrettyPrinter.4173001584._hygCtx._hyg.2.spec_0._redArg._boxed`: a hygienic name (macro-generated, run by the initializer or its callers)
+lean_obj::import! {
+    /// `Lean.MessageData.ofFormatWithInfosM`
+    pub fn of_format_with_infos_m(fmt0: lean_obj::Obj) -> lean_types::lean::message::MessageData = "l_Lean_MessageData_ofFormatWithInfosM";
+    /// `Lean.PrettyPrinter.ppConstNameWithInfos`
+    pub fn pp_const_name_with_infos(m: &mut lean_types::monad::MetaM<'_>, const_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::util::pp_ext::FormatWithInfos, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_ppConstNameWithInfos"(const_name0, m..4);
+    /// `Lean.PrettyPrinter.ppSignature`
+    pub fn pp_signature(m: &mut lean_types::monad::MetaM<'_>, c0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::util::pp_ext::FormatWithInfos, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_ppSignature"(c0, m..4);
+    /// `Lean.PrettyPrinter.ppExprLegacy`
+    pub fn pp_expr_legacy(env0: lean_types::lean::environment::LeanEnvironment, mctx1: lean_types::lean::metavar_context::MetavarContext, lctx2: lean_types::lean::local_context::LocalContext, opts3: lean_types::lean::data::options::Options, e4: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::init::system::io_error::Error> = "l_Lean_PrettyPrinter_ppExprLegacy";
+    /// `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.noContext`
+    pub fn no_context(a0: lean_types::lean::message::MessageData) -> lean_types::lean::message::MessageData = "l___private_Lean_PrettyPrinter_0__Lean_PrettyPrinter_noContext";
+    /// `Lean.PrettyPrinter.ppUsing`
+    pub fn pp_using(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr, delab1: lean_obj::Obj) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_ppUsing"(e0, delab1, m..4);
+    /// `Lean.MessageData.signature`
+    pub fn signature(c0: lean_types::init::prelude::Name) -> lean_types::lean::message::MessageData = "l_Lean_MessageData_signature";
+    /// `Lean.MessageData.ofConst`
+    pub fn of_const(e0: lean_types::lean::expr::Expr) -> lean_types::lean::message::MessageData = "l_Lean_MessageData_ofConst";
+    /// `Lean.PrettyPrinter.ppExprWithInfos`
+    pub fn pp_expr_with_infos(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr, opts_per_pos1: lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_types::lean::data::options::Options>, delab2: lean_obj::Obj) -> core::result::Result<lean_types::lean::util::pp_ext::FormatWithInfos, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_ppExprWithInfos"(e0, opts_per_pos1, delab2, m..4);
+    /// `Lean.PrettyPrinter.ppTerm`
+    pub fn pp_term(m: &mut lean_types::monad::CoreM<'_>, stx0: lean_types::init::prelude::TSyntax) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_ppTerm"(stx0, m..2);
+    /// `Lean.PrettyPrinter.ppLevel`
+    pub fn pp_level(m: &mut lean_types::monad::MetaM<'_>, l0: lean_types::lean::level::Level) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_ppLevel"(l0, m..4);
+    /// `Lean.PrettyPrinter.ppExpr`
+    pub fn pp_expr(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_ppExpr"(e0, m..4);
+    /// `Lean.PrettyPrinter.ppCategory`
+    pub fn pp_category(m: &mut lean_types::monad::CoreM<'_>, cat0: lean_types::init::prelude::Name, stx1: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_ppCategory"(cat0, stx1, m..2);
+    /// `Lean.PrettyPrinter.ppModule`
+    pub fn pp_module(m: &mut lean_types::monad::CoreM<'_>, stx0: lean_types::init::prelude::TSyntax) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_ppModule"(stx0, m..2);
+    /// `Lean.PrettyPrinter.ppTactic`
+    pub fn pp_tactic(m: &mut lean_types::monad::CoreM<'_>, stx0: lean_types::init::prelude::TSyntax) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_ppTactic"(stx0, m..2);
+    /// `Lean.PrettyPrinter.ppCommand`
+    pub fn pp_command(m: &mut lean_types::monad::CoreM<'_>, stx0: lean_types::init::prelude::TSyntax) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_ppCommand"(stx0, m..2);
+    /// `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.withoutContext`
+    pub fn without_context<T1: lean_obj::Value>(inst2: lean_types::init::prelude::MonadExcept<T1>, x3: T1) -> T1 = "l___private_Lean_PrettyPrinter_0__Lean_PrettyPrinter_withoutContext"(_, _, inst2, x3);
+    /// `_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.maybePrependExprSizes`
+    pub fn maybe_prepend_expr_sizes(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr, f1: lean_types::init::data::format::basic::Format) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::lean::exception::Exception> = "l___private_Lean_PrettyPrinter_0__Lean_PrettyPrinter_maybePrependExprSizes"(e0, f1, m..4);
+    /// `Lean.PrettyPrinter.registerParserCompilers`
+    pub fn register_parser_compilers() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_PrettyPrinter_registerParserCompilers";
+}
+lean_obj::global! {
+    /// `Lean.PrettyPrinter.pp.exprSizes`
+    pub static EXPR_SIZES: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_PrettyPrinter_pp_exprSizes";
+}

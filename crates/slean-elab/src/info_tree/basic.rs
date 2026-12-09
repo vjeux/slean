@@ -1,0 +1,506 @@
+//! Port of Lean v4.36.0's `src/Lean/Elab/InfoTree/Basic.lean` (Copyright Lean FRO, Apache 2.0):
+//! merging partial contexts, the syntax and local context of info nodes, hole substitution and
+//! the trailing-whitespace update of info trees, in safe Rust over lean-types (SAFETY.md tier 3).
+//!
+//! Stays compiled: `InfoState.substituteLazy`, whose `Task.mapList` continuation is a closure over
+//! the state (a port would have to build compiled Lean's own `pap`, and a Rust closure must not
+//! run on a task thread); the derived `TypeName LinterInfoGroup` instance.
+
+use lean_calls::init::prelude::panic_core;
+use lean_calls::init::util::mk_panic_message_with_decl;
+use lean_calls::lean::data::persistent_array as pa;
+use lean_containers::PersistentHashMapExt;
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
+use lean_types::init::prelude::{Inhabited, SubstringRaw, Syntax};
+use lean_types::lean::data::persistent_array::{
+    PersistentArray, PersistentArrayNode, PersistentArrayNodeView,
+};
+use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::elab::info_tree::types::{ChoiceInfo, CommandInfo, DocInfo};
+use lean_types::lean::elab::info_tree::types::{
+    CompletionInfo, CompletionInfoView, ContextInfo, CustomInfo, ElabInfo, FieldRedeclInfo, Info,
+    InfoTree, InfoTreeView, InfoView, PartialContextInfo, PartialContextInfoView,
+};
+use lean_types::lean::expr::MVarId;
+use lean_types::lean::local_context::LocalContext;
+use lean_types::prelude::*;
+use lean_types::{Option as LOption, Prod};
+
+pub(crate) type Trees = PersistentArray<InfoTree>;
+
+// ----- PersistentArray traversals (Lean/Data/PersistentArray.lean, at `Id`) -----
+
+/// The elements of a persistent array in order (the trie's leaves, then the tail) until `f`
+/// returns `Some`: `findSome?`, `any` and `forIn` with an early exit.
+pub(crate) fn pa_find_map<T: Value, R>(
+    t: &PersistentArray<T>,
+    f: &mut impl FnMut(&T) -> Option<R>,
+) -> Option<R> {
+    fn node<T: Value, R>(
+        n: &PersistentArrayNode<T>,
+        f: &mut impl FnMut(&T) -> Option<R>,
+    ) -> Option<R> {
+        match n.view() {
+            PersistentArrayNodeView::Node { cs } => cs.iter().find_map(|c| node(c, f)),
+            PersistentArrayNodeView::Leaf { vs } => vs.iter().find_map(|v| f(v)),
+            _ => unreachable!(),
+        }
+    }
+    node(t.root(), f).or_else(|| t.tail().iter().find_map(|v| f(v)))
+}
+
+/// The elements of a persistent array in order (`foldl`/`forM` from the start).
+pub(crate) fn pa_for_each<T: Value>(t: &PersistentArray<T>, mut f: impl FnMut(&T)) {
+    pa_find_map::<T, ()>(t, &mut |v| {
+        f(v);
+        None
+    });
+}
+
+/// `Array.mapM f a` at `Id` (`mapMUnsafe`): each element taken out, mapped and put back, in place
+/// when the array is exclusive.
+fn map_array<T: Value>(mut a: LArray<T>, f: &mut impl FnMut(T) -> T) -> LArray<T> {
+    {
+        let mut m = a.make_mut();
+        for i in 0..m.len() {
+            let v = m.take(i);
+            m.set(i, f(v));
+        }
+    }
+    a
+}
+
+/// `PersistentArray.mapM f t` at `Id`: the root's nodes, then the tail, rebuilt with the same shape
+/// (`{ t with tail, root }`).
+pub(crate) fn pa_map<T: Value>(
+    t: PersistentArray<T>,
+    f: &mut impl FnMut(T) -> T,
+) -> PersistentArray<T> {
+    fn node<T: Value>(
+        n: PersistentArrayNode<T>,
+        f: &mut impl FnMut(T) -> T,
+    ) -> PersistentArrayNode<T> {
+        enum Arr<T: Value> {
+            Node(LArray<PersistentArrayNode<T>>),
+            Leaf(LArray<T>),
+        }
+        let arr = match n.view() {
+            PersistentArrayNodeView::Node { cs } => Arr::Node(cs.clone()),
+            PersistentArrayNodeView::Leaf { vs } => Arr::Leaf(vs.clone()),
+            _ => unreachable!(),
+        };
+        drop(n);
+        match arr {
+            Arr::Node(cs) => PersistentArrayNode::node(map_array(cs, &mut |c| node(c, f))),
+            Arr::Leaf(vs) => PersistentArrayNode::leaf(map_array(vs, f)),
+        }
+    }
+    let (root, tail) = (t.root().clone(), t.tail().clone());
+    let (size, shift, tail_off) = (t.size().clone(), t.shift(), t.tail_off().clone());
+    drop(t);
+    let root = node(root, f);
+    let tail = map_array(tail, f);
+    PersistentArray::mk(root, tail, size, shift, tail_off)
+}
+
+// ----- Shared helpers -----
+
+/// `LocalContext.empty`, a constant of Lean.LocalContext.
+pub(crate) fn empty_lctx() -> LocalContext {
+    lean_calls::lean::local_context::EMPTY.get().clone()
+}
+
+/// `p a` for a Lean predicate closure (`α → Bool`): the boxed `Bool` it returns.
+pub(crate) fn apply_bool(p: &Closure, a: Obj) -> bool {
+    p.apply1(a).unbox().expect("a closure returning Bool") != 0
+}
+
+/// `panic! msg` at a declaration of this file's module: Lean's message, then `default`.
+pub(crate) fn panic_at<T: Value>(
+    module: &str,
+    decl: &str,
+    line: u64,
+    col: u64,
+    msg: &str,
+    default: T,
+) -> T {
+    let msg = mk_panic_message_with_decl(
+        &LString::new(module),
+        &LString::new(decl),
+        Nat::from_u64(line),
+        Nat::from_u64(col),
+        &LString::new(msg),
+    );
+    panic_core(&Inhabited::mk(default), msg)
+}
+
+// ----- PartialContextInfo -----
+
+/// `#[]`, `ContextInfo.autoImplicits`'s default (a closed term).
+static EMPTY_EXPRS: LeanLazy<LArray<lean_types::lean::expr::Expr>> = LeanLazy::new(LArray::new);
+
+/// `PartialContextInfo.mergeIntoOuter? inner outer?`: the inner context's fields override the
+/// outer one's; a partial context without an outer command context panics (Lean's message).
+pub fn merge_into_outer_q(
+    inner: PartialContextInfo,
+    outer: LOption<ContextInfo>,
+) -> LOption<ContextInfo> {
+    const PANIC: &str = "Unexpected incomplete InfoTree context info.";
+    let panic = |line| {
+        panic_at(
+            "Lean.Elab.InfoTree.Basic",
+            "Lean.Elab.PartialContextInfo.mergeIntoOuter?",
+            line,
+            4,
+            PANIC,
+            LOption::none(),
+        )
+    };
+    match (inner.view(), outer.get()) {
+        (PartialContextInfoView::CommandCtx { info }, None) => LOption::some(ContextInfo::mk(
+            info.clone(),
+            LOption::none(),
+            EMPTY_EXPRS.get().clone(),
+        )),
+        (PartialContextInfoView::ParentDeclCtx { .. }, None) => panic(35),
+        (PartialContextInfoView::AutoImplicitCtx { .. }, None) => panic(37),
+        (PartialContextInfoView::CommandCtx { info }, Some(outer)) => {
+            let outer_env = outer.to_command_context_info().cmd_env_q();
+            let cmd_env = if outer_env.get().is_some() {
+                outer_env.clone()
+            } else {
+                info.cmd_env_q().clone()
+            };
+            let info = info.clone().with_cmd_env_q(cmd_env);
+            LOption::some(outer.clone().with_to_command_context_info(info))
+        }
+        (PartialContextInfoView::ParentDeclCtx { parent_decl }, Some(outer)) => LOption::some(
+            outer
+                .clone()
+                .with_parent_decl_q(LOption::some(parent_decl.clone())),
+        ),
+        (PartialContextInfoView::AutoImplicitCtx { auto_implicits }, Some(outer)) => {
+            LOption::some(outer.clone().with_auto_implicits(auto_implicits.clone()))
+        }
+        _ => unreachable!(),
+    }
+}
+
+// ----- CompletionInfo -----
+
+/// `CompletionInfo.stx`.
+pub fn completion_info_stx(c: &CompletionInfo) -> Syntax {
+    match c.view() {
+        CompletionInfoView::Dot { term_info, .. } => term_info.to_elab_info().stx().clone(),
+        CompletionInfoView::Id { stx, .. }
+        | CompletionInfoView::DotId { stx, .. }
+        | CompletionInfoView::FieldId { stx, .. }
+        | CompletionInfoView::NamespaceId { stx }
+        | CompletionInfoView::Option { stx }
+        | CompletionInfoView::ErrorName { stx, .. }
+        | CompletionInfoView::EndSection { stx, .. }
+        | CompletionInfoView::Tactic { stx } => stx.clone(),
+        _ => unreachable!(),
+    }
+}
+
+/// `CompletionInfo.lctx`: the completion's local context, or the empty one.
+pub fn completion_info_lctx(c: &CompletionInfo) -> LocalContext {
+    match c.view() {
+        CompletionInfoView::Dot { term_info, .. } => term_info.lctx().clone(),
+        CompletionInfoView::Id { lctx, .. }
+        | CompletionInfoView::DotId { lctx, .. }
+        | CompletionInfoView::FieldId { lctx, .. } => lctx.clone(),
+        _ => empty_lctx(),
+    }
+}
+
+// ----- InfoTree -----
+
+/// `InfoTree.findInfo? p t`: the first node (pre-order) whose info satisfies `p`.
+pub fn find_info_q(p: Obj, t: InfoTree) -> LOption<Info> {
+    fn go(p: &Closure, t: &InfoTree) -> Option<Info> {
+        match t.view() {
+            InfoTreeView::Context { t, .. } => go(p, t),
+            InfoTreeView::Node { i, children } => {
+                if apply_bool(p, i.clone().into_obj()) {
+                    Some(i.clone())
+                } else {
+                    pa_find_map(children, &mut |c| go(p, c))
+                }
+            }
+            _ => None,
+        }
+    }
+    LOption::from_option(go(Closure::cast_ref(&p), &t))
+}
+
+/// `InfoTree.substitute tree assignment`: the holes replaced by their assigned trees, which are
+/// substituted in turn.
+pub fn substitute(tree: InfoTree, assignment: &PersistentHashMap<MVarId, InfoTree>) -> InfoTree {
+    enum Parts {
+        Context(PartialContextInfo, InfoTree),
+        Node(Info, Trees),
+    }
+    let parts = match tree.view() {
+        InfoTreeView::Context { i, t } => Parts::Context(i.clone(), t.clone()),
+        InfoTreeView::Node { i, children } => Parts::Node(i.clone(), children.clone()),
+        InfoTreeView::Hole { mvar_id } => {
+            return match assignment.find(mvar_id) {
+                None => tree,
+                Some(t) => substitute(t.clone(), assignment),
+            };
+        }
+        _ => unreachable!(),
+    };
+    drop(tree);
+    match parts {
+        Parts::Context(i, t) => InfoTree::context(i, substitute(t, assignment)),
+        Parts::Node(i, c) => InfoTree::node(i, pa_map(c, &mut |t| substitute(t, assignment))),
+    }
+}
+
+/// `Info.ofCustomInfo { stx := .missing, value := Dynamic.mk (⟨⟩ : LinterInfoGroup) }` (a closed
+/// term; `Dynamic.mk` is the pair of the type's name and the value).
+static LINTER_INFO_GROUP_INFO: LeanLazy<Info> = LeanLazy::new(|| {
+    let type_name = lean_calls::lean::elab::info_tree::basic::INST_TYPE_NAME_LINTER_INFO_GROUP
+        .get()
+        .clone()
+        .into_obj();
+    let value = Prod::<Obj, Obj>::new(type_name, Obj::boxed(0)).into_obj();
+    Info::of_custom_info(CustomInfo::mk(Syntax::missing(), value))
+});
+
+/// `mkLinterInfoGroupNode trees`.
+pub fn mk_linter_info_group_node(trees: Trees) -> InfoTree {
+    InfoTree::node(LINTER_INFO_GROUP_INFO.get().clone(), trees)
+}
+
+/// `pushInfoChild t child`: `child` appended to the children of a context's node.
+pub fn push_info_child(t: InfoTree, child: InfoTree) -> InfoTree {
+    let parts = match t.view() {
+        InfoTreeView::Context { i: ctx, t: inner } => match inner.view() {
+            InfoTreeView::Node { i, children } => Some((ctx.clone(), i.clone(), children.clone())),
+            _ => None,
+        },
+        _ => None,
+    };
+    match parts {
+        Some((ctx, i, cs)) => {
+            drop(t);
+            InfoTree::context(ctx, InfoTree::node(i, pa::push(cs, child)))
+        }
+        None => t,
+    }
+}
+
+// ----- Info -----
+
+/// `Info.toElabInfo?`.
+pub fn to_elab_info_q(i: Info) -> LOption<ElabInfo> {
+    let e = match i.view() {
+        InfoView::OfTacticInfo { i } => Some(i.to_elab_info()),
+        InfoView::OfTermInfo { i } => Some(i.to_elab_info()),
+        InfoView::OfPartialTermInfo { i } => Some(i.to_elab_info()),
+        InfoView::OfCommandInfo { i } => Some(i.to_elab_info()),
+        InfoView::OfDelabTermInfo { i } => Some(i.to_term_info().to_elab_info()),
+        InfoView::OfChoiceInfo { i } => Some(i.to_elab_info()),
+        InfoView::OfDocInfo { i } => Some(i.to_elab_info()),
+        InfoView::OfDocElabInfo { i } => Some(i.to_elab_info()),
+        _ => None,
+    };
+    LOption::from_option(e.cloned())
+}
+
+/// `Info.updateContext? ctx? i`: a tactic node's context gets the tactic's final metavariable
+/// context.
+pub fn update_context_q(ctx: LOption<ContextInfo>, i: &Info) -> LOption<ContextInfo> {
+    let mctx_after = match (ctx.get(), i.view()) {
+        (Some(_), InfoView::OfTacticInfo { i }) => i.mctx_after().clone(),
+        _ => return ctx,
+    };
+    let ctx = ctx.get().expect("some").clone();
+    let cci = ctx.to_command_context_info().clone().with_mctx(mctx_after);
+    LOption::some(ctx.with_to_command_context_info(cci))
+}
+
+/// `Info.stx`.
+pub fn info_stx(i: &Info) -> Syntax {
+    match i.view() {
+        InfoView::OfTacticInfo { i } => i.to_elab_info().stx().clone(),
+        InfoView::OfTermInfo { i } => i.to_elab_info().stx().clone(),
+        InfoView::OfPartialTermInfo { i } => i.to_elab_info().stx().clone(),
+        InfoView::OfCommandInfo { i } => i.to_elab_info().stx().clone(),
+        InfoView::OfMacroExpansionInfo { i } => i.stx().clone(),
+        InfoView::OfOptionInfo { i } => i.stx().clone(),
+        InfoView::OfErrorNameInfo { i } => i.stx().clone(),
+        InfoView::OfFieldInfo { i } => i.stx().clone(),
+        InfoView::OfCompletionInfo { i } => completion_info_stx(i),
+        InfoView::OfCustomInfo { i } => i.stx().clone(),
+        InfoView::OfUserWidgetInfo { i } => i.stx().clone(),
+        InfoView::OfFVarAliasInfo { .. } => Syntax::missing(),
+        InfoView::OfFieldRedeclInfo { i } => i.stx().clone(),
+        InfoView::OfDelabTermInfo { i } => i.to_term_info().to_elab_info().stx().clone(),
+        InfoView::OfChoiceInfo { i } => i.to_elab_info().stx().clone(),
+        InfoView::OfChoiceResolutionInfo { i } => i.stx().clone(),
+        InfoView::OfDocInfo { i } => i.to_elab_info().stx().clone(),
+        InfoView::OfDocElabInfo { i } => i.to_elab_info().stx().clone(),
+        _ => unreachable!(),
+    }
+}
+
+/// `{ e with stx }` for an `ElabInfo`.
+fn elab_with_stx(e: &ElabInfo, stx: Syntax) -> ElabInfo {
+    e.clone().with_stx(stx)
+}
+
+/// `CompletionInfo.setStx stx c` (private in Lean).
+pub fn completion_info_set_stx(stx: Syntax, c: CompletionInfo) -> CompletionInfo {
+    match c.view() {
+        CompletionInfoView::Dot {
+            term_info,
+            expected_type_q,
+        } => {
+            let ti = term_info
+                .clone()
+                .with_to_elab_info(elab_with_stx(term_info.to_elab_info(), stx));
+            CompletionInfo::dot(ti, expected_type_q.clone())
+        }
+        CompletionInfoView::Id {
+            id,
+            dangling_dot,
+            lctx,
+            expected_type_q,
+            ..
+        } => CompletionInfo::id(
+            stx,
+            id.clone(),
+            dangling_dot,
+            lctx.clone(),
+            expected_type_q.clone(),
+        ),
+        CompletionInfoView::DotId {
+            id,
+            lctx,
+            expected_type_q,
+            ..
+        } => CompletionInfo::dot_id(stx, id.clone(), lctx.clone(), expected_type_q.clone()),
+        CompletionInfoView::FieldId {
+            id,
+            lctx,
+            struct_name,
+            ..
+        } => CompletionInfo::field_id(stx, id.clone(), lctx.clone(), struct_name.clone()),
+        CompletionInfoView::NamespaceId { .. } => CompletionInfo::namespace_id(stx),
+        CompletionInfoView::Option { .. } => CompletionInfo::option(stx),
+        CompletionInfoView::ErrorName { partial_id, .. } => {
+            CompletionInfo::error_name(stx, partial_id.clone())
+        }
+        CompletionInfoView::EndSection {
+            id_q,
+            dangling_dot,
+            scope_names,
+            ..
+        } => CompletionInfo::end_section(stx, id_q.clone(), dangling_dot, scope_names.clone()),
+        CompletionInfoView::Tactic { .. } => CompletionInfo::tactic(stx),
+        _ => unreachable!(),
+    }
+}
+
+/// `Info.setStx stx i` (private in Lean): `{ i with stx }` for each kind of info.
+pub fn info_set_stx(stx: Syntax, i: Info) -> Info {
+    match i.view() {
+        InfoView::OfTacticInfo { i } => Info::of_tactic_info(
+            i.clone()
+                .with_to_elab_info(elab_with_stx(i.to_elab_info(), stx)),
+        ),
+        InfoView::OfTermInfo { i } => Info::of_term_info(
+            i.clone()
+                .with_to_elab_info(elab_with_stx(i.to_elab_info(), stx)),
+        ),
+        InfoView::OfPartialTermInfo { i } => Info::of_partial_term_info(
+            i.clone()
+                .with_to_elab_info(elab_with_stx(i.to_elab_info(), stx)),
+        ),
+        InfoView::OfCommandInfo { i } => {
+            Info::of_command_info(CommandInfo::mk(elab_with_stx(i.to_elab_info(), stx)))
+        }
+        InfoView::OfMacroExpansionInfo { i } => {
+            Info::of_macro_expansion_info(i.clone().with_stx(stx))
+        }
+        InfoView::OfOptionInfo { i } => Info::of_option_info(i.clone().with_stx(stx)),
+        InfoView::OfErrorNameInfo { i } => Info::of_error_name_info(i.clone().with_stx(stx)),
+        InfoView::OfFieldInfo { i } => Info::of_field_info(i.clone().with_stx(stx)),
+        InfoView::OfCompletionInfo { i } => {
+            Info::of_completion_info(completion_info_set_stx(stx, i.clone()))
+        }
+        InfoView::OfCustomInfo { i } => Info::of_custom_info(i.clone().with_stx(stx)),
+        InfoView::OfUserWidgetInfo { i } => Info::of_user_widget_info(i.clone().with_stx(stx)),
+        InfoView::OfFVarAliasInfo { i } => Info::of_f_var_alias_info(i.clone()),
+        InfoView::OfFieldRedeclInfo { .. } => Info::of_field_redecl_info(FieldRedeclInfo::mk(stx)),
+        InfoView::OfDelabTermInfo { i } => {
+            let ti = i.to_term_info();
+            let ti = ti
+                .clone()
+                .with_to_elab_info(elab_with_stx(ti.to_elab_info(), stx));
+            Info::of_delab_term_info(i.clone().with_to_term_info(ti))
+        }
+        InfoView::OfChoiceInfo { i } => {
+            Info::of_choice_info(ChoiceInfo::mk(elab_with_stx(i.to_elab_info(), stx)))
+        }
+        InfoView::OfChoiceResolutionInfo { i } => {
+            Info::of_choice_resolution_info(i.clone().with_stx(stx))
+        }
+        InfoView::OfDocInfo { i } => {
+            Info::of_doc_info(DocInfo::mk(elab_with_stx(i.to_elab_info(), stx)))
+        }
+        InfoView::OfDocElabInfo { i } => Info::of_doc_elab_info(
+            i.clone()
+                .with_to_elab_info(elab_with_stx(i.to_elab_info(), stx)),
+        ),
+        _ => unreachable!(),
+    }
+}
+
+/// `InfoTree.addTrailing? trailing t`: `trailing` added to the syntax of every node it is adjacent
+/// to (children are visited even when their parent's syntax does not change), or `none` when
+/// nothing changed.
+pub fn add_trailing_q(trailing: SubstringRaw, t: InfoTree) -> LOption<InfoTree> {
+    LOption::from_option(add_trailing(&trailing, &t))
+}
+
+fn add_trailing(trailing: &SubstringRaw, t: &InfoTree) -> Option<InfoTree> {
+    match t.view() {
+        InfoTreeView::Context { i, t } => {
+            add_trailing(trailing, t).map(|t| InfoTree::context(i.clone(), t))
+        }
+        InfoTreeView::Node { i: info, children } => {
+            let stx = lean_calls::lean::syntax::add_trailing_q(info_stx(info), trailing.clone());
+            let mut changes = Vec::new();
+            let mut idx = 0u64;
+            pa_for_each(children, |c| {
+                if let Some(c) = add_trailing(trailing, c) {
+                    changes.push((idx, c));
+                }
+                idx += 1;
+            });
+            let changed = !changes.is_empty();
+            let new_children = changes.into_iter().fold(children.clone(), |cs, (i, c)| {
+                pa::set(cs, &Nat::from_u64(i), c)
+            });
+            let info = match stx.get() {
+                None if !changed => return None,
+                None => info.clone(),
+                Some(stx) => info_set_stx(stx.clone(), info.clone()),
+            };
+            Some(InfoTree::node(info, new_children))
+        }
+        _ => None,
+    }
+}
+
+/// `InfoTree.addTrailing trailing t`: `t` when nothing changed.
+pub fn add_trailing_entry(trailing: SubstringRaw, t: InfoTree) -> InfoTree {
+    add_trailing(&trailing, &t).unwrap_or(t)
+}

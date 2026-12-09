@@ -10,6 +10,7 @@ repository.workspace = true
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
 lean-calls = { path = "../lean-calls" }
+lean-containers = { path = "../lean-containers" }
 slean-leanobj = { path = "../slean-leanobj" }
 slean-rt = { path = "../slean-rt" }
 # Strings and UTF-8 positions as Lean's runtime has them (the header parsers).

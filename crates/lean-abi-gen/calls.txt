@@ -195,3 +195,10 @@ Lean.Util.Path
 Lean.Compiler.ModPkgExt
 Lean.Elab.Import
 Lean.Language.Basic
+# Frontend batch 3: Lean.Elab.InfoTree.{Basic,InlayHints,Util} ports (callees and their own specializations)
+Lean.Elab.InfoTree.InlayHints
+Lean.Elab.InfoTree.Util
+Lean.Util.Sorry
+Lean.ErrorExplanation
+Init.System.IOError
+Lean.PrettyPrinter
