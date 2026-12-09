@@ -450,3 +450,586 @@ pub fn should_propagate_expected_type_for(next_arg: lean_types::lean::elab::arg:
         _ => unreachable!("Arg has two constructors"),
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// `ElabAppArgs`: the default application elaborator, in `ElabAppArgs.M := ReaderT Context
+// (StateRefT State TermElabM)`.
+
+use lean_types::lean::elab::app::{ElabAppArgsContextApi, ElabAppArgsState, ElabAppArgsStateApi};
+use lean_types::lean::elab::arg::{Arg, ArgView};
+use lean_types::monad::ElabAppArgsM;
+
+static ELAB_APP_ARGS: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Elab", "app", "args"]));
+
+fn st<R>(m: &ElabAppArgsM<'_>, f: impl FnOnce(&ElabAppArgsState) -> R) -> R {
+    m.with_state(f)
+}
+
+fn modify(m: &mut ElabAppArgsM<'_>, f: impl FnOnce(ElabAppArgsState) -> ElabAppArgsState) {
+    m.state().update(f)
+}
+
+/// `State.getFType s`: `fType` with its loose bound variables instantiated with `fArgs`.
+fn state_get_f_type(s: &ElabAppArgsState) -> Expr {
+    lean_calls::lean::meta::infer_type::instantiate_beta_rev_range(
+        s.f_type().clone(),
+        &Nat::from_u64(0),
+        &Nat::from_u64(s.f_args().len() as u64),
+        s.f_args(),
+    )
+}
+
+/// `fTypeIsForall`: whether `fType` is a function type, after `whnf` if needed (updating `fType`);
+/// the domain has no loose bound variables afterwards.
+pub fn f_type_is_forall(m: &mut ElabAppArgsM<'_>) -> Result<bool> {
+    use lean_types::lean::expr::{ExprApi, ExprView};
+    let s = st(m, |s| s.clone());
+    if let ExprView::ForallE {
+        binder_name,
+        binder_type,
+        body,
+        binder_info,
+    } = s.f_type().view()
+    {
+        if lean_calls::lean::expr::has_loose_b_vars(binder_type) {
+            let d = lean_calls::lean::meta::infer_type::instantiate_beta_rev_range(
+                binder_type.clone(),
+                &Nat::from_u64(0),
+                &Nat::from_u64(s.f_args().len() as u64),
+                s.f_args(),
+            );
+            let f_type = Expr::forall_e(binder_name.clone(), d, body.clone(), binder_info);
+            modify(m, move |s| s.with_f_type(f_type));
+        }
+        return Ok(true);
+    }
+    let f_type = lean_calls::lean::meta::basic::whnf_forall(
+        m.inner_mut().inner_mut(),
+        state_get_f_type(&s),
+    )?;
+    let is_forall = matches!(f_type.view(), ExprView::ForallE { .. });
+    modify(m, move |s| s.with_f_type(f_type));
+    Ok(is_forall)
+}
+
+/// `getParamName`: the current parameter's name (after `fTypeIsForall`).
+pub fn get_param_name(m: &mut ElabAppArgsM<'_>) -> Result<Name> {
+    Ok(lean_calls::lean::expr::binding_name_bang(&st(m, |s| {
+        s.f_type().clone()
+    })))
+}
+
+/// `getParamType`: the current parameter's type (after `fTypeIsForall`).
+pub fn get_param_type(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
+    Ok(lean_calls::lean::expr::binding_domain_bang(&st(m, |s| {
+        s.f_type().clone()
+    })))
+}
+
+/// `getParamInfo`: the current parameter's binder annotation (after `fTypeIsForall`).
+pub fn get_param_info(m: &mut ElabAppArgsM<'_>) -> Result<u8> {
+    Ok(lean_calls::lean::expr::binding_info_bang(&st(m, |s| {
+        s.f_type().clone()
+    })))
+}
+
+/// `getArgExpectedType`: the current parameter's type without type annotations.
+pub fn get_arg_expected_type(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
+    let t = get_param_type(m)?;
+    Ok(lean_calls::lean::expr::consume_type_annotations(t))
+}
+
+/// `getFType`: `fType` with loose bound variables instantiated (cached).
+pub fn get_f_type(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
+    modify(m, |s| {
+        let t = state_get_f_type(&s);
+        s.with_f_type(t)
+    });
+    Ok(st(m, |s| s.f_type().clone()))
+}
+
+/// `getFType'`: `fType` with loose bound variables and metavariables instantiated (cached).
+pub fn get_f_type_prime(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
+    let t = get_f_type(m)?;
+    let t = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m.inner_mut(), t)?;
+    modify(m, move |s| s.with_f_type(t));
+    Ok(st(m, |s| s.f_type().clone()))
+}
+
+/// `hasArgsToProcess`: positional or named arguments remain.
+pub fn has_args_to_process(m: &mut ElabAppArgsM<'_>) -> Result<bool> {
+    Ok(st(m, |s| !s.args().is_nil() || !s.named_args().is_nil()))
+}
+
+/// `nextArgHole?`: the next positional argument when it is `_`.
+pub fn next_arg_hole_q(
+    m: &mut ElabAppArgsM<'_>,
+) -> Result<LOption<lean_types::init::prelude::Syntax>> {
+    use lean_types::init::prelude::SyntaxView;
+    Ok(st(m, |s| match s.args().iter().next().map(|a| a.view()) {
+        Some(ArgView::Stx { val }) => match val.view() {
+            SyntaxView::Node { kind, .. } if name_beq(kind, TERM_HOLE.get()) => {
+                LOption::some(val.clone())
+            }
+            _ => LOption::none(),
+        },
+        _ => LOption::none(),
+    }))
+}
+
+/// `eraseNamedArg binderName` (in `M`).
+pub fn elab_app_args_erase_named_arg(m: &mut ElabAppArgsM<'_>, binder_name: &Name) -> Result<()> {
+    let n = binder_name.clone();
+    modify(m, move |s| {
+        let named = erase_named_arg(s.named_args().clone(), &n);
+        s.with_named_args(named)
+    });
+    Ok(())
+}
+
+/// `pushFoundNamedArg name`.
+pub fn push_found_named_arg(m: &mut ElabAppArgsM<'_>, name: Name) -> Result<()> {
+    modify(m, move |s| {
+        let a = s.found_named_args().clone().push(name);
+        s.with_found_named_args(a)
+    });
+    Ok(())
+}
+
+/// `getFoundNamedArgs`.
+pub fn get_found_named_args(m: &mut ElabAppArgsM<'_>) -> Result<LArray<Name>> {
+    Ok(st(m, |s| s.found_named_args().clone()))
+}
+
+/// `findNamedArgDependsOnCurrent?`: a named argument that depends on the next parameter.
+pub fn find_named_arg_depends_on_current_q(m: &mut ElabAppArgsM<'_>) -> Result<LOption<NamedArg>> {
+    if st(m, |s| s.named_args().is_nil()) {
+        return Ok(LOption::none());
+    }
+    if lean_calls::lean::expr::is_arrow(&st(m, |s| s.f_type().clone())) {
+        return Ok(LOption::none());
+    }
+    let f_type = get_f_type(m)?;
+    let named = st(m, |s| s.named_args().clone());
+    find_named_arg_depends_on_q(m.inner_mut().inner_mut(), f_type, named)
+}
+
+/// `trySynthesizeAppInstMVars`: the instance arguments whose types are known synthesized; the
+/// others stay pending.
+pub fn try_synthesize_app_inst_mvars(m: &mut ElabAppArgsM<'_>) -> Result<()> {
+    use lean_types::lean::expr::{ExprApi, ExprView};
+    let inst_mvars = st(m, |s| s.inst_m_vars().clone());
+    let mut keep = Vec::new();
+    for mvar_id in inst_mvars.iter() {
+        let t = lean_calls::lean::meta::basic::infer_type(
+            m.inner_mut().inner_mut(),
+            Expr::mvar(mvar_id.clone()),
+        )?;
+        let t =
+            lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m.inner_mut(), t)?;
+        if !matches!(t.view(), ExprView::Mvar { .. }) {
+            match lean_calls::lean::elab::term::term_elab_m::synthesize_inst_m_var_core(
+                m.inner_mut(),
+                mvar_id.clone(),
+                LOption::none(),
+                &LOption::none(),
+            ) {
+                Ok(true) => continue,
+                Ok(false) => {}
+                Err(e)
+                    if lean_calls::lean::exception::is_interrupt(&e)
+                        || lean_calls::lean::core_m::is_runtime(e.clone()) =>
+                {
+                    return Err(e);
+                }
+                Err(_) => {}
+            }
+        }
+        keep.push(mvar_id.clone());
+    }
+    let inst_mvars = LArray::from_vec(keep);
+    modify(m, move |s| s.with_inst_m_vars(inst_mvars));
+    Ok(())
+}
+
+/// `synthesizeAppInstMVars` (in `M`): the instance arguments synthesized or registered.
+pub fn elab_app_args_synthesize_app_inst_mvars(m: &mut ElabAppArgsM<'_>) -> Result<()> {
+    let (inst_mvars, f) = st(m, |s| (s.inst_m_vars().clone(), s.f().clone()));
+    synthesize_app_inst_mvars(m.inner_mut(), &inst_mvars, f)?;
+    modify(m, |s| s.with_inst_m_vars(LArray::new()));
+    Ok(())
+}
+
+/// `addInstMVar mvarId`.
+pub fn add_inst_mvar(m: &mut ElabAppArgsM<'_>, mvar_id: MVarId) -> Result<()> {
+    modify(m, move |s| {
+        let a = s.inst_m_vars().clone().push(mvar_id);
+        s.with_inst_m_vars(a)
+    });
+    Ok(())
+}
+
+/// `addNewArg argName arg`: `f := f arg`, with `fType` moved past the parameter.
+pub fn add_new_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name, arg: Expr) -> Result<()> {
+    use lean_types::lean::expr::ExprView;
+    let param_idx = st(m, |s| s.f_args().len() as u64);
+    let (n2, a2) = (arg_name.clone(), arg.clone());
+    slean_core::rt::trace::trace(m, ELAB_APP_ARGS.get(), move || {
+        let name_part = if lean_calls::init::prelude::has_macro_scopes(&n2) {
+            text("")
+        } else {
+            MessageData::compose(
+                MessageData::compose(text(" ("), lean_calls::lean::message::of_name(n2)),
+                text(")"),
+            )
+        };
+        MessageData::compose(
+            MessageData::compose(
+                MessageData::compose(
+                    MessageData::compose(text("arg "), nat_msg(&Nat::from_u64(param_idx + 1))),
+                    name_part,
+                ),
+                text(": "),
+            ),
+            lean_calls::lean::message::of_expr(a2),
+        )
+    })?;
+    let a3 = arg.clone();
+    modify(m, move |s| {
+        let f = lean_calls::lean::expr::mk_app(s.f().clone(), a3.clone());
+        let f_args = s.f_args().clone().push(a3);
+        let f_type = lean_calls::lean::expr::binding_body_bang(s.f_type());
+        s.with_f(f).with_f_args(f_args).with_f_type(f_type)
+    });
+    if let ExprView::Mvar { mvar_id } = arg.view() {
+        crate::term::term_elab_m::register_mvar_arg_name(m.inner_mut(), mvar_id.clone(), arg_name)?;
+    }
+    Ok(())
+}
+
+/// `elabAndAddNewArg argName arg`: the argument elaborated (when still syntax) and coerced to the
+/// parameter's type, then added.
+pub fn elab_and_add_new_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name, arg: Arg) -> Result<()> {
+    let f = st(m, |s| s.f().clone());
+    let expected_type = get_arg_expected_type(m)?;
+    let arg = match arg.view() {
+        ArgView::Expr { val } => ensure_arg_type(m.inner_mut(), f, val.clone(), expected_type)?,
+        ArgView::Stx { val: stx } => {
+            let stx = stx.clone();
+            let val = crate::term::term_elab_m::elab_term(
+                m.inner_mut(),
+                stx.clone(),
+                LOption::some(expected_type.clone()),
+                true,
+                true,
+            )?;
+            crate::term::term_elab_m::with_ref(m.inner_mut(), &stx, |m| {
+                ensure_arg_type(m, f, val, expected_type)
+            })?
+        }
+        _ => unreachable!("Arg has two constructors"),
+    };
+    add_new_arg(m, arg_name, arg)
+}
+
+/// `isNextOutParamOfLocalInstanceAndResult.isResultType type i`.
+pub fn is_result_type(r#type: &Expr, i: Nat) -> bool {
+    use lean_types::lean::expr::ExprView;
+    let mut t = r#type.clone();
+    let mut i = i;
+    loop {
+        match t.view() {
+            ExprView::ForallE { body, .. } => {
+                let b = body.clone();
+                t = b;
+                i = i.add(&Nat::from_u64(1));
+            }
+            ExprView::Bvar { de_bruijn_index } => return *de_bruijn_index == i,
+            _ => return false,
+        }
+    }
+}
+
+/// `isNextOutParamOfLocalInstanceAndResult.hasLocalInstanceWithOutParams env type`.
+pub fn has_local_instance_with_out_params(env: LeanEnvironment, r#type: &Expr) -> bool {
+    use lean_types::lean::expr::{BinderInfo, ExprView};
+    let mut t = r#type.clone();
+    loop {
+        let ExprView::ForallE {
+            binder_type,
+            body,
+            binder_info,
+            ..
+        } = t.view()
+        else {
+            return false;
+        };
+        if binder_info == BinderInfo::InstImplicit {
+            if let ExprView::Const { decl_name, .. } =
+                lean_calls::lean::expr::get_app_fn(binder_type).view()
+            {
+                if lean_calls::lean::class::has_out_params(env.clone(), decl_name) {
+                    return true;
+                }
+            }
+        }
+        let b = body.clone();
+        t = b;
+    }
+}
+
+/// `isNextOutParamOfLocalInstanceAndResult.isOutParamOf x i args cType`.
+pub fn is_out_param_of(
+    m: &mut MetaM<'_>,
+    x: &Expr,
+    i: Nat,
+    args: &LArray<Expr>,
+    c_type: Expr,
+) -> Result<bool> {
+    use lean_types::lean::expr::ExprView;
+    let (mut i, mut c_type) = (i, c_type);
+    loop {
+        let Some(k) = i.to_u64().map(|k| k as usize).filter(|k| *k < args.len()) else {
+            return Ok(false);
+        };
+        let w = lean_calls::lean::meta::basic::whnf(m, c_type.clone())?;
+        let ExprView::ForallE {
+            binder_type, body, ..
+        } = w.view()
+        else {
+            return Ok(false);
+        };
+        if expr_eq_app(&args.get(k).cloned().expect("in bounds"), x)
+            && lean_calls::lean::expr::is_out_param(binder_type)
+        {
+            return Ok(true);
+        }
+        let b = body.clone();
+        c_type = b;
+        i = i.add(&Nat::from_u64(1));
+    }
+}
+
+fn expr_eq_app(a: &Expr, b: &Expr) -> bool {
+    lean_calls::lean::expr::eqv(a, b)
+}
+
+/// `isNextOutParamOfLocalInstanceAndResult.isOutParamOfLocalInstance x type`.
+pub fn is_out_param_of_local_instance(m: &mut MetaM<'_>, x: &Expr, r#type: Expr) -> Result<bool> {
+    use lean_types::lean::expr::{BinderInfo, ExprView};
+    let mut t = r#type;
+    loop {
+        let ExprView::ForallE {
+            binder_type,
+            body,
+            binder_info,
+            ..
+        } = t.view()
+        else {
+            return Ok(false);
+        };
+        let (d, b) = (binder_type.clone(), body.clone());
+        if binder_info == BinderInfo::InstImplicit {
+            let c = lean_calls::lean::expr::get_app_fn(&d);
+            if let ExprView::Const { decl_name, .. } = c.view() {
+                let env = m.inner().with_state(|s| {
+                    use lean_types::lean::core_m::StateApi as _;
+                    s.env().clone()
+                });
+                if lean_calls::lean::class::has_out_params(env, decl_name) {
+                    let c_type = lean_calls::lean::meta::basic::infer_type(m, c.clone())?;
+                    let args = lean_calls::lean::expr::get_app_args(d.clone());
+                    if is_out_param_of(m, x, Nat::from_u64(0), &args, c_type)? {
+                        return Ok(true);
+                    }
+                }
+            }
+        }
+        t = b;
+    }
+}
+
+/// `isNextOutParamOfLocalInstanceAndResult`: the next argument is the result type and an output
+/// parameter of a local instance (with `resultIsOutParamSupport`).
+pub fn is_next_out_param_of_local_instance_and_result(m: &mut ElabAppArgsM<'_>) -> Result<bool> {
+    use lean_types::lean::core_m::StateApi as _;
+    if !(m.ctx().result_is_out_param_support()
+        && st(m, |s| s.result_type_out_param_q().get().is_none()))
+    {
+        return Ok(false);
+    }
+    let r#type = lean_calls::lean::expr::binding_body_bang(&st(m, |s| s.f_type().clone()));
+    if !is_result_type(&r#type, Nat::from_u64(0)) {
+        return Ok(false);
+    }
+    let env = m.inner().inner().inner().with_state(|s| s.env().clone());
+    if has_local_instance_with_out_params(env, &r#type) {
+        let id = lean_calls::lean::elab::app::mk_fresh_fvar_id_at_is_next_out_param(m)?;
+        let x = lean_calls::lean::expr::mk_f_var(id);
+        let t = lean_calls::lean::expr::instantiate1(&r#type, &x);
+        is_out_param_of_local_instance(m.inner_mut().inner_mut(), &x, t)
+    } else {
+        Ok(false)
+    }
+}
+
+/// `addImplicitArg argName`: a fresh metavariable for the implicit argument, then the main loop.
+pub fn add_implicit_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<Expr> {
+    use lean_types::lean::metavar_context::MetavarKind;
+    let arg_type = get_arg_expected_type(m)?;
+    let arg = if is_next_out_param_of_local_instance_and_result(m)? {
+        let arg = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+            m.inner_mut().inner_mut(),
+            LOption::some(arg_type),
+            MetavarKind::Natural as u8,
+            Name::anonymous(),
+        )?;
+        let id = mvar_id_of(&arg);
+        modify(m, move |s| {
+            s.with_result_type_out_param_q(LOption::some(id))
+                .with_propagate_expected(false)
+        });
+        slean_core::rt::trace::trace(m, PROPAGATE_EXPECTED_TYPE.get(), || {
+            text("result type is an output parameter, propagation disabled")
+        })?;
+        arg
+    } else {
+        lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+            m.inner_mut().inner_mut(),
+            LOption::some(arg_type),
+            MetavarKind::Natural as u8,
+            Name::anonymous(),
+        )?
+    };
+    let id = mvar_id_of(&arg);
+    modify(m, move |s| {
+        let a = s.to_set_error_ctx().clone().push(id);
+        s.with_to_set_error_ctx(a)
+    });
+    add_new_arg(m, arg_name, arg)?;
+    elab_app_args_main(m)
+}
+
+fn mvar_id_of(e: &Expr) -> MVarId {
+    match e.view() {
+        lean_types::lean::expr::ExprView::Mvar { mvar_id } => mvar_id.clone(),
+        _ => panic!("mvarId!: not a metavariable"),
+    }
+}
+
+/// `processImplicitArg argName`: `{x : A} → B x`.
+pub fn process_implicit_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<Expr> {
+    if m.ctx().explicit() {
+        lean_calls::lean::elab::app::process_explicit_arg(m, arg_name)
+    } else {
+        add_implicit_arg(m, arg_name)
+    }
+}
+
+/// `processStrictImplicitArg argName`: `⦃x : A⦄ → B x`.
+pub fn process_strict_implicit_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<Expr> {
+    if m.ctx().explicit() {
+        lean_calls::lean::elab::app::process_explicit_arg(m, arg_name)
+    } else if has_args_to_process(m)? {
+        add_implicit_arg(m, arg_name)
+    } else {
+        lean_calls::lean::elab::app::elab_app_args_finalize(m)
+    }
+}
+
+/// `processInstImplicitArg.mkInstMVar argName ty`: a synthetic metavariable for the instance,
+/// recorded and added.
+pub fn process_inst_implicit_arg_mk_inst_mvar(
+    m: &mut ElabAppArgsM<'_>,
+    arg_name: Name,
+    ty: Expr,
+) -> Result<Expr> {
+    use lean_types::lean::metavar_context::MetavarKind;
+    let arg = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+        m.inner_mut().inner_mut(),
+        LOption::some(ty),
+        MetavarKind::Synthetic as u8,
+        Name::anonymous(),
+    )?;
+    add_inst_mvar(m, mvar_id_of(&arg))?;
+    add_new_arg(m, arg_name, arg.clone())?;
+    Ok(arg)
+}
+
+/// `processInstImplicitArg argName`: `[x : A] → B x`.
+pub fn process_inst_implicit_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<Expr> {
+    if m.ctx().explicit() {
+        if let Some(stx) = next_arg_hole_q(m)?.get().cloned() {
+            let ty = get_arg_expected_type(m)?;
+            let arg = process_inst_implicit_arg_mk_inst_mvar(m, arg_name, ty.clone())?;
+            crate::term::term_elab_m::add_term_info_prime(
+                m.inner_mut(),
+                stx,
+                arg,
+                LOption::some(ty),
+                LOption::none(),
+                Name::anonymous(),
+                false,
+                false,
+            )?;
+            modify(m, |s| {
+                let tail = match s.args().view() {
+                    lean_types::containers::ListView::Cons { tail, .. } => tail.clone(),
+                    lean_types::containers::ListView::Nil => panic!("tail!: empty list"),
+                };
+                s.with_args(tail)
+            });
+            elab_app_args_main(m)
+        } else {
+            lean_calls::lean::elab::app::process_explicit_arg(m, arg_name)
+        }
+    } else {
+        let ty = get_arg_expected_type(m)?;
+        process_inst_implicit_arg_mk_inst_mvar(m, arg_name, ty)?;
+        elab_app_args_main(m)
+    }
+}
+
+/// `main`: the arguments elaborated, parameter by parameter.
+pub fn elab_app_args_main(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
+    use lean_types::lean::expr::BinderInfo;
+    loop {
+        if f_type_is_forall(m)? {
+            let binder_name = get_param_name(m)?;
+            let (named_args, f) = st(m, |s| (s.named_args().clone(), s.f().clone()));
+            let named_arg_q = match find_named_arg_q(&named_args, &binder_name).get() {
+                Some(a) => LOption::some(a.clone()),
+                None => lean_calls::lean::elab::app::find_deprecated_binder_name_q(
+                    m.inner_mut(),
+                    &named_args,
+                    &f,
+                    binder_name.clone(),
+                )?,
+            };
+            if let Some(named_arg) = named_arg_q.get().cloned() {
+                lean_calls::lean::elab::app::propagate_expected_type(m, named_arg.val().clone())?;
+                elab_app_args_erase_named_arg(m, named_arg.name())?;
+                elab_and_add_new_arg(m, binder_name, named_arg.val().clone())?;
+                continue;
+            }
+            if !lean_calls::init::prelude::has_macro_scopes(&binder_name) {
+                push_found_named_arg(m, binder_name.clone())?;
+            }
+            let bi = get_param_info(m)?;
+            return if bi == BinderInfo::Implicit as u8 {
+                process_implicit_arg(m, binder_name)
+            } else if bi == BinderInfo::InstImplicit as u8 {
+                process_inst_implicit_arg(m, binder_name)
+            } else if bi == BinderInfo::StrictImplicit as u8 {
+                process_strict_implicit_arg(m, binder_name)
+            } else {
+                lean_calls::lean::elab::app::process_explicit_arg(m, binder_name)
+            };
+        } else if has_args_to_process(m)? {
+            lean_calls::lean::elab::app::synthesize_pending_and_normalize_fun_type(m)?;
+            continue;
+        } else {
+            return lean_calls::lean::elab::app::elab_app_args_finalize(m);
+        }
+    }
+}

@@ -83,6 +83,34 @@ pub(crate) const HANDLES: &[(&str, &str, &[&str])] = &[
             "term.meta.core.st",
         ],
     ),
+    (
+        "Lean.Elab.Term.ElabAppArgs.M",
+        "crate::monad::ElabAppArgsM<'_>",
+        &[
+            "ctx",
+            "st",
+            "term.ctx",
+            "term.st",
+            "term.meta.ctx",
+            "term.meta.st",
+            "term.meta.core.ctx",
+            "term.meta.core.st",
+        ],
+    ),
+    (
+        "Lean.Elab.Term.ElabElim.M",
+        "crate::monad::ElabElimM<'_>",
+        &[
+            "ctx",
+            "st",
+            "term.ctx",
+            "term.st",
+            "term.meta.ctx",
+            "term.meta.st",
+            "term.meta.core.ctx",
+            "term.meta.core.st",
+        ],
+    ),
 ];
 
 /// A `_redArg` declaration: the reduced form of `full` that compiled callers use, taking only the
@@ -479,6 +507,14 @@ pub(crate) const IMPORT_HANDLES: &[(&str, &str, usize, &str)] = &[
     ("Lean.Meta.MetaM", "MetaM", 4, "-c-c"),
     ("Lean.Elab.Term.TermElabM", "TermM", 6, "-c-c-c"),
     ("Lean.Elab.Tactic.TacticM", "TacticM", 8, "-c-c-c-c"),
+    // `ReaderT Context (StateRefT State TermElabM)` (frontend: Lean/Elab/App.lean).
+    (
+        "Lean.Elab.Term.ElabAppArgs.M",
+        "ElabAppArgsM",
+        8,
+        "-c-c-c-c",
+    ),
+    ("Lean.Elab.Term.ElabElim.M", "ElabElimM", 8, "-c-c-c-c"),
     ("Lean.Elab.Command.CommandElabM", "CommandM", 2, "-c"),
     ("Lean.Compiler.LCNF.CompilerM", "CompilerM", 4, "-c-c"),
     ("Lean.PrettyPrinter.FormatterM", "FormatterM", 4, "-c-c"),

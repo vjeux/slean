@@ -299,3 +299,28 @@ impl lean_obj::closure::MonadFamily for ReifyFamily {
 impl lean_obj::closure::MonadFamily for LemmaFamily {
     type Handle<'a> = LemmaM<'a>;
 }
+
+/// `Lean.Elab.Term.ElabAppArgs.M := ReaderT ElabAppArgs.Context (StateRefT ElabAppArgs.State
+/// TermElabM)` (`Lean/Elab/App.lean`; frontend track).
+pub type ElabAppArgsM<'a> = Layer<
+    'a,
+    crate::lean::elab::app::ElabAppArgsContext,
+    crate::lean::elab::app::ElabAppArgsState,
+    TermM<'a>,
+>;
+/// `Lean.Elab.Term.ElabElim.M := ReaderT ElabElim.Context (StateRefT ElabElim.State TermElabM)`
+/// (`Lean/Elab/App.lean`; frontend track).
+pub type ElabElimM<'a> = Layer<
+    'a,
+    crate::lean::elab::app::ElabElimContext,
+    crate::lean::elab::app::ElabElimState,
+    TermM<'a>,
+>;
+pub struct ElabAppArgsFamily;
+pub struct ElabElimFamily;
+impl lean_obj::closure::MonadFamily for ElabAppArgsFamily {
+    type Handle<'a> = ElabAppArgsM<'a>;
+}
+impl lean_obj::closure::MonadFamily for ElabElimFamily {
+    type Handle<'a> = ElabElimM<'a>;
+}
