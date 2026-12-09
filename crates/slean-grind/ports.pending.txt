@@ -27,3 +27,10 @@ _private.Lean.Meta.Tactic.Grind.CasesMatch.0.Lean.Meta.Grind.addMatchCondsToAlt 
 _private.Lean.Meta.Tactic.Grind.CasesMatch.0.Lean.Meta.Grind.addMatchCondsToSplitter = cases_match::entry_add_match_conds_to_splitter
 _private.Lean.Meta.Tactic.Grind.CasesMatch.0.Lean.Meta.Grind.casesMatch.mkMotiveAndRefls = cases_match::mk_motive_and_refls
 _private.Lean.Meta.Tactic.Grind.CasesMatch.0.Lean.Meta.Grind.casesMatch.updateTags = cases_match::update_tags
+_private.Lean.Meta.Tactic.Grind.PropagateInj.0.Lean.Meta.Grind.getInvFor? = propagate_inj::entry_get_inv_for_q
+Lean.Meta.Grind.mkInjEq = propagate_inj::mk_inj_eq
+_private.Lean.Meta.Tactic.Grind.PropagateInj.0.Lean.Meta.Grind.initInjFn = propagate_inj::init_inj_fn
+_private.Lean.Meta.Tactic.Grind.PropagateInj.0.Lean.Meta.Grind.propagateInj = propagate_inj::propagate_inj
+Lean.Meta.Grind.propagateCharToNatUp = propagate_inj::propagate_char_to_nat_up
+Lean.Meta.Grind.propagateCharValUp = propagate_inj::propagate_char_val_up
+Lean.Meta.Grind.propagateCharOfNatUp = propagate_inj::propagate_char_of_nat_up

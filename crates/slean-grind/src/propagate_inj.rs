@@ -1,0 +1,316 @@
+//! Ports of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/PropagateInj.lean` and
+//! `PropagateChar.lean` (Copyright Microsoft Corporation, Apache 2.0): injective functions'
+//! left inverses (`Function.Injective f` true makes `leftInv f (f a) = a` for each `f a`), and
+//! the evaluation of `Char.toNat`, `Char.val` and `Char.ofNat` on literal classes.
+//!
+//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! export!.
+
+use crate::handles::{Res, get_goal, meta, sym, trace};
+use lean_calls::lean::expr::eta;
+use lean_calls::lean::head_index::to_head_index;
+use lean_calls::lean::meta::app_builder::{mk_congr_arg, mk_numeral, mk_of_eq_true_core};
+use lean_calls::lean::meta::lit_values::{get_char_value_q, get_nat_value_q};
+use lean_calls::lean::meta::sym::sym_m::share_common;
+use lean_calls::lean::meta::tactic::grind::simp::preprocess_light;
+use lean_calls::lean::meta::tactic::grind::types::{
+    get_root_e_node, grind_get_generation, grind_internalize, is_eq_true, mk_eq_true_proof, push_eq,
+};
+use lean_containers::PersistentHashMapExt;
+use lean_containers::key::KeyOps;
+use lean_obj::{Nat, Obj, Value};
+use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::lean::head_index::HeadIndex;
+use lean_types::lean::level::Level;
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
+use lean_types::lean::meta::tactic::grind::types::InjectiveInfo;
+use lean_types::monad::GoalM;
+use lean_types::prelude::*;
+use lean_types::{BoxedApi, List, Option as LOption, Prod};
+use slean_core::m;
+use slean_sym::expr_match::safe::{app_of, spine};
+use slean_sym::name;
+
+name! {
+    NONEMPTY_INTRO = "Nonempty.intro",
+    LEFT_INV = "Lean.Grind.leftInv",
+    LEFT_INV_EQ = "Lean.Grind.leftInv_eq",
+    INJECTIVE = "Function.Injective",
+    CLS_INJ = "grind.inj.assert",
+    CHAR = "Char",
+    CHAR_TO_NAT = "Char.toNat",
+    CHAR_VAL = "Char.val",
+    CHAR_OF_NAT = "Char.ofNat",
+    UINT32 = "UInt32",
+    NAT = "Nat",
+    EQ_TRANS = "Eq.trans",
+    EQ_REFL = "Eq.refl",
+}
+
+fn app_n(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
+    args.into_iter().fold(f, Expr::app)
+}
+
+fn konst(n: &lean_types::init::prelude::Name, us: Vec<Level>) -> Expr {
+    Expr::r#const(n.clone(), List::from_vec(us))
+}
+
+fn inj_fns(g: &mut GoalM<'_>) -> PersistentHashMap<ExprPtr, InjectiveInfo> {
+    let goal = get_goal(g);
+    PersistentHashMap::<ExprPtr, InjectiveInfo>::cast_ref(goal.to_goal_state().inj().fns()).clone()
+}
+
+fn set_inj_fns(g: &mut GoalM<'_>, fns: PersistentHashMap<ExprPtr, InjectiveInfo>) {
+    g.state().update(move |s| {
+        let gs = s.to_goal_state().clone();
+        let inj = gs.inj().clone().with_fns(fns.into_obj());
+        s.with_to_goal_state(gs.with_inj(inj))
+    });
+}
+
+/// `getInvFor? f a` (private): `f`'s left inverse and its equation, made (and cached) on first
+/// use with `a` witnessing `Nonempty α`.
+fn get_inv_for_q(g: &mut GoalM<'_>, f: &Expr, a: &Expr) -> Res<Option<(Expr, Expr)>> {
+    let key = ExprPtr::mk(f.clone());
+    let Some(info) = inj_fns(g).find(&key).cloned() else {
+        return Ok(None);
+    };
+    if let Some(inv) = info.inv_q().get() {
+        return Ok(Some((inv.fst().clone(), inv.snd().clone())));
+    }
+    let us: Vec<Level> = info.us().iter().cloned().collect();
+    let [u, _] = us.as_slice() else {
+        return crate::handles::panic_m(
+            "PANIC at _private.Lean.Meta.Tactic.Grind.PropagateInj.0.Lean.Meta.Grind.getInvFor? Lean.Meta.Tactic.Grind.PropagateInj:19:26: unreachable code has been reached",
+        );
+    };
+    let alpha = info.u3b1().clone();
+    let non_empty = app_n(
+        konst(NONEMPTY_INTRO.get(), vec![u.clone()]),
+        [alpha.clone(), a.clone()],
+    );
+    let inv = app_n(
+        Expr::r#const(LEFT_INV.get().clone(), info.us().clone()),
+        [
+            alpha,
+            info.u3b2().clone(),
+            f.clone(),
+            info.h().clone(),
+            non_empty,
+        ],
+    );
+    let inv = preprocess_light(g, inv)?;
+    let mut args = Vec::new();
+    let mut h = &inv;
+    while let ExprView::App { r#fn, arg } = h.view() {
+        args.push(arg.clone());
+        h = r#fn;
+    }
+    args.reverse();
+    let heq = app_n(
+        Expr::r#const(LEFT_INV_EQ.get().clone(), info.us().clone()),
+        args,
+    );
+    let inv_q = Prod::new(inv.clone(), heq.clone());
+    let info = info.with_inv_q(LOption::some(inv_q));
+    let fns = inj_fns(g).insert(key, info);
+    set_inj_fns(g, fns);
+    Ok(Some((inv, heq)))
+}
+
+/// `mkInjEq e`: for `e = f a` with `f` injective, `leftInv f (f a) = a`.
+pub fn mk_inj_eq(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    let ExprView::App { r#fn: f, arg: a } = e.view() else {
+        return Ok(());
+    };
+    let (f, a) = (f.clone(), a.clone());
+    let Some((inv, heq)) = get_inv_for_q(g, &f, &a)? else {
+        return Ok(());
+    };
+    let inv_app = Expr::app(inv, e.clone());
+    let generation = grind_get_generation(g, &e)?;
+    grind_internalize(g, inv_app.clone(), generation, LOption::none())?;
+    let (i2, a2) = (inv_app.clone(), a.clone());
+    trace(g, CLS_INJ.get(), |_| Ok(m!(i2.clone(), ", ", a2.clone())))?;
+    push_eq(g, inv_app, a.clone(), Expr::app(heq, a))?;
+    Ok(())
+}
+
+/// `HeadIndex` keys of `appMap`, hashed and compared by Lean's compiled instances.
+struct HeadIndexOps;
+
+impl KeyOps for HeadIndexOps {
+    fn hash(&self, k: &Obj) -> u64 {
+        lean_calls::lean::head_index::hash(HeadIndex::cast_ref(k))
+    }
+    fn eq(&self, a: &Obj, b: &Obj) -> bool {
+        lean_calls::lean::head_index::beq(HeadIndex::cast_ref(a), HeadIndex::cast_ref(b))
+    }
+}
+
+/// `initInjFn us α β f h` (private): records `f` as injective and adds the left-inverse
+/// equation of each `f a` already in the E-graph.
+pub fn init_inj_fn(
+    g: &mut GoalM<'_>,
+    us: List<Level>,
+    alpha: Expr,
+    beta: Expr,
+    f: Expr,
+    h: Expr,
+) -> Res<()> {
+    let info = InjectiveInfo::mk(us, alpha, beta, h, LOption::none());
+    let fns = inj_fns(g).insert(ExprPtr::mk(f.clone()), info);
+    set_inj_fns(g, fns);
+    let hidx = to_head_index(f.clone());
+    let goal = get_goal(g);
+    let app_map = goal.to_goal_state().app_map().clone();
+    let es: Vec<Expr> = lean_containers::phash_map::raw::find_entry_aux(
+        &HeadIndexOps,
+        &app_map,
+        HeadIndexOps.hash(hidx.obj()),
+        hidx.obj(),
+    )
+    .map(|(_, v)| List::<Expr>::cast_ref(v).iter().cloned().collect())
+    .unwrap_or_default();
+    for e in es {
+        if let ExprView::App { r#fn, .. } = e.view()
+            && r#fn.ptr_eq(&f)
+        {
+            mk_inj_eq(g, e.clone())?;
+        }
+    }
+    Ok(())
+}
+
+/// `propagateInj` (`↓Function.Injective`).
+pub fn propagate_inj(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    let (head, args) = spine(&e);
+    let Some([alpha, beta, f]) = app_of(&head, &args, INJECTIVE.get(), 3) else {
+        return Ok(());
+    };
+    let (alpha, beta, f) = (alpha.clone(), beta.clone(), f.clone());
+    let ExprView::Const { us, .. } = head.view() else {
+        return Ok(());
+    };
+    let us = us.clone();
+    if !is_eq_true(g, e.clone())? {
+        return Ok(());
+    }
+    let f2 = eta(f.clone());
+    let f = if f.ptr_eq(&f2) {
+        f
+    } else {
+        let f2 = preprocess_light(g, f2)?;
+        let generation = grind_get_generation(g, &e)?;
+        grind_internalize(g, f2.clone(), generation, LOption::none())?;
+        f2
+    };
+    let h = mk_eq_true_proof(g, e.clone())?;
+    init_inj_fn(g, us, alpha, beta, f, mk_of_eq_true_core(e, h))
+}
+
+/// The class root of `x` (`(← getRootENode x).self`).
+fn root_self(g: &mut GoalM<'_>, x: &Expr) -> Res<Expr> {
+    Ok(get_root_e_node(g, x.clone())?.self_().clone())
+}
+
+/// `h : e = n` from `h₁ : e = f c` (`Eq.trans h₁ rfl` at type `ty`), then internalizes `n` and
+/// pushes the equation.
+fn push_char_eq(g: &mut GoalM<'_>, e: Expr, ty: Expr, fc: Expr, n: Expr, h1: Expr) -> Res<()> {
+    let one = Level::succ(Level::zero());
+    let refl = app_n(
+        konst(EQ_REFL.get(), vec![one.clone()]),
+        [ty.clone(), n.clone()],
+    );
+    let h = app_n(
+        konst(EQ_TRANS.get(), vec![one]),
+        [ty, e.clone(), fc, n.clone(), h1, refl],
+    );
+    let generation = grind_get_generation(g, &e)?;
+    grind_internalize(g, n.clone(), generation, LOption::some(e.clone()))?;
+    push_eq(g, e, n, h)?;
+    Ok(())
+}
+
+/// `propagateCharToNatUp` (`↑Char.toNat`).
+pub fn propagate_char_to_nat_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    let (head, args) = spine(&e);
+    let Some([x]) = app_of(&head, &args, CHAR_TO_NAT.get(), 1) else {
+        return Ok(());
+    };
+    let x = x.clone();
+    let c = root_self(g, &x)?;
+    let Some(v) = get_char_value_q(meta(g), c.clone())?.get().cloned() else {
+        return Ok(());
+    };
+    let n = share_common(
+        sym(g),
+        lean_calls::lean::expr::mk_nat_lit(Nat::small(v.get() as usize)),
+    )?;
+    let fun = konst(CHAR_TO_NAT.get(), vec![]);
+    let pxc = crate::proof::mk_eq_proof(g, x, c.clone())?;
+    let h1 = mk_congr_arg(meta(g), fun.clone(), pxc)?;
+    push_char_eq(g, e, konst(NAT.get(), vec![]), Expr::app(fun, c), n, h1)
+}
+
+/// `propagateCharValUp` (`↑Char.val`).
+pub fn propagate_char_val_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    let (head, args) = spine(&e);
+    let Some([x]) = app_of(&head, &args, CHAR_VAL.get(), 1) else {
+        return Ok(());
+    };
+    let x = x.clone();
+    let c = root_self(g, &x)?;
+    let Some(v) = get_char_value_q(meta(g), c.clone())?.get().cloned() else {
+        return Ok(());
+    };
+    let u32_ty = konst(UINT32.get(), vec![]);
+    let num = mk_numeral(meta(g), u32_ty.clone(), Nat::small(v.get() as usize))?;
+    let n = share_common(sym(g), num)?;
+    let fun = konst(CHAR_VAL.get(), vec![]);
+    let pxc = crate::proof::mk_eq_proof(g, x, c.clone())?;
+    let h1 = mk_congr_arg(meta(g), fun.clone(), pxc)?;
+    push_char_eq(g, e, u32_ty, Expr::app(fun, c), n, h1)
+}
+
+/// `Char.ofNat n`: the character, or `'\0'` when `n` is not a Unicode scalar value.
+fn char_of_nat(n: &Nat) -> u32 {
+    match n.to_small() {
+        Some(v) if v < 0xd800 || (0xdfff < v && v < 0x110000) => v as u32,
+        _ => 0,
+    }
+}
+
+/// `propagateCharOfNatUp` (`↑Char.ofNat`).
+pub fn propagate_char_of_nat_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    let (head, args) = spine(&e);
+    let Some([n]) = app_of(&head, &args, CHAR_OF_NAT.get(), 1) else {
+        return Ok(());
+    };
+    let n = n.clone();
+    if lean_calls::lean::expr::is_char_lit(&e) {
+        return Ok(());
+    }
+    let k = root_self(g, &n)?;
+    let Some(v) = get_nat_value_q(meta(g), &k)?.get().cloned() else {
+        return Ok(());
+    };
+    // `toExpr (Char.ofNat v)`: `Char.ofNat (rawNatLit c.toNat)`.
+    let fun = konst(CHAR_OF_NAT.get(), vec![]);
+    let lit = Expr::app(
+        fun.clone(),
+        lean_calls::lean::expr::mk_raw_nat_lit(Nat::small(char_of_nat(&v) as usize)),
+    );
+    let c = share_common(sym(g), lit)?;
+    let pnk = crate::proof::mk_eq_proof(g, n, k.clone())?;
+    let h1 = mk_congr_arg(meta(g), fun.clone(), pnk)?;
+    push_char_eq(g, e, konst(CHAR.get(), vec![]), Expr::app(fun, k), c, h1)
+}
+
+/// `getInvFor?`'s C entry signature.
+pub fn entry_get_inv_for_q(g: &mut GoalM<'_>, f: Expr, a: Expr) -> Res<LOption<Prod<Expr, Expr>>> {
+    Ok(LOption::from_option(
+        get_inv_for_q(g, &f, &a)?.map(|(i, h)| Prod::new(i, h)),
+    ))
+}
