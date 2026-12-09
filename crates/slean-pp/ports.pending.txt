@@ -13,3 +13,5 @@ _private.Lean.PrettyPrinter.Delaborator.Metavariable.0.Lean.PrettyPrinter.Delabo
 Lean.PrettyPrinter.Delaborator.delabLit = delab_builtins::entries2::delab_lit
 Lean.PrettyPrinter.Delaborator.delabChar = delab_builtins::entries2::delab_char
 Lean.PrettyPrinter.Delaborator.delabProj = delab_builtins::entries2::delab_proj
+Lean.PrettyPrinter.Delaborator.ParamKind.isRegularExplicit = delab_builtins::entries3::is_regular_explicit
+Lean.PrettyPrinter.Delaborator.needsExplicit = delab_builtins::entries3::needs_explicit

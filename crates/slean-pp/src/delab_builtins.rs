@@ -337,3 +337,52 @@ pub mod entries2 {
         super::delab_proj(m)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Parameter kinds
+
+use lean_types::lean::expr::BinderInfo;
+use lean_types::lean::pretty_printer::delaborator::builtins::{ParamKind, ParamKindApi};
+
+/// `ParamKind.isRegularExplicit param`: explicit, with no default and no auto-param.
+pub fn is_regular_explicit(p: &ParamKind) -> bool {
+    p.b_info() == BinderInfo::Default && !p.is_auto_param() && p.def_val().get().is_none()
+}
+
+/// `needsExplicit f numArgs paramKinds`: whether the application must print with `@`.
+pub fn needs_explicit(f: &Expr, num_args: usize, kinds: &[ParamKind]) -> bool {
+    if kinds.is_empty() && 0 < num_args {
+        if let ExprView::Const { us, .. } = f.view() {
+            if us.iter().next().is_none() {
+                return false;
+            }
+        }
+    }
+    kinds.len() < num_args
+        || kinds[..num_args.min(kinds.len())]
+            .iter()
+            .any(|p| p.b_info() != BinderInfo::Default)
+        || (num_args < kinds.len()
+            && matches!(
+                kinds[num_args].b_info(),
+                BinderInfo::Implicit | BinderInfo::InstImplicit
+            ))
+        || kinds[num_args.min(kinds.len())..]
+            .iter()
+            .any(|p| p.b_info() == BinderInfo::Default && !is_regular_explicit(p))
+}
+
+/// Port entries of the parameter-kind helpers.
+pub mod entries3 {
+    use super::*;
+
+    /// `ParamKind.isRegularExplicit`.
+    pub fn is_regular_explicit(p: &ParamKind) -> bool {
+        super::is_regular_explicit(p)
+    }
+    /// `needsExplicit`.
+    pub fn needs_explicit(f: &Expr, num_args: Nat, kinds: LArray<ParamKind>) -> bool {
+        let v: Vec<ParamKind> = kinds.iter().cloned().collect();
+        super::needs_explicit(f, num_args.to_u64().unwrap_or(u64::MAX) as usize, &v)
+    }
+}
