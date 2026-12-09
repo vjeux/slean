@@ -44,6 +44,7 @@ pub mod pre_definition {
         pub mod basic;
         pub mod find_rec_arg;
         pub mod ind_group_info;
+        pub mod preprocess;
     }
 }
 pub mod rec_app_syntax;

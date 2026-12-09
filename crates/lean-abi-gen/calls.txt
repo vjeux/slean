@@ -453,3 +453,4 @@ Lean.Elab.PreDefinition.FixedParams
 Lean.Elab.PreDefinition.Structural.IndGroupInfo
 Lean.Elab.PreDefinition.Structural.FindRecArg
 Lean.Elab.PreDefinition.TerminationMeasure
+Lean.Elab.PreDefinition.Structural.Preprocess

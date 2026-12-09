@@ -444,3 +444,5 @@ _private.Lean.Elab.PreDefinition.Structural.FindRecArg.0.Lean.Elab.Structural.al
 # pending (batch off until the landing gate): _private.Lean.Elab.PreDefinition.Structural.FindRecArg.0.Lean.Elab.Structural.allCombinations.go = pre_definition::structural::find_rec_arg::all_combinations_go
 # pending (batch off until the landing gate): Lean.Elab.Structural.getRecArgInfos = pre_definition::structural::find_rec_arg::get_rec_arg_infos
 # pending (batch off until the landing gate): Lean.Elab.Structural.argsInGroup = pre_definition::structural::find_rec_arg::args_in_group
+# pending (batch off until the landing gate): _private.Lean.Elab.PreDefinition.Structural.Preprocess.0.Lean.Elab.Structural.shouldBetaReduce = pre_definition::structural::preprocess::should_beta_reduce
+# pending (batch off until the landing gate): Lean.Elab.Structural.preprocess = pre_definition::structural::preprocess::preprocess
