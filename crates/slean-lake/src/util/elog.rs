@@ -33,6 +33,17 @@ impl Log {
         self.entries().len()
     }
 
+    /// The entries, leaving the log empty until it is replaced.
+    pub(crate) fn take(&mut self) -> Obj {
+        self.0.take().expect("the log is present").into_obj()
+    }
+
+    /// `logEntry e` of an entry object.
+    pub(crate) fn push_entry(&mut self, e: Obj) {
+        let entries = self.0.take().expect("the log is present");
+        self.0 = Some(entries.push(e));
+    }
+
     /// `logEntry {level, message}`.
     pub(crate) fn push(&mut self, level: u8, message: &str) {
         let entry = Obj::new_ctor(0, [LString::new(message).into_obj()], 1)

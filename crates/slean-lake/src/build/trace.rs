@@ -124,7 +124,7 @@ pub fn of_string(s: &LString) -> u64 {
 }
 
 /// `String.crlfToLf`: every `\r\n` becomes `\n`.
-fn crlf_to_lf(s: &str) -> std::borrow::Cow<'_, str> {
+pub(crate) fn crlf_to_lf(s: &str) -> std::borrow::Cow<'_, str> {
     if s.contains("\r\n") {
         std::borrow::Cow::Owned(s.replace("\r\n", "\n"))
     } else {
@@ -244,13 +244,13 @@ pub(crate) fn trace(caption: LString, inputs: Obj, hash: u64, mtime: Obj) -> Obj
 }
 
 /// A trace's fields: caption, inputs, mtime and hash.
-fn fields(t: &Obj) -> (&Obj, &Obj, &Obj, u64) {
+pub(crate) fn fields(t: &Obj) -> (&Obj, &Obj, &Obj, u64) {
     let c = t.ctor().expect("a BuildTrace is a structure");
     (c.field(0), c.field(1), c.field(2), c.u64(0))
 }
 
 /// `(0 : MTime)`: `⟨0, 0⟩`.
-fn mtime_zero() -> Obj {
+pub(crate) fn mtime_zero() -> Obj {
     use lean_types::init::system::io::SystemTimeApi;
     SystemTime::mk(lean_obj::Int::from_i64(0), 0).into_obj()
 }
