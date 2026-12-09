@@ -660,7 +660,11 @@ fn build_with(
                 && std::fs::read_to_string(&overlay_trace_path).ok().as_deref()
                     == Some(contents.as_str());
             if !current {
-                let objs: Vec<PathBuf> = changed.iter().map(|&i| units[i].obj.clone()).collect();
+                let mut objs: Vec<PathBuf> =
+                    changed.iter().map(|&i| units[i].obj.clone()).collect();
+                // Linked against the base: the overlay needs the base's symbols, and as its
+                // dependency the base loads after it, so the overlay's definitions interpose.
+                objs.push(lib.clone());
                 aot::link_shared(&objs, &overlay)?;
                 std::fs::write(&overlay_trace_path, &contents)
                     .map_err(|e| format!("{}: {e}", overlay_trace_path.display()))?;
