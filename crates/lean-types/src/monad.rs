@@ -122,6 +122,40 @@ pub struct SymFamily;
 pub struct GrindFamily;
 pub struct GoalFamily;
 
+/// `DSimpM := ReaderT MethodsRef (ReaderT DSimp.Context (StateRefT DSimp.State SymM))`
+/// (`Lean/Meta/Sym/DSimp/DSimpM.lean`, kernel-perf track). The `MethodsRef` is the `Methods`
+/// object itself (`MethodsRef.toMethods` is an `unsafeCast`).
+pub type DSimpM<'a> = ReaderLayer<
+    'a,
+    meta::sym::d_simp::d_simp_m::Methods,
+    Layer<'a, meta::sym::d_simp::d_simp_m::Context, meta::sym::d_simp::d_simp_m::State, SymM<'a>>,
+>;
+/// `SimpM := ReaderT MethodsRef (ReaderT Simp.Context (StateRefT Simp.State SymM))`
+/// (`Lean/Meta/Sym/Simp/SimpM.lean`, kernel-perf track). The `MethodsRef` is the `Methods`
+/// object itself.
+pub type SimpM<'a> = ReaderLayer<
+    'a,
+    meta::sym::simp::simp_m::Methods,
+    Layer<'a, meta::sym::simp::simp_m::Context, meta::sym::simp::simp_m::State, SymM<'a>>,
+>;
+/// `CanonM := ReaderT Canon.Context SymM` (`Lean/Meta/Sym/Canon.lean`, kernel-perf track):
+/// the context is a structure of one `Bool` (`insideType`), compiled unboxed (`u8`).
+pub type CanonM<'a> = lean_obj::monad::ScalarReaderLayer<u8, SymM<'a>>;
+
+pub struct DSimpFamily;
+pub struct SimpFamily;
+pub struct CanonFamily;
+
+impl lean_obj::closure::MonadFamily for DSimpFamily {
+    type Handle<'a> = DSimpM<'a>;
+}
+impl lean_obj::closure::MonadFamily for SimpFamily {
+    type Handle<'a> = SimpM<'a>;
+}
+impl lean_obj::closure::MonadFamily for CanonFamily {
+    type Handle<'a> = CanonM<'a>;
+}
+
 impl lean_obj::closure::MonadFamily for SymFamily {
     type Handle<'a> = SymM<'a>;
 }

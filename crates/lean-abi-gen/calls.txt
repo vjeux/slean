@@ -40,6 +40,9 @@ Lean.Meta.IntInstTesters
 Lean.Meta.NatInstTesters
 Lean.Meta.Sym.SymM
 Lean.Meta.Sym.Arith.Classify
+Lean.Meta.Sym.DSimp.DSimpM
+Lean.Meta.Sym.Simp.SimpM
+Lean.Meta.Sym.Canon
 Lean.Meta.Tactic.Grind.Types
 Lean.Meta.Tactic.Grind.Simp
 Lean.Meta.Tactic.Grind.VarRename

@@ -476,6 +476,12 @@ pub(crate) const IMPORT_HANDLES: &[(&str, &str, usize, &str)] = &[
         "-c-c",
     ),
     ("Lean.Meta.Sym.SymM", "SymM", 6, "-r-c-c"),
+    // Sym's simplifiers, `ReaderT MethodsRef (ReaderT Context (StateRefT State SymM))`: the
+    // state's cache is keyed by pointer, so it is restored rather than compared.
+    ("Lean.Meta.Sym.DSimp.DSimpM", "DSimpM", 9, "--r-r-c-c"),
+    ("Lean.Meta.Sym.Simp.SimpM", "SimpM", 9, "--r-r-c-c"),
+    // `ReaderT Canon.Context SymM`: `s`, the context, a structure of one `Bool` passed unboxed.
+    ("Lean.Meta.Sym.Canon.CanonM", "CanonM", 7, "s-r-c-c"),
     ("Lean.Meta.Grind.GrindM", "GrindM", 9, "--r-r-c-c"),
     ("Lean.Meta.Grind.GoalM", "GoalM", 10, "r--r-r-c-c"),
     // `ReaderT RingM.Context GoalM`.
