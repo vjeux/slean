@@ -1118,7 +1118,7 @@ impl<'a> Vk<'a> {
     }
 
     /// The value of bound variable `i`.
-    #[inline]
+    #[inline(always)]
     fn env_get(&self, env: EnvId, i: u32) -> R<V> {
         let envs = &self.envs[..];
         let n = &envs[env.0 as usize];

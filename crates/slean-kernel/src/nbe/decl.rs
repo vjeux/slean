@@ -348,9 +348,13 @@ pub fn check_nbe_with_env(
     let t0 = std::time::Instant::now();
     std::thread::scope(|s| {
         // The constants of every term, in one pass beside the workers (only a worker
-        // that checks a declaration after a later one needs them).
+        // that checks a declaration after a later one needs them). One worker checking
+        // the whole export runs the pass first: it is a tenth of what finding them term
+        // by term costs.
         if threads > 1 {
             s.spawn(move || orders.fill(store, env));
+        } else if opts.only.is_none() {
+            orders.fill(store, env);
         }
         if let Some(every) = opts.progress {
             let (current, started, checked, finished) = (&current, &started, &checked, &finished);

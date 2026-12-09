@@ -104,7 +104,7 @@ impl Vk<'_> {
         for &a in args.iter().rev() {
             vs.push(self.eval(a, env, sub)?);
         }
-        self.apply(fv, &vs)
+        self.apply_head(fv, &vs)
     }
 
     fn eval_miss(&mut self, e: ExprId, n: &ExprNode, env: EnvId, sub: Sub) -> R<V> {
@@ -141,7 +141,7 @@ impl Vk<'_> {
                 for i in 0..k {
                     vs[i] = self.eval(args[k - 1 - i], env, sub)?;
                 }
-                self.apply(fv, &vs[..k])?
+                self.apply_head(fv, &vs[..k])?
             }
             ExprView::Lam(..) => {
                 let env = self.trim(env, e);
@@ -180,6 +180,16 @@ impl Vk<'_> {
         })
     }
 
+    /// [`Vk::apply`] for the value of an application's head: a neutral head (most often a
+    /// constant) makes the application at once, without the call.
+    #[inline(always)]
+    fn apply_head(&mut self, f: V, args: &[V]) -> R<V> {
+        match self.node(f).tag {
+            Tag::Const | Tag::FVar | Tag::Proj | Tag::App => Ok(self.mk_apps(f, args)),
+            _ => self.apply(f, args),
+        }
+    }
+
     /// `f a₁ … aₙ`: beta reduction for closures, a longer spine for neutral values.
     pub(super) fn apply(&mut self, mut f: V, args: &[V]) -> R<V> {
         let mut i = 0;
@@ -212,7 +222,9 @@ impl Vk<'_> {
     }
 
     /// The closure of a `Lam`, `Pi` or `PiTyped` value applied to `x`: its body's value (for
-    /// `PiTyped`, the type of the lambda's body).
+    /// `PiTyped`, the type of the lambda's body). The cache lookup is inlined; a miss calls
+    /// [`Vk::inst_miss`].
+    #[inline(always)]
     pub(super) fn inst(&mut self, clo: V, x: V) -> R<V> {
         stat!(self.insts);
         let slot = (mix2(u64::from(clo.0), u64::from(x.0)) as usize) & (INST_CACHE - 1);
@@ -221,6 +233,11 @@ impl Vk<'_> {
             stat!(self.inst_hits);
             return Ok(V(c.2));
         }
+        self.inst_miss(clo, x, slot)
+    }
+
+    #[inline(never)]
+    fn inst_miss(&mut self, clo: V, x: V, slot: usize) -> R<V> {
         let n = self.node(clo);
         let env = self.push(EnvId(n.b), x);
         let body = self.ex(ExprId(n.a)).binder_body();
