@@ -150,3 +150,21 @@ impl HashEq
         a.fst().obj().ptr_eq(b.fst().obj()) && a.snd().obj().ptr_eq(b.snd().obj())
     }
 }
+
+/// `Expr × Expr` (grind's `split.argPosMap : Std.HashMap (Expr × Expr) (List Nat)`):
+/// `instHashableProd` (`mixHash (hash a) (hash b)`) over `Expr.hash`, and the derived `BEq`.
+impl HashEq for crate::containers::kinds::Prod<crate::lean::expr::Expr, crate::lean::expr::Expr> {
+    fn lean_hash(o: &Obj) -> u64 {
+        let p = crate::Prod::<crate::lean::expr::Expr, crate::lean::expr::Expr>::cast_ref(o);
+        mix_hash(
+            <expr_kinds::Expr as HashEq>::lean_hash(p.fst().obj()),
+            <expr_kinds::Expr as HashEq>::lean_hash(p.snd().obj()),
+        )
+    }
+    fn lean_beq(a: &Obj, b: &Obj) -> bool {
+        let a = crate::Prod::<crate::lean::expr::Expr, crate::lean::expr::Expr>::cast_ref(a);
+        let b = crate::Prod::<crate::lean::expr::Expr, crate::lean::expr::Expr>::cast_ref(b);
+        <expr_kinds::Expr as HashEq>::lean_beq(a.fst().obj(), b.fst().obj())
+            && <expr_kinds::Expr as HashEq>::lean_beq(a.snd().obj(), b.snd().obj())
+    }
+}

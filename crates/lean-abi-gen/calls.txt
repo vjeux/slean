@@ -259,3 +259,4 @@ Lean.Meta.Coe
 Lean.Data.Json.Basic
 Lean.Data.Json.FromToJson
 Lean.Compiler.FFI
+Lean.Meta.Tactic.Grind.Cases

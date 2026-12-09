@@ -1,2 +1,7 @@
 # Ports written on the safe API and switched off until their batch's landing gate (spec 004 FR3):
 # they move to ports.txt in the commit that switches the batch on.
+Lean.Meta.Grind.checkSplitInfoArgStatus = split::check_split_info_arg_status
+Lean.Meta.Grind.checkSplitStatus = split::entry_check_split_status
+_private.Lean.Meta.Tactic.Grind.Split.0.Lean.Meta.Grind.selectNextSplit? = split::select_next_split_q
+_private.Lean.Meta.Tactic.Grind.Split.0.Lean.Meta.Grind.mkCasesMajor = split::mk_cases_major
+_private.Lean.Meta.Tactic.Grind.Split.0.Lean.Meta.Grind.casesWithTrace = split::cases_with_trace

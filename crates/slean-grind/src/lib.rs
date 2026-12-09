@@ -33,6 +33,7 @@ pub mod proj;
 pub mod proof;
 pub mod propagate;
 pub mod refl_cmp;
+pub mod split;
 pub mod theorems;
 pub mod util;
 pub mod var_rename;
