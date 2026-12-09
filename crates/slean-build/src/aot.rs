@@ -205,8 +205,115 @@ fn up_to_date(
     })
 }
 
-/// Compiles the package modules of `plan` that are out of date and links the library.
+/// The directory of the root package's library, trace and manifest, and of the background
+/// update's generation, lock and log.
+pub fn root_dir(plan: &Plan) -> PathBuf {
+    plan.ws.root().build_dir().join("slean")
+}
+
+/// What a superseded update returns: a newer build started its own.
+pub const SUPERSEDED: &str = "superseded by a newer build";
+
+fn read_generation(dir: &Path) -> u64 {
+    std::fs::read_to_string(dir.join("aot.gen"))
+        .ok()
+        .and_then(|s| s.trim().parse().ok())
+        .unwrap_or(0)
+}
+
+/// The next update generation, recorded in `aot.gen` (by a rename): an update of an older
+/// generation stops at its next checkpoint (spec 015 FR7).
+pub fn next_generation(dir: &Path) -> Result<u64, String> {
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let g = read_generation(dir) + 1;
+    let tmp = dir.join(format!("aot.gen.tmp{}", std::process::id()));
+    std::fs::write(&tmp, format!("{g}\n")).map_err(|e| format!("{}: {e}", tmp.display()))?;
+    let file = dir.join("aot.gen");
+    std::fs::rename(&tmp, &file).map_err(|e| format!("{}: {e}", file.display()))?;
+    Ok(g)
+}
+
+/// Holds `aot.lock` (an exclusive lock, released when the file is dropped or the process
+/// ends): one library update at a time.
+pub fn lock(dir: &Path) -> Result<std::fs::File, String> {
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let path = dir.join("aot.lock");
+    let f = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&path)
+        .map_err(|e| format!("{}: {e}", path.display()))?;
+    f.lock().map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(f)
+}
+
+/// Starts the library update in the background (`slean build --aot-update <generation>`,
+/// detached, its output appended to `aot.log`) and returns its generation: the build does not
+/// wait for it (spec 015 FR7).
+pub fn spawn_update(
+    plan: &Plan,
+    dir: &Path,
+    jobs: usize,
+    targets: &[String],
+) -> Result<u64, String> {
+    use std::os::unix::process::CommandExt;
+    let root = root_dir(plan);
+    let generation = next_generation(&root)?;
+    let log_path = root.join("aot.log");
+    let log = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&log_path)
+        .map_err(|e| format!("{}: {e}", log_path.display()))?;
+    let exe = std::env::current_exe().map_err(|e| format!("the slean executable: {e}"))?;
+    std::process::Command::new(exe)
+        .arg("build")
+        .arg("--aot-update")
+        .arg(generation.to_string())
+        .arg("-d")
+        .arg(dir)
+        .arg("-j")
+        .arg(jobs.to_string())
+        .args(targets)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(log)
+        // Its own process group: an interrupt of the build does not stop it.
+        .process_group(0)
+        .spawn()
+        .map_err(|e| format!("starting the background update: {e}"))?;
+    Ok(generation)
+}
+
+/// The background update of generation `generation`: waits for any earlier update, then
+/// builds the library unless a newer build superseded it ([`SUPERSEDED`]).
+pub fn update(plan: &Plan, jobs: usize, generation: u64) -> Result<AotReport, String> {
+    let root = root_dir(plan);
+    let _lock = lock(&root)?;
+    let superseded = || read_generation(&root) > generation;
+    if superseded() {
+        return Err(SUPERSEDED.to_string());
+    }
+    build_with(plan, jobs, &superseded)
+}
+
+/// Compiles the package modules of `plan` that are out of date and links the library, in the
+/// foreground (`slean build --aot`): after any background update, and stopping it.
 pub fn build(plan: &Plan, jobs: usize) -> Result<AotReport, String> {
+    let root = root_dir(plan);
+    next_generation(&root)?;
+    let _lock = lock(&root)?;
+    build_with(plan, jobs, &|| false)
+}
+
+/// [`build`] with a cancellation check, consulted before each object, the link and the
+/// manifests (nothing is replaced once it says so).
+fn build_with(
+    plan: &Plan,
+    jobs: usize,
+    cancelled: &(dyn Fn() -> bool + Sync),
+) -> Result<AotReport, String> {
     slean_ir::abi::load_process()?;
     // SAFETY: once per process: `slean build` starts no other Lean code. slean-ir builds Lean
     // objects for literals while compiling.
@@ -322,6 +429,10 @@ pub fn build(plan: &Plan, jobs: usize) -> Result<AotReport, String> {
     let errors = Mutex::new(Vec::new());
     pool.install(|| {
         stale.par_iter().for_each(|&i| {
+            if cancelled() {
+                errors.lock().unwrap().push(SUPERSEDED.to_string());
+                return;
+            }
             let u = &units[i];
             let r = (|| -> Result<(), String> {
                 let dir = u.obj.parent().ok_or("no directory")?;
@@ -349,6 +460,9 @@ pub fn build(plan: &Plan, jobs: usize) -> Result<AotReport, String> {
         })
     });
     let errors = errors.into_inner().unwrap();
+    if cancelled() || errors.iter().any(|e| e == SUPERSEDED) {
+        return Err(SUPERSEDED.to_string());
+    }
     if !errors.is_empty() {
         return Err(format!(
             "{} of {} modules failed to compile:\n{}",
@@ -369,6 +483,9 @@ pub fn build(plan: &Plan, jobs: usize) -> Result<AotReport, String> {
     let linked = !stale.is_empty()
         || !lib.is_file()
         || std::fs::read_to_string(&link_trace).ok().as_deref() != Some(members.as_str());
+    if cancelled() {
+        return Err(SUPERSEDED.to_string());
+    }
     if linked {
         std::fs::create_dir_all(&root_dir).map_err(|e| format!("{}: {e}", root_dir.display()))?;
         let objs: Vec<PathBuf> = units.iter().map(|u| u.obj.clone()).collect();
@@ -384,6 +501,9 @@ pub fn build(plan: &Plan, jobs: usize) -> Result<AotReport, String> {
             .map(|(u, h)| (u.info.name.to_string(), u.ir.clone(), h.clone()))
             .collect(),
     };
+    if cancelled() {
+        return Err(SUPERSEDED.to_string());
+    }
     // Per package directory, what loading reads: the library, its compiler, and the IR hash
     // each of the directory's modules was compiled from.
     for dir in &pkg_dirs {
@@ -444,5 +564,28 @@ mod tests {
         assert!(enabled_by(Some(OsStr::new("1"))));
         assert!(enabled_by(Some(OsStr::new(""))));
         assert!(!enabled_by(Some(OsStr::new("0"))));
+    }
+
+    /// spec 015 FR7: a newer build's generation supersedes an older background update, and
+    /// updates take the library lock one at a time.
+    #[test]
+    fn newer_generations_supersede_older_updates() {
+        let dir = std::env::temp_dir().join(format!("slean-aot-gen-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(read_generation(&dir), 0);
+        let g1 = next_generation(&dir).unwrap();
+        let g2 = next_generation(&dir).unwrap();
+        assert_eq!((g1, g2), (1, 2));
+        assert!(read_generation(&dir) > g1);
+        assert!(read_generation(&dir) <= g2);
+        let held = lock(&dir).unwrap();
+        let other = std::fs::OpenOptions::new()
+            .write(true)
+            .open(dir.join("aot.lock"))
+            .unwrap();
+        assert!(other.try_lock().is_err());
+        drop(held);
+        assert!(other.try_lock().is_ok());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

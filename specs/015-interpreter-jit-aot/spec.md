@@ -22,6 +22,7 @@ slean-ir runs compiled Lean IR in place of Lean's C++ interpreter (`ir_interpret
 - **FR4 — AOT is on by default.** AOT libraries MUST be built and loaded unless `SLEAN_AOT=0`, and with `SLEAN_AOT=0` they MUST NOT be loaded. Every result MUST be what interpreter mode gives (FR1).
 - **FR5 — JIT constants by reference.** A constant the JIT loads from the interpreter's environment MUST be taken as a new reference and marked multi-threaded, never marked persistent: marking an object persistent while another thread holds it deadlocks.
 - **FR6 — Extern constants without a C entry.** A call of a nullary extern declaration that has no C entry for the native backend (an `[init]` or `meta` declaration) MUST go through the interpreter's constant evaluation, as interpreter mode does.
+- **FR7 — AOT updates never block a build.** Without `--aot`, `slean build` MUST return once its modules are built and leave the AOT library update to a background process; an update superseded by a newer build MUST stop before replacing anything, updates MUST run one at a time, and the library and its manifests MUST be replaced by renames, so that a process loading them sees a consistent library. A module changed since the library was built keeps it from being loaded where that module is imported, and such a process runs in the interpreter (FR1). `--aot` builds the library in the foreground.
 
 ## Verification plan
 
@@ -33,6 +34,7 @@ slean-ir runs compiled Lean IR in place of Lean's C++ interpreter (`ir_interpret
 | FR4 | slean-build `aot::tests::aot_is_on_unless_slean_aot_is_zero`; `oracle lean-tests`; `oracle mathlib-modules` | unit, integration, corpus |
 | FR5 | TODO: a unit test in which two threads use a JIT-loaded constant while another loads it | unit |
 | FR6 | `oracle lean-tests` (tests/pkg/user_attr, with `SLEAN_JIT=1 SLEAN_JIT_THRESHOLD=1`) | integration |
+| FR7 | slean-build `aot::tests::newer_generations_supersede_older_updates`; the touched-file and no-op `slean build` times on Mathlib, AOT on and off (commit of record) | unit, benchmark |
 
 ## Decision log
 

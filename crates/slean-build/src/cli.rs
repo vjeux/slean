@@ -18,9 +18,11 @@ options:
   -j <n>            parallel jobs (default: the number of cores)
   -H, --rehash      rehash outputs instead of trusting `.hash` files
   --no-build        fail if anything is out of date
-  --aot             compile the packages' modules to native code (slean-ir, Cranelift), the
-                    default unless SLEAN_AOT=0, into `<root>/.lake/build/slean/lib<root>.slean.so`,
-                    which slean loads (unless SLEAN_AOT=0) while every module's IR is unchanged
+  --aot             compile the packages' modules to native code (slean-ir, Cranelift) into
+                    `<root>/.lake/build/slean/lib<root>.slean.so` now, and wait for it; without
+                    it, unless SLEAN_AOT=0, the library is updated in the background after the
+                    build (its log: `aot.log` beside it). slean loads it while every imported
+                    module's IR is unchanged
   --dry-run         compute every module's trace and compare it with its `.trace` file,
                     without building or writing anything
   -v, --verbose     print every module's depHash
@@ -87,6 +89,9 @@ pub fn main(args: &[String]) -> i32 {
     let mut critical_path = false;
     // spec 015 FR4: the AOT library is built unless `SLEAN_AOT=0`.
     let mut aot = crate::aot::aot_enabled();
+    // `--aot`: build it now and wait; otherwise in the background (spec 015 FR7).
+    let mut aot_now = false;
+    let mut aot_update: Option<u64> = None;
     let mut opts = BuildOptions {
         jobs: default_jobs(),
         rehash: false,
@@ -127,7 +132,14 @@ pub fn main(args: &[String]) -> i32 {
             }
             "--no-build" => opts.no_build = true,
             "--dry-run" => opts.dry_run = true,
-            "--aot" => aot = true,
+            "--aot" => {
+                aot = true;
+                aot_now = true;
+            }
+            "--aot-update" => match it.next().and_then(|g| g.parse().ok()) {
+                Some(g) => aot_update = Some(g),
+                None => return usage_error("--aot-update expects a generation"),
+            },
             "--lake-output" => opts.lake_output = true,
             "-v" | "--verbose" => opts.verbose = true,
             s if s.starts_with('-') => return usage_error(&format!("unknown option '{s}'")),
@@ -148,6 +160,9 @@ pub fn main(args: &[String]) -> i32 {
         Err(e) => return fail(&e),
     };
     let loaded = start.elapsed();
+    if let Some(generation) = aot_update {
+        return run_update(&plan, opts.jobs, generation);
+    }
     if critical_path {
         let (len, sum, chain) = plan.critical_path_report();
         println!(
@@ -190,6 +205,12 @@ pub fn main(args: &[String]) -> i32 {
     }
     if report.built > 0 && !opts.dry_run && !opts.no_build {
         refresh_region_archives(&plan);
+    }
+    if aot && !aot_now && !opts.dry_run && !opts.no_build {
+        if let Err(e) = crate::aot::spawn_update(&plan, &dir, opts.jobs, &targets) {
+            eprintln!("warning: aot: {e}");
+        }
+        return 0;
     }
     if aot && !opts.dry_run && !opts.no_build {
         let t = Instant::now();
@@ -441,6 +462,33 @@ pub fn setup_file(args: &[String]) -> i32 {
                 eprintln!("{msg}");
             }
             code
+        }
+    }
+}
+
+/// `slean build --aot-update <generation>`: the background library update [`crate::aot::spawn_update`]
+/// starts, reporting to its log.
+fn run_update(plan: &Plan, jobs: usize, generation: u64) -> i32 {
+    let t = Instant::now();
+    match crate::aot::update(plan, jobs, generation) {
+        Ok(r) => {
+            eprintln!(
+                "aot (generation {generation}): {} modules, {} compiled; {} {} ({:.1} s)",
+                r.modules,
+                r.compiled,
+                r.lib.display(),
+                if r.linked { "linked" } else { "up to date" },
+                t.elapsed().as_secs_f64()
+            );
+            0
+        }
+        Err(e) if e == crate::aot::SUPERSEDED => {
+            eprintln!("aot (generation {generation}): {e}");
+            0
+        }
+        Err(e) => {
+            eprintln!("error: aot (generation {generation}): {e}");
+            1
         }
     }
 }
