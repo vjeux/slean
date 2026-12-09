@@ -374,3 +374,35 @@ pub fn synthesize_pending(m: &mut TermM<'_>, mvar_ids: List<MVarId>) -> TermResu
         }
     }
 }
+
+/// `synthesizeUsingDefaultPrio mvarId prio`: whether one of the default instances of priority
+/// `prio` for `mvarId`'s class fully synthesizes it.
+pub fn synthesize_using_default_prio(
+    m: &mut TermM<'_>,
+    mvar_id: MVarId,
+    prio: lean_obj::Nat,
+) -> TermResult<bool> {
+    use lean_types::lean::metavar_context::MetavarDeclApi;
+    crate::term::term_elab_m::with_mvar_context(m, &mvar_id.clone(), |m| {
+        let decl =
+            lean_calls::lean::meta::basic::m_var_id_get_decl(m.inner_mut(), mvar_id.clone())?;
+        let class =
+            lean_calls::lean::meta::basic::is_class_q(m.inner_mut(), decl.r#type().clone())?;
+        let Some(class_name) = class.get().cloned() else {
+            return Ok(false);
+        };
+        let instances = lean_calls::lean::elab::synthetic_m_vars::get_default_instances_at_synthesize_using_default_prio(m, &class_name)?;
+        for p in instances.iter() {
+            if p.snd() == &prio
+                && lean_calls::lean::elab::synthetic_m_vars::synthesize_using_default_instance(
+                    m,
+                    mvar_id.clone(),
+                    p.fst().clone(),
+                )?
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    })
+}

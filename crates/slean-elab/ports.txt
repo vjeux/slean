@@ -281,3 +281,4 @@ Lean.Elab.Term.mkTermInfo = term::term_elab_m::mk_term_info
 # pending (batch off until the landing gate): _private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeUsingDefaultPrio.synthesizeUsingInstances = synthetic_m_vars::synthesize_using_instances
 # pending (batch off until the landing gate): _private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeUsingDefaultPrio.synthesizeSomeUsingDefault? = synthetic_m_vars::synthesize_some_using_default_q
 # pending (batch off until the landing gate): _private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeUsingDefaultPrio.synthesizePending = synthetic_m_vars::synthesize_pending
+# pending (batch off until the landing gate): _private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeUsingDefaultPrio = synthetic_m_vars::synthesize_using_default_prio
