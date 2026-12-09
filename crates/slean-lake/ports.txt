@@ -384,3 +384,4 @@ _private.Lake.CLI.Init.0.Lake.InitTemplate.configFileContents = cli::init::confi
 # pending (batch off until the landing gate): Lake.CacheOutput.fromJson? = config::cache::cache_output_from_json_q
 # pending (batch off until the landing gate): Lake.Manifest.fromJson? = load::manifest::manifest_from_json_q
 # pending (batch off until the landing gate): _private.Lake.Load.Manifest.0.Lake.Manifest.getVersion = load::manifest::manifest_get_version
+# pending (batch off until the landing gate): Lake.PackageEntry.fromJson? = load::manifest::package_entry_from_json_q

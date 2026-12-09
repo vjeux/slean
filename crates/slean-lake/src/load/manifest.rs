@@ -303,3 +303,70 @@ pub fn manifest_from_json_q(json: Json) -> Except<LString, Obj> {
         Err(e) => Except::error(LString::new(&e)),
     }
 }
+
+/// `obj.get prop`: the property's value decoded, `property not found: prop` when it is missing.
+fn get_req(obj: &Obj, prop: &str, decode: fn(&Obj) -> Decoded<Obj>) -> Decoded<Obj> {
+    match tree_get(obj, prop) {
+        None => Err(format!("property not found: {prop}")),
+        Some(v) => decode(v).map_err(|e| format!("{prop}: {e}")),
+    }
+}
+
+fn str_obj(j: &Obj) -> Decoded<Obj> {
+    Ok(str_of(j)?.into_obj())
+}
+
+/// `PackageEntry.fromJson?` past the name: the entry's fields and its source.
+fn decode_entry_rest(obj: &Obj, name: Obj, scope: Obj) -> Decoded<Obj> {
+    let ty = get_req(obj, "type", str_obj)?;
+    let inherited = get_req(obj, "inherited", bool_of)?.unbox() == Some(1);
+    let config_file =
+        get_opt(obj, "configFile", path_of)?.unwrap_or_else(|| LString::new("lakefile").into_obj());
+    let manifest_file = get_opt(obj, "manifestFile", path_of)?
+        .unwrap_or_else(|| LString::new("lake-manifest.json").into_obj());
+    let src = match LString::cast_ref(&ty).as_str() {
+        "path" => {
+            let dir = get_req(obj, "dir", path_of)?;
+            let copy = get_opt(obj, "copy", bool_of)?.is_some_and(|b| b.unbox() == Some(1));
+            Obj::new_ctor(0, [dir], 1).u8(0, copy as u8).finish()
+        }
+        "git" => {
+            let url = get_req(obj, "url", str_obj)?;
+            let rev = get_req(obj, "rev", str_obj)?;
+            let input_rev = LOption::from_option(get_opt(obj, "inputRev", str_obj)?).into_obj();
+            let sub_dir = LOption::from_option(get_opt(obj, "subDir", path_of)?).into_obj();
+            Obj::new_ctor(1, [url, rev, input_rev, sub_dir], 0).finish()
+        }
+        t => return Err(format!("unknown package entry type '{t}'")),
+    };
+    let fields = [
+        name,
+        scope,
+        config_file,
+        LOption::some(manifest_file).into_obj(),
+        src,
+    ];
+    Ok(Obj::new_ctor(0, fields, 1).u8(0, inherited as u8).finish())
+}
+
+fn decode_entry(json: &Obj) -> Decoded<Obj> {
+    let obj = match json.ctor() {
+        Some(c) if c.tag() == 5 => c.field(0).clone(),
+        _ => return Err("package entry: object expected".to_string()),
+    };
+    let name = get_req(&obj, "name", name_of).map_err(|e| format!("package entry: {e}"))?;
+    let scope = get_opt(&obj, "scope", str_obj)?.unwrap_or_else(|| LString::new("").into_obj());
+    decode_entry_rest(&obj, name.clone(), scope).map_err(|e| {
+        let n =
+            lean_calls::init::data::to_string::name::to_string(Name::cast_ref(&name).clone(), true);
+        format!("package entry '{}': {e}", n.as_str())
+    })
+}
+
+/// `Lake.PackageEntry.fromJson?`.
+pub fn package_entry_from_json_q(json: Json) -> Except<LString, Obj> {
+    match decode_entry(json.obj()) {
+        Ok(e) => Except::ok(e),
+        Err(e) => Except::error(LString::new(&e)),
+    }
+}
