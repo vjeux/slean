@@ -40,6 +40,9 @@ pub fn init_ports() {
         meta::tactic::apply::init();
         meta::tactic::constructor::init();
         meta::tactic::subst::init();
+        meta::tactic::injection::init();
+        meta::tactic::generalize::init();
+        meta::tactic::refl::init();
         syntax::init();
         elab::tactic::basic::init();
         elab::tactic::elab_term::init();

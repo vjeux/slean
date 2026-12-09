@@ -129,3 +129,6 @@ Lean.Meta.Tactic.Contradiction
 Lean.Meta.Tactic.Refl
 Lean.Meta.Tactic.Subst
 Lean.Elab.Binders
+Lean.Meta.CtorRecognizer
+Lean.Meta.Offset
+Lean.Meta.KAbstract

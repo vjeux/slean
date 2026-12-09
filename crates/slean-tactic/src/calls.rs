@@ -973,3 +973,50 @@ pub fn expr_arrow_q(e: &Expr) -> Option<(Expr, Expr)> {
         _ => None,
     }
 }
+
+/// `default : Expr` (what `xs[i]!` returns out of bounds).
+pub fn default_expr() -> Expr {
+    Expr::bvar(Nat::small(0))
+}
+
+/// `isTracingEnabledFor cls`.
+pub fn is_tracing_enabled_for(m: &MetaM<'_>, cls: &Name) -> bool {
+    slean_core::rt::trace::is_tracing_enabled_for(m.inner(), cls)
+}
+
+/// `mkNoConfusion target h`.
+pub fn mk_no_confusion(m: &mut MetaM<'_>, target: Expr, h: Expr) -> MetaResult<Expr> {
+    app_builder::mk_no_confusion(m, target, h)
+}
+
+/// `mkHEq a b`.
+pub fn mk_heq(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<Expr> {
+    app_builder::mk_h_eq(m, a, b)
+}
+
+/// `mkHEqRefl a`.
+pub fn mk_heq_refl(m: &mut MetaM<'_>, a: Expr) -> MetaResult<Expr> {
+    app_builder::mk_h_eq_refl(m, a)
+}
+
+/// `mkForallFVars xs e` (the defaults: `usedOnly := false`, `usedLetOnly := true`,
+/// `generalizeNondepLet := true`, `binderInfoForMVars := .implicit`).
+pub fn mk_forall_fvars(m: &mut MetaM<'_>, xs: &[Expr], e: Expr) -> MetaResult<Expr> {
+    if xs.is_empty() {
+        return Ok(e);
+    }
+    meta_basic::mk_forall_f_vars(
+        m,
+        &larray(xs),
+        e,
+        false,
+        true,
+        true,
+        BinderInfo::Implicit as u8,
+    )
+}
+
+/// `mkFreshLevelMVar`.
+pub fn mk_fresh_level_mvar(m: &mut MetaM<'_>) -> MetaResult<lean_types::lean::level::Level> {
+    meta_basic::mk_fresh_level_m_var(m)
+}
