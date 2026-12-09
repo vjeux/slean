@@ -22,6 +22,10 @@ Columns:
 | Opportunity | Evidence | Constraint | Owner, when |
 |---|---|---|---|
 | Direct Rust-to-Rust calls instead of round trips through C exports between ported modules | measured: with all ports on, simp 123.5 G vs 102.5 G and grind 54.4 G vs 45.4 G instructions with ports off (+20% each); typeclass-grh 421.5 G vs 398.6 G | none | every porter, optimization passes |
+| Crate dependencies that mirror Lean's import graph, so hot paths call Rust directly and can inline across modules | measured: slean-elab and slean-pp don't depend on slean-meta, and slean-meta doesn't depend on slean-data or slean-env (where `Expr`, `Level`, `LocalContext` and `Environment` are ported), so those calls can only go through C | none | coordinator with owners, optimization passes |
+| Release builds without the per-call port switch and check plumbing in every export (`port::enabled`, `port::checked`, a closure per call) | per call: two lazy-static reads and an indirect call; matters for tiny accessors called from compiled Lean | needs the switches kept in development builds | IR, after the port |
+| Detect copy-on-write of state objects (a `make_mut` that copies a Meta, Core or grind goal state field) in debug builds, reported per export by batch-check | measured: one such pattern cost +29% on typeclass-grh; reads that clone a state field: elab 22, sym 14, pp 7, meta 5, grind 5 (not all harmful) | none | oracle |
+| Typed values instead of untyped `Obj` where the type is known | `Obj` mentions: slean-data 1,261 (generic containers), slean-tactic 396, slean-elab 229 | none | owners, optimization passes |
 | Take state fields instead of cloning them (`modifyMCtx`, `modifyEnv`, `mkFreshId` cloned and made every update copy-on-write) | measured: fixing it took typeclass-grh from 509.7 G to 413–426 G | none | every porter: check for it in each port |
 | Re-port the hot accessors that went back to compiled code (241 in slean-data, 39 in slean-env: `Expr`, `Level`, `ConstantInfo`, `LocalDecl`/`LocalContext` lookups) once their callers are Rust | measured: as Rust behind C exports they cost more than the compiled originals | none | olean/db, once callers are ported |
 | `SLEAN_RUST=<list>` looks up a set on every call | measured: ~36 G on typeclass-grh (only when the variable is a list) | none | frontend: a per-entry flag |
@@ -88,5 +92,6 @@ These change the generated IR and C, which must stay byte-identical to Lean's (s
 | Build server holding Mathlib and the caches across files (`slean serve`) | design in INCREMENTAL.md | none |
 | Never find the same proof twice: a proof cache across builds keyed by the statement and the facts the search read | design (Dec 7 analysis) | needs step-counted limits instead of allocation-counted heartbeats |
 | Compile Mathlib's knowledge: instances into a resolver, simp sets into matching code, `decide` into compiled kernel evaluation | design (Dec 7 analysis) | same answers in the same order (FR7) |
+| Interned ids and arenas for `Expr`, `Level` and `Name` instead of reference-counted heap objects | design (Dec 7 analysis): RC and freeing are 18–25% of hot profiles | only once all Lean code (Mathlib's included) runs through slean's own code generation; ported code reaches data only through generated views, so the change lands in the generator, not in ported code |
 
 [mizchi/lean4#1]: https://github.com/mizchi/lean4/pull/1
