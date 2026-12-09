@@ -25,7 +25,7 @@ use lean_types::ProdApi;
 use lean_types::init::prelude::{Name, Result as EResult, ResultView};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{Expr, ExprView, Literal};
+use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::message::{MessageData, TraceData};
 use lean_types::lean::meta::sym::alpha_share_common::{AlphaShareCommonState, Context as ShareCtx};
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
@@ -183,7 +183,8 @@ pub fn mk_shared_exprs(
         let true_expr = shared(c(TRUE.get()))?;
         let bfalse_expr = shared(c(BOOL_FALSE.get()))?;
         let btrue_expr = shared(c(BOOL_TRUE.get()))?;
-        let nat_z_expr = shared(Expr::lit(Literal::nat_val(Nat::small(0))))?;
+        // `mkNatLit 0`: `OfNat.ofNat Nat 0 (instOfNatNat 0)`, not the raw literal.
+        let nat_z_expr = shared(lean_calls::lean::expr::mk_nat_lit(Nat::small(0)))?;
         let ord_eq_expr = shared(c(ORDERING_EQ.get()))?;
         let int_expr = shared(c(INT.get()))?;
         Ok(SharedExprs::mk(

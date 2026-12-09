@@ -67,3 +67,5 @@ Mathlib.Tactic.Inclusion.Extension.Interval.Basic
 Mathlib.Topology.Algebra.Module.FiniteDimension
 Mathlib.Topology.EMetricSpace.BoundedVariation
 Mathlib.Topology.Semicontinuity.Michael
+# 2026-12-09: Sym.SymM mkSharedExprs (natZExpr built as a raw literal instead of mkNatLit 0; grind)
+Mathlib.Tactic.Translate.Reorder
