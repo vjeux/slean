@@ -1,0 +1,1774 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Pattern.lean` (Copyright Amazon.com, Inc. or its
+//! affiliates, Apache 2.0): matching and unifying patterns (`Pattern.match?`,
+//! `Pattern.unify?`), and the structural definitional equality `isDefEqS` with Miller pattern
+//! unification.
+//!
+//! The two monads of the file, `UnifyM` and `DefEqM`, are private to it and never escape a
+//! port: their contexts and states are plain Rust here (PORT-DESIGN: data that never
+//! escapes). Building patterns (`mkPatternFrom*`) stays Lean's for now. Safe code over
+//! lean-types handles, calling compiled Lean through lean-calls; its C entries are generated
+//! (`ports.txt`, `gen/exports.rs`).
+
+use crate::abstract_s::mk_lambda_fvars_s;
+use crate::alpha_share_builder::mk_fvar_s;
+use crate::eta::eta_reduce;
+use crate::expr_match::safe::{app_of, spine};
+use crate::instantiate_mvars_s::instantiate_mvars_s;
+use crate::instantiate_s::{instantiate_rev_beta_s, instantiate_rev_s};
+use crate::max_fvar::get_max_fvar;
+use crate::name;
+use crate::offset::{is_nat_value, is_offset_opt, is_offset_opt2, to_offset};
+use crate::sym_m::{
+    is_def_eq_i, lean_panic, share, share_common, share_common_without_checks_fresh, throw_error,
+};
+use lean_calls::lean::expr::{eqv, has_loose_b_vars, mk_nat_add, mk_nat_lit};
+use lean_calls::lean::level::{level_beq, mk_level_max_prime, normalize};
+use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
+use lean_obj::{LArray, Nat, Value};
+use lean_types::Option as LOption;
+use lean_types::init::prelude::{Name, NameView};
+use lean_types::lean::data::assoc_list::{AssocList, AssocListView};
+use lean_types::lean::data::l_option::LOptionView;
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
+use lean_types::lean::level::{Level, LevelMVarId, LevelView};
+use lean_types::lean::local_context::{LocalDecl, LocalDeclView};
+use lean_types::lean::meta::sym::offset::{Offset, OffsetView};
+use lean_types::lean::meta::sym::pattern::{MatchUnifyResult, Pattern};
+use lean_types::lean::meta::sym::sym_m::{ProofInstArgInfo, ProofInstInfo};
+use lean_types::monad::{MetaM, SymM};
+use lean_types::prelude::*;
+use slean_core::rt::core_m::CoreOps;
+use slean_core::rt::views::{ExprExt, LevelExt};
+use slean_meta::basic::MetaOps;
+
+type Res<T> = Result<T, Exception>;
+
+name! {
+    UVAR_PREFIX = "_uvar",
+    HADD = "HAdd.hAdd",
+}
+
+/// The `MetaM` layer of a `SymM` handle.
+fn meta<'b, 'a>(s: &'b mut SymM<'a>) -> &'b mut MetaM<'a> {
+    s.inner_mut()
+}
+
+/// `isDefEqTypes α β`: `isDefEq` at reducible transparency.
+pub fn is_def_eq_types(m: &mut MetaM<'_>, a: Expr, b: Expr) -> Res<bool> {
+    m.with_reducible(|m| slean_meta::imports::is_expr_def_eq(m, a, b))
+}
+
+/// `argsInfo[i]!`: the info, or the out-of-bounds panic and `default` (neither a proof nor an
+/// instance).
+fn arg_info_bang(infos: &LArray<ProofInstArgInfo>, i: usize) -> ProofInstArgInfo {
+    match infos.get(i) {
+        Some(a) => a.clone(),
+        None => {
+            lean_panic("Error: index out of bounds");
+            ProofInstArgInfo::mk(false, false)
+        }
+    }
+}
+
+/// `p.isInstance i`.
+pub fn pattern_is_instance(p: &Pattern, i: usize) -> bool {
+    match p.var_infos_q().get() {
+        None => false,
+        Some(vi) => arg_info_bang(vi.args_info(), i).is_instance(),
+    }
+}
+
+/// `p.isProof i`.
+pub fn pattern_is_proof(p: &Pattern, i: usize) -> bool {
+    match p.var_infos_q().get() {
+        None => false,
+        Some(vi) => arg_info_bang(vi.args_info(), i).is_proof(),
+    }
+}
+
+/// `isUVar n`: `n` is `_uvar.i`.
+pub fn is_uvar(n: &Name) -> bool {
+    match n.view() {
+        NameView::Num { pre, .. } => pre == UVAR_PREFIX.get(),
+        _ => false,
+    }
+}
+
+/// `isUVar? n`: `i` when `n` is `_uvar.i`.
+pub fn is_uvar_q(n: &Name) -> Option<usize> {
+    match n.view() {
+        NameView::Num { pre, i } if pre == UVAR_PREFIX.get() => {
+            Some(i.to_u64().map_or(usize::MAX, |v| v as usize))
+        }
+        _ => None,
+    }
+}
+
+// ----- Metavariable context helpers (`Lean/MetavarContext.lean`), in `MetaM`
+
+/// `mvarId.isAssigned`.
+fn mvar_is_assigned(m: &mut MetaM<'_>, id: &MVarId) -> bool {
+    m.mctx().e_assignment().contains(id)
+}
+
+/// `isLevelMVarAssigned mvarId`.
+fn level_mvar_is_assigned(m: &mut MetaM<'_>, id: &LevelMVarId) -> bool {
+    m.mctx().l_assignment().contains(id)
+}
+
+/// `isLevelMVarAssignable mvarId`: its depth is at least the context's level-assignment depth.
+fn is_level_mvar_assignable(m: &mut MetaM<'_>, id: &LevelMVarId) -> bool {
+    let mctx = m.mctx();
+    match mctx.l_decls().find(id) {
+        Some(decl) => decl.depth() >= mctx.level_assign_depth(),
+        None => {
+            lean_panic(
+                "PANIC at Lean.MetavarContext.getLevelDecl Lean.MetavarContext:494:14: unknown metavariable",
+            );
+            Nat::small(0) >= *mctx.level_assign_depth()
+        }
+    }
+}
+
+/// `hasAssignedLevelMVar u`.
+fn has_assigned_level_mvar(m: &mut MetaM<'_>, u: &Level) -> bool {
+    match u.view() {
+        LevelView::Succ { a0 } => a0.has_mvar() && has_assigned_level_mvar(m, a0),
+        LevelView::Max { a0, a1 } | LevelView::Imax { a0, a1 } => {
+            (a0.has_mvar() && has_assigned_level_mvar(m, a0))
+                || (a1.has_mvar() && has_assigned_level_mvar(m, a1))
+        }
+        LevelView::Mvar { a0 } => level_mvar_is_assigned(m, a0),
+        _ => false,
+    }
+}
+
+// ----- UnifyM
+
+/// `UnifyM.Context` and `UnifyM.State` (private): plain Rust, they never escape `main`.
+struct Unify<'p> {
+    pattern: &'p Pattern,
+    unify: bool,
+    zeta_delta: bool,
+    mvar_counter_saved: Nat,
+    e_assignment: Vec<Option<Expr>>,
+    u_assignment: Vec<Option<Level>>,
+    e_pending: Vec<(Expr, Expr)>,
+    u_pending: Vec<(Level, Level)>,
+    i_pending: Vec<(Expr, Expr)>,
+    t_pending: Vec<usize>,
+    us: Vec<Level>,
+    args: Vec<Expr>,
+}
+
+/// `size - bidx - 1` on `Nat`s.
+fn rev_index(size: usize, bidx: usize) -> usize {
+    size.saturating_sub(bidx).saturating_sub(1)
+}
+
+/// A de Bruijn index of a pattern variable.
+fn bvar_idx(n: &Nat) -> usize {
+    n.to_u64().map_or(usize::MAX, |v| v as usize)
+}
+
+/// `assignExprIfUnassigned bidx e`.
+fn assign_expr_if_unassigned(u: &mut Unify<'_>, bidx: usize, e: &Expr) {
+    let i = rev_index(u.e_assignment.len(), bidx);
+    match u.e_assignment.get(i) {
+        Some(None) => u.e_assignment[i] = Some(e.clone()),
+        Some(Some(_)) => {}
+        None => {
+            // `eAssignment[i]!` out of bounds: `default` (`none`), then `set!` (a no-op).
+            lean_panic("Error: index out of bounds");
+        }
+    }
+}
+
+/// `assignExpr bidx e`: assigns pattern variable `bidx`, or postpones a different value.
+fn assign_expr(u: &mut Unify<'_>, bidx: usize, e: &Expr) -> bool {
+    let i = rev_index(u.e_assignment.len(), bidx);
+    let cur = match u.e_assignment.get(i) {
+        Some(c) => c.clone(),
+        None => {
+            lean_panic("Error: index out of bounds");
+            None
+        }
+    };
+    if let Some(e2) = cur {
+        if !crate::expr_ptr::is_same_expr(e, &e2) {
+            u.e_pending.push((e2, e.clone()));
+        }
+        return true;
+    }
+    if i < u.e_assignment.len() {
+        u.e_assignment[i] = Some(e.clone());
+    }
+    if u.pattern.check_type_mask_q().get().is_some() {
+        u.t_pending.push(i);
+    }
+    true
+}
+
+/// `assignLevel uidx u`.
+fn assign_level(s: &mut SymM<'_>, u: &mut Unify<'_>, uidx: usize, l: &Level) -> Res<bool> {
+    let cur = match u.u_assignment.get(uidx) {
+        Some(c) => c.clone(),
+        None => {
+            lean_panic("Error: index out of bounds");
+            None
+        }
+    };
+    if let Some(l2) = cur {
+        return slean_meta::meta_basic::is_level_def_eq(meta(s), l.clone(), l2);
+    }
+    if uidx < u.u_assignment.len() {
+        u.u_assignment[uidx] = Some(l.clone());
+    }
+    Ok(true)
+}
+
+/// `hasAssignedUVars assignment u`.
+fn has_assigned_uvars(assignment: &[Option<Level>], u: &Level) -> bool {
+    if !u.has_param() {
+        return false;
+    }
+    match u.view() {
+        LevelView::Succ { a0 } => has_assigned_uvars(assignment, a0),
+        LevelView::Max { a0, a1 } | LevelView::Imax { a0, a1 } => {
+            has_assigned_uvars(assignment, a0) || has_assigned_uvars(assignment, a1)
+        }
+        LevelView::Param { a0 } => match is_uvar_q(a0) {
+            Some(uidx) if uidx < assignment.len() => assignment[uidx].is_some(),
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
+/// `substAssignedUVars assignment u`.
+fn subst_assigned_uvars(assignment: &[Option<Level>], u: &Level) -> Level {
+    match u.view() {
+        LevelView::Succ { a0 } => Level::succ(subst_assigned_uvars(assignment, a0)),
+        LevelView::Max { a0, a1 } => Level::max(
+            subst_assigned_uvars(assignment, a0),
+            subst_assigned_uvars(assignment, a1),
+        ),
+        LevelView::Imax { a0, a1 } => Level::imax(
+            subst_assigned_uvars(assignment, a0),
+            subst_assigned_uvars(assignment, a1),
+        ),
+        LevelView::Param { a0 } => match is_uvar_q(a0) {
+            Some(uidx) if uidx < assignment.len() => match &assignment[uidx] {
+                Some(v) => v.clone(),
+                None => u.clone(),
+            },
+            _ => u.clone(),
+        },
+        _ => u.clone(),
+    }
+}
+
+/// `substAssignedUVarsAndNormalize u`.
+fn subst_assigned_uvars_and_normalize(u: &Unify<'_>, l: &Level) -> Level {
+    if !has_assigned_uvars(&u.u_assignment, l) {
+        return l.clone();
+    }
+    normalize(&subst_assigned_uvars(&u.u_assignment, l))
+}
+
+/// `tryApproxSelfMax u v`: `max v ?m =?= v` (or `max ?m v`) solved by `?m := v`.
+fn try_approx_self_max(s: &mut SymM<'_>, u: &mut Unify<'_>, l: &Level, v: &Level) -> Res<bool> {
+    let LevelView::Max { a0, a1 } = l.view() else {
+        return Ok(false);
+    };
+    // `.max (.param uName) v'` first, then `.max v' (.param uName)`.
+    let (u_name, v2) = match (a0.view(), a1.view()) {
+        (LevelView::Param { a0: n }, _) => (n.clone(), a1.clone()),
+        (_, LevelView::Param { a0: n }) => (n.clone(), a0.clone()),
+        _ => return Ok(false),
+    };
+    let Some(uidx) = is_uvar_q(&u_name) else {
+        return Ok(false);
+    };
+    if level_beq(v, &v2) {
+        assign_level(s, u, uidx, v)
+    } else {
+        Ok(false)
+    }
+}
+
+/// `decLevel? u`: `u - 1`, never assigning metavariables.
+fn dec_level_q(u: &Level) -> Option<Level> {
+    match u.view() {
+        LevelView::Zero | LevelView::Mvar { .. } | LevelView::Param { .. } => None,
+        LevelView::Succ { a0 } => Some(a0.clone()),
+        LevelView::Max { a0, a1 } | LevelView::Imax { a0, a1 } => {
+            let a = dec_level_q(a0)?;
+            let b = dec_level_q(a1)?;
+            Some(mk_level_max_prime(a, b))
+        }
+        LevelView::_Phantom(..) => unreachable!(),
+    }
+}
+
+/// `hasUVar u`.
+fn has_uvar(u: &Level) -> bool {
+    match u.view() {
+        LevelView::Succ { a0 } => has_uvar(a0),
+        LevelView::Max { a0, a1 } | LevelView::Imax { a0, a1 } => has_uvar(a0) || has_uvar(a1),
+        LevelView::Param { a0 } => is_uvar(a0),
+        _ => false,
+    }
+}
+
+/// `tryPostponeMaxCnstr u v`.
+fn try_postpone_max_cnstr(u: &mut Unify<'_>, l: &Level, v: &Level) -> bool {
+    match l.view() {
+        LevelView::Max { a0, a1 } | LevelView::Imax { a0, a1 } => {
+            if has_uvar(a0) || has_uvar(a1) {
+                u.u_pending.push((l.clone(), v.clone()));
+                return true;
+            }
+            false
+        }
+        _ => false,
+    }
+}
+
+/// `processLevel u v`.
+fn process_level(s: &mut SymM<'_>, u: &mut Unify<'_>, l: &Level, v: &Level) -> Res<bool> {
+    let l = subst_assigned_uvars_and_normalize(u, l);
+    process_level_go(s, u, &l, &normalize(v))
+}
+
+/// `processLevel.go u v`.
+fn process_level_go(s: &mut SymM<'_>, u: &mut Unify<'_>, l: &Level, v: &Level) -> Res<bool> {
+    let zero = Level::zero;
+    match (l.view(), v.view()) {
+        (LevelView::Zero, LevelView::Zero) => Ok(true),
+        (LevelView::Succ { a0: l1 }, LevelView::Succ { a0: v1 }) => process_level_go(s, u, l1, v1),
+        (LevelView::Zero, LevelView::Succ { .. }) => Ok(false),
+        (LevelView::Succ { .. }, LevelView::Zero) => Ok(false),
+        (LevelView::Zero, LevelView::Max { a0: v1, a1: v2 }) => {
+            Ok(process_level_go(s, u, &zero(), v1)? && process_level_go(s, u, &zero(), v2)?)
+        }
+        (LevelView::Max { a0: l1, a1: l2 }, LevelView::Zero) => {
+            Ok(process_level_go(s, u, l1, &zero())? && process_level_go(s, u, l2, &zero())?)
+        }
+        (LevelView::Zero, LevelView::Imax { a1: v2, .. }) => process_level_go(s, u, &zero(), v2),
+        (LevelView::Imax { a1: l2, .. }, LevelView::Zero) => process_level_go(s, u, l2, &zero()),
+        (LevelView::Max { a0: l1, a1: l2 }, LevelView::Max { a0: v1, a1: v2 }) => {
+            if level_beq(l2, v1) {
+                process_level_go(s, u, l1, v2)
+            } else if level_beq(l1, v2) {
+                process_level_go(s, u, l2, v1)
+            } else {
+                Ok(process_level_go(s, u, l1, v1)? && process_level_go(s, u, l2, v2)?)
+            }
+        }
+        (LevelView::Imax { a0: l1, a1: l2 }, LevelView::Imax { a0: v1, a1: v2 }) => {
+            Ok(process_level_go(s, u, l1, v1)? && process_level_go(s, u, l2, v2)?)
+        }
+        (LevelView::Param { a0: u_name }, _) => {
+            if let Some(uidx) = is_uvar_q(u_name) {
+                assign_level(s, u, uidx, v)
+            } else if level_beq(l, v) {
+                Ok(true)
+            } else if matches!(v.view(), LevelView::Mvar { .. }) && u.unify {
+                u.u_pending.push((l.clone(), v.clone()));
+                Ok(true)
+            } else {
+                Ok(false)
+            }
+        }
+        (LevelView::Mvar { .. }, _) | (_, LevelView::Mvar { .. }) => {
+            if u.unify {
+                u.u_pending.push((l.clone(), v.clone()));
+                Ok(true)
+            } else {
+                Ok(false)
+            }
+        }
+        _ => {
+            if try_approx_self_max(s, u, l, v)? {
+                return Ok(true);
+            }
+            if let LevelView::Succ { a0: l1 } = l.view()
+                && let Some(v1) = dec_level_q(v)
+            {
+                return process_level_go(s, u, l1, &v1);
+            }
+            if let LevelView::Succ { a0: v1 } = v.view()
+                && let Some(l1) = dec_level_q(l)
+            {
+                return process_level_go(s, u, &l1, v1);
+            }
+            if try_postpone_max_cnstr(u, l, v) {
+                return Ok(true);
+            }
+            Ok(false)
+        }
+    }
+}
+
+/// `processLevels us vs`.
+fn process_levels(
+    s: &mut SymM<'_>,
+    u: &mut Unify<'_>,
+    us: &lean_types::List<Level>,
+    vs: &lean_types::List<Level>,
+) -> Res<bool> {
+    let mut us = us.iter();
+    let mut vs = vs.iter();
+    loop {
+        match (us.next(), vs.next()) {
+            (None, None) => return Ok(true),
+            (None, Some(_)) | (Some(_), None) => return Ok(false),
+            (Some(a), Some(b)) => {
+                if !process_level(s, u, a, b)? {
+                    return Ok(false);
+                }
+            }
+        }
+    }
+}
+
+/// `isAssignedMVar e`: `e` is an assigned metavariable.
+fn is_assigned_mvar(s: &mut SymM<'_>, e: &Expr) -> bool {
+    match e.view() {
+        ExprView::Mvar { mvar_id } => mvar_is_assigned(meta(s), mvar_id),
+        _ => false,
+    }
+}
+
+/// `isQuasiOffsetCnstr p e`: `p` is `t + k` with pattern variables in `k`, and `e` a numeral or
+/// an offset.
+fn is_quasi_offset_cnstr(p: &Expr, e: &Expr) -> bool {
+    let (f, args) = spine(p);
+    match app_of(&f, &args, HADD.get(), 6) {
+        Some([_, _, _, _, _, k]) => {
+            has_loose_b_vars(k) && (is_nat_value(e).is_some() || is_offset_opt(e).is_some())
+        }
+        _ => false,
+    }
+}
+
+/// `process p e`: phase 1, structural matching of the pattern subterm `p` against `e`.
+fn process(s: &mut SymM<'_>, u: &mut Unify<'_>, p: &Expr, e: &Expr) -> Res<bool> {
+    if crate::expr_ptr::is_same_expr(p, e) {
+        return Ok(true);
+    }
+    let e2 = consume_m_data(&eta_reduce(e));
+    if !crate::expr_ptr::is_same_expr(e, &e2) {
+        return process(s, u, p, &e2);
+    }
+    match p.view() {
+        ExprView::Bvar { de_bruijn_index } => Ok(assign_expr(u, bvar_idx(de_bruijn_index), e)),
+        ExprView::Mdata { expr: p2, .. } => process(s, u, p2, e),
+        ExprView::Const { decl_name, us } => Ok(process_const(s, u, decl_name, us, e)?
+            || check_let_var(s, u, p, e)?
+            || check_mvar(s, u, p, e)?),
+        ExprView::Sort { u: l } => {
+            Ok(process_sort(s, u, l, e)? || check_let_var(s, u, p, e)? || check_mvar(s, u, p, e)?)
+        }
+        ExprView::App { .. } => Ok(process_app(s, u, p, e)? || check_mvar(s, u, p, e)?),
+        ExprView::ForallE { .. } | ExprView::Lam { .. } | ExprView::Fvar { .. } => {
+            u.e_pending.push((p.clone(), e.clone()));
+            Ok(true)
+        }
+        ExprView::Proj { .. } => {
+            let msg = slean_core::m!(
+                "unexpected kernel projection term during unification/matching",
+                slean_core::rt::message::indent_expr(e),
+                "\npre-process and fold them as projection applications"
+            );
+            throw_error(s, msg)
+        }
+        ExprView::Mvar { .. } | ExprView::Lit { .. } => {
+            Ok(eqv(p, e) || check_let_var(s, u, p, e)? || check_mvar(s, u, p, e)?)
+        }
+        ExprView::LetE { .. } => crate::sym_m::panic_default(
+            s,
+            "PANIC at _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.process Lean.Meta.Sym.Pattern:558:16: unreachable code has been reached",
+        ),
+        ExprView::_Phantom(..) => unreachable!(),
+    }
+}
+
+/// `process.checkMVar p e`.
+fn check_mvar(s: &mut SymM<'_>, u: &mut Unify<'_>, p: &Expr, e: &Expr) -> Res<bool> {
+    if is_assigned_mvar(s, e) {
+        let e2 = instantiate_mvars_s(s, e.clone())?;
+        process(s, u, p, &e2)
+    } else if u.unify && e.get_app_fn().is_mvar() {
+        u.e_pending.push((p.clone(), e.clone()));
+        Ok(true)
+    } else {
+        Ok(false)
+    }
+}
+
+/// `fvarId.getValue?` (the value of a `let`, not of a `have`).
+fn fvar_get_value(m: &mut MetaM<'_>, id: &FVarId) -> Res<Option<Expr>> {
+    let decl = slean_meta::imports::fvar_id_get_decl(m, id.clone())?;
+    Ok(decl_value(&decl))
+}
+
+/// `decl.value?` (`allowNondep := false`).
+fn decl_value(decl: &LocalDecl) -> Option<Expr> {
+    match decl.view() {
+        LocalDeclView::Ldecl { value, nondep, .. } if !nondep => Some(value.clone()),
+        _ => None,
+    }
+}
+
+/// `decl.index`.
+fn decl_index(decl: &LocalDecl) -> Nat {
+    match decl.view() {
+        LocalDeclView::Cdecl { index, .. } | LocalDeclView::Ldecl { index, .. } => index.clone(),
+        LocalDeclView::_Phantom(..) => unreachable!(),
+    }
+}
+
+/// `decl.isLet` (`allowNondep := false`).
+fn decl_is_let(decl: &LocalDecl) -> bool {
+    matches!(decl.view(), LocalDeclView::Ldecl { nondep: false, .. })
+}
+
+/// `process.checkLetVar p e`.
+fn check_let_var(s: &mut SymM<'_>, u: &mut Unify<'_>, p: &Expr, e: &Expr) -> Res<bool> {
+    if !u.zeta_delta {
+        return Ok(false);
+    }
+    let ExprView::Fvar { fvar_id } = e.view() else {
+        return Ok(false);
+    };
+    let Some(value) = fvar_get_value(meta(s), fvar_id)? else {
+        return Ok(false);
+    };
+    process(s, u, p, &value)
+}
+
+/// An offset's parts: `.num k` or `.add e k`.
+fn offset_parts(o: &Offset) -> (Option<Expr>, Nat) {
+    match o.view() {
+        OffsetView::Num { k } => (None, k.clone()),
+        OffsetView::Add { e, k } => (Some(e.clone()), k.clone()),
+        OffsetView::_Phantom(..) => unreachable!(),
+    }
+}
+
+/// `process.processOffset p e`.
+fn process_offset(s: &mut SymM<'_>, u: &mut Unify<'_>, p: &Offset, e: &Offset) -> Res<bool> {
+    match (offset_parts(p), offset_parts(e)) {
+        ((None, _), (None, _)) => crate::sym_m::panic_default(
+            s,
+            "PANIC at _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.process.processOffset Lean.Meta.Sym.Pattern:578:24: unreachable code has been reached",
+        ),
+        ((None, k1), (Some(e), k2)) => {
+            if k1 < k2 {
+                return Ok(false);
+            }
+            process(s, u, &mk_nat_lit(k1.sub(&k2)), &e)
+        }
+        ((Some(p), k1), (None, k2)) => {
+            if k2 < k1 {
+                return Ok(false);
+            }
+            let lit = share(s, mk_nat_lit(k2.sub(&k1)))?;
+            process(s, u, &p, &lit)
+        }
+        ((Some(p), k1), (Some(e), k2)) => {
+            if k1 == k2 {
+                process(s, u, &p, &e)
+            } else if k1 < k2 {
+                if k1.is_zero() {
+                    return Ok(false);
+                }
+                let t = share(s, mk_nat_add(e, mk_nat_lit(k2.sub(&k1))))?;
+                process(s, u, &p, &t)
+            } else {
+                if k2.is_zero() {
+                    return Ok(false);
+                }
+                process(s, u, &mk_nat_add(p, mk_nat_lit(k1.sub(&k2))), &e)
+            }
+        }
+    }
+}
+
+/// `fnInfos.find? declName`.
+fn assoc_find(l: &AssocList<Name, ProofInstInfo>, k: &Name) -> Option<ProofInstInfo> {
+    let mut cur = l.clone();
+    loop {
+        let next = match cur.view() {
+            AssocListView::Nil => return None,
+            AssocListView::Cons { key, value, tail } => {
+                if key == k {
+                    return Some(value.clone());
+                }
+                tail.clone()
+            }
+            AssocListView::_Phantom(..) => unreachable!(),
+        };
+        cur = next;
+    }
+}
+
+/// `process.processConstApp declName p e`.
+fn process_const_app(
+    s: &mut SymM<'_>,
+    u: &mut Unify<'_>,
+    decl_name: &Name,
+    p: &Expr,
+    e: &Expr,
+) -> Res<bool> {
+    let Some(info) = assoc_find(u.pattern.fn_infos(), decl_name) else {
+        return process_app_default(s, u, p, e);
+    };
+    let num_args = p.get_app_num_args();
+    process_app_with_info(s, u, p, e, num_args.saturating_sub(1), &info)
+}
+
+/// `withIncRecDepth x` in `SymM`.
+pub(crate) fn with_inc_rec_depth_sym<R>(
+    s: &mut SymM<'_>,
+    x: impl FnOnce(&mut SymM<'_>) -> Res<R>,
+) -> Res<R> {
+    let ctx = s.inner().inner().ctx();
+    let curr = ctx.curr_rec_depth().clone();
+    let max = ctx.to_cold().max_rec_depth();
+    if !max.is_zero() && curr == *max {
+        return Err(slean_core::rt::core_m::max_rec_depth_error(
+            ctx.r#ref().clone(),
+        ));
+    }
+    let deeper = ctx.clone().with_curr_rec_depth(curr.add(&Nat::small(1)));
+    let mut s2 = s.map_inner(|m| m.map_inner(|c| c.rebind(&deeper)));
+    x(&mut s2)
+}
+
+/// `process.processApp p e`.
+fn process_app(s: &mut SymM<'_>, u: &mut Unify<'_>, p: &Expr, e: &Expr) -> Res<bool> {
+    with_inc_rec_depth_sym(s, |s| {
+        let f = p.get_app_fn().clone();
+        let ExprView::Const { decl_name, .. } = f.view() else {
+            return process_app_default(s, u, p, e);
+        };
+        if process_const_app(s, u, decl_name, p, e)? {
+            Ok(true)
+        } else if let Some(p2) = is_offset_opt2(decl_name, p) {
+            process_offset(s, u, &p2, &to_offset(e))
+        } else if is_quasi_offset_cnstr(p, e) {
+            u.e_pending.push((p.clone(), e.clone()));
+            Ok(true)
+        } else if let Some(e2) = is_offset_opt(e) {
+            process_offset(s, u, &to_offset(p), &e2)
+        } else {
+            Ok(false)
+        }
+    })
+}
+
+/// `process.processAppWithInfo p e i info`.
+fn process_app_with_info(
+    s: &mut SymM<'_>,
+    u: &mut Unify<'_>,
+    p: &Expr,
+    e: &Expr,
+    i: usize,
+    info: &ProofInstInfo,
+) -> Res<bool> {
+    let ExprView::App { r#fn: fp, arg: ap } = p.view() else {
+        return if is_app(e) {
+            Ok(false)
+        } else {
+            process(s, u, p, e)
+        };
+    };
+    let e2 = consume_m_data(e);
+    let ExprView::App { r#fn: fe, arg: ae } = e2.view() else {
+        return check_let_var(s, u, p, e);
+    };
+    if !process_app_with_info(s, u, fp, fe, i.saturating_sub(1), info)? {
+        return Ok(false);
+    }
+    match info.args_info().get(i) {
+        Some(arg_info) => {
+            if arg_info.is_instance() {
+                if let ExprView::Bvar { de_bruijn_index } = ap.view() {
+                    assign_expr_if_unassigned(u, bvar_idx(de_bruijn_index), ae);
+                } else {
+                    u.i_pending.push((ap.clone(), ae.clone()));
+                }
+                Ok(true)
+            } else if arg_info.is_proof() {
+                if let ExprView::Bvar { de_bruijn_index } = ap.view() {
+                    assign_expr_if_unassigned(u, bvar_idx(de_bruijn_index), ae);
+                }
+                Ok(true)
+            } else {
+                process(s, u, ap, ae)
+            }
+        }
+        None => process(s, u, ap, ae),
+    }
+}
+
+/// `process.processAppDefault p e`.
+fn process_app_default(s: &mut SymM<'_>, u: &mut Unify<'_>, p: &Expr, e: &Expr) -> Res<bool> {
+    let ExprView::App { r#fn: fp, arg: ap } = p.view() else {
+        return if is_app(e) {
+            Ok(false)
+        } else {
+            process(s, u, p, e)
+        };
+    };
+    let e2 = consume_m_data(e);
+    let ExprView::App { r#fn: fe, arg: ae } = e2.view() else {
+        return check_let_var(s, u, p, e);
+    };
+    if !process_app_default(s, u, fp, fe)? {
+        return Ok(false);
+    }
+    process(s, u, ap, ae)
+}
+
+/// `process.processConst declName us e`.
+fn process_const(
+    s: &mut SymM<'_>,
+    u: &mut Unify<'_>,
+    decl_name: &Name,
+    us: &lean_types::List<Level>,
+    e: &Expr,
+) -> Res<bool> {
+    let ExprView::Const {
+        decl_name: decl_name2,
+        us: us2,
+    } = e.view()
+    else {
+        return Ok(false);
+    };
+    if decl_name != decl_name2 {
+        return Ok(false);
+    }
+    process_levels(s, u, us, us2)
+}
+
+/// `process.processSort u e`.
+fn process_sort(s: &mut SymM<'_>, u: &mut Unify<'_>, l: &Level, e: &Expr) -> Res<bool> {
+    let ExprView::Sort { u: v } = e.view() else {
+        return Ok(false);
+    };
+    process_level(s, u, l, v)
+}
+
+// ----- Structural level definitional equality (`MetaM`)
+
+/// `tryAssignLevelMVar u v`.
+fn try_assign_level_mvar(m: &mut MetaM<'_>, u: &Level, v: &Level) -> bool {
+    let LevelView::Mvar { a0: id } = u.view() else {
+        return false;
+    };
+    if !is_level_mvar_assignable(m, id) {
+        return false;
+    }
+    slean_meta::imports::assign_level_mvar(m, id.clone(), v.clone());
+    true
+}
+
+/// `substAssignedMVarsAndNormalize u`.
+fn subst_assigned_mvars_and_normalize(m: &mut MetaM<'_>, u: &Level) -> Level {
+    if !has_assigned_level_mvar(m, u) {
+        return normalize(u);
+    }
+    let u = slean_meta::imports::instantiate_level_mvars(m, u.clone());
+    normalize(&u)
+}
+
+/// `isLevelDefEqS u v`: structural definitional equality of universe levels.
+pub fn is_level_def_eq_s(m: &mut MetaM<'_>, u: &Level, v: &Level) -> Res<bool> {
+    let try_normalize_first = |m: &mut MetaM<'_>, k: &dyn Fn(&mut MetaM<'_>) -> Res<bool>| {
+        let u2 = subst_assigned_mvars_and_normalize(m, u);
+        let v2 = subst_assigned_mvars_and_normalize(m, v);
+        if !level_beq(&u2, u) || !level_beq(&v2, v) {
+            is_level_def_eq_s(m, &u2, &v2)
+        } else {
+            k(m)
+        }
+    };
+    let zero = Level::zero;
+    match (u.view(), v.view()) {
+        (LevelView::Param { a0: a }, LevelView::Param { a0: b }) => Ok(a == b),
+        (LevelView::Zero, LevelView::Zero) => Ok(true),
+        (LevelView::Succ { a0: a }, LevelView::Succ { a0: b }) => is_level_def_eq_s(m, a, b),
+        (LevelView::Zero, LevelView::Succ { .. }) | (LevelView::Succ { .. }, LevelView::Zero) => {
+            Ok(false)
+        }
+        (LevelView::Zero, LevelView::Max { a0: v1, a1: v2 }) => {
+            Ok(is_level_def_eq_s(m, &zero(), v1)? && is_level_def_eq_s(m, &zero(), v2)?)
+        }
+        (LevelView::Max { a0: u1, a1: u2 }, LevelView::Zero) => {
+            Ok(is_level_def_eq_s(m, u1, &zero())? && is_level_def_eq_s(m, u2, &zero())?)
+        }
+        (LevelView::Zero, LevelView::Imax { a1: v2, .. }) => is_level_def_eq_s(m, &zero(), v2),
+        (LevelView::Imax { a1: u2, .. }, LevelView::Zero) => is_level_def_eq_s(m, u2, &zero()),
+        (LevelView::Max { a0: u1, a1: u2 }, LevelView::Max { a0: v1, a1: v2 }) => {
+            if level_beq(u2, v1) {
+                is_level_def_eq_s(m, u1, v2)
+            } else if level_beq(u1, v2) {
+                is_level_def_eq_s(m, u2, v1)
+            } else {
+                let (u1, u2, v1, v2) = (u1.clone(), u2.clone(), v1.clone(), v2.clone());
+                try_normalize_first(m, &|m| {
+                    Ok(is_level_def_eq_s(m, &u1, &v1)? && is_level_def_eq_s(m, &u2, &v2)?)
+                })
+            }
+        }
+        (LevelView::Imax { a0: u1, a1: u2 }, LevelView::Imax { a0: v1, a1: v2 }) => {
+            Ok(is_level_def_eq_s(m, u1, v1)? && is_level_def_eq_s(m, u2, v2)?)
+        }
+        _ => {
+            if try_assign_level_mvar(m, u, v) || try_assign_level_mvar(m, v, u) {
+                Ok(true)
+            } else {
+                try_normalize_first(m, &|_| Ok(false))
+            }
+        }
+    }
+}
+
+/// `isLevelDefEqListS us vs`.
+pub fn is_level_def_eq_list_s(
+    m: &mut MetaM<'_>,
+    us: &lean_types::List<Level>,
+    vs: &lean_types::List<Level>,
+) -> Res<bool> {
+    let mut us = us.iter();
+    let mut vs = vs.iter();
+    loop {
+        match (us.next(), vs.next()) {
+            (None, None) => return Ok(true),
+            (None, Some(_)) | (Some(_), None) => return Ok(false),
+            (Some(a), Some(b)) => {
+                if !is_level_def_eq_s(m, a, b)? {
+                    return Ok(false);
+                }
+            }
+        }
+    }
+}
+
+// ----- DefEqM
+
+/// `DefEqM.Context` (private): plain Rust, it never escapes `isDefEqS`.
+struct DefEq {
+    unify: bool,
+    zeta_delta: bool,
+    lctx_initial_next_index: Nat,
+    mvars_new: Vec<MVarId>,
+    mvars_to_check_type: Vec<MVarId>,
+}
+
+/// `isDefEqBindingS a b`: both binder telescopes opened at once, then their domains and bodies.
+fn is_def_eq_binding_s(s: &mut SymM<'_>, d: &DefEq, a: &Expr, b: &Expr) -> Res<bool> {
+    let m = meta(s);
+    let lctx = m.lctx().clone();
+    let local_insts = m.local_instances().clone();
+    binding_go(
+        s,
+        d,
+        lctx,
+        local_insts,
+        Vec::new(),
+        a.clone(),
+        b.clone(),
+        Vec::new(),
+    )
+}
+
+/// `isDefEqBindingS.go lctx localInsts fvars e₁ e₂ ds₂`.
+#[allow(clippy::too_many_arguments)]
+fn binding_go(
+    s: &mut SymM<'_>,
+    d: &DefEq,
+    lctx: lean_types::lean::local_context::LocalContext,
+    local_insts: LArray<lean_types::lean::metavar_context::LocalInstance>,
+    mut fvars: Vec<Expr>,
+    e1: Expr,
+    e2: Expr,
+    mut ds2: Vec<Expr>,
+) -> Res<bool> {
+    let parts = |e: &Expr| match e.view() {
+        ExprView::ForallE {
+            binder_name,
+            binder_type,
+            body,
+            ..
+        } => Some((1u8, binder_name.clone(), binder_type.clone(), body.clone())),
+        ExprView::Lam {
+            binder_name,
+            binder_type,
+            body,
+            ..
+        } => Some((2u8, binder_name.clone(), binder_type.clone(), body.clone())),
+        _ => None,
+    };
+    match (parts(&e1), parts(&e2)) {
+        (Some((k1, n, d1, b1)), Some((k2, _, d2, b2))) if k1 == k2 => {
+            let subst = LArray::from_vec(fvars.clone());
+            let d1 = instantiate_rev_s(s, &d1, &subst)?;
+            let d2 = instantiate_rev_s(s, &d2, &subst)?;
+            let fvar_id = meta(s).mk_fresh_fvar_id();
+            let fvar = mk_fvar_s(s, fvar_id.clone())?;
+            let lctx =
+                lean_calls::lean::local_context::mk_local_decl(lctx, fvar_id, n, d1.clone(), 0, 0);
+            let env = meta(s).inner().env();
+            let local_insts = match crate::is_class::is_class(env, &d1).get() {
+                Some(class_name) => {
+                    local_insts.push(lean_types::lean::metavar_context::LocalInstance::mk(
+                        class_name.clone(),
+                        fvar.clone(),
+                    ))
+                }
+                None => local_insts,
+            };
+            fvars.push(fvar);
+            ds2.push(d2);
+            binding_go(s, d, lctx, local_insts, fvars, b1, b2, ds2)
+        }
+        _ => {
+            // `withLCtx lctx localInsts`.
+            let ctx = meta(s)
+                .ctx()
+                .clone()
+                .with_lctx(lctx)
+                .with_local_instances(local_insts);
+            let mut s2 = s.map_inner(|m| m.rebind(&ctx));
+            let s = &mut s2;
+            // `checkDomains fvars ds₂`.
+            for (fvar, d2) in fvars.iter().zip(ds2.iter()) {
+                let id = crate::sym_m::fvar_id_bang(fvar);
+                let decl = slean_meta::imports::fvar_id_get_decl(meta(s), id)?;
+                let fvar_type = slean_meta::basic::LocalDeclExt::type_(&decl).clone();
+                if !is_def_eq_main(s, d, &fvar_type, d2)? {
+                    return Ok(false);
+                }
+            }
+            let subst = LArray::from_vec(fvars);
+            let t1 = instantiate_rev_s(s, &e1, &subst)?;
+            let t2 = instantiate_rev_s(s, &e2, &subst)?;
+            is_def_eq_main(s, d, &t1, &t2)
+        }
+    }
+}
+
+/// `isAssignableMVar mvarId`.
+fn is_assignable_mvar(s: &mut SymM<'_>, d: &DefEq, id: &MVarId) -> Res<bool> {
+    if d.unify {
+        let ro =
+            lean_calls::lean::meta::basic::is_read_only_or_synthetic_opaque(meta(s), id.clone())?;
+        Ok(!ro)
+    } else {
+        Ok(d.mvars_new.iter().any(|m| m == id))
+    }
+}
+
+/// `isMillerPatternArgs e`: the arguments of `e` are pairwise distinct free variables
+/// introduced by this `isDefEqS` call.
+fn is_miller_pattern_args(s: &mut SymM<'_>, d: &DefEq, e: &Expr) -> bool {
+    // `isUniqueArgUpTo curr e' fvarId`.
+    fn is_unique_arg_up_to(curr: &Expr, e2: &Expr, fvar_id: &FVarId) -> bool {
+        let mut curr = curr.clone();
+        loop {
+            if crate::expr_ptr::is_same_expr(&curr, e2) {
+                return true;
+            }
+            let next = match curr.view() {
+                ExprView::App { r#fn: f, arg } => match arg.view() {
+                    ExprView::Fvar { fvar_id: id2 } => {
+                        if fvar_id == id2 {
+                            return false;
+                        }
+                        f.clone()
+                    }
+                    _ => return false,
+                },
+                _ => return false,
+            };
+            curr = next;
+        }
+    }
+    let initial = d.lctx_initial_next_index.clone();
+    let lctx = meta(s).lctx().clone();
+    let mut cur = e.clone();
+    loop {
+        let next = match cur.view() {
+            ExprView::App { r#fn: f, arg } => match arg.view() {
+                ExprView::Fvar { fvar_id } => {
+                    match lctx.fvar_id_to_decl().find(fvar_id) {
+                        Some(decl) => {
+                            if !(decl_index(decl) >= initial
+                                && is_unique_arg_up_to(e, &cur, fvar_id))
+                            {
+                                return false;
+                            }
+                        }
+                        None => return false,
+                    }
+                    f.clone()
+                }
+                _ => return false,
+            },
+            _ => return true,
+        };
+        cur = next;
+    }
+}
+
+/// `mayAssign t s`: the maximal free variable of `s` is no later than `t`'s.
+fn may_assign(s: &mut SymM<'_>, t: &Expr, v: &Expr) -> Res<bool> {
+    let Some(s_max) = get_max_fvar(v, s)?.get().cloned() else {
+        return Ok(true);
+    };
+    let Some(t_max) = get_max_fvar(t, s)?.get().cloned() else {
+        return Ok(false);
+    };
+    let s_decl = slean_meta::imports::fvar_id_get_decl(meta(s), s_max)?;
+    let t_decl = slean_meta::imports::fvar_id_get_decl(meta(s), t_max)?;
+    Ok(decl_index(&t_decl) >= decl_index(&s_decl))
+}
+
+/// `LBool`.
+#[derive(Clone, Copy, PartialEq)]
+enum LBool {
+    True,
+    False,
+    Undef,
+}
+
+/// `tryAssignMillerPattern tFn t s`: `?m a₁ … aₙ =?= s` solved by `?m := fun x₁ … xₙ => s`.
+fn try_assign_miller_pattern(
+    s: &mut SymM<'_>,
+    d: &DefEq,
+    t_fn: &Expr,
+    t: &Expr,
+    v: &Expr,
+) -> Res<LBool> {
+    let ExprView::Mvar { mvar_id } = t_fn.view() else {
+        return Ok(LBool::Undef);
+    };
+    if !is_assignable_mvar(s, d, mvar_id)? {
+        return Ok(LBool::Undef);
+    }
+    if !is_miller_pattern_args(s, d, t) {
+        return Ok(LBool::Undef);
+    }
+    let v = if is_app(t) {
+        let args = LArray::from_vec(t.get_app_args().to_vec());
+        mk_lambda_fvars_s(s, &args, v)?
+    } else {
+        v.clone()
+    };
+    if !may_assign(s, t_fn, &v)? {
+        return Ok(LBool::Undef);
+    }
+    if d.mvars_to_check_type.iter().any(|m| m == mvar_id) {
+        let decl = slean_meta::imports::mvar_id_get_decl(meta(s), mvar_id.clone())?;
+        let ty = decl.r#type().clone();
+        let vt = slean_meta::imports::infer_type(meta(s), v.clone())?;
+        if !is_def_eq_types(meta(s), ty, vt)? {
+            return Ok(LBool::False);
+        }
+    }
+    slean_meta::imports::mvar_id_assign(meta(s), mvar_id.clone(), v)?;
+    Ok(LBool::True)
+}
+
+/// `isDefEqAppDefault t s`.
+fn is_def_eq_app_default(s: &mut SymM<'_>, d: &DefEq, t: &Expr, v: &Expr) -> Res<bool> {
+    let ExprView::App { r#fn: f1, arg: a1 } = t.view() else {
+        return if is_app(v) {
+            Ok(false)
+        } else {
+            is_def_eq_main(s, d, t, v)
+        };
+    };
+    let ExprView::App { r#fn: f2, arg: a2 } = v.view() else {
+        return Ok(false);
+    };
+    if !is_def_eq_app_default(s, d, f1, f2)? {
+        return Ok(false);
+    }
+    is_def_eq_main(s, d, a1, a2)
+}
+
+/// `tryAssignUnassigned t s`: an unassigned assignable metavariable on either side assigned.
+fn try_assign_unassigned(s: &mut SymM<'_>, d: &DefEq, t: &Expr, v: &Expr) -> Res<bool> {
+    fn go(s: &mut SymM<'_>, d: &DefEq, t: &Expr, v: &Expr) -> Res<bool> {
+        let ExprView::Mvar { mvar_id } = t.view() else {
+            return Ok(false);
+        };
+        if mvar_is_assigned(meta(s), mvar_id) {
+            return Ok(false);
+        }
+        if !is_assignable_mvar(s, d, mvar_id)? {
+            return Ok(false);
+        }
+        if !may_assign(s, t, v)? {
+            return Ok(false);
+        }
+        slean_meta::imports::mvar_id_assign(meta(s), mvar_id.clone(), v.clone())?;
+        Ok(true)
+    }
+    Ok(go(s, d, t, v)? || go(s, d, v, t)?)
+}
+
+/// `isDefEqAppWithInfo t s i info`: proofs skipped, instances by `isDefEqI`.
+fn is_def_eq_app_with_info(
+    s: &mut SymM<'_>,
+    d: &DefEq,
+    t: &Expr,
+    v: &Expr,
+    i: usize,
+    info: &ProofInstInfo,
+) -> Res<bool> {
+    let ExprView::App { r#fn: f1, arg: a1 } = t.view() else {
+        return if is_app(v) {
+            Ok(false)
+        } else {
+            is_def_eq_main(s, d, t, v)
+        };
+    };
+    let ExprView::App { r#fn: f2, arg: a2 } = v.view() else {
+        return Ok(false);
+    };
+    if !is_def_eq_app_with_info(s, d, f1, f2, i.saturating_sub(1), info)? {
+        return Ok(false);
+    }
+    match info.args_info().get(i) {
+        Some(arg_info) => {
+            if arg_info.is_instance() {
+                if try_assign_unassigned(s, d, a1, a2)? {
+                    Ok(true)
+                } else {
+                    is_def_eq_i(s, a1.clone(), a2.clone())
+                }
+            } else if arg_info.is_proof() {
+                let _ = try_assign_unassigned(s, d, a1, a2)?;
+                Ok(true)
+            } else {
+                is_def_eq_main(s, d, a1, a2)
+            }
+        }
+        None => is_def_eq_main(s, d, a1, a2),
+    }
+}
+
+/// `isDefEqApp tFn t s`.
+fn is_def_eq_app(s: &mut SymM<'_>, d: &DefEq, t_fn: &Expr, t: &Expr, v: &Expr) -> Res<bool> {
+    if !(is_app(t) && is_app(v)) {
+        return Ok(false);
+    }
+    let ExprView::Const { decl_name, .. } = t_fn.view() else {
+        return is_def_eq_app_default(s, d, t, v);
+    };
+    let Some(info) = crate::proof_inst_info::get_proof_inst_info_q(s, decl_name.clone())?
+        .get()
+        .cloned()
+    else {
+        return is_def_eq_app_default(s, d, t, v);
+    };
+    let num_args = t.get_app_num_args();
+    is_def_eq_app_with_info(s, d, t, v, num_args.saturating_sub(1), &info)
+}
+
+/// `toLBoolM x`.
+fn to_lbool(b: bool) -> LBool {
+    if b { LBool::True } else { LBool::False }
+}
+
+/// `isDefEqOffset t s`: `Nat` numerals and offsets, `undef` when neither side is one.
+fn is_def_eq_offset(s: &mut SymM<'_>, d: &DefEq, t: &Expr, v: &Expr) -> Res<LBool> {
+    let add_parts = |e: &Expr| -> Option<(Expr, Nat)> {
+        match is_offset_opt(e)?.view() {
+            OffsetView::Add { e, k } => Some((e.clone(), k.clone())),
+            _ => None,
+        }
+    };
+    match (is_nat_value(t), is_nat_value(v)) {
+        (Some(v1), Some(v2)) => Ok(to_lbool(v1 == v2)),
+        (Some(v1), None) => {
+            let Some((s2, k2)) = add_parts(v) else {
+                return Ok(LBool::Undef);
+            };
+            if k2 <= v1 {
+                let lit = share(s, mk_nat_lit(v1.sub(&k2)))?;
+                Ok(to_lbool(is_def_eq_main(s, d, &lit, &s2)?))
+            } else {
+                Ok(LBool::False)
+            }
+        }
+        (None, Some(v2)) => {
+            let Some((t2, k1)) = add_parts(t) else {
+                return Ok(LBool::Undef);
+            };
+            if k1 <= v2 {
+                let lit = share(s, mk_nat_lit(v2.sub(&k1)))?;
+                Ok(to_lbool(is_def_eq_main(s, d, &t2, &lit)?))
+            } else {
+                Ok(LBool::False)
+            }
+        }
+        (None, None) => {
+            let Some((t2, k1)) = add_parts(t) else {
+                return Ok(LBool::Undef);
+            };
+            let Some((s2, k2)) = add_parts(v) else {
+                return Ok(LBool::Undef);
+            };
+            if k1 == k2 {
+                Ok(to_lbool(is_def_eq_main(s, d, &t2, &s2)?))
+            } else if k1 < k2 {
+                if k1.is_zero() {
+                    return Ok(LBool::Undef);
+                }
+                let r = share(s, mk_nat_add(s2, mk_nat_lit(k2.sub(&k1))))?;
+                Ok(to_lbool(is_def_eq_main(s, d, &t2, &r)?))
+            } else {
+                if k2.is_zero() {
+                    return Ok(LBool::Undef);
+                }
+                let l = share(s, mk_nat_add(t2, mk_nat_lit(k1.sub(&k2))))?;
+                Ok(to_lbool(is_def_eq_main(s, d, &l, &s2)?))
+            }
+        }
+    }
+}
+
+/// `isDefEqMain t s` (`isDefEqMainImpl`, the `lean_sym_def_eq` export).
+fn is_def_eq_main(s: &mut SymM<'_>, d: &DefEq, t: &Expr, v: &Expr) -> Res<bool> {
+    if crate::expr_ptr::is_same_expr(t, v) {
+        return Ok(true);
+    }
+    let t2 = eta_reduce(t);
+    let v2 = eta_reduce(v);
+    if !crate::expr_ptr::is_same_expr(t, &t2) || !crate::expr_ptr::is_same_expr(v, &v2) {
+        return is_def_eq_main(s, d, &t2, &v2);
+    }
+    match (t.view(), v.view()) {
+        (ExprView::Lit { a0: l1 }, ExprView::Lit { a0: l2 }) => Ok(l1 == l2),
+        (ExprView::Sort { u }, ExprView::Sort { u: w }) => is_level_def_eq_s(meta(s), u, w),
+        (ExprView::Lam { .. }, ExprView::Lam { .. })
+        | (ExprView::ForallE { .. }, ExprView::ForallE { .. }) => is_def_eq_binding_s(s, d, t, v),
+        (ExprView::Mdata { expr, .. }, _) => is_def_eq_main(s, d, expr, v),
+        (_, ExprView::Mdata { expr, .. }) => is_def_eq_main(s, d, t, expr),
+        (ExprView::Fvar { fvar_id: id1 }, ExprView::Fvar { fvar_id: id2 }) => {
+            if d.zeta_delta {
+                if id1 == id2 {
+                    return Ok(true);
+                }
+                let decl1 = slean_meta::imports::fvar_id_get_decl(meta(s), id1.clone())?;
+                let decl2 = slean_meta::imports::fvar_id_get_decl(meta(s), id2.clone())?;
+                if !decl_is_let(&decl1) && !decl_is_let(&decl2) {
+                    Ok(false)
+                } else if decl_index(&decl1) < decl_index(&decl2) {
+                    let Some(val2) = decl_value(&decl2) else {
+                        return Ok(false);
+                    };
+                    is_def_eq_main(s, d, t, &val2)
+                } else {
+                    let Some(val1) = decl_value(&decl1) else {
+                        return Ok(false);
+                    };
+                    is_def_eq_main(s, d, &val1, v)
+                }
+            } else {
+                Ok(id1 == id2)
+            }
+        }
+        (
+            ExprView::Const {
+                decl_name: n1,
+                us: us1,
+            },
+            ExprView::Const {
+                decl_name: n2,
+                us: us2,
+            },
+        ) => {
+            if n1 == n2 {
+                is_level_def_eq_list_s(meta(s), us1, us2)
+            } else {
+                Ok(false)
+            }
+        }
+        (ExprView::Bvar { .. }, _) | (_, ExprView::Bvar { .. }) => crate::sym_m::panic_default(
+            s,
+            "PANIC at _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.isDefEqMainImpl Lean.Meta.Sym.Pattern:1037:31: unreachable code has been reached",
+        ),
+        (ExprView::Proj { .. }, _) | (_, ExprView::Proj { .. }) => {
+            let msg = slean_core::m!(
+                "unexpected kernel projection term during structural definitional equality",
+                slean_core::rt::message::indent_expr(t),
+                "\nand",
+                slean_core::rt::message::indent_expr(v),
+                "\npre-process and fold them as projection applications"
+            );
+            throw_error(s, msg)
+        }
+        (ExprView::LetE { .. }, _) | (_, ExprView::LetE { .. }) => {
+            let msg = slean_core::m!(
+                "unexpected let-declaration term during structural definitional equality",
+                slean_core::rt::message::indent_expr(t),
+                "\nand",
+                slean_core::rt::message::indent_expr(v),
+                "\npre-process and zeta-reduce them"
+            );
+            throw_error(s, msg)
+        }
+        _ => {
+            let t_fn = t.get_app_fn().clone();
+            let s_fn = v.get_app_fn().clone();
+            if is_assigned_mvar(s, &t_fn) {
+                let t2 = instantiate_mvars_s(s, t.clone())?;
+                return is_def_eq_main(s, d, &t2, v);
+            }
+            if is_assigned_mvar(s, &s_fn) {
+                let v2 = instantiate_mvars_s(s, v.clone())?;
+                return is_def_eq_main(s, d, t, &v2);
+            }
+            match try_assign_miller_pattern(s, d, &t_fn, t, v)? {
+                LBool::True => return Ok(true),
+                LBool::False => return Ok(false),
+                LBool::Undef => {}
+            }
+            match try_assign_miller_pattern(s, d, &s_fn, v, t)? {
+                LBool::True => return Ok(true),
+                LBool::False => return Ok(false),
+                LBool::Undef => {}
+            }
+            match is_def_eq_offset(s, d, t, v)? {
+                LBool::True => return Ok(true),
+                LBool::False => return Ok(false),
+                LBool::Undef => {}
+            }
+            if let ExprView::Fvar { fvar_id } = t.view() {
+                if !d.zeta_delta {
+                    return Ok(false);
+                }
+                let Some(val1) = fvar_get_value(meta(s), fvar_id)? else {
+                    return Ok(false);
+                };
+                is_def_eq_main(s, d, &val1, v)
+            } else if let ExprView::Fvar { fvar_id } = v.view() {
+                if !d.zeta_delta {
+                    return Ok(false);
+                }
+                let Some(val2) = fvar_get_value(meta(s), fvar_id)? else {
+                    return Ok(false);
+                };
+                is_def_eq_main(s, d, t, &val2)
+            } else {
+                is_def_eq_app(s, d, &t_fn, t, v)
+            }
+        }
+    }
+}
+
+/// `DefEqM.run unify zetaDelta mvarsNew mvarsToCheckType`'s context.
+fn def_eq_ctx(
+    s: &mut SymM<'_>,
+    unify: bool,
+    zeta_delta: bool,
+    mvars_new: Vec<MVarId>,
+    mvars_to_check_type: Vec<MVarId>,
+) -> DefEq {
+    let n = PersistentArrayExt::size(meta(s).lctx().decls());
+    DefEq {
+        unify,
+        zeta_delta,
+        lctx_initial_next_index: Nat::small(n),
+        mvars_new,
+        mvars_to_check_type,
+    }
+}
+
+/// `isDefEqS t s unify zetaDelta mvarsNew mvarsToCheckType`: structural definitional
+/// equality, with Miller pattern unification.
+pub fn is_def_eq_s(
+    s: &mut SymM<'_>,
+    t: &Expr,
+    v: &Expr,
+    unify: bool,
+    zeta_delta: bool,
+    mvars_new: Vec<MVarId>,
+    mvars_to_check_type: Vec<MVarId>,
+) -> Res<bool> {
+    let d = def_eq_ctx(s, unify, zeta_delta, mvars_new, mvars_to_check_type);
+    is_def_eq_main(s, &d, t, v)
+}
+
+// ----- Phase 2 and the entry points
+
+/// `noPending`.
+fn no_pending(u: &Unify<'_>) -> bool {
+    u.e_pending.is_empty() && u.u_pending.is_empty() && u.i_pending.is_empty()
+}
+
+/// `instantiateLevelParamsS e paramNames us`: shared without the checks (`e` may have loose
+/// bound variables).
+fn instantiate_level_params_s(
+    s: &mut SymM<'_>,
+    e: &Expr,
+    param_names: &lean_types::List<Name>,
+    us: &lean_types::List<Level>,
+) -> Res<Expr> {
+    let e2 = slean_meta::imports::expr_instantiate_level_params(e, param_names, us);
+    share_common_without_checks_fresh(s, e2)
+}
+
+/// A Rust vector as a Lean list.
+fn to_list<T: Value + Clone>(v: &[T]) -> lean_types::List<T> {
+    let mut l = lean_types::List::nil();
+    for x in v.iter().rev() {
+        l = lean_types::List::cons(x.clone(), l);
+    }
+    l
+}
+
+/// `MkPreResultResult` (private).
+enum PreResult {
+    Failed,
+    Success {
+        mvars_to_check_type: Vec<MVarId>,
+        inst_mvars: Vec<MVarId>,
+    },
+}
+
+/// `mkPreResult`: the assignments made arguments, a metavariable for each unassigned pattern
+/// variable (an instance synthesized when possible), the types to check checked.
+fn mk_pre_result(s: &mut SymM<'_>, u: &mut Unify<'_>) -> Res<PreResult> {
+    let mut us = Vec::with_capacity(u.u_assignment.len());
+    for a in u.u_assignment.clone() {
+        us.push(match a {
+            Some(v) => v,
+            None => slean_meta::imports::mk_fresh_level_mvar(meta(s))?,
+        });
+    }
+    let pattern = u.pattern;
+    let us_l = to_list(&us);
+    let level_params = pattern.level_params().clone();
+    let var_types = pattern.var_types().clone();
+    let e_assignment = u.e_assignment.clone();
+    let t_pending = u.t_pending.clone();
+    let mut args: Vec<Expr> = Vec::new();
+    let mut mvars_to_check_type = Vec::new();
+    let mut inst_mvars = Vec::new();
+    let var_type = |i: usize| match var_types.get(i) {
+        Some(t) => t.clone(),
+        None => {
+            lean_panic("Error: index out of bounds");
+            Expr::bvar(Nat::small(0))
+        }
+    };
+    for (i, a) in e_assignment.iter().enumerate() {
+        if let Some(val) = a {
+            if t_pending.contains(&i) {
+                let ty = instantiate_level_params_s(s, &var_type(i), &level_params, &us_l)?;
+                let ty = instantiate_rev_beta_s(s, &ty, &LArray::from_vec(args.clone()))?;
+                let val_type = slean_meta::imports::infer_type(meta(s), val.clone())?;
+                if !is_def_eq_types(meta(s), ty, val_type)? {
+                    return Ok(PreResult::Failed);
+                }
+            }
+            args.push(val.clone());
+        } else {
+            let ty = instantiate_level_params_s(s, &var_type(i), &level_params, &us_l)?;
+            let ty = instantiate_rev_beta_s(s, &ty, &LArray::from_vec(args.clone()))?;
+            if pattern_is_instance(pattern, i) {
+                let r = lean_calls::lean::meta::synth_instance::try_synth_instance(
+                    meta(s),
+                    ty.clone(),
+                    LOption::none(),
+                )?;
+                if let LOptionView::Some { a0 } = r.view() {
+                    let v = share_common(s, a0.clone())?;
+                    args.push(v);
+                    continue;
+                }
+            }
+            let mvar = slean_meta::imports::mk_fresh_expr_mvar(
+                meta(s),
+                Some(ty),
+                lean_types::lean::metavar_context::MetavarKind::Natural,
+                Name::anonymous(),
+            )?;
+            let mvar = share_common(s, mvar)?;
+            let id = mvar_id_bang(&mvar);
+            if pattern_is_instance(pattern, i) {
+                inst_mvars.push(id.clone());
+            }
+            if let Some(mask) = pattern.check_type_mask_q().get() {
+                let b = match mask.get(i) {
+                    Some(b) => b.get(),
+                    None => {
+                        lean_panic("Error: index out of bounds");
+                        false
+                    }
+                };
+                if b {
+                    mvars_to_check_type.push(id);
+                }
+            }
+            args.push(mvar);
+        }
+    }
+    u.args = args;
+    u.us = us;
+    Ok(PreResult::Success {
+        mvars_to_check_type,
+        inst_mvars,
+    })
+}
+
+/// `processPendingLevel`.
+fn process_pending_level(s: &mut SymM<'_>, u: &mut Unify<'_>) -> Res<bool> {
+    if u.u_pending.is_empty() {
+        return Ok(true);
+    }
+    let params = u.pattern.level_params().clone();
+    let us = to_list(&u.us);
+    for (l, v) in u.u_pending.clone() {
+        let l = lean_calls::lean::level::instantiate_params(l, params.clone(), us.clone());
+        if !is_level_def_eq_s(meta(s), &l, &v)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// `processPendingInst`.
+fn process_pending_inst(s: &mut SymM<'_>, u: &mut Unify<'_>) -> Res<bool> {
+    if u.i_pending.is_empty() {
+        return Ok(true);
+    }
+    let params = u.pattern.level_params().clone();
+    let us = to_list(&u.us);
+    let args = LArray::from_vec(u.args.clone());
+    for (t, v) in u.i_pending.clone() {
+        let t = instantiate_level_params_s(s, &t, &params, &us)?;
+        let t = instantiate_rev_beta_s(s, &t, &args)?;
+        if !is_def_eq_i(s, t, v)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// `processPendingExpr mvarsToCheckType`.
+fn process_pending_expr(
+    s: &mut SymM<'_>,
+    u: &mut Unify<'_>,
+    mvars_to_check_type: &[MVarId],
+) -> Res<bool> {
+    if u.e_pending.is_empty() {
+        return Ok(true);
+    }
+    let params = u.pattern.level_params().clone();
+    let us = to_list(&u.us);
+    let args = LArray::from_vec(u.args.clone());
+    let mvars_new = if u.unify {
+        Vec::new()
+    } else {
+        let mctx = meta(s).mctx();
+        u.args
+            .iter()
+            .filter_map(|a| match a.view() {
+                ExprView::Mvar { mvar_id } => match mctx.decls().find(mvar_id) {
+                    Some(decl) if *decl.index() >= u.mvar_counter_saved => Some(mvar_id.clone()),
+                    _ => None,
+                },
+                _ => None,
+            })
+            .collect()
+    };
+    let d = def_eq_ctx(
+        s,
+        u.unify,
+        u.zeta_delta,
+        mvars_new,
+        mvars_to_check_type.to_vec(),
+    );
+    for (t, v) in u.e_pending.clone() {
+        let t = instantiate_level_params_s(s, &t, &params, &us)?;
+        let t = instantiate_rev_beta_s(s, &t, &args)?;
+        if !is_def_eq_main(s, &d, &t, &v)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// `processPending mvarsToCheckType`.
+fn process_pending(
+    s: &mut SymM<'_>,
+    u: &mut Unify<'_>,
+    mvars_to_check_type: &[MVarId],
+) -> Res<bool> {
+    if no_pending(u) {
+        return Ok(true);
+    }
+    Ok(process_pending_level(s, u)?
+        && process_pending_inst(s, u)?
+        && process_pending_expr(s, u, mvars_to_check_type)?)
+}
+
+/// `main p e unify zetaDelta`.
+fn main(
+    s: &mut SymM<'_>,
+    p: &Pattern,
+    e: &Expr,
+    unify: bool,
+    zeta_delta: bool,
+) -> Res<Option<MatchUnifyResult>> {
+    // `UnifyM.run`.
+    let mvar_counter_saved = meta(s).mctx().mvar_counter().clone();
+    let mut u = Unify {
+        pattern: p,
+        unify,
+        zeta_delta,
+        mvar_counter_saved,
+        e_assignment: vec![None; p.var_types().len()],
+        u_assignment: vec![None; p.level_params().iter().count()],
+        e_pending: Vec::new(),
+        u_pending: Vec::new(),
+        i_pending: Vec::new(),
+        t_pending: Vec::new(),
+        us: Vec::new(),
+        args: Vec::new(),
+    };
+    if !process(s, &mut u, p.pattern(), e)? {
+        return Ok(None);
+    }
+    match mk_pre_result(s, &mut u)? {
+        PreResult::Failed => Ok(None),
+        PreResult::Success {
+            mvars_to_check_type,
+            inst_mvars,
+        } => {
+            if !process_pending(s, &mut u, &mvars_to_check_type)? {
+                return Ok(None);
+            }
+            let unresolved: Vec<MVarId> = inst_mvars
+                .into_iter()
+                .filter(|m| !mvar_is_assigned(meta(s), m))
+                .collect();
+            Ok(Some(MatchUnifyResult::mk(
+                to_list(&u.us),
+                LArray::from_vec(u.args),
+                LArray::from_vec(unresolved),
+            )))
+        }
+    }
+}
+
+/// `p.match? e zetaDelta`: purely syntactic matching (metavariables of `e` are atoms).
+pub fn pattern_match_q(
+    s: &mut SymM<'_>,
+    p: &Pattern,
+    e: &Expr,
+    zeta_delta: bool,
+) -> Res<Option<MatchUnifyResult>> {
+    main(s, p, e, false, zeta_delta)
+}
+
+/// `p.unify? e zetaDelta`: matching that may assign the metavariables of `e`.
+pub fn pattern_unify_q(
+    s: &mut SymM<'_>,
+    p: &Pattern,
+    e: &Expr,
+    zeta_delta: bool,
+) -> Res<Option<MatchUnifyResult>> {
+    main(s, p, e, true, zeta_delta)
+}
+
+/// `e.mvarId!`: the metavariable, or Lean's panic and `default` (the anonymous id).
+fn mvar_id_bang(e: &Expr) -> MVarId {
+    match e.view() {
+        ExprView::Mvar { mvar_id } => mvar_id.clone(),
+        _ => {
+            lean_panic("PANIC at Lean.Expr.mvarId! Lean.Expr:1021:14: mvar expected");
+            MVarId::mk(Name::anonymous())
+        }
+    }
+}
+
+/// `e.isApp`.
+fn is_app(e: &Expr) -> bool {
+    matches!(e.view(), ExprView::App { .. })
+}
+
+/// `e.consumeMData`.
+fn consume_m_data(e: &Expr) -> Expr {
+    let mut e = e.clone();
+    while let ExprView::Mdata { expr, .. } = e.view() {
+        let b = expr.clone();
+        e = b;
+    }
+    e
+}
+
+// ----- C entries (the compiled signatures' argument forms)
+
+/// `p.match? e zetaDelta`.
+pub fn entry_pattern_match_q(
+    s: &mut SymM<'_>,
+    p: Pattern,
+    e: Expr,
+    zeta_delta: bool,
+) -> Res<LOption<MatchUnifyResult>> {
+    Ok(LOption::from_option(pattern_match_q(
+        s, &p, &e, zeta_delta,
+    )?))
+}
+
+/// `p.unify? e zetaDelta`.
+pub fn entry_pattern_unify_q(
+    s: &mut SymM<'_>,
+    p: Pattern,
+    e: Expr,
+    zeta_delta: bool,
+) -> Res<LOption<MatchUnifyResult>> {
+    Ok(LOption::from_option(pattern_unify_q(
+        s, &p, &e, zeta_delta,
+    )?))
+}
+
+/// `isDefEqS t s unify zetaDelta mvarsNew mvarsToCheckType`.
+#[allow(clippy::too_many_arguments)]
+pub fn entry_is_def_eq_s(
+    s: &mut SymM<'_>,
+    t: Expr,
+    v: Expr,
+    unify: bool,
+    zeta_delta: bool,
+    mvars_new: LArray<MVarId>,
+    mvars_to_check_type: LArray<MVarId>,
+) -> Res<bool> {
+    is_def_eq_s(
+        s,
+        &t,
+        &v,
+        unify,
+        zeta_delta,
+        mvars_new.iter().cloned().collect(),
+        mvars_to_check_type.iter().cloned().collect(),
+    )
+}
+
+/// `isDefEqTypes α β`.
+pub fn entry_is_def_eq_types(m: &mut MetaM<'_>, a: Expr, b: Expr) -> Res<bool> {
+    is_def_eq_types(m, a, b)
+}

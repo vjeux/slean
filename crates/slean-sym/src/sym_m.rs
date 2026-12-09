@@ -40,7 +40,7 @@ use slean_core::rt::views::ExprExt;
 
 type Res<T> = Result<T, Exception>;
 /// `AlphaShareCommon.Cache`.
-type Cache = HashMap<ExprPtr, Expr>;
+pub(crate) type Cache = HashMap<ExprPtr, Expr>;
 
 name! {
     FALSE = "False",
@@ -312,6 +312,11 @@ pub fn repair_share_violation(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
     Ok(e)
 }
 
+/// `shareCommonWithoutChecks e` (the default empty cache).
+pub fn share_common_without_checks_fresh(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
+    share_common_without_checks(s, e, Cache::empty())
+}
+
 /// `shareCommonWithoutChecks e cache`: hash-consing without the invariant checks, reusing the
 /// results in `cache`.
 pub fn share_common_without_checks(s: &mut SymM<'_>, e: Expr, cache: Cache) -> Res<Expr> {
@@ -532,4 +537,91 @@ pub fn lctx_index_bang(
             Nat::small(0)
         }
     }
+}
+
+/// Runs `k` with the `MetaM` context replaced by `ctx` (`withTheReader Meta.Context`), the
+/// `SymM` layer unchanged.
+pub fn with_meta_ctx_sym<R>(
+    s: &mut SymM<'_>,
+    ctx: &lean_types::lean::meta::basic::Context,
+    k: impl FnOnce(&mut SymM<'_>) -> R,
+) -> R {
+    let mut s2 = s.map_inner(|m| m.rebind(ctx));
+    k(&mut s2)
+}
+
+/// `withNewFVar fvar type k` (private in `Lean/Meta/Basic.lean`) in `SymM`, on the extended
+/// context: `k fvar`, with `fvar` a new local instance when its type is a class.
+fn with_new_fvar_sym<R>(
+    s: &mut SymM<'_>,
+    fvar: Expr,
+    ty: Expr,
+    k: impl FnOnce(&mut SymM<'_>, Expr) -> Res<R>,
+) -> Res<R> {
+    use slean_meta::basic::{LocalDeclExt, MetaOps};
+    match meta(s).is_class(ty)? {
+        None => k(s, fvar),
+        Some(class_name) => {
+            let decl = meta(s).get_fvar_local_decl(&fvar)?;
+            if decl.is_implementation_detail() {
+                return k(s, fvar);
+            }
+            let m = meta(s);
+            let insts = m.local_instances().clone().push(
+                lean_types::lean::metavar_context::LocalInstance::mk(class_name, fvar.clone()),
+            );
+            let ctx = m.ctx().clone().with_local_instances(insts);
+            with_meta_ctx_sym(s, &ctx, |s| k(s, fvar))
+        }
+    }
+}
+
+/// `withLocalDecl n bi type k` in `SymM` (`k` gets the free variable itself, unshared).
+pub fn with_local_decl_sym<R>(
+    s: &mut SymM<'_>,
+    n: Name,
+    bi: lean_types::lean::expr::BinderInfo,
+    ty: Expr,
+    k: impl FnOnce(&mut SymM<'_>, Expr) -> Res<R>,
+) -> Res<R> {
+    use slean_meta::basic::MetaOps;
+    let m = meta(s);
+    let fvar_id = m.mk_fresh_fvar_id();
+    let lctx = lean_calls::lean::local_context::mk_local_decl(
+        m.lctx().clone(),
+        fvar_id.clone(),
+        n,
+        ty.clone(),
+        bi as u8,
+        0,
+    );
+    let ctx = m.ctx().clone().with_lctx(lctx);
+    let fvar = Expr::fvar(fvar_id);
+    with_meta_ctx_sym(s, &ctx, |s| with_new_fvar_sym(s, fvar, ty, k))
+}
+
+/// `withLetDecl n type val k nondep` in `SymM` (`k` gets the free variable itself, unshared).
+pub fn with_let_decl_sym<R>(
+    s: &mut SymM<'_>,
+    n: Name,
+    ty: Expr,
+    val: Expr,
+    nondep: bool,
+    k: impl FnOnce(&mut SymM<'_>, Expr) -> Res<R>,
+) -> Res<R> {
+    use slean_meta::basic::MetaOps;
+    let m = meta(s);
+    let fvar_id = m.mk_fresh_fvar_id();
+    let lctx = lean_calls::lean::local_context::mk_let_decl(
+        m.lctx().clone(),
+        fvar_id.clone(),
+        n,
+        ty.clone(),
+        val,
+        nondep,
+        0,
+    );
+    let ctx = m.ctx().clone().with_lctx(lctx);
+    let fvar = Expr::fvar(fvar_id);
+    with_meta_ctx_sym(s, &ctx, |s| with_new_fvar_sym(s, fvar, ty, k))
 }

@@ -114,10 +114,9 @@ pub fn post(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     call_simproc(d, &f, e)
 }
 
-/// `simp e` (the forward declaration `lean_sym_simp`).
+/// `simp e` (the forward declaration `lean_sym_simp`): `simpImpl`.
 pub fn simp(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
-    // `simpImpl` is still Lean's: through the `lean_sym_simp` export.
-    lean_calls::lean::meta::sym::simp::simp_m::simp_simp(d, e)
+    crate::simp::main::simp_impl(d, e)
 }
 
 /// `panic! msg` at a `SimpM` type: Lean's panic message, then `SimpM`'s `default`

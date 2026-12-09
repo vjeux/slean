@@ -32,6 +32,7 @@ pub mod loose_bvars_s;
 pub mod max_fvar;
 pub mod names;
 pub mod offset;
+pub mod pattern;
 pub mod proof_inst_info;
 pub mod reduce;
 pub mod replace_s;
