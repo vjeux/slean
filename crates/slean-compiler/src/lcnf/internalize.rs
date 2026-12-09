@@ -15,8 +15,8 @@ use lean_containers::hash_map::HashMapExt;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::compiler::lcnf::basic::{
-    Alt, AltView, Arg, ArgView, Cases, Code, CodeView, Decl, DeclValue, DeclValueView, FunDecl,
-    LetDecl, LetValue, LetValueView, Param, Purity,
+    Alt, AltView, Arg, ArgView, Cases, Code, CodeDecl, CodeDeclView, CodeView, Decl, DeclValue,
+    DeclValueView, FunDecl, LetDecl, LetValue, LetValueView, Param, Purity,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
@@ -467,6 +467,16 @@ impl Internalize<'_, '_> {
         };
         let sig = sig.clone().with_type(ty).with_params(params);
         Ok(decl.clone().with_to_signature(sig).with_value(value))
+    }
+
+    /// `internalizeCodeDecl` for the declarations of pure code (`let`, `fun`, `jp`).
+    pub(crate) fn internalize_code_decl(&mut self, d: &CodeDecl) -> Res<CodeDecl> {
+        Ok(match d.view() {
+            CodeDeclView::Let { decl } => CodeDecl::r#let(self.internalize_let_decl(decl)),
+            CodeDeclView::Fun { decl } => CodeDecl::fun(self.internalize_fun_decl(decl)?),
+            CodeDeclView::Jp { decl } => CodeDecl::jp(self.internalize_fun_decl(decl)?),
+            _ => unreachable!("internalizeCodeDecl: an impure declaration in pure code"),
+        })
     }
 }
 

@@ -1,0 +1,559 @@
+//! Port of `Lean.Compiler.LCNF.ExtractClosed` (`src/Lean/Compiler/LCNF/ExtractClosed.lean`): closed
+//! terms move to auxiliary `_closed` declarations, shared through the closed term cache. The
+//! decision cache is a Rust map; a closed term's dependencies are collected in Lean's order,
+//! duplicates included, and internalized in one run.
+
+use crate::lcnf::basic::{
+    FKey, alt_code, alt_update_code, attach_code_decls, code_update_alts, code_update_fun,
+    code_update_let, map_mono_m,
+};
+use crate::lcnf::depends_on::{FVarSet, code_depends_on};
+use crate::lcnf::internalize::Internalize;
+use lean_calls::lean::compiler::lcnf::{compiler_m, phase_ext, to_expr};
+use lean_containers::hash_map::HashMapExt;
+use lean_containers::key::Key;
+use lean_obj::{LArray, LString, Nat};
+use lean_types::init::prelude::Name;
+use lean_types::lean::compiler::inline_attrs::InlineAttributeKind;
+use lean_types::lean::compiler::lcnf::basic::{
+    Arg, ArgView, Code, CodeDecl, CodeDeclView, CodeView, Decl, DeclValue, DeclValueView, LetDecl,
+    LetValue, LetValueView, LitValueView, Param, Purity, Signature,
+};
+use lean_types::lean::declaration::ConstantInfoView;
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::{ExprView, FVarId};
+use lean_types::monad::CompilerM;
+use lean_types::prelude::*;
+use lean_types::{Boxed, List};
+use rustc_hash::{FxHashMap, FxHashSet};
+use slean_core::rt::core_m::CoreOps;
+
+type Res<T> = Result<T, Exception>;
+
+const PURE: u8 = Purity::Pure as u8;
+
+/// The `#[]` of `.const name [] #[]`, one closed term of the module.
+fn empty_args() -> LArray<Arg> {
+    crate::closed!(LArray<Arg>, LArray::new())
+}
+
+/// The variables a value's extraction visits, in order (`extractLetValue`).
+fn value_fvars(v: &LetValue) -> Vec<FVarId> {
+    let arg_fvar = |a: &Arg| match a.view() {
+        ArgView::Fvar { fvar_id } => Some(fvar_id.clone()),
+        _ => None,
+    };
+    match v.view() {
+        LetValueView::Const { args, .. } => args.iter().filter_map(arg_fvar).collect(),
+        LetValueView::Fvar { fvar_id, args } => {
+            let mut out = vec![fvar_id.clone()];
+            out.extend(args.iter().filter_map(arg_fvar));
+            out
+        }
+        LetValueView::Proj { r#struct, .. } => vec![r#struct.clone()],
+        LetValueView::Lit { .. } | LetValueView::Erased => Vec::new(),
+        _ => unreachable!("ExtractClosed: an impure value"),
+    }
+}
+
+/// `extractLetValue v |>.run {}`: the `let` declarations `v` depends on, each pushed before its
+/// own dependencies (a pre-order walk, without a visited set).
+fn extract_let_value(m: &mut CompilerM<'_>, v: &LetValue) -> Res<Vec<CodeDecl>> {
+    let mut out = Vec::new();
+    let mut stack: Vec<FVarId> = value_fvars(v).into_iter().rev().collect();
+    while let Some(f) = stack.pop() {
+        if let Some(ld) = compiler_m::find_let_decl_q(m, PURE, &f)?.get().cloned() {
+            stack.extend(value_fvars(ld.value()).into_iter().rev());
+            out.push(CodeDecl::r#let(ld));
+        }
+    }
+    Ok(out)
+}
+
+/// `isIrrelevantArg`.
+fn is_irrelevant_arg(a: &Arg) -> bool {
+    !matches!(a.view(), ArgView::Fvar { .. })
+}
+
+fn code_decl_fvar_id(d: &CodeDecl) -> FVarId {
+    match d.view() {
+        CodeDeclView::Let { decl } => decl.fvar_id().clone(),
+        CodeDeclView::Fun { decl } | CodeDeclView::Jp { decl } => decl.fvar_id().clone(),
+        _ => unreachable!("ExtractClosed: an impure declaration"),
+    }
+}
+
+/// `ExtractClosed.Context` and `State`.
+struct Extract<'d> {
+    base_name: Name,
+    scc_decls: &'d LArray<Decl>,
+    decls: Vec<Decl>,
+    fvar_decision_cache: FxHashMap<FKey, bool>,
+}
+
+impl Extract<'_> {
+    /// `shouldExtractLetValue`.
+    fn should_extract_let_value(
+        &mut self,
+        m: &mut CompilerM<'_>,
+        is_root: bool,
+        v: &LetValue,
+    ) -> Res<bool> {
+        match v.view() {
+            LetValueView::Lit { value } => Ok(match value.view() {
+                LitValueView::Str { .. } => true,
+                LitValueView::Nat { val: n } => !is_root || *n >= Nat::from_u64(1u64 << 63),
+                _ => !is_root,
+            }),
+            LetValueView::Erased => Ok(!is_root),
+            LetValueView::Const {
+                decl_name, args, ..
+            } => {
+                if self
+                    .scc_decls
+                    .iter()
+                    .any(|d| d.to_signature().name().key_eq(decl_name))
+                {
+                    return Ok(false);
+                }
+                if lean_calls::lean::compiler::never_extract_attr::has_never_extract_attribute(
+                    m.inner().env().clone(),
+                    decl_name.clone(),
+                ) {
+                    return Ok(false);
+                }
+                if is_root {
+                    let info = lean_calls::lean::environment::environment_find_q_(
+                        m.inner().env(),
+                        decl_name.clone(),
+                        false,
+                    );
+                    if let Some(info) = info.get() {
+                        let should_extract = match info.view() {
+                            ConstantInfoView::DefnInfo { val } => {
+                                matches!(
+                                    val.to_constant_val().r#type().view(),
+                                    ExprView::ForallE { .. }
+                                )
+                            }
+                            ConstantInfoView::CtorInfo { .. } => {
+                                !args.iter().all(is_irrelevant_arg)
+                            }
+                            _ => true,
+                        };
+                        if !should_extract {
+                            return Ok(false);
+                        }
+                    }
+                    if let Some(d) =
+                        phase_ext::get_mono_decl_q(m.inner_mut(), decl_name.clone())?.get()
+                    {
+                        if d.to_signature().params().is_empty() {
+                            return Ok(false);
+                        }
+                    }
+                }
+                for a in args.iter() {
+                    if !self.should_extract_arg(m, a)? {
+                        return Ok(false);
+                    }
+                }
+                Ok(true)
+            }
+            LetValueView::Fvar { fvar_id, args } => {
+                // `(← shouldExtractFVar fnVar) && (← args.allM shouldExtractArg)`: both run.
+                let f = self.should_extract_fvar(m, fvar_id)?;
+                let mut all = true;
+                for a in args.iter() {
+                    if !self.should_extract_arg(m, a)? {
+                        all = false;
+                        break;
+                    }
+                }
+                Ok(f && all)
+            }
+            LetValueView::Proj { r#struct, .. } => self.should_extract_fvar(m, r#struct),
+            _ => unreachable!("ExtractClosed: an impure value"),
+        }
+    }
+
+    /// `shouldExtractArg`.
+    fn should_extract_arg(&mut self, m: &mut CompilerM<'_>, a: &Arg) -> Res<bool> {
+        match a.view() {
+            ArgView::Fvar { fvar_id } => self.should_extract_fvar(m, fvar_id),
+            ArgView::Type { .. } | ArgView::Erased => Ok(true),
+        }
+    }
+
+    /// `shouldExtractFVar`, cached.
+    fn should_extract_fvar(&mut self, m: &mut CompilerM<'_>, f: &FVarId) -> Res<bool> {
+        if let Some(r) = self.fvar_decision_cache.get(&FKey(f.clone())) {
+            return Ok(*r);
+        }
+        let result = match compiler_m::find_let_decl_q(m, PURE, f)?.get().cloned() {
+            Some(ld) => self.should_extract_let_value(m, false, ld.value())?,
+            None => false,
+        };
+        self.fvar_decision_cache.insert(FKey(f.clone()), result);
+        Ok(result)
+    }
+
+    /// `searchArrayLiteral`: an `Array.push` chain from an initializer of its exact size, whose
+    /// intermediate arrays the continuation does not use.
+    fn search_array_literal(
+        &mut self,
+        m: &mut CompilerM<'_>,
+        decl: &LetDecl,
+        k: &Code,
+    ) -> Res<Option<(LetDecl, Code)>> {
+        let LetValueView::Const {
+            decl_name, args, ..
+        } = decl.value().view()
+        else {
+            return Ok(None);
+        };
+        if !is_const_name(decl_name, &["Array", "push"]) || args.len() != 3 {
+            return Ok(None);
+        }
+        let ArgView::Fvar { fvar_id: parent_id } = args_at(args, 1).view() else {
+            return Ok(None);
+        };
+        let Some(parent) = compiler_m::find_let_decl_q(m, PURE, parent_id)?
+            .get()
+            .cloned()
+        else {
+            return Ok(None);
+        };
+        let LetValueView::Const {
+            decl_name: pname,
+            args: pargs,
+            ..
+        } = parent.value().view()
+        else {
+            return Ok(None);
+        };
+        if !(is_const_name(pname, &["Array", "mkEmpty"])
+            || is_const_name(pname, &["Array", "emptyWithCapacity"]))
+            || pargs.len() != 2
+        {
+            return Ok(None);
+        }
+        let ArgView::Fvar { fvar_id: size_fvar } = args_at(pargs, 1).view() else {
+            return Ok(None);
+        };
+        let Some(size) = nat_lit(m, size_fvar)? else {
+            return Ok(None);
+        };
+        self.identify_chain(
+            m,
+            parent.fvar_id().clone(),
+            decl.clone(),
+            k.clone(),
+            size.to_u64().unwrap_or(u64::MAX),
+        )
+    }
+
+    /// `searchArrayLiteral.identifyChain` (a tail call: a loop). A size beyond `u64` cannot match
+    /// a chain, so it counts as `u64::MAX`.
+    fn identify_chain(
+        &mut self,
+        m: &mut CompilerM<'_>,
+        mut prev_array_id: FVarId,
+        mut decl: LetDecl,
+        mut k: Code,
+        mut size: u64,
+    ) -> Res<Option<(LetDecl, Code)>> {
+        let mut illegal: FVarSet = FxHashSet::default();
+        loop {
+            if size == 0 {
+                return Ok(None);
+            }
+            let next_size = size - 1;
+            let LetValueView::Const {
+                decl_name, args, ..
+            } = decl.value().view()
+            else {
+                return Ok(None);
+            };
+            if !is_const_name(decl_name, &["Array", "push"]) || args.len() != 3 {
+                return Ok(None);
+            }
+            let ArgView::Fvar { fvar_id: arr_id } = args_at(args, 1).view() else {
+                return Ok(None);
+            };
+            if !arr_id.key_eq(&prev_array_id) {
+                return Ok(None);
+            }
+            let elem = args_at(args, 2).clone();
+            if !self.should_extract_arg(m, &elem)? {
+                return Ok(None);
+            }
+            if next_size != 0 {
+                illegal.insert(FKey(decl.fvar_id().clone()));
+                let CodeView::Let {
+                    decl: next_decl,
+                    k: next_k,
+                } = k.view()
+                else {
+                    return Ok(None);
+                };
+                let (next_decl, next_k) = (next_decl.clone(), next_k.clone());
+                prev_array_id = decl.fvar_id().clone();
+                decl = next_decl;
+                k = next_k;
+                size = next_size;
+                continue;
+            }
+            let occurs_check = |d: LetDecl, k: Code, illegal: &FVarSet| {
+                if code_depends_on(illegal, &k) {
+                    None
+                } else {
+                    Some((d, k))
+                }
+            };
+            if let CodeView::Let {
+                decl: next_decl,
+                k: next_k,
+            } = k.view()
+            {
+                if let LetValueView::Const {
+                    decl_name: n,
+                    args: margs,
+                    ..
+                } = next_decl.value().view()
+                {
+                    if (is_const_name(n, &["ByteArray", "mk"])
+                        || is_const_name(n, &["FloatArray", "mk"]))
+                        && margs.len() == 1
+                    {
+                        if let ArgView::Fvar { fvar_id: array_id } = args_at(margs, 0).view() {
+                            if !array_id.key_eq(decl.fvar_id()) {
+                                return Ok(occurs_check(decl, k.clone(), &illegal));
+                            }
+                            illegal.insert(FKey(decl.fvar_id().clone()));
+                            return Ok(occurs_check(next_decl.clone(), next_k.clone(), &illegal));
+                        }
+                    }
+                }
+            }
+            return Ok(occurs_check(decl, k, &illegal));
+        }
+    }
+
+    /// `visitCode.performExtraction`.
+    fn perform_extraction(&mut self, m: &mut CompilerM<'_>, decl: &LetDecl) -> Res<Name> {
+        let mut decls = extract_let_value(m, decl.value())?;
+        decls.reverse();
+        decls.push(CodeDecl::r#let(decl.clone()));
+        let decls: Vec<CodeDecl> = {
+            let mut i = Internalize {
+                m: &mut *m,
+                pu: Purity::Pure,
+                subst: HashMapExt::empty(),
+                unique_idents: false,
+            };
+            decls
+                .iter()
+                .map(|d| i.internalize_code_decl(d))
+                .collect::<Res<_>>()?
+        };
+        let last = code_decl_fvar_id(decls.last().expect("the extracted declaration"));
+        let closed_code =
+            attach_code_decls(Purity::Pure, &LArray::from_vec(decls), Code::r#return(last));
+        let closed_expr = to_expr::code_to_expr(PURE, closed_code.clone(), &LArray::new());
+        let env = m.inner().env().clone();
+        if let Some(n) = lean_calls::lean::compiler::closed_term_cache::get_closed_term_name_q(
+            env.clone(),
+            &closed_expr,
+        )
+        .get()
+        .cloned()
+        {
+            compiler_m::erase_code(m, PURE, &closed_code)?;
+            return Ok(n);
+        }
+        let closed = crate::closed!(Name, Name::str(Name::anonymous(), LString::new("_closed")));
+        let idx = Nat::small(self.decls.len());
+        let name = lean_calls::init::prelude::name_append(
+            self.base_name.clone(),
+            lean_calls::init::meta::defs::append_index_after(closed, idx),
+        );
+        let env = lean_calls::lean::compiler::closed_term_cache::cache_closed_term_name(
+            env,
+            closed_expr,
+            name.clone(),
+        );
+        m.inner_mut().modify_env(|_| env);
+        let params = crate::closed!(LArray<Param>, LArray::new());
+        let noinline = crate::closed!(
+            lean_types::Option<Boxed<InlineAttributeKind>>,
+            lean_types::Option::some(Boxed::new(InlineAttributeKind::Noinline))
+        );
+        let sig = Signature::mk(
+            name.clone(),
+            List::nil(),
+            decl.r#type().clone(),
+            params,
+            true,
+        );
+        let d = Decl::mk(sig, DeclValue::code(closed_code), false, noinline);
+        crate::lcnf::phase_ext::decl_save_mono(m.inner_mut(), d.clone())?;
+        self.decls.push(d);
+        Ok(name)
+    }
+
+    /// `decl.updateValue (.const name [] #[])`.
+    fn replace_with_const(m: &mut CompilerM<'_>, decl: LetDecl, name: Name) -> Res<LetDecl> {
+        let ty = decl.r#type().clone();
+        compiler_m::update_let_decl_imp(
+            m,
+            PURE,
+            decl,
+            ty,
+            LetValue::r#const(name, List::nil(), empty_args()),
+        )
+    }
+
+    /// `visitCode`'s `let` case: the declaration to keep and the code to continue with.
+    fn visit_let(
+        &mut self,
+        m: &mut CompilerM<'_>,
+        decl: &LetDecl,
+        k: &Code,
+    ) -> Res<(LetDecl, Code)> {
+        if let LetValueView::Const {
+            decl_name, args, ..
+        } = decl.value().view()
+        {
+            if (is_const_name(decl_name, &["Array", "mkEmpty"])
+                || is_const_name(decl_name, &["Array", "emptyWithCapacity"]))
+                && args.len() == 2
+            {
+                if let ArgView::Fvar { fvar_id: size_id } = args_at(args, 1).view() {
+                    if let Some(n) = nat_lit(m, size_id)? {
+                        if n.is_zero() {
+                            let name = self.perform_extraction(m, decl)?;
+                            return Ok((
+                                Self::replace_with_const(m, decl.clone(), name)?,
+                                k.clone(),
+                            ));
+                        }
+                        // A non-empty initializer is not extracted on its own.
+                        return Ok((decl.clone(), k.clone()));
+                    }
+                }
+            }
+        }
+        // `visitLetDefault`.
+        if let Some((d, k2)) = self.search_array_literal(m, decl, k)? {
+            let name = self.perform_extraction(m, &d)?;
+            return Ok((Self::replace_with_const(m, d, name)?, k2));
+        }
+        if self.should_extract_let_value(m, true, decl.value())? {
+            let name = self.perform_extraction(m, decl)?;
+            return Ok((Self::replace_with_const(m, decl.clone(), name)?, k.clone()));
+        }
+        Ok((decl.clone(), k.clone()))
+    }
+
+    /// `visitCode`: a `let` is decided before its continuation is visited.
+    fn visit_code(&mut self, m: &mut CompilerM<'_>, code: &Code) -> Res<Code> {
+        enum Pending {
+            Let(Code, LetDecl),
+            Fun(Code, lean_types::lean::compiler::lcnf::basic::FunDecl),
+        }
+        let mut pending = Vec::new();
+        let mut c = code.clone();
+        let mut k = loop {
+            match c.view() {
+                CodeView::Let { decl, k } => {
+                    let (d, k2) = self.visit_let(m, decl, k)?;
+                    pending.push(Pending::Let(c.clone(), d));
+                    c = k2;
+                }
+                CodeView::Fun { decl, k } | CodeView::Jp { decl, k } => {
+                    let value = self.visit_code(m, decl.value())?;
+                    let (ty, params) = (decl.r#type().clone(), decl.params().clone());
+                    let d =
+                        compiler_m::update_fun_decl_imp(m, PURE, decl.clone(), ty, params, value)?;
+                    pending.push(Pending::Fun(c.clone(), d));
+                    let k = k.clone();
+                    c = k;
+                }
+                CodeView::Cases { cases } => {
+                    let alts = map_mono_m(cases.alts(), |alt| {
+                        Ok(alt_update_code(alt, self.visit_code(m, alt_code(alt))?))
+                    })?;
+                    break code_update_alts(&c, alts);
+                }
+                CodeView::Jmp { .. } | CodeView::Return { .. } | CodeView::Unreach { .. } => {
+                    break c.clone();
+                }
+                _ => unreachable!("ExtractClosed: impure code"),
+            }
+        };
+        while let Some(p) = pending.pop() {
+            k = match p {
+                Pending::Let(node, decl) => code_update_let(&node, decl, k),
+                Pending::Fun(node, decl) => code_update_fun(&node, decl, k),
+            };
+        }
+        Ok(k)
+    }
+}
+
+/// The `i`th argument of an application whose length was checked.
+fn args_at(args: &LArray<Arg>, i: usize) -> &Arg {
+    args.get(i).expect("an argument within the checked length")
+}
+
+/// Whether `n` is the name `parts` (`` `Array.push `` is `["Array", "push"]`).
+fn is_const_name(n: &Name, parts: &[&str]) -> bool {
+    use lean_types::init::prelude::NameView;
+    let mut n = n;
+    for part in parts.iter().rev() {
+        match n.view() {
+            NameView::Str { pre, str } if str.as_str() == *part => n = pre,
+            _ => return false,
+        }
+    }
+    matches!(n.view(), NameView::Anonymous)
+}
+
+/// `findLetValue?` as a `Nat` literal.
+fn nat_lit(m: &mut CompilerM<'_>, f: &FVarId) -> Res<Option<Nat>> {
+    let Some(ld) = compiler_m::find_let_decl_q(m, PURE, f)?.get().cloned() else {
+        return Ok(None);
+    };
+    if let LetValueView::Lit { value } = ld.value().view() {
+        if let LitValueView::Nat { val: n } = value.view() {
+            return Ok(Some(n.clone()));
+        }
+    }
+    Ok(None)
+}
+
+/// `Lean.Compiler.LCNF.Decl.extractClosed`: the closed terms' declarations, then `decl`.
+pub fn decl_extract_closed(
+    m: &mut CompilerM<'_>,
+    decl: Decl,
+    scc_decls: LArray<Decl>,
+) -> Res<LArray<Decl>> {
+    let mut s = Extract {
+        base_name: decl.to_signature().name().clone(),
+        scc_decls: &scc_decls,
+        decls: Vec::new(),
+        fvar_decision_cache: FxHashMap::default(),
+    };
+    let value = match decl.value().view() {
+        DeclValueView::Code { code } => DeclValue::code(s.visit_code(m, code)?),
+        DeclValueView::Extern { .. } => decl.value().clone(),
+    };
+    let mut decl = decl.clone().with_value(value);
+    let mut decls = std::mem::take(&mut s.decls);
+    if !decls.is_empty() {
+        decl = crate::lcnf::elim_dead::decl_elim_dead_vars(m, Purity::Pure, decl)?;
+    }
+    decls.push(decl);
+    Ok(LArray::from_vec(decls))
+}

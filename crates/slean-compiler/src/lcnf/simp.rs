@@ -41,6 +41,7 @@ use lean_types::{Boxed, List};
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_core::rt::core_m::CoreOps;
 
+mod jp_cases;
 mod main;
 pub use main::decl_simp;
 
@@ -136,8 +137,7 @@ struct Simp {
     /// `inlineStack`, the innermost last.
     inline_stack: Vec<Name>,
     inline_stack_occs: FxHashMap<NameKey, usize>,
-    discr_ctor_map: FxHashMap<FKey, CtorInfo>,
-    ctor_discr_map: FxHashMap<ExprKey, FVarId>,
+    discr: Discr,
     subst: HashMap<FVarId, Arg>,
     used: FxHashSet<FKey>,
     /// `Renaming` (`FVarIdMap Name`: a `Std.TreeMap` ordered by `Name.quickCmp` on the names).
@@ -306,8 +306,7 @@ impl Simp {
             config,
             inline_stack: Vec::new(),
             inline_stack_occs: FxHashMap::default(),
-            discr_ctor_map: FxHashMap::default(),
-            ctor_discr_map: FxHashMap::default(),
+            discr: Discr::default(),
             subst: HashMapExt::empty(),
             used: FxHashSet::default(),
             binder_renaming: TreeMapExt::empty(),
@@ -708,6 +707,58 @@ impl Simp {
 
     /// `findCtor?`.
     fn find_ctor(&self, m: &mut CompilerM<'_>, f: &FVarId) -> Res<Option<CtorInfo>> {
+        self.discr.find_ctor(m, f)
+    }
+
+    /// `withDiscrCtor`: `x` knowing `discr = ctorName fields` (restored afterwards).
+    fn with_discr_ctor<R>(
+        &mut self,
+        m: &mut CompilerM<'_>,
+        discr: &FVarId,
+        ctor_name: &Name,
+        fields: &LArray<Param>,
+        x: impl FnOnce(&mut Self, &mut CompilerM<'_>) -> Res<R>,
+    ) -> Res<R> {
+        let saved = self.discr.enter(m, discr, ctor_name, fields)?;
+        let r = x(self, m);
+        self.discr.exit(saved);
+        r
+    }
+
+    /// `simpCtorDiscrCore?`.
+    fn simp_ctor_discr_core(&self, m: &mut CompilerM<'_>, e: &Expr) -> Res<Option<FVarId>> {
+        let Some(discr) = self.discr.ctor_discr_map.get(&ExprKey(e.clone())).cloned() else {
+            return Ok(None);
+        };
+        let discr_type = compiler_m::get_type(m, discr.clone())?;
+        let e_type = infer_type::lcnf_infer_type(m, e.clone())?;
+        if !infer_type::eqv_types(discr_type, e_type) {
+            return Ok(None);
+        }
+        Ok(Some(discr))
+    }
+}
+
+/// `DiscrM`'s context (`Simp/DiscrM.lean`): what each discriminant is known to be in the current
+/// alternative, and the discriminant each such constructor application stands for. Both maps are
+/// scoped as `withReader` scopes them.
+#[derive(Default)]
+struct Discr {
+    discr_ctor_map: FxHashMap<FKey, CtorInfo>,
+    ctor_discr_map: FxHashMap<ExprKey, FVarId>,
+}
+
+/// The entries `Discr::enter` replaced, for `Discr::exit`.
+struct DiscrSaved {
+    dkey: FKey,
+    saved_info: Option<CtorInfo>,
+    ekey: Option<ExprKey>,
+    saved_discr: Option<FVarId>,
+}
+
+impl Discr {
+    /// `findCtor?`.
+    fn find_ctor(&self, m: &mut CompilerM<'_>, f: &FVarId) -> Res<Option<CtorInfo>> {
         if let Some(info) = self.discr_ctor_map.get(&FKey(f.clone())) {
             return Ok(Some(info.clone()));
         }
@@ -731,16 +782,15 @@ impl Simp {
         })
     }
 
-    /// `withDiscrCtor`: `x` knowing `discr = ctorName fields` (restored afterwards).
-    fn with_discr_ctor<R>(
+    /// `withDiscrCtor`'s `updateCtx`: the maps knowing `discr = ctorName fields`, until `exit`.
+    fn enter(
         &mut self,
         m: &mut CompilerM<'_>,
         discr: &FVarId,
         ctor_name: &Name,
         fields: &LArray<Param>,
-        x: impl FnOnce(&mut Self, &mut CompilerM<'_>) -> Res<R>,
-    ) -> Res<R> {
-        // `updateCtx` (`getConstInfoCtor`: `isCtor?` or "is not a constructor").
+    ) -> Res<DiscrSaved> {
+        // `getConstInfoCtor`: `isCtor?` or "is not a constructor".
         let Some(ctor_val) = find_ctor_val(m, ctor_name) else {
             let msg = slean_core::m!(
                 "`",
@@ -756,7 +806,7 @@ impl Simp {
         let discr_type = compiler_m::get_type(m, discr.clone())?;
         let ind_info = get_ind_info(m, &discr_type, ctor_val.induct())?;
         let dkey = FKey(discr.clone());
-        let (saved_info, ekey, saved_discr) = match ind_info {
+        Ok(match ind_info {
             Some((us, params)) => {
                 let ctor_args: LArray<Arg> = params.into_iter().chain(field_args).collect();
                 let ctor = LetValue::r#const(
@@ -773,7 +823,12 @@ impl Simp {
                     PURE, ctor,
                 ));
                 let saved_discr = self.ctor_discr_map.insert(ekey.clone(), discr.clone());
-                (saved_info, Some(ekey), saved_discr)
+                DiscrSaved {
+                    dkey,
+                    saved_info,
+                    ekey: Some(ekey),
+                    saved_discr,
+                }
             }
             None => {
                 let args: LArray<Arg> =
@@ -784,34 +839,29 @@ impl Simp {
                     val: ctor_val.clone(),
                     args,
                 };
-                (self.discr_ctor_map.insert(dkey.clone(), info), None, None)
+                let saved_info = self.discr_ctor_map.insert(dkey.clone(), info);
+                DiscrSaved {
+                    dkey,
+                    saved_info,
+                    ekey: None,
+                    saved_discr: None,
+                }
             }
+        })
+    }
+
+    /// The maps as they were before the matching `enter`.
+    fn exit(&mut self, s: DiscrSaved) {
+        match s.saved_info {
+            Some(v) => self.discr_ctor_map.insert(s.dkey, v),
+            None => self.discr_ctor_map.remove(&s.dkey),
         };
-        let r = x(self, m);
-        match saved_info {
-            Some(v) => self.discr_ctor_map.insert(dkey, v),
-            None => self.discr_ctor_map.remove(&dkey),
-        };
-        if let Some(ekey) = ekey {
-            match saved_discr {
+        if let Some(ekey) = s.ekey {
+            match s.saved_discr {
                 Some(v) => self.ctor_discr_map.insert(ekey, v),
                 None => self.ctor_discr_map.remove(&ekey),
             };
         }
-        r
-    }
-
-    /// `simpCtorDiscrCore?`.
-    fn simp_ctor_discr_core(&self, m: &mut CompilerM<'_>, e: &Expr) -> Res<Option<FVarId>> {
-        let Some(discr) = self.ctor_discr_map.get(&ExprKey(e.clone())).cloned() else {
-            return Ok(None);
-        };
-        let discr_type = compiler_m::get_type(m, discr.clone())?;
-        let e_type = infer_type::lcnf_infer_type(m, e.clone())?;
-        if !infer_type::eqv_types(discr_type, e_type) {
-            return Ok(None);
-        }
-        Ok(Some(discr))
     }
 }
 

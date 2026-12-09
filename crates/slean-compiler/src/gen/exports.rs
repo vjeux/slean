@@ -843,6 +843,50 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_compiler_lcnf_extractclosed = "Lean.Compiler.LCNF.ExtractClosed";
+    initializers runtime_initialize_Lean_Compiler_LCNF_ExtractClosed, meta_initialize_Lean_Compiler_LCNF_ExtractClosed, initialize_Lean_Compiler_LCNF_ExtractClosed;
+    imports [
+        Lean_Compiler_ClosedTermCache: runtime_initialize_Lean_Compiler_ClosedTermCache, initialize_Lean_Compiler_ClosedTermCache;
+        Lean_Compiler_NeverExtractAttr: runtime_initialize_Lean_Compiler_NeverExtractAttr, initialize_Lean_Compiler_NeverExtractAttr;
+        Lean_Compiler_LCNF_Internalize: runtime_initialize_Lean_Compiler_LCNF_Internalize, initialize_Lean_Compiler_LCNF_Internalize;
+        Lean_Compiler_LCNF_ToExpr: runtime_initialize_Lean_Compiler_LCNF_ToExpr, initialize_Lean_Compiler_LCNF_ToExpr;
+        Lean_Compiler_LCNF_ElimDead: runtime_initialize_Lean_Compiler_LCNF_ElimDead, initialize_Lean_Compiler_LCNF_ElimDead;
+        Lean_Compiler_LCNF_DependsOn: runtime_initialize_Lean_Compiler_LCNF_DependsOn, initialize_Lean_Compiler_LCNF_DependsOn;
+        Init_Data_FloatArray_Basic: runtime_initialize_Init_Data_FloatArray_Basic, initialize_Init_Data_FloatArray_Basic;
+    ];
+    phases runtime [runtime_initialize_Lean_Compiler_ClosedTermCache, runtime_initialize_Lean_Compiler_NeverExtractAttr, runtime_initialize_Lean_Compiler_LCNF_Internalize, runtime_initialize_Lean_Compiler_LCNF_ToExpr, runtime_initialize_Lean_Compiler_LCNF_ElimDead, runtime_initialize_Lean_Compiler_LCNF_DependsOn] meta [runtime_initialize_Init_Data_FloatArray_Basic];
+    forward [
+        l_Lean_Compiler_LCNF_ExtractClosed_extractArg(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.ExtractClosed.extractArg def (@& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_ExtractClosed_extractArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.ExtractClosed.extractArg (boxed)
+        l_Lean_Compiler_LCNF_ExtractClosed_extractFVar(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.ExtractClosed.extractFVar def (@& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_ExtractClosed_extractFVar___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.ExtractClosed.extractFVar (boxed)
+        l_Lean_Compiler_LCNF_ExtractClosed_extractLetValue(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.ExtractClosed.extractLetValue def (@& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_ExtractClosed_extractLetValue___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.ExtractClosed.extractLetValue (boxed)
+        l_Lean_Compiler_LCNF_ExtractClosed_isIrrelevantArg(O) -> u8; // Lean.Compiler.LCNF.ExtractClosed.isIrrelevantArg def (@& TObject) : UInt8
+        l_Lean_Compiler_LCNF_ExtractClosed_isIrrelevantArg___boxed(O) -> O; // Lean.Compiler.LCNF.ExtractClosed.isIrrelevantArg (boxed)
+        l_Lean_Compiler_LCNF_ExtractClosed_searchArrayLiteral(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.ExtractClosed.searchArrayLiteral def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_ExtractClosed_searchArrayLiteral___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.ExtractClosed.searchArrayLiteral (boxed)
+        l_Lean_Compiler_LCNF_ExtractClosed_shouldExtractArg(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.ExtractClosed.shouldExtractArg def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_ExtractClosed_shouldExtractArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.ExtractClosed.shouldExtractArg (boxed)
+        l_Lean_Compiler_LCNF_ExtractClosed_shouldExtractFVar(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.ExtractClosed.shouldExtractFVar def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_ExtractClosed_shouldExtractFVar___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.ExtractClosed.shouldExtractFVar (boxed)
+        l_Lean_Compiler_LCNF_ExtractClosed_shouldExtractLetValue(u8, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.ExtractClosed.shouldExtractLetValue def (UInt8, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_ExtractClosed_shouldExtractLetValue___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.ExtractClosed.shouldExtractLetValue (boxed)
+        l_Lean_Compiler_LCNF_ExtractClosed_visitCode(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.ExtractClosed.visitCode def (Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_ExtractClosed_visitCode___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.ExtractClosed.visitCode (boxed)
+        l_Lean_Compiler_LCNF_ExtractClosed_visitDecl(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.ExtractClosed.visitDecl def (Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_ExtractClosed_visitDecl___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.ExtractClosed.visitDecl (boxed)
+    ];
+    aliases [l_Lean_Compiler_LCNF_extractClosed];
+    globals [];
+    scalar_globals [];
+    port "Lean.Compiler.LCNF.Decl.extractClosed" = crate::lcnf::extract_closed::decl_extract_closed {
+        fn l_Lean_Compiler_LCNF_Decl_extractClosed(x0: lean_types::lean::compiler::lcnf::basic::Decl, x1: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl> via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_Decl_extractClosed___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_compiler_lcnf_floatletin = "Lean.Compiler.LCNF.FloatLetIn";
     initializers runtime_initialize_Lean_Compiler_LCNF_FloatLetIn, meta_initialize_Lean_Compiler_LCNF_FloatLetIn, initialize_Lean_Compiler_LCNF_FloatLetIn;
     imports [
@@ -958,6 +1002,53 @@ lean_obj::export! {
     port "Lean.Compiler.LCNF.Decl.internalize" = crate::lcnf::internalize::decl_internalize {
         fn l_Lean_Compiler_LCNF_Decl_internalize(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::Decl, x2: lean_obj::Obj, x3: bool, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::compiler::lcnf::basic::Decl via lean_types::monad::CompilerM<'_>;
         boxed l_Lean_Compiler_LCNF_Decl_internalize___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_compiler_lcnf_lambdalifting = "Lean.Compiler.LCNF.LambdaLifting";
+    initializers runtime_initialize_Lean_Compiler_LCNF_LambdaLifting, meta_initialize_Lean_Compiler_LCNF_LambdaLifting, initialize_Lean_Compiler_LCNF_LambdaLifting;
+    imports [
+        Lean_Compiler_LCNF_Closure: runtime_initialize_Lean_Compiler_LCNF_Closure, initialize_Lean_Compiler_LCNF_Closure;
+        Lean_Compiler_LCNF_MonadScope: runtime_initialize_Lean_Compiler_LCNF_MonadScope, initialize_Lean_Compiler_LCNF_MonadScope;
+        Lean_Compiler_LCNF_Level: runtime_initialize_Lean_Compiler_LCNF_Level, initialize_Lean_Compiler_LCNF_Level;
+        Lean_Compiler_LCNF_AuxDeclCache: runtime_initialize_Lean_Compiler_LCNF_AuxDeclCache, initialize_Lean_Compiler_LCNF_AuxDeclCache;
+    ];
+    phases runtime [runtime_initialize_Lean_Compiler_LCNF_Closure, runtime_initialize_Lean_Compiler_LCNF_MonadScope, runtime_initialize_Lean_Compiler_LCNF_Level, runtime_initialize_Lean_Compiler_LCNF_AuxDeclCache] meta [];
+    forward [
+        l_Lean_Compiler_LCNF_LambdaLifting_etaContractibleDecl_x3f(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LambdaLifting.etaContractibleDecl? def (Object, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_LambdaLifting_etaContractibleDecl_x3f___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LambdaLifting.etaContractibleDecl? (boxed)
+        l_Lean_Compiler_LCNF_LambdaLifting_hasInstParam(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LambdaLifting.hasInstParam def (@& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_LambdaLifting_hasInstParam___boxed(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LambdaLifting.hasInstParam (boxed)
+        l_Lean_Compiler_LCNF_LambdaLifting_main(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LambdaLifting.main def (Object, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_LambdaLifting_main___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LambdaLifting.main (boxed)
+        l_Lean_Compiler_LCNF_LambdaLifting_mkAuxDecl(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LambdaLifting.mkAuxDecl def (Object, Object, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_LambdaLifting_mkAuxDeclName(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LambdaLifting.mkAuxDeclName def (@& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_LambdaLifting_mkAuxDeclName___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LambdaLifting.mkAuxDeclName (boxed)
+        l_Lean_Compiler_LCNF_LambdaLifting_mkAuxDeclName___redArg(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LambdaLifting.mkAuxDeclName._redArg def (@& Object, @& TObject, @& Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_LambdaLifting_mkAuxDeclName___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LambdaLifting.mkAuxDeclName._redArg (boxed)
+        l_Lean_Compiler_LCNF_LambdaLifting_mkAuxDecl___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LambdaLifting.mkAuxDecl (boxed)
+        l_Lean_Compiler_LCNF_LambdaLifting_mkAuxDecl___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LambdaLifting.mkAuxDecl._redArg def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_LambdaLifting_mkAuxDecl___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LambdaLifting.mkAuxDecl._redArg (boxed)
+        l_Lean_Compiler_LCNF_LambdaLifting_replaceFunDecl(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LambdaLifting.replaceFunDecl def (@& Object, TObject, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_LambdaLifting_replaceFunDecl___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LambdaLifting.replaceFunDecl (boxed)
+        l_Lean_Compiler_LCNF_LambdaLifting_replaceFunDecl___redArg(O, O, O) -> O; // Lean.Compiler.LCNF.LambdaLifting.replaceFunDecl._redArg def (@& Object, TObject, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_LambdaLifting_replaceFunDecl___redArg___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.LambdaLifting.replaceFunDecl._redArg (boxed)
+        l_Lean_Compiler_LCNF_LambdaLifting_shouldLift(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LambdaLifting.shouldLift def (@& Object, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_LambdaLifting_shouldLift___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LambdaLifting.shouldLift (boxed)
+        l_Lean_Compiler_LCNF_LambdaLifting_shouldLift___redArg(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LambdaLifting.shouldLift._redArg def (@& Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_LambdaLifting_shouldLift___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LambdaLifting.shouldLift._redArg (boxed)
+        l_Lean_Compiler_LCNF_LambdaLifting_visitCode(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LambdaLifting.visitCode def (Object, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_LambdaLifting_visitCode___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LambdaLifting.visitCode (boxed)
+        l_Lean_Compiler_LCNF_LambdaLifting_visitFunDecl(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LambdaLifting.visitFunDecl def (Object, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_LambdaLifting_visitFunDecl___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LambdaLifting.visitFunDecl (boxed)
+    ];
+    aliases [l_Lean_Compiler_LCNF_eagerLambdaLifting, l_Lean_Compiler_LCNF_lambdaLifting];
+    globals [];
+    scalar_globals [];
+    port "Lean.Compiler.LCNF.Decl.lambdaLifting" = crate::lcnf::lambda_lifting::decl_lambda_lifting {
+        fn l_Lean_Compiler_LCNF_Decl_lambdaLifting(x0: lean_types::lean::compiler::lcnf::basic::Decl, x1: bool, x2: bool, x3: lean_types::init::prelude::Name, x4: bool, x5: lean_obj::Nat, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl> via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_Decl_lambdaLifting___boxed;
     }
 }
 
@@ -1317,5 +1408,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_compiler_lcnf_alphaeqv, lean_compiler_lcnf_basic, lean_compiler_lcnf_cse, lean_compiler_lcnf_elimdead, lean_compiler_lcnf_elimdeadbranches, lean_compiler_lcnf_floatletin, lean_compiler_lcnf_internalize, lean_compiler_lcnf_phaseext, lean_compiler_lcnf_pullfundecls, lean_compiler_lcnf_pushproj, lean_compiler_lcnf_reducearity, lean_compiler_lcnf_reducejparity, lean_compiler_lcnf_renaming, lean_compiler_lcnf_simp, lean_compiler_lcnf_structprojcases];
+    entry_points [lean_compiler_lcnf_alphaeqv, lean_compiler_lcnf_basic, lean_compiler_lcnf_cse, lean_compiler_lcnf_elimdead, lean_compiler_lcnf_elimdeadbranches, lean_compiler_lcnf_extractclosed, lean_compiler_lcnf_floatletin, lean_compiler_lcnf_internalize, lean_compiler_lcnf_lambdalifting, lean_compiler_lcnf_phaseext, lean_compiler_lcnf_pullfundecls, lean_compiler_lcnf_pushproj, lean_compiler_lcnf_reducearity, lean_compiler_lcnf_reducejparity, lean_compiler_lcnf_renaming, lean_compiler_lcnf_simp, lean_compiler_lcnf_structprojcases];
 }

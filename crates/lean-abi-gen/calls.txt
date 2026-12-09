@@ -151,6 +151,8 @@ Lean.Compiler.LCNF.Simp
 Lean.Compiler.LCNF.Simp.DiscrM
 Lean.Compiler.NeverExtractAttr
 Lean.Compiler.LCNF.ToExpr
+Lean.Compiler.LCNF.AuxDeclCache
+Lean.Compiler.ClosedTermCache
 Lean.Meta.Tactic.Grind.Arith.Linear.StructId
 Lean.ToExpr
 # Elaborator core's DiscrTree queries: isRecCore, getReducibilityStatusCore, Name.quickLt,

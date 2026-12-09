@@ -10,13 +10,17 @@ pub mod lcnf {
     pub mod alpha_eqv;
     pub mod basic;
     pub mod bind;
+    pub mod closure;
     pub mod compiler_m;
     pub mod cse;
+    pub mod depends_on;
     pub mod elim_dead;
     pub mod elim_dead_branches;
+    pub mod extract_closed;
     pub mod float_let_in;
     pub mod fvar_util;
     pub mod internalize;
+    pub mod lambda_lifting;
     pub mod phase_ext;
     pub mod pull_fun_decls;
     pub mod push_proj;
