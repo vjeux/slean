@@ -9,3 +9,6 @@ Lean.PrettyPrinter.Delaborator.delabRic = delab_builtins::entries9::delab_ric
 Lean.PrettyPrinter.Delaborator.delabRio = delab_builtins::entries9::delab_rio
 Lean.PrettyPrinter.Delaborator.delabRii = delab_builtins::entries9::delab_rii
 Lean.PrettyPrinter.Delaborator.delabRange = delab_builtins::entries9::delab_range
+Lean.PrettyPrinter.Delaborator.delabNameMkStr = delab_builtins::entries10::delab_name_mk_str
+Lean.PrettyPrinter.Delaborator.delabNameMkNum = delab_builtins::entries10::delab_name_mk_num
+Lean.PrettyPrinter.Delaborator.delabSorry = delab_builtins::entries10::delab_sorry

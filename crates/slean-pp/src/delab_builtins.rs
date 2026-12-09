@@ -1406,3 +1406,124 @@ pub mod entries9 {
         super::delab_range(m)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Names and sorry
+
+/// `mkNode ``Lean.Parser.Term.quotedName #[Syntax.mkNameLit s!"`{n}"]`.
+fn quoted_name(n: &Name) -> Syntax {
+    let s = format!(
+        "`{}",
+        lean_calls::init::data::to_string::name::to_string(n.clone(), true).as_str()
+    );
+    let lit = lean_calls::init::meta::defs::mk_name_lit(LString::new(&s), none_info());
+    Syntax::node(
+        none_info(),
+        term_kind("quotedName"),
+        LArray::from_vec(vec![lit.raw().clone()]),
+    )
+}
+
+/// `delabNameMkStr` (and `delabNameMkNum`): a name literal.
+pub fn delab_name_mk_str(m: &mut DelabM<'_>) -> RS {
+    if !opt(m, crate::delab_options::get_pp_notation)? {
+        return failure(m);
+    }
+    match lean_calls::lean::util::recognizers::name_q(get_expr(m)).get() {
+        Some(n) => Ok(TSyntax::mk(quoted_name(n))),
+        None => failure(m),
+    }
+}
+
+fn sorry_node(info: &SourceInfo) -> Syntax {
+    node(info, term_kind("sorry"), vec![atom(info, "sorry")])
+}
+
+/// `delabSorry`: `sorry`, with its source position under `pp.sorrySource`.
+pub fn delab_sorry(m: &mut DelabM<'_>) -> RS {
+    use lean_types::lean::data::declaration_range::{DeclarationLocationApi, DeclarationRangeApi};
+    use lean_types::lean::data::position::PositionApi;
+    use lean_types::lean::meta::sorry::SorryLabelViewApi;
+    if !opt(m, crate::delab_options::get_pp_notation)?
+        || opt(m, crate::delab_options::get_pp_explicit)?
+    {
+        return failure(m);
+    }
+    if lean_calls::lean::expr::get_app_num_args(&get_expr(m)) < Nat::small(2) {
+        return failure(m);
+    }
+    let sorry_source = opt(m, crate::delab_options::get_pp_sorry_source)?;
+    let Some(view) = lean_calls::lean::meta::sorry::is_labeled_sorry_q(&get_expr(m))
+        .get()
+        .cloned()
+    else {
+        return with_over_app_fn(m, 2, |m| Ok(TSyntax::mk(sorry_node(&ref_info(m)))));
+    };
+    with_over_app_fn(m, 3, move |m| {
+        let Some(loc) = view.module_q().get().cloned() else {
+            return Ok(TSyntax::mk(sorry_node(&ref_info(m))));
+        };
+        let (stx, explicit) = if sorry_source || opt(m, crate::delab_options::get_pp_sorry_source)?
+        {
+            let pos = loc.range().pos();
+            let s = format!(
+                "{}:{}:{}",
+                lean_calls::init::data::to_string::name::to_string(loc.module().clone(), true)
+                    .as_str(),
+                pos.line(),
+                pos.column()
+            );
+            let pos_name = Name::str(Name::anonymous(), LString::new(&s));
+            let src = crate::delab_basic::with_app_arg(m, |m| {
+                crate::delab_basic::annotate_term_info(m, TSyntax::mk(quoted_name(&pos_name)))
+            })?;
+            let info = ref_info(m);
+            let app = node(
+                &info,
+                term_kind("app"),
+                vec![
+                    sorry_node(&info),
+                    node(&info, name(&["null"]), vec![src.raw().clone()]),
+                ],
+            );
+            (TSyntax::mk(app), true)
+        } else {
+            (TSyntax::mk(sorry_node(&ref_info(m))), false)
+        };
+        let stx = crate::delab_basic::annotate_cur_pos(m, stx)?;
+        let p = crate::delab_basic::get_pos(m);
+        let e = get_expr(m);
+        crate::delab_basic::add_delab_term_info(
+            m,
+            p,
+            stx.raw().clone(),
+            e,
+            false,
+            lean_types::Option::some(loc),
+            lean_types::Option::some(LString::new(
+                "This is a `sorry` term associated to a source position. Use 'Go to definition' to go there.",
+            )),
+            lean_types::Option::none(),
+            explicit,
+        );
+        Ok(stx)
+    })
+}
+
+/// Port entries of the name and sorry delaborators.
+pub mod entries10 {
+    use super::*;
+
+    /// `delabNameMkStr`.
+    pub fn delab_name_mk_str(m: &mut DelabM<'_>) -> RS {
+        super::delab_name_mk_str(m)
+    }
+    /// `delabNameMkNum`: `delabNameMkStr`.
+    pub fn delab_name_mk_num(m: &mut DelabM<'_>) -> RS {
+        super::delab_name_mk_str(m)
+    }
+    /// `delabSorry`.
+    pub fn delab_sorry(m: &mut DelabM<'_>) -> RS {
+        super::delab_sorry(m)
+    }
+}
