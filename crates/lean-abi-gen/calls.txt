@@ -508,3 +508,4 @@ Lean.Meta.Tactic.Grind.MatchDiscrOnly
 Lean.Meta.CollectFVars
 Lean.Elab.Extra
 Lean.Elab.BuiltinNotation
+Lean.Elab.Match

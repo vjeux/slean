@@ -13,6 +13,7 @@ pub mod extra;
 pub mod import;
 pub mod info_tree;
 pub mod level;
+pub mod r#match;
 pub mod mutual_def;
 pub mod open;
 pub mod parse_imports_fast;
