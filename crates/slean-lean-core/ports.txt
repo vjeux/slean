@@ -18,3 +18,7 @@ Lean.closureMaxArgs = runtime::closure_max_args
 Lean.maxSmallNat = runtime::max_small_nat
 Lean.libUVVersion = runtime::lib_uv_version
 Lean.openSSLVersion = runtime::open_ssl_version
+Lean.instToLevel = to_level::inst_to_level
+Lean.instToLevel_1 = to_level::inst_to_level_1
+Lean.ToLevel.max = to_level::max
+Lean.ToLevel.imax = to_level::imax

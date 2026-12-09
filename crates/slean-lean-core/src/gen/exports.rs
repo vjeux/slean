@@ -82,5 +82,29 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_privatename, lean_runtime];
+    module lean_tolevel = "Lean.ToLevel";
+    initializers runtime_initialize_Lean_ToLevel, meta_initialize_Lean_ToLevel, initialize_Lean_ToLevel;
+    imports [
+        Lean_Expr: runtime_initialize_Lean_Expr, initialize_Lean_Expr;
+    ];
+    phases runtime [runtime_initialize_Lean_Expr] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    global l_Lean_instToLevel = crate::to_level::inst_to_level;
+    port "Lean.instToLevel_1" = crate::to_level::inst_to_level_1 {
+        fn l_Lean_instToLevel__1(x0: lean_types::lean::to_level::ToLevel) -> lean_types::lean::to_level::ToLevel;
+    }
+    port "Lean.ToLevel.max" = crate::to_level::max {
+        fn l_Lean_ToLevel_max(x0: lean_types::lean::to_level::ToLevel, x1: lean_types::lean::to_level::ToLevel) -> lean_types::lean::to_level::ToLevel;
+    }
+    port "Lean.ToLevel.imax" = crate::to_level::imax {
+        fn l_Lean_ToLevel_imax(x0: lean_types::lean::to_level::ToLevel, x1: lean_types::lean::to_level::ToLevel) -> lean_types::lean::to_level::ToLevel;
+    }
+}
+
+lean_obj::export! {
+    entry_points [lean_privatename, lean_runtime, lean_tolevel];
 }
