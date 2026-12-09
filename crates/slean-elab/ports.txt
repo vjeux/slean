@@ -222,3 +222,6 @@ Lean.Elab.Term.tryPostpone = term::term_elab_m::try_postpone
 # pending (batch off until the landing gate): Lean.Elab.FixedParamPerm.numFixed = pre_definition::fixed_params::perm_num_fixed
 # pending (batch off until the landing gate): Lean.Elab.FixedParamPerm.isFixed = pre_definition::fixed_params::perm_is_fixed
 # pending (batch off until the landing gate): Lean.Elab.FixedParamPerm.pickVarying = pre_definition::fixed_params::perm_pick_varying
+# pending (batch off until the landing gate): Lean.Elab.Term.isMVarApp = term::term_elab_m::is_mvar_app
+# pending (batch off until the landing gate): Lean.Elab.Term.tryPostponeIfMVar = term::term_elab_m::try_postpone_if_mvar
+# pending (batch off until the landing gate): Lean.Elab.Term.tryPostponeIfNoneOrMVar = term::term_elab_m::try_postpone_if_none_or_mvar

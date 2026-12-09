@@ -269,3 +269,25 @@ pub fn try_postpone(m: &mut TermM<'_>) -> TermResult<()> {
     }
     Ok(())
 }
+
+/// `isMVarApp e`: whether `e` reduces (unfolding `[reducible]` only) to `?m ...`.
+pub fn is_mvar_app(m: &mut TermM<'_>, e: Expr) -> TermResult<bool> {
+    let e = lean_calls::lean::meta::basic::whnf_r(m.inner_mut(), e)?;
+    Ok(matches!(get_app_fn(&e).view(), ExprView::Mvar { .. }))
+}
+
+/// `tryPostponeIfMVar e`: postpones (when allowed) if `e`'s head is a metavariable.
+pub fn try_postpone_if_mvar(m: &mut TermM<'_>, e: Expr) -> TermResult<()> {
+    if is_mvar_app(m, e)? {
+        try_postpone(m)?;
+    }
+    Ok(())
+}
+
+/// `tryPostponeIfNoneOrMVar e?`.
+pub fn try_postpone_if_none_or_mvar(m: &mut TermM<'_>, e_q: LOption<Expr>) -> TermResult<()> {
+    match e_q.get() {
+        Some(e) => try_postpone_if_mvar(m, e.clone()),
+        None => try_postpone(m),
+    }
+}
