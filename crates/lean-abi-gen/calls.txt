@@ -456,3 +456,4 @@ Lean.Elab.PreDefinition.TerminationMeasure
 Lean.Elab.PreDefinition.Structural.Preprocess
 # olean/db: Lean.Data.JsonRpc (instFromJsonMessage for parseMessageMetaData)
 Lean.Data.JsonRpc
+Lean.Elab.PreDefinition.Basic

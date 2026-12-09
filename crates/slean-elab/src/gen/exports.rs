@@ -1787,6 +1787,96 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_elab_predefinition_basic = "Lean.Elab.PreDefinition.Basic";
+    initializers runtime_initialize_Lean_Elab_PreDefinition_Basic, meta_initialize_Lean_Elab_PreDefinition_Basic, initialize_Lean_Elab_PreDefinition_Basic;
+    imports [
+        Lean_Compiler_NoncomputableAttr: runtime_initialize_Lean_Compiler_NoncomputableAttr, initialize_Lean_Compiler_NoncomputableAttr;
+        Lean_Util_NumApps: runtime_initialize_Lean_Util_NumApps, initialize_Lean_Util_NumApps;
+        Lean_Meta_Eqns: runtime_initialize_Lean_Meta_Eqns, initialize_Lean_Meta_Eqns;
+        Lean_Elab_RecAppSyntax: runtime_initialize_Lean_Elab_RecAppSyntax, initialize_Lean_Elab_RecAppSyntax;
+        Lean_Meta_WrapInstance: runtime_initialize_Lean_Meta_WrapInstance, initialize_Lean_Meta_WrapInstance;
+        Lean_Elab_DefView: runtime_initialize_Lean_Elab_DefView, initialize_Lean_Elab_DefView;
+    ];
+    phases runtime [runtime_initialize_Lean_Compiler_NoncomputableAttr, runtime_initialize_Lean_Util_NumApps, runtime_initialize_Lean_Meta_Eqns, runtime_initialize_Lean_Elab_RecAppSyntax, runtime_initialize_Lean_Meta_WrapInstance, runtime_initialize_Lean_Elab_DefView] meta [];
+    forward [
+        l_Lean_Elab_abstractNestedProofs(O, u8, O, O, O, O) -> O; // Lean.Elab.abstractNestedProofs def (Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_abstractNestedProofs___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.abstractNestedProofs (boxed)
+        l_Lean_Elab_addAndCompileNonRec(O, O, O, u8, u8, O, O, O, O, O, O) -> O; // Lean.Elab.addAndCompileNonRec def (Object, Object, TObject, UInt8, UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_addAndCompileNonRec___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.addAndCompileNonRec (boxed)
+        l_Lean_Elab_addAndCompilePartialRec(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.addAndCompilePartialRec def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_addAndCompilePartialRec___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.addAndCompilePartialRec (boxed)
+        l_Lean_Elab_addAndCompileUnsafe(O, O, u8, O, O, O, O, O, O) -> O; // Lean.Elab.addAndCompileUnsafe def (Object, Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_addAndCompileUnsafe___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.addAndCompileUnsafe (boxed)
+        l_Lean_Elab_addAsAxiom(O, O, O, O, O) -> O; // Lean.Elab.addAsAxiom def (@& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_addAsAxiom___boxed(O, O, O, O, O, O) -> O; // Lean.Elab.addAsAxiom (boxed)
+        l_Lean_Elab_addAsAxiom___redArg(O, O, O) -> O; // Lean.Elab.addAsAxiom._redArg def (@& Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_addAsAxiom___redArg___boxed(O, O, O, O) -> O; // Lean.Elab.addAsAxiom._redArg (boxed)
+        l_Lean_Elab_addNonRec(O, O, u8, O, u8, u8, u8, u8, O, O, O, O, O, O) -> O; // Lean.Elab.addNonRec def (Object, Object, UInt8, TObject, UInt8, UInt8, UInt8, UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_addNonRec___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.addNonRec (boxed)
+        l_Lean_Elab_addPreDefDocs(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.addPreDefDocs def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_addPreDefDocs___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.addPreDefDocs (boxed)
+        l_Lean_Elab_addPreDefInfo(O, O, O, O, O, O, O) -> O; // Lean.Elab.addPreDefInfo def (Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_addPreDefInfo___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.addPreDefInfo (boxed)
+        l_Lean_Elab_checkCodomainsLevel(O, O, O, O, O) -> O; // Lean.Elab.checkCodomainsLevel def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_checkCodomainsLevel___boxed(O, O, O, O, O, O) -> O; // Lean.Elab.checkCodomainsLevel (boxed)
+        l_Lean_Elab_fixLevelParams(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.fixLevelParams def (Object, TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_fixLevelParams___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.fixLevelParams (boxed)
+        l_Lean_Elab_shareCommonPreDefs(O, O, O) -> O; // Lean.Elab.shareCommonPreDefs def (Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_shareCommonPreDefs___boxed(O, O, O, O) -> O; // Lean.Elab.shareCommonPreDefs (boxed)
+    ];
+    aliases [];
+    globals [l_Lean_Elab_cleanup_letToHave, l_Lean_Elab_diagnostics_threshold_proofSize, l_Lean_Elab_instInhabitedPreDefinition, l_Lean_Elab_instInhabitedPreDefinition_default];
+    scalar_globals [];
+    port "Lean.Elab.PreDefinition.filterAttrs" = crate::pre_definition::basic::pre_definition_filter_attrs {
+        fn l_Lean_Elab_PreDefinition_filterAttrs(x0: lean_types::lean::elab::pre_definition::basic::PreDefinition, x1: lean_obj::Obj) -> lean_types::lean::elab::pre_definition::basic::PreDefinition;
+    }
+    port "Lean.Elab.instantiateMVarsAtPreDecls" = crate::pre_definition::basic::instantiate_mvars_at_pre_decls {
+        fn l_Lean_Elab_instantiateMVarsAtPreDecls(x0: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition> via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_instantiateMVarsAtPreDecls___boxed;
+    }
+    port "Lean.Elab.levelMVarToParamTypesPreDecls" = crate::pre_definition::basic::level_mvar_to_param_types_pre_decls {
+        fn l_Lean_Elab_levelMVarToParamTypesPreDecls(x0: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition> via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_levelMVarToParamTypesPreDecls___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.Basic.0.Lean.Elab.getLevelParamsPreDecls" = crate::pre_definition::basic::get_level_params_pre_decls {
+        fn l___private_Lean_Elab_PreDefinition_Basic_0__Lean_Elab_getLevelParamsPreDecls(x0: &lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, x1: &lean_types::List<lean_types::init::prelude::Name>, x2: lean_types::List<lean_types::init::prelude::Name>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::List<lean_types::init::prelude::Name> via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_PreDefinition_Basic_0__Lean_Elab_getLevelParamsPreDecls___boxed;
+    }
+    port "Lean.Elab.applyAttributesOf" = crate::pre_definition::basic::apply_attributes_of {
+        fn l_Lean_Elab_applyAttributesOf(x0: &lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, x1: u8 as lean_types::lean::attributes::AttributeApplicationTime, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_applyAttributesOf___boxed;
+    }
+    port "Lean.Elab.letToHaveValue" = crate::pre_definition::basic::let_to_have_value {
+        fn l_Lean_Elab_letToHaveValue(x0: lean_types::lean::elab::pre_definition::basic::PreDefinition, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::elab::pre_definition::basic::PreDefinition via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_letToHaveValue___boxed;
+    }
+    port "Lean.Elab.letToHaveType" = crate::pre_definition::basic::let_to_have_type {
+        fn l_Lean_Elab_letToHaveType(x0: lean_types::lean::elab::pre_definition::basic::PreDefinition, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::elab::pre_definition::basic::PreDefinition via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_letToHaveType___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.Basic.0.Lean.Elab.shouldGenCodeFor" = crate::pre_definition::basic::should_gen_code_for {
+        fn l___private_Lean_Elab_PreDefinition_Basic_0__Lean_Elab_shouldGenCodeFor(x0: &lean_types::lean::elab::pre_definition::basic::PreDefinition) -> bool;
+        boxed l___private_Lean_Elab_PreDefinition_Basic_0__Lean_Elab_shouldGenCodeFor___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.Basic.0.Lean.Elab.containsRecFn" = crate::pre_definition::basic::contains_rec_fn {
+        fn l___private_Lean_Elab_PreDefinition_Basic_0__Lean_Elab_containsRecFn(x0: lean_obj::LArray<lean_types::init::prelude::Name>, x1: &lean_types::lean::expr::Expr) -> bool;
+        boxed l___private_Lean_Elab_PreDefinition_Basic_0__Lean_Elab_containsRecFn___boxed;
+    }
+    port "Lean.Elab.ensureNoRecFn" = crate::pre_definition::basic::ensure_no_rec_fn {
+        fn l_Lean_Elab_ensureNoRecFn(x0: lean_obj::LArray<lean_types::init::prelude::Name>, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_ensureNoRecFn___boxed;
+    }
+    port "Lean.Elab.eraseRecAppSyntaxExpr" = crate::pre_definition::basic::erase_rec_app_syntax_expr {
+        fn l_Lean_Elab_eraseRecAppSyntaxExpr(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Elab_eraseRecAppSyntaxExpr___boxed;
+    }
+    port "Lean.Elab.eraseRecAppSyntax" = crate::pre_definition::basic::erase_rec_app_syntax {
+        fn l_Lean_Elab_eraseRecAppSyntax(x0: lean_types::lean::elab::pre_definition::basic::PreDefinition, x1: slot, x2: slot cell, x3: void) -> eio lean_types::lean::elab::pre_definition::basic::PreDefinition via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Elab_eraseRecAppSyntax___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_elab_predefinition_fixedparams = "Lean.Elab.PreDefinition.FixedParams";
     initializers runtime_initialize_Lean_Elab_PreDefinition_FixedParams, meta_initialize_Lean_Elab_PreDefinition_FixedParams, initialize_Lean_Elab_PreDefinition_FixedParams;
     imports [
@@ -3191,5 +3281,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_elab_arg, lean_elab_autobound, lean_elab_binders, lean_elab_bindersutil, lean_elab_builtincommand, lean_elab_builtinnotation, lean_elab_command, lean_elab_command_withweaknamespace, lean_elab_config, lean_elab_declmodifiers, lean_elab_declutil, lean_elab_declaration, lean_elab_declarationrange, lean_elab_defview, lean_elab_errorutils, lean_elab_exception, lean_elab_import, lean_elab_infotree_basic, lean_elab_infotree_inlayhints, lean_elab_infotree_main, lean_elab_infotree_util, lean_elab_level, lean_elab_parseimportsfast, lean_elab_predefinition_fixedparams, lean_elab_predefinition_structural_basic, lean_elab_predefinition_structural_findrecarg, lean_elab_predefinition_structural_indgroupinfo, lean_elab_predefinition_structural_preprocess, lean_elab_predefinition_terminationhint, lean_elab_recappsyntax, lean_elab_syntheticmvars, lean_elab_term_termelabm, lean_elab_util, lean_elab_wherefinally, lean_language_basic];
+    entry_points [lean_elab_arg, lean_elab_autobound, lean_elab_binders, lean_elab_bindersutil, lean_elab_builtincommand, lean_elab_builtinnotation, lean_elab_command, lean_elab_command_withweaknamespace, lean_elab_config, lean_elab_declmodifiers, lean_elab_declutil, lean_elab_declaration, lean_elab_declarationrange, lean_elab_defview, lean_elab_errorutils, lean_elab_exception, lean_elab_import, lean_elab_infotree_basic, lean_elab_infotree_inlayhints, lean_elab_infotree_main, lean_elab_infotree_util, lean_elab_level, lean_elab_parseimportsfast, lean_elab_predefinition_basic, lean_elab_predefinition_fixedparams, lean_elab_predefinition_structural_basic, lean_elab_predefinition_structural_findrecarg, lean_elab_predefinition_structural_indgroupinfo, lean_elab_predefinition_structural_preprocess, lean_elab_predefinition_terminationhint, lean_elab_recappsyntax, lean_elab_syntheticmvars, lean_elab_term_termelabm, lean_elab_util, lean_elab_wherefinally, lean_language_basic];
 }

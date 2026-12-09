@@ -38,6 +38,7 @@ pub mod language {
 }
 pub mod parse_imports_fast;
 pub mod pre_definition {
+    pub mod basic;
     pub mod fixed_params;
     pub mod termination_hint;
     pub mod structural {

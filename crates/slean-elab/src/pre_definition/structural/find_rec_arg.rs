@@ -256,19 +256,6 @@ fn go(xss: &[LArray<Obj>], i: usize, acc: Vec<Obj>, out: &mut Vec<LArray<Obj>>) 
 static ELAB_DEFINITION_STRUCTURAL: lean_obj::LeanLazy<Name> =
     lean_obj::LeanLazy::new(|| crate::options::name_of(&["Elab", "definition", "structural"]));
 
-/// `withRef ref x` in `MetaM`.
-fn meta_with_ref<R>(
-    m: &mut MetaM<'_>,
-    r: &lean_types::init::prelude::Syntax,
-    f: impl FnOnce(&mut MetaM<'_>) -> R,
-) -> R {
-    use lean_types::lean::core_m::ContextApi;
-    let core_ctx = m.inner().ctx().clone();
-    let new_ref = lean_calls::init::prelude::replace_ref(r, core_ctx.r#ref());
-    let core_ctx = core_ctx.with_ref(new_ref);
-    m.with_inner(|core| core.rebind(&core_ctx), |m| f(m))
-}
-
 fn uncatchable(e: &Exception) -> bool {
     lean_calls::lean::exception::is_interrupt(e) || lean_calls::lean::core_m::is_runtime(e.clone())
 }
@@ -311,7 +298,7 @@ fn get_rec_arg_infos_body(
     if let Some(term_measure) = term_measure_q.get().cloned() {
         let r = term_measure.r#ref().clone();
         let (fpp, xs, fn_name) = (fixed_param_perm.clone(), xs.clone(), fn_name.clone());
-        let rec_arg_info = meta_with_ref(m, &r, move |m| {
+        let rec_arg_info = crate::util::meta_with_ref(m, &r, move |m| {
             let x = Closure::from_monadic_fn::<MetaFamily>(0, move |m, _| {
                 (|| -> MetaResult<Obj> {
                     let args = build_args::<Expr>(fpp.clone(), &xs, ys.clone());

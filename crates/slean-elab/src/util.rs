@@ -35,3 +35,16 @@ pub fn get_better_ref(r#ref: &Syntax, macro_stack: &List<MacroStackElem>) -> Syn
         .map(|e| e.before().clone())
         .unwrap_or_else(|| r#ref.clone())
 }
+
+/// `withRef ref x` in `MetaM`: `x` with `replaceRef ref` as the reference.
+pub(crate) fn meta_with_ref<R>(
+    m: &mut lean_types::monad::MetaM<'_>,
+    r: &Syntax,
+    f: impl FnOnce(&mut lean_types::monad::MetaM<'_>) -> R,
+) -> R {
+    use lean_types::lean::core_m::ContextApi;
+    let core_ctx = m.inner().ctx().clone();
+    let new_ref = lean_calls::init::prelude::replace_ref(r, core_ctx.r#ref());
+    let core_ctx = core_ctx.with_ref(new_ref);
+    m.with_inner(|core| core.rebind(&core_ctx), |m| f(m))
+}
