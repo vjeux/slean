@@ -50,15 +50,6 @@ fn stream_flush(out: &Stream) -> Result<(), Obj> {
     decode_est_out(r).map(drop)
 }
 
-/// `out.isTty`.
-fn is_tty(out: &Stream) -> bool {
-    let r = stream_closure(out, 5).apply1(Obj::boxed(0));
-    match decode_est_out(r) {
-        Ok(b) => Boxed::<bool>::cast_ref(&b).get(),
-        Err(_) => false,
-    }
-}
-
 /// `_private.Lake.Build.Run.0.Lake.flush out`: flush, ignoring errors.
 pub fn lake_flush(out: Stream) {
     let _ = stream_flush(&out);
@@ -432,8 +423,8 @@ pub fn sleep(ctx: &Obj, st: Obj) -> Prod<PUnit, Obj> {
 }
 
 fn cancel(tk: &CancelToken) {
-    // `IO.CancelToken.set`: its (unboxed) `IO.Ref Bool` set to `true`.
-    let _ = st_ref_set(tk.as_obj(), Obj::boxed(1));
+    // `IO.CancelToken.set` (compiled): it resolves the token's promise, then sets its flag.
+    let _ = cancel_token_set(tk);
 }
 
 fn loop_core(mut new: LArray<Obj>, mut unfinished: LArray<Obj>, ctx: &Ctx, s: &mut State) {
@@ -505,23 +496,14 @@ pub fn build_result_is_ok(r: &Obj) -> bool {
 /// `_private.Lake.Build.Run.0.Lake.MonitorContext.logger ctx`: the stream logger of its output.
 pub fn logger(ctx: Obj) -> Obj {
     let c = ctx_of(&ctx);
-    monad_log_stream(c.out.clone(), c.out_lv, c.use_ansi)
-}
-
-lean_obj::import! {
-    /// `Lake.MonadLog.stream out minLv useAnsi`.
-    fn monad_log_stream(out: Stream, min_lv: u8, use_ansi: bool) -> Obj = "l_Lake_MonadLog_stream";
-    /// `Lake.OutStream.get`.
-    fn out_stream_get(out: &Obj) -> Stream = "l_Lake_OutStream_get";
-}
-
-/// `AnsiMode.isEnabled out mode` (`auto` 0, `ansi` 1, `noAnsi` 2).
-fn ansi_enabled(out: &Stream, mode: u8) -> bool {
-    match mode {
-        0 => is_tty(out),
-        1 => true,
-        _ => false,
-    }
+    // `MonadLog.stream out outLv useAnsi`: its `logEntry` (the instance itself), applied to an
+    // entry and the world, writes the entry and returns `()`.
+    let (out, lv, ansi) = (c.out.clone(), c.out_lv, c.use_ansi);
+    Closure::from_fn(2, move |args| {
+        crate::util::log::log_to_stream(&args[0], out.clone(), lv, ansi);
+        Obj::boxed(0)
+    })
+    .into_obj()
 }
 
 /// `BuildConfig.showProgress`: `(noBuild ∧ verbosity == verbose) ∨ verbosity != quiet`.
@@ -532,9 +514,9 @@ fn show_progress(cfg: &Obj) -> bool {
 /// `_private.Lake.Build.Run.0.Lake.mkMonitorContext cfg jobs cancelTk?`.
 pub fn mk_monitor_context(cfg: &Obj, jobs: Obj, cancel_tk_q: LOption<CancelToken>) -> Obj {
     let log_cfg = field(cfg, 0);
-    let out = out_stream_get(field(log_cfg, 0));
+    let out = crate::util::log::out_stream_get(field(log_cfg, 0));
     let (fail_lv, out_lv, ansi_mode) = (byte(log_cfg, 0), byte(log_cfg, 1), byte(log_cfg, 2));
-    let use_ansi = ansi_enabled(&out, ansi_mode);
+    let use_ansi = crate::util::log::ansi_mode_is_enabled(out.clone(), ansi_mode);
     let progress = show_progress(cfg);
     let verbose = byte(cfg, 4) == 2;
     let min_action = if verbose { 0 } else { 3 };
@@ -726,6 +708,6 @@ fn _unused(_: LOption<Boxed<u8>>) {}
 lean_obj::import! {
     /// `ST.Prim.Ref.swap`: the old value.
     fn st_ref_swap(r: &Obj, a: Obj) -> Obj = "lean_st_ref_swap";
-    /// `ST.Prim.Ref.set`.
-    fn st_ref_set(r: &Obj, a: Obj) -> Obj = "lean_st_ref_set";
+    /// `IO.CancelToken.set tk`.
+    fn cancel_token_set(tk: &CancelToken) -> Obj = "l_IO_CancelToken_set";
 }
