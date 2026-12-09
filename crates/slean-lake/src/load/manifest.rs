@@ -370,3 +370,108 @@ pub fn package_entry_from_json_q(json: Json) -> Except<LString, Obj> {
         Err(e) => Except::error(LString::new(&e)),
     }
 }
+
+// ----- Loading manifests and entries from files.
+
+use lean_types::init::system::io_error::{ErrorApi, ErrorView as IoErrorView};
+
+/// `Json.parse data`, its error as `invalid JSON: …`.
+fn parse_json(data: LString) -> Decoded<Obj> {
+    match lean_calls::lean::data::json::parser::parse(data).view() {
+        ExceptView::Ok { a0 } => Ok(a0.obj().clone()),
+        ExceptView::Error { a0 } => Err(format!("invalid JSON: {}", a0.as_str())),
+    }
+}
+
+fn except_entries(r: Decoded<Obj>) -> Except<LString, LArray<Obj>> {
+    match r {
+        Ok(v) => Except::ok(LArray::from_obj(v)),
+        Err(e) => Except::error(LString::new(&e)),
+    }
+}
+
+fn except(r: Decoded<Obj>) -> Except<LString, Obj> {
+    match r {
+        Ok(v) => Except::ok(v),
+        Err(e) => Except::error(LString::new(&e)),
+    }
+}
+
+/// `Lake.Manifest.parse data`.
+pub fn manifest_parse(data: LString) -> Except<LString, Obj> {
+    except(parse_json(data).and_then(|j| decode_manifest(&j)))
+}
+
+fn entries_of(json: &Obj) -> Decoded<Obj> {
+    let obj = match json.ctor() {
+        Some(c) if c.tag() == 5 => c.field(0).clone(),
+        _ => return Err("object expected".to_string()),
+    };
+    let core = get_version(&obj)?;
+    let ver = Obj::new_ctor(0, [core, LString::new("").into_obj()], 0).finish();
+    match get_packages(&ver, Raw::cast_ref(&obj)).view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone().into_obj()),
+        ExceptView::Error { a0 } => Err(a0.as_str().to_string()),
+    }
+}
+
+/// `Lake.Manifest.decodeEntries data`: the entries under the manifest version.
+pub fn manifest_decode_entries(data: Json) -> Except<LString, LArray<Obj>> {
+    except_entries(entries_of(data.obj()))
+}
+
+/// `Lake.Manifest.parseEntries data`.
+pub fn manifest_parse_entries(data: LString) -> Except<LString, LArray<Obj>> {
+    except_entries(parse_json(data).and_then(|j| entries_of(&j)))
+}
+
+fn file_string(file: &FilePath) -> String {
+    file.to_string().as_str().to_string()
+}
+
+/// Read `file` and decode it; a decoding error is the IO user error `{file}: {e}`.
+fn load_with(file: &FilePath, decode: fn(&Obj) -> Decoded<Obj>) -> Result<Obj, IoError> {
+    let contents = lean_calls::init::system::io::read_file(file)?;
+    parse_json(contents)
+        .and_then(|j| decode(&j))
+        .map_err(|e| IoError::user_error(LString::new(&format!("{}: {e}", file_string(file)))))
+}
+
+/// `Lake.Manifest.load file`.
+pub fn manifest_load(file: FilePath) -> Result<Obj, IoError> {
+    load_with(&file, decode_manifest)
+}
+
+/// `Lake.Manifest.load? file`: nothing when the file does not exist.
+pub fn manifest_load_q(file: FilePath) -> Result<LOption<Obj>, IoError> {
+    match load_with(&file, decode_manifest) {
+        Ok(m) => Ok(LOption::some(m)),
+        Err(e) if matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => Ok(LOption::none()),
+        Err(e) => Err(e),
+    }
+}
+
+/// `Lake.Manifest.loadEntries file`.
+pub fn manifest_load_entries(file: FilePath) -> Result<LArray<Obj>, IoError> {
+    load_with(&file, entries_of).map(LArray::from_obj)
+}
+
+/// `Lake.Manifest.tryLoadEntries file`: no entries when the file does not exist; another error
+/// is rethrown as `{file}: {e}`.
+pub fn manifest_try_load_entries(file: FilePath) -> Result<LArray<Obj>, IoError> {
+    let file = &file;
+    match load_with(file, entries_of) {
+        Ok(es) => Ok(LArray::from_obj(es)),
+        Err(e) if matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => {
+            Ok(LArray::<Obj>::new())
+        }
+        Err(e) => {
+            let msg = lean_calls::init::system::io_error::to_string(e);
+            Err(IoError::user_error(LString::new(&format!(
+                "{}: {}",
+                file_string(file),
+                msg.as_str()
+            ))))
+        }
+    }
+}
