@@ -71,6 +71,8 @@ macro_rules! runtime_fns {
         $(
             #[inline]
             pub unsafe fn $name($($a: $t),*) $(-> $r)? {
+                // SAFETY: the runtime function of this name, bound with lean.h's signature, on
+                // arguments meeting its contract (the caller's).
                 unsafe { (fns().$name)($($a),*) }
             }
         )*

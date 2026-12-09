@@ -157,11 +157,13 @@ mod rt {
     }
 
     unsafe fn env(h: *const Handle) -> Arc<dyn Env> {
+        // SAFETY: `h` is the handle compiled code was built with, alive as long as that code.
         unsafe { (*h).env.clone() }
     }
 
     /// Calls `f`, which has no native code, with its arguments as slot values.
     pub unsafe extern "C-unwind" fn call(h: *const Handle, f: u32, args: *const u64) -> u64 {
+        // SAFETY: called by compiled code with its handle and `arity(f)` slot values.
         unsafe {
             let env = env(h);
             interp::with_interpreter(env, |i| {
@@ -179,6 +181,8 @@ mod rt {
     /// not marked persistent: that would wait for every task the value holds (`lean_task_get`),
     /// a deadlock when one is still pending.
     pub unsafe extern "C-unwind" fn load(h: *const Handle, f: u32, cell: *mut u64) -> u64 {
+        // SAFETY: called by compiled code with its handle and the two-word cell of the constant
+        // `f` (aligned for atomic access); the cached value holds a reference of its own.
         unsafe {
             let cached = (*h).consts.read().unwrap().get(&f).copied();
             let v = match cached {
@@ -205,6 +209,7 @@ mod rt {
 
     /// A partial application of `f`, which has no native code, to `n` (owned) arguments.
     pub unsafe extern "C-unwind" fn pap(h: *const Handle, f: u32, args: *mut Obj, n: u32) -> Obj {
+        // SAFETY: called by compiled code with its handle and `n` owned arguments.
         unsafe {
             interp::with_interpreter(env(h), |i| {
                 i.pap(f, std::slice::from_raw_parts_mut(args, n as usize))

@@ -461,6 +461,8 @@ fn stack_threshold() -> usize {
 
 /// `box_t`: boxes a slot value of type `t`.
 unsafe fn box_t(v: u64, t: Ty) -> Obj {
+    // SAFETY: `v` holds a value of type `t` (the caller's contract): a scalar is boxed (allocating
+    // for the wide ones), an object returned as it is.
     unsafe {
         match t {
             Ty::Float => abi::lean_box_float(f64::from_bits(v)),
@@ -476,6 +478,7 @@ unsafe fn box_t(v: u64, t: Ty) -> Obj {
 
 /// `unbox_t`: the slot value of a boxed value of type `t`.
 unsafe fn unbox_t(o: Obj, t: Ty) -> u64 {
+    // SAFETY: `o` is a boxed value of type `t` (the caller's contract), read and not consumed.
     unsafe {
         match t {
             Ty::Float => abi::lean_unbox_float(o).to_bits(),
@@ -525,10 +528,14 @@ impl ArgBuf {
 /// up to 16 separate arguments, else one array.
 unsafe fn curry(f: *mut c_void, args: &mut [Obj]) -> Obj {
     type O = Obj;
+    // SAFETY (each call below): `f` is a native function of the boxed ABI taking `args.len()`
+    // objects (the caller's contract), called with the arguments as that ABI takes them.
     macro_rules! call {
         ($($i:literal)*) => {{
-            let fp = unsafe { std::mem::transmute::<*mut c_void, unsafe extern "C-unwind" fn($(call!(@t $i)),*) -> O>(f) };
-            unsafe { fp($(args[$i]),*) }
+            unsafe {
+                let fp = std::mem::transmute::<*mut c_void, unsafe extern "C-unwind" fn($(call!(@t $i)),*) -> O>(f);
+                fp($(args[$i]),*)
+            }
         }};
         (@t $i:literal) => { O };
     }
@@ -550,10 +557,12 @@ unsafe fn curry(f: *mut c_void, args: &mut [Obj]) -> Obj {
         15 => call!(0 1 2 3 4 5 6 7 8 9 10 11 12 13 14),
         16 => call!(0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15),
         _ => {
-            let fp = unsafe {
-                std::mem::transmute::<*mut c_void, unsafe extern "C-unwind" fn(*mut O) -> O>(f)
-            };
-            unsafe { fp(args.as_mut_ptr()) }
+            // SAFETY: as above, the array form (`lean_apply_m`'s) for more than 16 arguments.
+            unsafe {
+                let fp =
+                    std::mem::transmute::<*mut c_void, unsafe extern "C-unwind" fn(*mut O) -> O>(f);
+                fp(args.as_mut_ptr())
+            }
         }
     }
 }
@@ -814,6 +823,8 @@ impl Interp {
     }
 
     unsafe fn alloc_ctor(&self, tag: u32, objs: u32, scalar_sz: u32, args: &[A], bp: usize) -> Obj {
+        // SAFETY: a fresh constructor with `objs` object fields, filled with the argument values
+        // the IR's `ctor` instruction passes owned.
         unsafe {
             let o = abi::lean_alloc_ctor(tag, objs, scalar_sz);
             for (i, a) in args.iter().enumerate() {
@@ -939,6 +950,8 @@ impl Interp {
     /// (`mk_stub_closure`). The first three fixed arguments are the environment's closure context
     /// ([`Env::closure_ctx`]) and the boxed function id.
     unsafe fn stub_closure(&self, code: &Code, args: &mut [Obj]) -> Obj {
+        // SAFETY: a closure over the stub of arity `3 + params`, its fixed arguments the owned
+        // closure context, the boxed function id and the owned `args`.
         unsafe {
             let size = 3 + code.params.len();
             let cls = abi::lean_alloc_closure(
@@ -1432,6 +1445,7 @@ unsafe fn stub_entry(args: *const Obj, n: Option<usize>) -> Obj {
 }
 
 unsafe extern "C-unwind" fn stub_n(args: *mut Obj) -> Obj {
+    // SAFETY: called by `lean_apply_m` with the array of a stub closure's arguments.
     unsafe { stub_entry(args, None) }
 }
 
@@ -1440,6 +1454,7 @@ macro_rules! stubs {
         $(
             unsafe extern "C-unwind" fn $name($($a: Obj),*) -> Obj {
                 let args = [$($a),*];
+                // SAFETY: called by `lean_apply_*` with a stub closure's arguments.
                 unsafe { stub_entry(args.as_ptr(), Some(args.len())) }
             }
         )*
