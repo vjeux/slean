@@ -185,27 +185,52 @@ impl Supports {
 }
 
 /// An atomic integer with the in-memory representation of its integer type.
-trait ZeroAtomic {
+trait ZeroAtomic: Sync {
     type Int: Clone + Default;
+    /// Stores zero (a write the compiler keeps).
+    fn touch(&self);
 }
 
 impl ZeroAtomic for std::sync::atomic::AtomicU64 {
     type Int = u64;
+    fn touch(&self) {
+        self.store(0, std::sync::atomic::Ordering::Relaxed);
+    }
 }
 
 impl ZeroAtomic for std::sync::atomic::AtomicU32 {
     type Int = u32;
+    fn touch(&self) {
+        self.store(0, std::sync::atomic::Ordering::Relaxed);
+    }
 }
 
-/// `n` atomics holding zero, allocated zeroed: the pages a check never touches are
-/// never mapped.
+/// `n` atomics holding zero, allocated zeroed and written once per page.
 fn zeroed_atomics<A: ZeroAtomic>(n: usize) -> Vec<A> {
     let zeros: Vec<A::Int> = vec![A::Int::default(); n];
     let mut zeros = std::mem::ManuallyDrop::new(zeros);
     // SAFETY: tier 1 (SAFETY.md): `AtomicU64` and `AtomicU32` (the only `ZeroAtomic`s)
     // have the size, alignment and bit validity of `u64` and `u32`, and the vector's
     // buffer, length and capacity move to the new vector unchanged.
-    unsafe { Vec::from_raw_parts(zeros.as_mut_ptr() as *mut A, zeros.len(), zeros.capacity()) }
+    let v =
+        unsafe { Vec::from_raw_parts(zeros.as_mut_ptr() as *mut A, zeros.len(), zeros.capacity()) };
+    // Write every page once now, on a few threads. A page the workers read before any
+    // write maps the shared zero page, and their first write to it then replaces that
+    // mapping, which interrupts every core running a worker (a TLB shootdown): on the
+    // arena Mathlib export that cost 5% of the user cycles.
+    let step = (4096 / std::mem::size_of::<A>()).max(1);
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(8));
+    let per = v.len().div_ceil(threads).div_ceil(step).max(1) * step;
+    std::thread::scope(|s| {
+        for part in v.chunks(per) {
+            s.spawn(move || {
+                for a in part.iter().step_by(step) {
+                    a.touch();
+                }
+            });
+        }
+    });
+    v
 }
 
 /// The constants each expression names, as one more than the largest declaration order
