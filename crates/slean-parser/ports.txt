@@ -429,3 +429,16 @@ Lean.rewriteManualLinksCore = safe::links::entries::rewrite_manual_links_core
 Lean.manualLink = safe::links::entries::manual_link
 Lean.rewriteManualLinks = safe::links::entries::rewrite_manual_links
 _private.Lean.DocString.Links.0.Lean.rw = safe::links::entries::rw
+# Lean.DocString.Markdown (string helpers):
+Lean.Doc.prefixLines = safe::markdown::entries::prefix_lines
+Lean.Doc.prefixListLines = safe::markdown::entries::prefix_list_lines
+Lean.Doc.joinBlocks = safe::markdown::entries::join_blocks
+Lean.Doc.joinInlines = safe::markdown::entries::join_inlines
+_private.Lean.DocString.Markdown.0.Lean.Doc.trimEndSpaces = safe::markdown::entries::trim_end_spaces
+_private.Lean.DocString.Markdown.0.Lean.Doc.glueInlineBoundary = safe::markdown::entries::glue_inline_boundary
+_private.Lean.DocString.Markdown.0.Lean.Doc.escape = safe::markdown::entries::escape
+_private.Lean.DocString.Markdown.0.Lean.Doc.longestBacktickRun = safe::markdown::entries::longest_backtick_run
+_private.Lean.DocString.Markdown.0.Lean.Doc.fenceFor = safe::markdown::entries::fence_for
+_private.Lean.DocString.Markdown.0.Lean.Doc.quoteCode = safe::markdown::entries::quote_code
+_private.Lean.DocString.Markdown.0.Lean.Doc.splitNewlines = safe::markdown::entries::split_newlines
+_private.Lean.DocString.Markdown.0.Lean.Doc.codeBlockLines = safe::markdown::entries::code_block_lines

@@ -11,6 +11,7 @@ pub mod entries2;
 pub mod extension;
 pub mod imports;
 pub mod links;
+pub mod markdown;
 pub mod module;
 pub mod str_interpolation;
 pub mod types;
