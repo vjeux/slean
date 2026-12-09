@@ -1014,6 +1014,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "slean-data"
+version = "0.0.0"
+dependencies = [
+ "lean-calls",
+ "lean-containers",
+ "lean-obj",
+ "lean-types",
+ "slean-leanobj",
+ "slean-rt",
+]
+
+[[package]]
 name = "slean-db"
 version = "0.0.0"
 dependencies = [
@@ -1230,6 +1242,7 @@ dependencies = [
  "libc",
  "rustc-hash",
  "slean-core",
+ "slean-data",
  "slean-env",
  "slean-leanobj",
  "slean-olean",

@@ -7,7 +7,7 @@
 //! `5(d-1) .. 5d` of its hash; collision nodes hold keys whose hashes agree on every bit used,
 //! and below depth 7 they are never split.
 
-use crate::key::{self, Key};
+use crate::key::{Key, KeyOps, Static};
 use lean_obj::{LArray, Obj, Value};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 
@@ -89,7 +89,12 @@ fn slot(h: u64) -> usize {
 }
 
 /// `findEntryAux`: the stored key and value of `k` under node `n`.
-fn find_entry_aux<'a, K: Key>(mut n: &'a Obj, mut h: u64, k: &K) -> Option<(&'a Obj, &'a Obj)> {
+fn find_entry_aux<'a>(
+    ops: &impl KeyOps,
+    mut n: &'a Obj,
+    mut h: u64,
+    k: &Obj,
+) -> Option<(&'a Obj, &'a Obj)> {
     loop {
         match node(n) {
             NodeRef::Entries(es) => {
@@ -100,11 +105,11 @@ fn find_entry_aux<'a, K: Key>(mut n: &'a Obj, mut h: u64, k: &K) -> Option<(&'a 
                         n = child;
                         h >>= SHIFT;
                     }
-                    EntryRef::Entry(k2, v) => return k.key_eq(K::cast_ref(k2)).then_some((k2, v)),
+                    EntryRef::Entry(k2, v) => return ops.eq(k, k2).then_some((k2, v)),
                 }
             }
             NodeRef::Collision(ks, vs) => {
-                let i = (0..ks.len()).find(|&i| k.key_eq(K::cast_ref(at(ks, i))))?;
+                let i = (0..ks.len()).find(|&i| ops.eq(k, at(ks, i)))?;
                 return Some((ks.get(i)?, vs.get(i)?));
             }
         }
@@ -112,12 +117,12 @@ fn find_entry_aux<'a, K: Key>(mut n: &'a Obj, mut h: u64, k: &K) -> Option<(&'a 
 }
 
 /// `insertAtCollisionNode n k v`: replaces the key and value of `k`, or appends them.
-fn insert_at_collision<K: Key>(mut n: Obj, k: Obj, v: Obj) -> Obj {
+fn insert_at_collision(ops: &impl KeyOps, mut n: Obj, k: Obj, v: Obj) -> Obj {
     {
         let mut c = n.make_mut().expect("a collision node");
         let mut ks = LArray::<Obj>::from_obj(c.take(0));
         let mut vs = LArray::<Obj>::from_obj(c.take(1));
-        match (0..ks.len()).find(|&i| key::eq::<K>(&k, at(&ks, i))) {
+        match (0..ks.len()).find(|&i| ops.eq(&k, at(&ks, i))) {
             Some(i) => {
                 ks = ks.set(i, k);
                 vs = vs.set(i, v);
@@ -141,9 +146,9 @@ fn collision(k1: Obj, v1: Obj, k2: Obj, v2: Obj) -> Obj {
 }
 
 /// `insertAux n h depth k v`, all owned.
-fn insert_aux<K: Key>(mut n: Obj, h: u64, depth: usize, k: Obj, v: Obj) -> Obj {
+fn insert_aux(ops: &impl KeyOps, mut n: Obj, h: u64, depth: usize, k: Obj, v: Obj) -> Obj {
     if n.tag() == Some(1) {
-        let n = insert_at_collision::<K>(n, k, v);
+        let n = insert_at_collision(ops, n, k, v);
         let pairs: Vec<(Obj, Obj)> = match node(&n) {
             NodeRef::Collision(ks, _) if depth >= MAX_DEPTH || ks.len() < MAX_COLLISIONS => {
                 Vec::new()
@@ -158,8 +163,8 @@ fn insert_aux<K: Key>(mut n: Obj, h: u64, depth: usize, k: Obj, v: Obj) -> Obj {
         drop(n);
         let mut entries = empty_entries();
         for (k, v) in pairs {
-            let h = key::hash::<K>(&k) >> (SHIFT as usize * (depth - 1));
-            entries = insert_aux::<K>(entries, h, depth, k, v);
+            let h = ops.hash(&k) >> (SHIFT as usize * (depth - 1));
+            entries = insert_aux(ops, entries, h, depth, k, v);
         }
         return entries;
     }
@@ -179,7 +184,7 @@ fn insert_aux<K: Key>(mut n: Obj, h: u64, depth: usize, k: Obj, v: Obj) -> Obj {
             let kind = match entry_ref_of(&e) {
                 EntryRef::Null => Kind::Null,
                 EntryRef::Ref(_) => Kind::Ref,
-                EntryRef::Entry(k2, _) if key::eq::<K>(&k, k2) => Kind::Same,
+                EntryRef::Entry(k2, _) if ops.eq(&k, k2) => Kind::Same,
                 EntryRef::Entry(..) => Kind::Other,
             };
             let e = match kind {
@@ -188,7 +193,7 @@ fn insert_aux<K: Key>(mut n: Obj, h: u64, depth: usize, k: Obj, v: Obj) -> Obj {
                     {
                         let mut r = e.make_mut().expect("a ref entry");
                         let child = r.take(0);
-                        r.set(0, insert_aux::<K>(child, h >> SHIFT, depth + 1, k, v));
+                        r.set(0, insert_aux(ops, child, h >> SHIFT, depth + 1, k, v));
                     }
                     e
                 }
@@ -219,7 +224,8 @@ fn insert_aux<K: Key>(mut n: Obj, h: u64, depth: usize, k: Obj, v: Obj) -> Obj {
 /// `none` to remove it). In a collision node a found key is removed and, when `f` keeps a value,
 /// appended with the new key; a matching entry gets the new key; a child left with one entry is
 /// collapsed into it.
-fn alter_aux<K: Key>(
+fn alter_aux(
+    ops: &impl KeyOps,
     mut n: Obj,
     h: u64,
     depth: usize,
@@ -229,12 +235,12 @@ fn alter_aux<K: Key>(
     if n.tag() == Some(1) {
         // `keys.finIdxOf? k`: the stored key on the left.
         let idx = match node(&n) {
-            NodeRef::Collision(ks, _) => (0..ks.len()).find(|&i| key::eq::<K>(at(ks, i), &k)),
+            NodeRef::Collision(ks, _) => (0..ks.len()).find(|&i| ops.eq(at(ks, i), &k)),
             NodeRef::Entries(_) => unreachable!("a collision node"),
         };
         let Some(i) = idx else {
             return match f(None) {
-                Some(v) => insert_aux::<K>(n, h, depth, k, v),
+                Some(v) => insert_aux(ops, n, h, depth, k, v),
                 None => n,
             };
         };
@@ -270,7 +276,7 @@ fn alter_aux<K: Key>(
             let kind = match entry_ref_of(&e) {
                 EntryRef::Null => Kind::Null,
                 EntryRef::Ref(_) => Kind::Ref,
-                EntryRef::Entry(k2, _) if key::eq::<K>(&k, k2) => Kind::Same,
+                EntryRef::Entry(k2, _) if ops.eq(&k, k2) => Kind::Same,
                 EntryRef::Entry(..) => Kind::Other,
             };
             let e = match kind {
@@ -308,7 +314,7 @@ fn alter_aux<K: Key>(
                 },
                 Kind::Ref => {
                     let child = e.make_mut().expect("a ref entry").take(0);
-                    let child = alter_aux::<K>(child, h >> SHIFT, depth + 1, k, f);
+                    let child = alter_aux(ops, child, h >> SHIFT, depth + 1, k, f);
                     let unary = is_unary(&child).map(|(k, v)| (k.clone(), v.clone()));
                     match unary {
                         Some((k, v)) => entry(k, v),
@@ -332,7 +338,7 @@ pub(crate) fn alter_obj<K: Key>(
     f: impl FnOnce(Option<Obj>) -> Option<Obj>,
 ) -> Obj {
     let h = k.key_hash();
-    alter_aux::<K>(root, h, 1, k.into_obj(), f)
+    alter_aux(&Static::<K>::OPS, root, h, 1, k.into_obj(), f)
 }
 
 /// `isUnaryNode n`: the only pair of a node holding exactly one entry and no child nodes.
@@ -375,7 +381,7 @@ fn erase_idx(mut a: LArray<Obj>, i: usize) -> LArray<Obj> {
 }
 
 /// `eraseAux n h k`.
-fn erase_aux<K: Key>(mut n: Obj, h: u64, k: &K) -> Obj {
+fn erase_aux(ops: &impl KeyOps, mut n: Obj, h: u64, k: &Obj) -> Obj {
     enum Step {
         Keep,
         Clear(usize),
@@ -385,7 +391,7 @@ fn erase_aux<K: Key>(mut n: Obj, h: u64, k: &K) -> Obj {
     let step = match node(&n) {
         NodeRef::Collision(ks, _) => {
             // `keys.finIdxOf? k`: the stored key on the left.
-            match (0..ks.len()).find(|&i| K::cast_ref(at(ks, i)).key_eq(k)) {
+            match (0..ks.len()).find(|&i| ops.eq(at(ks, i), k)) {
                 Some(i) => Step::Remove(i),
                 None => Step::Keep,
             }
@@ -395,7 +401,7 @@ fn erase_aux<K: Key>(mut n: Obj, h: u64, k: &K) -> Obj {
             match entry_ref_of(es.get(j).expect("an entries node has 32 slots")) {
                 EntryRef::Null => Step::Keep,
                 EntryRef::Entry(k2, _) => {
-                    if k.key_eq(K::cast_ref(k2)) {
+                    if ops.eq(k, k2) {
                         Step::Clear(j)
                     } else {
                         Step::Keep
@@ -429,7 +435,7 @@ fn erase_aux<K: Key>(mut n: Obj, h: u64, k: &K) -> Obj {
                     let mut r = e.make_mut().expect("a ref entry");
                     r.take(0)
                 };
-                let child = erase_aux::<K>(child, h >> SHIFT, k);
+                let child = erase_aux(ops, child, h >> SHIFT, k);
                 let unary = is_unary(&child).map(|(k, v)| (k.clone(), v.clone()));
                 let e = match unary {
                     Some((k, v)) => entry(k, v),
@@ -480,16 +486,16 @@ fn is_empty_node(n: &Obj) -> bool {
 }
 
 pub(crate) fn find_entry_obj<'a, K: Key>(root: &'a Obj, k: &K) -> Option<(&'a Obj, &'a Obj)> {
-    find_entry_aux(root, k.key_hash(), k)
+    find_entry_aux(&Static::<K>::OPS, root, k.key_hash(), k.as_obj())
 }
 
 pub(crate) fn insert_obj<K: Key>(root: Obj, k: K, v: Obj) -> Obj {
     let h = k.key_hash();
-    insert_aux::<K>(root, h, 1, k.into_obj(), v)
+    insert_aux(&Static::<K>::OPS, root, h, 1, k.into_obj(), v)
 }
 
 pub(crate) fn erase_obj<K: Key>(root: Obj, k: &K) -> Obj {
-    erase_aux(root, k.key_hash(), k)
+    erase_aux(&Static::<K>::OPS, root, k.key_hash(), k.as_obj())
 }
 
 pub(crate) fn foldl_obj<K: Value, V: Value, A>(
@@ -556,5 +562,73 @@ impl<K: Key, V: Value> PersistentHashMapExt<K, V> for PersistentHashMap<K, V> {
         Self::from_obj(alter_obj(self.into_obj(), k, |o: Option<Obj>| {
             f(o.map(V::from_obj)).map(V::into_obj)
         }))
+    }
+}
+
+/// The algorithms on raw nodes, for ports of `Lean.PersistentHashMap`'s generic declarations,
+/// whose keys hash and compare through the instances they receive ([`crate::key::Instances`]).
+pub mod raw {
+    use super::*;
+
+    pub const SHIFT: u32 = super::SHIFT;
+    pub const BRANCHING: usize = super::BRANCHING;
+    pub const MAX_DEPTH: usize = super::MAX_DEPTH;
+    pub const MAX_COLLISIONS: usize = super::MAX_COLLISIONS;
+
+    /// `mkEmptyEntries`: an entries node of 32 nulls.
+    pub fn mk_empty_entries() -> Obj {
+        empty_entries()
+    }
+    /// `mkEmptyEntriesArray`: 32 nulls.
+    pub fn mk_empty_entries_array() -> LArray<Obj> {
+        LArray::replicate(BRANCHING, null())
+    }
+    /// `mkCollisionNode k₁ v₁ k₂ v₂`.
+    pub fn mk_collision_node(k1: Obj, v1: Obj, k2: Obj, v2: Obj) -> Obj {
+        collision(k1, v1, k2, v2)
+    }
+    /// `insertAux n h depth k v`.
+    pub fn insert_aux(ops: &impl KeyOps, n: Obj, h: u64, depth: usize, k: Obj, v: Obj) -> Obj {
+        super::insert_aux(ops, n, h, depth, k, v)
+    }
+    /// `insertAtCollisionNode n k v`.
+    pub fn insert_at_collision_node(ops: &impl KeyOps, n: Obj, k: Obj, v: Obj) -> Obj {
+        insert_at_collision(ops, n, k, v)
+    }
+    /// `findEntryAux n h k`: the stored key and its value.
+    pub fn find_entry_aux<'a>(
+        ops: &impl KeyOps,
+        n: &'a Obj,
+        h: u64,
+        k: &Obj,
+    ) -> Option<(&'a Obj, &'a Obj)> {
+        super::find_entry_aux(ops, n, h, k)
+    }
+    /// `eraseAux n h k`.
+    pub fn erase_aux(ops: &impl KeyOps, n: Obj, h: u64, k: &Obj) -> Obj {
+        super::erase_aux(ops, n, h, k)
+    }
+    /// `alterAux f n h depth k`.
+    pub fn alter_aux(
+        ops: &impl KeyOps,
+        n: Obj,
+        h: u64,
+        depth: usize,
+        k: Obj,
+        f: impl FnOnce(Option<Obj>) -> Option<Obj>,
+    ) -> Obj {
+        super::alter_aux(ops, n, h, depth, k, f)
+    }
+    /// `isUnaryNode n`: the pair of a node holding exactly one entry and no child.
+    pub fn is_unary_node(n: &Obj) -> Option<(&Obj, &Obj)> {
+        is_unary(n)
+    }
+    /// `Node.isEmpty`.
+    pub fn node_is_empty(n: &Obj) -> bool {
+        is_empty_node(n)
+    }
+    /// `foldlMAux` in `Id`: entries in slot order, children recursively, collision pairs in order.
+    pub fn foldl<A>(n: &Obj, init: A, mut f: impl FnMut(A, &Obj, &Obj) -> A) -> A {
+        foldl_aux::<Obj, Obj, A>(n, init, &mut f)
     }
 }

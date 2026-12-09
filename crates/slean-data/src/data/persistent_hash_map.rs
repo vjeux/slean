@@ -1,0 +1,544 @@
+//! Lean/Data/PersistentHashMap.lean: the generic declarations, whose keys hash and compare through
+//! the `BEq` and `Hashable` instances they receive, over lean-containers' algorithms
+//! (`phash_map::raw`). A map is its root node (`PersistentHashMap` has one field).
+
+use crate::monad::Dict;
+use lean_calls::init::prelude::panic_core;
+use lean_containers::key::{Instances, KeyOps};
+use lean_containers::phash_map::raw;
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::init::prelude::{BEq, Hashable, Inhabited, Monad};
+use lean_types::lean::data::persistent_hash_map::{Node, PersistentHashMap, Stats, StatsApi};
+use lean_types::prelude::*;
+use lean_types::{List, Prod};
+use std::rc::Rc;
+
+type LOption<T> = lean_types::Option<T>;
+pub type PMap = PersistentHashMap<Obj, Obj>;
+type PNode = Node<Obj, Obj>;
+
+/// The instances' operations.
+fn ops<'a>(beq: &'a BEq<Obj>, hash: &'a Hashable<Obj>) -> Instances<'a> {
+    Instances {
+        beq: beq.as_obj(),
+        hash: hash.as_obj(),
+    }
+}
+
+/// Only `BEq`: the declarations below the root, which get the hash from their caller.
+struct Beq<'a>(&'a BEq<Obj>);
+
+impl KeyOps for Beq<'_> {
+    fn hash(&self, _: &Obj) -> u64 {
+        unreachable!("a lookup below the root is given its hash")
+    }
+    fn eq(&self, a: &Obj, b: &Obj) -> bool {
+        Closure::cast_ref(self.0.as_obj())
+            .apply2(a.clone(), b.clone())
+            .unbox()
+            == Some(1)
+    }
+}
+
+fn some<T: Value>(v: T) -> LOption<T> {
+    LOption::from_option(Some(v))
+}
+
+fn none<T: Value>() -> LOption<T> {
+    LOption::from_option(None)
+}
+
+fn pair(a: Obj, b: Obj) -> Prod<Obj, Obj> {
+    Prod::new(a, b)
+}
+
+fn nat_index(i: &Nat) -> usize {
+    i.to_u64()
+        .and_then(|i| usize::try_from(i).ok())
+        .unwrap_or(usize::MAX)
+}
+
+// ----- Constants and shifts -----
+
+/// `shift`.
+pub fn shift() -> usize {
+    raw::SHIFT as usize
+}
+/// `branching`.
+pub fn branching() -> usize {
+    raw::BRANCHING
+}
+/// `maxDepth`.
+pub fn max_depth() -> usize {
+    raw::MAX_DEPTH
+}
+/// `maxCollisions`.
+pub fn max_collisions() -> Nat {
+    Nat::from_u64(raw::MAX_COLLISIONS as u64)
+}
+/// `mul2Shift i shift` (`USize.shiftLeft`: the shift taken modulo 64).
+pub fn mul2_shift(i: usize, shift: usize) -> usize {
+    i.wrapping_shl((shift % usize::BITS as usize) as u32)
+}
+/// `div2Shift i shift`.
+pub fn div2_shift(i: usize, shift: usize) -> usize {
+    i.wrapping_shr((shift % usize::BITS as usize) as u32)
+}
+/// `mod2Shift i shift`: `i &&& ((1 <<< shift) - 1)`.
+pub fn mod2_shift(i: usize, shift: usize) -> usize {
+    i & mul2_shift(1, shift).wrapping_sub(1)
+}
+
+// ----- Nodes -----
+
+/// `mkEmptyEntriesArray`.
+pub fn mk_empty_entries_array() -> LArray<Obj> {
+    raw::mk_empty_entries_array()
+}
+/// `mkEmptyEntries`.
+pub fn mk_empty_entries() -> PNode {
+    PNode::from_obj(raw::mk_empty_entries())
+}
+/// `empty`.
+pub fn empty(_beq: &BEq<Obj>, _hash: &Hashable<Obj>) -> PMap {
+    PMap::from_obj(raw::mk_empty_entries())
+}
+/// `Node.isEmpty`.
+pub fn node_is_empty(n: &PNode) -> bool {
+    raw::node_is_empty(n.as_obj())
+}
+/// `isEmpty`.
+pub fn is_empty(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, m: &PMap) -> bool {
+    raw::node_is_empty(m.as_obj())
+}
+/// `mkCollisionNode k₁ v₁ k₂ v₂`.
+pub fn mk_collision_node(k1: Obj, v1: Obj, k2: Obj, v2: Obj) -> PNode {
+    PNode::from_obj(raw::mk_collision_node(k1, v1, k2, v2))
+}
+/// `getCollisionNodeSize n`.
+pub fn get_collision_node_size(n: &Obj) -> Nat {
+    let c = n.ctor().expect("a collision node");
+    Nat::from_u64(LArray::<Obj>::cast_ref(c.field(0)).len() as u64)
+}
+/// `insertAtCollisionNodeAux n i k v`: `k`'s slot from index `i` on replaced, or `k` appended.
+pub fn insert_at_collision_node_aux(beq: BEq<Obj>, n: Obj, i: Nat, k: Obj, v: Obj) -> Obj {
+    let ops = Beq(&beq);
+    let mut n = n;
+    {
+        let mut c = n.make_mut().expect("a collision node");
+        let mut ks = LArray::<Obj>::from_obj(c.take(0));
+        let mut vs = LArray::<Obj>::from_obj(c.take(1));
+        let found = (nat_index(&i)..ks.len()).find(|&j| ops.eq(&k, ks.get(j).unwrap()));
+        match found {
+            Some(j) => {
+                ks = ks.set(j, k);
+                vs = vs.set(j, v);
+            }
+            None => {
+                ks = ks.push(k);
+                vs = vs.push(v);
+            }
+        }
+        c.set(0, ks.into_obj());
+        c.set(1, vs.into_obj());
+    }
+    n
+}
+/// `insertAtCollisionNode n k v`.
+pub fn insert_at_collision_node(beq: BEq<Obj>, n: Obj, k: Obj, v: Obj) -> Obj {
+    raw::insert_at_collision_node(&Beq(&beq), n, k, v)
+}
+/// `isUnaryEntries a i acc`.
+pub fn is_unary_entries(
+    a: &LArray<Obj>,
+    i: Nat,
+    acc: LOption<Prod<Obj, Obj>>,
+) -> LOption<Prod<Obj, Obj>> {
+    let mut acc = acc;
+    for e in a.iter().skip(nat_index(&i)) {
+        if e.unbox() == Some(2) {
+            continue;
+        }
+        let c = e.ctor().expect("an entry");
+        if c.tag() == 1 || acc.get().is_some() {
+            return none();
+        }
+        acc = some(pair(c.field(0).clone(), c.field(1).clone()));
+    }
+    acc
+}
+/// `isUnaryNode n`.
+pub fn is_unary_node(n: PNode) -> LOption<Prod<Obj, Obj>> {
+    match raw::is_unary_node(n.as_obj()) {
+        Some((k, v)) => some(pair(k.clone(), v.clone())),
+        None => none(),
+    }
+}
+
+// ----- Insertion and removal -----
+
+/// `insertAux n h depth k v`.
+pub fn insert_aux(
+    beq: BEq<Obj>,
+    hash: Hashable<Obj>,
+    n: PNode,
+    h: usize,
+    depth: usize,
+    k: Obj,
+    v: Obj,
+) -> PNode {
+    PNode::from_obj(raw::insert_aux(
+        &ops(&beq, &hash),
+        n.into_obj(),
+        h as u64,
+        depth,
+        k,
+        v,
+    ))
+}
+/// `insert m k v`.
+pub fn insert(beq: BEq<Obj>, hash: Hashable<Obj>, m: PMap, k: Obj, v: Obj) -> PMap {
+    let ops = ops(&beq, &hash);
+    let h = ops.hash(&k);
+    PMap::from_obj(raw::insert_aux(&ops, m.into_obj(), h, 1, k, v))
+}
+/// `eraseAux n h k`.
+pub fn erase_aux(beq: BEq<Obj>, n: PNode, h: usize, k: Obj) -> PNode {
+    PNode::from_obj(raw::erase_aux(&Beq(&beq), n.into_obj(), h as u64, &k))
+}
+/// `erase m k`.
+pub fn erase(beq: BEq<Obj>, hash: Hashable<Obj>, m: PMap, k: Obj) -> PMap {
+    let ops = ops(&beq, &hash);
+    let h = ops.hash(&k);
+    PMap::from_obj(raw::erase_aux(&ops, m.into_obj(), h, &k))
+}
+/// `f` as a function on `Option β`.
+fn option_fn(f: Closure) -> impl FnOnce(Option<Obj>) -> Option<Obj> {
+    move |o| {
+        let r = f.apply1(LOption::<Obj>::from_option(o).into_obj());
+        LOption::<Obj>::from_obj(r).get().cloned()
+    }
+}
+/// `alterAux f n h depth k`.
+pub fn alter_aux(
+    beq: BEq<Obj>,
+    hash: Hashable<Obj>,
+    f: Closure,
+    n: PNode,
+    h: usize,
+    depth: usize,
+    k: Obj,
+) -> PNode {
+    PNode::from_obj(raw::alter_aux(
+        &ops(&beq, &hash),
+        n.into_obj(),
+        h as u64,
+        depth,
+        k,
+        option_fn(f),
+    ))
+}
+/// `alter m k f`.
+pub fn alter(beq: BEq<Obj>, hash: Hashable<Obj>, m: PMap, k: Obj, f: Closure) -> PMap {
+    let ops = ops(&beq, &hash);
+    let h = ops.hash(&k);
+    PMap::from_obj(raw::alter_aux(&ops, m.into_obj(), h, 1, k, option_fn(f)))
+}
+
+// ----- Lookups -----
+
+/// The index of `k` in `keys` from `i` on (`k == keys[j]`).
+fn collision_index(ops: &impl KeyOps, keys: &LArray<Obj>, i: &Nat, k: &Obj) -> Option<usize> {
+    (nat_index(i)..keys.len()).find(|&j| ops.eq(k, keys.get(j).unwrap()))
+}
+/// `findAtAux keys vals heq i k`.
+pub fn find_at_aux(
+    beq: BEq<Obj>,
+    keys: &LArray<Obj>,
+    vals: &LArray<Obj>,
+    i: Nat,
+    k: Obj,
+) -> LOption<Obj> {
+    match collision_index(&Beq(&beq), keys, &i, &k) {
+        Some(j) => some(vals.get(j).expect("parallel arrays").clone()),
+        None => none(),
+    }
+}
+/// `findAux n h k`.
+pub fn find_aux(beq: BEq<Obj>, n: &PNode, h: usize, k: Obj) -> LOption<Obj> {
+    match raw::find_entry_aux(&Beq(&beq), n.as_obj(), h as u64, &k) {
+        Some((_, v)) => some(v.clone()),
+        None => none(),
+    }
+}
+/// `find? m k`.
+pub fn find_q(beq: BEq<Obj>, hash: Hashable<Obj>, m: &PMap, k: Obj) -> LOption<Obj> {
+    let ops = ops(&beq, &hash);
+    match raw::find_entry_aux(&ops, m.as_obj(), ops.hash(&k), &k) {
+        Some((_, v)) => some(v.clone()),
+        None => none(),
+    }
+}
+/// `findD m a b₀`.
+pub fn find_d(beq: BEq<Obj>, hash: Hashable<Obj>, m: &PMap, a: Obj, b0: &Obj) -> Obj {
+    let ops = ops(&beq, &hash);
+    match raw::find_entry_aux(&ops, m.as_obj(), ops.hash(&a), &a) {
+        Some((_, v)) => v.clone(),
+        None => b0.clone(),
+    }
+}
+/// `find! m a`.
+pub fn find_bang(
+    beq: BEq<Obj>,
+    hash: Hashable<Obj>,
+    inst: &Inhabited<Obj>,
+    m: &PMap,
+    a: Obj,
+) -> Obj {
+    let ops = ops(&beq, &hash);
+    match raw::find_entry_aux(&ops, m.as_obj(), ops.hash(&a), &a) {
+        Some((_, v)) => v.clone(),
+        None => panic_core(
+            inst,
+            LString::new(
+                "PANIC at Lean.PersistentHashMap.find! Lean.Data.PersistentHashMap:178:14: key is not in the map",
+            ),
+        ),
+    }
+}
+/// `findEntryAtAux keys vals heq i k`.
+pub fn find_entry_at_aux(
+    beq: BEq<Obj>,
+    keys: &LArray<Obj>,
+    vals: &LArray<Obj>,
+    i: Nat,
+    k: Obj,
+) -> LOption<Prod<Obj, Obj>> {
+    match collision_index(&Beq(&beq), keys, &i, &k) {
+        Some(j) => some(pair(
+            keys.get(j).unwrap().clone(),
+            vals.get(j).expect("parallel arrays").clone(),
+        )),
+        None => none(),
+    }
+}
+/// `findEntryAux n h k`.
+pub fn find_entry_aux(beq: BEq<Obj>, n: &PNode, h: usize, k: Obj) -> LOption<Prod<Obj, Obj>> {
+    match raw::find_entry_aux(&Beq(&beq), n.as_obj(), h as u64, &k) {
+        Some((k, v)) => some(pair(k.clone(), v.clone())),
+        None => none(),
+    }
+}
+/// `findEntry? m k`.
+pub fn find_entry_q(
+    beq: BEq<Obj>,
+    hash: Hashable<Obj>,
+    m: &PMap,
+    k: Obj,
+) -> LOption<Prod<Obj, Obj>> {
+    let ops = ops(&beq, &hash);
+    match raw::find_entry_aux(&ops, m.as_obj(), ops.hash(&k), &k) {
+        Some((k, v)) => some(pair(k.clone(), v.clone())),
+        None => none(),
+    }
+}
+/// `findKeyDAtAux keys vals heq i k k₀`.
+pub fn find_key_d_at_aux(
+    beq: BEq<Obj>,
+    keys: &LArray<Obj>,
+    _vals: &LArray<Obj>,
+    i: Nat,
+    k: Obj,
+    k0: &Obj,
+) -> Obj {
+    match collision_index(&Beq(&beq), keys, &i, &k) {
+        Some(j) => keys.get(j).unwrap().clone(),
+        None => k0.clone(),
+    }
+}
+/// `findKeyDAux n h k k₀`.
+pub fn find_key_d_aux(beq: BEq<Obj>, n: PNode, h: usize, k: Obj, k0: &Obj) -> Obj {
+    match raw::find_entry_aux(&Beq(&beq), n.as_obj(), h as u64, &k) {
+        Some((k, _)) => k.clone(),
+        None => k0.clone(),
+    }
+}
+/// `findKeyD m a a₀`.
+pub fn find_key_d(beq: BEq<Obj>, hash: Hashable<Obj>, m: PMap, a: Obj, a0: &Obj) -> Obj {
+    let ops = ops(&beq, &hash);
+    match raw::find_entry_aux(&ops, m.as_obj(), ops.hash(&a), &a) {
+        Some((k, _)) => k.clone(),
+        None => a0.clone(),
+    }
+}
+/// `containsAtAux keys vals heq i k`.
+pub fn contains_at_aux(
+    beq: BEq<Obj>,
+    keys: &LArray<Obj>,
+    _vals: &LArray<Obj>,
+    i: Nat,
+    k: Obj,
+) -> bool {
+    collision_index(&Beq(&beq), keys, &i, &k).is_some()
+}
+/// `containsAux n h k`.
+pub fn contains_aux(beq: BEq<Obj>, n: PNode, h: usize, k: Obj) -> bool {
+    raw::find_entry_aux(&Beq(&beq), n.as_obj(), h as u64, &k).is_some()
+}
+/// `contains m k`.
+pub fn contains(beq: BEq<Obj>, hash: Hashable<Obj>, m: PMap, k: Obj) -> bool {
+    let ops = ops(&beq, &hash);
+    raw::find_entry_aux(&ops, m.as_obj(), ops.hash(&k), &k).is_some()
+}
+
+// ----- Folds and maps -----
+
+/// `foldl map f init`.
+pub fn foldl(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, map: PMap, f: Closure, init: Obj) -> Obj {
+    raw::foldl(map.as_obj(), init, |acc, k, v| {
+        f.apply3(acc, k.clone(), v.clone())
+    })
+}
+/// `toList m`: the pairs consed in `foldl`'s order (so the last visited comes first).
+pub fn to_list(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, m: PMap) -> List<Prod<Obj, Obj>> {
+    raw::foldl(m.as_obj(), List::nil(), |acc, k, v| {
+        List::cons(pair(k.clone(), v.clone()), acc)
+    })
+}
+/// `toArray m`.
+pub fn to_array(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, m: PMap) -> LArray<Prod<Obj, Obj>> {
+    raw::foldl(
+        m.as_obj(),
+        LArray::new(),
+        |acc: LArray<Prod<Obj, Obj>>, k, v| acc.push(pair(k.clone(), v.clone())),
+    )
+}
+/// The entries of a node, in `foldl`'s order, one level: what `foldlMAux` visits.
+enum Item {
+    Pair(Obj, Obj),
+    Node(Obj),
+}
+
+fn items(n: &Obj) -> Vec<Item> {
+    let c = n.ctor().expect("a node");
+    if c.tag() == 1 {
+        let ks = LArray::<Obj>::cast_ref(c.field(0));
+        let vs = LArray::<Obj>::cast_ref(c.field(1));
+        return ks
+            .iter()
+            .zip(vs.iter())
+            .map(|(k, v)| Item::Pair(k.clone(), v.clone()))
+            .collect();
+    }
+    LArray::<Obj>::cast_ref(c.field(0))
+        .iter()
+        .filter_map(|e| {
+            if e.unbox() == Some(2) {
+                return None;
+            }
+            let c = e.ctor().expect("an entry");
+            Some(if c.tag() == 0 {
+                Item::Pair(c.field(0).clone(), c.field(1).clone())
+            } else {
+                Item::Node(c.field(0).clone())
+            })
+        })
+        .collect()
+}
+
+fn foldlm_node(d: &Rc<Dict>, f: Closure, n: &Obj, acc: Obj) -> Obj {
+    let step: Rc<dyn Fn(&Rc<Dict>, Obj, &Item) -> Obj> = Rc::new(move |d, acc, item| match item {
+        Item::Pair(k, v) => f.apply3(acc, k.clone(), v.clone()),
+        Item::Node(child) => foldlm_node(d, f.clone(), child, acc),
+    });
+    d.fold(Rc::new(items(n)), 0, acc, step)
+}
+/// `foldlMAux f n acc`.
+pub fn foldl_m_aux(inst: Monad<Obj>, f: Closure, n: PNode, acc: Obj) -> Obj {
+    foldlm_node(&Rc::new(Dict::new(&inst)), f, n.as_obj(), acc)
+}
+/// `foldlM map f init`.
+pub fn foldl_m(
+    inst: Monad<Obj>,
+    _beq: &BEq<Obj>,
+    _hash: &Hashable<Obj>,
+    map: PMap,
+    f: Closure,
+    init: Obj,
+) -> Obj {
+    foldlm_node(&Rc::new(Dict::new(&inst)), f, map.as_obj(), init)
+}
+/// `forM map f`: `map.foldlM (fun _ => f) ⟨⟩`.
+pub fn for_m(
+    inst: Monad<Obj>,
+    _beq: &BEq<Obj>,
+    _hash: &Hashable<Obj>,
+    map: PMap,
+    f: Closure,
+) -> Obj {
+    let g = Closure::from_fn(3, move |mut args| {
+        let v = args.pop().unwrap();
+        let k = args.pop().unwrap();
+        f.apply2(k, v)
+    });
+    foldlm_node(&Rc::new(Dict::new(&inst)), g, map.as_obj(), Obj::boxed(0))
+}
+
+/// `collectStats n stats depth`.
+pub fn collect_stats(n: &PNode, stats: Stats, depth: Nat) -> Stats {
+    let c = n.as_obj().ctor().expect("a node");
+    let one = Nat::from_u64(1);
+    let max = |a: &Nat, b: &Nat| if a >= b { a.clone() } else { b.clone() };
+    if c.tag() == 1 {
+        let size = Nat::from_u64(LArray::<Obj>::cast_ref(c.field(0)).len() as u64);
+        let collisions = stats.num_collisions().add(&size).sub(&one);
+        return Stats::mk(
+            stats.num_nodes().add(&one),
+            stats.num_null().clone(),
+            collisions,
+            max(stats.max_depth(), &depth),
+        );
+    }
+    let mut stats = Stats::mk(
+        stats.num_nodes().add(&one),
+        stats.num_null().clone(),
+        stats.num_collisions().clone(),
+        max(stats.max_depth(), &depth),
+    );
+    for e in LArray::<Obj>::cast_ref(c.field(0)).iter() {
+        if e.unbox() == Some(2) {
+            stats = Stats::mk(
+                stats.num_nodes().clone(),
+                stats.num_null().add(&one),
+                stats.num_collisions().clone(),
+                stats.max_depth().clone(),
+            );
+            continue;
+        }
+        let ec = e.ctor().expect("an entry");
+        if ec.tag() == 1 {
+            stats = collect_stats(PNode::cast_ref(ec.field(0)), stats, depth.add(&one));
+        }
+    }
+    stats
+}
+/// `stats m`.
+pub fn stats(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, m: &PMap) -> Stats {
+    let zero = || Nat::from_u64(0);
+    collect_stats(
+        PNode::cast_ref(m.as_obj()),
+        Stats::mk(zero(), zero(), zero(), zero()),
+        Nat::from_u64(1),
+    )
+}
+/// `Stats.toString s`.
+pub fn stats_to_string(s: Stats) -> LString {
+    LString::new(&format!(
+        "{{ nodes := {}, null := {}, collisions := {}, depth := {}}}",
+        s.num_nodes(),
+        s.num_null(),
+        s.num_collisions(),
+        s.max_depth()
+    ))
+}

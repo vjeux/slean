@@ -65,3 +65,47 @@ pub(crate) fn hash<K: Key>(k: &Obj) -> u64 {
 pub(crate) fn eq<K: Key>(a: &Obj, b: &Obj) -> bool {
     K::cast_ref(a).key_eq(K::cast_ref(b))
 }
+
+/// How a container's keys hash and compare: statically, by a [`Key`] type ([`Static`]), or
+/// through the `Hashable` and `BEq` instances a generic Lean function receives ([`Instances`]).
+pub trait KeyOps {
+    /// `hash k`.
+    fn hash(&self, k: &Obj) -> u64;
+    /// `a == b`, `a` on the left as in Lean's call.
+    fn eq(&self, a: &Obj, b: &Obj) -> bool;
+}
+
+/// The operations of the [`Key`] type `K`.
+pub struct Static<K>(std::marker::PhantomData<fn() -> K>);
+
+impl<K> Static<K> {
+    pub const OPS: Static<K> = Static(std::marker::PhantomData);
+}
+
+impl<K: Key> KeyOps for Static<K> {
+    fn hash(&self, k: &Obj) -> u64 {
+        hash::<K>(k)
+    }
+    fn eq(&self, a: &Obj, b: &Obj) -> bool {
+        eq::<K>(a, b)
+    }
+}
+
+/// Lean's `BEq α` and `Hashable α` instances as a generic function receives them: each a
+/// one-field structure, compiled as its function (`α → α → Bool`, `α → UInt64`).
+pub struct Instances<'a> {
+    pub beq: &'a Obj,
+    pub hash: &'a Obj,
+}
+
+impl KeyOps for Instances<'_> {
+    fn hash(&self, k: &Obj) -> u64 {
+        let r = lean_obj::closure::Closure::cast_ref(self.hash).apply1(k.clone());
+        use lean_types::containers::BoxedApi;
+        lean_types::containers::Boxed::<u64>::cast_ref(&r).get()
+    }
+    fn eq(&self, a: &Obj, b: &Obj) -> bool {
+        let r = lean_obj::closure::Closure::cast_ref(self.beq).apply2(a.clone(), b.clone());
+        r.unbox() == Some(1)
+    }
+}

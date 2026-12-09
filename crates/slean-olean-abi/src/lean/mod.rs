@@ -16,6 +16,8 @@ pub fn entry_points() -> Vec<*const ()> {
     // Lean.Environment, Lean.EnvExtension and Lean.ScopedEnvExtension on the safe API (slean-env,
     // generated export! entries).
     v.extend(slean_env::exports::entry_points());
+    // Lean/Data and Lean/Util on the safe API (slean-data, generated export! entries).
+    v.extend(slean_data::exports::entry_points());
     v.shrink_to_fit();
     v
 }
