@@ -235,3 +235,6 @@ Lake.removeFileIfExists = util::io::remove_file_if_exists
 # pending (batch off until the landing gate): Lake.Toml.Time.toString = toml::date_time::time_to_string
 # pending (batch off until the landing gate): Lake.Toml.DateTime.ofString? = toml::date_time::date_time_of_string_q
 # pending (batch off until the landing gate): Lake.Toml.DateTime.toString = toml::date_time::date_time_to_string
+# pending (batch off until the landing gate): Lake.Toml.ppString = toml::value::pp_string
+# pending (batch off until the landing gate): Lake.Toml.ppSimpleKey = toml::value::pp_simple_key
+# pending (batch off until the landing gate): Lake.Toml.ppKey = toml::value::pp_key
