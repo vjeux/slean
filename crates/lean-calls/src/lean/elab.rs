@@ -8,6 +8,7 @@ pub mod decl_modifiers;
 pub mod def_view;
 pub mod deriving;
 pub mod exception;
+pub mod extra;
 pub mod import;
 pub mod info_tree;
 pub mod level;

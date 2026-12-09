@@ -24,6 +24,7 @@ pub mod declaration_range;
 pub mod def_view;
 pub mod error_utils;
 pub mod exception;
+pub mod extra;
 pub mod import;
 pub mod info_tree {
     pub mod basic;

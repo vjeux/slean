@@ -364,3 +364,8 @@ pub fn realize_global_name_with_infos_entry(
 ) -> Result<List<Prod<Name, List<lean_obj::LString>>>, Exception> {
     realize_global_name_with_infos(m, &r#ref, &id)
 }
+
+/// `modifyInfoState fun s => { s with trees := s.trees ++ trees }`.
+pub(crate) fn append_info_trees<M: InfoTreeM>(m: &mut M, trees: Trees) {
+    modify_info_trees(m, move |t| pa::append(t, &trees));
+}
