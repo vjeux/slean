@@ -74,7 +74,7 @@ fn file_name(p: &str) -> Option<&str> {
 }
 
 /// `FilePath.parent` (Unix roots; Windows drive roots are three characters).
-fn parent(p: &str) -> Option<String> {
+pub(crate) fn parent(p: &str) -> Option<String> {
     let before_last = last_sep(p).map(|i| p[..i].to_string());
     if is_absolute(p) {
         let after_root = if p.chars().next().is_some_and(is_sep) {

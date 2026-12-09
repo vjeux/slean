@@ -227,3 +227,6 @@ Lake.GitRev.withRemote = util::git::with_remote
 # pending (batch off until the landing gate): Lake.CacheToolchain.ofString = config::cache::toolchain_of_string
 # pending (batch off until the landing gate): Lake.CacheToolchain.length = config::cache::toolchain_length
 # pending (batch off until the landing gate): Lake.CacheToolchain.toString = config::cache::toolchain_to_string
+# pending (batch off until the landing gate): Lake.mkCmdLog = util::proc::mk_cmd_log
+# pending (batch off until the landing gate): Lake.createParentDirs = util::io::create_parent_dirs
+# pending (batch off until the landing gate): Lake.removeFileIfExists = util::io::remove_file_if_exists
