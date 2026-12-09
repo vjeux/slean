@@ -540,3 +540,5 @@ Lake.Manifest.tryLoadEntries = load::manifest::manifest_try_load_entries
 # pending (batch off until the landing gate): Lake.Env.noToolchainVars = config::env::no_toolchain_vars
 # pending (batch off until the landing gate): Lake.Env.baseVars = config::env::base_vars
 # pending (batch off until the landing gate): Lake.Env.vars = config::env::vars
+# pending (batch off until the landing gate): Lake.Workspace.materializeDeps = load::resolve::materialize_deps
+# pending (batch off until the landing gate): Lake.Workspace.updateAndMaterialize = load::resolve::update_and_materialize
