@@ -9,8 +9,12 @@
 #![forbid(unsafe_code)]
 
 use lean_obj::{LString, Nat, Obj, Value};
+use lean_types::Option as LOption;
+use lean_types::containers::OptionApi;
 use lean_types::init::data::ord::basic::Ordering as LeanOrdering;
 use lean_types::init::prelude::{Except, ExceptApi};
+use lean_types::init::system::file_path::{FilePath, FilePathApi};
+use lean_types::init::system::io_error::{Error as IoError, ErrorView as IoErrorView};
 use std::cmp::Ordering;
 
 /// `String.Slice.toNat?`: decimal digits with single `_` separators between digits, as the
@@ -166,14 +170,16 @@ pub fn sem_ver_core_parse(s: LString) -> Except<LString, Obj> {
 
 /// `Lake.StdVer.parse`: a version core and an optional `-descr`.
 pub fn std_ver_parse(s: LString) -> Except<LString, Obj> {
-    let s = s.as_str();
+    except(parse_std_ver(s.as_str()))
+}
+
+/// `StdVer.parse` of a string slice, as the version's object.
+fn parse_std_ver(s: &str) -> Result<Obj, String> {
     let r = sem_ver_core_at(s, 0).and_then(|(core, p)| {
         let (descr, p) = special_descr_at(s, p)?;
         Ok(((core, descr), p))
     });
-    except(
-        run_ver_parse(s, r).map(|(core, descr)| std_ver(sem_ver_core(core), LString::new(&descr))),
-    )
+    run_ver_parse(s, r).map(|(core, descr)| std_ver(sem_ver_core(core), LString::new(&descr)))
 }
 
 /// A version core's numbers.
@@ -231,15 +237,17 @@ pub fn sem_ver_core_ord(a: &Obj, b: &Obj) -> LeanOrdering {
 /// `Lake.StdVer.compare`: the cores, then a version without a descriptor after one with, then
 /// the descriptors' strings.
 pub fn std_ver_compare(a: &Obj, b: &Obj) -> LeanOrdering {
+    lean_ordering(std_ver_cmp(a, b))
+}
+
+fn std_ver_cmp(a: &Obj, b: &Obj) -> Ordering {
     let ((ca, da), (cb, db)) = (std_fields(a), std_fields(b));
-    lean_ordering(core_cmp(ca, cb).then_with(|| {
-        match (da.as_str().is_empty(), db.as_str().is_empty()) {
-            (true, true) => Ordering::Equal,
-            (false, true) => Ordering::Less,
-            (true, false) => Ordering::Greater,
-            (false, false) => da.as_bytes().cmp(db.as_bytes()),
-        }
-    }))
+    core_cmp(ca, cb).then_with(|| match (da.as_str().is_empty(), db.as_str().is_empty()) {
+        (true, true) => Ordering::Equal,
+        (false, true) => Ordering::Less,
+        (true, false) => Ordering::Greater,
+        (false, false) => da.as_bytes().cmp(db.as_bytes()),
+    })
 }
 
 /// `Lake.instDecidableEqSemVerCore.decEq`.
@@ -261,6 +269,227 @@ pub fn inst_decidable_eq_std_ver(a: &Obj, b: &Obj) -> bool {
 /// `Lake.StdVer.ofSemVerCore`: no descriptor.
 pub fn of_sem_ver_core(core: Obj) -> Obj {
     std_ver(core, LString::new(""))
+}
+
+// ---- ToolchainVer -------------------------------------------------------------------------------
+//
+// Constructors: 0 `release ver`, 1 `nightly date rev?`, 2 `pr n`, 3 `other v`; the computed field
+// `toString` is each constructor's first field.
+
+const DEFAULT_ORIGIN: &str = "leanprover/lean4";
+const PR_ORIGIN: &str = "leanprover/lean4-pr-releases";
+
+fn toolchain2(tag: u8, string: &str, field: Obj) -> Obj {
+    Obj::new_ctor(tag, [LString::new(string).into_obj(), field], 0).finish()
+}
+
+fn std_ver_string(v: &Obj) -> String {
+    let (core, descr) = std_fields(v);
+    let core = core_string(core);
+    if descr.as_str().is_empty() {
+        core
+    } else {
+        format!("{core}-{}", descr.as_str())
+    }
+}
+
+/// `Lake.ToolchainVer.release._override`: `leanprover/lean4:v{ver}`.
+pub fn release_override(ver: Obj) -> Obj {
+    let s = format!("{DEFAULT_ORIGIN}:v{}", std_ver_string(&ver));
+    toolchain2(0, &s, ver)
+}
+
+/// `Lake.ToolchainVer.nightly._override`: `leanprover/lean4:nightly-{date}`, then `-rev{r}`.
+pub fn nightly_override(date: Obj, rev: LOption<Nat>) -> Obj {
+    let mut s = format!(
+        "{DEFAULT_ORIGIN}:nightly-{}",
+        crate::util::date::to_string_port(date.clone()).as_str()
+    );
+    if let Some(r) = rev.get() {
+        s.push_str(&format!("-rev{r}"));
+    }
+    Obj::new_ctor(1, [LString::new(&s).into_obj(), date, rev.into_obj()], 0).finish()
+}
+
+/// `Lake.ToolchainVer.pr._override`: `leanprover/lean4-pr-releases:pr-release-{n}`.
+pub fn pr_override(n: Nat) -> Obj {
+    let s = format!("{PR_ORIGIN}:pr-release-{n}");
+    toolchain2(2, &s, n.into_obj())
+}
+
+/// `Lake.ToolchainVer.other._override`: the string itself.
+pub fn other_override(v: LString) -> Obj {
+    let s = v.as_str().to_string();
+    toolchain2(3, &s, v.into_obj())
+}
+
+/// The computed `toString` of a toolchain version.
+fn toolchain_string(t: &Obj) -> &LString {
+    LString::cast_ref(t.ctor().expect("a ToolchainVer is a constructor").field(0))
+}
+
+/// `Lake.ToolchainVer.ofString`: a release (`v` and a standard version, or a bare standard
+/// version), a nightly (`nightly-YYYY-MM-DD[-revN]`), a PR release (`pr-release-N`), each with its
+/// origin or none, else `other`.
+pub fn of_string(ver: LString) -> Obj {
+    let v = ver.as_str();
+    let (origin, tag) = match v.find(':') {
+        Some(i) => (&v[..i], &v[i + 1..]),
+        None => ("", v),
+    };
+    let no_origin = origin.is_empty();
+    if let Some(rest) = tag.strip_prefix('v') {
+        if let Ok(sv) = parse_std_ver(rest) {
+            if no_origin || origin == DEFAULT_ORIGIN {
+                return release_override(sv);
+            }
+        }
+    } else if let Some(rest) = tag.strip_prefix("nightly-") {
+        let cut = rest.char_indices().nth(10).map_or(rest.len(), |(i, _)| i);
+        let date = crate::util::date::of_string_q(LString::new(&rest[..cut]));
+        if let Some(date) = date.get() {
+            let rev = rest[cut..]
+                .strip_prefix("-rev")
+                .and_then(|s| decimal_nat(s.as_bytes()));
+            if rest.chars().count() <= 10 || rev.is_some() {
+                let nightly_origin = no_origin
+                    || origin
+                        .strip_prefix(DEFAULT_ORIGIN)
+                        .is_some_and(|s| s.is_empty() || s == "-nightly");
+                if nightly_origin {
+                    return nightly_override(date.clone(), LOption::from_option(rev));
+                }
+            }
+        }
+    } else if let Some(n) = tag.strip_prefix("pr-release-") {
+        if let Some(n) = decimal_nat(n.as_bytes()) {
+            if no_origin || origin == PR_ORIGIN {
+                return pr_override(n);
+            }
+        }
+    } else if let Ok(sv) = parse_std_ver(v) {
+        if no_origin || origin == DEFAULT_ORIGIN {
+            return release_override(sv);
+        }
+    }
+    other_override(ver)
+}
+
+/// `Lake.normalizeToolchain s := (ToolchainVer.ofString s).toString`.
+pub fn normalize_toolchain(s: LString) -> LString {
+    toolchain_string(&of_string(s)).clone()
+}
+
+/// A toolchain version's constructor index and fields after the computed string.
+fn toolchain_parts(t: &Obj) -> (u8, &Obj, Option<&Obj>) {
+    let c = t.ctor().expect("a ToolchainVer is a constructor");
+    (c.tag(), c.field(1), (c.num_objs() > 2).then(|| c.field(2)))
+}
+
+/// A nightly's `rev.getD 0` comparison key and its date.
+fn nightly_key(t: &Obj) -> (&Obj, Nat) {
+    let (_, date, rev) = toolchain_parts(t);
+    let rev = LOption::<Nat>::cast_ref(rev.expect("a nightly has a revision field"));
+    (date, rev.get().cloned().unwrap_or_else(|| Nat::from_u64(0)))
+}
+
+/// `ToolchainVer.blt` (`strict`) and `ble`.
+fn toolchain_le(a: &Obj, b: &Obj, strict: bool) -> bool {
+    let ((ta, fa, _), (tb, fb, _)) = (toolchain_parts(a), toolchain_parts(b));
+    match (ta, tb) {
+        (0, 0) => {
+            let o = std_ver_cmp(fa, fb);
+            if strict { o.is_lt() } else { o.is_le() }
+        }
+        (1, 1) => {
+            let ((da, ra), (db, rb)) = (nightly_key(a), nightly_key(b));
+            let d = date_cmp(da, db);
+            d.is_lt() || (d.is_eq() && if strict { ra < rb } else { ra <= rb })
+        }
+        (2, 2) if !strict => Nat::cast_ref(fa) == Nat::cast_ref(fb),
+        (3, 3) if !strict => LString::cast_ref(fa).as_bytes() == LString::cast_ref(fb).as_bytes(),
+        _ => false,
+    }
+}
+
+fn date_cmp(a: &Obj, b: &Obj) -> Ordering {
+    match crate::util::date::ord(a, b) {
+        LeanOrdering::Lt => Ordering::Less,
+        LeanOrdering::Eq => Ordering::Equal,
+        LeanOrdering::Gt => Ordering::Greater,
+    }
+}
+
+/// `Lake.ToolchainVer.blt`.
+pub fn blt(a: &Obj, b: &Obj) -> bool {
+    toolchain_le(a, b, true)
+}
+
+/// `Lake.ToolchainVer.ble`.
+pub fn ble(a: &Obj, b: &Obj) -> bool {
+    toolchain_le(a, b, false)
+}
+
+/// `Lake.ToolchainVer.decLt`.
+pub fn dec_lt(a: &Obj, b: &Obj) -> bool {
+    toolchain_le(a, b, true)
+}
+
+/// `Lake.ToolchainVer.decLe`.
+pub fn dec_le(a: &Obj, b: &Obj) -> bool {
+    toolchain_le(a, b, false)
+}
+
+/// The derived `DecidableEq` of `ToolchainVer`: the same constructor and fields (the computed
+/// string follows from them).
+fn toolchain_eq(a: &Obj, b: &Obj) -> bool {
+    let ((ta, fa, ga), (tb, fb, gb)) = (toolchain_parts(a), toolchain_parts(b));
+    if ta != tb {
+        return false;
+    }
+    match ta {
+        0 => std_ver_cmp(fa, fb).is_eq() && std_descr_eq(fa, fb),
+        1 => {
+            let ra = LOption::<Nat>::cast_ref(ga.expect("a nightly has a revision field"));
+            let rb = LOption::<Nat>::cast_ref(gb.expect("a nightly has a revision field"));
+            date_cmp(fa, fb).is_eq() && ra.get() == rb.get()
+        }
+        2 => Nat::cast_ref(fa) == Nat::cast_ref(fb),
+        _ => LString::cast_ref(fa).as_bytes() == LString::cast_ref(fb).as_bytes(),
+    }
+}
+
+fn std_descr_eq(a: &Obj, b: &Obj) -> bool {
+    std_fields(a).1.as_bytes() == std_fields(b).1.as_bytes()
+}
+
+/// `Lake.instDecidableEqToolchainVer.decEq`.
+pub fn toolchain_dec_eq(a: Obj, b: Obj) -> bool {
+    toolchain_eq(&a, &b)
+}
+
+/// `Lake.instDecidableEqToolchainVer`.
+pub fn inst_decidable_eq_toolchain_ver(a: Obj, b: Obj) -> bool {
+    toolchain_eq(&a, &b)
+}
+
+/// `Lake.ToolchainVer.ofDir? dir`: `ofString` of `dir/lean-toolchain`'s trimmed text, or nothing
+/// when the file does not exist; other errors are raised.
+pub fn of_dir_q(dir: FilePath) -> Result<LOption<Obj>, IoError> {
+    // `dir / toolchainFileName` (`mkFilePath [dir, "lean-toolchain"]`).
+    let file = FilePath::mk(LString::new(&format!(
+        "{}/lean-toolchain",
+        dir.to_string().as_str()
+    )));
+    match lean_calls::init::system::io::read_file(&file) {
+        Ok(text) => {
+            let ws = |c: char| matches!(c, ' ' | '\t' | '\r' | '\n');
+            let t = text.as_str().trim_matches(ws);
+            Ok(LOption::some(of_string(LString::new(t))))
+        }
+        Err(e) if matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => Ok(LOption::none()),
+        Err(e) => Err(e),
+    }
 }
 
 #[cfg(test)]
