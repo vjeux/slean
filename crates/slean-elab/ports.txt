@@ -431,3 +431,10 @@ _private.Lean.Elab.PreDefinition.Structural.IndPred.0.Lean.Elab.Structural.andPr
 Lean.Elab.Term.withoutMacroStackAtErr = term::term_elab_m::without_macro_stack_at_err
 Lean.Elab.Term.tryPostponeIfHasMVars = term::term_elab_m::try_postpone_if_has_mvars
 Lean.Elab.Term.isLocalIdent? = term::term_elab_m::is_local_ident_q
+Lean.Elab.Term.hasElabWithoutExpectedType = app::has_elab_without_expected_type
+_private.Lean.Elab.App.0.Lean.Elab.Term.ensureArgType = app::ensure_arg_type
+_private.Lean.Elab.App.0.Lean.Elab.Term.mkProjAndCheck = app::mk_proj_and_check
+Lean.Elab.Term.synthesizeAppInstMVars = app::synthesize_app_inst_mvars
+_private.Lean.Elab.App.0.Lean.Elab.Term.findNamedArg? = app::find_named_arg_q
+Lean.Elab.Term.eraseNamedArg = app::erase_named_arg
+_private.Lean.Elab.App.0.Lean.Elab.Term.hasOptAutoParams = app::has_opt_auto_params
