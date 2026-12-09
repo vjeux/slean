@@ -67,9 +67,10 @@ struct OracleArgs {
     #[arg(long)]
     affected_by: Option<String>,
     /// With --affected/--affected-by: at most this many tests, those reaching the most of the
-    /// modules' functions.
-    #[arg(long, default_value_t = 300)]
-    affected_max: usize,
+    /// modules' functions (default 300). The landing gate's check pass takes 20 by default, those
+    /// with the most coverage per second of the plain pass's run time.
+    #[arg(long)]
+    affected_max: Option<usize>,
     /// `coverage`: the corpus to run with the coverage build (default lean-tests).
     #[arg(long)]
     coverage_corpus: Option<String>,
@@ -447,7 +448,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let select =
         |patterns: &[String]| -> Result<(std::collections::BTreeSet<String>, String), String> {
             let index = slean_oracle::coverage::Index::load(&work)?;
-            let sel = index.select(patterns, a.affected_max);
+            let sel = index.select(patterns, a.affected_max.unwrap_or(300));
             if sel.modules.is_empty() {
                 return Err(format!(
                     "no module of the coverage index matches {}",
@@ -603,7 +604,28 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             return Err("--landing-gate needs slean (not --reference-only)".into());
         }
         let modules = slean_oracle::gate::gate_modules(a.gate_check.as_deref(), &patterns)?;
-        let (tests, selection) = select(&modules)?;
+        // The check pass's tests: chosen after the plain pass, by coverage of the changed modules
+        // per second of their plain run (spec 004 FR2: up to 20 coverage-selected tests).
+        let gate_max = a.affected_max.unwrap_or(20);
+        let select_gate = |costs: &std::collections::BTreeMap<String, f64>| -> Result<(std::collections::BTreeSet<String>, String), String> {
+            let index = slean_oracle::coverage::Index::load(&work)?;
+            let sel = index.select_cheap(&modules, gate_max, costs);
+            if sel.modules.is_empty() {
+                return Err(format!(
+                    "no module of the coverage index matches {}",
+                    modules.join(", ")
+                ));
+            }
+            Ok((
+                sel.tests.clone(),
+                format!(
+                    "the landing gate's check pass: the {} of the {} tests reaching {} with the most coverage per second of their plain run",
+                    sel.tests.len(),
+                    sel.reaching,
+                    sel.modules.join(", ")
+                ),
+            ))
+        };
         let nonce = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs())
@@ -613,16 +635,27 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .join(format!("{}-gate-{nonce}", corpus.name()));
         std::fs::create_dir_all(&logs).map_err(|e| e.to_string())?;
         let passes = slean_oracle::gate::landing_gate_passes(&logs, &modules.join(","));
-        let mut reports = vec![];
+        let mut reports: Vec<(String, slean_oracle::report::Report)> = vec![];
         for (label, extra, item_logs) in passes {
             let mut ctx = make_ctx(extra)?;
             ctx.item_logs = item_logs;
+            let affected = if label == "check" {
+                let costs: std::collections::BTreeMap<String, f64> = reports[0]
+                    .1
+                    .results
+                    .iter()
+                    .filter_map(|x| x.slean_usage.map(|u| (x.id.clone(), u.wall_s)))
+                    .collect();
+                Some(select_gate(&costs)?)
+            } else {
+                None
+            };
             let pass_opts = Options {
                 full: a.full,
                 filter: a.filter.clone(),
                 exclude: a.exclude.clone(),
                 busy_ok: a.busy_ok,
-                affected: (label == "check").then(|| (tests.clone(), selection.clone())),
+                affected,
             };
             let r = run::run(&ctx, corpus.as_ref(), &pass_opts, &modes)?;
             r.write(

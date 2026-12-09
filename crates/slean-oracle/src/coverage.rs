@@ -144,6 +144,40 @@ impl Index {
             reaching,
         }
     }
+    /// Like [`Index::select`], ranking the tests by the modules' functions they reach per second
+    /// of their run time (`seconds`, from a plain run; unknown ones count 60 s): the landing
+    /// gate's check pass, where check mode multiplies a test's cost, wants the most coverage for
+    /// the least time.
+    pub fn select_cheap(
+        &self,
+        patterns: &[String],
+        max: usize,
+        seconds: &BTreeMap<String, f64>,
+    ) -> Selection {
+        let mut all = self.select(patterns, usize::MAX);
+        let mut score: BTreeMap<String, u64> = BTreeMap::new();
+        for (m, ts) in &self.modules {
+            if all.modules.contains(m) {
+                for &(t, n) in ts {
+                    *score.entry(self.test_ids[t as usize].clone()).or_default() += n as u64;
+                }
+            }
+        }
+        let rate = |id: &String| {
+            score.get(id).copied().unwrap_or(0) as f64
+                / (1.0 + seconds.get(id).copied().unwrap_or(60.0))
+        };
+        let mut ranked: Vec<String> = all.tests.iter().cloned().collect();
+        ranked.sort_by(|a, b| {
+            rate(b)
+                .partial_cmp(&rate(a))
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| a.cmp(b))
+        });
+        ranked.truncate(max);
+        all.tests = ranked.into_iter().collect();
+        all
+    }
 }
 
 /// The Lean modules named in the comments of the Rust files changed since `rev` (a port's
@@ -433,6 +467,18 @@ mod tests {
         assert_eq!(
             (s.tests.into_iter().collect::<Vec<_>>(), s.reaching),
             (vec!["a".to_string(), "b".to_string()], 3)
+        );
+        // spec 004 FR2: the gate's check pass prefers coverage per second: b reaches the most but
+        // takes 100 s; a (5 functions in 1 s) and c (1 in 0 s) come first.
+        let secs = BTreeMap::from([
+            ("a".to_string(), 1.0),
+            ("b".to_string(), 100.0),
+            ("c".to_string(), 0.0),
+        ]);
+        let s = idx.select_cheap(&["Lean.Meta.*".into()], 2, &secs);
+        assert_eq!(
+            (s.tests.into_iter().collect::<Vec<_>>(), s.reaching),
+            (vec!["a".to_string(), "c".to_string()], 3)
         );
     }
 }
