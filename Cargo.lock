@@ -1284,6 +1284,7 @@ name = "slean-rt"
 version = "0.0.0"
 dependencies = [
  "slean-rt-core",
+ "slean-rt-std",
 ]
 
 [[package]]

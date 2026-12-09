@@ -7,3 +7,6 @@
 #![forbid(unsafe_code)]
 
 pub use slean_rt_core::*;
+// Linked here, so every user of slean-rt gets the runtime functions written on the safe API (their
+// C entries, with `abi`); Rust code can call them directly as `slean_rt::slean_rt_std::…`.
+pub use slean_rt_std;

@@ -235,6 +235,11 @@ pub fn utf8_next_fast_cold(i: usize, c: u8) -> usize {
     }
 }
 
+/// [`utf8_next_fast_cold`] as the Nat `lean_string_utf8_next_fast_cold` returns.
+pub fn utf8_next_fast_cold_nat(i: usize, c: u8) -> Nat {
+    Nat::small(utf8_next_fast_cold(i, c))
+}
+
 /// `String.Pos.Raw.prev s i` (`lean_string_utf8_prev`).
 pub fn utf8_prev(s: &LString, i: &Nat) -> Nat {
     let b = s.as_bytes();

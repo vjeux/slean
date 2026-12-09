@@ -9,3 +9,6 @@ pub mod array;
 pub mod float;
 pub mod nat;
 pub mod string;
+
+#[cfg(feature = "abi")]
+mod exports;

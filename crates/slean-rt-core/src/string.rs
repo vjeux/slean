@@ -23,11 +23,6 @@ pub fn get_utf8_size(c: u8) -> usize {
     }
 }
 
-#[inline(always)]
-fn is_utf8_first_byte(c: u8) -> bool {
-    c & 0x80 == 0 || c & 0xe0 == 0xc0 || c & 0xf0 == 0xe0 || c & 0xf8 == 0xf0
-}
-
 /// Writes the UTF-8 encoding of `c` at `d`, returns the number of bytes (1..=4).
 #[inline(always)]
 pub unsafe fn encode_utf8(c: u32, d: *mut u8) -> usize {
@@ -249,61 +244,8 @@ pub unsafe extern "C-unwind" fn lean_mk_ascii_string_unchecked(s: *const c_char)
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_string_from_utf8_unchecked(a: lean_obj_arg) -> lean_obj_res {
-    unsafe {
-        let r = lean_mk_string_from_bytes_unchecked(
-            lean_sarray_cptr(a) as *const c_char,
-            lean_sarray_size(a),
-        );
-        lean_dec(a);
-        r
-    }
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_string_validate_utf8(a: b_lean_obj_arg) -> u8 {
-    let (mut pos, mut i) = (0, 0);
-    unsafe {
-        validate_utf8(
-            core::slice::from_raw_parts(lean_sarray_cptr(a), lean_sarray_size(a)),
-            &mut pos,
-            &mut i,
-        ) as u8
-    }
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_string_to_utf8(s: lean_obj_arg) -> lean_obj_res {
-    unsafe {
-        let sz = lean_string_size(s) - 1;
-        let r = lean_alloc_sarray(1, sz, sz);
-        core::ptr::copy_nonoverlapping(lean_string_cstr(s), lean_sarray_cptr(r), sz);
-        lean_dec(s);
-        r
-    }
-}
-
 // ---------------------------------------------------------------------------------------------
 // Copying and appending
-
-unsafe fn string_ensure_capacity(o: lean_obj_arg, extra: usize) -> lean_obj_res {
-    unsafe {
-        let sz = lean_string_size(o);
-        let cap = lean_string_capacity(o);
-        if sz + extra > cap {
-            let new_o = lean_alloc_string(sz, cap + sz + extra, lean_string_len(o));
-            if lean_string_is_marked_linear(o) {
-                lean_string_mark_linear_core(new_o);
-            }
-            core::ptr::copy_nonoverlapping(lean_string_cstr(o), lean_string_wcstr(new_o), sz);
-            crate::alloc::dealloc(o, lean_string_byte_size(o));
-            new_o
-        } else {
-            o
-        }
-    }
-}
 
 fn check_string_linearity(s: b_lean_obj_arg) {
     unsafe {
@@ -340,108 +282,8 @@ pub unsafe extern "C-unwind" fn lean_copy_string_nonlinear(
     unsafe { lean_copy_string(s, cap) }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_string_push_cold(s: lean_obj_arg, c: u32) -> lean_obj_res {
-    unsafe {
-        let sz = lean_string_size(s);
-        let r = if !lean_is_exclusive(s) {
-            lean_copy_string_nonlinear(s, (sz + 5) * 2)
-        } else {
-            string_ensure_capacity(s, 5)
-        };
-        lean_string_push(r, c)
-    }
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_string_append(
-    s1: lean_obj_arg,
-    s2: b_lean_obj_arg,
-) -> lean_obj_res {
-    unsafe {
-        let sz1 = lean_string_size(s1);
-        let sz2 = lean_string_size(s2);
-        let new_len = lean_string_len(s1) + lean_string_len(s2);
-        let new_sz = sz1 + sz2 - 1;
-        let r = if !lean_is_exclusive(s1) {
-            lean_copy_string_nonlinear(s1, new_sz * 2)
-        } else {
-            string_ensure_capacity(s1, sz2 - 1)
-        };
-        core::ptr::copy_nonoverlapping(
-            lean_string_cstr(s2),
-            lean_string_wcstr(r).add(sz1 - 1),
-            sz2 - 1,
-        );
-        let o = lean_to_string(r);
-        (*o).m_size = new_sz;
-        (*o).m_length = new_len;
-        *lean_string_wcstr(r).add(new_sz - 1) = 0;
-        r
-    }
-}
-
 // ---------------------------------------------------------------------------------------------
 // Comparison and hashing
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_string_eq_cold(
-    s1: b_lean_obj_arg,
-    s2: b_lean_obj_arg,
-) -> bool {
-    unsafe {
-        let n = lean_string_size(s1);
-        core::slice::from_raw_parts(lean_string_cstr(s1), n)
-            == core::slice::from_raw_parts(lean_string_cstr(s2), n)
-    }
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_string_lt(s1: b_lean_obj_arg, s2: b_lean_obj_arg) -> bool {
-    unsafe { lean_string_bytes(s1) < lean_string_bytes(s2) }
-}
-
-/// Constructor indices of `Ordering`: lt = 0, eq = 1, gt = 2.
-#[abi]
-pub unsafe extern "C-unwind" fn lean_string_compare(s1: b_lean_obj_arg, s2: b_lean_obj_arg) -> u8 {
-    unsafe { (lean_string_bytes(s1).cmp(lean_string_bytes(s2)) as i8 + 1) as u8 }
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_string_hash(s: b_lean_obj_arg) -> u64 {
-    unsafe { crate::hash::hash_str(lean_string_bytes(s), 11) }
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_string_of_usize(mut n: usize) -> lean_obj_res {
-    let mut buf = [0u8; 20];
-    let mut i = buf.len();
-    loop {
-        i -= 1;
-        buf[i] = b'0' + (n % 10) as u8;
-        n /= 10;
-        if n == 0 {
-            break;
-        }
-    }
-    unsafe { mk_string_unchecked(&buf[i..], buf.len() - i) }
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_string_memcmp(
-    s1: b_lean_obj_arg,
-    s2: b_lean_obj_arg,
-    lstart: b_lean_obj_arg,
-    rstart: b_lean_obj_arg,
-    len: b_lean_obj_arg,
-) -> u8 {
-    unsafe {
-        let n = lean_unbox(len);
-        let l = core::slice::from_raw_parts(lean_string_cstr(s1).add(lean_unbox(lstart)), n);
-        let r = core::slice::from_raw_parts(lean_string_cstr(s2).add(lean_unbox(rstart)), n);
-        (l == r) as u8
-    }
-}
 
 /// `String.Slice`: (str, startInclusive, endExclusive).
 unsafe fn slice_bytes<'a>(slice: b_lean_obj_arg) -> &'a [u8] {
@@ -516,26 +358,6 @@ fn utf8_get_core(s: &[u8], i: usize, result: &mut u32) -> Option<usize> {
         }
     }
     None
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_string_utf8_get(s: b_lean_obj_arg, i0: b_lean_obj_arg) -> u32 {
-    unsafe {
-        if !lean_is_scalar(i0) {
-            return lean_char_default_value();
-        }
-        let i = lean_unbox(i0);
-        let b = lean_string_bytes(s);
-        if i >= b.len() {
-            return lean_char_default_value();
-        }
-        let mut r = 0;
-        if utf8_get_core(b, i, &mut r).is_some() {
-            r
-        } else {
-            lean_char_default_value()
-        }
-    }
 }
 
 #[abi]
@@ -615,73 +437,6 @@ pub unsafe extern "C-unwind" fn lean_string_utf8_get_bang(
 }
 
 #[abi]
-pub unsafe extern "C-unwind" fn lean_string_utf8_next(
-    s: b_lean_obj_arg,
-    i0: b_lean_obj_arg,
-) -> lean_obj_res {
-    unsafe {
-        if !lean_is_scalar(i0) {
-            return lean_nat_add(i0, lean_box(1));
-        }
-        let i = lean_unbox(i0);
-        let b = lean_string_bytes(s);
-        if i >= b.len() {
-            return lean_usize_to_nat(i + 1);
-        }
-        let c = b[i];
-        lean_box(
-            i + if c & 0x80 == 0 {
-                1
-            } else if c & 0xe0 == 0xc0 {
-                2
-            } else if c & 0xf0 == 0xe0 {
-                3
-            } else if c & 0xf8 == 0xf0 {
-                4
-            } else {
-                1
-            },
-        )
-    }
-}
-
-#[abi]
-pub extern "C-unwind" fn lean_string_utf8_next_fast_cold(i: usize, c: u8) -> lean_obj_res {
-    lean_box(
-        i + if c & 0xe0 == 0xc0 {
-            2
-        } else if c & 0xf0 == 0xe0 {
-            3
-        } else if c & 0xf8 == 0xf0 {
-            4
-        } else {
-            1
-        },
-    )
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_string_is_valid_pos(
-    s: b_lean_obj_arg,
-    i0: b_lean_obj_arg,
-) -> u8 {
-    unsafe {
-        if !lean_is_scalar(i0) {
-            return 0;
-        }
-        let i = lean_unbox(i0);
-        let b = lean_string_bytes(s);
-        if i > b.len() {
-            return 0;
-        }
-        if i == b.len() {
-            return 1;
-        }
-        is_utf8_first_byte(b[i]) as u8
-    }
-}
-
-#[abi]
 pub unsafe extern "C-unwind" fn lean_string_utf8_extract_fast(
     s: b_lean_obj_arg,
     b0: b_lean_obj_arg,
@@ -696,111 +451,39 @@ pub unsafe extern "C-unwind" fn lean_string_utf8_extract_fast(
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_string_utf8_extract(
-    s: b_lean_obj_arg,
-    b0: b_lean_obj_arg,
-    e0: b_lean_obj_arg,
-) -> lean_obj_res {
-    unsafe {
-        let b = if lean_is_scalar(b0) {
-            lean_unbox(b0)
-        } else {
-            usize::MAX
-        };
-        let mut e = if lean_is_scalar(e0) {
-            lean_unbox(e0)
-        } else {
-            usize::MAX
-        };
-        let str = lean_string_bytes(s);
-        let sz = str.len();
-        if b >= e || b >= sz {
-            return mk_string_unchecked(b"", 0);
-        }
-        if !is_utf8_first_byte(str[b]) {
-            return mk_string_unchecked(b"", 0);
-        }
-        if e > sz {
-            e = sz;
-        }
-        if e < sz && !is_utf8_first_byte(str[e]) {
-            e = sz;
-        }
-        lean_mk_string_from_bytes_unchecked(str.as_ptr().add(b) as *const c_char, e - b)
-    }
-}
+// ---------------------------------------------------------------------------------------------
+// Entries implemented in slean-rt-std on lean-obj's safe API (`export!`'s `native` form, with
+// slean-rt's `abi` feature), declared here for the runtime's own callers and for Rust code that
+// calls them by these names.
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_string_utf8_prev(
-    s: b_lean_obj_arg,
-    i0: b_lean_obj_arg,
-) -> lean_obj_res {
-    unsafe {
-        if !lean_is_scalar(i0) {
-            return lean_nat_sub(i0, lean_box(1));
-        }
-        let mut i = lean_unbox(i0);
-        let str = lean_string_bytes(s);
-        if i == 0 {
-            return lean_box(0);
-        } else if i > str.len() {
-            return lean_box(i - 1);
-        }
-        i -= 1;
-        while !is_utf8_first_byte(str[i]) {
-            i -= 1;
-        }
-        lean_box(i)
-    }
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_string_utf8_set(
-    s: lean_obj_arg,
-    i0: b_lean_obj_arg,
-    c: u32,
-) -> lean_obj_res {
-    unsafe {
-        if !lean_is_scalar(i0) {
-            return s;
-        }
-        let i = lean_unbox(i0);
-        let sz = lean_string_size(s) - 1;
-        if i >= sz {
-            return s;
-        }
-        let cur = *lean_string_cstr(s).add(i);
-        if cur < 128 && c < 128 {
-            let r = lean_string_ensure_exclusive(s);
-            *lean_string_wcstr(r).add(i) = c as u8;
-            return r;
-        }
-        if !is_utf8_first_byte(cur) {
-            return s;
-        }
-        if !lean_is_exclusive(s) {
-            check_string_linearity(s);
-        }
-        let mut new_s = lean_string_bytes(s).to_vec();
-        let len = lean_string_len(s);
-        let marked = lean_string_is_marked_linear(s);
-        lean_dec(s);
-        let old_sz = match cur {
-            c if c & 0x80 == 0 => 1,
-            c if c & 0xe0 == 0xc0 => 2,
-            c if c & 0xf0 == 0xe0 => 3,
-            c if c & 0xf8 == 0xf0 => 4,
-            _ => 1,
-        };
-        let mut enc = Vec::new();
-        push_unicode_scalar(&mut enc, c);
-        let end = (i + old_sz).min(new_s.len());
-        new_s.splice(i..end, enc);
-        let r = mk_string_unchecked(&new_s, len);
-        if marked {
-            lean_string_mark_linear_core(r);
-        }
-        r
-    }
+unsafe extern "C-unwind" {
+    pub fn lean_string_from_utf8_unchecked(a: lean_obj_arg) -> lean_obj_res;
+    pub fn lean_string_validate_utf8(a: b_lean_obj_arg) -> u8;
+    pub fn lean_string_to_utf8(s: lean_obj_arg) -> lean_obj_res;
+    pub fn lean_string_push_cold(s: lean_obj_arg, c: u32) -> lean_obj_res;
+    pub fn lean_string_append(s1: lean_obj_arg, s2: b_lean_obj_arg) -> lean_obj_res;
+    pub fn lean_string_eq_cold(s1: b_lean_obj_arg, s2: b_lean_obj_arg) -> bool;
+    pub fn lean_string_lt(s1: b_lean_obj_arg, s2: b_lean_obj_arg) -> bool;
+    /// Constructor indices of `Ordering`: lt = 0, eq = 1, gt = 2.
+    pub fn lean_string_compare(s1: b_lean_obj_arg, s2: b_lean_obj_arg) -> u8;
+    pub fn lean_string_hash(s: b_lean_obj_arg) -> u64;
+    pub fn lean_string_of_usize(n: usize) -> lean_obj_res;
+    pub fn lean_string_memcmp(
+        s1: b_lean_obj_arg,
+        s2: b_lean_obj_arg,
+        lstart: b_lean_obj_arg,
+        rstart: b_lean_obj_arg,
+        len: b_lean_obj_arg,
+    ) -> u8;
+    pub fn lean_string_utf8_get(s: b_lean_obj_arg, i0: b_lean_obj_arg) -> u32;
+    pub fn lean_string_utf8_next(s: b_lean_obj_arg, i0: b_lean_obj_arg) -> lean_obj_res;
+    pub safe fn lean_string_utf8_next_fast_cold(i: usize, c: u8) -> lean_obj_res;
+    pub fn lean_string_is_valid_pos(s: b_lean_obj_arg, i0: b_lean_obj_arg) -> u8;
+    pub fn lean_string_utf8_extract(
+        s: b_lean_obj_arg,
+        b0: b_lean_obj_arg,
+        e0: b_lean_obj_arg,
+    ) -> lean_obj_res;
+    pub fn lean_string_utf8_prev(s: b_lean_obj_arg, i0: b_lean_obj_arg) -> lean_obj_res;
+    pub fn lean_string_utf8_set(s: lean_obj_arg, i0: b_lean_obj_arg, c: u32) -> lean_obj_res;
 }

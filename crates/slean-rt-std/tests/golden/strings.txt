@@ -1,0 +1,1378 @@
+"" @0: get 65 get? None next 1 prev 0 valid true
+"" extract 0..0: ""/0
+"" extract 0..1: ""/0
+"" extract 0..2: ""/0
+"" extract 0..2^64: ""/0
+"" set @0 'z': ""/0
+"" set @0 'é': ""/0
+"" set @0 '😀': ""/0
+"" @1: get 65 get? None next 2 prev 0 valid false
+"" extract 1..0: ""/0
+"" extract 1..1: ""/0
+"" extract 1..2: ""/0
+"" extract 1..2^64: ""/0
+"" set @1 'z': ""/0
+"" set @1 'é': ""/0
+"" set @1 '😀': ""/0
+"" @2: get 65 get? None next 3 prev 1 valid false
+"" extract 2..0: ""/0
+"" extract 2..1: ""/0
+"" extract 2..2: ""/0
+"" extract 2..2^64: ""/0
+"" set @2 'z': ""/0
+"" set @2 'é': ""/0
+"" set @2 '😀': ""/0
+"" @2^64: get 65 get? None next 18446744073709551617 prev 18446744073709551615 valid false
+"" extract 2^64..0: ""/0
+"" extract 2^64..1: ""/0
+"" extract 2^64..2: ""/0
+"" extract 2^64..2^64: ""/0
+"" set @2^64 'z': ""/0
+"" set @2^64 'é': ""/0
+"" set @2^64 '😀': ""/0
+"": hash 9877294847684254529 utf8 [] valid true back ""/0
+"" push 'z': "z"/1
+"" push 'é': "é"/1
+"" push '😀': "😀"/1
+"" "": eq true lt false compare 1 append ""/0
+"" "a": eq false lt true compare 0 append "a"/1
+"" "hello": eq false lt true compare 0 append "hello"/5
+"" "héllo": eq false lt true compare 0 append "héllo"/5
+"" "λx, x": eq false lt true compare 0 append "λx, x"/5
+"" "a😀b": eq false lt true compare 0 append "a😀b"/3
+"" "日本語": eq false lt true compare 0 append "日本語"/3
+"" "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀": eq false lt true compare 0 append "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"a" @0: get 97 get? Some(97) next 1 prev 0 valid true
+"a" extract 0..0: ""/0
+"a" extract 0..1: "a"/1
+"a" extract 0..2: "a"/1
+"a" extract 0..3: "a"/1
+"a" extract 0..2^64: "a"/1
+"a" set @0 'z': "z"/1
+"a" set @0 'é': "é"/1
+"a" set @0 '😀': "😀"/1
+"a" @1: get 65 get? None next 2 prev 0 valid true
+"a" extract 1..0: ""/0
+"a" extract 1..1: ""/0
+"a" extract 1..2: ""/0
+"a" extract 1..3: ""/0
+"a" extract 1..2^64: ""/0
+"a" set @1 'z': "a"/1
+"a" set @1 'é': "a"/1
+"a" set @1 '😀': "a"/1
+"a" @2: get 65 get? None next 3 prev 1 valid false
+"a" extract 2..0: ""/0
+"a" extract 2..1: ""/0
+"a" extract 2..2: ""/0
+"a" extract 2..3: ""/0
+"a" extract 2..2^64: ""/0
+"a" set @2 'z': "a"/1
+"a" set @2 'é': "a"/1
+"a" set @2 '😀': "a"/1
+"a" @3: get 65 get? None next 4 prev 2 valid false
+"a" extract 3..0: ""/0
+"a" extract 3..1: ""/0
+"a" extract 3..2: ""/0
+"a" extract 3..3: ""/0
+"a" extract 3..2^64: ""/0
+"a" set @3 'z': "a"/1
+"a" set @3 'é': "a"/1
+"a" set @3 '😀': "a"/1
+"a" @2^64: get 65 get? None next 18446744073709551617 prev 18446744073709551615 valid false
+"a" extract 2^64..0: ""/0
+"a" extract 2^64..1: ""/0
+"a" extract 2^64..2: ""/0
+"a" extract 2^64..3: ""/0
+"a" extract 2^64..2^64: ""/0
+"a" set @2^64 'z': "a"/1
+"a" set @2^64 'é': "a"/1
+"a" set @2^64 '😀': "a"/1
+"a": hash 15917291556903334389 utf8 [97] valid true back "a"/1
+"a" push 'z': "az"/2
+"a" push 'é': "aé"/2
+"a" push '😀': "a😀"/2
+"a" "": eq false lt false compare 2 append "a"/1
+"a" "a": eq true lt false compare 1 append "aa"/2
+"a" "hello": eq false lt true compare 0 append "ahello"/6
+"a" "héllo": eq false lt true compare 0 append "ahéllo"/6
+"a" "λx, x": eq false lt true compare 0 append "aλx, x"/6
+"a" "a😀b": eq false lt true compare 0 append "aa😀b"/4
+"a" "日本語": eq false lt true compare 0 append "a日本語"/4
+"a" "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀": eq false lt true compare 0 append "a\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/7
+"hello" @0: get 104 get? Some(104) next 1 prev 0 valid true
+"hello" extract 0..0: ""/0
+"hello" extract 0..1: "h"/1
+"hello" extract 0..2: "he"/2
+"hello" extract 0..3: "hel"/3
+"hello" extract 0..4: "hell"/4
+"hello" extract 0..5: "hello"/5
+"hello" extract 0..6: "hello"/5
+"hello" extract 0..7: "hello"/5
+"hello" extract 0..2^64: "hello"/5
+"hello" set @0 'z': "zello"/5
+"hello" set @0 'é': "éello"/5
+"hello" set @0 '😀': "😀ello"/5
+"hello" @1: get 101 get? Some(101) next 2 prev 0 valid true
+"hello" extract 1..0: ""/0
+"hello" extract 1..1: ""/0
+"hello" extract 1..2: "e"/1
+"hello" extract 1..3: "el"/2
+"hello" extract 1..4: "ell"/3
+"hello" extract 1..5: "ello"/4
+"hello" extract 1..6: "ello"/4
+"hello" extract 1..7: "ello"/4
+"hello" extract 1..2^64: "ello"/4
+"hello" set @1 'z': "hzllo"/5
+"hello" set @1 'é': "héllo"/5
+"hello" set @1 '😀': "h😀llo"/5
+"hello" @2: get 108 get? Some(108) next 3 prev 1 valid true
+"hello" extract 2..0: ""/0
+"hello" extract 2..1: ""/0
+"hello" extract 2..2: ""/0
+"hello" extract 2..3: "l"/1
+"hello" extract 2..4: "ll"/2
+"hello" extract 2..5: "llo"/3
+"hello" extract 2..6: "llo"/3
+"hello" extract 2..7: "llo"/3
+"hello" extract 2..2^64: "llo"/3
+"hello" set @2 'z': "hezlo"/5
+"hello" set @2 'é': "heélo"/5
+"hello" set @2 '😀': "he😀lo"/5
+"hello" @3: get 108 get? Some(108) next 4 prev 2 valid true
+"hello" extract 3..0: ""/0
+"hello" extract 3..1: ""/0
+"hello" extract 3..2: ""/0
+"hello" extract 3..3: ""/0
+"hello" extract 3..4: "l"/1
+"hello" extract 3..5: "lo"/2
+"hello" extract 3..6: "lo"/2
+"hello" extract 3..7: "lo"/2
+"hello" extract 3..2^64: "lo"/2
+"hello" set @3 'z': "helzo"/5
+"hello" set @3 'é': "heléo"/5
+"hello" set @3 '😀': "hel😀o"/5
+"hello" @4: get 111 get? Some(111) next 5 prev 3 valid true
+"hello" extract 4..0: ""/0
+"hello" extract 4..1: ""/0
+"hello" extract 4..2: ""/0
+"hello" extract 4..3: ""/0
+"hello" extract 4..4: ""/0
+"hello" extract 4..5: "o"/1
+"hello" extract 4..6: "o"/1
+"hello" extract 4..7: "o"/1
+"hello" extract 4..2^64: "o"/1
+"hello" set @4 'z': "hellz"/5
+"hello" set @4 'é': "hellé"/5
+"hello" set @4 '😀': "hell😀"/5
+"hello" @5: get 65 get? None next 6 prev 4 valid true
+"hello" extract 5..0: ""/0
+"hello" extract 5..1: ""/0
+"hello" extract 5..2: ""/0
+"hello" extract 5..3: ""/0
+"hello" extract 5..4: ""/0
+"hello" extract 5..5: ""/0
+"hello" extract 5..6: ""/0
+"hello" extract 5..7: ""/0
+"hello" extract 5..2^64: ""/0
+"hello" set @5 'z': "hello"/5
+"hello" set @5 'é': "hello"/5
+"hello" set @5 '😀': "hello"/5
+"hello" @6: get 65 get? None next 7 prev 5 valid false
+"hello" extract 6..0: ""/0
+"hello" extract 6..1: ""/0
+"hello" extract 6..2: ""/0
+"hello" extract 6..3: ""/0
+"hello" extract 6..4: ""/0
+"hello" extract 6..5: ""/0
+"hello" extract 6..6: ""/0
+"hello" extract 6..7: ""/0
+"hello" extract 6..2^64: ""/0
+"hello" set @6 'z': "hello"/5
+"hello" set @6 'é': "hello"/5
+"hello" set @6 '😀': "hello"/5
+"hello" @7: get 65 get? None next 8 prev 6 valid false
+"hello" extract 7..0: ""/0
+"hello" extract 7..1: ""/0
+"hello" extract 7..2: ""/0
+"hello" extract 7..3: ""/0
+"hello" extract 7..4: ""/0
+"hello" extract 7..5: ""/0
+"hello" extract 7..6: ""/0
+"hello" extract 7..7: ""/0
+"hello" extract 7..2^64: ""/0
+"hello" set @7 'z': "hello"/5
+"hello" set @7 'é': "hello"/5
+"hello" set @7 '😀': "hello"/5
+"hello" @2^64: get 65 get? None next 18446744073709551617 prev 18446744073709551615 valid false
+"hello" extract 2^64..0: ""/0
+"hello" extract 2^64..1: ""/0
+"hello" extract 2^64..2: ""/0
+"hello" extract 2^64..3: ""/0
+"hello" extract 2^64..4: ""/0
+"hello" extract 2^64..5: ""/0
+"hello" extract 2^64..6: ""/0
+"hello" extract 2^64..7: ""/0
+"hello" extract 2^64..2^64: ""/0
+"hello" set @2^64 'z': "hello"/5
+"hello" set @2^64 'é': "hello"/5
+"hello" set @2^64 '😀': "hello"/5
+"hello": hash 9821865621596011261 utf8 [104, 101, 108, 108, 111] valid true back "hello"/5
+"hello" push 'z': "helloz"/6
+"hello" push 'é': "helloé"/6
+"hello" push '😀': "hello😀"/6
+"hello" "": eq false lt false compare 2 append "hello"/5
+"hello" "a": eq false lt false compare 2 append "helloa"/6
+"hello" "hello": eq true lt false compare 1 append "hellohello"/10
+"hello" "héllo": eq false lt true compare 0 append "hellohéllo"/10
+"hello" "λx, x": eq false lt true compare 0 append "helloλx, x"/10
+"hello" "a😀b": eq false lt false compare 2 append "helloa😀b"/8
+"hello" "日本語": eq false lt true compare 0 append "hello日本語"/8
+"hello" "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀": eq false lt true compare 0 append "hello\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/11
+"héllo" @0: get 104 get? Some(104) next 1 prev 0 valid true
+"héllo" extract 0..0: ""/0
+"héllo" extract 0..1: "h"/1
+"héllo" extract 0..2: "héllo"/5
+"héllo" extract 0..3: "hé"/2
+"héllo" extract 0..4: "hél"/3
+"héllo" extract 0..5: "héll"/4
+"héllo" extract 0..6: "héllo"/5
+"héllo" extract 0..7: "héllo"/5
+"héllo" extract 0..8: "héllo"/5
+"héllo" extract 0..2^64: "héllo"/5
+"héllo" set @0 'z': "zéllo"/5
+"héllo" set @0 'é': "ééllo"/5
+"héllo" set @0 '😀': "😀éllo"/5
+"héllo" @1: get 233 get? Some(233) next 3 prev 0 valid true
+"héllo" extract 1..0: ""/0
+"héllo" extract 1..1: ""/0
+"héllo" extract 1..2: "éllo"/4
+"héllo" extract 1..3: "é"/1
+"héllo" extract 1..4: "él"/2
+"héllo" extract 1..5: "éll"/3
+"héllo" extract 1..6: "éllo"/4
+"héllo" extract 1..7: "éllo"/4
+"héllo" extract 1..8: "éllo"/4
+"héllo" extract 1..2^64: "éllo"/4
+"héllo" set @1 'z': "hzllo"/5
+"héllo" set @1 'é': "héllo"/5
+"héllo" set @1 '😀': "h😀llo"/5
+"héllo" @2: get 65 get? None next 3 prev 1 valid false
+"héllo" extract 2..0: ""/0
+"héllo" extract 2..1: ""/0
+"héllo" extract 2..2: ""/0
+"héllo" extract 2..3: ""/0
+"héllo" extract 2..4: ""/0
+"héllo" extract 2..5: ""/0
+"héllo" extract 2..6: ""/0
+"héllo" extract 2..7: ""/0
+"héllo" extract 2..8: ""/0
+"héllo" extract 2..2^64: ""/0
+"héllo" set @2 'z': "héllo"/5
+"héllo" set @2 'é': "héllo"/5
+"héllo" set @2 '😀': "héllo"/5
+"héllo" @3: get 108 get? Some(108) next 4 prev 1 valid true
+"héllo" extract 3..0: ""/0
+"héllo" extract 3..1: ""/0
+"héllo" extract 3..2: ""/0
+"héllo" extract 3..3: ""/0
+"héllo" extract 3..4: "l"/1
+"héllo" extract 3..5: "ll"/2
+"héllo" extract 3..6: "llo"/3
+"héllo" extract 3..7: "llo"/3
+"héllo" extract 3..8: "llo"/3
+"héllo" extract 3..2^64: "llo"/3
+"héllo" set @3 'z': "hézlo"/5
+"héllo" set @3 'é': "héélo"/5
+"héllo" set @3 '😀': "hé😀lo"/5
+"héllo" @4: get 108 get? Some(108) next 5 prev 3 valid true
+"héllo" extract 4..0: ""/0
+"héllo" extract 4..1: ""/0
+"héllo" extract 4..2: ""/0
+"héllo" extract 4..3: ""/0
+"héllo" extract 4..4: ""/0
+"héllo" extract 4..5: "l"/1
+"héllo" extract 4..6: "lo"/2
+"héllo" extract 4..7: "lo"/2
+"héllo" extract 4..8: "lo"/2
+"héllo" extract 4..2^64: "lo"/2
+"héllo" set @4 'z': "hélzo"/5
+"héllo" set @4 'é': "héléo"/5
+"héllo" set @4 '😀': "hél😀o"/5
+"héllo" @5: get 111 get? Some(111) next 6 prev 4 valid true
+"héllo" extract 5..0: ""/0
+"héllo" extract 5..1: ""/0
+"héllo" extract 5..2: ""/0
+"héllo" extract 5..3: ""/0
+"héllo" extract 5..4: ""/0
+"héllo" extract 5..5: ""/0
+"héllo" extract 5..6: "o"/1
+"héllo" extract 5..7: "o"/1
+"héllo" extract 5..8: "o"/1
+"héllo" extract 5..2^64: "o"/1
+"héllo" set @5 'z': "héllz"/5
+"héllo" set @5 'é': "héllé"/5
+"héllo" set @5 '😀': "héll😀"/5
+"héllo" @6: get 65 get? None next 7 prev 5 valid true
+"héllo" extract 6..0: ""/0
+"héllo" extract 6..1: ""/0
+"héllo" extract 6..2: ""/0
+"héllo" extract 6..3: ""/0
+"héllo" extract 6..4: ""/0
+"héllo" extract 6..5: ""/0
+"héllo" extract 6..6: ""/0
+"héllo" extract 6..7: ""/0
+"héllo" extract 6..8: ""/0
+"héllo" extract 6..2^64: ""/0
+"héllo" set @6 'z': "héllo"/5
+"héllo" set @6 'é': "héllo"/5
+"héllo" set @6 '😀': "héllo"/5
+"héllo" @7: get 65 get? None next 8 prev 6 valid false
+"héllo" extract 7..0: ""/0
+"héllo" extract 7..1: ""/0
+"héllo" extract 7..2: ""/0
+"héllo" extract 7..3: ""/0
+"héllo" extract 7..4: ""/0
+"héllo" extract 7..5: ""/0
+"héllo" extract 7..6: ""/0
+"héllo" extract 7..7: ""/0
+"héllo" extract 7..8: ""/0
+"héllo" extract 7..2^64: ""/0
+"héllo" set @7 'z': "héllo"/5
+"héllo" set @7 'é': "héllo"/5
+"héllo" set @7 '😀': "héllo"/5
+"héllo" @8: get 65 get? None next 9 prev 7 valid false
+"héllo" extract 8..0: ""/0
+"héllo" extract 8..1: ""/0
+"héllo" extract 8..2: ""/0
+"héllo" extract 8..3: ""/0
+"héllo" extract 8..4: ""/0
+"héllo" extract 8..5: ""/0
+"héllo" extract 8..6: ""/0
+"héllo" extract 8..7: ""/0
+"héllo" extract 8..8: ""/0
+"héllo" extract 8..2^64: ""/0
+"héllo" set @8 'z': "héllo"/5
+"héllo" set @8 'é': "héllo"/5
+"héllo" set @8 '😀': "héllo"/5
+"héllo" @2^64: get 65 get? None next 18446744073709551617 prev 18446744073709551615 valid false
+"héllo" extract 2^64..0: ""/0
+"héllo" extract 2^64..1: ""/0
+"héllo" extract 2^64..2: ""/0
+"héllo" extract 2^64..3: ""/0
+"héllo" extract 2^64..4: ""/0
+"héllo" extract 2^64..5: ""/0
+"héllo" extract 2^64..6: ""/0
+"héllo" extract 2^64..7: ""/0
+"héllo" extract 2^64..8: ""/0
+"héllo" extract 2^64..2^64: ""/0
+"héllo" set @2^64 'z': "héllo"/5
+"héllo" set @2^64 'é': "héllo"/5
+"héllo" set @2^64 '😀': "héllo"/5
+"héllo": hash 18129298664182168036 utf8 [104, 195, 169, 108, 108, 111] valid true back "héllo"/5
+"héllo" push 'z': "hélloz"/6
+"héllo" push 'é': "hélloé"/6
+"héllo" push '😀': "héllo😀"/6
+"héllo" "": eq false lt false compare 2 append "héllo"/5
+"héllo" "a": eq false lt false compare 2 append "hélloa"/6
+"héllo" "hello": eq false lt false compare 2 append "héllohello"/10
+"héllo" "héllo": eq true lt false compare 1 append "héllohéllo"/10
+"héllo" "λx, x": eq false lt true compare 0 append "hélloλx, x"/10
+"héllo" "a😀b": eq false lt false compare 2 append "hélloa😀b"/8
+"héllo" "日本語": eq false lt true compare 0 append "héllo日本語"/8
+"héllo" "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀": eq false lt true compare 0 append "héllo\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/11
+"λx, x" @0: get 955 get? Some(955) next 2 prev 0 valid true
+"λx, x" extract 0..0: ""/0
+"λx, x" extract 0..1: "λx, x"/5
+"λx, x" extract 0..2: "λ"/1
+"λx, x" extract 0..3: "λx"/2
+"λx, x" extract 0..4: "λx,"/3
+"λx, x" extract 0..5: "λx, "/4
+"λx, x" extract 0..6: "λx, x"/5
+"λx, x" extract 0..7: "λx, x"/5
+"λx, x" extract 0..8: "λx, x"/5
+"λx, x" extract 0..2^64: "λx, x"/5
+"λx, x" set @0 'z': "zx, x"/5
+"λx, x" set @0 'é': "éx, x"/5
+"λx, x" set @0 '😀': "😀x, x"/5
+"λx, x" @1: get 65 get? None next 2 prev 0 valid false
+"λx, x" extract 1..0: ""/0
+"λx, x" extract 1..1: ""/0
+"λx, x" extract 1..2: ""/0
+"λx, x" extract 1..3: ""/0
+"λx, x" extract 1..4: ""/0
+"λx, x" extract 1..5: ""/0
+"λx, x" extract 1..6: ""/0
+"λx, x" extract 1..7: ""/0
+"λx, x" extract 1..8: ""/0
+"λx, x" extract 1..2^64: ""/0
+"λx, x" set @1 'z': "λx, x"/5
+"λx, x" set @1 'é': "λx, x"/5
+"λx, x" set @1 '😀': "λx, x"/5
+"λx, x" @2: get 120 get? Some(120) next 3 prev 0 valid true
+"λx, x" extract 2..0: ""/0
+"λx, x" extract 2..1: ""/0
+"λx, x" extract 2..2: ""/0
+"λx, x" extract 2..3: "x"/1
+"λx, x" extract 2..4: "x,"/2
+"λx, x" extract 2..5: "x, "/3
+"λx, x" extract 2..6: "x, x"/4
+"λx, x" extract 2..7: "x, x"/4
+"λx, x" extract 2..8: "x, x"/4
+"λx, x" extract 2..2^64: "x, x"/4
+"λx, x" set @2 'z': "λz, x"/5
+"λx, x" set @2 'é': "λé, x"/5
+"λx, x" set @2 '😀': "λ😀, x"/5
+"λx, x" @3: get 44 get? Some(44) next 4 prev 2 valid true
+"λx, x" extract 3..0: ""/0
+"λx, x" extract 3..1: ""/0
+"λx, x" extract 3..2: ""/0
+"λx, x" extract 3..3: ""/0
+"λx, x" extract 3..4: ","/1
+"λx, x" extract 3..5: ", "/2
+"λx, x" extract 3..6: ", x"/3
+"λx, x" extract 3..7: ", x"/3
+"λx, x" extract 3..8: ", x"/3
+"λx, x" extract 3..2^64: ", x"/3
+"λx, x" set @3 'z': "λxz x"/5
+"λx, x" set @3 'é': "λxé x"/5
+"λx, x" set @3 '😀': "λx😀 x"/5
+"λx, x" @4: get 32 get? Some(32) next 5 prev 3 valid true
+"λx, x" extract 4..0: ""/0
+"λx, x" extract 4..1: ""/0
+"λx, x" extract 4..2: ""/0
+"λx, x" extract 4..3: ""/0
+"λx, x" extract 4..4: ""/0
+"λx, x" extract 4..5: " "/1
+"λx, x" extract 4..6: " x"/2
+"λx, x" extract 4..7: " x"/2
+"λx, x" extract 4..8: " x"/2
+"λx, x" extract 4..2^64: " x"/2
+"λx, x" set @4 'z': "λx,zx"/5
+"λx, x" set @4 'é': "λx,éx"/5
+"λx, x" set @4 '😀': "λx,😀x"/5
+"λx, x" @5: get 120 get? Some(120) next 6 prev 4 valid true
+"λx, x" extract 5..0: ""/0
+"λx, x" extract 5..1: ""/0
+"λx, x" extract 5..2: ""/0
+"λx, x" extract 5..3: ""/0
+"λx, x" extract 5..4: ""/0
+"λx, x" extract 5..5: ""/0
+"λx, x" extract 5..6: "x"/1
+"λx, x" extract 5..7: "x"/1
+"λx, x" extract 5..8: "x"/1
+"λx, x" extract 5..2^64: "x"/1
+"λx, x" set @5 'z': "λx, z"/5
+"λx, x" set @5 'é': "λx, é"/5
+"λx, x" set @5 '😀': "λx, 😀"/5
+"λx, x" @6: get 65 get? None next 7 prev 5 valid true
+"λx, x" extract 6..0: ""/0
+"λx, x" extract 6..1: ""/0
+"λx, x" extract 6..2: ""/0
+"λx, x" extract 6..3: ""/0
+"λx, x" extract 6..4: ""/0
+"λx, x" extract 6..5: ""/0
+"λx, x" extract 6..6: ""/0
+"λx, x" extract 6..7: ""/0
+"λx, x" extract 6..8: ""/0
+"λx, x" extract 6..2^64: ""/0
+"λx, x" set @6 'z': "λx, x"/5
+"λx, x" set @6 'é': "λx, x"/5
+"λx, x" set @6 '😀': "λx, x"/5
+"λx, x" @7: get 65 get? None next 8 prev 6 valid false
+"λx, x" extract 7..0: ""/0
+"λx, x" extract 7..1: ""/0
+"λx, x" extract 7..2: ""/0
+"λx, x" extract 7..3: ""/0
+"λx, x" extract 7..4: ""/0
+"λx, x" extract 7..5: ""/0
+"λx, x" extract 7..6: ""/0
+"λx, x" extract 7..7: ""/0
+"λx, x" extract 7..8: ""/0
+"λx, x" extract 7..2^64: ""/0
+"λx, x" set @7 'z': "λx, x"/5
+"λx, x" set @7 'é': "λx, x"/5
+"λx, x" set @7 '😀': "λx, x"/5
+"λx, x" @8: get 65 get? None next 9 prev 7 valid false
+"λx, x" extract 8..0: ""/0
+"λx, x" extract 8..1: ""/0
+"λx, x" extract 8..2: ""/0
+"λx, x" extract 8..3: ""/0
+"λx, x" extract 8..4: ""/0
+"λx, x" extract 8..5: ""/0
+"λx, x" extract 8..6: ""/0
+"λx, x" extract 8..7: ""/0
+"λx, x" extract 8..8: ""/0
+"λx, x" extract 8..2^64: ""/0
+"λx, x" set @8 'z': "λx, x"/5
+"λx, x" set @8 'é': "λx, x"/5
+"λx, x" set @8 '😀': "λx, x"/5
+"λx, x" @2^64: get 65 get? None next 18446744073709551617 prev 18446744073709551615 valid false
+"λx, x" extract 2^64..0: ""/0
+"λx, x" extract 2^64..1: ""/0
+"λx, x" extract 2^64..2: ""/0
+"λx, x" extract 2^64..3: ""/0
+"λx, x" extract 2^64..4: ""/0
+"λx, x" extract 2^64..5: ""/0
+"λx, x" extract 2^64..6: ""/0
+"λx, x" extract 2^64..7: ""/0
+"λx, x" extract 2^64..8: ""/0
+"λx, x" extract 2^64..2^64: ""/0
+"λx, x" set @2^64 'z': "λx, x"/5
+"λx, x" set @2^64 'é': "λx, x"/5
+"λx, x" set @2^64 '😀': "λx, x"/5
+"λx, x": hash 5837872405252461613 utf8 [206, 187, 120, 44, 32, 120] valid true back "λx, x"/5
+"λx, x" push 'z': "λx, xz"/6
+"λx, x" push 'é': "λx, xé"/6
+"λx, x" push '😀': "λx, x😀"/6
+"λx, x" "": eq false lt false compare 2 append "λx, x"/5
+"λx, x" "a": eq false lt false compare 2 append "λx, xa"/6
+"λx, x" "hello": eq false lt false compare 2 append "λx, xhello"/10
+"λx, x" "héllo": eq false lt false compare 2 append "λx, xhéllo"/10
+"λx, x" "λx, x": eq true lt false compare 1 append "λx, xλx, x"/10
+"λx, x" "a😀b": eq false lt false compare 2 append "λx, xa😀b"/8
+"λx, x" "日本語": eq false lt true compare 0 append "λx, x日本語"/8
+"λx, x" "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀": eq false lt false compare 2 append "λx, x\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/11
+"a😀b" @0: get 97 get? Some(97) next 1 prev 0 valid true
+"a😀b" extract 0..0: ""/0
+"a😀b" extract 0..1: "a"/1
+"a😀b" extract 0..2: "a😀b"/3
+"a😀b" extract 0..3: "a😀b"/3
+"a😀b" extract 0..4: "a😀b"/3
+"a😀b" extract 0..5: "a😀"/2
+"a😀b" extract 0..6: "a😀b"/3
+"a😀b" extract 0..7: "a😀b"/3
+"a😀b" extract 0..8: "a😀b"/3
+"a😀b" extract 0..2^64: "a😀b"/3
+"a😀b" set @0 'z': "z😀b"/3
+"a😀b" set @0 'é': "é😀b"/3
+"a😀b" set @0 '😀': "😀😀b"/3
+"a😀b" @1: get 128512 get? Some(128512) next 5 prev 0 valid true
+"a😀b" extract 1..0: ""/0
+"a😀b" extract 1..1: ""/0
+"a😀b" extract 1..2: "😀b"/2
+"a😀b" extract 1..3: "😀b"/2
+"a😀b" extract 1..4: "😀b"/2
+"a😀b" extract 1..5: "😀"/1
+"a😀b" extract 1..6: "😀b"/2
+"a😀b" extract 1..7: "😀b"/2
+"a😀b" extract 1..8: "😀b"/2
+"a😀b" extract 1..2^64: "😀b"/2
+"a😀b" set @1 'z': "azb"/3
+"a😀b" set @1 'é': "aéb"/3
+"a😀b" set @1 '😀': "a😀b"/3
+"a😀b" @2: get 65 get? None next 3 prev 1 valid false
+"a😀b" extract 2..0: ""/0
+"a😀b" extract 2..1: ""/0
+"a😀b" extract 2..2: ""/0
+"a😀b" extract 2..3: ""/0
+"a😀b" extract 2..4: ""/0
+"a😀b" extract 2..5: ""/0
+"a😀b" extract 2..6: ""/0
+"a😀b" extract 2..7: ""/0
+"a😀b" extract 2..8: ""/0
+"a😀b" extract 2..2^64: ""/0
+"a😀b" set @2 'z': "a😀b"/3
+"a😀b" set @2 'é': "a😀b"/3
+"a😀b" set @2 '😀': "a😀b"/3
+"a😀b" @3: get 65 get? None next 4 prev 1 valid false
+"a😀b" extract 3..0: ""/0
+"a😀b" extract 3..1: ""/0
+"a😀b" extract 3..2: ""/0
+"a😀b" extract 3..3: ""/0
+"a😀b" extract 3..4: ""/0
+"a😀b" extract 3..5: ""/0
+"a😀b" extract 3..6: ""/0
+"a😀b" extract 3..7: ""/0
+"a😀b" extract 3..8: ""/0
+"a😀b" extract 3..2^64: ""/0
+"a😀b" set @3 'z': "a😀b"/3
+"a😀b" set @3 'é': "a😀b"/3
+"a😀b" set @3 '😀': "a😀b"/3
+"a😀b" @4: get 65 get? None next 5 prev 1 valid false
+"a😀b" extract 4..0: ""/0
+"a😀b" extract 4..1: ""/0
+"a😀b" extract 4..2: ""/0
+"a😀b" extract 4..3: ""/0
+"a😀b" extract 4..4: ""/0
+"a😀b" extract 4..5: ""/0
+"a😀b" extract 4..6: ""/0
+"a😀b" extract 4..7: ""/0
+"a😀b" extract 4..8: ""/0
+"a😀b" extract 4..2^64: ""/0
+"a😀b" set @4 'z': "a😀b"/3
+"a😀b" set @4 'é': "a😀b"/3
+"a😀b" set @4 '😀': "a😀b"/3
+"a😀b" @5: get 98 get? Some(98) next 6 prev 1 valid true
+"a😀b" extract 5..0: ""/0
+"a😀b" extract 5..1: ""/0
+"a😀b" extract 5..2: ""/0
+"a😀b" extract 5..3: ""/0
+"a😀b" extract 5..4: ""/0
+"a😀b" extract 5..5: ""/0
+"a😀b" extract 5..6: "b"/1
+"a😀b" extract 5..7: "b"/1
+"a😀b" extract 5..8: "b"/1
+"a😀b" extract 5..2^64: "b"/1
+"a😀b" set @5 'z': "a😀z"/3
+"a😀b" set @5 'é': "a😀é"/3
+"a😀b" set @5 '😀': "a😀😀"/3
+"a😀b" @6: get 65 get? None next 7 prev 5 valid true
+"a😀b" extract 6..0: ""/0
+"a😀b" extract 6..1: ""/0
+"a😀b" extract 6..2: ""/0
+"a😀b" extract 6..3: ""/0
+"a😀b" extract 6..4: ""/0
+"a😀b" extract 6..5: ""/0
+"a😀b" extract 6..6: ""/0
+"a😀b" extract 6..7: ""/0
+"a😀b" extract 6..8: ""/0
+"a😀b" extract 6..2^64: ""/0
+"a😀b" set @6 'z': "a😀b"/3
+"a😀b" set @6 'é': "a😀b"/3
+"a😀b" set @6 '😀': "a😀b"/3
+"a😀b" @7: get 65 get? None next 8 prev 6 valid false
+"a😀b" extract 7..0: ""/0
+"a😀b" extract 7..1: ""/0
+"a😀b" extract 7..2: ""/0
+"a😀b" extract 7..3: ""/0
+"a😀b" extract 7..4: ""/0
+"a😀b" extract 7..5: ""/0
+"a😀b" extract 7..6: ""/0
+"a😀b" extract 7..7: ""/0
+"a😀b" extract 7..8: ""/0
+"a😀b" extract 7..2^64: ""/0
+"a😀b" set @7 'z': "a😀b"/3
+"a😀b" set @7 'é': "a😀b"/3
+"a😀b" set @7 '😀': "a😀b"/3
+"a😀b" @8: get 65 get? None next 9 prev 7 valid false
+"a😀b" extract 8..0: ""/0
+"a😀b" extract 8..1: ""/0
+"a😀b" extract 8..2: ""/0
+"a😀b" extract 8..3: ""/0
+"a😀b" extract 8..4: ""/0
+"a😀b" extract 8..5: ""/0
+"a😀b" extract 8..6: ""/0
+"a😀b" extract 8..7: ""/0
+"a😀b" extract 8..8: ""/0
+"a😀b" extract 8..2^64: ""/0
+"a😀b" set @8 'z': "a😀b"/3
+"a😀b" set @8 'é': "a😀b"/3
+"a😀b" set @8 '😀': "a😀b"/3
+"a😀b" @2^64: get 65 get? None next 18446744073709551617 prev 18446744073709551615 valid false
+"a😀b" extract 2^64..0: ""/0
+"a😀b" extract 2^64..1: ""/0
+"a😀b" extract 2^64..2: ""/0
+"a😀b" extract 2^64..3: ""/0
+"a😀b" extract 2^64..4: ""/0
+"a😀b" extract 2^64..5: ""/0
+"a😀b" extract 2^64..6: ""/0
+"a😀b" extract 2^64..7: ""/0
+"a😀b" extract 2^64..8: ""/0
+"a😀b" extract 2^64..2^64: ""/0
+"a😀b" set @2^64 'z': "a😀b"/3
+"a😀b" set @2^64 'é': "a😀b"/3
+"a😀b" set @2^64 '😀': "a😀b"/3
+"a😀b": hash 9885055436077806797 utf8 [97, 240, 159, 152, 128, 98] valid true back "a😀b"/3
+"a😀b" push 'z': "a😀bz"/4
+"a😀b" push 'é': "a😀bé"/4
+"a😀b" push '😀': "a😀b😀"/4
+"a😀b" "": eq false lt false compare 2 append "a😀b"/3
+"a😀b" "a": eq false lt false compare 2 append "a😀ba"/4
+"a😀b" "hello": eq false lt true compare 0 append "a😀bhello"/8
+"a😀b" "héllo": eq false lt true compare 0 append "a😀bhéllo"/8
+"a😀b" "λx, x": eq false lt true compare 0 append "a😀bλx, x"/8
+"a😀b" "a😀b": eq true lt false compare 1 append "a😀ba😀b"/6
+"a😀b" "日本語": eq false lt true compare 0 append "a😀b日本語"/6
+"a😀b" "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀": eq false lt true compare 0 append "a😀b\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/9
+"日本語" @0: get 26085 get? Some(26085) next 3 prev 0 valid true
+"日本語" extract 0..0: ""/0
+"日本語" extract 0..1: "日本語"/3
+"日本語" extract 0..2: "日本語"/3
+"日本語" extract 0..3: "日"/1
+"日本語" extract 0..4: "日本語"/3
+"日本語" extract 0..5: "日本語"/3
+"日本語" extract 0..6: "日本"/2
+"日本語" extract 0..7: "日本語"/3
+"日本語" extract 0..8: "日本語"/3
+"日本語" extract 0..9: "日本語"/3
+"日本語" extract 0..10: "日本語"/3
+"日本語" extract 0..11: "日本語"/3
+"日本語" extract 0..2^64: "日本語"/3
+"日本語" set @0 'z': "z本語"/3
+"日本語" set @0 'é': "é本語"/3
+"日本語" set @0 '😀': "😀本語"/3
+"日本語" @1: get 65 get? None next 2 prev 0 valid false
+"日本語" extract 1..0: ""/0
+"日本語" extract 1..1: ""/0
+"日本語" extract 1..2: ""/0
+"日本語" extract 1..3: ""/0
+"日本語" extract 1..4: ""/0
+"日本語" extract 1..5: ""/0
+"日本語" extract 1..6: ""/0
+"日本語" extract 1..7: ""/0
+"日本語" extract 1..8: ""/0
+"日本語" extract 1..9: ""/0
+"日本語" extract 1..10: ""/0
+"日本語" extract 1..11: ""/0
+"日本語" extract 1..2^64: ""/0
+"日本語" set @1 'z': "日本語"/3
+"日本語" set @1 'é': "日本語"/3
+"日本語" set @1 '😀': "日本語"/3
+"日本語" @2: get 65 get? None next 3 prev 0 valid false
+"日本語" extract 2..0: ""/0
+"日本語" extract 2..1: ""/0
+"日本語" extract 2..2: ""/0
+"日本語" extract 2..3: ""/0
+"日本語" extract 2..4: ""/0
+"日本語" extract 2..5: ""/0
+"日本語" extract 2..6: ""/0
+"日本語" extract 2..7: ""/0
+"日本語" extract 2..8: ""/0
+"日本語" extract 2..9: ""/0
+"日本語" extract 2..10: ""/0
+"日本語" extract 2..11: ""/0
+"日本語" extract 2..2^64: ""/0
+"日本語" set @2 'z': "日本語"/3
+"日本語" set @2 'é': "日本語"/3
+"日本語" set @2 '😀': "日本語"/3
+"日本語" @3: get 26412 get? Some(26412) next 6 prev 0 valid true
+"日本語" extract 3..0: ""/0
+"日本語" extract 3..1: ""/0
+"日本語" extract 3..2: ""/0
+"日本語" extract 3..3: ""/0
+"日本語" extract 3..4: "本語"/2
+"日本語" extract 3..5: "本語"/2
+"日本語" extract 3..6: "本"/1
+"日本語" extract 3..7: "本語"/2
+"日本語" extract 3..8: "本語"/2
+"日本語" extract 3..9: "本語"/2
+"日本語" extract 3..10: "本語"/2
+"日本語" extract 3..11: "本語"/2
+"日本語" extract 3..2^64: "本語"/2
+"日本語" set @3 'z': "日z語"/3
+"日本語" set @3 'é': "日é語"/3
+"日本語" set @3 '😀': "日😀語"/3
+"日本語" @4: get 65 get? None next 5 prev 3 valid false
+"日本語" extract 4..0: ""/0
+"日本語" extract 4..1: ""/0
+"日本語" extract 4..2: ""/0
+"日本語" extract 4..3: ""/0
+"日本語" extract 4..4: ""/0
+"日本語" extract 4..5: ""/0
+"日本語" extract 4..6: ""/0
+"日本語" extract 4..7: ""/0
+"日本語" extract 4..8: ""/0
+"日本語" extract 4..9: ""/0
+"日本語" extract 4..10: ""/0
+"日本語" extract 4..11: ""/0
+"日本語" extract 4..2^64: ""/0
+"日本語" set @4 'z': "日本語"/3
+"日本語" set @4 'é': "日本語"/3
+"日本語" set @4 '😀': "日本語"/3
+"日本語" @5: get 65 get? None next 6 prev 3 valid false
+"日本語" extract 5..0: ""/0
+"日本語" extract 5..1: ""/0
+"日本語" extract 5..2: ""/0
+"日本語" extract 5..3: ""/0
+"日本語" extract 5..4: ""/0
+"日本語" extract 5..5: ""/0
+"日本語" extract 5..6: ""/0
+"日本語" extract 5..7: ""/0
+"日本語" extract 5..8: ""/0
+"日本語" extract 5..9: ""/0
+"日本語" extract 5..10: ""/0
+"日本語" extract 5..11: ""/0
+"日本語" extract 5..2^64: ""/0
+"日本語" set @5 'z': "日本語"/3
+"日本語" set @5 'é': "日本語"/3
+"日本語" set @5 '😀': "日本語"/3
+"日本語" @6: get 35486 get? Some(35486) next 9 prev 3 valid true
+"日本語" extract 6..0: ""/0
+"日本語" extract 6..1: ""/0
+"日本語" extract 6..2: ""/0
+"日本語" extract 6..3: ""/0
+"日本語" extract 6..4: ""/0
+"日本語" extract 6..5: ""/0
+"日本語" extract 6..6: ""/0
+"日本語" extract 6..7: "語"/1
+"日本語" extract 6..8: "語"/1
+"日本語" extract 6..9: "語"/1
+"日本語" extract 6..10: "語"/1
+"日本語" extract 6..11: "語"/1
+"日本語" extract 6..2^64: "語"/1
+"日本語" set @6 'z': "日本z"/3
+"日本語" set @6 'é': "日本é"/3
+"日本語" set @6 '😀': "日本😀"/3
+"日本語" @7: get 65 get? None next 8 prev 6 valid false
+"日本語" extract 7..0: ""/0
+"日本語" extract 7..1: ""/0
+"日本語" extract 7..2: ""/0
+"日本語" extract 7..3: ""/0
+"日本語" extract 7..4: ""/0
+"日本語" extract 7..5: ""/0
+"日本語" extract 7..6: ""/0
+"日本語" extract 7..7: ""/0
+"日本語" extract 7..8: ""/0
+"日本語" extract 7..9: ""/0
+"日本語" extract 7..10: ""/0
+"日本語" extract 7..11: ""/0
+"日本語" extract 7..2^64: ""/0
+"日本語" set @7 'z': "日本語"/3
+"日本語" set @7 'é': "日本語"/3
+"日本語" set @7 '😀': "日本語"/3
+"日本語" @8: get 65 get? None next 9 prev 6 valid false
+"日本語" extract 8..0: ""/0
+"日本語" extract 8..1: ""/0
+"日本語" extract 8..2: ""/0
+"日本語" extract 8..3: ""/0
+"日本語" extract 8..4: ""/0
+"日本語" extract 8..5: ""/0
+"日本語" extract 8..6: ""/0
+"日本語" extract 8..7: ""/0
+"日本語" extract 8..8: ""/0
+"日本語" extract 8..9: ""/0
+"日本語" extract 8..10: ""/0
+"日本語" extract 8..11: ""/0
+"日本語" extract 8..2^64: ""/0
+"日本語" set @8 'z': "日本語"/3
+"日本語" set @8 'é': "日本語"/3
+"日本語" set @8 '😀': "日本語"/3
+"日本語" @9: get 65 get? None next 10 prev 6 valid true
+"日本語" extract 9..0: ""/0
+"日本語" extract 9..1: ""/0
+"日本語" extract 9..2: ""/0
+"日本語" extract 9..3: ""/0
+"日本語" extract 9..4: ""/0
+"日本語" extract 9..5: ""/0
+"日本語" extract 9..6: ""/0
+"日本語" extract 9..7: ""/0
+"日本語" extract 9..8: ""/0
+"日本語" extract 9..9: ""/0
+"日本語" extract 9..10: ""/0
+"日本語" extract 9..11: ""/0
+"日本語" extract 9..2^64: ""/0
+"日本語" set @9 'z': "日本語"/3
+"日本語" set @9 'é': "日本語"/3
+"日本語" set @9 '😀': "日本語"/3
+"日本語" @10: get 65 get? None next 11 prev 9 valid false
+"日本語" extract 10..0: ""/0
+"日本語" extract 10..1: ""/0
+"日本語" extract 10..2: ""/0
+"日本語" extract 10..3: ""/0
+"日本語" extract 10..4: ""/0
+"日本語" extract 10..5: ""/0
+"日本語" extract 10..6: ""/0
+"日本語" extract 10..7: ""/0
+"日本語" extract 10..8: ""/0
+"日本語" extract 10..9: ""/0
+"日本語" extract 10..10: ""/0
+"日本語" extract 10..11: ""/0
+"日本語" extract 10..2^64: ""/0
+"日本語" set @10 'z': "日本語"/3
+"日本語" set @10 'é': "日本語"/3
+"日本語" set @10 '😀': "日本語"/3
+"日本語" @11: get 65 get? None next 12 prev 10 valid false
+"日本語" extract 11..0: ""/0
+"日本語" extract 11..1: ""/0
+"日本語" extract 11..2: ""/0
+"日本語" extract 11..3: ""/0
+"日本語" extract 11..4: ""/0
+"日本語" extract 11..5: ""/0
+"日本語" extract 11..6: ""/0
+"日本語" extract 11..7: ""/0
+"日本語" extract 11..8: ""/0
+"日本語" extract 11..9: ""/0
+"日本語" extract 11..10: ""/0
+"日本語" extract 11..11: ""/0
+"日本語" extract 11..2^64: ""/0
+"日本語" set @11 'z': "日本語"/3
+"日本語" set @11 'é': "日本語"/3
+"日本語" set @11 '😀': "日本語"/3
+"日本語" @2^64: get 65 get? None next 18446744073709551617 prev 18446744073709551615 valid false
+"日本語" extract 2^64..0: ""/0
+"日本語" extract 2^64..1: ""/0
+"日本語" extract 2^64..2: ""/0
+"日本語" extract 2^64..3: ""/0
+"日本語" extract 2^64..4: ""/0
+"日本語" extract 2^64..5: ""/0
+"日本語" extract 2^64..6: ""/0
+"日本語" extract 2^64..7: ""/0
+"日本語" extract 2^64..8: ""/0
+"日本語" extract 2^64..9: ""/0
+"日本語" extract 2^64..10: ""/0
+"日本語" extract 2^64..11: ""/0
+"日本語" extract 2^64..2^64: ""/0
+"日本語" set @2^64 'z': "日本語"/3
+"日本語" set @2^64 'é': "日本語"/3
+"日本語" set @2^64 '😀': "日本語"/3
+"日本語": hash 13205928937842507326 utf8 [230, 151, 165, 230, 156, 172, 232, 170, 158] valid true back "日本語"/3
+"日本語" push 'z': "日本語z"/4
+"日本語" push 'é': "日本語é"/4
+"日本語" push '😀': "日本語😀"/4
+"日本語" "": eq false lt false compare 2 append "日本語"/3
+"日本語" "a": eq false lt false compare 2 append "日本語a"/4
+"日本語" "hello": eq false lt false compare 2 append "日本語hello"/8
+"日本語" "héllo": eq false lt false compare 2 append "日本語héllo"/8
+"日本語" "λx, x": eq false lt false compare 2 append "日本語λx, x"/8
+"日本語" "a😀b": eq false lt false compare 2 append "日本語a😀b"/6
+"日本語" "日本語": eq true lt false compare 1 append "日本語日本語"/6
+"日本語" "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀": eq false lt false compare 2 append "日本語\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/9
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" @0: get 127 get? Some(127) next 1 prev 0 valid true
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 0..0: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 0..1: "\u{7f}"/1
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 0..2: "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 0..3: "\u{7f}\u{80}"/2
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 0..4: "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 0..5: "\u{7f}\u{80}߿"/3
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 0..6: "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 0..7: "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 0..8: "\u{7f}\u{80}߿ࠀ"/4
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 0..9: "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 0..10: "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 0..11: "\u{7f}\u{80}߿ࠀ\u{ffff}"/5
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 0..12: "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 0..13: "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 0..14: "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 0..15: "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 0..16: "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 0..17: "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 0..2^64: "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @0 'z': "z\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @0 'é': "é\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @0 '😀': "😀\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" @1: get 128 get? Some(128) next 3 prev 0 valid true
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 1..0: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 1..1: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 1..2: "\u{80}߿ࠀ\u{ffff}𐀀"/5
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 1..3: "\u{80}"/1
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 1..4: "\u{80}߿ࠀ\u{ffff}𐀀"/5
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 1..5: "\u{80}߿"/2
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 1..6: "\u{80}߿ࠀ\u{ffff}𐀀"/5
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 1..7: "\u{80}߿ࠀ\u{ffff}𐀀"/5
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 1..8: "\u{80}߿ࠀ"/3
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 1..9: "\u{80}߿ࠀ\u{ffff}𐀀"/5
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 1..10: "\u{80}߿ࠀ\u{ffff}𐀀"/5
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 1..11: "\u{80}߿ࠀ\u{ffff}"/4
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 1..12: "\u{80}߿ࠀ\u{ffff}𐀀"/5
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 1..13: "\u{80}߿ࠀ\u{ffff}𐀀"/5
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 1..14: "\u{80}߿ࠀ\u{ffff}𐀀"/5
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 1..15: "\u{80}߿ࠀ\u{ffff}𐀀"/5
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 1..16: "\u{80}߿ࠀ\u{ffff}𐀀"/5
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 1..17: "\u{80}߿ࠀ\u{ffff}𐀀"/5
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 1..2^64: "\u{80}߿ࠀ\u{ffff}𐀀"/5
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @1 'z': "\u{7f}z߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @1 'é': "\u{7f}é߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @1 '😀': "\u{7f}😀߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" @2: get 65 get? None next 3 prev 1 valid false
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2..0: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2..1: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2..2: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2..3: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2..4: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2..5: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2..6: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2..7: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2..8: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2..9: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2..10: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2..11: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2..12: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2..13: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2..14: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2..15: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2..16: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2..17: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2..2^64: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @2 'z': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @2 'é': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @2 '😀': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" @3: get 2047 get? Some(2047) next 5 prev 1 valid true
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 3..0: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 3..1: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 3..2: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 3..3: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 3..4: "߿ࠀ\u{ffff}𐀀"/4
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 3..5: "߿"/1
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 3..6: "߿ࠀ\u{ffff}𐀀"/4
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 3..7: "߿ࠀ\u{ffff}𐀀"/4
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 3..8: "߿ࠀ"/2
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 3..9: "߿ࠀ\u{ffff}𐀀"/4
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 3..10: "߿ࠀ\u{ffff}𐀀"/4
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 3..11: "߿ࠀ\u{ffff}"/3
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 3..12: "߿ࠀ\u{ffff}𐀀"/4
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 3..13: "߿ࠀ\u{ffff}𐀀"/4
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 3..14: "߿ࠀ\u{ffff}𐀀"/4
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 3..15: "߿ࠀ\u{ffff}𐀀"/4
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 3..16: "߿ࠀ\u{ffff}𐀀"/4
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 3..17: "߿ࠀ\u{ffff}𐀀"/4
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 3..2^64: "߿ࠀ\u{ffff}𐀀"/4
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @3 'z': "\u{7f}\u{80}zࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @3 'é': "\u{7f}\u{80}éࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @3 '😀': "\u{7f}\u{80}😀ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" @4: get 65 get? None next 5 prev 3 valid false
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 4..0: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 4..1: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 4..2: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 4..3: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 4..4: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 4..5: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 4..6: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 4..7: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 4..8: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 4..9: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 4..10: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 4..11: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 4..12: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 4..13: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 4..14: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 4..15: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 4..16: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 4..17: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 4..2^64: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @4 'z': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @4 'é': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @4 '😀': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" @5: get 2048 get? Some(2048) next 8 prev 3 valid true
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 5..0: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 5..1: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 5..2: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 5..3: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 5..4: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 5..5: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 5..6: "ࠀ\u{ffff}𐀀"/3
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 5..7: "ࠀ\u{ffff}𐀀"/3
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 5..8: "ࠀ"/1
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 5..9: "ࠀ\u{ffff}𐀀"/3
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 5..10: "ࠀ\u{ffff}𐀀"/3
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 5..11: "ࠀ\u{ffff}"/2
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 5..12: "ࠀ\u{ffff}𐀀"/3
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 5..13: "ࠀ\u{ffff}𐀀"/3
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 5..14: "ࠀ\u{ffff}𐀀"/3
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 5..15: "ࠀ\u{ffff}𐀀"/3
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 5..16: "ࠀ\u{ffff}𐀀"/3
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 5..17: "ࠀ\u{ffff}𐀀"/3
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 5..2^64: "ࠀ\u{ffff}𐀀"/3
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @5 'z': "\u{7f}\u{80}߿z\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @5 'é': "\u{7f}\u{80}߿é\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @5 '😀': "\u{7f}\u{80}߿😀\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" @6: get 65 get? None next 7 prev 5 valid false
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 6..0: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 6..1: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 6..2: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 6..3: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 6..4: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 6..5: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 6..6: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 6..7: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 6..8: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 6..9: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 6..10: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 6..11: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 6..12: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 6..13: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 6..14: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 6..15: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 6..16: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 6..17: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 6..2^64: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @6 'z': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @6 'é': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @6 '😀': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" @7: get 65 get? None next 8 prev 5 valid false
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 7..0: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 7..1: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 7..2: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 7..3: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 7..4: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 7..5: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 7..6: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 7..7: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 7..8: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 7..9: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 7..10: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 7..11: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 7..12: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 7..13: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 7..14: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 7..15: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 7..16: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 7..17: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 7..2^64: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @7 'z': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @7 'é': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @7 '😀': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" @8: get 65535 get? Some(65535) next 11 prev 5 valid true
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 8..0: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 8..1: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 8..2: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 8..3: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 8..4: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 8..5: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 8..6: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 8..7: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 8..8: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 8..9: "\u{ffff}𐀀"/2
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 8..10: "\u{ffff}𐀀"/2
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 8..11: "\u{ffff}"/1
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 8..12: "\u{ffff}𐀀"/2
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 8..13: "\u{ffff}𐀀"/2
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 8..14: "\u{ffff}𐀀"/2
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 8..15: "\u{ffff}𐀀"/2
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 8..16: "\u{ffff}𐀀"/2
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 8..17: "\u{ffff}𐀀"/2
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 8..2^64: "\u{ffff}𐀀"/2
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @8 'z': "\u{7f}\u{80}߿ࠀz𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @8 'é': "\u{7f}\u{80}߿ࠀé𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @8 '😀': "\u{7f}\u{80}߿ࠀ😀𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" @9: get 65 get? None next 10 prev 8 valid false
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 9..0: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 9..1: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 9..2: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 9..3: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 9..4: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 9..5: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 9..6: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 9..7: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 9..8: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 9..9: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 9..10: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 9..11: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 9..12: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 9..13: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 9..14: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 9..15: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 9..16: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 9..17: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 9..2^64: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @9 'z': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @9 'é': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @9 '😀': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" @10: get 65 get? None next 11 prev 8 valid false
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 10..0: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 10..1: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 10..2: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 10..3: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 10..4: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 10..5: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 10..6: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 10..7: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 10..8: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 10..9: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 10..10: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 10..11: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 10..12: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 10..13: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 10..14: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 10..15: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 10..16: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 10..17: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 10..2^64: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @10 'z': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @10 'é': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @10 '😀': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" @11: get 65536 get? Some(65536) next 15 prev 8 valid true
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 11..0: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 11..1: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 11..2: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 11..3: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 11..4: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 11..5: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 11..6: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 11..7: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 11..8: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 11..9: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 11..10: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 11..11: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 11..12: "𐀀"/1
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 11..13: "𐀀"/1
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 11..14: "𐀀"/1
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 11..15: "𐀀"/1
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 11..16: "𐀀"/1
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 11..17: "𐀀"/1
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 11..2^64: "𐀀"/1
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @11 'z': "\u{7f}\u{80}߿ࠀ\u{ffff}z"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @11 'é': "\u{7f}\u{80}߿ࠀ\u{ffff}é"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @11 '😀': "\u{7f}\u{80}߿ࠀ\u{ffff}😀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" @12: get 65 get? None next 13 prev 11 valid false
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 12..0: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 12..1: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 12..2: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 12..3: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 12..4: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 12..5: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 12..6: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 12..7: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 12..8: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 12..9: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 12..10: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 12..11: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 12..12: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 12..13: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 12..14: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 12..15: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 12..16: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 12..17: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 12..2^64: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @12 'z': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @12 'é': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @12 '😀': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" @13: get 65 get? None next 14 prev 11 valid false
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 13..0: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 13..1: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 13..2: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 13..3: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 13..4: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 13..5: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 13..6: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 13..7: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 13..8: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 13..9: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 13..10: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 13..11: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 13..12: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 13..13: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 13..14: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 13..15: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 13..16: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 13..17: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 13..2^64: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @13 'z': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @13 'é': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @13 '😀': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" @14: get 65 get? None next 15 prev 11 valid false
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 14..0: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 14..1: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 14..2: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 14..3: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 14..4: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 14..5: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 14..6: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 14..7: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 14..8: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 14..9: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 14..10: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 14..11: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 14..12: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 14..13: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 14..14: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 14..15: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 14..16: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 14..17: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 14..2^64: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @14 'z': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @14 'é': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @14 '😀': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" @15: get 65 get? None next 16 prev 11 valid true
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 15..0: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 15..1: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 15..2: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 15..3: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 15..4: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 15..5: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 15..6: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 15..7: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 15..8: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 15..9: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 15..10: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 15..11: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 15..12: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 15..13: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 15..14: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 15..15: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 15..16: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 15..17: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 15..2^64: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @15 'z': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @15 'é': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @15 '😀': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" @16: get 65 get? None next 17 prev 15 valid false
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 16..0: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 16..1: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 16..2: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 16..3: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 16..4: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 16..5: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 16..6: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 16..7: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 16..8: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 16..9: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 16..10: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 16..11: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 16..12: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 16..13: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 16..14: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 16..15: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 16..16: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 16..17: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 16..2^64: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @16 'z': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @16 'é': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @16 '😀': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" @17: get 65 get? None next 18 prev 16 valid false
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 17..0: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 17..1: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 17..2: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 17..3: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 17..4: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 17..5: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 17..6: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 17..7: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 17..8: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 17..9: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 17..10: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 17..11: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 17..12: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 17..13: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 17..14: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 17..15: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 17..16: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 17..17: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 17..2^64: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @17 'z': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @17 'é': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @17 '😀': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" @2^64: get 65 get? None next 18446744073709551617 prev 18446744073709551615 valid false
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2^64..0: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2^64..1: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2^64..2: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2^64..3: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2^64..4: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2^64..5: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2^64..6: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2^64..7: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2^64..8: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2^64..9: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2^64..10: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2^64..11: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2^64..12: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2^64..13: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2^64..14: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2^64..15: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2^64..16: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2^64..17: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" extract 2^64..2^64: ""/0
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @2^64 'z': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @2^64 'é': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" set @2^64 '😀': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀": hash 16131428601792439881 utf8 [127, 194, 128, 223, 191, 224, 160, 128, 239, 191, 191, 240, 144, 128, 128] valid true back "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" push 'z': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀z"/7
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" push 'é': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀é"/7
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" push '😀': "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀😀"/7
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" "": eq false lt false compare 2 append "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/6
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" "a": eq false lt false compare 2 append "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀a"/7
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" "hello": eq false lt false compare 2 append "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀hello"/11
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" "héllo": eq false lt false compare 2 append "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀héllo"/11
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" "λx, x": eq false lt true compare 0 append "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀λx, x"/11
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" "a😀b": eq false lt false compare 2 append "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀a😀b"/9
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" "日本語": eq false lt true compare 0 append "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀日本語"/9
+"\u{7f}\u{80}߿ࠀ\u{ffff}𐀀" "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀": eq true lt false compare 1 append "\u{7f}\u{80}߿ࠀ\u{ffff}𐀀\u{7f}\u{80}߿ࠀ\u{ffff}𐀀"/12
+of_usize 0: "0"/1
+of_usize 7: "7"/1
+of_usize 10: "10"/2
+of_usize 12345: "12345"/5
+of_usize 18446744073709551615: "18446744073709551615"/20
+validate [255]: false
+validate [192, 128]: false
+validate [237, 160, 128]: false
+validate [244, 144, 128, 128]: false
+validate [97, 226, 130]: false

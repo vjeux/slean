@@ -1562,12 +1562,6 @@ mod differential {
                 assert!(nat_value(r) == want);
                 lean_dec(r);
             }
-            for n in [0usize, 7, 10, 99, 100, 12345, usize::MAX] {
-                let s = crate::string::lean_string_of_usize(n);
-                assert_eq!(lean_string_bytes(s), n.to_string().as_bytes());
-                assert_eq!(lean_string_len(s), n.to_string().len());
-                lean_dec(s);
-            }
         }
     }
 }
