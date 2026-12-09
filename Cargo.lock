@@ -1336,6 +1336,7 @@ dependencies = [
  "lean-types",
  "slean-core",
  "slean-leanobj",
+ "slean-meta",
  "slean-rt",
 ]
 

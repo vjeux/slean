@@ -1527,3 +1527,102 @@ pub mod entries10 {
         super::delab_sorry(m)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Parameter kinds
+
+/// `getParamKinds f args`: the binder of each parameter of `f`, through the supplied arguments and
+/// past them; `#[]` when the type cannot be followed.
+pub fn get_param_kinds(
+    m: &mut lean_types::monad::MetaM<'_>,
+    f: &Expr,
+    args: &[Expr],
+) -> Result<Vec<ParamKind>, Exception> {
+    let args_arr = LArray::from_vec(args.to_vec());
+    lean_obj::except::try_catch(
+        m,
+        |m| get_param_kinds_core(m, f, args, &args_arr),
+        |_, _| Ok(Vec::new()),
+    )
+}
+
+fn param_kind(n: Name, bi: BinderInfo, def_val: Option<Expr>, auto: bool) -> ParamKind {
+    let dv = match def_val {
+        Some(e) => lean_types::Option::some(e),
+        None => lean_types::Option::none(),
+    };
+    ParamKind::mk(n, bi, dv, auto)
+}
+
+fn get_param_kinds_core(
+    m: &mut lean_types::monad::MetaM<'_>,
+    f: &Expr,
+    args: &[Expr],
+    args_arr: &LArray<Expr>,
+) -> Result<Vec<ParamKind>, Exception> {
+    use slean_meta::basic::MetaOps;
+    let mut result: Vec<ParamKind> = Vec::with_capacity(args.len());
+    let mut fn_type = m.infer_type(f.clone())?;
+    let mut j = 0usize;
+    let rev = |e: &Expr, a: usize, b: usize| {
+        lean_calls::lean::expr::instantiate_rev_range(e, &Nat::small(a), &Nat::small(b), args_arr)
+    };
+    for i in 0..args.len() {
+        if !matches!(fn_type.view(), ExprView::ForallE { .. }) {
+            let t = rev(&fn_type, j, i);
+            fn_type =
+                m.with_transparency(slean_meta::basic::TransparencyMode::All, |m| m.whnf(t))?;
+            j = i;
+        }
+        let ExprView::ForallE {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        } = fn_type.view()
+        else {
+            // `failure`, caught as an ordinary exception
+            return Ok(Vec::new());
+        };
+        let def_val = lean_calls::lean::expr::get_opt_param_default_q(binder_type)
+            .get()
+            .map(|d| rev(d, j, i));
+        let auto = lean_calls::lean::expr::is_auto_param(binder_type);
+        result.push(param_kind(binder_name.clone(), binder_info, def_val, auto));
+        let b = body.clone();
+        fn_type = b;
+    }
+    let fn_type = rev(&fn_type, j, args.len());
+    m.forall_telescope_reducing(fn_type, false, false, |m, xs, _| {
+        for x in xs {
+            let fvar_id = lean_calls::lean::expr::fvar_id_bang(x);
+            let l = lean_calls::lean::meta::basic::f_var_id_get_decl(m, fvar_id)?;
+            let ty = lean_calls::lean::local_context::r_type(&l);
+            let bi = BinderInfo::from_repr(lean_calls::lean::local_context::binder_info(&l));
+            result.push(param_kind(
+                lean_calls::lean::local_context::user_name(&l),
+                bi,
+                lean_calls::lean::expr::get_opt_param_default_q(&ty)
+                    .get()
+                    .cloned(),
+                lean_calls::lean::expr::is_auto_param(&ty),
+            ));
+        }
+        Ok(result)
+    })
+}
+
+/// Port entries of `getParamKinds`.
+pub mod entries11 {
+    use super::*;
+
+    /// `getParamKinds`.
+    pub fn get_param_kinds(
+        m: &mut lean_types::monad::MetaM<'_>,
+        f: Expr,
+        args: &LArray<Expr>,
+    ) -> Result<LArray<ParamKind>, Exception> {
+        let v: Vec<Expr> = args.iter().cloned().collect();
+        Ok(LArray::from_vec(super::get_param_kinds(m, &f, &v)?))
+    }
+}

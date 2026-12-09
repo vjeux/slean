@@ -12,3 +12,4 @@ Lean.PrettyPrinter.Delaborator.delabRange = delab_builtins::entries9::delab_rang
 Lean.PrettyPrinter.Delaborator.delabNameMkStr = delab_builtins::entries10::delab_name_mk_str
 Lean.PrettyPrinter.Delaborator.delabNameMkNum = delab_builtins::entries10::delab_name_mk_num
 Lean.PrettyPrinter.Delaborator.delabSorry = delab_builtins::entries10::delab_sorry
+Lean.PrettyPrinter.Delaborator.getParamKinds = delab_builtins::entries11::get_param_kinds

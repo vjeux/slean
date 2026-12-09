@@ -17,3 +17,5 @@ slean-leanobj = { path = "../slean-leanobj" }
 slean-rt = { path = "../slean-rt" }
 # TraceM (`trace[cls] msg`) over the CoreM under the formatter and the parenthesizer.
 slean-core = { path = "../slean-core" }
+# MetaOps (forallTelescopeReducing, withTransparency, whnf) for the delaborator's parameter kinds.
+slean-meta = { path = "../slean-meta" }
