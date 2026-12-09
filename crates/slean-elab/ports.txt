@@ -213,3 +213,12 @@ _private.Lean.Elab.Command.WithWeakNamespace.0.Lean.Elab.Command.resolveNamespac
 # pending (batch off until the landing gate): Lean.Elab.Term.mkNoImplicitLambdaAnnotation = term::term_elab_m::mk_no_implicit_lambda_annotation
 # pending (batch off until the landing gate): Lean.Elab.Term.saveContext = term::term_elab_m::save_context
 # pending (batch off until the landing gate): Lean.Elab.Term.tryPostpone = term::term_elab_m::try_postpone
+# pending (batch off until the landing gate): Lean.Elab.FixedParams.Info.init = pre_definition::fixed_params::info_init
+# pending (batch off until the landing gate): Lean.Elab.FixedParams.Info.addSelfCalls = pre_definition::fixed_params::info_add_self_calls
+# pending (batch off until the landing gate): Lean.Elab.FixedParams.Info.mayBeFixed = pre_definition::fixed_params::info_may_be_fixed
+# pending (batch off until the landing gate): Lean.Elab.FixedParams.Info.setVarying = pre_definition::fixed_params::info_set_varying
+# pending (batch off until the landing gate): Lean.Elab.FixedParams.Info.getCallerParam? = pre_definition::fixed_params::info_get_caller_param_q
+# pending (batch off until the landing gate): Lean.Elab.FixedParams.Info.setCallerParam = pre_definition::fixed_params::info_set_caller_param
+# pending (batch off until the landing gate): Lean.Elab.FixedParamPerm.numFixed = pre_definition::fixed_params::perm_num_fixed
+# pending (batch off until the landing gate): Lean.Elab.FixedParamPerm.isFixed = pre_definition::fixed_params::perm_is_fixed
+# pending (batch off until the landing gate): Lean.Elab.FixedParamPerm.pickVarying = pre_definition::fixed_params::perm_pick_varying
