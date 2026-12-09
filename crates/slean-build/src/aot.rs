@@ -142,59 +142,159 @@ pub fn note_import(olean: &Path) {
     aot::note_import(olean);
 }
 
-/// The link trace: the compiler, then one line `<object>\t<IR file>\t<IR hash>` per object,
-/// sorted.
-fn link_trace_contents(
+/// The base library and the overlay (spec 015 FR7): the base holds every object as of its last
+/// full link, and the overlay holds only the objects that changed since. An edit then relinks
+/// only the small overlay. The base, whose identity import images key on, stays until the
+/// overlay grows past [`overlay_limit`].
+fn overlay_path(root_dir: &Path, root_name: &str) -> PathBuf {
+    root_dir.join(format!("lib{root_name}.overlay.slean.so"))
+}
+
+/// The overlay's index next to each package's [`aot::LIBRARY_FILE`], read by slean-ir's loader:
+/// the overlay's members of that package and the IR hashes they were compiled from.
+const OVERLAY_INDEX: &str = "library.overlay";
+
+/// More changed objects than this relink the base instead of the overlay.
+fn overlay_limit(objects: usize) -> usize {
+    (objects / 10).max(64)
+}
+
+/// What a link trace records of an object: its IR file, the IR hash it was compiled from and
+/// the digest of its trace (which also covers the signatures it read).
+type LinkEntry = (PathBuf, String, String);
+
+/// A link trace: the compiler, then one line `<object>\t<IR file>\t<IR hash>\t<trace digest>`
+/// per object, sorted.
+fn link_trace_contents<'a>(
     compiler: &str,
-    members: impl Iterator<Item = (PathBuf, PathBuf, String)>,
+    members: impl Iterator<Item = (&'a PathBuf, &'a LinkEntry)>,
 ) -> String {
     let mut lines: Vec<String> = members
-        .map(|(obj, ir, h)| format!("{}\t{}\t{h}", obj.display(), ir.display()))
+        .map(|(obj, (ir, h, d))| format!("{}\t{}\t{h}\t{d}", obj.display(), ir.display()))
         .collect();
     lines.sort();
     format!("compiler {compiler}\n{}\n", lines.join("\n"))
 }
 
-/// Whether everything is up to date without loading any IR: the library, its link trace and the
-/// loading files exist, the compiler is the same, every plan module is a member with an
-/// unchanged IR hash and no other member (Lake's) changed. Then every signature an object read
-/// is unchanged too, since signatures come from the IR.
+/// A link trace's objects, if it was written by `compiler` in the current format.
+fn read_link_trace(path: &Path, compiler: &str) -> Option<HashMap<PathBuf, LinkEntry>> {
+    let trace = std::fs::read_to_string(path).ok()?;
+    let mut lines = trace.lines();
+    if lines.next()? != format!("compiler {compiler}") {
+        return None;
+    }
+    let mut members = HashMap::new();
+    for l in lines.filter(|l| !l.is_empty()) {
+        let mut parts = l.split('\t');
+        let (obj, ir, h, d) = (parts.next()?, parts.next()?, parts.next()?, parts.next()?);
+        members.insert(
+            PathBuf::from(obj),
+            (PathBuf::from(ir), h.to_string(), d.to_string()),
+        );
+    }
+    Some(members)
+}
+
+/// The digest of an object's trace: it changes whenever the object is recompiled differently.
+fn trace_digest(trace: &Path) -> String {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    std::fs::read(trace).unwrap_or_default().hash(&mut h);
+    format!("{:016x}", h.finish())
+}
+
+/// How the objects get into the libraries.
+#[derive(Debug, PartialEq)]
+enum Link {
+    /// Relink the base with every object; no overlay.
+    Full,
+    /// The base has every object as it is now; no overlay.
+    BaseOnly,
+    /// The base stays; the overlay holds these objects (indices), the ones the base lacks or
+    /// holds in another version.
+    Overlay(Vec<usize>),
+}
+
+/// The link to do, given the base's trace (none: missing, another compiler or format) and each
+/// object with its current entry.
+fn plan_link(base: Option<&HashMap<PathBuf, LinkEntry>>, objects: &[(PathBuf, LinkEntry)]) -> Link {
+    let Some(base) = base else {
+        return Link::Full;
+    };
+    let changed: Vec<usize> = (0..objects.len())
+        .filter(|&i| base.get(&objects[i].0) != Some(&objects[i].1))
+        .collect();
+    if changed.is_empty() {
+        Link::BaseOnly
+    } else if changed.len() > overlay_limit(objects.len()) {
+        Link::Full
+    } else {
+        Link::Overlay(changed)
+    }
+}
+
+fn remove_if_exists(p: &Path) -> Result<(), String> {
+    match std::fs::remove_file(p) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(format!("{}: {e}", p.display())),
+    }
+}
+
+/// Whether everything is up to date without loading any IR: the libraries, their link traces
+/// and the loading files exist, the compiler is the same, and every plan module (and every other
+/// member, Lake's) has the IR hash its object in the overlay, else the base, was compiled from.
+/// Then every signature an object read is unchanged too, since signatures come from the IR.
 fn up_to_date(
     plan: &Plan,
     by_name: &HashMap<Name, (usize, PathBuf)>,
     lib: &Path,
+    overlay: &Path,
     compiler: &str,
 ) -> Option<AotReport> {
-    let trace = std::fs::read_to_string(with_suffix(lib, ".trace")).ok()?;
-    let mut lines = trace.lines();
-    if lines.next()? != format!("compiler {compiler}") || !lib.is_file() {
+    let mut members = read_link_trace(&with_suffix(lib, ".trace"), compiler)?;
+    if !lib.is_file() {
         return None;
     }
-    let mut members: HashMap<PathBuf, (PathBuf, String)> = HashMap::new();
-    for l in lines {
-        let mut parts = l.split('\t');
-        let (obj, ir, h) = (parts.next()?, parts.next()?, parts.next()?);
-        members.insert(PathBuf::from(obj), (PathBuf::from(ir), h.to_string()));
+    let mut in_overlay = HashSet::new();
+    if let Some(over) = read_link_trace(&with_suffix(overlay, ".trace"), compiler)
+        && !over.is_empty()
+    {
+        if !overlay.is_file() {
+            return None;
+        }
+        for (obj, e) in over {
+            in_overlay.insert(obj.clone());
+            members.insert(obj, e);
+        }
     }
     let mut dirs = HashSet::new();
+    let mut overlay_dirs = HashSet::new();
     for (name, (i, ir)) in by_name {
         let m = &plan.modules[*i];
         let dir = plan.ws.packages[m.pkg].build_dir().join("slean");
         let obj = dir.join(format!("{name}.o"));
-        let (recorded_ir, h) = members.remove(&obj)?;
+        let (recorded_ir, h, _) = members.remove(&obj)?;
         if recorded_ir != *ir || aot::ir_hash(ir).ok()? != h || !obj.is_file() {
             return None;
+        }
+        if in_overlay.contains(&obj) {
+            overlay_dirs.insert(dir.clone());
         }
         dirs.insert(dir);
     }
     // The rest are Lake's modules, hashed by contents.
     let n = by_name.len() + members.len();
-    for (obj, (ir, h)) in members {
+    for (obj, (ir, h, _)) in members {
         if aot::ir_hash(&ir).ok()? != h || !obj.is_file() {
             return None;
         }
     }
-    if dirs.iter().any(|d| !d.join(aot::LIBRARY_FILE).is_file()) {
+    if dirs.iter().any(|d| !d.join(aot::LIBRARY_FILE).is_file())
+        || overlay_dirs
+            .iter()
+            .any(|d| !d.join(OVERLAY_INDEX).is_file())
+    {
         return None;
     }
     Some(AotReport {
@@ -348,7 +448,13 @@ fn build_with(
     let root_dir = ws.root().build_dir().join("slean");
     let root_name = ws.root().pretty_name().replace(['/', '\\'], "_");
     let lib = root_dir.join(format!("lib{root_name}.slean.so"));
-    if let Some(report) = up_to_date(plan, &by_name, &lib, &compiler) {
+    if let Some(report) = up_to_date(
+        plan,
+        &by_name,
+        &lib,
+        &overlay_path(&root_dir, &root_name),
+        &compiler,
+    ) {
         return Ok(report);
     }
     let mut roots: Vec<Name> = by_name.keys().cloned().collect();
@@ -471,60 +577,115 @@ fn build_with(
             errors.join("\n")
         ));
     }
-    // The library: relinked when an object changed or the set of objects did.
-    let link_trace = with_suffix(&lib, ".trace");
-    let members = link_trace_contents(
-        &compiler,
-        units
-            .iter()
-            .zip(&ir_hashes)
-            .map(|(u, h)| (u.obj.clone(), u.ir.clone(), h.clone())),
-    );
-    let linked = !stale.is_empty()
-        || !lib.is_file()
-        || std::fs::read_to_string(&link_trace).ok().as_deref() != Some(members.as_str());
+    // The libraries (spec 015 FR7): the base relinked in full when it is missing, when it
+    // was built by another compiler, or when too many objects changed; otherwise only the
+    // overlay, with the objects that differ from the base's.
+    let overlay = overlay_path(&root_dir, &root_name);
+    let base_trace_path = with_suffix(&lib, ".trace");
+    let overlay_trace_path = with_suffix(&overlay, ".trace");
+    let objects: Vec<(PathBuf, LinkEntry)> = units
+        .iter()
+        .zip(&ir_hashes)
+        .map(|(u, h)| {
+            (
+                u.obj.clone(),
+                (u.ir.clone(), h.clone(), trace_digest(&u.trace)),
+            )
+        })
+        .collect();
+    let base = read_link_trace(&base_trace_path, &compiler).filter(|_| lib.is_file());
+    let link = plan_link(base.as_ref(), &objects);
     if cancelled() {
         return Err(SUPERSEDED.to_string());
     }
-    if linked {
-        std::fs::create_dir_all(&root_dir).map_err(|e| format!("{}: {e}", root_dir.display()))?;
-        let objs: Vec<PathBuf> = units.iter().map(|u| u.obj.clone()).collect();
-        aot::link_shared(&objs, &lib)?;
-        std::fs::write(&link_trace, &members)
-            .map_err(|e| format!("{}: {e}", link_trace.display()))?;
-    }
-    let manifest = aot::Manifest {
-        lib: lib.clone(),
-        modules: units
+    std::fs::create_dir_all(&root_dir).map_err(|e| format!("{}: {e}", root_dir.display()))?;
+    let index_of = |dir: &Path, members: &dyn Fn(usize) -> bool, lib: &Path| aot::LibraryIndex {
+        lib: lib.to_path_buf(),
+        compiler: compiler.clone(),
+        members: units
             .iter()
             .zip(&ir_hashes)
-            .map(|(u, h)| (u.info.name.to_string(), u.ir.clone(), h.clone()))
+            .enumerate()
+            .filter(|(i, (u, _))| u.obj.parent() == Some(dir) && members(*i))
+            .map(|(_, (u, h))| (u.info.name.to_string(), h.clone()))
             .collect(),
     };
-    if cancelled() {
-        return Err(SUPERSEDED.to_string());
-    }
-    // Per package directory, what loading reads: the library, its compiler, and the IR hash
-    // each of the directory's modules was compiled from.
-    for dir in &pkg_dirs {
-        std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-        manifest.write(&dir.join("manifest.toml"))?;
-        let index = aot::LibraryIndex {
-            lib: lib.clone(),
-            compiler: compiler.clone(),
-            members: units
-                .iter()
-                .zip(&ir_hashes)
-                .filter(|(u, _)| u.obj.parent() == Some(dir.as_path()))
-                .map(|(u, h)| (u.info.name.to_string(), h.clone()))
-                .collect(),
-        };
-        index.write(&dir.join(aot::LIBRARY_FILE))?;
-    }
+    let drop_overlay = || -> Result<(), String> {
+        for dir in &pkg_dirs {
+            remove_if_exists(&dir.join(OVERLAY_INDEX))?;
+        }
+        remove_if_exists(&overlay)?;
+        remove_if_exists(&overlay_trace_path)
+    };
+    let (linked, linked_lib) = match &link {
+        Link::Full => {
+            let objs: Vec<PathBuf> = units.iter().map(|u| u.obj.clone()).collect();
+            aot::link_shared(&objs, &lib)?;
+            let entries: HashMap<PathBuf, LinkEntry> = objects.iter().cloned().collect();
+            std::fs::write(
+                &base_trace_path,
+                link_trace_contents(&compiler, entries.iter()),
+            )
+            .map_err(|e| format!("{}: {e}", base_trace_path.display()))?;
+            if cancelled() {
+                return Err(SUPERSEDED.to_string());
+            }
+            // Per package directory, what loading reads: the library, its compiler, and the IR
+            // hash each of the directory's modules was compiled from.
+            let manifest = aot::Manifest {
+                lib: lib.clone(),
+                modules: units
+                    .iter()
+                    .zip(&ir_hashes)
+                    .map(|(u, h)| (u.info.name.to_string(), u.ir.clone(), h.clone()))
+                    .collect(),
+            };
+            for dir in &pkg_dirs {
+                std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+                manifest.write(&dir.join("manifest.toml"))?;
+                index_of(dir, &|_| true, &lib).write(&dir.join(aot::LIBRARY_FILE))?;
+            }
+            drop_overlay()?;
+            (true, lib.clone())
+        }
+        Link::BaseOnly => {
+            drop_overlay()?;
+            (false, lib.clone())
+        }
+        Link::Overlay(changed) => {
+            let entries: HashMap<PathBuf, LinkEntry> =
+                changed.iter().map(|&i| objects[i].clone()).collect();
+            let contents = link_trace_contents(&compiler, entries.iter());
+            let current = overlay.is_file()
+                && std::fs::read_to_string(&overlay_trace_path).ok().as_deref()
+                    == Some(contents.as_str());
+            if !current {
+                let objs: Vec<PathBuf> = changed.iter().map(|&i| units[i].obj.clone()).collect();
+                aot::link_shared(&objs, &overlay)?;
+                std::fs::write(&overlay_trace_path, &contents)
+                    .map_err(|e| format!("{}: {e}", overlay_trace_path.display()))?;
+            }
+            if cancelled() {
+                return Err(SUPERSEDED.to_string());
+            }
+            let in_overlay: HashSet<usize> = changed.iter().copied().collect();
+            for dir in &pkg_dirs {
+                let index = index_of(dir, &|i| in_overlay.contains(&i), &overlay);
+                let path = dir.join(OVERLAY_INDEX);
+                if index.members.is_empty() {
+                    remove_if_exists(&path)?;
+                } else {
+                    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+                    index.write(&path)?;
+                }
+            }
+            (!current, overlay.clone())
+        }
+    };
     Ok(AotReport {
         modules: units.len(),
         compiled: stale.len(),
-        lib,
+        lib: linked_lib,
         linked,
     })
 }
@@ -586,6 +747,40 @@ mod tests {
         assert!(other.try_lock().is_err());
         drop(held);
         assert!(other.try_lock().is_ok());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 015 FR7: an edit goes to the overlay and leaves the base; a missing base or too many
+    /// changes relink the base in full.
+    #[test]
+    fn edits_go_to_the_overlay_and_the_base_stays() {
+        let entry = |i: usize, h: &str| {
+            (
+                PathBuf::from(format!("M{i}.o")),
+                (
+                    PathBuf::from(format!("M{i}.ir")),
+                    h.to_string(),
+                    format!("d{h}"),
+                ),
+            )
+        };
+        let objects: Vec<(PathBuf, LinkEntry)> = (0..100).map(|i| entry(i, "a")).collect();
+        let base: HashMap<PathBuf, LinkEntry> = objects.iter().cloned().collect();
+        assert_eq!(plan_link(None, &objects), Link::Full);
+        assert_eq!(plan_link(Some(&base), &objects), Link::BaseOnly);
+        let mut edited = objects.clone();
+        edited[7] = entry(7, "b");
+        edited.push(entry(100, "a"));
+        assert_eq!(plan_link(Some(&base), &edited), Link::Overlay(vec![7, 100]));
+        let many: Vec<(PathBuf, LinkEntry)> = (0..100).map(|i| entry(i, "c")).collect();
+        assert_eq!(plan_link(Some(&base), &many), Link::Full);
+        let trace = link_trace_contents("c1", base.iter());
+        let dir = std::env::temp_dir().join(format!("slean-aot-trace-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("lib.trace");
+        std::fs::write(&path, &trace).unwrap();
+        assert_eq!(read_link_trace(&path, "c1"), Some(base.clone()));
+        assert_eq!(read_link_trace(&path, "c2"), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
