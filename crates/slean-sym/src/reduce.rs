@@ -150,11 +150,26 @@ pub fn reduce_matcher_app_q(s: &mut SymM<'_>, e: &Expr) -> Res<LOption<Expr>> {
 /// `reduceZetaDelta? e unfold`, `unfold` a Lean closure `FVarId → Bool`.
 pub fn entry_reduce_zeta_delta_q(
     s: &mut SymM<'_>,
-    e: &Expr,
+    e: Expr,
     unfold: lean_obj::Obj,
 ) -> Res<LOption<Expr>> {
     let unfold = Closure::from_obj(unfold);
-    reduce_zeta_delta_q(s, e, |fvar_id| {
+    reduce_zeta_delta_q(s, &e, |fvar_id| {
         unfold.apply1(fvar_id.clone().into_obj()).unbox() == Some(1)
     })
+}
+
+/// `reduceBeta? e`.
+pub fn entry_reduce_beta_q(s: &mut SymM<'_>, e: Expr) -> Res<LOption<Expr>> {
+    reduce_beta_q(s, &e)
+}
+
+/// `reduceZeta? e`.
+pub fn entry_reduce_zeta_q(s: &mut SymM<'_>, e: Expr) -> Res<LOption<Expr>> {
+    reduce_zeta_q(s, &e)
+}
+
+/// `reduceProjApp? e`.
+pub fn entry_reduce_proj_app_q(s: &mut SymM<'_>, e: Expr) -> Res<LOption<Expr>> {
+    reduce_proj_app_q(s, &e)
 }

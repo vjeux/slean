@@ -199,3 +199,11 @@ pub fn entry_mk_proof_inst_arg_info_q(
     let xs: Vec<Expr> = xs.iter().cloned().collect();
     mk_proof_inst_arg_info_q(m, &xs)
 }
+
+/// `getProofInstInfoOfExpr? e`.
+pub fn entry_get_proof_inst_info_of_expr_q(
+    s: &mut SymM<'_>,
+    e: Expr,
+) -> Res<LOption<ProofInstInfo>> {
+    get_proof_inst_info_of_expr_q(s, &e)
+}

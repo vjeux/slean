@@ -263,12 +263,12 @@ pub fn levels_already_normalized(e: &Expr) -> bool {
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `e.checkMaxShared msg`.
-pub fn entry_expr_check_max_shared(s: &mut SymM<'_>, e: &Expr, msg: &LString) -> Res<()> {
-    expr_check_max_shared(s, e, msg.as_str())
+pub fn entry_expr_check_max_shared(s: &mut SymM<'_>, e: Expr, msg: LString) -> Res<()> {
+    expr_check_max_shared(s, &e, msg.as_str())
 }
 
 /// `mvarId.checkMaxShared msg`.
-pub fn entry_mvar_id_check_max_shared(s: &mut SymM<'_>, mvar_id: MVarId, msg: &LString) -> Res<()> {
+pub fn entry_mvar_id_check_max_shared(s: &mut SymM<'_>, mvar_id: MVarId, msg: LString) -> Res<()> {
     mvar_id_check_max_shared(s, mvar_id, msg.as_str())
 }
 

@@ -1,0 +1,133 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Simp/CongrInfo.lean` (Copyright Amazon.com, Inc.
+//! or its affiliates, Apache 2.0): how `Sym.simp` rewrites the arguments of a function
+//! (`CongrInfo`), cached by the function's address in `Sym.State.congrInfo`.
+//!
+//! `CongrInfo.toMessageData` stays Lean's (trace messages). Safe code over lean-types handles
+//! and lean-containers, calling compiled Lean through lean-calls; its C entries are generated
+//! (`ports.txt`, `gen/exports.rs`).
+
+use lean_calls::lean::meta::congr_theorems::{
+    get_congr_simp_kinds, mk_congr_simp_core_q, mk_congr_simp_for_const_q,
+};
+use lean_calls::lean::meta::fun_info::get_fun_info;
+use lean_calls::lean::meta::infer_type::is_proof;
+use lean_containers::PersistentHashMapExt;
+use lean_obj::{LArray, Nat, Value};
+use lean_types::Option as LOption;
+use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::lean::meta::congr_theorems::CongrArgKind;
+use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::sym::sym_m::CongrInfo;
+use lean_types::monad::SymM;
+use lean_types::prelude::*;
+use lean_types::{Boxed, BoxedApi};
+
+type Res<T> = Result<T, Exception>;
+
+/// `CongrArgKind.fixed`.
+const FIXED: usize = 0;
+/// `CongrArgKind.eq`.
+const EQ: usize = 2;
+
+/// The constructor index of an argument kind.
+fn kind(k: &Boxed<CongrArgKind>) -> usize {
+    k.get() as usize
+}
+
+/// `isFixedPrefix? argKinds` (private): the number of leading `fixed` arguments when the rest
+/// are all `eq` (and there is at least one).
+pub fn is_fixed_prefix_q(arg_kinds: &[usize]) -> Option<usize> {
+    // `go i`.
+    let mut i = 0;
+    loop {
+        if i >= arg_kinds.len() {
+            return None;
+        }
+        match arg_kinds[i] {
+            FIXED => i += 1,
+            EQ => break,
+            _ => return None,
+        }
+    }
+    // `goEq pre (i+1)`.
+    let pre = i;
+    let mut i = i + 1;
+    while i < arg_kinds.len() {
+        match arg_kinds[i] {
+            EQ => i += 1,
+            _ => return None,
+        }
+    }
+    Some(pre)
+}
+
+/// `mkCongrInfo f` (private).
+pub fn mk_congr_info(s: &mut SymM<'_>, f: &Expr) -> Res<CongrInfo> {
+    if is_proof(s.inner_mut(), f.clone())? {
+        return Ok(CongrInfo::none());
+    }
+    let info = get_fun_info(s.inner_mut(), f.clone(), LOption::none())?;
+    let arg_kinds = get_congr_simp_kinds(s.inner_mut(), f.clone(), &info)?;
+    let kinds: Vec<usize> = arg_kinds.iter().map(kind).collect();
+    if kinds.iter().all(|&k| k == FIXED || k == EQ) {
+        if kinds.iter().all(|&k| k == FIXED) {
+            return Ok(CongrInfo::none());
+        } else if let Some(prefix_size) = is_fixed_prefix_q(&kinds) {
+            return Ok(CongrInfo::fixed_prefix(
+                Nat::small(prefix_size),
+                Nat::small(kinds.len() - prefix_size),
+            ));
+        } else {
+            let mask: Vec<Boxed<bool>> = kinds.iter().map(|&k| Boxed::new(k == EQ)).collect();
+            return Ok(CongrInfo::interlaced(LArray::from_vec(mask)));
+        }
+    } else if let ExprView::Const { decl_name, us } = f.view() {
+        if let Some(thm) = mk_congr_simp_for_const_q(s.inner_mut(), decl_name.clone(), us.clone())?
+            .get()
+            .cloned()
+        {
+            let same = {
+                let a: Vec<usize> = thm.arg_kinds().iter().map(kind).collect();
+                a == kinds
+            };
+            if same {
+                return Ok(CongrInfo::congr_theorem(thm));
+            }
+        }
+    }
+    match mk_congr_simp_core_q(s.inner_mut(), f.clone(), info, arg_kinds, true)?
+        .get()
+        .cloned()
+    {
+        Some(thm) => Ok(CongrInfo::congr_theorem(thm)),
+        None => Ok(CongrInfo::none()),
+    }
+}
+
+/// `getCongrInfo f`: [`mk_congr_info`], cached by `f`'s address.
+pub fn get_congr_info(s: &mut SymM<'_>, f: Expr) -> Res<CongrInfo> {
+    type Cache = PersistentHashMap<ExprPtr, CongrInfo>;
+    let key = ExprPtr::mk(f.clone());
+    if let Some(info) = s.with_state(|st| Cache::cast_ref(st.congr_info()).find(&key).cloned()) {
+        return Ok(info);
+    }
+    let info = mk_congr_info(s, &f)?;
+    s.state().update(|st| {
+        let c = Cache::from_obj(st.congr_info().clone()).insert(key, info.clone());
+        st.with_congr_info(c.into_obj())
+    });
+    Ok(info)
+}
+
+/// The C entry of `isFixedPrefix? argKinds`.
+pub fn entry_is_fixed_prefix_q(arg_kinds: &LArray<Boxed<CongrArgKind>>) -> LOption<Nat> {
+    let kinds: Vec<usize> = arg_kinds.iter().map(kind).collect();
+    LOption::from_option(is_fixed_prefix_q(&kinds).map(Nat::small))
+}
+
+/// The C entry of `mkCongrInfo f`.
+pub fn entry_mk_congr_info(s: &mut SymM<'_>, f: Expr) -> Res<CongrInfo> {
+    mk_congr_info(s, &f)
+}
