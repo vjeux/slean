@@ -1134,3 +1134,59 @@ pub fn mk_inst_mvar(
     }
     Ok(mvar)
 }
+
+/// `collectUnassignedMVars type init except`: the unassigned metavariables of `type` (and,
+/// first, those their types depend on) not in `init` and not satisfying `except`, after `init`.
+pub fn collect_unassigned_mvars(
+    m: &mut TermM<'_>,
+    r#type: Expr,
+    init: LArray<Expr>,
+    except: Obj,
+) -> TermResult<LArray<Expr>> {
+    use lean_calls::lean::elab::term::term_elab_m::term_mvar_id_is_assigned;
+    use lean_calls::lean::expr::{eqv, mk_m_var};
+    use lean_calls::lean::meta::collect_m_vars::get_m_vars;
+    use lean_types::lean::metavar_context::MetavarDeclApi;
+    let mvar_ids = get_m_vars(m.inner_mut(), r#type)?;
+    if mvar_ids.is_empty() {
+        return Ok(init);
+    }
+    let contains = |a: &LArray<Expr>, e: &Expr| a.iter().any(|x| eqv(x, e));
+    // `go`: a work list, processed from the front.
+    let mut work: std::collections::VecDeque<MVarId> = mvar_ids.iter().cloned().collect();
+    let mut result = init.clone();
+    let mut visited = init;
+    while let Some(mvar_id) = work.pop_front() {
+        let e = mk_m_var(mvar_id.clone());
+        visited = visited.push(e.clone());
+        if term_mvar_id_is_assigned(m, &mvar_id)? {
+            continue;
+        }
+        let excepted = || {
+            Closure::cast_ref(&except)
+                .apply1(mvar_id.clone().into_obj())
+                .unbox()
+                == Some(1)
+        };
+        if contains(&result, &e) || excepted() {
+            continue;
+        }
+        let decl = get_mvar_decl(m, mvar_id.clone())?;
+        let new_ids = get_m_vars(m.inner_mut(), decl.r#type().clone())?;
+        let new_ids: Vec<MVarId> = new_ids
+            .iter()
+            .filter(|id| !contains(&visited, &mk_m_var((*id).clone())))
+            .cloned()
+            .collect();
+        if new_ids.is_empty() {
+            result = result.push(e);
+        } else {
+            // `mvarIdsNew.toList ++ mvarId :: mvarIds`.
+            work.push_front(mvar_id);
+            for id in new_ids.into_iter().rev() {
+                work.push_front(id);
+            }
+        }
+    }
+    Ok(result)
+}

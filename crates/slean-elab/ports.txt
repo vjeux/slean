@@ -303,3 +303,4 @@ Lean.Elab.Term.mkTermInfo = term::term_elab_m::mk_term_info
 # pending (batch off until the landing gate): Lean.Elab.Term.throwMVarError = term::term_elab_m::throw_mvar_error
 # pending (batch off until the landing gate): Lean.Elab.Term.mkTacticMVar = term::term_elab_m::mk_tactic_mvar
 # pending (batch off until the landing gate): Lean.Elab.Term.mkInstMVar = term::term_elab_m::mk_inst_mvar
+# pending (batch off until the landing gate): Lean.Elab.Term.collectUnassignedMVars = term::term_elab_m::collect_unassigned_mvars
