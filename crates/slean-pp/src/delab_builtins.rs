@@ -1626,3 +1626,147 @@ pub mod entries11 {
         Ok(LArray::from_vec(super::get_param_kinds(m, &f, &v)?))
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Dependent if-then-else and Σ types (binders)
+
+fn empty_name_set() -> lean_types::lean_std::data::tree_set::basic::TreeSet<Name> {
+    use lean_containers::TreeSetExt;
+    lean_types::lean_std::data::tree_set::basic::TreeSet::empty()
+}
+
+/// `delabDIte.delabBranch h?`: a branch `fun h => b`, under `h` or a fresh name.
+fn dite_branch(m: &mut DelabM<'_>, h: Option<Name>) -> Result<(Syntax, Name), Exception> {
+    use crate::delab_basic::{delab, with_binding_body, with_binding_body_unused_name};
+    if !matches!(get_expr(m).view(), ExprView::Lam { .. }) {
+        return failure(m).map(|s| (s.raw().clone(), Name::anonymous()));
+    }
+    match h {
+        Some(h) => {
+            let b = with_binding_body(m, h.clone(), delab)?;
+            Ok((b.raw().clone(), h))
+        }
+        None => with_binding_body_unused_name(m, false, &empty_name_set(), |m, h| {
+            let b = delab(m)?;
+            Ok((b.raw().clone(), lean_calls::init::meta::defs::get_id(&h)))
+        }),
+    }
+}
+
+/// `delabDIte`: `if h : c then t else e`.
+pub fn delab_d_ite(m: &mut DelabM<'_>) -> RS {
+    if opt(m, crate::delab_options::get_pp_explicit)?
+        || !opt(m, crate::delab_options::get_pp_notation)?
+    {
+        return failure(m);
+    }
+    with_over_app_fn(m, 5, |m| {
+        use crate::delab_basic::{delab, with_app_arg, with_app_fn};
+        if !has_num_args(m, 5) {
+            return failure(m);
+        }
+        let c = with_app_fn(m, |m| {
+            with_app_fn(m, |m| with_app_fn(m, |m| with_app_arg(m, delab)))
+        })?;
+        let (t, h) = with_app_fn(m, |m| with_app_arg(m, |m| dite_branch(m, None)))?;
+        let (e, _) = with_app_arg(m, |m| dite_branch(m, Some(h.clone())))?;
+        let info = ref_info(m);
+        let id = lean_calls::init::meta::defs::lean_mk_ident(h).raw().clone();
+        Ok(TSyntax::mk(node(
+            &info,
+            name(&["termDepIfThenElse"]),
+            vec![
+                atom(&info, "if"),
+                node(&info, name(&["Lean", "binderIdent"]), vec![id]),
+                atom(&info, ":"),
+                c.raw().clone(),
+                atom(&info, "then"),
+                t,
+                atom(&info, "else"),
+                e,
+            ],
+        )))
+    })
+}
+
+/// `delabSigmaCore sigma`: `(x : α) × β x` (`×'` for `PSigma`), `_` for an unused binder.
+pub fn delab_sigma_core(m: &mut DelabM<'_>, sigma: bool) -> RS {
+    use crate::delab_basic::{
+        delab, with_app_arg, with_binding_body_unused_name, with_binding_domain,
+    };
+    if opt(m, crate::delab_options::get_pp_explicit)?
+        || !opt(m, crate::delab_options::get_pp_notation)?
+    {
+        return failure(m);
+    }
+    if !has_num_args(m, 2) {
+        return failure(m);
+    }
+    if !matches!(
+        lean_calls::lean::expr::app_arg_bang(&get_expr(m)).view(),
+        ExprView::Lam { .. }
+    ) {
+        return failure(m);
+    }
+    with_app_arg(m, |m| {
+        let alpha = with_binding_domain(m, delab)?;
+        let body_expr = lean_calls::lean::expr::binding_body_bang(&get_expr(m));
+        with_binding_body_unused_name(m, false, &empty_name_set(), |m, n| {
+            let b = delab(m)?;
+            let info = ref_info(m);
+            let binder = if lean_calls::lean::expr::has_loose_b_vars(&body_expr) {
+                n.raw().clone()
+            } else {
+                node(&info, term_kind("hole"), vec![atom(&info, "_")])
+            };
+            let names = node(
+                &info,
+                name(&["null"]),
+                vec![node(&info, name(&["Lean", "binderIdent"]), vec![binder])],
+            );
+            let bracketed = node(
+                &info,
+                name(&["Lean", "bracketedExplicitBinders"]),
+                vec![
+                    atom(&info, "("),
+                    names,
+                    atom(&info, ":"),
+                    alpha.raw().clone(),
+                    atom(&info, ")"),
+                ],
+            );
+            let (kind, op) = if sigma {
+                ("term_×__1", "×")
+            } else {
+                ("term_×'__1", "×'")
+            };
+            Ok(TSyntax::mk(node(
+                &info,
+                name(&[kind]),
+                vec![bracketed, atom(&info, op), b.raw().clone()],
+            )))
+        })
+    })
+}
+
+/// Port entries of `delabDIte` and the Σ delaborators.
+pub mod entries12 {
+    use super::*;
+
+    /// `delabDIte`.
+    pub fn delab_d_ite(m: &mut DelabM<'_>) -> RS {
+        super::delab_d_ite(m)
+    }
+    /// `delabSigmaCore`.
+    pub fn delab_sigma_core(m: &mut DelabM<'_>, sigma: bool) -> RS {
+        super::delab_sigma_core(m, sigma)
+    }
+    /// `delabSigma`.
+    pub fn delab_sigma(m: &mut DelabM<'_>) -> RS {
+        super::delab_sigma_core(m, true)
+    }
+    /// `delabPSigma`.
+    pub fn delab_p_sigma(m: &mut DelabM<'_>) -> RS {
+        super::delab_sigma_core(m, false)
+    }
+}

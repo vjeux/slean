@@ -1101,3 +1101,163 @@ pub fn with_mdatas_options<T>(m: &mut DelabM<'_>, x: impl FnOnce(&mut DelabM<'_>
         x(m)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Binders: `withBindingBody'`, `withBindingBodyUnusedName`, `withLetBody` (Delaborator/SubExpr.lean)
+
+/// Runs `k` with the Meta context's local context `lctx` (holding the new `fvar` of type `ty`),
+/// registering it as a local instance when `ty` is a class, as `withLocalDeclImp` and
+/// `withLetDeclImp` do.
+fn with_new_decl<T>(
+    m: &mut DelabM<'_>,
+    lctx: lean_types::lean::local_context::LocalContext,
+    fvar: Expr,
+    ty: Expr,
+    k: impl FnOnce(&mut DelabM<'_>, Expr) -> R<T>,
+) -> R<T> {
+    use lean_types::lean::meta::basic::ContextApi as _;
+    use lean_types::lean::metavar_context::{LocalInstance, LocalInstanceApi};
+    use slean_meta::basic::MetaOps;
+    let meta_ctx = slean_core::rt::core_m::copy_of(m.inner().ctx()).with_lctx(lctx);
+    let class = m.inner_mut().with_ctx(&meta_ctx, |mm| mm.is_class(ty))?;
+    let ctx2 = match class {
+        // the new declaration is never an implementation detail
+        Some(c) => {
+            let insts = meta_ctx
+                .local_instances()
+                .clone()
+                .push(LocalInstance::mk(c, fvar.clone()));
+            slean_core::rt::core_m::copy_of(&meta_ctx).with_local_instances(insts)
+        }
+        None => meta_ctx,
+    };
+    m.with_inner(|meta| meta.reborrow_with_ctx(&ctx2), |m2| k(m2, fvar))
+}
+
+/// The binder of a `lam` or `forallE`: its info, domain, body and name.
+fn binder_parts(e: &Expr) -> Option<(lean_types::lean::expr::BinderInfo, Expr, Expr, Name)> {
+    match e.view() {
+        ExprView::Lam {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        }
+        | ExprView::ForallE {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        } => Some((
+            binder_info,
+            binder_type.clone(),
+            body.clone(),
+            binder_name.clone(),
+        )),
+        _ => None,
+    }
+}
+
+/// `withBindingBody' n v x`: a local declaration `n` for the binder, `v` on its free variable,
+/// then `x` on the body.
+pub fn with_binding_body_prime<B, T>(
+    m: &mut DelabM<'_>,
+    n: Name,
+    v: impl FnOnce(&mut DelabM<'_>, Expr) -> R<B>,
+    x: impl FnOnce(&mut DelabM<'_>, B) -> R<T>,
+) -> R<T> {
+    use slean_meta::basic::MetaOps;
+    let e = get_expr(m);
+    let (bi, dom, body, _) = binder_parts(&e).unwrap_or_else(|| {
+        (
+            lean_types::lean::expr::BinderInfo::Default,
+            lean_calls::lean::expr::binding_domain_bang(&e),
+            lean_calls::lean::expr::binding_body_bang(&e),
+            Name::anonymous(),
+        )
+    });
+    let fvar_id = m.inner_mut().mk_fresh_fvar_id();
+    let lctx = slean_meta::imports::local_context_mk_local_decl(
+        lctx(m),
+        fvar_id.clone(),
+        n,
+        dom.clone(),
+        bi,
+        0,
+    );
+    let fvar = Expr::fvar(fvar_id);
+    with_new_decl(m, lctx, fvar, dom, |m, fvar| {
+        let b = v(m, fvar.clone())?;
+        let body = lean_calls::lean::expr::instantiate1(&body, &fvar);
+        descend(m, body, 1, |m| x(m, b))
+    })
+}
+
+/// `withBindingBody n x`.
+pub fn with_binding_body<T>(
+    m: &mut DelabM<'_>,
+    n: Name,
+    x: impl FnOnce(&mut DelabM<'_>) -> R<T>,
+) -> R<T> {
+    with_binding_body_prime(m, n, |_, _| Ok(()), |m, ()| x(m))
+}
+
+/// `withBindingDomain x`.
+pub fn with_binding_domain<T>(m: &mut DelabM<'_>, x: impl FnOnce(&mut DelabM<'_>) -> R<T>) -> R<T> {
+    let d = lean_calls::lean::expr::binding_domain_bang(&get_expr(m));
+    descend(m, d, 0, x)
+}
+
+/// `withBindingBodyUnusedName d preserveName avoid`: the body under a fresh, unused name for the
+/// binder, `d` given its annotated identifier.
+pub fn with_binding_body_unused_name<T>(
+    m: &mut DelabM<'_>,
+    preserve_name: bool,
+    avoid: &lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
+    d: impl FnOnce(&mut DelabM<'_>, TSyntax) -> R<T>,
+) -> R<T> {
+    let e = get_expr(m);
+    let n0 = lean_calls::lean::expr::binding_name_bang(&e);
+    let body = lean_calls::lean::expr::binding_body_bang(&e);
+    let n = get_unused_name(m, &n0, &body, preserve_name, avoid)?;
+    let n2 = n.clone();
+    with_binding_body_prime(m, n, move |m, fvar| mk_annotated_ident(m, n2, fvar), d)
+}
+
+/// `withLetBody x`: a let declaration for the binder, then `x` on the body.
+pub fn with_let_body<T>(m: &mut DelabM<'_>, x: impl FnOnce(&mut DelabM<'_>) -> R<T>) -> R<T> {
+    use slean_meta::basic::MetaOps;
+    let e = get_expr(m);
+    let ExprView::LetE {
+        decl_name,
+        r#type,
+        value,
+        body,
+        nondep,
+    } = e.view()
+    else {
+        return x(m);
+    };
+    let (n, t, v, b, nd) = (
+        decl_name.clone(),
+        r#type.clone(),
+        value.clone(),
+        body.clone(),
+        nondep,
+    );
+    let fvar_id = m.inner_mut().mk_fresh_fvar_id();
+    let lctx = slean_meta::imports::local_context_mk_let_decl(
+        lctx(m),
+        fvar_id.clone(),
+        n,
+        t.clone(),
+        v,
+        nd,
+        0,
+    );
+    let fvar = Expr::fvar(fvar_id);
+    with_new_decl(m, lctx, fvar, t, |m, fvar| {
+        let b = lean_calls::lean::expr::instantiate1(&b, &fvar);
+        descend(m, b, 2, x)
+    })
+}
