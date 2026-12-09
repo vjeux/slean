@@ -1,0 +1,340 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Nat.lean` (Copyright
+//! Amazon.com, Inc. or its affiliates, Apache 2.0): `Nat` terms as `Int` terms (`natToInt`,
+//! with proofs of `↑e = e'`), and the nonnegativity facts of `↑a` and of terms built from
+//! nonnegative parts.
+//!
+//! Safe code over lean-types handles and lean-containers, calling compiled Lean through
+//! lean-calls; written for export! (`ports.pending.txt` until the batch's landing gate).
+
+use super::util::{get, modify};
+use crate::handles::{Res, meta, sym};
+use lean_calls::lean::expr::{
+    mk_int_add, mk_int_div, mk_int_lit, mk_int_mod, mk_int_mul, mk_int_nat_cast, mk_int_pow_nat,
+};
+use lean_calls::lean::meta::int_inst_testers as int_inst;
+use lean_calls::lean::meta::lit_values::{get_int_value_q, get_nat_value_q};
+use lean_calls::lean::meta::nat_inst_testers as nat_inst;
+use lean_calls::lean::meta::sym::sym_m::share_common;
+use lean_calls::lean::meta::tactic::grind::arith::cutsat::util::le_cnstr_assert;
+use lean_calls::lean::meta::tactic::grind::simp::push_new_fact;
+use lean_calls::lean::meta::tactic::grind::types::{
+    grind_get_generation, grind_internalize, mark_term,
+};
+use lean_containers::PersistentHashMapExt;
+use lean_obj::{Int, Nat, Value};
+use lean_types::init::data::int::linear::Poly;
+use lean_types::init::prelude::Name;
+use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::lean::level::Level;
+use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::tactic::grind::arith::cutsat::types::{LeCnstr, LeCnstrProof};
+use lean_types::monad::GoalM;
+use lean_types::prelude::*;
+use lean_types::{List, Option as LOption, Prod};
+use slean_sym::expr_match::safe::{app_of, spine};
+use slean_sym::name;
+
+name! {
+    INT = "Int",
+    EQ_REFL = "Eq.refl",
+    HADD = "HAdd.hAdd",
+    HMUL = "HMul.hMul",
+    HDIV = "HDiv.hDiv",
+    HMOD = "HMod.hMod",
+    HPOW = "HPow.hPow",
+    OF_NAT = "OfNat.ofNat",
+    FIN_VAL = "Fin.val",
+    FIN_IS_LT = "Fin.isLt",
+    NAT_CAST = "NatCast.natCast",
+    INST_NAT_CAST_INT = "instNatCastInt",
+    ADD_CONGR = "Nat.ToInt.add_congr",
+    MUL_CONGR = "Nat.ToInt.mul_congr",
+    DIV_CONGR = "Nat.ToInt.div_congr",
+    MOD_CONGR = "Nat.ToInt.mod_congr",
+    POW_CONGR = "Nat.ToInt.pow_congr",
+    NAT_CAST_OF_NAT = "Nat.ToInt.natCast_ofNat",
+    NONNEG_NUM = "Int.Nonneg.num",
+    NONNEG_ADD = "Int.Nonneg.add",
+    NONNEG_MUL = "Int.Nonneg.mul",
+    NONNEG_DIV = "Int.Nonneg.div",
+    NONNEG_MOD = "Int.Nonneg.mod",
+    NONNEG_POW = "Int.Nonneg.pow",
+    NONNEG_NAT_CAST = "Int.Nonneg.natCast",
+    NONNEG_TO_POLY = "Int.Nonneg.toPoly",
+}
+
+type NatToIntMap = PersistentHashMap<ExprPtr, Prod<Expr, Expr>>;
+
+fn konst(n: &Name) -> Expr {
+    Expr::r#const(n.clone(), List::nil())
+}
+
+fn apps(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
+    args.into_iter().fold(f, Expr::app)
+}
+
+/// `Int.mkType`.
+fn int_type() -> Expr {
+    konst(INT.get())
+}
+
+fn is_app_of(e: &Expr, n: &Name) -> bool {
+    let mut f = e;
+    while let ExprView::App { r#fn, .. } = f.view() {
+        f = r#fn;
+    }
+    matches!(f.view(), ExprView::Const { decl_name, .. } if decl_name == n)
+}
+
+fn eager_refl_bool_true() -> Expr {
+    Expr::cast_ref(lean_glue::globals::EAGER_REFL_BOOL_TRUE.get()).clone()
+}
+
+fn nat_to_int_map(
+    s: &lean_types::lean::meta::tactic::grind::arith::cutsat::types::State,
+) -> &NatToIntMap {
+    NatToIntMap::cast_ref(s.nat_to_int_map())
+}
+
+/// `mkNatVar e`: `(↑e, rfl)`, recorded, with `↑e` internalized before `e` is marked as a solver
+/// term.
+pub fn mk_nat_var(g: &mut GoalM<'_>, e: Expr) -> Res<Prod<Expr, Expr>> {
+    let key = ExprPtr::mk(e.clone());
+    if let Some(p) = nat_to_int_map(&get(g)?).find(&key) {
+        return Ok(p.clone());
+    }
+    let e2 = share_common(sym(g), mk_int_nat_cast(e.clone()))?;
+    let refl = Expr::r#const(
+        EQ_REFL.get().clone(),
+        List::cons(Level::succ(Level::zero()), List::nil()),
+    );
+    let he = apps(refl, [int_type(), e2.clone()]);
+    let r = Prod::new(e2.clone(), he);
+    let r2 = r.clone();
+    modify(g, |s| {
+        let m = NatToIntMap::from_obj(s.nat_to_int_map().clone()).insert(key, r2);
+        s.with_nat_to_int_map(m.into_obj())
+    });
+    let generation = grind_get_generation(g, &e)?;
+    grind_internalize(g, e2, generation, LOption::none())?;
+    mark_term(g, super::util::CUTSAT_EXT.get().clone(), e)?;
+    Ok(r)
+}
+
+/// `natImage e e'` (private): `e'` maximally shared and internalized at `e`'s generation.
+fn nat_image(g: &mut GoalM<'_>, e: &Expr, e2: Expr) -> Res<Expr> {
+    let e2 = share_common(sym(g), e2)?;
+    let generation = grind_get_generation(g, e)?;
+    grind_internalize(g, e2.clone(), generation, LOption::none())?;
+    Ok(e2)
+}
+
+/// `natToInt' e` (private): `(e', h)` with `h : ↑e = e'`.
+fn nat_to_int_aux(g: &mut GoalM<'_>, e: &Expr) -> Res<(Expr, Expr)> {
+    let var = |g: &mut GoalM<'_>| -> Res<(Expr, Expr)> {
+        let r = mk_nat_var(g, e.clone())?;
+        Ok((r.fst().clone(), r.snd().clone()))
+    };
+    let (head, args) = spine(e);
+    type Tester = fn(&mut lean_types::monad::MetaM<'_>, Expr) -> Res<bool>;
+    let bins: [(&Name, Tester, &Name); 4] = [
+        (
+            HADD.get(),
+            nat_inst::structural_is_inst_h_add_nat,
+            ADD_CONGR.get(),
+        ),
+        (
+            HMUL.get(),
+            nat_inst::structural_is_inst_h_mul_nat,
+            MUL_CONGR.get(),
+        ),
+        (HDIV.get(), nat_inst::is_inst_h_div_nat, DIV_CONGR.get()),
+        (HMOD.get(), nat_inst::is_inst_h_mod_nat, MOD_CONGR.get()),
+    ];
+    for (i, (op, tester, congr)) in bins.into_iter().enumerate() {
+        if let Some([_, _, _, inst, a, b]) = app_of(&head, &args, op, 6) {
+            if !tester(meta(g), inst.clone())? {
+                return var(g);
+            }
+            let (a2, h1) = nat_to_int_aux(g, a)?;
+            let (b2, h2) = nat_to_int_aux(g, b)?;
+            let h = apps(
+                konst(congr),
+                [a.clone(), b.clone(), a2.clone(), b2.clone(), h1, h2],
+            );
+            let r = match i {
+                0 => mk_int_add(a2, b2),
+                1 => mk_int_mul(a2, b2),
+                2 => nat_image(g, e, mk_int_div(a2, b2))?,
+                _ => nat_image(g, e, mk_int_mod(a2, b2))?,
+            };
+            return Ok((r, h));
+        }
+    }
+    if app_of(&head, &args, OF_NAT.get(), 3).is_some() {
+        return match get_nat_value_q(meta(g), e)?.get() {
+            Some(n) => {
+                let h = Expr::app(konst(NAT_CAST_OF_NAT.get()), e.clone());
+                Ok((mk_int_lit(&n.to_int()), h))
+            }
+            None => var(g),
+        };
+    }
+    if let Some([_, _, _, inst, a, k]) = app_of(&head, &args, HPOW.get(), 6) {
+        if !nat_inst::is_inst_h_pow_nat(meta(g), inst.clone())? {
+            return var(g);
+        }
+        let (a2, h1) = nat_to_int_aux(g, a)?;
+        let h = apps(
+            konst(POW_CONGR.get()),
+            [a.clone(), k.clone(), a2.clone(), h1],
+        );
+        let r = nat_image(g, e, mk_int_pow_nat(a2, k.clone()))?;
+        return Ok((r, h));
+    }
+    if let Some([n, a]) = app_of(&head, &args, FIN_VAL.get(), 2) {
+        let already = nat_to_int_map(&get(g)?).contains(&ExprPtr::mk(e.clone()));
+        let r = var(g)?;
+        if !already {
+            let fact = apps(konst(FIN_IS_LT.get()), [n.clone(), a.clone()]);
+            push_new_fact(g, fact, Nat::small(0))?;
+        }
+        return Ok(r);
+    }
+    var(g)
+}
+
+/// `natToInt a`: `(a', h)` with `a' : Int` maximally shared and `h : ↑a = a'`.
+pub fn nat_to_int(g: &mut GoalM<'_>, a: Expr) -> Res<Prod<Expr, Expr>> {
+    let (b, h) = nat_to_int_aux(g, &a)?;
+    let b = share_common(sym(g), b)?;
+    Ok(Prod::new(b, h))
+}
+
+/// `-x ≤ 0` (`.add (-1) x (.num 0)`).
+fn neg_var_poly(x: Nat) -> Poly {
+    Poly::add(Int::from_i64(-1), x, Poly::num(Int::from_i64(0)))
+}
+
+/// `assertNatCast e x`: when `e` is `↑a` (`instNatCastInt`, `a` not a numeral or a defined
+/// `Nat` variable), asserts `-x ≤ 0`.
+pub fn assert_nat_cast(g: &mut GoalM<'_>, e: Expr, x: Nat) -> Res<()> {
+    let (head, args) = spine(&e);
+    let Some([_, inst, a]) = app_of(&head, &args, NAT_CAST.get(), 3) else {
+        return Ok(());
+    };
+    let (ih, iargs) = spine(inst);
+    if app_of(&ih, &iargs, INST_NAT_CAST_INT.get(), 0).is_none() {
+        return Ok(());
+    }
+    if is_app_of(a, OF_NAT.get()) {
+        return Ok(());
+    }
+    let nat_def = PersistentHashMap::<ExprPtr, Nat>::cast_ref(get(g)?.nat_def())
+        .contains(&ExprPtr::mk(a.clone()));
+    if nat_def {
+        return Ok(());
+    }
+    mk_nat_var(g, a.clone())?;
+    let c = LeCnstr::mk(neg_var_poly(x), LeCnstrProof::of_nat_nonneg(a.clone()));
+    le_cnstr_assert(g, c)?;
+    Ok(())
+}
+
+/// `isNatTerm e`.
+pub fn is_nat_term(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
+    Ok(nat_to_int_map(&get(g)?).contains(&ExprPtr::mk(e.clone())))
+}
+
+/// `isNonneg e` (private): `e` is built from nonnegative numerals and `↑_` by `+`, `*`, `/`, `%`
+/// and `^` on `Int`.
+fn is_nonneg(m: &mut lean_types::monad::MetaM<'_>, e: &Expr) -> Res<bool> {
+    let (head, args) = spine(e);
+    if app_of(&head, &args, OF_NAT.get(), 3).is_some() {
+        return Ok(
+            matches!(get_int_value_q(m, e.clone())?.get(), Some(n) if *n >= Int::from_i64(0)),
+        );
+    }
+    type Tester = fn(&mut lean_types::monad::MetaM<'_>, Expr) -> Res<bool>;
+    let ops: [(&Name, Tester, bool); 5] = [
+        (HADD.get(), int_inst::structural_is_inst_h_add_int, true),
+        (HMUL.get(), int_inst::structural_is_inst_h_mul_int, true),
+        (HDIV.get(), int_inst::is_inst_h_div_int, true),
+        (HMOD.get(), int_inst::is_inst_h_mod_int, false),
+        (HPOW.get(), int_inst::is_inst_h_pow_int, false),
+    ];
+    for (op, tester, both) in ops {
+        if let Some([_, _, _, i, a, b]) = app_of(&head, &args, op, 6) {
+            return Ok(tester(m, i.clone())? && is_nonneg(m, a)? && (!both || is_nonneg(m, b)?));
+        }
+    }
+    // `let_expr NatCast.natCast _ inst _ ← e`: matched after instantiating metavariables.
+    let e = crate::handles::instantiate_mvars(m, e.clone());
+    let (head, args) = spine(&e);
+    let Some([_, inst, _]) = app_of(&head, &args, NAT_CAST.get(), 3) else {
+        return Ok(false);
+    };
+    let (ih, iargs) = spine(inst);
+    Ok(app_of(&ih, &iargs, INST_NAT_CAST_INT.get(), 0).is_some())
+}
+
+/// `mkNonnegThm?.go e` (private).
+fn nonneg_thm(m: &mut lean_types::monad::MetaM<'_>, e: &Expr) -> Res<Expr> {
+    let (head, args) = spine(e);
+    if app_of(&head, &args, OF_NAT.get(), 3).is_some() {
+        return Ok(apps(
+            konst(NONNEG_NUM.get()),
+            [e.clone(), eager_refl_bool_true()],
+        ));
+    }
+    for (op, thm) in [
+        (HADD.get(), NONNEG_ADD.get()),
+        (HMUL.get(), NONNEG_MUL.get()),
+        (HDIV.get(), NONNEG_DIV.get()),
+    ] {
+        if let Some([_, _, _, _, a, b]) = app_of(&head, &args, op, 6) {
+            let ha = nonneg_thm(m, a)?;
+            let hb = nonneg_thm(m, b)?;
+            return Ok(apps(konst(thm), [a.clone(), b.clone(), ha, hb]));
+        }
+    }
+    for (op, thm) in [
+        (HMOD.get(), NONNEG_MOD.get()),
+        (HPOW.get(), NONNEG_POW.get()),
+    ] {
+        if let Some([_, _, _, _, a, b]) = app_of(&head, &args, op, 6) {
+            let ha = nonneg_thm(m, a)?;
+            return Ok(apps(konst(thm), [a.clone(), b.clone(), ha]));
+        }
+    }
+    let e = crate::handles::instantiate_mvars(m, e.clone());
+    let (head, args) = spine(&e);
+    match app_of(&head, &args, NAT_CAST.get(), 3) {
+        Some([_, _, a]) => Ok(Expr::app(konst(NONNEG_NAT_CAST.get()), a.clone())),
+        _ => unreachable!("mkNonnegThm?.go: isNonneg admitted the term"),
+    }
+}
+
+/// `mkNonnegThm? e`: a proof of `e ≥ 0` (as `Int.Nonneg e`) when `isNonneg e`.
+pub fn mk_nonneg_thm_q(g: &mut GoalM<'_>, e: Expr) -> Res<LOption<Expr>> {
+    if !is_nonneg(meta(g), &e)? {
+        return Ok(LOption::none());
+    }
+    Ok(LOption::some(nonneg_thm(meta(g), &e)?))
+}
+
+/// `assertNonneg e x`: asserts `-x ≤ 0` when `e` is provably nonnegative (and not `↑_` or a
+/// numeral).
+pub fn assert_nonneg(g: &mut GoalM<'_>, e: Expr, x: Nat) -> Res<()> {
+    if is_app_of(&e, NAT_CAST.get()) || is_app_of(&e, OF_NAT.get()) {
+        return Ok(());
+    }
+    let Some(h) = mk_nonneg_thm_q(g, e.clone())?.get().cloned() else {
+        return Ok(());
+    };
+    let h = apps(konst(NONNEG_TO_POLY.get()), [e, h]);
+    let c = LeCnstr::mk(neg_var_poly(x), LeCnstrProof::bound(h));
+    le_cnstr_assert(g, c)?;
+    Ok(())
+}
