@@ -10,6 +10,7 @@ pub mod builtin_simprocs;
 pub mod main;
 pub mod rewrite;
 pub mod runtime;
+pub mod simp_all;
 pub mod simp_congr_theorems;
 pub mod simp_theorems;
 pub mod simproc;

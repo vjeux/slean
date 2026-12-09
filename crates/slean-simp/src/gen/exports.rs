@@ -4,6 +4,1659 @@
 //! and its initializers, so the module swaps whole (spec 016).
 
 lean_obj::export! {
+    module lean_meta_tactic_simp_builtinsimprocs_array = "Lean.Meta.Tactic.Simp.BuiltinSimprocs.Array";
+    initializers runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Array, meta_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Array, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Array;
+    imports [
+        Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat: runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat] meta [];
+    forward [
+        l_Array_reduceGetElem(O, O, O, O, O, O, O, O) -> O; // Array.reduceGetElem def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Array_reduceGetElem___boxed(O, O, O, O, O, O, O, O, O) -> O; // Array.reduceGetElem (boxed)
+        l_Array_reduceGetElem___redArg(O, O, O, O, O) -> O; // Array.reduceGetElem._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Array_reduceGetElem___redArg___boxed(O, O, O, O, O, O) -> O; // Array.reduceGetElem._redArg (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Array.reduceGetElem?" = crate::builtin_simprocs::array::exports::reduce_get_elem_q {
+        fn l_Array_reduceGetElem_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Array_reduceGetElem_x3f___boxed;
+        red_arg l_Array_reduceGetElem_x3f___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Array_reduceGetElem_x3f___redArg___boxed;
+    }
+    port "Array.reduceGetElem!" = crate::builtin_simprocs::array::exports::reduce_get_elem_bang {
+        fn l_Array_reduceGetElem_x21(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Array_reduceGetElem_x21___boxed;
+        red_arg l_Array_reduceGetElem_x21___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Array_reduceGetElem_x21___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_simp_builtinsimprocs_char = "Lean.Meta.Tactic.Simp.BuiltinSimprocs.Char";
+    initializers runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Char, meta_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Char, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Char;
+    imports [
+        Lean_Meta_Tactic_Simp_BuiltinSimprocs_UInt: runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_UInt, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_UInt;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_UInt] meta [];
+    forward [
+        l_Lean_Char_fromExpr_x3f(O, O, O, O, O, O, O, O) -> O; // Lean.Char.fromExpr? def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Char_fromExpr_x3f___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Char.fromExpr? (boxed)
+        l_Lean_Char_fromExpr_x3f___redArg(O, O, O, O, O) -> O; // Lean.Char.fromExpr?._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Char_fromExpr_x3f___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Char.fromExpr?._redArg (boxed)
+    ];
+    aliases [];
+    globals [l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__1, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__10, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__11, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__12, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__13, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__14, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__15, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__16, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__17, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__2, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__3, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__4, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__5, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__6, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__7, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__8, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__9];
+    scalar_globals [];
+    port "Char.reduceToLower" = crate::builtin_simprocs::char::exports::reduce_to_lower {
+        fn l_Char_reduceToLower(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Char_reduceToLower___boxed;
+        red_arg l_Char_reduceToLower___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Char_reduceToLower___redArg___boxed;
+    }
+    port "Char.reduceToUpper" = crate::builtin_simprocs::char::exports::reduce_to_upper {
+        fn l_Char_reduceToUpper(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Char_reduceToUpper___boxed;
+        red_arg l_Char_reduceToUpper___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Char_reduceToUpper___redArg___boxed;
+    }
+    port "Char.reduceToNat" = crate::builtin_simprocs::char::exports::reduce_to_nat {
+        fn l_Char_reduceToNat(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Char_reduceToNat___boxed;
+        red_arg l_Char_reduceToNat___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Char_reduceToNat___redArg___boxed;
+    }
+    port "Char.reduceIsWhitespace" = crate::builtin_simprocs::char::exports::reduce_is_whitespace {
+        fn l_Char_reduceIsWhitespace(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Char_reduceIsWhitespace___boxed;
+        red_arg l_Char_reduceIsWhitespace___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Char_reduceIsWhitespace___redArg___boxed;
+    }
+    port "Char.reduceIsUpper" = crate::builtin_simprocs::char::exports::reduce_is_upper {
+        fn l_Char_reduceIsUpper(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Char_reduceIsUpper___boxed;
+        red_arg l_Char_reduceIsUpper___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Char_reduceIsUpper___redArg___boxed;
+    }
+    port "Char.reduceIsLower" = crate::builtin_simprocs::char::exports::reduce_is_lower {
+        fn l_Char_reduceIsLower(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Char_reduceIsLower___boxed;
+        red_arg l_Char_reduceIsLower___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Char_reduceIsLower___redArg___boxed;
+    }
+    port "Char.reduceIsAlpha" = crate::builtin_simprocs::char::exports::reduce_is_alpha {
+        fn l_Char_reduceIsAlpha(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Char_reduceIsAlpha___boxed;
+        red_arg l_Char_reduceIsAlpha___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Char_reduceIsAlpha___redArg___boxed;
+    }
+    port "Char.reduceIsDigit" = crate::builtin_simprocs::char::exports::reduce_is_digit {
+        fn l_Char_reduceIsDigit(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Char_reduceIsDigit___boxed;
+        red_arg l_Char_reduceIsDigit___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Char_reduceIsDigit___redArg___boxed;
+    }
+    port "Char.reduceIsAlphaNum" = crate::builtin_simprocs::char::exports::reduce_is_alpha_num {
+        fn l_Char_reduceIsAlphaNum(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Char_reduceIsAlphaNum___boxed;
+        red_arg l_Char_reduceIsAlphaNum___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Char_reduceIsAlphaNum___redArg___boxed;
+    }
+    port "Char.reduceToString" = crate::builtin_simprocs::char::exports::reduce_to_string {
+        fn l_Char_reduceToString(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Char_reduceToString___boxed;
+        red_arg l_Char_reduceToString___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Char_reduceToString___redArg___boxed;
+    }
+    port "Char.reduceVal" = crate::builtin_simprocs::char::exports::reduce_val {
+        fn l_Char_reduceVal(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Char_reduceVal___boxed;
+        red_arg l_Char_reduceVal___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Char_reduceVal___redArg___boxed;
+    }
+    port "Char.reduceLT" = crate::builtin_simprocs::char::exports::reduce_lt {
+        fn l_Char_reduceLT(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Char_reduceLT___boxed;
+        red_arg l_Char_reduceLT___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Char_reduceLT___redArg___boxed;
+    }
+    port "Char.reduceLE" = crate::builtin_simprocs::char::exports::reduce_le {
+        fn l_Char_reduceLE(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Char_reduceLE___boxed;
+        red_arg l_Char_reduceLE___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Char_reduceLE___redArg___boxed;
+    }
+    port "Char.reduceGT" = crate::builtin_simprocs::char::exports::reduce_gt {
+        fn l_Char_reduceGT(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Char_reduceGT___boxed;
+        red_arg l_Char_reduceGT___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Char_reduceGT___redArg___boxed;
+    }
+    port "Char.reduceGE" = crate::builtin_simprocs::char::exports::reduce_ge {
+        fn l_Char_reduceGE(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Char_reduceGE___boxed;
+        red_arg l_Char_reduceGE___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Char_reduceGE___redArg___boxed;
+    }
+    port "Char.reduceEq" = crate::builtin_simprocs::char::exports::reduce_eq {
+        fn l_Char_reduceEq(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Char_reduceEq___boxed;
+        red_arg l_Char_reduceEq___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Char_reduceEq___redArg___boxed;
+    }
+    port "Char.reduceNe" = crate::builtin_simprocs::char::exports::reduce_ne {
+        fn l_Char_reduceNe(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Char_reduceNe___boxed;
+        red_arg l_Char_reduceNe___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Char_reduceNe___redArg___boxed;
+    }
+    port "Char.reduceBEq" = crate::builtin_simprocs::char::exports::reduce_beq {
+        fn l_Char_reduceBEq(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Char_reduceBEq___boxed;
+        red_arg l_Char_reduceBEq___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Char_reduceBEq___redArg___boxed;
+    }
+    port "Char.reduceBNe" = crate::builtin_simprocs::char::exports::reduce_bne {
+        fn l_Char_reduceBNe(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Char_reduceBNe___boxed;
+        red_arg l_Char_reduceBNe___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Char_reduceBNe___redArg___boxed;
+    }
+    port "Char.isValue" = crate::builtin_simprocs::char::exports::is_value {
+        fn l_Char_isValue(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Char_isValue___boxed;
+        red_arg l_Char_isValue___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Char_isValue___redArg___boxed;
+    }
+    port "Char.reduceOfNatAux" = crate::builtin_simprocs::char::exports::reduce_of_nat_aux {
+        fn l_Char_reduceOfNatAux(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Char_reduceOfNatAux___boxed;
+        red_arg l_Char_reduceOfNatAux___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Char_reduceOfNatAux___redArg___boxed;
+    }
+    port "Char.reduceDefault" = crate::builtin_simprocs::char::exports::reduce_default {
+        fn l_Char_reduceDefault(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Char_reduceDefault___boxed;
+        red_arg l_Char_reduceDefault___redArg(x0, x5 borrowed, void) boxed l_Char_reduceDefault___redArg___boxed;
+    }
+    port "Char.Nat.reduceDigitCharEq" = crate::builtin_simprocs::char::exports::nat_reduce_digit_char_eq {
+        fn l_Char_Nat_reduceDigitCharEq(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Char_Nat_reduceDigitCharEq___boxed;
+        red_arg l_Char_Nat_reduceDigitCharEq___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Char_Nat_reduceDigitCharEq___redArg___boxed;
+    }
+    port "Char.Nat.reduceEqDigitChar" = crate::builtin_simprocs::char::exports::nat_reduce_eq_digit_char {
+        fn l_Char_Nat_reduceEqDigitChar(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Char_Nat_reduceEqDigitChar___boxed;
+        red_arg l_Char_Nat_reduceEqDigitChar___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Char_Nat_reduceEqDigitChar___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_simp_builtinsimprocs_core = "Lean.Meta.Tactic.Simp.BuiltinSimprocs.Core";
+    initializers runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Core, meta_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Core, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Core;
+    imports [
+        Init_Simproc: runtime_initialize_Init_Simproc, initialize_Init_Simproc;
+        Lean_Meta_Tactic_Simp_Simproc: runtime_initialize_Lean_Meta_Tactic_Simp_Simproc, initialize_Lean_Meta_Tactic_Simp_Simproc;
+        Lean_Meta_CtorRecognizer: runtime_initialize_Lean_Meta_CtorRecognizer, initialize_Lean_Meta_CtorRecognizer;
+    ];
+    phases runtime [runtime_initialize_Init_Simproc, runtime_initialize_Lean_Meta_Tactic_Simp_Simproc, runtime_initialize_Lean_Meta_CtorRecognizer] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "reduceIte" = crate::builtin_simprocs::core::exports::reduce_ite {
+        fn l_reduceIte(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_reduceIte___boxed;
+    }
+    port "reduceDIte" = crate::builtin_simprocs::core::exports::reduce_dite {
+        fn l_reduceDIte(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_reduceDIte___boxed;
+    }
+    port "dreduceIte" = crate::builtin_simprocs::core::exports::dreduce_ite {
+        fn l_dreduceIte(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_dreduceIte___boxed;
+    }
+    port "dreduceDIte" = crate::builtin_simprocs::core::exports::dreduce_dite {
+        fn l_dreduceDIte(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_dreduceDIte___boxed;
+    }
+    port "reduceCtorEq" = crate::builtin_simprocs::core::exports::reduce_ctor_eq {
+        fn l_reduceCtorEq(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_reduceCtorEq___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_simp_builtinsimprocs_ctoridx = "Lean.Meta.Tactic.Simp.BuiltinSimprocs.CtorIdx";
+    initializers runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_CtorIdx, meta_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_CtorIdx, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_CtorIdx;
+    imports [
+        Lean_Meta_Tactic_Simp_Simproc: runtime_initialize_Lean_Meta_Tactic_Simp_Simproc, initialize_Lean_Meta_Tactic_Simp_Simproc;
+        Init_Simproc: runtime_initialize_Init_Simproc, initialize_Init_Simproc;
+        Lean_Meta_Constructions_CtorIdx: runtime_initialize_Lean_Meta_Constructions_CtorIdx, initialize_Lean_Meta_Constructions_CtorIdx;
+        Lean_Meta_CtorRecognizer: runtime_initialize_Lean_Meta_CtorRecognizer, initialize_Lean_Meta_CtorRecognizer;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_Simproc, runtime_initialize_Init_Simproc, runtime_initialize_Lean_Meta_Constructions_CtorIdx, runtime_initialize_Lean_Meta_CtorRecognizer] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "reduceCtorIdx" = crate::builtin_simprocs::ctor_idx::exports::reduce_ctor_idx {
+        fn l_reduceCtorIdx(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_reduceCtorIdx___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_simp_builtinsimprocs_fin = "Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin";
+    initializers runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin, meta_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin;
+    imports [
+        Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat: runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat, runtime_initialize_Init_Omega] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Fin.reduceSucc" = crate::builtin_simprocs::fin::exports::reduce_succ {
+        fn l_Fin_reduceSucc(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Fin_reduceSucc___boxed;
+        red_arg l_Fin_reduceSucc___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Fin_reduceSucc___redArg___boxed;
+    }
+    port "Fin.reduceRev" = crate::builtin_simprocs::fin::exports::reduce_rev {
+        fn l_Fin_reduceRev(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Fin_reduceRev___boxed;
+        red_arg l_Fin_reduceRev___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Fin_reduceRev___redArg___boxed;
+    }
+    port "Fin.reduceLast" = crate::builtin_simprocs::fin::exports::reduce_last {
+        fn l_Fin_reduceLast(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Fin_reduceLast___boxed;
+        red_arg l_Fin_reduceLast___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Fin_reduceLast___redArg___boxed;
+    }
+    port "Fin.reduceAdd" = crate::builtin_simprocs::fin::exports::reduce_add {
+        fn l_Fin_reduceAdd(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Fin_reduceAdd___boxed;
+        red_arg l_Fin_reduceAdd___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Fin_reduceAdd___redArg___boxed;
+    }
+    port "Fin.reduceMul" = crate::builtin_simprocs::fin::exports::reduce_mul {
+        fn l_Fin_reduceMul(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Fin_reduceMul___boxed;
+        red_arg l_Fin_reduceMul___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Fin_reduceMul___redArg___boxed;
+    }
+    port "Fin.reduceSub" = crate::builtin_simprocs::fin::exports::reduce_sub {
+        fn l_Fin_reduceSub(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Fin_reduceSub___boxed;
+        red_arg l_Fin_reduceSub___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Fin_reduceSub___redArg___boxed;
+    }
+    port "Fin.reduceDiv" = crate::builtin_simprocs::fin::exports::reduce_div {
+        fn l_Fin_reduceDiv(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Fin_reduceDiv___boxed;
+        red_arg l_Fin_reduceDiv___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Fin_reduceDiv___redArg___boxed;
+    }
+    port "Fin.reduceMod" = crate::builtin_simprocs::fin::exports::reduce_mod {
+        fn l_Fin_reduceMod(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Fin_reduceMod___boxed;
+        red_arg l_Fin_reduceMod___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Fin_reduceMod___redArg___boxed;
+    }
+    port "Fin.reducePow" = crate::builtin_simprocs::fin::exports::reduce_pow {
+        fn l_Fin_reducePow(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Fin_reducePow___boxed;
+        red_arg l_Fin_reducePow___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Fin_reducePow___redArg___boxed;
+    }
+    port "Fin.reduceAnd" = crate::builtin_simprocs::fin::exports::reduce_and {
+        fn l_Fin_reduceAnd(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Fin_reduceAnd___boxed;
+        red_arg l_Fin_reduceAnd___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Fin_reduceAnd___redArg___boxed;
+    }
+    port "Fin.reduceOr" = crate::builtin_simprocs::fin::exports::reduce_or {
+        fn l_Fin_reduceOr(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Fin_reduceOr___boxed;
+        red_arg l_Fin_reduceOr___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Fin_reduceOr___redArg___boxed;
+    }
+    port "Fin.reduceXor" = crate::builtin_simprocs::fin::exports::reduce_xor {
+        fn l_Fin_reduceXor(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Fin_reduceXor___boxed;
+        red_arg l_Fin_reduceXor___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Fin_reduceXor___redArg___boxed;
+    }
+    port "Fin.reduceShiftLeft" = crate::builtin_simprocs::fin::exports::reduce_shift_left {
+        fn l_Fin_reduceShiftLeft(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Fin_reduceShiftLeft___boxed;
+        red_arg l_Fin_reduceShiftLeft___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Fin_reduceShiftLeft___redArg___boxed;
+    }
+    port "Fin.reduceShiftRight" = crate::builtin_simprocs::fin::exports::reduce_shift_right {
+        fn l_Fin_reduceShiftRight(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Fin_reduceShiftRight___boxed;
+        red_arg l_Fin_reduceShiftRight___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Fin_reduceShiftRight___redArg___boxed;
+    }
+    port "Fin.reduceLT" = crate::builtin_simprocs::fin::exports::reduce_lt {
+        fn l_Fin_reduceLT(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Fin_reduceLT___boxed;
+        red_arg l_Fin_reduceLT___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Fin_reduceLT___redArg___boxed;
+    }
+    port "Fin.reduceLE" = crate::builtin_simprocs::fin::exports::reduce_le {
+        fn l_Fin_reduceLE(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Fin_reduceLE___boxed;
+        red_arg l_Fin_reduceLE___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Fin_reduceLE___redArg___boxed;
+    }
+    port "Fin.reduceGT" = crate::builtin_simprocs::fin::exports::reduce_gt {
+        fn l_Fin_reduceGT(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Fin_reduceGT___boxed;
+        red_arg l_Fin_reduceGT___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Fin_reduceGT___redArg___boxed;
+    }
+    port "Fin.reduceGE" = crate::builtin_simprocs::fin::exports::reduce_ge {
+        fn l_Fin_reduceGE(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Fin_reduceGE___boxed;
+        red_arg l_Fin_reduceGE___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Fin_reduceGE___redArg___boxed;
+    }
+    port "Fin.reduceEq" = crate::builtin_simprocs::fin::exports::reduce_eq {
+        fn l_Fin_reduceEq(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Fin_reduceEq___boxed;
+        red_arg l_Fin_reduceEq___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Fin_reduceEq___redArg___boxed;
+    }
+    port "Fin.reduceNe" = crate::builtin_simprocs::fin::exports::reduce_ne {
+        fn l_Fin_reduceNe(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Fin_reduceNe___boxed;
+        red_arg l_Fin_reduceNe___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Fin_reduceNe___redArg___boxed;
+    }
+    port "Fin.reduceBEq" = crate::builtin_simprocs::fin::exports::reduce_beq {
+        fn l_Fin_reduceBEq(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Fin_reduceBEq___boxed;
+        red_arg l_Fin_reduceBEq___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Fin_reduceBEq___redArg___boxed;
+    }
+    port "Fin.reduceBNe" = crate::builtin_simprocs::fin::exports::reduce_bne {
+        fn l_Fin_reduceBNe(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Fin_reduceBNe___boxed;
+        red_arg l_Fin_reduceBNe___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Fin_reduceBNe___redArg___boxed;
+    }
+    port "Fin.isValue" = crate::builtin_simprocs::fin::exports::is_value {
+        fn l_Fin_isValue(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Fin_isValue___boxed;
+        red_arg l_Fin_isValue___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Fin_isValue___redArg___boxed;
+    }
+    port "Fin.reduceFinMk" = crate::builtin_simprocs::fin::exports::reduce_fin_mk {
+        fn l_Fin_reduceFinMk(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Fin_reduceFinMk___boxed;
+        red_arg l_Fin_reduceFinMk___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Fin_reduceFinMk___redArg___boxed;
+    }
+    port "Fin.reduceOfNat" = crate::builtin_simprocs::fin::exports::reduce_of_nat {
+        fn l_Fin_reduceOfNat(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Fin_reduceOfNat___boxed;
+        red_arg l_Fin_reduceOfNat___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Fin_reduceOfNat___redArg___boxed;
+    }
+    port "Fin.reduceCastSucc" = crate::builtin_simprocs::fin::exports::reduce_cast_succ {
+        fn l_Fin_reduceCastSucc(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Fin_reduceCastSucc___boxed;
+        red_arg l_Fin_reduceCastSucc___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Fin_reduceCastSucc___redArg___boxed;
+    }
+    port "Fin.reduceCastAdd" = crate::builtin_simprocs::fin::exports::reduce_cast_add {
+        fn l_Fin_reduceCastAdd(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Fin_reduceCastAdd___boxed;
+        red_arg l_Fin_reduceCastAdd___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Fin_reduceCastAdd___redArg___boxed;
+    }
+    port "Fin.reduceAddNat" = crate::builtin_simprocs::fin::exports::reduce_add_nat {
+        fn l_Fin_reduceAddNat(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Fin_reduceAddNat___boxed;
+        red_arg l_Fin_reduceAddNat___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Fin_reduceAddNat___redArg___boxed;
+    }
+    port "Fin.reduceNatAdd" = crate::builtin_simprocs::fin::exports::reduce_nat_add {
+        fn l_Fin_reduceNatAdd(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Fin_reduceNatAdd___boxed;
+        red_arg l_Fin_reduceNatAdd___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Fin_reduceNatAdd___redArg___boxed;
+    }
+    port "Fin.reduceCastLT" = crate::builtin_simprocs::fin::exports::reduce_cast_lt {
+        fn l_Fin_reduceCastLT(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Fin_reduceCastLT___boxed;
+        red_arg l_Fin_reduceCastLT___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Fin_reduceCastLT___redArg___boxed;
+    }
+    port "Fin.reduceCastLE" = crate::builtin_simprocs::fin::exports::reduce_cast_le {
+        fn l_Fin_reduceCastLE(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Fin_reduceCastLE___boxed;
+        red_arg l_Fin_reduceCastLE___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Fin_reduceCastLE___redArg___boxed;
+    }
+    port "Fin.reduceSubNat" = crate::builtin_simprocs::fin::exports::reduce_sub_nat {
+        fn l_Fin_reduceSubNat(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Fin_reduceSubNat___boxed;
+        red_arg l_Fin_reduceSubNat___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Fin_reduceSubNat___redArg___boxed;
+    }
+    port "Fin.reducePred" = crate::builtin_simprocs::fin::exports::reduce_pred {
+        fn l_Fin_reducePred(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Fin_reducePred___boxed;
+        red_arg l_Fin_reducePred___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Fin_reducePred___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_simp_builtinsimprocs_int = "Lean.Meta.Tactic.Simp.BuiltinSimprocs.Int";
+    initializers runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Int, meta_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Int, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Int;
+    imports [
+        Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat: runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat;
+        Lean_Util_SafeExponentiation: runtime_initialize_Lean_Util_SafeExponentiation, initialize_Lean_Util_SafeExponentiation;
+        Init_Data_Int_DivMod: runtime_initialize_Init_Data_Int_DivMod, initialize_Init_Data_Int_DivMod;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat, runtime_initialize_Lean_Util_SafeExponentiation, runtime_initialize_Init_Data_Int_DivMod] meta [];
+    forward [
+        l_Lean_Int_fromExpr_x3f(O, O, O, O, O, O, O, O) -> O; // Lean.Int.fromExpr? def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Int_fromExpr_x3f___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Int.fromExpr? (boxed)
+        l_Lean_Int_fromExpr_x3f___redArg(O, O, O, O, O) -> O; // Lean.Int.fromExpr?._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Int_fromExpr_x3f___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Int.fromExpr?._redArg (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Int.reduceNeg" = crate::builtin_simprocs::int::exports::reduce_neg {
+        fn l_Int_reduceNeg(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int_reduceNeg___boxed;
+        red_arg l_Int_reduceNeg___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int_reduceNeg___redArg___boxed;
+    }
+    port "Int.isPosValue" = crate::builtin_simprocs::int::exports::is_pos_value {
+        fn l_Int_isPosValue(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int_isPosValue___boxed;
+        red_arg l_Int_isPosValue___redArg(x0, x5 borrowed, void) boxed l_Int_isPosValue___redArg___boxed;
+    }
+    port "Int.reduceAdd" = crate::builtin_simprocs::int::exports::reduce_add {
+        fn l_Int_reduceAdd(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int_reduceAdd___boxed;
+        red_arg l_Int_reduceAdd___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int_reduceAdd___redArg___boxed;
+    }
+    port "Int.reduceMul" = crate::builtin_simprocs::int::exports::reduce_mul {
+        fn l_Int_reduceMul(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int_reduceMul___boxed;
+        red_arg l_Int_reduceMul___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int_reduceMul___redArg___boxed;
+    }
+    port "Int.reduceSub" = crate::builtin_simprocs::int::exports::reduce_sub {
+        fn l_Int_reduceSub(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int_reduceSub___boxed;
+        red_arg l_Int_reduceSub___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int_reduceSub___redArg___boxed;
+    }
+    port "Int.reduceDiv" = crate::builtin_simprocs::int::exports::reduce_div {
+        fn l_Int_reduceDiv(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int_reduceDiv___boxed;
+        red_arg l_Int_reduceDiv___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int_reduceDiv___redArg___boxed;
+    }
+    port "Int.reduceMod" = crate::builtin_simprocs::int::exports::reduce_mod {
+        fn l_Int_reduceMod(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int_reduceMod___boxed;
+        red_arg l_Int_reduceMod___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int_reduceMod___redArg___boxed;
+    }
+    port "Int.reduceTDiv" = crate::builtin_simprocs::int::exports::reduce_tdiv {
+        fn l_Int_reduceTDiv(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int_reduceTDiv___boxed;
+        red_arg l_Int_reduceTDiv___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int_reduceTDiv___redArg___boxed;
+    }
+    port "Int.reduceTMod" = crate::builtin_simprocs::int::exports::reduce_tmod {
+        fn l_Int_reduceTMod(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int_reduceTMod___boxed;
+        red_arg l_Int_reduceTMod___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int_reduceTMod___redArg___boxed;
+    }
+    port "Int.reduceFDiv" = crate::builtin_simprocs::int::exports::reduce_fdiv {
+        fn l_Int_reduceFDiv(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int_reduceFDiv___boxed;
+        red_arg l_Int_reduceFDiv___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int_reduceFDiv___redArg___boxed;
+    }
+    port "Int.reduceFMod" = crate::builtin_simprocs::int::exports::reduce_fmod {
+        fn l_Int_reduceFMod(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int_reduceFMod___boxed;
+        red_arg l_Int_reduceFMod___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int_reduceFMod___redArg___boxed;
+    }
+    port "Int.reduceBdiv" = crate::builtin_simprocs::int::exports::reduce_bdiv {
+        fn l_Int_reduceBdiv(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int_reduceBdiv___boxed;
+        red_arg l_Int_reduceBdiv___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int_reduceBdiv___redArg___boxed;
+    }
+    port "Int.reduceBmod" = crate::builtin_simprocs::int::exports::reduce_bmod {
+        fn l_Int_reduceBmod(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int_reduceBmod___boxed;
+        red_arg l_Int_reduceBmod___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int_reduceBmod___redArg___boxed;
+    }
+    port "Int.reducePow" = crate::builtin_simprocs::int::exports::reduce_pow {
+        fn l_Int_reducePow(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int_reducePow___boxed;
+        red_arg l_Int_reducePow___redArg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int_reducePow___redArg___boxed;
+    }
+    port "Int.reduceLT" = crate::builtin_simprocs::int::exports::reduce_lt {
+        fn l_Int_reduceLT(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int_reduceLT___boxed;
+        red_arg l_Int_reduceLT___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int_reduceLT___redArg___boxed;
+    }
+    port "Int.reduceLE" = crate::builtin_simprocs::int::exports::reduce_le {
+        fn l_Int_reduceLE(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int_reduceLE___boxed;
+        red_arg l_Int_reduceLE___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int_reduceLE___redArg___boxed;
+    }
+    port "Int.reduceGT" = crate::builtin_simprocs::int::exports::reduce_gt {
+        fn l_Int_reduceGT(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int_reduceGT___boxed;
+        red_arg l_Int_reduceGT___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int_reduceGT___redArg___boxed;
+    }
+    port "Int.reduceGE" = crate::builtin_simprocs::int::exports::reduce_ge {
+        fn l_Int_reduceGE(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int_reduceGE___boxed;
+        red_arg l_Int_reduceGE___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int_reduceGE___redArg___boxed;
+    }
+    port "Int.reduceEq" = crate::builtin_simprocs::int::exports::reduce_eq {
+        fn l_Int_reduceEq(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int_reduceEq___boxed;
+        red_arg l_Int_reduceEq___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int_reduceEq___redArg___boxed;
+    }
+    port "Int.reduceNe" = crate::builtin_simprocs::int::exports::reduce_ne {
+        fn l_Int_reduceNe(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int_reduceNe___boxed;
+        red_arg l_Int_reduceNe___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int_reduceNe___redArg___boxed;
+    }
+    port "Int.reduceBEq" = crate::builtin_simprocs::int::exports::reduce_beq {
+        fn l_Int_reduceBEq(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int_reduceBEq___boxed;
+        red_arg l_Int_reduceBEq___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int_reduceBEq___redArg___boxed;
+    }
+    port "Int.reduceBNe" = crate::builtin_simprocs::int::exports::reduce_bne {
+        fn l_Int_reduceBNe(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int_reduceBNe___boxed;
+        red_arg l_Int_reduceBNe___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int_reduceBNe___redArg___boxed;
+    }
+    port "Int.reduceAbs" = crate::builtin_simprocs::int::exports::reduce_abs {
+        fn l_Int_reduceAbs(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int_reduceAbs___boxed;
+        red_arg l_Int_reduceAbs___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int_reduceAbs___redArg___boxed;
+    }
+    port "Int.reduceToNat" = crate::builtin_simprocs::int::exports::reduce_to_nat {
+        fn l_Int_reduceToNat(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int_reduceToNat___boxed;
+        red_arg l_Int_reduceToNat___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int_reduceToNat___redArg___boxed;
+    }
+    port "Int.reduceNegSucc" = crate::builtin_simprocs::int::exports::reduce_neg_succ {
+        fn l_Int_reduceNegSucc(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int_reduceNegSucc___boxed;
+        red_arg l_Int_reduceNegSucc___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int_reduceNegSucc___redArg___boxed;
+    }
+    port "Int.reduceOfNat" = crate::builtin_simprocs::int::exports::reduce_of_nat {
+        fn l_Int_reduceOfNat(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int_reduceOfNat___boxed;
+        red_arg l_Int_reduceOfNat___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int_reduceOfNat___redArg___boxed;
+    }
+    port "Int.reduceNatCast" = crate::builtin_simprocs::int::exports::reduce_nat_cast {
+        fn l_Int_reduceNatCast(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int_reduceNatCast___boxed;
+        red_arg l_Int_reduceNatCast___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int_reduceNatCast___redArg___boxed;
+    }
+    port "Int.reduceNatCast'" = crate::builtin_simprocs::int::exports::reduce_nat_cast_prime {
+        fn l_Int_reduceNatCast_x27(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int_reduceNatCast_x27___boxed;
+        red_arg l_Int_reduceNatCast_x27___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int_reduceNatCast_x27___redArg___boxed;
+    }
+    port "Int.reduceDvd" = crate::builtin_simprocs::int::exports::reduce_dvd {
+        fn l_Int_reduceDvd(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int_reduceDvd___boxed;
+        red_arg l_Int_reduceDvd___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int_reduceDvd___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_simp_builtinsimprocs_list = "Lean.Meta.Tactic.Simp.BuiltinSimprocs.List";
+    initializers runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_List, meta_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_List, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_List;
+    imports [
+        Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat: runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "List.reduceReplicate" = crate::builtin_simprocs::list::exports::reduce_replicate {
+        fn l_List_reduceReplicate(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_List_reduceReplicate___boxed;
+        red_arg l_List_reduceReplicate___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_List_reduceReplicate___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_simp_builtinsimprocs_nat = "Lean.Meta.Tactic.Simp.BuiltinSimprocs.Nat";
+    initializers runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat, meta_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat;
+    imports [
+        Init_Simproc: runtime_initialize_Init_Simproc, initialize_Init_Simproc;
+        Lean_Meta_Tactic_Simp_BuiltinSimprocs_Util: runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Util, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Util;
+        Lean_Meta_LitValues: runtime_initialize_Lean_Meta_LitValues, initialize_Lean_Meta_LitValues;
+        Lean_Meta_Offset: runtime_initialize_Lean_Meta_Offset, initialize_Lean_Meta_Offset;
+        Lean_Util_SafeExponentiation: runtime_initialize_Lean_Util_SafeExponentiation, initialize_Lean_Util_SafeExponentiation;
+        Init_Data_Nat_Dvd: runtime_initialize_Init_Data_Nat_Dvd, initialize_Init_Data_Nat_Dvd;
+        Init_Data_Nat_PowMod: runtime_initialize_Init_Data_Nat_PowMod, initialize_Init_Data_Nat_PowMod;
+        Init_Data_Nat_Simproc: runtime_initialize_Init_Data_Nat_Simproc, initialize_Init_Data_Nat_Simproc;
+    ];
+    phases runtime [runtime_initialize_Init_Simproc, runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Util, runtime_initialize_Lean_Meta_LitValues, runtime_initialize_Lean_Meta_Offset, runtime_initialize_Lean_Util_SafeExponentiation, runtime_initialize_Init_Data_Nat_Dvd, runtime_initialize_Init_Data_Nat_PowMod, runtime_initialize_Init_Data_Nat_Simproc] meta [];
+    forward [
+        l_Lean_Nat_fromExpr_x3f(O, O, O, O, O, O, O, O) -> O; // Lean.Nat.fromExpr? def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Nat_fromExpr_x3f___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Nat.fromExpr? (boxed)
+        l_Lean_Nat_fromExpr_x3f___redArg(O, O, O, O, O) -> O; // Lean.Nat.fromExpr?._redArg def (@& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Nat_fromExpr_x3f___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Nat.fromExpr?._redArg (boxed)
+    ];
+    aliases [];
+    globals [l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_mkBEqNatInstance];
+    scalar_globals [];
+    port "Nat.reduceSucc" = crate::builtin_simprocs::nat::exports::reduce_succ {
+        fn l_Nat_reduceSucc(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Nat_reduceSucc___boxed;
+        red_arg l_Nat_reduceSucc___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Nat_reduceSucc___redArg___boxed;
+    }
+    port "Nat.reduceAdd" = crate::builtin_simprocs::nat::exports::reduce_add {
+        fn l_Nat_reduceAdd(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Nat_reduceAdd___boxed;
+        red_arg l_Nat_reduceAdd___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Nat_reduceAdd___redArg___boxed;
+    }
+    port "Nat.reduceMul" = crate::builtin_simprocs::nat::exports::reduce_mul {
+        fn l_Nat_reduceMul(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Nat_reduceMul___boxed;
+        red_arg l_Nat_reduceMul___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Nat_reduceMul___redArg___boxed;
+    }
+    port "Nat.reduceSub" = crate::builtin_simprocs::nat::exports::reduce_sub {
+        fn l_Nat_reduceSub(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Nat_reduceSub___boxed;
+        red_arg l_Nat_reduceSub___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Nat_reduceSub___redArg___boxed;
+    }
+    port "Nat.reduceDiv" = crate::builtin_simprocs::nat::exports::reduce_div {
+        fn l_Nat_reduceDiv(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Nat_reduceDiv___boxed;
+        red_arg l_Nat_reduceDiv___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Nat_reduceDiv___redArg___boxed;
+    }
+    port "Nat.reduceMod" = crate::builtin_simprocs::nat::exports::reduce_mod {
+        fn l_Nat_reduceMod(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Nat_reduceMod___boxed;
+        red_arg l_Nat_reduceMod___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Nat_reduceMod___redArg___boxed;
+    }
+    port "Nat.reduceGcd" = crate::builtin_simprocs::nat::exports::reduce_gcd {
+        fn l_Nat_reduceGcd(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Nat_reduceGcd___boxed;
+        red_arg l_Nat_reduceGcd___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Nat_reduceGcd___redArg___boxed;
+    }
+    port "Nat.reduceLT" = crate::builtin_simprocs::nat::exports::reduce_lt {
+        fn l_Nat_reduceLT(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Nat_reduceLT___boxed;
+        red_arg l_Nat_reduceLT___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Nat_reduceLT___redArg___boxed;
+    }
+    port "Nat.reduceGT" = crate::builtin_simprocs::nat::exports::reduce_gt {
+        fn l_Nat_reduceGT(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Nat_reduceGT___boxed;
+        red_arg l_Nat_reduceGT___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Nat_reduceGT___redArg___boxed;
+    }
+    port "Nat.reduceBEq" = crate::builtin_simprocs::nat::exports::reduce_beq {
+        fn l_Nat_reduceBEq(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Nat_reduceBEq___boxed;
+        red_arg l_Nat_reduceBEq___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Nat_reduceBEq___redArg___boxed;
+    }
+    port "Nat.reduceBNe" = crate::builtin_simprocs::nat::exports::reduce_bne {
+        fn l_Nat_reduceBNe(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Nat_reduceBNe___boxed;
+        red_arg l_Nat_reduceBNe___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Nat_reduceBNe___redArg___boxed;
+    }
+    port "Nat.isValue" = crate::builtin_simprocs::nat::exports::is_value {
+        fn l_Nat_isValue(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Nat_isValue___boxed;
+        red_arg l_Nat_isValue___redArg(x0, x5 borrowed, void) boxed l_Nat_isValue___redArg___boxed;
+    }
+    port "Nat.reducePow" = crate::builtin_simprocs::nat::exports::reduce_pow {
+        fn l_Nat_reducePow(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Nat_reducePow___boxed;
+        red_arg l_Nat_reducePow___redArg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Nat_reducePow___redArg___boxed;
+    }
+    port "Nat.reduceLog2" = crate::builtin_simprocs::nat::exports::reduce_log2 {
+        fn l_Nat_reduceLog2(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Nat_reduceLog2___boxed;
+        red_arg l_Nat_reduceLog2___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Nat_reduceLog2___redArg___boxed;
+    }
+    port "Nat.reducePowMod" = crate::builtin_simprocs::nat::exports::reduce_pow_mod {
+        fn l_Nat_reducePowMod(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Nat_reducePowMod___boxed;
+        red_arg l_Nat_reducePowMod___redArg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Nat_reducePowMod___redArg___boxed;
+    }
+    port "Nat.reduceAnd" = crate::builtin_simprocs::nat::exports::reduce_and {
+        fn l_Nat_reduceAnd(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Nat_reduceAnd___boxed;
+        red_arg l_Nat_reduceAnd___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Nat_reduceAnd___redArg___boxed;
+    }
+    port "Nat.reduceXor" = crate::builtin_simprocs::nat::exports::reduce_xor {
+        fn l_Nat_reduceXor(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Nat_reduceXor___boxed;
+        red_arg l_Nat_reduceXor___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Nat_reduceXor___redArg___boxed;
+    }
+    port "Nat.reduceOr" = crate::builtin_simprocs::nat::exports::reduce_or {
+        fn l_Nat_reduceOr(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Nat_reduceOr___boxed;
+        red_arg l_Nat_reduceOr___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Nat_reduceOr___redArg___boxed;
+    }
+    port "Nat.reduceShiftLeft" = crate::builtin_simprocs::nat::exports::reduce_shift_left {
+        fn l_Nat_reduceShiftLeft(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Nat_reduceShiftLeft___boxed;
+        red_arg l_Nat_reduceShiftLeft___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Nat_reduceShiftLeft___redArg___boxed;
+    }
+    port "Nat.reduceShiftRight" = crate::builtin_simprocs::nat::exports::reduce_shift_right {
+        fn l_Nat_reduceShiftRight(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Nat_reduceShiftRight___boxed;
+        red_arg l_Nat_reduceShiftRight___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Nat_reduceShiftRight___redArg___boxed;
+    }
+    port "Nat.reduceEqDiff" = crate::builtin_simprocs::nat::exports::reduce_eq_diff {
+        fn l_Nat_reduceEqDiff(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Nat_reduceEqDiff___boxed;
+        red_arg l_Nat_reduceEqDiff___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Nat_reduceEqDiff___redArg___boxed;
+    }
+    port "Nat.reduceBeqDiff" = crate::builtin_simprocs::nat::exports::reduce_beq_diff {
+        fn l_Nat_reduceBeqDiff(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Nat_reduceBeqDiff___boxed;
+        red_arg l_Nat_reduceBeqDiff___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Nat_reduceBeqDiff___redArg___boxed;
+    }
+    port "Nat.reduceBneDiff" = crate::builtin_simprocs::nat::exports::reduce_bne_diff {
+        fn l_Nat_reduceBneDiff(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Nat_reduceBneDiff___boxed;
+        red_arg l_Nat_reduceBneDiff___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Nat_reduceBneDiff___redArg___boxed;
+    }
+    port "Nat.reduceLeDiff" = crate::builtin_simprocs::nat::exports::reduce_le_diff {
+        fn l_Nat_reduceLeDiff(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Nat_reduceLeDiff___boxed;
+        red_arg l_Nat_reduceLeDiff___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Nat_reduceLeDiff___redArg___boxed;
+    }
+    port "Nat.reduceSubDiff" = crate::builtin_simprocs::nat::exports::reduce_sub_diff {
+        fn l_Nat_reduceSubDiff(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Nat_reduceSubDiff___boxed;
+        red_arg l_Nat_reduceSubDiff___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Nat_reduceSubDiff___redArg___boxed;
+    }
+    port "Nat.reduceDvd" = crate::builtin_simprocs::nat::exports::reduce_dvd {
+        fn l_Nat_reduceDvd(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Nat_reduceDvd___boxed;
+        red_arg l_Nat_reduceDvd___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Nat_reduceDvd___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_simp_builtinsimprocs_sint = "Lean.Meta.Tactic.Simp.BuiltinSimprocs.SInt";
+    initializers runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_SInt, meta_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_SInt, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_SInt;
+    imports [
+        Lean_Meta_Tactic_Simp_BuiltinSimprocs_Int: runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Int, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Int;
+        Init_Data_SInt_Lemmas: runtime_initialize_Init_Data_SInt_Lemmas, initialize_Init_Data_SInt_Lemmas;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Int, runtime_initialize_Init_Data_SInt_Lemmas] meta [];
+    forward [
+        l_ISize_reduceToInt(O, O, O, O, O, O, O, O) -> O; // ISize.reduceToInt def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_ISize_reduceToInt___boxed(O, O, O, O, O, O, O, O, O) -> O; // ISize.reduceToInt (boxed)
+        l_ISize_reduceToInt___redArg(O, O, O, O, O) -> O; // ISize.reduceToInt._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_ISize_reduceToInt___redArg___boxed(O, O, O, O, O, O) -> O; // ISize.reduceToInt._redArg (boxed)
+    ];
+    aliases [l_Lean_commandDeclare__sint__simprocs__];
+    globals [];
+    scalar_globals [];
+    port "Int8.reduceAdd" = crate::builtin_simprocs::sint::exports::int8_reduce_add {
+        fn l_Int8_reduceAdd(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int8_reduceAdd___boxed;
+        red_arg l_Int8_reduceAdd___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int8_reduceAdd___redArg___boxed;
+    }
+    port "Int8.reduceMul" = crate::builtin_simprocs::sint::exports::int8_reduce_mul {
+        fn l_Int8_reduceMul(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int8_reduceMul___boxed;
+        red_arg l_Int8_reduceMul___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int8_reduceMul___redArg___boxed;
+    }
+    port "Int8.reduceSub" = crate::builtin_simprocs::sint::exports::int8_reduce_sub {
+        fn l_Int8_reduceSub(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int8_reduceSub___boxed;
+        red_arg l_Int8_reduceSub___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int8_reduceSub___redArg___boxed;
+    }
+    port "Int8.reduceDiv" = crate::builtin_simprocs::sint::exports::int8_reduce_div {
+        fn l_Int8_reduceDiv(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int8_reduceDiv___boxed;
+        red_arg l_Int8_reduceDiv___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int8_reduceDiv___redArg___boxed;
+    }
+    port "Int8.reduceMod" = crate::builtin_simprocs::sint::exports::int8_reduce_mod {
+        fn l_Int8_reduceMod(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int8_reduceMod___boxed;
+        red_arg l_Int8_reduceMod___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int8_reduceMod___redArg___boxed;
+    }
+    port "Int8.reduceAnd" = crate::builtin_simprocs::sint::exports::int8_reduce_and {
+        fn l_Int8_reduceAnd(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int8_reduceAnd___boxed;
+        red_arg l_Int8_reduceAnd___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int8_reduceAnd___redArg___boxed;
+    }
+    port "Int8.reduceOr" = crate::builtin_simprocs::sint::exports::int8_reduce_or {
+        fn l_Int8_reduceOr(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int8_reduceOr___boxed;
+        red_arg l_Int8_reduceOr___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int8_reduceOr___redArg___boxed;
+    }
+    port "Int8.reduceXor" = crate::builtin_simprocs::sint::exports::int8_reduce_xor {
+        fn l_Int8_reduceXor(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int8_reduceXor___boxed;
+        red_arg l_Int8_reduceXor___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int8_reduceXor___redArg___boxed;
+    }
+    port "Int8.reduceShiftLeft" = crate::builtin_simprocs::sint::exports::int8_reduce_shift_left {
+        fn l_Int8_reduceShiftLeft(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int8_reduceShiftLeft___boxed;
+        red_arg l_Int8_reduceShiftLeft___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int8_reduceShiftLeft___redArg___boxed;
+    }
+    port "Int8.reduceShiftRight" = crate::builtin_simprocs::sint::exports::int8_reduce_shift_right {
+        fn l_Int8_reduceShiftRight(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int8_reduceShiftRight___boxed;
+        red_arg l_Int8_reduceShiftRight___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int8_reduceShiftRight___redArg___boxed;
+    }
+    port "Int8.reduceNot" = crate::builtin_simprocs::sint::exports::int8_reduce_not {
+        fn l_Int8_reduceNot(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int8_reduceNot___boxed;
+        red_arg l_Int8_reduceNot___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int8_reduceNot___redArg___boxed;
+    }
+    port "Int8.reduceLT" = crate::builtin_simprocs::sint::exports::int8_reduce_lt {
+        fn l_Int8_reduceLT(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int8_reduceLT___boxed;
+        red_arg l_Int8_reduceLT___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int8_reduceLT___redArg___boxed;
+    }
+    port "Int8.reduceLE" = crate::builtin_simprocs::sint::exports::int8_reduce_le {
+        fn l_Int8_reduceLE(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int8_reduceLE___boxed;
+        red_arg l_Int8_reduceLE___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int8_reduceLE___redArg___boxed;
+    }
+    port "Int8.reduceGT" = crate::builtin_simprocs::sint::exports::int8_reduce_gt {
+        fn l_Int8_reduceGT(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int8_reduceGT___boxed;
+        red_arg l_Int8_reduceGT___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int8_reduceGT___redArg___boxed;
+    }
+    port "Int8.reduceGE" = crate::builtin_simprocs::sint::exports::int8_reduce_ge {
+        fn l_Int8_reduceGE(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int8_reduceGE___boxed;
+        red_arg l_Int8_reduceGE___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int8_reduceGE___redArg___boxed;
+    }
+    port "Int8.reduceOfIntLE" = crate::builtin_simprocs::sint::exports::int8_reduce_of_int_le {
+        fn l_Int8_reduceOfIntLE(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int8_reduceOfIntLE___boxed;
+        red_arg l_Int8_reduceOfIntLE___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int8_reduceOfIntLE___redArg___boxed;
+    }
+    port "Int8.reduceOfNat" = crate::builtin_simprocs::sint::exports::int8_reduce_of_nat {
+        fn l_Int8_reduceOfNat(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int8_reduceOfNat___boxed;
+        red_arg l_Int8_reduceOfNat___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int8_reduceOfNat___redArg___boxed;
+    }
+    port "Int8.reduceOfInt" = crate::builtin_simprocs::sint::exports::int8_reduce_of_int {
+        fn l_Int8_reduceOfInt(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int8_reduceOfInt___boxed;
+        red_arg l_Int8_reduceOfInt___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int8_reduceOfInt___redArg___boxed;
+    }
+    port "Int8.reduceToInt" = crate::builtin_simprocs::sint::exports::int8_reduce_to_int {
+        fn l_Int8_reduceToInt(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int8_reduceToInt___boxed;
+        red_arg l_Int8_reduceToInt___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int8_reduceToInt___redArg___boxed;
+    }
+    port "Int8.reduceToNatClampNeg" = crate::builtin_simprocs::sint::exports::int8_reduce_to_nat_clamp_neg {
+        fn l_Int8_reduceToNatClampNeg(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int8_reduceToNatClampNeg___boxed;
+        red_arg l_Int8_reduceToNatClampNeg___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int8_reduceToNatClampNeg___redArg___boxed;
+    }
+    port "Int16.reduceAdd" = crate::builtin_simprocs::sint::exports::int16_reduce_add {
+        fn l_Int16_reduceAdd(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int16_reduceAdd___boxed;
+        red_arg l_Int16_reduceAdd___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int16_reduceAdd___redArg___boxed;
+    }
+    port "Int16.reduceMul" = crate::builtin_simprocs::sint::exports::int16_reduce_mul {
+        fn l_Int16_reduceMul(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int16_reduceMul___boxed;
+        red_arg l_Int16_reduceMul___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int16_reduceMul___redArg___boxed;
+    }
+    port "Int16.reduceSub" = crate::builtin_simprocs::sint::exports::int16_reduce_sub {
+        fn l_Int16_reduceSub(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int16_reduceSub___boxed;
+        red_arg l_Int16_reduceSub___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int16_reduceSub___redArg___boxed;
+    }
+    port "Int16.reduceDiv" = crate::builtin_simprocs::sint::exports::int16_reduce_div {
+        fn l_Int16_reduceDiv(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int16_reduceDiv___boxed;
+        red_arg l_Int16_reduceDiv___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int16_reduceDiv___redArg___boxed;
+    }
+    port "Int16.reduceMod" = crate::builtin_simprocs::sint::exports::int16_reduce_mod {
+        fn l_Int16_reduceMod(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int16_reduceMod___boxed;
+        red_arg l_Int16_reduceMod___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int16_reduceMod___redArg___boxed;
+    }
+    port "Int16.reduceAnd" = crate::builtin_simprocs::sint::exports::int16_reduce_and {
+        fn l_Int16_reduceAnd(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int16_reduceAnd___boxed;
+        red_arg l_Int16_reduceAnd___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int16_reduceAnd___redArg___boxed;
+    }
+    port "Int16.reduceOr" = crate::builtin_simprocs::sint::exports::int16_reduce_or {
+        fn l_Int16_reduceOr(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int16_reduceOr___boxed;
+        red_arg l_Int16_reduceOr___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int16_reduceOr___redArg___boxed;
+    }
+    port "Int16.reduceXor" = crate::builtin_simprocs::sint::exports::int16_reduce_xor {
+        fn l_Int16_reduceXor(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int16_reduceXor___boxed;
+        red_arg l_Int16_reduceXor___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int16_reduceXor___redArg___boxed;
+    }
+    port "Int16.reduceShiftLeft" = crate::builtin_simprocs::sint::exports::int16_reduce_shift_left {
+        fn l_Int16_reduceShiftLeft(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int16_reduceShiftLeft___boxed;
+        red_arg l_Int16_reduceShiftLeft___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int16_reduceShiftLeft___redArg___boxed;
+    }
+    port "Int16.reduceShiftRight" = crate::builtin_simprocs::sint::exports::int16_reduce_shift_right {
+        fn l_Int16_reduceShiftRight(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int16_reduceShiftRight___boxed;
+        red_arg l_Int16_reduceShiftRight___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int16_reduceShiftRight___redArg___boxed;
+    }
+    port "Int16.reduceNot" = crate::builtin_simprocs::sint::exports::int16_reduce_not {
+        fn l_Int16_reduceNot(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int16_reduceNot___boxed;
+        red_arg l_Int16_reduceNot___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int16_reduceNot___redArg___boxed;
+    }
+    port "Int16.reduceLT" = crate::builtin_simprocs::sint::exports::int16_reduce_lt {
+        fn l_Int16_reduceLT(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int16_reduceLT___boxed;
+        red_arg l_Int16_reduceLT___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int16_reduceLT___redArg___boxed;
+    }
+    port "Int16.reduceLE" = crate::builtin_simprocs::sint::exports::int16_reduce_le {
+        fn l_Int16_reduceLE(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int16_reduceLE___boxed;
+        red_arg l_Int16_reduceLE___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int16_reduceLE___redArg___boxed;
+    }
+    port "Int16.reduceGT" = crate::builtin_simprocs::sint::exports::int16_reduce_gt {
+        fn l_Int16_reduceGT(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int16_reduceGT___boxed;
+        red_arg l_Int16_reduceGT___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int16_reduceGT___redArg___boxed;
+    }
+    port "Int16.reduceGE" = crate::builtin_simprocs::sint::exports::int16_reduce_ge {
+        fn l_Int16_reduceGE(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int16_reduceGE___boxed;
+        red_arg l_Int16_reduceGE___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int16_reduceGE___redArg___boxed;
+    }
+    port "Int16.reduceOfIntLE" = crate::builtin_simprocs::sint::exports::int16_reduce_of_int_le {
+        fn l_Int16_reduceOfIntLE(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int16_reduceOfIntLE___boxed;
+        red_arg l_Int16_reduceOfIntLE___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int16_reduceOfIntLE___redArg___boxed;
+    }
+    port "Int16.reduceOfNat" = crate::builtin_simprocs::sint::exports::int16_reduce_of_nat {
+        fn l_Int16_reduceOfNat(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int16_reduceOfNat___boxed;
+        red_arg l_Int16_reduceOfNat___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int16_reduceOfNat___redArg___boxed;
+    }
+    port "Int16.reduceOfInt" = crate::builtin_simprocs::sint::exports::int16_reduce_of_int {
+        fn l_Int16_reduceOfInt(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int16_reduceOfInt___boxed;
+        red_arg l_Int16_reduceOfInt___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int16_reduceOfInt___redArg___boxed;
+    }
+    port "Int16.reduceToInt" = crate::builtin_simprocs::sint::exports::int16_reduce_to_int {
+        fn l_Int16_reduceToInt(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int16_reduceToInt___boxed;
+        red_arg l_Int16_reduceToInt___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int16_reduceToInt___redArg___boxed;
+    }
+    port "Int16.reduceToNatClampNeg" = crate::builtin_simprocs::sint::exports::int16_reduce_to_nat_clamp_neg {
+        fn l_Int16_reduceToNatClampNeg(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int16_reduceToNatClampNeg___boxed;
+        red_arg l_Int16_reduceToNatClampNeg___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int16_reduceToNatClampNeg___redArg___boxed;
+    }
+    port "Int32.reduceAdd" = crate::builtin_simprocs::sint::exports::int32_reduce_add {
+        fn l_Int32_reduceAdd(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int32_reduceAdd___boxed;
+        red_arg l_Int32_reduceAdd___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int32_reduceAdd___redArg___boxed;
+    }
+    port "Int32.reduceMul" = crate::builtin_simprocs::sint::exports::int32_reduce_mul {
+        fn l_Int32_reduceMul(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int32_reduceMul___boxed;
+        red_arg l_Int32_reduceMul___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int32_reduceMul___redArg___boxed;
+    }
+    port "Int32.reduceSub" = crate::builtin_simprocs::sint::exports::int32_reduce_sub {
+        fn l_Int32_reduceSub(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int32_reduceSub___boxed;
+        red_arg l_Int32_reduceSub___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int32_reduceSub___redArg___boxed;
+    }
+    port "Int32.reduceDiv" = crate::builtin_simprocs::sint::exports::int32_reduce_div {
+        fn l_Int32_reduceDiv(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int32_reduceDiv___boxed;
+        red_arg l_Int32_reduceDiv___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int32_reduceDiv___redArg___boxed;
+    }
+    port "Int32.reduceMod" = crate::builtin_simprocs::sint::exports::int32_reduce_mod {
+        fn l_Int32_reduceMod(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int32_reduceMod___boxed;
+        red_arg l_Int32_reduceMod___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int32_reduceMod___redArg___boxed;
+    }
+    port "Int32.reduceAnd" = crate::builtin_simprocs::sint::exports::int32_reduce_and {
+        fn l_Int32_reduceAnd(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int32_reduceAnd___boxed;
+        red_arg l_Int32_reduceAnd___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int32_reduceAnd___redArg___boxed;
+    }
+    port "Int32.reduceOr" = crate::builtin_simprocs::sint::exports::int32_reduce_or {
+        fn l_Int32_reduceOr(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int32_reduceOr___boxed;
+        red_arg l_Int32_reduceOr___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int32_reduceOr___redArg___boxed;
+    }
+    port "Int32.reduceXor" = crate::builtin_simprocs::sint::exports::int32_reduce_xor {
+        fn l_Int32_reduceXor(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int32_reduceXor___boxed;
+        red_arg l_Int32_reduceXor___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int32_reduceXor___redArg___boxed;
+    }
+    port "Int32.reduceShiftLeft" = crate::builtin_simprocs::sint::exports::int32_reduce_shift_left {
+        fn l_Int32_reduceShiftLeft(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int32_reduceShiftLeft___boxed;
+        red_arg l_Int32_reduceShiftLeft___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int32_reduceShiftLeft___redArg___boxed;
+    }
+    port "Int32.reduceShiftRight" = crate::builtin_simprocs::sint::exports::int32_reduce_shift_right {
+        fn l_Int32_reduceShiftRight(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int32_reduceShiftRight___boxed;
+        red_arg l_Int32_reduceShiftRight___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int32_reduceShiftRight___redArg___boxed;
+    }
+    port "Int32.reduceNot" = crate::builtin_simprocs::sint::exports::int32_reduce_not {
+        fn l_Int32_reduceNot(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int32_reduceNot___boxed;
+        red_arg l_Int32_reduceNot___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int32_reduceNot___redArg___boxed;
+    }
+    port "Int32.reduceLT" = crate::builtin_simprocs::sint::exports::int32_reduce_lt {
+        fn l_Int32_reduceLT(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int32_reduceLT___boxed;
+        red_arg l_Int32_reduceLT___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int32_reduceLT___redArg___boxed;
+    }
+    port "Int32.reduceLE" = crate::builtin_simprocs::sint::exports::int32_reduce_le {
+        fn l_Int32_reduceLE(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int32_reduceLE___boxed;
+        red_arg l_Int32_reduceLE___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int32_reduceLE___redArg___boxed;
+    }
+    port "Int32.reduceGT" = crate::builtin_simprocs::sint::exports::int32_reduce_gt {
+        fn l_Int32_reduceGT(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int32_reduceGT___boxed;
+        red_arg l_Int32_reduceGT___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int32_reduceGT___redArg___boxed;
+    }
+    port "Int32.reduceGE" = crate::builtin_simprocs::sint::exports::int32_reduce_ge {
+        fn l_Int32_reduceGE(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int32_reduceGE___boxed;
+        red_arg l_Int32_reduceGE___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int32_reduceGE___redArg___boxed;
+    }
+    port "Int32.reduceOfIntLE" = crate::builtin_simprocs::sint::exports::int32_reduce_of_int_le {
+        fn l_Int32_reduceOfIntLE(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int32_reduceOfIntLE___boxed;
+        red_arg l_Int32_reduceOfIntLE___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int32_reduceOfIntLE___redArg___boxed;
+    }
+    port "Int32.reduceOfNat" = crate::builtin_simprocs::sint::exports::int32_reduce_of_nat {
+        fn l_Int32_reduceOfNat(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int32_reduceOfNat___boxed;
+        red_arg l_Int32_reduceOfNat___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int32_reduceOfNat___redArg___boxed;
+    }
+    port "Int32.reduceOfInt" = crate::builtin_simprocs::sint::exports::int32_reduce_of_int {
+        fn l_Int32_reduceOfInt(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int32_reduceOfInt___boxed;
+        red_arg l_Int32_reduceOfInt___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int32_reduceOfInt___redArg___boxed;
+    }
+    port "Int32.reduceToInt" = crate::builtin_simprocs::sint::exports::int32_reduce_to_int {
+        fn l_Int32_reduceToInt(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int32_reduceToInt___boxed;
+        red_arg l_Int32_reduceToInt___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int32_reduceToInt___redArg___boxed;
+    }
+    port "Int32.reduceToNatClampNeg" = crate::builtin_simprocs::sint::exports::int32_reduce_to_nat_clamp_neg {
+        fn l_Int32_reduceToNatClampNeg(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int32_reduceToNatClampNeg___boxed;
+        red_arg l_Int32_reduceToNatClampNeg___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int32_reduceToNatClampNeg___redArg___boxed;
+    }
+    port "Int64.reduceAdd" = crate::builtin_simprocs::sint::exports::int64_reduce_add {
+        fn l_Int64_reduceAdd(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int64_reduceAdd___boxed;
+        red_arg l_Int64_reduceAdd___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int64_reduceAdd___redArg___boxed;
+    }
+    port "Int64.reduceMul" = crate::builtin_simprocs::sint::exports::int64_reduce_mul {
+        fn l_Int64_reduceMul(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int64_reduceMul___boxed;
+        red_arg l_Int64_reduceMul___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int64_reduceMul___redArg___boxed;
+    }
+    port "Int64.reduceSub" = crate::builtin_simprocs::sint::exports::int64_reduce_sub {
+        fn l_Int64_reduceSub(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int64_reduceSub___boxed;
+        red_arg l_Int64_reduceSub___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int64_reduceSub___redArg___boxed;
+    }
+    port "Int64.reduceDiv" = crate::builtin_simprocs::sint::exports::int64_reduce_div {
+        fn l_Int64_reduceDiv(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int64_reduceDiv___boxed;
+        red_arg l_Int64_reduceDiv___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int64_reduceDiv___redArg___boxed;
+    }
+    port "Int64.reduceMod" = crate::builtin_simprocs::sint::exports::int64_reduce_mod {
+        fn l_Int64_reduceMod(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int64_reduceMod___boxed;
+        red_arg l_Int64_reduceMod___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int64_reduceMod___redArg___boxed;
+    }
+    port "Int64.reduceAnd" = crate::builtin_simprocs::sint::exports::int64_reduce_and {
+        fn l_Int64_reduceAnd(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int64_reduceAnd___boxed;
+        red_arg l_Int64_reduceAnd___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int64_reduceAnd___redArg___boxed;
+    }
+    port "Int64.reduceOr" = crate::builtin_simprocs::sint::exports::int64_reduce_or {
+        fn l_Int64_reduceOr(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int64_reduceOr___boxed;
+        red_arg l_Int64_reduceOr___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int64_reduceOr___redArg___boxed;
+    }
+    port "Int64.reduceXor" = crate::builtin_simprocs::sint::exports::int64_reduce_xor {
+        fn l_Int64_reduceXor(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int64_reduceXor___boxed;
+        red_arg l_Int64_reduceXor___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int64_reduceXor___redArg___boxed;
+    }
+    port "Int64.reduceShiftLeft" = crate::builtin_simprocs::sint::exports::int64_reduce_shift_left {
+        fn l_Int64_reduceShiftLeft(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int64_reduceShiftLeft___boxed;
+        red_arg l_Int64_reduceShiftLeft___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int64_reduceShiftLeft___redArg___boxed;
+    }
+    port "Int64.reduceShiftRight" = crate::builtin_simprocs::sint::exports::int64_reduce_shift_right {
+        fn l_Int64_reduceShiftRight(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int64_reduceShiftRight___boxed;
+        red_arg l_Int64_reduceShiftRight___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int64_reduceShiftRight___redArg___boxed;
+    }
+    port "Int64.reduceNot" = crate::builtin_simprocs::sint::exports::int64_reduce_not {
+        fn l_Int64_reduceNot(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int64_reduceNot___boxed;
+        red_arg l_Int64_reduceNot___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int64_reduceNot___redArg___boxed;
+    }
+    port "Int64.reduceLT" = crate::builtin_simprocs::sint::exports::int64_reduce_lt {
+        fn l_Int64_reduceLT(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int64_reduceLT___boxed;
+        red_arg l_Int64_reduceLT___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int64_reduceLT___redArg___boxed;
+    }
+    port "Int64.reduceLE" = crate::builtin_simprocs::sint::exports::int64_reduce_le {
+        fn l_Int64_reduceLE(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int64_reduceLE___boxed;
+        red_arg l_Int64_reduceLE___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int64_reduceLE___redArg___boxed;
+    }
+    port "Int64.reduceGT" = crate::builtin_simprocs::sint::exports::int64_reduce_gt {
+        fn l_Int64_reduceGT(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int64_reduceGT___boxed;
+        red_arg l_Int64_reduceGT___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int64_reduceGT___redArg___boxed;
+    }
+    port "Int64.reduceGE" = crate::builtin_simprocs::sint::exports::int64_reduce_ge {
+        fn l_Int64_reduceGE(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int64_reduceGE___boxed;
+        red_arg l_Int64_reduceGE___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int64_reduceGE___redArg___boxed;
+    }
+    port "Int64.reduceOfIntLE" = crate::builtin_simprocs::sint::exports::int64_reduce_of_int_le {
+        fn l_Int64_reduceOfIntLE(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int64_reduceOfIntLE___boxed;
+        red_arg l_Int64_reduceOfIntLE___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int64_reduceOfIntLE___redArg___boxed;
+    }
+    port "Int64.reduceOfNat" = crate::builtin_simprocs::sint::exports::int64_reduce_of_nat {
+        fn l_Int64_reduceOfNat(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int64_reduceOfNat___boxed;
+        red_arg l_Int64_reduceOfNat___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int64_reduceOfNat___redArg___boxed;
+    }
+    port "Int64.reduceOfInt" = crate::builtin_simprocs::sint::exports::int64_reduce_of_int {
+        fn l_Int64_reduceOfInt(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int64_reduceOfInt___boxed;
+        red_arg l_Int64_reduceOfInt___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int64_reduceOfInt___redArg___boxed;
+    }
+    port "Int64.reduceToInt" = crate::builtin_simprocs::sint::exports::int64_reduce_to_int {
+        fn l_Int64_reduceToInt(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int64_reduceToInt___boxed;
+        red_arg l_Int64_reduceToInt___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int64_reduceToInt___redArg___boxed;
+    }
+    port "Int64.reduceToNatClampNeg" = crate::builtin_simprocs::sint::exports::int64_reduce_to_nat_clamp_neg {
+        fn l_Int64_reduceToNatClampNeg(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Int64_reduceToNatClampNeg___boxed;
+        red_arg l_Int64_reduceToNatClampNeg___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Int64_reduceToNatClampNeg___redArg___boxed;
+    }
+    port "ISize.reduceToNatClampNeg" = crate::builtin_simprocs::sint::exports::isize_reduce_to_nat_clamp_neg {
+        fn l_ISize_reduceToNatClampNeg(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_ISize_reduceToNatClampNeg___boxed;
+        red_arg l_ISize_reduceToNatClampNeg___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_ISize_reduceToNatClampNeg___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_simp_builtinsimprocs_string = "Lean.Meta.Tactic.Simp.BuiltinSimprocs.String";
+    initializers runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_String, meta_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_String, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_String;
+    imports [
+        Lean_Meta_Tactic_Simp_BuiltinSimprocs_Char: runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Char, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Char;
+        Lean_Meta_StringLitProof: runtime_initialize_Lean_Meta_StringLitProof, initialize_Lean_Meta_StringLitProof;
+        Init_Data_String_Csimp: runtime_initialize_Init_Data_String_Csimp, initialize_Init_Data_String_Csimp;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Char, runtime_initialize_Lean_Meta_StringLitProof, runtime_initialize_Init_Data_String_Csimp] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "String.reduceAppend" = crate::builtin_simprocs::string::exports::reduce_append {
+        fn l_String_reduceAppend(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_String_reduceAppend___boxed;
+        red_arg l_String_reduceAppend___redArg(x0 borrowed, void) boxed l_String_reduceAppend___redArg___boxed;
+    }
+    port "String.reduceOfList" = crate::builtin_simprocs::string::exports::reduce_of_list {
+        fn l_String_reduceOfList(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_String_reduceOfList___boxed;
+        red_arg l_String_reduceOfList___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_String_reduceOfList___redArg___boxed;
+    }
+    port "String.reduceToList" = crate::builtin_simprocs::string::exports::reduce_to_list {
+        fn l_String_reduceToList(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_String_reduceToList___boxed;
+        red_arg l_String_reduceToList___redArg(x0 borrowed, void) boxed l_String_reduceToList___redArg___boxed;
+    }
+    port "String.reducePush" = crate::builtin_simprocs::string::exports::reduce_push {
+        fn l_String_reducePush(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_String_reducePush___boxed;
+        red_arg l_String_reducePush___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_String_reducePush___redArg___boxed;
+    }
+    port "String.reduceSingleton" = crate::builtin_simprocs::string::exports::reduce_singleton {
+        fn l_String_reduceSingleton(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_String_reduceSingleton___boxed;
+        red_arg l_String_reduceSingleton___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_String_reduceSingleton___redArg___boxed;
+    }
+    port "String.reduceToSingleton" = crate::builtin_simprocs::string::exports::reduce_to_singleton {
+        fn l_String_reduceToSingleton(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_String_reduceToSingleton___boxed;
+        red_arg l_String_reduceToSingleton___redArg(x0, void) boxed l_String_reduceToSingleton___redArg___boxed;
+    }
+    port "String.reduceLT" = crate::builtin_simprocs::string::exports::reduce_lt {
+        fn l_String_reduceLT(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_String_reduceLT___boxed;
+        red_arg l_String_reduceLT___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_String_reduceLT___redArg___boxed;
+    }
+    port "String.reduceLE" = crate::builtin_simprocs::string::exports::reduce_le {
+        fn l_String_reduceLE(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_String_reduceLE___boxed;
+        red_arg l_String_reduceLE___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_String_reduceLE___redArg___boxed;
+    }
+    port "String.reduceGT" = crate::builtin_simprocs::string::exports::reduce_gt {
+        fn l_String_reduceGT(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_String_reduceGT___boxed;
+        red_arg l_String_reduceGT___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_String_reduceGT___redArg___boxed;
+    }
+    port "String.reduceGE" = crate::builtin_simprocs::string::exports::reduce_ge {
+        fn l_String_reduceGE(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_String_reduceGE___boxed;
+        red_arg l_String_reduceGE___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_String_reduceGE___redArg___boxed;
+    }
+    port "String.reduceEq" = crate::builtin_simprocs::string::exports::reduce_eq {
+        fn l_String_reduceEq(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_String_reduceEq___boxed;
+    }
+    port "String.reduceNe" = crate::builtin_simprocs::string::exports::reduce_ne {
+        fn l_String_reduceNe(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_String_reduceNe___boxed;
+    }
+    port "String.reduceBEq" = crate::builtin_simprocs::string::exports::reduce_beq {
+        fn l_String_reduceBEq(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_String_reduceBEq___boxed;
+        red_arg l_String_reduceBEq___redArg(x0 borrowed, void) boxed l_String_reduceBEq___redArg___boxed;
+    }
+    port "String.reduceBNe" = crate::builtin_simprocs::string::exports::reduce_bne {
+        fn l_String_reduceBNe(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_String_reduceBNe___boxed;
+        red_arg l_String_reduceBNe___redArg(x0 borrowed, void) boxed l_String_reduceBNe___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_simp_builtinsimprocs_uint = "Lean.Meta.Tactic.Simp.BuiltinSimprocs.UInt";
+    initializers runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_UInt, meta_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_UInt, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_UInt;
+    imports [
+        Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat: runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat;
+        Init_Data_UInt_Lemmas: runtime_initialize_Init_Data_UInt_Lemmas, initialize_Init_Data_UInt_Lemmas;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat, runtime_initialize_Init_Data_UInt_Lemmas] meta [];
+    forward [
+    ];
+    aliases [l_Lean_commandDeclare__uint__simprocs__];
+    globals [];
+    scalar_globals [];
+    port "UInt8.reduceAdd" = crate::builtin_simprocs::uint::exports::uint8_reduce_add {
+        fn l_UInt8_reduceAdd(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt8_reduceAdd___boxed;
+        red_arg l_UInt8_reduceAdd___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt8_reduceAdd___redArg___boxed;
+    }
+    port "UInt8.reduceMul" = crate::builtin_simprocs::uint::exports::uint8_reduce_mul {
+        fn l_UInt8_reduceMul(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt8_reduceMul___boxed;
+        red_arg l_UInt8_reduceMul___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt8_reduceMul___redArg___boxed;
+    }
+    port "UInt8.reduceSub" = crate::builtin_simprocs::uint::exports::uint8_reduce_sub {
+        fn l_UInt8_reduceSub(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt8_reduceSub___boxed;
+        red_arg l_UInt8_reduceSub___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt8_reduceSub___redArg___boxed;
+    }
+    port "UInt8.reduceDiv" = crate::builtin_simprocs::uint::exports::uint8_reduce_div {
+        fn l_UInt8_reduceDiv(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt8_reduceDiv___boxed;
+        red_arg l_UInt8_reduceDiv___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt8_reduceDiv___redArg___boxed;
+    }
+    port "UInt8.reduceMod" = crate::builtin_simprocs::uint::exports::uint8_reduce_mod {
+        fn l_UInt8_reduceMod(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt8_reduceMod___boxed;
+        red_arg l_UInt8_reduceMod___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt8_reduceMod___redArg___boxed;
+    }
+    port "UInt8.reduceAnd" = crate::builtin_simprocs::uint::exports::uint8_reduce_and {
+        fn l_UInt8_reduceAnd(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt8_reduceAnd___boxed;
+        red_arg l_UInt8_reduceAnd___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt8_reduceAnd___redArg___boxed;
+    }
+    port "UInt8.reduceOr" = crate::builtin_simprocs::uint::exports::uint8_reduce_or {
+        fn l_UInt8_reduceOr(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt8_reduceOr___boxed;
+        red_arg l_UInt8_reduceOr___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt8_reduceOr___redArg___boxed;
+    }
+    port "UInt8.reduceXor" = crate::builtin_simprocs::uint::exports::uint8_reduce_xor {
+        fn l_UInt8_reduceXor(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt8_reduceXor___boxed;
+        red_arg l_UInt8_reduceXor___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt8_reduceXor___redArg___boxed;
+    }
+    port "UInt8.reduceShiftLeft" = crate::builtin_simprocs::uint::exports::uint8_reduce_shift_left {
+        fn l_UInt8_reduceShiftLeft(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt8_reduceShiftLeft___boxed;
+        red_arg l_UInt8_reduceShiftLeft___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt8_reduceShiftLeft___redArg___boxed;
+    }
+    port "UInt8.reduceShiftRight" = crate::builtin_simprocs::uint::exports::uint8_reduce_shift_right {
+        fn l_UInt8_reduceShiftRight(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt8_reduceShiftRight___boxed;
+        red_arg l_UInt8_reduceShiftRight___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt8_reduceShiftRight___redArg___boxed;
+    }
+    port "UInt8.reduceNot" = crate::builtin_simprocs::uint::exports::uint8_reduce_not {
+        fn l_UInt8_reduceNot(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt8_reduceNot___boxed;
+        red_arg l_UInt8_reduceNot___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt8_reduceNot___redArg___boxed;
+    }
+    port "UInt8.reduceLT" = crate::builtin_simprocs::uint::exports::uint8_reduce_lt {
+        fn l_UInt8_reduceLT(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt8_reduceLT___boxed;
+        red_arg l_UInt8_reduceLT___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt8_reduceLT___redArg___boxed;
+    }
+    port "UInt8.reduceLE" = crate::builtin_simprocs::uint::exports::uint8_reduce_le {
+        fn l_UInt8_reduceLE(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt8_reduceLE___boxed;
+        red_arg l_UInt8_reduceLE___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt8_reduceLE___redArg___boxed;
+    }
+    port "UInt8.reduceGT" = crate::builtin_simprocs::uint::exports::uint8_reduce_gt {
+        fn l_UInt8_reduceGT(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt8_reduceGT___boxed;
+        red_arg l_UInt8_reduceGT___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt8_reduceGT___redArg___boxed;
+    }
+    port "UInt8.reduceGE" = crate::builtin_simprocs::uint::exports::uint8_reduce_ge {
+        fn l_UInt8_reduceGE(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt8_reduceGE___boxed;
+        red_arg l_UInt8_reduceGE___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt8_reduceGE___redArg___boxed;
+    }
+    port "UInt8.reduceOfNatLT" = crate::builtin_simprocs::uint::exports::uint8_reduce_of_nat_lt {
+        fn l_UInt8_reduceOfNatLT(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt8_reduceOfNatLT___boxed;
+        red_arg l_UInt8_reduceOfNatLT___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt8_reduceOfNatLT___redArg___boxed;
+    }
+    port "UInt8.reduceOfNat" = crate::builtin_simprocs::uint::exports::uint8_reduce_of_nat {
+        fn l_UInt8_reduceOfNat(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt8_reduceOfNat___boxed;
+        red_arg l_UInt8_reduceOfNat___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt8_reduceOfNat___redArg___boxed;
+    }
+    port "UInt8.reduceToNat" = crate::builtin_simprocs::uint::exports::uint8_reduce_to_nat {
+        fn l_UInt8_reduceToNat(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt8_reduceToNat___boxed;
+        red_arg l_UInt8_reduceToNat___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt8_reduceToNat___redArg___boxed;
+    }
+    port "UInt16.reduceAdd" = crate::builtin_simprocs::uint::exports::uint16_reduce_add {
+        fn l_UInt16_reduceAdd(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt16_reduceAdd___boxed;
+        red_arg l_UInt16_reduceAdd___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt16_reduceAdd___redArg___boxed;
+    }
+    port "UInt16.reduceMul" = crate::builtin_simprocs::uint::exports::uint16_reduce_mul {
+        fn l_UInt16_reduceMul(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt16_reduceMul___boxed;
+        red_arg l_UInt16_reduceMul___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt16_reduceMul___redArg___boxed;
+    }
+    port "UInt16.reduceSub" = crate::builtin_simprocs::uint::exports::uint16_reduce_sub {
+        fn l_UInt16_reduceSub(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt16_reduceSub___boxed;
+        red_arg l_UInt16_reduceSub___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt16_reduceSub___redArg___boxed;
+    }
+    port "UInt16.reduceDiv" = crate::builtin_simprocs::uint::exports::uint16_reduce_div {
+        fn l_UInt16_reduceDiv(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt16_reduceDiv___boxed;
+        red_arg l_UInt16_reduceDiv___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt16_reduceDiv___redArg___boxed;
+    }
+    port "UInt16.reduceMod" = crate::builtin_simprocs::uint::exports::uint16_reduce_mod {
+        fn l_UInt16_reduceMod(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt16_reduceMod___boxed;
+        red_arg l_UInt16_reduceMod___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt16_reduceMod___redArg___boxed;
+    }
+    port "UInt16.reduceAnd" = crate::builtin_simprocs::uint::exports::uint16_reduce_and {
+        fn l_UInt16_reduceAnd(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt16_reduceAnd___boxed;
+        red_arg l_UInt16_reduceAnd___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt16_reduceAnd___redArg___boxed;
+    }
+    port "UInt16.reduceOr" = crate::builtin_simprocs::uint::exports::uint16_reduce_or {
+        fn l_UInt16_reduceOr(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt16_reduceOr___boxed;
+        red_arg l_UInt16_reduceOr___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt16_reduceOr___redArg___boxed;
+    }
+    port "UInt16.reduceXor" = crate::builtin_simprocs::uint::exports::uint16_reduce_xor {
+        fn l_UInt16_reduceXor(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt16_reduceXor___boxed;
+        red_arg l_UInt16_reduceXor___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt16_reduceXor___redArg___boxed;
+    }
+    port "UInt16.reduceShiftLeft" = crate::builtin_simprocs::uint::exports::uint16_reduce_shift_left {
+        fn l_UInt16_reduceShiftLeft(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt16_reduceShiftLeft___boxed;
+        red_arg l_UInt16_reduceShiftLeft___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt16_reduceShiftLeft___redArg___boxed;
+    }
+    port "UInt16.reduceShiftRight" = crate::builtin_simprocs::uint::exports::uint16_reduce_shift_right {
+        fn l_UInt16_reduceShiftRight(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt16_reduceShiftRight___boxed;
+        red_arg l_UInt16_reduceShiftRight___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt16_reduceShiftRight___redArg___boxed;
+    }
+    port "UInt16.reduceNot" = crate::builtin_simprocs::uint::exports::uint16_reduce_not {
+        fn l_UInt16_reduceNot(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt16_reduceNot___boxed;
+        red_arg l_UInt16_reduceNot___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt16_reduceNot___redArg___boxed;
+    }
+    port "UInt16.reduceLT" = crate::builtin_simprocs::uint::exports::uint16_reduce_lt {
+        fn l_UInt16_reduceLT(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt16_reduceLT___boxed;
+        red_arg l_UInt16_reduceLT___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt16_reduceLT___redArg___boxed;
+    }
+    port "UInt16.reduceLE" = crate::builtin_simprocs::uint::exports::uint16_reduce_le {
+        fn l_UInt16_reduceLE(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt16_reduceLE___boxed;
+        red_arg l_UInt16_reduceLE___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt16_reduceLE___redArg___boxed;
+    }
+    port "UInt16.reduceGT" = crate::builtin_simprocs::uint::exports::uint16_reduce_gt {
+        fn l_UInt16_reduceGT(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt16_reduceGT___boxed;
+        red_arg l_UInt16_reduceGT___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt16_reduceGT___redArg___boxed;
+    }
+    port "UInt16.reduceGE" = crate::builtin_simprocs::uint::exports::uint16_reduce_ge {
+        fn l_UInt16_reduceGE(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt16_reduceGE___boxed;
+        red_arg l_UInt16_reduceGE___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt16_reduceGE___redArg___boxed;
+    }
+    port "UInt16.reduceOfNatLT" = crate::builtin_simprocs::uint::exports::uint16_reduce_of_nat_lt {
+        fn l_UInt16_reduceOfNatLT(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt16_reduceOfNatLT___boxed;
+        red_arg l_UInt16_reduceOfNatLT___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt16_reduceOfNatLT___redArg___boxed;
+    }
+    port "UInt16.reduceOfNat" = crate::builtin_simprocs::uint::exports::uint16_reduce_of_nat {
+        fn l_UInt16_reduceOfNat(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt16_reduceOfNat___boxed;
+        red_arg l_UInt16_reduceOfNat___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt16_reduceOfNat___redArg___boxed;
+    }
+    port "UInt16.reduceToNat" = crate::builtin_simprocs::uint::exports::uint16_reduce_to_nat {
+        fn l_UInt16_reduceToNat(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt16_reduceToNat___boxed;
+        red_arg l_UInt16_reduceToNat___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt16_reduceToNat___redArg___boxed;
+    }
+    port "UInt32.reduceAdd" = crate::builtin_simprocs::uint::exports::uint32_reduce_add {
+        fn l_UInt32_reduceAdd(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt32_reduceAdd___boxed;
+        red_arg l_UInt32_reduceAdd___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt32_reduceAdd___redArg___boxed;
+    }
+    port "UInt32.reduceMul" = crate::builtin_simprocs::uint::exports::uint32_reduce_mul {
+        fn l_UInt32_reduceMul(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt32_reduceMul___boxed;
+        red_arg l_UInt32_reduceMul___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt32_reduceMul___redArg___boxed;
+    }
+    port "UInt32.reduceSub" = crate::builtin_simprocs::uint::exports::uint32_reduce_sub {
+        fn l_UInt32_reduceSub(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt32_reduceSub___boxed;
+        red_arg l_UInt32_reduceSub___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt32_reduceSub___redArg___boxed;
+    }
+    port "UInt32.reduceDiv" = crate::builtin_simprocs::uint::exports::uint32_reduce_div {
+        fn l_UInt32_reduceDiv(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt32_reduceDiv___boxed;
+        red_arg l_UInt32_reduceDiv___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt32_reduceDiv___redArg___boxed;
+    }
+    port "UInt32.reduceMod" = crate::builtin_simprocs::uint::exports::uint32_reduce_mod {
+        fn l_UInt32_reduceMod(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt32_reduceMod___boxed;
+        red_arg l_UInt32_reduceMod___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt32_reduceMod___redArg___boxed;
+    }
+    port "UInt32.reduceAnd" = crate::builtin_simprocs::uint::exports::uint32_reduce_and {
+        fn l_UInt32_reduceAnd(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt32_reduceAnd___boxed;
+        red_arg l_UInt32_reduceAnd___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt32_reduceAnd___redArg___boxed;
+    }
+    port "UInt32.reduceOr" = crate::builtin_simprocs::uint::exports::uint32_reduce_or {
+        fn l_UInt32_reduceOr(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt32_reduceOr___boxed;
+        red_arg l_UInt32_reduceOr___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt32_reduceOr___redArg___boxed;
+    }
+    port "UInt32.reduceXor" = crate::builtin_simprocs::uint::exports::uint32_reduce_xor {
+        fn l_UInt32_reduceXor(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt32_reduceXor___boxed;
+        red_arg l_UInt32_reduceXor___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt32_reduceXor___redArg___boxed;
+    }
+    port "UInt32.reduceShiftLeft" = crate::builtin_simprocs::uint::exports::uint32_reduce_shift_left {
+        fn l_UInt32_reduceShiftLeft(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt32_reduceShiftLeft___boxed;
+        red_arg l_UInt32_reduceShiftLeft___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt32_reduceShiftLeft___redArg___boxed;
+    }
+    port "UInt32.reduceShiftRight" = crate::builtin_simprocs::uint::exports::uint32_reduce_shift_right {
+        fn l_UInt32_reduceShiftRight(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt32_reduceShiftRight___boxed;
+        red_arg l_UInt32_reduceShiftRight___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt32_reduceShiftRight___redArg___boxed;
+    }
+    port "UInt32.reduceNot" = crate::builtin_simprocs::uint::exports::uint32_reduce_not {
+        fn l_UInt32_reduceNot(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt32_reduceNot___boxed;
+        red_arg l_UInt32_reduceNot___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt32_reduceNot___redArg___boxed;
+    }
+    port "UInt32.reduceLT" = crate::builtin_simprocs::uint::exports::uint32_reduce_lt {
+        fn l_UInt32_reduceLT(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt32_reduceLT___boxed;
+        red_arg l_UInt32_reduceLT___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt32_reduceLT___redArg___boxed;
+    }
+    port "UInt32.reduceLE" = crate::builtin_simprocs::uint::exports::uint32_reduce_le {
+        fn l_UInt32_reduceLE(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt32_reduceLE___boxed;
+        red_arg l_UInt32_reduceLE___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt32_reduceLE___redArg___boxed;
+    }
+    port "UInt32.reduceGT" = crate::builtin_simprocs::uint::exports::uint32_reduce_gt {
+        fn l_UInt32_reduceGT(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt32_reduceGT___boxed;
+        red_arg l_UInt32_reduceGT___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt32_reduceGT___redArg___boxed;
+    }
+    port "UInt32.reduceGE" = crate::builtin_simprocs::uint::exports::uint32_reduce_ge {
+        fn l_UInt32_reduceGE(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt32_reduceGE___boxed;
+        red_arg l_UInt32_reduceGE___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt32_reduceGE___redArg___boxed;
+    }
+    port "UInt32.reduceOfNatLT" = crate::builtin_simprocs::uint::exports::uint32_reduce_of_nat_lt {
+        fn l_UInt32_reduceOfNatLT(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt32_reduceOfNatLT___boxed;
+        red_arg l_UInt32_reduceOfNatLT___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt32_reduceOfNatLT___redArg___boxed;
+    }
+    port "UInt32.reduceOfNat" = crate::builtin_simprocs::uint::exports::uint32_reduce_of_nat {
+        fn l_UInt32_reduceOfNat(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt32_reduceOfNat___boxed;
+        red_arg l_UInt32_reduceOfNat___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt32_reduceOfNat___redArg___boxed;
+    }
+    port "UInt32.reduceToNat" = crate::builtin_simprocs::uint::exports::uint32_reduce_to_nat {
+        fn l_UInt32_reduceToNat(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt32_reduceToNat___boxed;
+        red_arg l_UInt32_reduceToNat___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt32_reduceToNat___redArg___boxed;
+    }
+    port "UInt64.reduceAdd" = crate::builtin_simprocs::uint::exports::uint64_reduce_add {
+        fn l_UInt64_reduceAdd(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt64_reduceAdd___boxed;
+        red_arg l_UInt64_reduceAdd___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt64_reduceAdd___redArg___boxed;
+    }
+    port "UInt64.reduceMul" = crate::builtin_simprocs::uint::exports::uint64_reduce_mul {
+        fn l_UInt64_reduceMul(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt64_reduceMul___boxed;
+        red_arg l_UInt64_reduceMul___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt64_reduceMul___redArg___boxed;
+    }
+    port "UInt64.reduceSub" = crate::builtin_simprocs::uint::exports::uint64_reduce_sub {
+        fn l_UInt64_reduceSub(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt64_reduceSub___boxed;
+        red_arg l_UInt64_reduceSub___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt64_reduceSub___redArg___boxed;
+    }
+    port "UInt64.reduceDiv" = crate::builtin_simprocs::uint::exports::uint64_reduce_div {
+        fn l_UInt64_reduceDiv(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt64_reduceDiv___boxed;
+        red_arg l_UInt64_reduceDiv___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt64_reduceDiv___redArg___boxed;
+    }
+    port "UInt64.reduceMod" = crate::builtin_simprocs::uint::exports::uint64_reduce_mod {
+        fn l_UInt64_reduceMod(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt64_reduceMod___boxed;
+        red_arg l_UInt64_reduceMod___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt64_reduceMod___redArg___boxed;
+    }
+    port "UInt64.reduceAnd" = crate::builtin_simprocs::uint::exports::uint64_reduce_and {
+        fn l_UInt64_reduceAnd(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt64_reduceAnd___boxed;
+        red_arg l_UInt64_reduceAnd___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt64_reduceAnd___redArg___boxed;
+    }
+    port "UInt64.reduceOr" = crate::builtin_simprocs::uint::exports::uint64_reduce_or {
+        fn l_UInt64_reduceOr(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt64_reduceOr___boxed;
+        red_arg l_UInt64_reduceOr___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt64_reduceOr___redArg___boxed;
+    }
+    port "UInt64.reduceXor" = crate::builtin_simprocs::uint::exports::uint64_reduce_xor {
+        fn l_UInt64_reduceXor(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt64_reduceXor___boxed;
+        red_arg l_UInt64_reduceXor___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt64_reduceXor___redArg___boxed;
+    }
+    port "UInt64.reduceShiftLeft" = crate::builtin_simprocs::uint::exports::uint64_reduce_shift_left {
+        fn l_UInt64_reduceShiftLeft(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt64_reduceShiftLeft___boxed;
+        red_arg l_UInt64_reduceShiftLeft___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt64_reduceShiftLeft___redArg___boxed;
+    }
+    port "UInt64.reduceShiftRight" = crate::builtin_simprocs::uint::exports::uint64_reduce_shift_right {
+        fn l_UInt64_reduceShiftRight(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt64_reduceShiftRight___boxed;
+        red_arg l_UInt64_reduceShiftRight___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt64_reduceShiftRight___redArg___boxed;
+    }
+    port "UInt64.reduceNot" = crate::builtin_simprocs::uint::exports::uint64_reduce_not {
+        fn l_UInt64_reduceNot(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt64_reduceNot___boxed;
+        red_arg l_UInt64_reduceNot___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt64_reduceNot___redArg___boxed;
+    }
+    port "UInt64.reduceLT" = crate::builtin_simprocs::uint::exports::uint64_reduce_lt {
+        fn l_UInt64_reduceLT(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt64_reduceLT___boxed;
+        red_arg l_UInt64_reduceLT___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt64_reduceLT___redArg___boxed;
+    }
+    port "UInt64.reduceLE" = crate::builtin_simprocs::uint::exports::uint64_reduce_le {
+        fn l_UInt64_reduceLE(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt64_reduceLE___boxed;
+        red_arg l_UInt64_reduceLE___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt64_reduceLE___redArg___boxed;
+    }
+    port "UInt64.reduceGT" = crate::builtin_simprocs::uint::exports::uint64_reduce_gt {
+        fn l_UInt64_reduceGT(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt64_reduceGT___boxed;
+        red_arg l_UInt64_reduceGT___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt64_reduceGT___redArg___boxed;
+    }
+    port "UInt64.reduceGE" = crate::builtin_simprocs::uint::exports::uint64_reduce_ge {
+        fn l_UInt64_reduceGE(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt64_reduceGE___boxed;
+        red_arg l_UInt64_reduceGE___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt64_reduceGE___redArg___boxed;
+    }
+    port "UInt64.reduceOfNatLT" = crate::builtin_simprocs::uint::exports::uint64_reduce_of_nat_lt {
+        fn l_UInt64_reduceOfNatLT(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt64_reduceOfNatLT___boxed;
+        red_arg l_UInt64_reduceOfNatLT___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt64_reduceOfNatLT___redArg___boxed;
+    }
+    port "UInt64.reduceOfNat" = crate::builtin_simprocs::uint::exports::uint64_reduce_of_nat {
+        fn l_UInt64_reduceOfNat(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt64_reduceOfNat___boxed;
+        red_arg l_UInt64_reduceOfNat___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt64_reduceOfNat___redArg___boxed;
+    }
+    port "UInt64.reduceToNat" = crate::builtin_simprocs::uint::exports::uint64_reduce_to_nat {
+        fn l_UInt64_reduceToNat(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_UInt64_reduceToNat___boxed;
+        red_arg l_UInt64_reduceToNat___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_UInt64_reduceToNat___redArg___boxed;
+    }
+    port "USize.reduceToNat" = crate::builtin_simprocs::uint::exports::usize_reduce_to_nat {
+        fn l_USize_reduceToNat(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_USize_reduceToNat___boxed;
+        red_arg l_USize_reduceToNat___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_USize_reduceToNat___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_simp_builtinsimprocs_util = "Lean.Meta.Tactic.Simp.BuiltinSimprocs.Util";
+    initializers runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Util, meta_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Util, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Util;
+    imports [
+        Lean_Meta_Tactic_Simp_Simproc: runtime_initialize_Lean_Meta_Tactic_Simp_Simproc, initialize_Lean_Meta_Tactic_Simp_Simproc;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_Simproc] meta [];
+    forward [
+        l_Lean_Meta_Simp_evalEqPropStep(O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.evalEqPropStep def (Object, UInt8, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Simp_evalEqPropStep___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.evalEqPropStep (boxed)
+        l_Lean_Meta_Simp_evalNePropStep(O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.evalNePropStep def (Object, UInt8, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Simp_evalNePropStep___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.evalNePropStep (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Meta.Simp.evalPropStep" = crate::builtin_simprocs::util::exports::eval_prop_step {
+        fn l_Lean_Meta_Simp_evalPropStep(x0: lean_types::lean::expr::Expr, x1: bool, x2: slot, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Meta_Simp_evalPropStep___boxed;
+        red_arg l_Lean_Meta_Simp_evalPropStep___redArg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_Meta_Simp_evalPropStep___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_meta_tactic_simp_main = "Lean.Meta.Tactic.Simp.Main";
     initializers runtime_initialize_Lean_Meta_Tactic_Simp_Main, meta_initialize_Lean_Meta_Tactic_Simp_Main, initialize_Lean_Meta_Tactic_Simp_Main;
     imports [
@@ -336,6 +1989,26 @@ lean_obj::export! {
     port "Lean.Meta.Simp.isEqnThmHypothesis" = crate::rewrite::exports::is_eqn_thm_hypothesis {
         fn l_Lean_Meta_Simp_isEqnThmHypothesis(x0: lean_types::lean::expr::Expr) -> bool;
         boxed l_Lean_Meta_Simp_isEqnThmHypothesis___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_simp_simpall = "Lean.Meta.Tactic.Simp.SimpAll";
+    initializers runtime_initialize_Lean_Meta_Tactic_Simp_SimpAll, meta_initialize_Lean_Meta_Tactic_Simp_SimpAll, initialize_Lean_Meta_Tactic_Simp_SimpAll;
+    imports [
+        Lean_Meta_Tactic_Simp_Main: runtime_initialize_Lean_Meta_Tactic_Simp_Main, initialize_Lean_Meta_Tactic_Simp_Main;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_Main] meta [];
+    forward [
+        l_Lean_Meta_SimpAll_main(O, O, O, O, O) -> O; // Lean.Meta.SimpAll.main def (@& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_SimpAll_main___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.SimpAll.main (boxed)
+    ];
+    aliases [];
+    globals [l_Lean_Meta_SimpAll_instInhabitedEntry, l_Lean_Meta_SimpAll_instInhabitedEntry_default];
+    scalar_globals [];
+    port "Lean.Meta.simpAll" = crate::simp_all::exports::simp_all {
+        fn l_Lean_Meta_simpAll(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::meta::tactic::simp::types::Context, x2: lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, x3: &lean_types::lean::meta::tactic::simp::types::Stats, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Prod<lean_types::Option<lean_types::lean::expr::MVarId>, lean_types::lean::meta::tactic::simp::types::Stats> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_simpAll___boxed;
     }
 }
 
@@ -963,5 +2636,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_meta_tactic_simp_main, lean_meta_tactic_simp_rewrite, lean_meta_tactic_simp_simpcongrtheorems, lean_meta_tactic_simp_simptheorems, lean_meta_tactic_simp_simproc, lean_meta_tactic_simp_types];
+    entry_points [lean_meta_tactic_simp_builtinsimprocs_array, lean_meta_tactic_simp_builtinsimprocs_char, lean_meta_tactic_simp_builtinsimprocs_core, lean_meta_tactic_simp_builtinsimprocs_ctoridx, lean_meta_tactic_simp_builtinsimprocs_fin, lean_meta_tactic_simp_builtinsimprocs_int, lean_meta_tactic_simp_builtinsimprocs_list, lean_meta_tactic_simp_builtinsimprocs_nat, lean_meta_tactic_simp_builtinsimprocs_sint, lean_meta_tactic_simp_builtinsimprocs_string, lean_meta_tactic_simp_builtinsimprocs_uint, lean_meta_tactic_simp_builtinsimprocs_util, lean_meta_tactic_simp_main, lean_meta_tactic_simp_rewrite, lean_meta_tactic_simp_simpall, lean_meta_tactic_simp_simpcongrtheorems, lean_meta_tactic_simp_simptheorems, lean_meta_tactic_simp_simproc, lean_meta_tactic_simp_types];
 }

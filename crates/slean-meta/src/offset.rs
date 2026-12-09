@@ -48,7 +48,19 @@ slean_core::static_name! {
     N_INST_HPOW = "instHPow";
 }
 
-/// `let_expr c a₁ … aₙ ← e`: the arguments when `e.cleanupAnnotations` is `c a₁ … aₙ`.
+/// `let_expr c a₁ … aₙ ← e`: `instantiateMVarsIfMVarApp e`, then the arguments when
+/// `e.cleanupAnnotations` is `c a₁ … aₙ`.
+fn let_expr_m(m: &mut MetaM<'_>, e: &Expr, c: &Name, n: usize) -> Option<Vec<Expr>> {
+    if e.get_app_fn().is_mvar() {
+        let e = m.instantiate_mvars(e.clone());
+        let_expr(&e, c, n)
+    } else {
+        let_expr(e, c, n)
+    }
+}
+
+/// `match_expr e with | c a₁ … aₙ => …`: the arguments when `e.cleanupAnnotations` is
+/// `c a₁ … aₙ`.
 fn let_expr(e: &Expr, c: &Name, n: usize) -> Option<Vec<Expr>> {
     let e = lc::expr::cleanup_annotations(e.clone());
     if lc::expr::is_app_of_arity(&e, c, Nat::small(n)) {
@@ -59,59 +71,65 @@ fn let_expr(e: &Expr, c: &Name, n: usize) -> Option<Vec<Expr>> {
 }
 
 /// `Structural.isInst… e` for a constant instance: `let_expr c ← e`.
-fn is_inst_const(e: &Expr, c: &Name) -> bool {
-    let_expr(e, c, 0).is_some()
+fn is_inst_const(m: &mut MetaM<'_>, e: &Expr, c: &Name) -> bool {
+    let_expr_m(m, e, c, 0).is_some()
 }
 
 /// `Structural.isInstH… e`: `let_expr instH… _ i ← e | false; isInst… i`.
-fn is_inst_h(e: &Expr, hc: &Name, n: usize, inner: impl Fn(&Expr) -> bool) -> bool {
-    match let_expr(e, hc, n) {
-        Some(args) => inner(&args[n - 1]),
+fn is_inst_h(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+    hc: &Name,
+    n: usize,
+    inner: impl Fn(&mut MetaM<'_>, &Expr) -> bool,
+) -> bool {
+    match let_expr_m(m, e, hc, n) {
+        Some(args) => inner(m, &args[n - 1]),
         None => false,
     }
 }
 
-fn is_inst_of_nat_nat(e: &Expr) -> bool {
-    let_expr(e, N_INST_OF_NAT_NAT.get(), 1).is_some()
+fn is_inst_of_nat_nat(m: &mut MetaM<'_>, e: &Expr) -> bool {
+    let_expr_m(m, e, N_INST_OF_NAT_NAT.get(), 1).is_some()
 }
-fn is_inst_add_nat(e: &Expr) -> bool {
-    is_inst_const(e, N_INST_ADD_NAT.get())
+fn is_inst_add_nat(m: &mut MetaM<'_>, e: &Expr) -> bool {
+    is_inst_const(m, e, N_INST_ADD_NAT.get())
 }
-fn is_inst_sub_nat(e: &Expr) -> bool {
-    is_inst_const(e, N_INST_SUB_NAT.get())
+fn is_inst_sub_nat(m: &mut MetaM<'_>, e: &Expr) -> bool {
+    is_inst_const(m, e, N_INST_SUB_NAT.get())
 }
-fn is_inst_mul_nat(e: &Expr) -> bool {
-    is_inst_const(e, N_INST_MUL_NAT.get())
+fn is_inst_mul_nat(m: &mut MetaM<'_>, e: &Expr) -> bool {
+    is_inst_const(m, e, N_INST_MUL_NAT.get())
 }
-fn is_inst_div_nat(e: &Expr) -> bool {
-    is_inst_const(e, N_NAT_INST_DIV.get())
+fn is_inst_div_nat(m: &mut MetaM<'_>, e: &Expr) -> bool {
+    is_inst_const(m, e, N_NAT_INST_DIV.get())
 }
-fn is_inst_mod_nat(e: &Expr) -> bool {
-    is_inst_const(e, N_NAT_INST_MOD.get())
+fn is_inst_mod_nat(m: &mut MetaM<'_>, e: &Expr) -> bool {
+    is_inst_const(m, e, N_NAT_INST_MOD.get())
 }
-fn is_inst_nat_pow_nat(e: &Expr) -> bool {
-    is_inst_const(e, N_INST_NAT_POW_NAT.get())
+fn is_inst_nat_pow_nat(m: &mut MetaM<'_>, e: &Expr) -> bool {
+    is_inst_const(m, e, N_INST_NAT_POW_NAT.get())
 }
-fn is_inst_pow_nat(e: &Expr) -> bool {
-    is_inst_h(e, N_INST_POW_NAT.get(), 2, is_inst_nat_pow_nat)
+fn is_inst_pow_nat(m: &mut MetaM<'_>, e: &Expr) -> bool {
+    is_inst_h(m, e, N_INST_POW_NAT.get(), 2, is_inst_nat_pow_nat)
 }
-fn is_inst_hadd_nat(e: &Expr) -> bool {
-    is_inst_h(e, N_INST_HADD.get(), 2, is_inst_add_nat)
+fn is_inst_hadd_nat(m: &mut MetaM<'_>, e: &Expr) -> bool {
+    is_inst_h(m, e, N_INST_HADD.get(), 2, is_inst_add_nat)
 }
-fn is_inst_hsub_nat(e: &Expr) -> bool {
-    is_inst_h(e, N_INST_HSUB.get(), 2, is_inst_sub_nat)
+fn is_inst_hsub_nat(m: &mut MetaM<'_>, e: &Expr) -> bool {
+    is_inst_h(m, e, N_INST_HSUB.get(), 2, is_inst_sub_nat)
 }
-fn is_inst_hmul_nat(e: &Expr) -> bool {
-    is_inst_h(e, N_INST_HMUL.get(), 2, is_inst_mul_nat)
+fn is_inst_hmul_nat(m: &mut MetaM<'_>, e: &Expr) -> bool {
+    is_inst_h(m, e, N_INST_HMUL.get(), 2, is_inst_mul_nat)
 }
-fn is_inst_hdiv_nat(e: &Expr) -> bool {
-    is_inst_h(e, N_INST_HDIV.get(), 2, is_inst_div_nat)
+fn is_inst_hdiv_nat(m: &mut MetaM<'_>, e: &Expr) -> bool {
+    is_inst_h(m, e, N_INST_HDIV.get(), 2, is_inst_div_nat)
 }
-fn is_inst_hmod_nat(e: &Expr) -> bool {
-    is_inst_h(e, N_INST_HMOD.get(), 2, is_inst_mod_nat)
+fn is_inst_hmod_nat(m: &mut MetaM<'_>, e: &Expr) -> bool {
+    is_inst_h(m, e, N_INST_HMOD.get(), 2, is_inst_mod_nat)
 }
-fn is_inst_hpow_nat(e: &Expr) -> bool {
-    is_inst_h(e, N_INST_HPOW.get(), 3, is_inst_pow_nat)
+fn is_inst_hpow_nat(m: &mut MetaM<'_>, e: &Expr) -> bool {
+    is_inst_h(m, e, N_INST_HPOW.get(), 3, is_inst_pow_nat)
 }
 
 /// `b ^ n` by squaring.
@@ -195,7 +213,7 @@ fn eval_nat_visit(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Nat>> {
     let div = |a: &Nat, b: &Nat| a.div(b);
     let modulo = |a: &Nat, b: &Nat| a.modulo(b);
     if is(&N_OF_NAT, 3) {
-        if !is_inst_of_nat_nat(&args[2]) {
+        if !is_inst_of_nat_nat(m, &args[2]) {
             return Ok(None);
         }
         return eval_nat(m, &args[1]);
@@ -207,14 +225,14 @@ fn eval_nat_visit(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Nat>> {
         return bin(m, &args[0], &args[1], add);
     }
     if is(&N_ADD, 4) {
-        return if is_inst_add_nat(&args[1]) {
+        return if is_inst_add_nat(m, &args[1]) {
             bin(m, &args[2], &args[3], add)
         } else {
             Ok(None)
         };
     }
     if is(&N_HADD, 6) {
-        return if is_inst_hadd_nat(&args[3]) {
+        return if is_inst_hadd_nat(m, &args[3]) {
             bin(m, &args[4], &args[5], add)
         } else {
             Ok(None)
@@ -224,14 +242,14 @@ fn eval_nat_visit(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Nat>> {
         return bin(m, &args[0], &args[1], sub);
     }
     if is(&N_SUB, 4) {
-        return if is_inst_sub_nat(&args[1]) {
+        return if is_inst_sub_nat(m, &args[1]) {
             bin(m, &args[2], &args[3], sub)
         } else {
             Ok(None)
         };
     }
     if is(&N_HSUB, 6) {
-        return if is_inst_hsub_nat(&args[3]) {
+        return if is_inst_hsub_nat(m, &args[3]) {
             bin(m, &args[4], &args[5], sub)
         } else {
             Ok(None)
@@ -241,14 +259,14 @@ fn eval_nat_visit(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Nat>> {
         return bin(m, &args[0], &args[1], mul);
     }
     if is(&N_MUL, 4) {
-        return if is_inst_mul_nat(&args[1]) {
+        return if is_inst_mul_nat(m, &args[1]) {
             bin(m, &args[2], &args[3], mul)
         } else {
             Ok(None)
         };
     }
     if is(&N_HMUL, 6) {
-        return if is_inst_hmul_nat(&args[3]) {
+        return if is_inst_hmul_nat(m, &args[3]) {
             bin(m, &args[4], &args[5], mul)
         } else {
             Ok(None)
@@ -258,14 +276,14 @@ fn eval_nat_visit(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Nat>> {
         return bin(m, &args[0], &args[1], div);
     }
     if is(&N_DIV, 4) {
-        return if is_inst_div_nat(&args[1]) {
+        return if is_inst_div_nat(m, &args[1]) {
             bin(m, &args[2], &args[3], div)
         } else {
             Ok(None)
         };
     }
     if is(&N_HDIV, 6) {
-        return if is_inst_hdiv_nat(&args[3]) {
+        return if is_inst_hdiv_nat(m, &args[3]) {
             bin(m, &args[4], &args[5], div)
         } else {
             Ok(None)
@@ -275,14 +293,14 @@ fn eval_nat_visit(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Nat>> {
         return bin(m, &args[0], &args[1], modulo);
     }
     if is(&N_MOD, 4) {
-        return if is_inst_mod_nat(&args[1]) {
+        return if is_inst_mod_nat(m, &args[1]) {
             bin(m, &args[2], &args[3], modulo)
         } else {
             Ok(None)
         };
     }
     if is(&N_HMOD, 6) {
-        return if is_inst_hmod_nat(&args[3]) {
+        return if is_inst_hmod_nat(m, &args[3]) {
             bin(m, &args[4], &args[5], modulo)
         } else {
             Ok(None)
@@ -292,21 +310,21 @@ fn eval_nat_visit(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Nat>> {
         return eval_pow(m, &args[0], &args[1]);
     }
     if is(&N_NAT_POW_POW, 4) {
-        return if is_inst_nat_pow_nat(&args[1]) {
+        return if is_inst_nat_pow_nat(m, &args[1]) {
             eval_pow(m, &args[2], &args[3])
         } else {
             Ok(None)
         };
     }
     if is(&N_POW, 5) {
-        return if is_inst_pow_nat(&args[2]) {
+        return if is_inst_pow_nat(m, &args[2]) {
             eval_pow(m, &args[3], &args[4])
         } else {
             Ok(None)
         };
     }
     if is(&N_HPOW, 6) {
-        return if is_inst_hpow_nat(&args[3]) {
+        return if is_inst_hpow_nat(m, &args[3]) {
             eval_pow(m, &args[4], &args[5])
         } else {
             Ok(None)

@@ -198,3 +198,7 @@ Lean.Meta.isConstructorApp = dec_level::exports::is_constructor_app
 Lean.Meta.isConstructorApp' = dec_level::exports::is_constructor_app_prime
 Lean.Meta.constructorApp? = dec_level::exports::constructor_app_q
 Lean.Meta.constructorApp'? = dec_level::exports::constructor_app_prime_q
+Lean.Meta.getCongrSimpKinds = congr_theorems::exports::get_congr_simp_kinds
+Lean.Meta.getCongrSimpKindsForArgZero = congr_theorems::exports::get_congr_simp_kinds_for_arg_zero
+Lean.Meta.mkHCongrWithArity = congr_theorems::exports::mk_hcongr_with_arity
+Lean.Meta.mkHCongr = congr_theorems::exports::mk_hcongr

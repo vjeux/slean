@@ -376,15 +376,15 @@ pub mod exports {
         LArray::from_vec(v.into_iter().map(lean_types::Boxed::new).collect())
     }
 
-    pub fn get_congr_simp_kinds(m: &mut MetaM<'_>, f: Expr, info: FunInfo) -> MetaResult<Kinds> {
-        Ok(kinds(super::get_congr_simp_kinds(m, &f, &info)?))
+    pub fn get_congr_simp_kinds(m: &mut MetaM<'_>, f: Expr, info: &FunInfo) -> MetaResult<Kinds> {
+        Ok(kinds(super::get_congr_simp_kinds(m, &f, info)?))
     }
     pub fn get_congr_simp_kinds_for_arg_zero(
         m: &mut MetaM<'_>,
-        info: FunInfo,
+        info: &FunInfo,
     ) -> MetaResult<Kinds> {
         let _ = m;
-        Ok(kinds(super::get_congr_simp_kinds_for_arg_zero(&info)))
+        Ok(kinds(super::get_congr_simp_kinds_for_arg_zero(info)))
     }
     pub fn mk_hcongr_with_arity(m: &mut MetaM<'_>, f: Expr, n: Nat) -> MetaResult<CongrTheorem> {
         super::mk_hcongr_with_arity(m, &f, n.to_u64().unwrap_or(u64::MAX) as usize)

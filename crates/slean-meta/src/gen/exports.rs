@@ -1123,6 +1123,82 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_meta_congrtheorems = "Lean.Meta.CongrTheorems";
+    initializers runtime_initialize_Lean_Meta_CongrTheorems, meta_initialize_Lean_Meta_CongrTheorems, initialize_Lean_Meta_CongrTheorems;
+    imports [
+        Lean_AddDecl: runtime_initialize_Lean_AddDecl, initialize_Lean_AddDecl;
+        Lean_ReservedNameAction: runtime_initialize_Lean_ReservedNameAction, initialize_Lean_ReservedNameAction;
+        Lean_Structure: runtime_initialize_Lean_Structure, initialize_Lean_Structure;
+        Lean_Meta_Tactic_Subst: runtime_initialize_Lean_Meta_Tactic_Subst, initialize_Lean_Meta_Tactic_Subst;
+        Lean_Meta_FunInfo: runtime_initialize_Lean_Meta_FunInfo, initialize_Lean_Meta_FunInfo;
+    ];
+    phases runtime [runtime_initialize_Lean_AddDecl, runtime_initialize_Lean_ReservedNameAction, runtime_initialize_Lean_Structure, runtime_initialize_Lean_Meta_Tactic_Subst, runtime_initialize_Lean_Meta_FunInfo] meta [];
+    forward [
+        l_Lean_Meta_CongrArgKind_cast_elim(O, u8, O, O) -> O; // Lean.Meta.CongrArgKind.cast.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Meta_CongrArgKind_cast_elim___boxed(O, O, O, O) -> O; // Lean.Meta.CongrArgKind.cast.elim (boxed)
+        l_Lean_Meta_CongrArgKind_cast_elim___redArg(O) -> O; // Lean.Meta.CongrArgKind.cast.elim._redArg def (@& TObject) : TObject
+        l_Lean_Meta_CongrArgKind_cast_elim___redArg___boxed(O) -> O; // Lean.Meta.CongrArgKind.cast.elim._redArg (boxed)
+        l_Lean_Meta_CongrArgKind_ctorElim(O, O, u8, O, O) -> O; // Lean.Meta.CongrArgKind.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Meta_CongrArgKind_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.CongrArgKind.ctorElim (boxed)
+        l_Lean_Meta_CongrArgKind_ctorElim___redArg(O) -> O; // Lean.Meta.CongrArgKind.ctorElim._redArg def (@& TObject) : TObject
+        l_Lean_Meta_CongrArgKind_ctorElim___redArg___boxed(O) -> O; // Lean.Meta.CongrArgKind.ctorElim._redArg (boxed)
+        l_Lean_Meta_CongrArgKind_eq_elim(O, u8, O, O) -> O; // Lean.Meta.CongrArgKind.eq.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Meta_CongrArgKind_eq_elim___boxed(O, O, O, O) -> O; // Lean.Meta.CongrArgKind.eq.elim (boxed)
+        l_Lean_Meta_CongrArgKind_eq_elim___redArg(O) -> O; // Lean.Meta.CongrArgKind.eq.elim._redArg def (@& TObject) : TObject
+        l_Lean_Meta_CongrArgKind_eq_elim___redArg___boxed(O) -> O; // Lean.Meta.CongrArgKind.eq.elim._redArg (boxed)
+        l_Lean_Meta_CongrArgKind_fixedNoParam_elim(O, u8, O, O) -> O; // Lean.Meta.CongrArgKind.fixedNoParam.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Meta_CongrArgKind_fixedNoParam_elim___boxed(O, O, O, O) -> O; // Lean.Meta.CongrArgKind.fixedNoParam.elim (boxed)
+        l_Lean_Meta_CongrArgKind_fixedNoParam_elim___redArg(O) -> O; // Lean.Meta.CongrArgKind.fixedNoParam.elim._redArg def (@& TObject) : TObject
+        l_Lean_Meta_CongrArgKind_fixedNoParam_elim___redArg___boxed(O) -> O; // Lean.Meta.CongrArgKind.fixedNoParam.elim._redArg (boxed)
+        l_Lean_Meta_CongrArgKind_fixed_elim(O, u8, O, O) -> O; // Lean.Meta.CongrArgKind.fixed.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Meta_CongrArgKind_fixed_elim___boxed(O, O, O, O) -> O; // Lean.Meta.CongrArgKind.fixed.elim (boxed)
+        l_Lean_Meta_CongrArgKind_fixed_elim___redArg(O) -> O; // Lean.Meta.CongrArgKind.fixed.elim._redArg def (@& TObject) : TObject
+        l_Lean_Meta_CongrArgKind_fixed_elim___redArg___boxed(O) -> O; // Lean.Meta.CongrArgKind.fixed.elim._redArg (boxed)
+        l_Lean_Meta_CongrArgKind_heq_elim(O, u8, O, O) -> O; // Lean.Meta.CongrArgKind.heq.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Meta_CongrArgKind_heq_elim___boxed(O, O, O, O) -> O; // Lean.Meta.CongrArgKind.heq.elim (boxed)
+        l_Lean_Meta_CongrArgKind_heq_elim___redArg(O) -> O; // Lean.Meta.CongrArgKind.heq.elim._redArg def (@& TObject) : TObject
+        l_Lean_Meta_CongrArgKind_heq_elim___redArg___boxed(O) -> O; // Lean.Meta.CongrArgKind.heq.elim._redArg (boxed)
+        l_Lean_Meta_CongrArgKind_subsingletonInst_elim(O, u8, O, O) -> O; // Lean.Meta.CongrArgKind.subsingletonInst.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Meta_CongrArgKind_subsingletonInst_elim___boxed(O, O, O, O) -> O; // Lean.Meta.CongrArgKind.subsingletonInst.elim (boxed)
+        l_Lean_Meta_CongrArgKind_subsingletonInst_elim___redArg(O) -> O; // Lean.Meta.CongrArgKind.subsingletonInst.elim._redArg def (@& TObject) : TObject
+        l_Lean_Meta_CongrArgKind_subsingletonInst_elim___redArg___boxed(O) -> O; // Lean.Meta.CongrArgKind.subsingletonInst.elim._redArg (boxed)
+        l_Lean_Meta_instBEqCongrArgKind_beq(u8, u8) -> u8; // Lean.Meta.instBEqCongrArgKind.beq def (UInt8, UInt8) : UInt8
+        l_Lean_Meta_instBEqCongrArgKind_beq___boxed(O, O) -> O; // Lean.Meta.instBEqCongrArgKind.beq (boxed)
+        l_Lean_Meta_instReprCongrArgKind_repr(u8, O) -> O; // Lean.Meta.instReprCongrArgKind.repr def (UInt8, @& TObject) : TObject
+        l_Lean_Meta_instReprCongrArgKind_repr___boxed(O, O) -> O; // Lean.Meta.instReprCongrArgKind.repr (boxed)
+        l_Lean_Meta_isHCongrReservedNameSuffix(O) -> u8; // Lean.Meta.isHCongrReservedNameSuffix def (Object) : UInt8
+        l_Lean_Meta_isHCongrReservedNameSuffix___boxed(O) -> O; // Lean.Meta.isHCongrReservedNameSuffix (boxed)
+        l_Lean_Meta_mkCongrSimpCore_x3f(O, O, O, u8, O, O, O, O) -> O; // Lean.Meta.mkCongrSimpCore? def (Object, Object, Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_mkCongrSimpCore_x3f___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.mkCongrSimpCore? (boxed)
+        l_Lean_Meta_mkCongrSimpForConst_x3f(O, O, O, O, O, O) -> O; // Lean.Meta.mkCongrSimpForConst? def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_mkCongrSimpForConst_x3f___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.mkCongrSimpForConst? (boxed)
+        l_Lean_Meta_mkCongrSimp_x3f(O, u8, O, O, O, O, O) -> O; // Lean.Meta.mkCongrSimp? def (Object, UInt8, TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_mkCongrSimp_x3f___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.mkCongrSimp? (boxed)
+        l_Lean_Meta_mkHCongrWithArityForConst_x3f(O, O, O, O, O, O, O) -> O; // Lean.Meta.mkHCongrWithArityForConst? def (TObject, TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_mkHCongrWithArityForConst_x3f___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.mkHCongrWithArityForConst? (boxed)
+    ];
+    aliases [l_Lean_Meta_congrSimpSuffix, l_Lean_Meta_hcongrThmSuffixBase, l_Lean_Meta_hcongrThmSuffixBasePrefix, l_Lean_Meta_instBEqCongrArgKind, l_Lean_Meta_instReprCongrArgKind];
+    globals [l_Lean_Meta_congrKindsExt];
+    scalar_globals [l_Lean_Meta_instInhabitedCongrArgKind: u8, l_Lean_Meta_instInhabitedCongrArgKind_default: u8];
+    port "Lean.Meta.getCongrSimpKinds" = crate::congr_theorems::exports::get_congr_simp_kinds {
+        fn l_Lean_Meta_getCongrSimpKinds(x0: lean_types::lean::expr::Expr, x1: &lean_types::lean::meta::basic::FunInfo, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::LArray<lean_types::Boxed<lean_types::lean::meta::congr_theorems::CongrArgKind>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_getCongrSimpKinds___boxed;
+    }
+    port "Lean.Meta.getCongrSimpKindsForArgZero" = crate::congr_theorems::exports::get_congr_simp_kinds_for_arg_zero {
+        fn l_Lean_Meta_getCongrSimpKindsForArgZero(x0: &lean_types::lean::meta::basic::FunInfo, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::Boxed<lean_types::lean::meta::congr_theorems::CongrArgKind>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_getCongrSimpKindsForArgZero___boxed;
+    }
+    port "Lean.Meta.mkHCongrWithArity" = crate::congr_theorems::exports::mk_hcongr_with_arity {
+        fn l_Lean_Meta_mkHCongrWithArity(x0: lean_types::lean::expr::Expr, x1: lean_obj::Nat, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::meta::congr_theorems::CongrTheorem via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_mkHCongrWithArity___boxed;
+    }
+    port "Lean.Meta.mkHCongr" = crate::congr_theorems::exports::mk_hcongr {
+        fn l_Lean_Meta_mkHCongr(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::congr_theorems::CongrTheorem via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_mkHCongr___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_meta_ctorrecognizer = "Lean.Meta.CtorRecognizer";
     initializers runtime_initialize_Lean_Meta_CtorRecognizer, meta_initialize_Lean_Meta_CtorRecognizer, initialize_Lean_Meta_CtorRecognizer;
     imports [
@@ -2023,5 +2099,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_meta_aclt, lean_meta_appbuilder, lean_meta_basic, lean_meta_ctorrecognizer, lean_meta_declevel, lean_meta_discrtree_basic, lean_meta_discrtree_main, lean_meta_discrtree_types, lean_meta_exprdefeq, lean_meta_getunfoldableconst, lean_meta_infertype, lean_meta_leveldefeq, lean_meta_litvalues, lean_meta_offset, lean_meta_synthinstance, lean_meta_whnf];
+    entry_points [lean_meta_aclt, lean_meta_appbuilder, lean_meta_basic, lean_meta_congrtheorems, lean_meta_ctorrecognizer, lean_meta_declevel, lean_meta_discrtree_basic, lean_meta_discrtree_main, lean_meta_discrtree_types, lean_meta_exprdefeq, lean_meta_getunfoldableconst, lean_meta_infertype, lean_meta_leveldefeq, lean_meta_litvalues, lean_meta_offset, lean_meta_synthinstance, lean_meta_whnf];
 }
