@@ -397,3 +397,131 @@ pub fn intros(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<(Vec<FVarId>, M
     }
     intro_n(m, mvar_id, n, List::nil(), false)
 }
+
+/// Exported entry points (Lean's ABI shapes; generated exports call these).
+pub mod exports {
+    use super::*;
+    use lean_obj::LArray;
+    use lean_obj::Nat;
+    use lean_types::Prod;
+    #[allow(unused_imports)]
+    use lean_types::prelude::*;
+
+    fn pair(r: (Vec<FVarId>, MVarId)) -> Prod<LArray<FVarId>, MVarId> {
+        Prod::new(LArray::from_vec(r.0), r.1)
+    }
+
+    pub fn intro_n_core(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        n: Nat,
+        given_names: List<Name>,
+        use_names_for_explicit_only: bool,
+        preserve_binder_names: bool,
+    ) -> MetaResult<Prod<LArray<FVarId>, MVarId>> {
+        crate::init_ports();
+        let n = calls::nat_to_usize(&n);
+        Ok(pair(super::intro_n_core(
+            m,
+            &mvar_id,
+            n,
+            given_names,
+            use_names_for_explicit_only,
+            preserve_binder_names,
+        )?))
+    }
+
+    pub fn intro_n(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        n: Nat,
+        given_names: List<Name>,
+        use_names_for_explicit_only: bool,
+    ) -> MetaResult<Prod<LArray<FVarId>, MVarId>> {
+        crate::init_ports();
+        let n = calls::nat_to_usize(&n);
+        Ok(pair(super::intro_n_core(
+            m,
+            &mvar_id,
+            n,
+            given_names,
+            use_names_for_explicit_only,
+            false,
+        )?))
+    }
+
+    pub fn intro_np(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        n: Nat,
+    ) -> MetaResult<Prod<LArray<FVarId>, MVarId>> {
+        crate::init_ports();
+        let n = calls::nat_to_usize(&n);
+        Ok(pair(super::intro_np(m, &mvar_id, n)?))
+    }
+
+    pub fn intro(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        name: Name,
+    ) -> MetaResult<Prod<FVarId, MVarId>> {
+        crate::init_ports();
+        let (f, g) = super::intro(m, &mvar_id, name)?;
+        Ok(Prod::new(f, g))
+    }
+
+    pub fn intro1_core(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        preserve_binder_names: bool,
+    ) -> MetaResult<Prod<FVarId, MVarId>> {
+        crate::init_ports();
+        let (f, g) = super::intro1_core(m, &mvar_id, preserve_binder_names)?;
+        Ok(Prod::new(f, g))
+    }
+
+    pub fn intro1(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<Prod<FVarId, MVarId>> {
+        crate::init_ports();
+        let (f, g) = super::intro1(m, &mvar_id)?;
+        Ok(Prod::new(f, g))
+    }
+
+    pub fn intro1p(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<Prod<FVarId, MVarId>> {
+        crate::init_ports();
+        let (f, g) = super::intro1p(m, &mvar_id)?;
+        Ok(Prod::new(f, g))
+    }
+
+    pub fn intro1_underscore(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
+        crate::init_ports();
+        super::intro1_underscore(m, &mvar_id)
+    }
+
+    pub fn get_intros_size(e: &Expr) -> Nat {
+        crate::init_ports();
+        Nat::small(super::get_intros_size(e))
+    }
+
+    pub fn intros(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<Prod<LArray<FVarId>, MVarId>> {
+        crate::init_ports();
+        Ok(pair(super::intros(m, &mvar_id)?))
+    }
+
+    pub fn mk_fresh_binder_name_for_tactic_core(
+        m: &mut MetaM<'_>,
+        lctx: &LocalContext,
+        binder_name: Name,
+        hygienic: bool,
+    ) -> MetaResult<Name> {
+        crate::init_ports();
+        super::mk_fresh_binder_name_for_tactic_core(m, lctx, binder_name, hygienic)
+    }
+
+    pub fn mk_fresh_binder_name_for_tactic(
+        m: &mut MetaM<'_>,
+        binder_name: Name,
+    ) -> MetaResult<Name> {
+        crate::init_ports();
+        super::mk_fresh_binder_name_for_tactic(m, binder_name)
+    }
+}

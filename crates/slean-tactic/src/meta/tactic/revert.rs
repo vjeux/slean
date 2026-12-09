@@ -173,3 +173,57 @@ pub fn revert_all(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<MVarId> {
         Ok(g)
     })
 }
+
+/// Exported entry points (Lean's ABI shapes; generated exports call these).
+pub mod exports {
+    use super::*;
+    use lean_obj::LArray;
+    use lean_types::Prod;
+    #[allow(unused_imports)]
+    use lean_types::prelude::*;
+
+    fn pair(r: (Vec<FVarId>, MVarId)) -> Prod<LArray<FVarId>, MVarId> {
+        Prod::new(LArray::from_vec(r.0), r.1)
+    }
+
+    pub fn revert(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        fvar_ids: LArray<FVarId>,
+        preserve_order: bool,
+        clear_aux_decls_instead_of_revert: bool,
+    ) -> MetaResult<Prod<LArray<FVarId>, MVarId>> {
+        crate::init_ports();
+        let ids: Vec<FVarId> = fvar_ids.iter().cloned().collect();
+        Ok(pair(super::revert(
+            m,
+            &mvar_id,
+            &ids,
+            preserve_order,
+            clear_aux_decls_instead_of_revert,
+        )?))
+    }
+
+    pub fn revert_after(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        fvar_id: FVarId,
+    ) -> MetaResult<Prod<LArray<FVarId>, MVarId>> {
+        crate::init_ports();
+        Ok(pair(super::revert_after(m, &mvar_id, &fvar_id)?))
+    }
+
+    pub fn revert_from(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        fvar_id: FVarId,
+    ) -> MetaResult<Prod<LArray<FVarId>, MVarId>> {
+        crate::init_ports();
+        Ok(pair(super::revert_from(m, &mvar_id, &fvar_id)?))
+    }
+
+    pub fn revert_all(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
+        crate::init_ports();
+        super::revert_all(m, &mvar_id)
+    }
+}

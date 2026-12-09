@@ -38,3 +38,20 @@ pub fn rename(
         }
     })
 }
+
+/// Exported entry points (Lean's ABI shapes; generated exports call these).
+pub mod exports {
+    use super::*;
+    #[allow(unused_imports)]
+    use lean_types::prelude::*;
+
+    pub fn rename(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        fvar_id: FVarId,
+        user_name_new: Name,
+    ) -> MetaResult<MVarId> {
+        crate::init_ports();
+        super::rename(m, &mvar_id, &fvar_id, user_name_new)
+    }
+}

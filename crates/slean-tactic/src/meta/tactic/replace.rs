@@ -440,3 +440,65 @@ pub fn clear_value(m: &mut MetaM<'_>, mvar_id: &MVarId, fvar_id: &FVarId) -> Met
     })?;
     Ok(g)
 }
+
+/// Exported entry points (Lean's ABI shapes; generated exports call these).
+pub mod exports {
+    use super::*;
+    #[allow(unused_imports)]
+    use lean_types::prelude::*;
+
+    pub fn replace_target_eq(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        target_new: Expr,
+        eq_proof: Expr,
+    ) -> MetaResult<MVarId> {
+        crate::init_ports();
+        super::replace_target_eq(m, &mvar_id, target_new, eq_proof)
+    }
+
+    pub fn replace_target_def_eq(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        target_new: Expr,
+    ) -> MetaResult<MVarId> {
+        crate::init_ports();
+        super::replace_target_def_eq(m, &mvar_id, target_new)
+    }
+
+    pub fn replace_local_decl_def_eq(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        fvar_id: FVarId,
+        type_new: Expr,
+    ) -> MetaResult<MVarId> {
+        crate::init_ports();
+        super::replace_local_decl_def_eq(m, &mvar_id, &fvar_id, type_new)
+    }
+
+    pub fn change(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        target_new: Expr,
+        check_def_eq: bool,
+    ) -> MetaResult<MVarId> {
+        crate::init_ports();
+        super::change(m, &mvar_id, target_new, check_def_eq)
+    }
+
+    pub fn change_local_decl(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        fvar_id: FVarId,
+        type_new: Expr,
+        check_def_eq: bool,
+    ) -> MetaResult<MVarId> {
+        crate::init_ports();
+        super::change_local_decl(m, &mvar_id, &fvar_id, type_new, check_def_eq)
+    }
+
+    pub fn clear_value(m: &mut MetaM<'_>, mvar_id: MVarId, fvar_id: FVarId) -> MetaResult<MVarId> {
+        crate::init_ports();
+        super::clear_value(m, &mvar_id, &fvar_id)
+    }
+}

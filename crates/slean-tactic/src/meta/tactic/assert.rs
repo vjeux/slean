@@ -314,3 +314,57 @@ fn decl_user_name(d: &LocalDecl) -> Name {
         _ => unreachable!(),
     }
 }
+
+/// Exported entry points (Lean's ABI shapes; generated exports call these).
+pub mod exports {
+    use super::*;
+    use lean_types::Prod;
+    #[allow(unused_imports)]
+    use lean_types::prelude::*;
+
+    pub fn assert(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        name: Name,
+        ty: Expr,
+        val: Expr,
+    ) -> MetaResult<MVarId> {
+        crate::init_ports();
+        super::assert(m, &mvar_id, name, ty, val)
+    }
+
+    pub fn note(
+        m: &mut MetaM<'_>,
+        g: MVarId,
+        h: Name,
+        v: Expr,
+        t: lean_types::Option<Expr>,
+    ) -> MetaResult<Prod<FVarId, MVarId>> {
+        crate::init_ports();
+        let (f, g) = super::note(m, &g, h, v, t.get().cloned())?;
+        Ok(Prod::new(f, g))
+    }
+
+    pub fn define(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        name: Name,
+        ty: Expr,
+        val: Expr,
+    ) -> MetaResult<MVarId> {
+        crate::init_ports();
+        super::define(m, &mvar_id, name, ty, val)
+    }
+
+    pub fn assert_ext(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        name: Name,
+        ty: Expr,
+        val: Expr,
+        h_name: Name,
+    ) -> MetaResult<MVarId> {
+        crate::init_ports();
+        super::assert_ext(m, &mvar_id, name, ty, val, h_name)
+    }
+}

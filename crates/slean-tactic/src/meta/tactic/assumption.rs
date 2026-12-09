@@ -52,3 +52,31 @@ pub fn assumption(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<()> {
     }
     Ok(())
 }
+
+/// Exported entry points (Lean's ABI shapes; generated exports call these).
+pub mod exports {
+    use super::*;
+    #[allow(unused_imports)]
+    use lean_types::prelude::*;
+
+    pub fn find_local_decl_with_type_q(
+        m: &mut MetaM<'_>,
+        ty: Expr,
+    ) -> MetaResult<lean_types::Option<FVarId>> {
+        crate::init_ports();
+        Ok(match super::find_local_decl_with_type(m, &ty)? {
+            Some(f) => lean_types::Option::some(f),
+            None => lean_types::Option::none(),
+        })
+    }
+
+    pub fn assumption_core(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
+        crate::init_ports();
+        super::assumption_core(m, &mvar_id)
+    }
+
+    pub fn assumption(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<()> {
+        crate::init_ports();
+        super::assumption(m, &mvar_id)
+    }
+}

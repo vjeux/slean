@@ -392,3 +392,116 @@ pub fn is_subsingleton(m: &mut MetaM<'_>, g: &MVarId) -> MetaResult<bool> {
         |_, _| Ok(false),
     )
 }
+
+/// Exported entry points (Lean's ABI shapes; generated exports call these).
+pub mod exports {
+    use super::*;
+    use lean_obj::LArray;
+    #[allow(unused_imports)]
+    use lean_types::prelude::*;
+
+    pub fn get_tag(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<Name> {
+        crate::init_ports();
+        super::get_tag(m, &mvar_id)
+    }
+
+    pub fn set_tag(m: &mut MetaM<'_>, mvar_id: MVarId, tag: Name) -> MetaResult<()> {
+        crate::init_ports();
+        super::set_tag(m, &mvar_id, tag);
+        Ok(())
+    }
+
+    pub fn append_tag(tag: Name, suffix: &Name) -> Name {
+        crate::init_ports();
+        super::append_tag(&tag, suffix)
+    }
+
+    pub fn append_tag_suffix(m: &mut MetaM<'_>, mvar_id: MVarId, suffix: &Name) -> MetaResult<()> {
+        crate::init_ports();
+        super::append_tag_suffix(m, &mvar_id, suffix)
+    }
+
+    pub fn mk_fresh_expr_synthetic_opaque_mvar(
+        m: &mut MetaM<'_>,
+        ty: Expr,
+        tag: Name,
+    ) -> MetaResult<Expr> {
+        crate::init_ports();
+        super::mk_fresh_expr_synthetic_opaque_mvar(m, ty, tag)
+    }
+
+    pub fn mk_tactic_ex_msg(tactic_name: Name, mvar_id: MVarId, msg: MessageData) -> MessageData {
+        crate::init_ports();
+        super::mk_tactic_ex_msg(&tactic_name, &mvar_id, &msg)
+    }
+
+    pub fn check_not_assigned(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        tactic_name: Name,
+    ) -> MetaResult<()> {
+        crate::init_ports();
+        super::check_not_assigned(m, &mvar_id, &tactic_name)
+    }
+
+    pub fn get_type(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<Expr> {
+        crate::init_ports();
+        super::get_type(m, &mvar_id)
+    }
+
+    pub fn get_type_prime(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<Expr> {
+        crate::init_ports();
+        super::get_type_prime(m, &mvar_id)
+    }
+
+    pub fn admit(m: &mut MetaM<'_>, mvar_id: MVarId, synthetic: bool) -> MetaResult<()> {
+        crate::init_ports();
+        super::admit(m, &mvar_id, synthetic)
+    }
+
+    pub fn head_beta_type(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<()> {
+        crate::init_ports();
+        super::head_beta_type(m, &mvar_id)
+    }
+
+    pub fn get_nondep_prop_hyps(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<LArray<FVarId>> {
+        crate::init_ports();
+        Ok(LArray::from_vec(super::get_nondep_prop_hyps(m, &mvar_id)?))
+    }
+
+    pub fn exactly_one(
+        m: &mut MetaM<'_>,
+        mvar_ids: &List<MVarId>,
+        msg: MessageData,
+    ) -> MetaResult<MVarId> {
+        crate::init_ports();
+        super::exactly_one(m, mvar_ids, Some(&msg))
+    }
+
+    pub fn ensure_at_most_one(
+        m: &mut MetaM<'_>,
+        mvar_ids: &List<MVarId>,
+        msg: MessageData,
+    ) -> MetaResult<lean_types::Option<MVarId>> {
+        crate::init_ports();
+        Ok(match super::ensure_at_most_one(m, mvar_ids, Some(&msg))? {
+            Some(g) => lean_types::Option::some(g),
+            None => lean_types::Option::none(),
+        })
+    }
+
+    pub fn get_prop_hyps(m: &mut MetaM<'_>) -> MetaResult<LArray<FVarId>> {
+        crate::init_ports();
+        Ok(LArray::from_vec(super::get_prop_hyps(m)?))
+    }
+
+    pub fn infer_instance(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<()> {
+        crate::init_ports();
+        super::infer_instance(m, &mvar_id)
+    }
+
+    pub fn is_subsingleton(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<bool> {
+        crate::init_ports();
+        super::is_subsingleton(m, &g)
+    }
+}

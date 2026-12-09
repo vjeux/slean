@@ -130,3 +130,43 @@ pub fn try_clear_many_prime(
         Ok((g, cleared))
     })
 }
+
+/// Exported entry points (Lean's ABI shapes; generated exports call these).
+pub mod exports {
+    use super::*;
+    use lean_obj::LArray;
+    use lean_types::Prod;
+    #[allow(unused_imports)]
+    use lean_types::prelude::*;
+
+    pub fn clear(m: &mut MetaM<'_>, mvar_id: MVarId, fvar_id: FVarId) -> MetaResult<MVarId> {
+        crate::init_ports();
+        super::clear(m, &mvar_id, &fvar_id)
+    }
+
+    pub fn try_clear(m: &mut MetaM<'_>, mvar_id: MVarId, fvar_id: FVarId) -> MetaResult<MVarId> {
+        crate::init_ports();
+        super::try_clear(m, &mvar_id, &fvar_id)
+    }
+
+    pub fn try_clear_many(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        fvar_ids: &LArray<FVarId>,
+    ) -> MetaResult<MVarId> {
+        crate::init_ports();
+        let ids: Vec<FVarId> = fvar_ids.iter().cloned().collect();
+        super::try_clear_many(m, &mvar_id, &ids)
+    }
+
+    pub fn try_clear_many_prime(
+        m: &mut MetaM<'_>,
+        goal: MVarId,
+        fvar_ids: LArray<FVarId>,
+    ) -> MetaResult<Prod<MVarId, LArray<FVarId>>> {
+        crate::init_ports();
+        let ids: Vec<FVarId> = fvar_ids.iter().cloned().collect();
+        let (g, rest) = super::try_clear_many_prime(m, &goal, &ids)?;
+        Ok(Prod::new(g, LArray::from_vec(rest)))
+    }
+}
