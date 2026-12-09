@@ -2,6 +2,7 @@
 pub mod basic;
 pub mod builtin_tactic;
 pub mod conv;
+pub mod decide;
 pub mod elab_term;
 pub mod generalize;
 pub mod induction;

@@ -2,6 +2,7 @@
 pub mod acyclic;
 pub mod apply;
 pub mod assumption;
+pub mod aux_lemma;
 pub mod clear;
 pub mod contradiction;
 pub mod delta;

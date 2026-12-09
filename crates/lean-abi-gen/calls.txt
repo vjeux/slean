@@ -246,3 +246,7 @@ Lean.Meta.Tactic.Grind.Internalize
 Lean.Meta.Tactic.Simp.Main
 Lean.Meta.Tactic.Simp.Types
 Lean.DocString.Links
+Lean.Elab.Tactic.Decide
+Lean.Meta.Native
+Lean.Meta.Tactic.AuxLemma
+Lean.Util.CollectLevelParams

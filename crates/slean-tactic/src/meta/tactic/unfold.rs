@@ -25,7 +25,7 @@ pub fn unfold_target(m: &mut MetaM<'_>, mvar_id: &MVarId, decl_name: &Name) -> M
         let target = m.instantiate_mvars(ty);
         let r =
             lean_calls::lean::meta::tactic::unfold::unfold(m, target.clone(), decl_name.clone())?;
-        if calls::expr_equal(r.expr(), &target) {
+        if calls::expr_eqv(r.expr(), &target) {
             let msg = m!(
                 "Tactic `unfold` failed to unfold `",
                 calls::message_data_of_const_name(decl_name),
@@ -54,7 +54,7 @@ pub fn unfold_local_decl(
         let ty = m.get_fvar_decl(fvar_id)?.type_().clone();
         let ity = m.instantiate_mvars(ty.clone());
         let r = lean_calls::lean::meta::tactic::unfold::unfold(m, ity, decl_name.clone())?;
-        if calls::expr_equal(r.expr(), &ty) {
+        if calls::expr_eqv(r.expr(), &ty) {
             let msg = m!(
                 "Tactic `unfold` failed to unfold `",
                 calls::message_data_of_const_name(decl_name),
@@ -95,7 +95,7 @@ pub fn zeta_delta_target(
             target.clone(),
             LArray::from_vec(vec![decl_fvar_id.clone()]),
         )?;
-        if calls::expr_equal(&t2, &target) {
+        if calls::expr_eqv(&t2, &target) {
             let msg = m!(
                 "Tactic `unfold` failed to unfold `",
                 Expr::fvar(decl_fvar_id.clone()),
@@ -123,7 +123,7 @@ pub fn zeta_delta_local_decl(
             ity,
             LArray::from_vec(vec![decl_fvar_id.clone()]),
         )?;
-        if calls::expr_equal(&t2, &ty) {
+        if calls::expr_eqv(&t2, &ty) {
             let msg = m!(
                 "Tactic `unfold` failed to unfold `",
                 Expr::fvar(fvar_id.clone()),

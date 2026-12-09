@@ -1295,3 +1295,36 @@ pub fn forall_meta_telescope(
 pub fn ctor_val_name(c: &lean_types::lean::declaration::ConstructorVal) -> Name {
     c.view().to_constant_val.view().name.clone()
 }
+
+/// `TransparencyMode.lt a b`.
+pub fn transparency_lt(
+    a: slean_meta::basic::TransparencyMode,
+    b: slean_meta::basic::TransparencyMode,
+) -> bool {
+    use slean_meta::basic::TransparencyMode as T;
+    match (a, b) {
+        (_, T::None) => false,
+        (T::None, _) => true,
+        (_, T::Reducible) => false,
+        (T::Reducible, _) => true,
+        (_, T::Instances) => false,
+        (T::Instances, _) => true,
+        (_, T::Implicit) => false,
+        (T::Implicit, _) => true,
+        (T::Default, T::All) => true,
+        _ => false,
+    }
+}
+
+/// `withAtLeastTransparency mode x`.
+pub fn with_at_least_transparency<R>(
+    m: &mut MetaM<'_>,
+    mode: slean_meta::basic::TransparencyMode,
+    x: impl FnOnce(&mut MetaM<'_>) -> R,
+) -> R {
+    if transparency_lt(m.transparency(), mode) {
+        m.with_transparency(mode, x)
+    } else {
+        x(m)
+    }
+}

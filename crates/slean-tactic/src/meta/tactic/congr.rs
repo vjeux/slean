@@ -308,7 +308,7 @@ pub mod exports {
     pub fn congr_n(
         m: &mut MetaM<'_>,
         g: MVarId,
-        depth: Nat,
+        depth: &Nat,
         close_pre: bool,
         close_post: bool,
     ) -> MetaResult<List<MVarId>> {

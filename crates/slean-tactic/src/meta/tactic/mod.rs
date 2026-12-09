@@ -11,6 +11,7 @@ pub mod constructor;
 pub mod contradiction;
 pub mod delta;
 pub mod elim_info;
+pub mod expose_names;
 pub mod fvar_subst;
 pub mod generalize;
 pub mod induction;

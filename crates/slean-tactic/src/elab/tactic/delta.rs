@@ -61,7 +61,7 @@ pub fn delta_local_decl(
         _ => unreachable!(),
     };
     let type_new = delta_expand(meta(t), ty.clone(), decl_names)?;
-    if calls::expr_equal(&type_new, &ty) {
+    if calls::expr_eqv(&type_new, &ty) {
         let msg = m!(
             "did not delta reduce ",
             names_message(decl_names),
@@ -80,7 +80,7 @@ pub fn delta_target(t: &mut TacticM<'_>, decl_names: &[Name]) -> TacticResult<()
     let g = get_main_goal(t)?;
     let target = get_main_target(t)?;
     let target_new = delta_expand(meta(t), target.clone(), decl_names)?;
-    if calls::expr_equal(&target_new, &target) {
+    if calls::expr_eqv(&target_new, &target) {
         let msg = m!("did not delta reduce ", names_message(decl_names));
         return throw_tactic_ex(meta(t), NAME_DELTA.get(), &g, Some(&msg));
     }

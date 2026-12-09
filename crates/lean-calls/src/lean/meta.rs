@@ -26,6 +26,7 @@ pub mod lit_values;
 pub mod r#match;
 pub mod match_util;
 pub mod nat_inst_testers;
+pub mod native;
 pub mod offset;
 pub mod recursor_info;
 pub mod reduce;

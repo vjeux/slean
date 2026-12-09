@@ -3,9 +3,12 @@
 pub mod basic;
 pub mod builtin_tactic;
 pub mod change;
+pub mod congr;
 pub mod conv;
+pub mod decide;
 pub mod delta;
 pub mod elab_term;
+pub mod expose_names;
 pub mod false_or_by_contra;
 pub mod generalize;
 pub mod guard;

@@ -92,7 +92,8 @@ fn to_match_kind(stx: &Syntax, base: &str) -> Option<MatchKind> {
 /// `MatchKind.isEq a b`.
 pub fn match_kind_is_eq(m: &mut MetaM<'_>, mk: MatchKind, a: &Expr, b: &Expr) -> MetaResult<bool> {
     match mk {
-        MatchKind::Syntactic => Ok(calls::expr_equal(
+        // `==` on `Expr` is `Expr.eqv`.
+        MatchKind::Syntactic => Ok(calls::expr_eqv(
             &lean_calls::lean::expr::consume_m_data(a),
             &lean_calls::lean::expr::consume_m_data(b),
         )),
@@ -251,7 +252,13 @@ pub fn eval_guard_hyp(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         };
         let (dty, dval) = match decl.view() {
             LocalDeclView::Cdecl { r#type, .. } => (r#type.clone(), None),
-            LocalDeclView::Ldecl { r#type, value, .. } => (r#type.clone(), Some(value.clone())),
+            // `value?`: a nondependent `let` (a `have`) has none.
+            LocalDeclView::Ldecl {
+                r#type,
+                value,
+                nondep,
+                ..
+            } => (r#type.clone(), (!nondep).then(|| value.clone())),
             _ => unreachable!(),
         };
         if let Some((c, p)) = opt_pair(&ty_group) {
@@ -320,6 +327,21 @@ pub mod exports {
     }
 
     pub fn eval_guard_hyp(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_guard_hyp(t, &stx)
+    }
+
+    pub fn eval_guard_expr_conv(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_guard_expr(t, &stx)
+    }
+
+    pub fn eval_guard_target_conv(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_guard_target(t, &stx)
+    }
+
+    pub fn eval_guard_hyp_conv(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_guard_hyp(t, &stx)
     }

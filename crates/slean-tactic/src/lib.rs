@@ -74,6 +74,9 @@ pub fn init_ports() {
         elab::tactic::rewrite::init();
         elab::tactic::split::init();
         elab::tactic::guard::init();
+        elab::tactic::congr::init();
+        elab::tactic::decide::init();
+        meta::tactic::expose_names::init();
     });
 }
 
