@@ -25,7 +25,7 @@ slean-compiler ports Lean's code generator (`Lean/Compiler/LCNF`, `Lean/Compiler
 
 | Req | Test | Kind |
 |---|---|---|
-| FR1 | `xtask compiler-diff` (control: `ReduceArityHygiene.lean` differs on a build whose `_redArg` name skips `Name.append`'s macro scopes) | integration |
+| FR1 | `xtask compiler-diff` (control: `ReduceArityHygiene.lean` differs on a build whose `_redArg` name skips `Name.append`'s macro scopes; `LambdaLiftingNameReset.lean` on a build whose lambda-lifting counter does not restart); `oracle slean-tests` (tests/lean/compiler/specialize_traces.lean: the specializer's traces) | integration |
 | FR2 | `xtask compiler-diff` (sharing shows in `.olean` bytes); `oracle lean-tests` with the batch's modules in `--rust-check` while porting | integration |
 | FR3 | `xtask compiler-diff` | integration |
 | FR4 | `oracle lean-tests` with each batch's modules in `--rust-check` | integration |

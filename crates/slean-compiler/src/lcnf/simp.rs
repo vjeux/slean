@@ -88,7 +88,7 @@ impl CtorInfo {
 
 /// A `Name` keyed by Lean's equality.
 #[derive(Clone)]
-struct NameKey(Name);
+pub(crate) struct NameKey(pub(crate) Name);
 
 impl PartialEq for NameKey {
     fn eq(&self, o: &Self) -> bool {
@@ -210,7 +210,7 @@ fn nat(n: &Nat) -> usize {
 }
 
 /// `getConfig`'s field, from CompilerM's context.
-fn config_options(
+pub(crate) fn config_options(
     m: &CompilerM<'_>,
 ) -> lean_types::lean::compiler::lcnf::config_options::ConfigOptions {
     m.ctx().config().clone()

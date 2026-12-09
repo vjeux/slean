@@ -96,9 +96,24 @@ pub fn compute_spec_entries(
     auto_specialize: Obj,
     already_specialized: &LArray<lean_types::Boxed<bool>>,
 ) -> Res<LArray<SpecEntry>> {
-    use lean_calls::lean::compiler::specialize as attr;
     let auto = Closure::from_obj(auto_specialize);
+    let mut auto_fn = |name: &Name, spec_args: &lean_types::Option<LArray<lean_obj::Nat>>| {
+        auto.apply(vec![name.clone().into_obj(), spec_args.clone().into_obj()])
+            .unbox()
+            .is_some_and(|b| b != 0)
+    };
     let already = |i: usize| already_specialized.get(i).map(|b| b.get()).unwrap_or(false);
+    compute_spec_entries_with(m, &decls, &mut auto_fn, &already)
+}
+
+/// `computeSpecEntries` with Rust `autoSpecialize` and `alreadySpecialized`.
+pub(crate) fn compute_spec_entries_with(
+    m: &mut CompilerM<'_>,
+    decls: &LArray<Decl>,
+    auto_fn: &mut dyn FnMut(&Name, &lean_types::Option<LArray<lean_obj::Nat>>) -> bool,
+    already: &dyn Fn(usize) -> bool,
+) -> Res<LArray<SpecEntry>> {
+    use lean_calls::lean::compiler::specialize as attr;
     let mut decls_info: Vec<Vec<Info>> = Vec::new();
     for decl in decls.iter() {
         let sig = decl.to_signature();
@@ -132,13 +147,7 @@ pub fn compute_spec_entries(
                     attr::has_weak_specialize_attribute(env.clone(), n.clone())
                 }))
             } else {
-                let auto_on = auto
-                    .apply(vec![
-                        sig.name().clone().into_obj(),
-                        spec_args.clone().into_obj(),
-                    ])
-                    .unbox()
-                    .is_some_and(|b| b != 0);
+                let auto_on = auto_fn(sig.name(), &spec_args);
                 if auto_on && matches!(ty.view(), ExprView::ForallE { .. }) {
                     Info::FixedHO
                 } else {

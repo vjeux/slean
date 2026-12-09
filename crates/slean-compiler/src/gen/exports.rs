@@ -1527,6 +1527,41 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_compiler_lcnf_specialize = "Lean.Compiler.LCNF.Specialize";
+    initializers runtime_initialize_Lean_Compiler_LCNF_Specialize, meta_initialize_Lean_Compiler_LCNF_Specialize, initialize_Lean_Compiler_LCNF_Specialize;
+    imports [
+        Lean_Compiler_LCNF_SpecInfo: runtime_initialize_Lean_Compiler_LCNF_SpecInfo, initialize_Lean_Compiler_LCNF_SpecInfo;
+        Lean_Compiler_LCNF_MonadScope: runtime_initialize_Lean_Compiler_LCNF_MonadScope, initialize_Lean_Compiler_LCNF_MonadScope;
+        Lean_Compiler_LCNF_FVarUtil: runtime_initialize_Lean_Compiler_LCNF_FVarUtil, initialize_Lean_Compiler_LCNF_FVarUtil;
+        Lean_Compiler_LCNF_Simp: runtime_initialize_Lean_Compiler_LCNF_Simp, initialize_Lean_Compiler_LCNF_Simp;
+        Lean_Compiler_LCNF_ToExpr: runtime_initialize_Lean_Compiler_LCNF_ToExpr, initialize_Lean_Compiler_LCNF_ToExpr;
+        Lean_Compiler_LCNF_Level: runtime_initialize_Lean_Compiler_LCNF_Level, initialize_Lean_Compiler_LCNF_Level;
+        Lean_Compiler_LCNF_Closure: runtime_initialize_Lean_Compiler_LCNF_Closure, initialize_Lean_Compiler_LCNF_Closure;
+        Lean_Meta_Transform: runtime_initialize_Lean_Meta_Transform, initialize_Lean_Meta_Transform;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Lean_Compiler_LCNF_SpecInfo, runtime_initialize_Lean_Compiler_LCNF_MonadScope, runtime_initialize_Lean_Compiler_LCNF_FVarUtil, runtime_initialize_Lean_Compiler_LCNF_Simp, runtime_initialize_Lean_Compiler_LCNF_ToExpr, runtime_initialize_Lean_Compiler_LCNF_Level, runtime_initialize_Lean_Compiler_LCNF_Closure, runtime_initialize_Lean_Meta_Transform, runtime_initialize_Init_Omega] meta [];
+    forward [
+        l_Lean_Compiler_LCNF_Specialize_addEntry(O, O) -> O; // Lean.Compiler.LCNF.Specialize.addEntry def (Object, Object) : Object
+        l_Lean_Compiler_LCNF_Specialize_cacheSpec(O, O, O, O) -> O; // Lean.Compiler.LCNF.Specialize.cacheSpec def (Object, TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_Specialize_cacheSpec___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Specialize.cacheSpec (boxed)
+        l_Lean_Compiler_LCNF_Specialize_cacheSpec___redArg(O, O, O) -> O; // Lean.Compiler.LCNF.Specialize.cacheSpec._redArg def (Object, TObject, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_Specialize_cacheSpec___redArg___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.Specialize.cacheSpec._redArg (boxed)
+        l_Lean_Compiler_LCNF_Specialize_findSpecCache_x3f(O, O, O) -> O; // Lean.Compiler.LCNF.Specialize.findSpecCache? def (@& Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_Specialize_findSpecCache_x3f___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.Specialize.findSpecCache? (boxed)
+        l_Lean_Compiler_LCNF_Specialize_findSpecCache_x3f___redArg(O, O) -> O; // Lean.Compiler.LCNF.Specialize.findSpecCache?._redArg def (@& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_Specialize_findSpecCache_x3f___redArg___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.Specialize.findSpecCache?._redArg (boxed)
+    ];
+    aliases [l_Lean_Compiler_LCNF_specialize];
+    globals [l_Lean_Compiler_LCNF_Specialize_instInhabitedCacheEntry, l_Lean_Compiler_LCNF_Specialize_instInhabitedCacheEntry_default, l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_instMonadScopeSpecializeM, l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_specCacheExt];
+    scalar_globals [];
+    port "_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.main" = crate::lcnf::specialize::specialize_main {
+        fn l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_main(x0: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl>, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl> via lean_types::monad::CompilerM<'_>;
+        boxed l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_main___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_compiler_lcnf_structprojcases = "Lean.Compiler.LCNF.StructProjCases";
     initializers runtime_initialize_Lean_Compiler_LCNF_StructProjCases, meta_initialize_Lean_Compiler_LCNF_StructProjCases, initialize_Lean_Compiler_LCNF_StructProjCases;
     imports [
@@ -1658,5 +1693,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_compiler_lcnf_alphaeqv, lean_compiler_lcnf_basic, lean_compiler_lcnf_cse, lean_compiler_lcnf_elimdead, lean_compiler_lcnf_elimdeadbranches, lean_compiler_lcnf_extractclosed, lean_compiler_lcnf_floatletin, lean_compiler_lcnf_internalize, lean_compiler_lcnf_joinpoints, lean_compiler_lcnf_lambdalifting, lean_compiler_lcnf_monotypes, lean_compiler_lcnf_phaseext, lean_compiler_lcnf_pullfundecls, lean_compiler_lcnf_pushproj, lean_compiler_lcnf_reducearity, lean_compiler_lcnf_reducejparity, lean_compiler_lcnf_renaming, lean_compiler_lcnf_simp, lean_compiler_lcnf_specinfo, lean_compiler_lcnf_structprojcases, lean_compiler_lcnf_tomono];
+    entry_points [lean_compiler_lcnf_alphaeqv, lean_compiler_lcnf_basic, lean_compiler_lcnf_cse, lean_compiler_lcnf_elimdead, lean_compiler_lcnf_elimdeadbranches, lean_compiler_lcnf_extractclosed, lean_compiler_lcnf_floatletin, lean_compiler_lcnf_internalize, lean_compiler_lcnf_joinpoints, lean_compiler_lcnf_lambdalifting, lean_compiler_lcnf_monotypes, lean_compiler_lcnf_phaseext, lean_compiler_lcnf_pullfundecls, lean_compiler_lcnf_pushproj, lean_compiler_lcnf_reducearity, lean_compiler_lcnf_reducejparity, lean_compiler_lcnf_renaming, lean_compiler_lcnf_simp, lean_compiler_lcnf_specinfo, lean_compiler_lcnf_specialize, lean_compiler_lcnf_structprojcases, lean_compiler_lcnf_tomono];
 }

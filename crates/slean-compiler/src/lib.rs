@@ -31,6 +31,7 @@ pub mod lcnf {
     pub mod renaming;
     pub mod simp;
     pub mod spec_info;
+    pub mod specialize;
     pub mod struct_proj_cases;
     pub mod to_mono;
 }

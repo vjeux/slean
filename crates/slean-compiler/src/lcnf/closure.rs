@@ -50,7 +50,7 @@ impl Closure<'_> {
     }
 
     /// `collectArg`.
-    fn collect_arg(&mut self, m: &mut CompilerM<'_>, a: &Arg) -> Res<()> {
+    pub(crate) fn collect_arg(&mut self, m: &mut CompilerM<'_>, a: &Arg) -> Res<()> {
         match a.view() {
             ArgView::Erased => Ok(()),
             ArgView::Type { expr } => self.collect_type(m, expr),
@@ -231,6 +231,16 @@ pub(crate) fn run(
         .filter(|d| !param_fvars.contains(&FKey(code_decl_fvar_id(d))))
         .collect();
     Ok((c.params, decls))
+}
+
+/// `Closure.run`'s parameters as the array Lean returns: the module's `#[]` (`State.params`'
+/// default) when none was collected.
+pub(crate) fn params_array(params: Vec<Param>) -> LArray<Param> {
+    if params.is_empty() {
+        crate::closed!(LArray<Param>, LArray::new())
+    } else {
+        LArray::from_vec(params)
+    }
 }
 
 /// `CodeDecl.fvarId` (pure declarations).

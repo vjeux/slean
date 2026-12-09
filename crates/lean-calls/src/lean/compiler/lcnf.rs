@@ -18,6 +18,8 @@ pub mod pretty_printer;
 pub mod reduce_jp_arity;
 pub mod renaming;
 pub mod simp;
+pub mod spec_info;
+pub mod specialize;
 pub mod struct_proj_cases;
 pub mod to_expr;
 pub mod types;
