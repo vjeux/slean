@@ -8,7 +8,7 @@
 
 #![forbid(unsafe_code)]
 
-use lean_obj::{LString, Nat, Obj, Value};
+use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::containers::{BoxedApi, OptionApi};
 use lean_types::init::data::ord::basic::Ordering as LeanOrdering;
 use lean_types::init::prelude::{Except, ExceptApi};
@@ -667,4 +667,276 @@ mod tests {
         assert_eq!(comparator_op_at("≥1", 0), Some((3, 3)));
         assert_eq!(comparator_op_at("!1", 0), None);
     }
+}
+
+// ----- Version ranges.
+//
+// A `VerRange` holds the string it was parsed from (or its clauses' rendering) and its clauses:
+// an array of alternatives (`||`), each an array of comparators that must all hold (`,`). A
+// version comparator is `ver_comparator` above (`ComparatorOp`: 0 `<`, 1 `≤`, 2 `>`, 3 `≥`,
+// 4 `=`, 5 `≠`).
+
+/// The limbs of `n + 1`.
+fn limbs_succ(n: &[u64]) -> Vec<u64> {
+    let mut v = n.to_vec();
+    for l in v.iter_mut() {
+        let (r, carry) = l.overflowing_add(1);
+        *l = r;
+        if !carry {
+            return v;
+        }
+    }
+    v.push(1);
+    v
+}
+
+fn limbs_is_zero(n: &[u64]) -> bool {
+    n.iter().all(|&l| l == 0)
+}
+
+fn zero() -> Vec<u64> {
+    vec![0]
+}
+
+/// `parseVerNat what s`.
+fn ver_nat(what: &str, c: &str) -> Result<Vec<u64>, String> {
+    decimal_limbs(c.as_bytes())
+        .ok_or_else(|| format!("invalid {what} version: expected numeral, got '{c}'"))
+}
+
+/// `VerComponent`: none, a wildcard or a number.
+enum VerComponent {
+    Missing,
+    Wild,
+    Num(Vec<u64>),
+}
+
+/// `parseVerComponent what s?`.
+fn ver_component(what: &str, c: Option<&&str>) -> Result<VerComponent, String> {
+    let Some(c) = c else {
+        return Ok(VerComponent::Missing);
+    };
+    if matches!(*c, "x" | "X" | "*") {
+        return Ok(VerComponent::Wild);
+    }
+    decimal_limbs(c.as_bytes())
+        .map(VerComponent::Num)
+        .ok_or_else(|| format!("invalid {what} version: expected numeral or wildcard, got '{c}'"))
+}
+
+/// `appendRange ands minVer maxVer specialDescr`: `≥ minVer-descr` and `< maxVer` (with suffixes).
+fn append_range(ands: &mut Vec<Obj>, min: Core, max: Core, descr: &str) {
+    ands.push(ver_comparator(
+        std_ver(sem_ver_core(min), LString::new(descr)),
+        3,
+        false,
+    ));
+    ands.push(ver_comparator(of_sem_ver_core(sem_ver_core(max)), 0, true));
+}
+
+/// `VerComparator.wild`: `≥ 0.0.0`.
+pub fn wild() -> Obj {
+    ver_comparator(
+        of_sem_ver_core(sem_ver_core([zero(), zero(), zero()])),
+        3,
+        false,
+    )
+}
+
+/// `parseWild`: `1`, `1.x`, `1.2.*`, `*`, …
+fn parse_wild(s: &str, ands: &mut Vec<Obj>, p: usize) -> Result<usize, String> {
+    let (cs, p) = ver_components(s, p);
+    let major = ver_component("major", cs.first())?;
+    let minor = ver_component("minor", cs.get(1))?;
+    let patch = ver_component("patch", cs.get(2))?;
+    if s[p..].starts_with('-') {
+        return Err("invalid wildcard range: wildcard versions do not support suffixes".into());
+    }
+    if cs.len() > 3 {
+        return Err(format!(
+            "invalid wildcard range: incorrect number of components: got {}, expected 1-3",
+            cs.len()
+        ));
+    }
+    use VerComponent::{Num, Wild};
+    match (major, minor, patch) {
+        (Num(major), Num(minor), Wild) => {
+            let max = [major.clone(), limbs_succ(&minor), zero()];
+            append_range(ands, [major, minor, zero()], max, "");
+        }
+        (Wild, _, Num(_)) | (_, Wild, Num(_)) => {
+            return Err(
+                "invalid patch version: components after a wildcard must be wildcards".into(),
+            );
+        }
+        (Wild, Num(_), _) => {
+            return Err(
+                "invalid minor version: components after a wildcard must be wildcards".into(),
+            );
+        }
+        (Num(major), Wild, _) => {
+            let max = [limbs_succ(&major), zero(), zero()];
+            append_range(ands, [major, zero(), zero()], max, "");
+        }
+        (Num(_), _, _) => {
+            return Err(
+                "invalid version range: bare versions are not supported; if you want to \
+                pin a specific version, use '=' before the full version; otherwise, use '≥' to \
+                support it and future versions"
+                    .into(),
+            );
+        }
+        _ => ands.push(wild()),
+    }
+    Ok(p)
+}
+
+/// `parseCaret` (after `^`) and `parseTilde` (after `~`).
+fn parse_caret_tilde(s: &str, ands: &mut Vec<Obj>, p: usize, caret: bool) -> Result<usize, String> {
+    let (cs, p) = ver_components(s, p);
+    let (descr, p) = special_descr_at(s, p)?;
+    let kind = if caret { "caret" } else { "tilde" };
+    match cs.len() {
+        1 => {
+            let major = ver_nat("major", cs[0])?;
+            let max = [limbs_succ(&major), zero(), zero()];
+            append_range(ands, [major, zero(), zero()], max, &descr);
+        }
+        2 => {
+            let major = ver_nat("major", cs[0])?;
+            let minor = ver_nat("minor", cs[1])?;
+            let max = if !caret || limbs_is_zero(&major) {
+                [major.clone(), limbs_succ(&minor), zero()]
+            } else {
+                [limbs_succ(&major), zero(), zero()]
+            };
+            append_range(ands, [major, minor, zero()], max, &descr);
+        }
+        3 => {
+            let major = ver_nat("major", cs[0])?;
+            let minor = ver_nat("minor", cs[1])?;
+            let patch = ver_nat("patch", cs[2])?;
+            let max = if !caret {
+                [major.clone(), limbs_succ(&minor), zero()]
+            } else if limbs_is_zero(&major) {
+                if limbs_is_zero(&minor) {
+                    if limbs_is_zero(&patch) && descr.is_empty() {
+                        return Err("invalid caret range: `^0.0.0` is degenerate; use `=0.0.0` \
+                            instead"
+                            .into());
+                    }
+                    [major.clone(), minor.clone(), limbs_succ(&patch)]
+                } else {
+                    [major.clone(), limbs_succ(&minor), zero()]
+                }
+            } else {
+                [limbs_succ(&major), zero(), zero()]
+            };
+            append_range(ands, [major, minor, patch], max, &descr);
+        }
+        n => {
+            return Err(format!(
+                "invalid {kind} range: incorrect number of components: got {n}, expected 1-3"
+            ));
+        }
+    }
+    Ok(p)
+}
+
+/// `VerRange.parseM`'s loop: the clauses, or Lake's message.
+fn ver_range_clauses(s: &str) -> Result<Vec<Vec<Obj>>, String> {
+    let mut ors: Vec<Vec<Obj>> = Vec::new();
+    let mut ands: Vec<Obj> = Vec::new();
+    let mut needs_range = true;
+    let mut p = 0;
+    loop {
+        let Some(c) = s[p..].chars().next() else {
+            if needs_range || ands.is_empty() {
+                return Err("expected version range".into());
+            }
+            ors.push(ands);
+            return Ok(ors);
+        };
+        if c.is_alphanumeric() && c.is_ascii() || c == '*' {
+            p = parse_wild(s, &mut ands, p)?;
+            needs_range = false;
+        } else if c == '^' || c == '~' {
+            let q = p + 1;
+            if q == s.len() {
+                return Err(if c == '^' {
+                    "invalid caret range: expected version after `^`".into()
+                } else {
+                    "invalid tilde range: expected version after `~`".into()
+                });
+            }
+            p = parse_caret_tilde(s, &mut ands, q, c == '^')?;
+            needs_range = false;
+        } else if matches!(c, ' ' | '\t' | '\r' | '\n') {
+            p += 1;
+        } else if c == ',' {
+            if needs_range {
+                return Err("expected version range".into());
+            }
+            needs_range = true;
+            p += 1;
+        } else if c == '|' {
+            let q = p + 1;
+            if s[q..].starts_with('|') {
+                if ands.is_empty() {
+                    return Err("expected version range".into());
+                }
+                ors.push(std::mem::take(&mut ands));
+                needs_range = true;
+                p = q + 1;
+            } else {
+                return Err("expected '|' after first '|'".into());
+            }
+        } else {
+            let (cmp, q) = ver_comparator_at(s, p)?;
+            ands.push(cmp);
+            needs_range = false;
+            p = q;
+        }
+    }
+}
+
+fn ver_range(text: LString, clauses: Vec<Vec<Obj>>) -> Obj {
+    let clauses = LArray::from_vec(clauses.into_iter().map(LArray::from_vec).collect());
+    Obj::new_ctor(0, [text.into_obj(), clauses.into_obj()], 0).finish()
+}
+
+/// `Lake.VerRange.parse s`.
+pub fn ver_range_parse(s: LString) -> Except<LString, Obj> {
+    match ver_range_clauses(s.as_str()) {
+        Ok(clauses) => Except::ok(ver_range(s, clauses)),
+        Err(e) => Except::error(LString::new(&e)),
+    }
+}
+
+/// `Lake.VerRange.ofClauses clauses`: rendered as `a, b || c`.
+pub fn of_clauses(clauses: LArray<LArray<Obj>>) -> Obj {
+    let fmt_ands = |ands: &LArray<Obj>| {
+        if ands.is_empty() {
+            "<empty>".to_string()
+        } else {
+            ands.iter()
+                .map(|c| ver_comparator_to_string(c.clone()).as_str().to_string())
+                .collect::<Vec<_>>()
+                .join(", ")
+        }
+    };
+    let text: Vec<String> = clauses.iter().map(|a| fmt_ands(a)).collect();
+    let v = clauses
+        .iter()
+        .map(|a| a.iter().cloned().collect())
+        .collect();
+    ver_range(LString::new(&text.join(" || ")), v)
+}
+
+/// `Lake.VerRange.test self ver`: some alternative's comparators all hold.
+pub fn ver_range_test(r: &Obj, ver: &Obj) -> bool {
+    let clauses = LArray::<LArray<Obj>>::cast_ref(r.ctor().expect("a VerRange").field(1));
+    clauses
+        .iter()
+        .any(|ands| ands.iter().all(|c| ver_comparator_test(c, ver)))
 }

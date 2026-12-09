@@ -53,3 +53,289 @@ pub fn pkgs_dir(ws: &Obj) -> FilePath {
     let rel = FilePath::cast_ref(field(cfg, 0)).clone();
     join_relative_port(root_dir(ws), crate::config::module::normalize(rel))
 }
+
+// ----- The workspace's settings, search paths and environment.
+//
+// A `Workspace` is its `Workspace.Raw` (its well-formedness proof is erased): `lakeEnv` (0),
+// `lakeConfig` (1: a `LoadedLakeConfig`, whose fields 1 and 2 are the default cache service and
+// upload service), `lakeCache` (2), `lakeArgs?` (3), `packages` (4), `packageMap` (5) and
+// `facetConfigs` (6). The root package's `PackageConfig` holds its `WorkspaceConfig` first.
+
+use lean_types::containers::{BoxedApi, ListApi, OptionApi, ProdApi};
+use lean_types::init::prelude::Name;
+use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::util::lean_options::LeanOptions;
+use lean_types::{Boxed, List, Option as LOption, Prod};
+
+fn packages(ws: &Obj) -> &LArray<Obj> {
+    LArray::cast_ref(field(ws, 4))
+}
+
+fn lake_env(ws: &Obj) -> &Obj {
+    field(ws, 0)
+}
+
+/// `Lake.computeLakeCache pkg lakeEnv`: the environment's cache (its system cache for a
+/// bootstrapped package), else `<lakeDir>/cache`.
+pub fn compute_lake_cache(pkg: Obj, env: &Obj) -> Obj {
+    let i = if crate::config::package::bootstrap(&pkg) {
+        9
+    } else {
+        8
+    };
+    match LOption::<Obj>::cast_ref(field(env, i)).get() {
+        Some(c) => c.clone(),
+        None => {
+            let dir = crate::config::package::lake_dir(pkg);
+            crate::util::file_path::join_relative_port(dir, FilePath::mk(LString::new("cache")))
+                .into_obj()
+        }
+    }
+}
+
+/// `Lake.Workspace.bootstrap`: the root package's.
+pub fn bootstrap(ws: &Obj) -> bool {
+    crate::config::package::bootstrap(root_of(ws))
+}
+
+/// `Lake.Workspace.config`: the root package's `WorkspaceConfig`.
+pub fn config(ws: &Obj) -> Obj {
+    field(field(root_of(ws), 6), 0).clone()
+}
+
+/// `Lake.Workspace.relLakeDir`: `.lake`.
+pub fn rel_lake_dir(_ws: &Obj) -> FilePath {
+    FilePath::mk(LString::new(".lake"))
+}
+
+fn or_root(ws: &Obj, env_field: usize, pkg_field: usize) -> LOption<Boxed<bool>> {
+    let own = LOption::<Boxed<bool>>::cast_ref(field(lake_env(ws), env_field));
+    if own.get().is_some() {
+        own.clone()
+    } else {
+        LOption::cast_ref(field(field(root_of(ws), 6), pkg_field)).clone()
+    }
+}
+
+/// `Lake.Workspace.enableArtifactCache?`: the environment's setting, else the root package's.
+pub fn enable_artifact_cache_q(ws: &Obj) -> LOption<Boxed<bool>> {
+    or_root(ws, 6, 24)
+}
+
+/// `Lake.Workspace.enableArtifactCache`.
+pub fn enable_artifact_cache(ws: &Obj) -> bool {
+    enable_artifact_cache_q(ws).get().is_some_and(|b| b.get())
+}
+
+/// `Lake.Workspace.isRootArtifactCacheWritable`.
+pub fn is_root_artifact_cache_writable(ws: &Obj) -> bool {
+    enable_artifact_cache(ws)
+}
+
+/// `Lake.Workspace.isRootArtifactCacheEnabled`.
+pub fn is_root_artifact_cache_enabled(ws: &Obj) -> bool {
+    enable_artifact_cache(ws)
+}
+
+/// `Lake.Workspace.restoreAllArtifacts?`: the environment's setting, else the root package's.
+pub fn restore_all_artifacts_q(ws: &Obj) -> LOption<Boxed<bool>> {
+    or_root(ws, 7, 25)
+}
+
+/// `Lake.Workspace.cacheToolchain`: the environment's toolchain.
+pub fn cache_toolchain(ws: &Obj) -> Obj {
+    field(lake_env(ws), 19).clone()
+}
+
+/// `Lake.Workspace.defaultCacheService`.
+pub fn default_cache_service(ws: &Obj) -> Obj {
+    field(field(ws, 1), 1).clone()
+}
+
+/// `Lake.Workspace.defaultCacheUploadService?`.
+pub fn default_cache_upload_service_q(ws: &Obj) -> LOption<Obj> {
+    LOption::cast_ref(field(field(ws, 1), 2)).clone()
+}
+
+/// `Lake.Workspace.relPkgsDir`: the root package's.
+pub fn rel_pkgs_dir(ws: &Obj) -> FilePath {
+    crate::config::package::rel_pkgs_dir(root_of(ws).clone())
+}
+
+/// `Lake.Workspace.leanArgs`: the root package's additional Lean arguments.
+pub fn lean_args(ws: &Obj) -> LArray<LString> {
+    crate::config::package::more_lean_args(root_of(ws))
+}
+
+/// `Lake.Workspace.leanOptions`: the root package's.
+pub fn lean_options(ws: &Obj) -> LeanOptions {
+    crate::config::package::lean_options(root_of(ws))
+}
+
+/// `Lake.Workspace.serverOptions`: the root package's server options.
+pub fn server_options(ws: &Obj) -> LeanOptions {
+    crate::config::package::more_server_options(root_of(ws))
+}
+
+/// `Lake.Workspace.packageOverridesFile`: `package-overrides.json` in the Lake directory.
+pub fn package_overrides_file(ws: &Obj) -> FilePath {
+    let dir = lake_dir(ws);
+    crate::util::file_path::join_relative_port(
+        dir,
+        FilePath::mk(LString::new("package-overrides.json")),
+    )
+}
+
+/// `Lake.Workspace.findPackageByName? name`: the first package of that base name.
+pub fn find_package_by_name_q(name: Name, ws: Obj) -> LOption<Obj> {
+    let found = packages(&ws)
+        .iter()
+        .find(|p| lean_calls::init::prelude::name_beq(Name::cast_ref(field(p, 1)), &name))
+        .cloned();
+    LOption::from_option(found)
+}
+
+/// The packages' directories, each package's prepended (so the last package comes first).
+fn fold_prepend(ws: &Obj, dir: impl Fn(Obj) -> FilePath) -> List<FilePath> {
+    let mut v: Vec<FilePath> = packages(ws).iter().map(|p| dir(p.clone())).collect();
+    v.reverse();
+    List::from_vec(v)
+}
+
+/// `Lake.Workspace.binPath`.
+pub fn bin_path(ws: &Obj) -> List<FilePath> {
+    fold_prepend(ws, crate::config::package::bin_dir)
+}
+
+/// `Lake.Workspace.leanPath`.
+pub fn lean_path(ws: &Obj) -> List<FilePath> {
+    fold_prepend(ws, crate::config::package::lean_lib_dir)
+}
+
+/// `Lake.Workspace.sharedLibPath`: each package's shared library directory, in order.
+pub fn shared_lib_path(ws: &Obj) -> List<FilePath> {
+    List::from_vec(
+        packages(ws)
+            .iter()
+            .map(|p| crate::config::package::shared_lib_dir(p.clone()))
+            .collect(),
+    )
+}
+
+/// `Lake.Workspace.leanSrcPath`: each library's source directory, the packages in reverse.
+pub fn lean_src_path(ws: &Obj) -> List<FilePath> {
+    let mut dirs: Vec<FilePath> = Vec::new();
+    for pkg in packages(ws).iter() {
+        // `targetDecls.foldr (init := dirs)`: this package's libraries, in order, before the
+        // directories of the packages folded so far.
+        let src = crate::config::package::src_dir(pkg.clone());
+        let mut mine: Vec<FilePath> = Vec::new();
+        for decl in LArray::<Obj>::cast_ref(field(pkg, 15)).iter() {
+            if let Some(cfg) = crate::config::config_decl::config_decl_lean_lib_config_q(decl).get()
+            {
+                let sub = FilePath::cast_ref(field(cfg, 1)).clone();
+                mine.push(crate::util::file_path::join_relative_port(src.clone(), sub));
+            }
+        }
+        mine.extend(dirs);
+        dirs = mine;
+    }
+    List::from_vec(dirs)
+}
+
+fn append(a: List<FilePath>, b: List<FilePath>) -> List<FilePath> {
+    List::from_vec(a.iter().cloned().chain(b.iter().cloned()).collect())
+}
+
+/// `Lake.Workspace.augmentedPath`: the packages' binary directories, then the environment's.
+pub fn augmented_path(ws: &Obj) -> List<FilePath> {
+    append(bin_path(ws), crate::config::env::env_path(lake_env(ws)))
+}
+
+/// `Lake.Workspace.augmentedLeanPath`.
+pub fn augmented_lean_path(ws: &Obj) -> List<FilePath> {
+    append(lean_path(ws), crate::config::env::lean_path(lake_env(ws)))
+}
+
+/// `Lake.Workspace.augmentedLeanSrcPath`.
+pub fn augmented_lean_src_path(ws: &Obj) -> List<FilePath> {
+    append(
+        lean_src_path(ws),
+        crate::config::env::lean_src_path(lake_env(ws)),
+    )
+}
+
+fn augmented_shared(ws: &Obj) -> List<FilePath> {
+    let env = lake_env(ws);
+    let lean = crate::config::install_path::lean_install_shared_lib_path(field(env, 1));
+    let init = List::<FilePath>::cast_ref(field(env, 17)).clone();
+    append(append(lean, shared_lib_path(ws)), init)
+}
+
+/// `Lake.Workspace.augmentedSharedLibPath`: Lean's, the packages', then the initial one.
+pub fn augmented_shared_lib_path(ws: Obj) -> List<FilePath> {
+    augmented_shared(&ws)
+}
+
+fn search_path_string(p: &List<FilePath>) -> String {
+    p.iter()
+        .map(|f| f.to_string().as_str().to_string())
+        .collect::<Vec<_>>()
+        .join(":")
+}
+
+/// `Lake.Workspace.augmentedEnvVars`: the variables `lake env` sets for the workspace.
+pub fn augmented_env_vars(ws: Obj) -> LArray<Prod<LString, LOption<LString>>> {
+    let env = lake_env(&ws).clone();
+    let mut v: Vec<Prod<LString, LOption<LString>>> = crate::config::env::base_vars(env.clone())
+        .iter()
+        .cloned()
+        .collect();
+    let some = |s: String| LOption::some(LString::new(&s));
+    let var = |k: &str, val: LOption<LString>| Prod::new(LString::new(k), val);
+    let flag = |o: LOption<Boxed<bool>>| match o.get() {
+        Some(b) => if b.get() { "true" } else { "false" }.to_string(),
+        None => String::new(),
+    };
+    let cache = FilePath::cast_ref(field(&ws, 2))
+        .to_string()
+        .as_str()
+        .to_string();
+    v.push(var("LAKE_CACHE_DIR", some(cache)));
+    v.push(var(
+        "LAKE_ARTIFACT_CACHE",
+        some(flag(enable_artifact_cache_q(&ws))),
+    ));
+    v.push(var(
+        "LAKE_RESTORE_ARTIFACTS",
+        some(flag(restore_all_artifacts_q(&ws))),
+    ));
+    v.push(var(
+        "LEAN_PATH",
+        some(search_path_string(&augmented_lean_path(&ws))),
+    ));
+    v.push(var(
+        "LEAN_SRC_PATH",
+        some(search_path_string(&augmented_lean_src_path(&ws))),
+    ));
+    let githash = if bootstrap(&ws) {
+        LOption::none()
+    } else {
+        LOption::some(crate::config::env::lean_githash(&env))
+    };
+    v.push(var("LEAN_GITHASH", githash));
+    v.push(var("PATH", some(search_path_string(&augmented_path(&ws)))));
+    v.push(var(
+        crate::config::env::SHARED_LIB_PATH_ENV_VAR.get().as_str(),
+        some(search_path_string(&augmented_shared(&ws))),
+    ));
+    LArray::from_vec(v)
+}
+
+/// `Lake.Workspace.clean`: clean every package.
+pub fn clean(ws: &Obj) -> Result<(), IoError> {
+    for p in packages(ws).iter() {
+        crate::config::package::clean(p.clone())?;
+    }
+    Ok(())
+}

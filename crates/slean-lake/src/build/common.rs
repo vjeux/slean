@@ -446,16 +446,6 @@ pub fn is_cacheable(status: u8) -> bool {
     status != 1
 }
 
-/// `Lake.instDecidableEqOutputStatus`.
-pub fn output_status_dec_eq(a: u8, b: u8) -> bool {
-    a == b
-}
-
-/// `Lake.OutputStatus.ofNat`.
-pub fn output_status_of_nat(n: &Nat) -> u8 {
-    n.to_u64().map_or(2, |n| n.min(2) as u8)
-}
-
 // ----- File hashes.
 
 fn hash_file(file: &FilePath) -> FilePath {

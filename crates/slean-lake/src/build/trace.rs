@@ -315,6 +315,12 @@ pub fn build_trace_mix(t1: Obj, t2: Obj) -> Obj {
     trace(caption, inputs.into_obj(), hash, mtime)
 }
 
+/// `Lake.Hash.ofByteArray bytes`: `ofHashable bytes`.
+pub fn hash_of_byte_array(bytes: &lean_types::ByteArray) -> u64 {
+    let bytes = lean_obj::LByteArray::cast_ref(bytes.as_obj());
+    mix(NIL, slean_rt_std::array::byte_array_hash(bytes))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

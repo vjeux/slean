@@ -644,8 +644,3 @@ pub fn tmp_path(p: FilePath) -> FilePath {
         "tmp",
     ))
 }
-
-/// `Lake.CacheService.TransferKind.ofNat`: 0 `get`, else `put`.
-pub fn transfer_kind_of_nat(n: &Nat) -> u8 {
-    if n.is_zero() { 0 } else { 1 }
-}
