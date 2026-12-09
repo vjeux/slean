@@ -2,11 +2,11 @@
 //! generic snapshot interface of language processors, in safe Rust over lean-types (SAFETY.md
 //! tier 3). Snapshot tasks are Lean tasks: finished ones through `LTask`, spawned and bound ones
 //! through the runtime's `BaseIO.asTask`/`bindTask`, with the closures compiled Lean builds
-//! (import!'s `pap` form). What stays compiled: `SnapshotTask.map` and what is built on it
-//! (`transformWith`, `transform`, `SnapshotTree.transform`; `Task.map` is lean.h's inline
-//! `lean_task_map`, which has no symbol), `cancelRec`, `SnapshotTree.waitAll`, the
-//! `[Monad m]`-generic `forM`/`foldM`, `DynamicSnapshot.ofTyped`/`toTyped?` (`TypeName`), the
-//! instances, the options and `Snapshot.desc`'s auto-param syntax.
+//! (import!'s `pap` form). `SnapshotTask.map` stays compiled (`Task.map` is lean.h's inline
+//! `lean_task_map`, which has no symbol), and `transformWith` and `SnapshotTree.transform` call
+//! it. Also compiled: the `[ToSnapshotTree α]`-generic `cancelRec`, the `[Monad m]`-generic
+//! `forM`/`foldM`, `DynamicSnapshot.ofTyped`/`toTyped?` (`TypeName`), the instances, the options
+//! and `Snapshot.desc`'s auto-param syntax.
 
 use lean_calls::init::data::to_string::name::to_string as name_to_string;
 use lean_calls::init::system::io::{base_io_as_task, base_io_bind_task, get_task_state, mk_ref};
@@ -25,6 +25,7 @@ use lean_calls::lean::message::{
 use lean_calls::lean::syntax::{add_trailing as syntax_add_trailing, syntax_get_range_q};
 use lean_obj::closure::{Closure, decode_est_out};
 use lean_obj::{LArray, LString, LTask, LeanLazy, Nat, Obj, Value};
+use lean_types::containers::ListView;
 use lean_types::init::data::format::basic::Format;
 use lean_types::init::prelude::{Name, PosRaw, SubstringRaw, Syntax};
 use lean_types::init::system::cancel_token::CancelToken;
@@ -42,7 +43,7 @@ use lean_types::lean::parser::types::InputContext;
 use lean_types::lean::syntax::Range;
 use lean_types::lean::util::trace::TraceState;
 use lean_types::prelude::*;
-use lean_types::{Boxed, Option as LOption};
+use lean_types::{Boxed, List, Option as LOption};
 
 lean_obj::import! {
     /// `SnapshotTask.bindIO`'s `fun a => (·.task) <$> act a`, over `act`.
@@ -388,4 +389,66 @@ pub fn with_header_exceptions(ex: Obj, act: Obj, ctx: &ProcessingContext) -> Obj
 pub fn mk_incremental_processor(process: Obj) -> Obj {
     let old_ref = mk_ref(LOption::<Obj>::none());
     mk_incremental_processor_lam_0_pap(old_ref, process).into_obj()
+}
+
+lean_obj::import! {
+    /// `SnapshotTask.transformWith`'s `(f · |>.run trans)`, over `f` and `trans`.
+    pap fn transform_with_lam_0_pap(f: lean_obj::Obj, trans: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Language_SnapshotTask_transformWith___redArg___lam__0___boxed" / 3;
+    /// `SnapshotTree.transform`'s `(·.transform trans)` for a child, over `trans`.
+    pap fn tree_transform_lam_0_pap(trans: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Language_SnapshotTree_transform_spec__0___lam__0___boxed" / 2;
+    /// `SnapshotTree.waitAll.go`'s `fun t => go (t.children.toList ++ ts)`, over `ts`.
+    pap fn wait_all_go_lam_0_pap(ts: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Language_Basic_0__Lean_Language_SnapshotTree_waitAll_go___lam__0___boxed" / 3;
+}
+
+/// `SnapshotTask.transformWith t f`: `t`'s snapshot as a tree through `f`, under the current
+/// transformation `trans`, mapped synchronously.
+pub fn transform_with(t: SnapshotTask<Obj>, f: Obj, trans: &SnapshotTreeTransform) -> Obj {
+    let g = transform_with_lam_0_pap(f, trans.clone().into_obj()).into_obj();
+    let (stx, range) = (t.stx_q().clone(), t.reporting_range().clone());
+    lean_calls::lean::language::basic::map::<Obj, SnapshotTree>(t, g, stx, range, true).into_obj()
+}
+
+/// `SnapshotTask.transform t := t.transformWith toSnapshotTreeM`, the instance's function.
+pub fn task_transform(
+    inst: ToSnapshotTree<Obj>,
+    t: SnapshotTask<Obj>,
+    trans: &SnapshotTreeTransform,
+) -> Obj {
+    transform_with(t, inst.into_obj(), trans)
+}
+
+/// `SnapshotTree.transform t`: the transformation applied to the node and, as each child's
+/// snapshot arrives, to the child.
+pub fn tree_transform(t: SnapshotTree, trans: &SnapshotTreeTransform) -> Obj {
+    if is_identity(trans) {
+        return t.into_obj();
+    }
+    let element = snapshot_transform_core(t.element().clone(), trans);
+    let mut children = Vec::with_capacity(t.children().len());
+    for c in t.children().iter() {
+        let g = tree_transform_lam_0_pap(trans.clone().into_obj()).into_obj();
+        let (stx, range) = (c.stx_q().clone(), c.reporting_range().clone());
+        children.push(lean_calls::lean::language::basic::map::<
+            SnapshotTree,
+            SnapshotTree,
+        >(c.clone(), g, stx, range, true));
+    }
+    SnapshotTree::mk(element, LArray::from_vec(children)).into_obj()
+}
+
+/// `SnapshotTree.waitAll.go ts` (private in Lean): a task that waits on the tasks `ts` and, as
+/// each finishes, its children.
+pub fn wait_all_go(ts: List<SnapshotTask<SnapshotTree>>) -> LTask<Obj> {
+    match ts.view() {
+        ListView::Nil => LTask::pure(Obj::boxed(0)),
+        ListView::Cons { head, tail } => {
+            let k = wait_all_go_lam_0_pap(tail.clone().into_obj()).into_obj();
+            base_io_bind_task::<SnapshotTree, Obj>(head.task().clone(), k, default_priority(), true)
+        }
+    }
+}
+
+/// `SnapshotTree.waitAll s`: a task that waits on every snapshot of the tree.
+pub fn wait_all(s: SnapshotTree) -> LTask<Obj> {
+    wait_all_go(List::from_vec(s.children().iter().cloned().collect()))
 }
