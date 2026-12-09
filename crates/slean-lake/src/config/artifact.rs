@@ -95,3 +95,15 @@ pub fn artifact_trace(a: &Obj) -> Obj {
         mtime.clone(),
     )
 }
+
+/// `Lake.ArtifactDescr.fromJson?`: a string naming the artifact (`ofFilePath?`).
+pub fn artifact_descr_from_json_q(
+    j: lean_types::lean::data::json::basic::Json,
+) -> Except<LString, Obj> {
+    match j.obj().ctor() {
+        Some(c) if c.tag() == 3 => of_file_path_q(FilePath::cast_ref(c.field(0))),
+        _ => Except::error(LString::new(
+            "artifact in unexpected JSON format: String expected",
+        )),
+    }
+}

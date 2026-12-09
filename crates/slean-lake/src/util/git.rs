@@ -38,3 +38,389 @@ pub fn git_rev_is_full_sha1(rev: &LString) -> bool {
 pub fn with_remote(remote: LString, rev: &LString) -> LString {
     LString::new(&format!("{}/{}", remote.as_str(), rev.as_str()))
 }
+
+// ----- Repository operations (`GitRepo` is its directory, a one-field structure). `LogIO` ones
+// take the log and return the `EResult` (crate::util::elog).
+
+use crate::util::elog::{Failed, INFO, Log, TRACE, trim_ascii};
+use crate::util::proc::{
+    capture_proc_opt, capture_proc_prime_in, log_output, proc_in, raw_proc_in, spawn_args,
+};
+use lean_obj::{LArray, Obj, Value};
+use lean_types::List;
+use lean_types::containers::ListApi;
+use lean_types::init::system::file_path::{FilePath, FilePathApi};
+use lean_types::init::system::io::OutputApi;
+
+fn s(p: &FilePath) -> String {
+    p.to_string().as_str().to_string()
+}
+
+fn dir(repo: &Obj) -> &FilePath {
+    FilePath::cast_ref(repo)
+}
+
+fn git(repo: &FilePath, args: &[&str]) -> lean_types::init::system::io::SpawnArgs {
+    let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+    spawn_args("git", &args, Some(repo), vec![])
+}
+
+fn run(log: Obj, body: impl FnOnce(&mut Log) -> Result<Obj, Failed>) -> Obj {
+    let mut log = Log::of(log);
+    let r = body(&mut log);
+    log.finish(r)
+}
+
+fn unit() -> Obj {
+    Obj::boxed(0)
+}
+
+fn opt_string(s: Option<String>) -> LOption<LString> {
+    LOption::from_option(s.map(|s| LString::new(&s)))
+}
+
+/// `GitRepo.captureGit args` in a running port: the trimmed output.
+fn capture_in(log: &mut Log, repo: &FilePath, args: &[&str]) -> Result<String, Failed> {
+    let out = capture_proc_prime_in(log, &git(repo, args))?;
+    Ok(trim_ascii(out.stdout().as_str()).to_string())
+}
+
+/// `GitRepo.execGit args` in a running port (quiet).
+fn exec_in(log: &mut Log, repo: &FilePath, args: &[&str]) -> Result<(), Failed> {
+    proc_in(log, &git(repo, args), true, &LOption::none())
+}
+
+fn capture_opt(repo: &FilePath, args: &[&str]) -> Option<String> {
+    capture_proc_opt(git(repo, args))
+}
+
+fn test(repo: &FilePath, args: &[&str]) -> bool {
+    crate::util::proc::test_proc(git(repo, args))
+}
+
+/// `GitRepo.testExecGit args`: whether it succeeded, its output logged (verbosely when it did).
+fn test_exec_in(log: &mut Log, repo: &FilePath, args: &[&str]) -> Result<bool, Failed> {
+    let out = raw_proc_in(log, &git(repo, args), false, &LOption::none())?;
+    let ok = out.exit_code() == 0;
+    log_output(log, &out, if ok { TRACE } else { INFO });
+    Ok(ok)
+}
+
+fn strings(args: &LArray<LString>) -> Vec<String> {
+    args.iter().map(|a| a.as_str().to_string()).collect()
+}
+
+fn with_args<T>(args: &LArray<LString>, f: impl FnOnce(&[&str]) -> T) -> T {
+    let a = strings(args);
+    let a: Vec<&str> = a.iter().map(String::as_str).collect();
+    f(&a)
+}
+
+/// `Lake.GitRepo.dirExists`.
+pub fn dir_exists(repo: &Obj) -> bool {
+    lean_calls::init::system::io::is_dir(dir(repo))
+}
+
+/// `Lake.GitRepo.gitExists`: whether `dir/.git` exists.
+pub fn git_exists(repo: Obj) -> bool {
+    let p = crate::config::module::join(&s(dir(&repo)), ".git");
+    lean_calls::init::system::io::path_exists(&FilePath::mk(LString::new(&p)))
+}
+
+/// `Lake.GitRepo.captureGit args repo`.
+pub fn capture_git(args: LArray<LString>, repo: Obj, log: Obj) -> Obj {
+    run(log, |log| {
+        let out = with_args(&args, |a| capture_in(log, dir(&repo), a))?;
+        Ok(LString::new(&out).into_obj())
+    })
+}
+
+/// `Lake.GitRepo.captureGit? args repo`.
+pub fn capture_git_q(args: LArray<LString>, repo: Obj) -> LOption<LString> {
+    opt_string(with_args(&args, |a| capture_opt(dir(&repo), a)))
+}
+
+/// `Lake.GitRepo.execGit args repo`.
+pub fn exec_git(args: LArray<LString>, repo: Obj, log: Obj) -> Obj {
+    run(log, |log| {
+        with_args(&args, |a| exec_in(log, dir(&repo), a)).map(|()| unit())
+    })
+}
+
+/// `Lake.GitRepo.testGit args repo`.
+pub fn test_git(args: LArray<LString>, repo: Obj) -> bool {
+    with_args(&args, |a| test(dir(&repo), a))
+}
+
+/// `Lake.GitRepo.clone url repo`: `git clone url dir`, from the current directory.
+pub fn clone(url: LString, repo: Obj, log: Obj) -> Obj {
+    run(log, |log| {
+        let args = vec!["clone".to_string(), url.as_str().to_string(), s(dir(&repo))];
+        let args = spawn_args("git", &args, None, vec![]);
+        proc_in(log, &args, true, &LOption::none()).map(|()| unit())
+    })
+}
+
+macro_rules! exec_ports {
+    ($($(#[$doc:meta])* $name:ident => [$($arg:expr),*];)*) => {$(
+        $(#[$doc])*
+        pub fn $name(repo: Obj, log: Obj) -> Obj {
+            run(log, |log| exec_in(log, dir(&repo), &[$($arg),*]).map(|()| unit()))
+        }
+    )*};
+}
+
+exec_ports! {
+    /// `Lake.GitRepo.quietInit`: `git init -q`.
+    quiet_init => ["init", "-q"];
+    /// `Lake.GitRepo.bareInit`: `git init --bare -q`.
+    bare_init => ["init", "--bare", "-q"];
+    /// `Lake.GitRepo.gcAuto`: `git gc --auto`.
+    gc_auto => ["gc", "--auto"];
+    /// `Lake.GitRepo.clean`: `git clean -xf`.
+    clean => ["clean", "-xf"];
+}
+
+/// `Lake.GitRepo.insideWorkTree`.
+pub fn inside_work_tree(repo: Obj) -> bool {
+    test(dir(&repo), &["rev-parse", "--is-inside-work-tree"])
+}
+
+/// `Lake.GitRepo.fetch repo remote`: `git fetch --tags --force remote`.
+pub fn fetch(repo: Obj, remote: LString, log: Obj) -> Obj {
+    run(log, |log| {
+        let args = ["fetch", "--tags", "--force", remote.as_str()];
+        exec_in(log, dir(&repo), &args).map(|()| unit())
+    })
+}
+
+/// `Lake.GitRepo.addWorktreeDetach path rev repo`.
+pub fn add_worktree_detach(path: FilePath, rev: LString, repo: Obj, log: Obj) -> Obj {
+    run(log, |log| {
+        let p = s(&path);
+        let args = ["worktree", "add", "--detach", p.as_str(), rev.as_str()];
+        exec_in(log, dir(&repo), &args).map(|()| unit())
+    })
+}
+
+/// `Lake.GitRepo.checkoutBranch branch repo`: `git checkout -B branch`.
+pub fn checkout_branch(branch: LString, repo: Obj, log: Obj) -> Obj {
+    run(log, |log| {
+        exec_in(log, dir(&repo), &["checkout", "-B", branch.as_str()]).map(|()| unit())
+    })
+}
+
+/// `Lake.GitRepo.checkoutDetach hash repo`: `git checkout --detach hash --`.
+pub fn checkout_detach(hash: LString, repo: Obj, log: Obj) -> Obj {
+    run(log, |log| {
+        let args = ["checkout", "--detach", hash.as_str(), "--"];
+        exec_in(log, dir(&repo), &args).map(|()| unit())
+    })
+}
+
+fn resolve_opt(repo: &FilePath, rev: &str) -> Option<String> {
+    capture_opt(repo, &["rev-parse", "--verify", "--end-of-options", rev])
+}
+
+/// `Lake.GitRepo.resolveRevision? rev repo`.
+pub fn resolve_revision_q(rev: LString, repo: Obj) -> LOption<LString> {
+    opt_string(resolve_opt(dir(&repo), rev.as_str()))
+}
+
+/// `Lake.GitRepo.findCommit? rev repo`: `rev^{commit}` resolved.
+pub fn find_commit_q(rev: LString, repo: Obj) -> LOption<LString> {
+    opt_string(resolve_opt(
+        dir(&repo),
+        &format!("{}^{{commit}}", rev.as_str()),
+    ))
+}
+
+/// `Lake.GitRepo.resolveRevision rev repo`: a full SHA-1 as is, else resolved, else an error.
+pub fn resolve_revision(rev: LString, repo: Obj, log: Obj) -> Obj {
+    run(log, |log| {
+        if is_full_sha1(rev.as_str()) {
+            return Ok(rev.clone().into_obj());
+        }
+        match resolve_opt(dir(&repo), rev.as_str()) {
+            Some(r) => Ok(LString::new(&r).into_obj()),
+            None => {
+                let msg = format!("{}: revision not found '{}'", s(dir(&repo)), rev.as_str());
+                Err(log.error(&msg))
+            }
+        }
+    })
+}
+
+/// `Lake.GitRepo.getHeadRevision`.
+pub fn get_head_revision(repo: Obj, log: Obj) -> Obj {
+    run(log, |log| match resolve_opt(dir(&repo), "HEAD") {
+        Some(r) => Ok(LString::new(&r).into_obj()),
+        None => Err(log.error(&format!(
+            "{}: could not resolve 'HEAD' to a commit; the repository may be corrupt, so you \
+             may need to remove it and try again",
+            s(dir(&repo))
+        ))),
+    })
+}
+
+/// `Lake.GitRepo.fetchRevision? repo remote rev`: the fetched commit, or nothing when the fetch
+/// fails.
+pub fn fetch_revision_q(repo: Obj, remote: LString, rev: LString, log: Obj) -> Obj {
+    run(log, |log| {
+        let repo = dir(&repo);
+        let args = [
+            "fetch",
+            "--tags",
+            "--force",
+            "--filter=tree:0",
+            remote.as_str(),
+            rev.as_str(),
+        ];
+        if test_exec_in(log, repo, &args)? {
+            match resolve_opt(repo, "FETCH_HEAD") {
+                Some(r) => Ok(LOption::some(LString::new(&r)).into_obj()),
+                None => Err(log.error(&format!(
+                    "{}: could not resolve 'FETCH_HEAD' to a commit after fetching; this may be \
+                     an issue with Lake; please report it",
+                    s(repo)
+                ))),
+            }
+        } else {
+            Ok(LOption::<LString>::none().into_obj())
+        }
+    })
+}
+
+/// `Lake.GitRepo.getHeadRevisions repo n`: `git rev-list HEAD [-n n]`, one revision per line.
+pub fn get_head_revisions(repo: Obj, n: lean_obj::Nat, log: Obj) -> Obj {
+    run(log, |log| {
+        let count = n.to_string();
+        let mut args = vec!["rev-list", "HEAD"];
+        if !n.is_zero() {
+            args.extend(["-n", count.as_str()]);
+        }
+        let revs = capture_in(log, dir(&repo), &args)?;
+        let v: Vec<LString> = revs.split('\n').map(LString::new).collect();
+        Ok(LArray::from_vec(v).into_obj())
+    })
+}
+
+fn resolve_remote(
+    log: &mut Log,
+    repo: &FilePath,
+    rev: &str,
+    remote: &str,
+) -> Result<String, Failed> {
+    if is_full_sha1(rev) {
+        return Ok(rev.to_string());
+    }
+    if let Some(r) = resolve_opt(repo, &format!("{remote}/{rev}")) {
+        return Ok(r);
+    }
+    if let Some(r) = resolve_opt(repo, rev) {
+        return Ok(r);
+    }
+    Err(log.error(&format!("{}: revision not found '{rev}'", s(repo))))
+}
+
+/// `Lake.GitRepo.resolveRemoteRevision rev remote repo`: a full SHA-1 as is, else `remote/rev`,
+/// else `rev`.
+pub fn resolve_remote_revision(rev: LString, remote: LString, repo: Obj, log: Obj) -> Obj {
+    run(log, |log| {
+        let r = resolve_remote(log, dir(&repo), rev.as_str(), remote.as_str())?;
+        Ok(LString::new(&r).into_obj())
+    })
+}
+
+/// `Lake.GitRepo.findRemoteRevision repo rev? remote`: fetch, then resolve `rev?` (default
+/// `master`) on the remote.
+pub fn find_remote_revision(repo: Obj, rev: LOption<LString>, remote: LString, log: Obj) -> Obj {
+    run(log, |log| {
+        let repo = dir(&repo);
+        exec_in(log, repo, &["fetch", "--tags", "--force", remote.as_str()])?;
+        let rev = rev.get().map_or("master", |r| r.as_str());
+        Ok(LString::new(&resolve_remote(log, repo, rev, remote.as_str())?).into_obj())
+    })
+}
+
+/// `Lake.GitRepo.branchExists rev repo`.
+pub fn branch_exists(rev: &LString, repo: Obj) -> bool {
+    test(
+        dir(&repo),
+        &[
+            "show-ref",
+            "--verify",
+            &format!("refs/heads/{}", rev.as_str()),
+        ],
+    )
+}
+
+/// `Lake.GitRepo.revisionExists rev repo`.
+pub fn revision_exists(rev: LString, repo: Obj) -> bool {
+    test(
+        dir(&repo),
+        &[
+            "rev-parse",
+            "--verify",
+            &format!("{}^{{commit}}", rev.as_str()),
+        ],
+    )
+}
+
+/// `Lake.GitRepo.getTags`: `git tag`, one per line (none when it fails).
+pub fn get_tags(repo: Obj) -> List<LString> {
+    match capture_opt(dir(&repo), &["tag"]) {
+        Some(out) => List::from_vec(out.split('\n').map(LString::new).collect()),
+        None => List::nil(),
+    }
+}
+
+/// `Lake.GitRepo.findTag? rev repo`.
+pub fn find_tag_q(rev: LString, repo: Obj) -> LOption<LString> {
+    let args = ["describe", "--tags", "--exact-match", rev.as_str()];
+    opt_string(capture_opt(dir(&repo), &args))
+}
+
+/// `Lake.GitRepo.getRemoteUrl? remote repo`.
+pub fn get_remote_url_q(remote: LString, repo: Obj) -> LOption<LString> {
+    opt_string(capture_opt(
+        dir(&repo),
+        &["remote", "get-url", remote.as_str()],
+    ))
+}
+
+/// `Lake.GitRepo.getFilteredRemoteUrl? remote repo`: the URL through `Git.filterUrl?`.
+pub fn get_filtered_remote_url_q(remote: LString, repo: Obj) -> LOption<LString> {
+    match capture_opt(dir(&repo), &["remote", "get-url", remote.as_str()]) {
+        Some(url) => filter_url_q(LString::new(&url)),
+        None => LOption::none(),
+    }
+}
+
+/// `Lake.GitRepo.addRemote remote url repo`.
+pub fn add_remote(remote: LString, url: LString, repo: Obj, log: Obj) -> Obj {
+    run(log, |log| {
+        let args = ["remote", "add", remote.as_str(), url.as_str()];
+        exec_in(log, dir(&repo), &args).map(|()| unit())
+    })
+}
+
+/// `Lake.GitRepo.setRemoteUrl remote url repo`.
+pub fn set_remote_url(remote: LString, url: LString, repo: Obj, log: Obj) -> Obj {
+    run(log, |log| {
+        let args = ["remote", "set-url", remote.as_str(), url.as_str()];
+        exec_in(log, dir(&repo), &args).map(|()| unit())
+    })
+}
+
+/// `Lake.GitRepo.pruneRemote remote repo`.
+pub fn prune_remote(remote: LString, repo: Obj, log: Obj) -> Obj {
+    run(log, |log| {
+        exec_in(log, dir(&repo), &["remote", "prune", remote.as_str()]).map(|()| unit())
+    })
+}
+
+/// `Lake.GitRepo.hasNoDiff`: `git diff --exit-code HEAD` succeeds.
+pub fn has_no_diff(repo: Obj) -> bool {
+    test(dir(&repo), &["diff", "--exit-code", "HEAD"])
+}

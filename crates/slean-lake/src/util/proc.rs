@@ -44,7 +44,7 @@ pub fn mk_cmd_log(args: SpawnArgs) -> LString {
 }
 
 /// `logOutput out log`: the non-empty `stdout:` and `stderr:` blocks, trimmed, at `level`.
-fn log_output(log: &mut Log, out: &Output, level: u8) {
+pub(crate) fn log_output(log: &mut Log, out: &Output, level: u8) {
     let (stdout, stderr) = (out.stdout().as_str(), out.stderr().as_str());
     if !stdout.is_empty() {
         log.push(level, &format!("stdout:\n{}", trim_ascii(stdout)));
@@ -62,7 +62,7 @@ fn exited(args: &SpawnArgs, out: &Output) -> String {
     )
 }
 
-fn raw_proc_in(
+pub(crate) fn raw_proc_in(
     log: &mut Log,
     args: &SpawnArgs,
     quiet: bool,
@@ -126,18 +126,22 @@ pub(crate) fn proc_in(
 /// output and exit code are logged as an error.
 pub fn capture_proc_prime(args: SpawnArgs, log: Obj) -> Obj {
     let mut log = Log::of(log);
-    let r = raw_proc_in(&mut log, &args, true, &LOption::none()).and_then(|out| {
-        if out.exit_code() == 0 {
-            Ok(out.into_obj())
-        } else {
-            elog::error_with_log(&mut log, |log| {
-                log.push(TRACE, &cmd_log(&args));
-                log_output(log, &out, INFO);
-                log.push(elog::ERROR, &exited(&args, &out));
-            })
-        }
-    });
+    let r = capture_proc_prime_in(&mut log, &args).map(Output::into_obj);
     log.finish(r)
+}
+
+/// `captureProc'` within a running `LogIO` port.
+pub(crate) fn capture_proc_prime_in(log: &mut Log, args: &SpawnArgs) -> Result<Output, Failed> {
+    let out = raw_proc_in(log, args, true, &LOption::none())?;
+    if out.exit_code() == 0 {
+        Ok(out)
+    } else {
+        elog::error_with_log(log, |log| {
+            log.push(TRACE, &cmd_log(args));
+            log_output(log, &out, INFO);
+            log.push(elog::ERROR, &exited(args, &out));
+        })
+    }
 }
 
 /// `Lake.captureProc? args`: the trimmed standard output of a successful run, else nothing.
@@ -160,5 +164,41 @@ pub fn test_proc(args: SpawnArgs) -> bool {
             Ok(0)
         ),
         Err(_) => false,
+    }
+}
+
+/// `{cmd, args, cwd?, env}` with the other `SpawnArgs` fields at their defaults (inherited
+/// standard streams and environment, no new session).
+pub(crate) fn spawn_args(
+    cmd: &str,
+    args: &[String],
+    cwd: Option<&lean_types::init::system::file_path::FilePath>,
+    env: Vec<(&str, String)>,
+) -> SpawnArgs {
+    use lean_obj::LArray;
+    use lean_types::Prod;
+    let cfg = StdioConfig::mk(Stdio::Inherit, Stdio::Inherit, Stdio::Inherit);
+    let args = LArray::from_vec(args.iter().map(|a| LString::new(a)).collect());
+    let env = env
+        .into_iter()
+        .map(|(k, v)| Prod::new(LString::new(k), LOption::some(LString::new(&v))))
+        .collect();
+    let cwd = LOption::from_option(cwd.cloned());
+    SpawnArgs::mk(
+        cfg,
+        LString::new(cmd),
+        args,
+        cwd,
+        LArray::from_vec(env),
+        true,
+        false,
+    )
+}
+
+/// `captureProc?` of spawn arguments: the trimmed output of a successful run.
+pub(crate) fn capture_proc_opt(args: SpawnArgs) -> Option<String> {
+    match lean_calls::init::system::io::output(args, &LOption::none()) {
+        Ok(out) if out.exit_code() == 0 => Some(trim_ascii(out.stdout().as_str()).to_string()),
+        _ => None,
     }
 }
