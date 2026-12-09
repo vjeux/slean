@@ -59,8 +59,11 @@ pub(crate) fn pa_for_each<T: Value>(t: &PersistentArray<T>, mut f: impl FnMut(&T
 }
 
 /// `Array.mapM f a` at `Id` (`mapMUnsafe`): each element taken out, mapped and put back, in place
-/// when the array is exclusive.
+/// when the array is exclusive; an empty array is returned as is (no element makes it exclusive).
 fn map_array<T: Value>(mut a: LArray<T>, f: &mut impl FnMut(T) -> T) -> LArray<T> {
+    if a.is_empty() {
+        return a;
+    }
     {
         let mut m = a.make_mut();
         for i in 0..m.len() {
