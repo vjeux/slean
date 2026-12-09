@@ -8,7 +8,7 @@
 use super::basic::{self as b, CharPred};
 use super::types::*;
 use lean_obj::closure::Closure;
-use lean_obj::{LArray, LString, Nat, Value};
+use lean_obj::{Int, LArray, LString, Nat, Value};
 use lean_types::containers::{List, Prod};
 use lean_types::init::prelude::{
     Name, PosRaw, SourceInfo, SourceInfoApi, SourceInfoView, SubstringRaw, SubstringRawApi, Syntax,
@@ -3270,5 +3270,219 @@ pub fn bol_then(
     } else {
         let q = state_pos(&s);
         mk_error_at(s, description.as_str(), q, None)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Part 7: list-marker lookahead, dedent recovery, leading positions (lines 1585-1660)
+
+/// `String.toNat?` of a run of ASCII digits.
+fn digits_to_nat(digits: &str) -> Option<Nat> {
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let ten = Nat::small(10);
+    Some(digits.bytes().fold(Nat::small(0), |acc, b| {
+        slean_rt_std::nat::big_add(
+            &slean_rt_std::nat::big_mul(&acc, &ten),
+            &Nat::small((b - b'0') as usize),
+        )
+    }))
+}
+
+fn space_or_newline(c: &ParserContext, s: ParserState) -> ParserState {
+    alternatives(
+        vec![
+            rs(|c, s| b::ch_fn(' ' as u32, false, c, s)),
+            rs(|c, s| b::ch_fn('\n' as u32, false, c, s)),
+        ],
+        c,
+        s,
+    )
+}
+
+fn openers_then_indent(c: &ParserContext, s: ParserState) -> ParserState {
+    let s = only_block_openers(c, s);
+    ok_then(s, |s| check_indent_ge(&ls("list marker"), c, s))
+}
+
+/// `lookaheadOrderedListMarker p`: reads an ordered list marker ahead, then runs `p type n` from the
+/// marker.
+pub fn lookahead_ordered_list_marker(
+    p: &Closure,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    use lean_types::lean::parser::types::{Error, ErrorApi};
+    let ini_pos = state_pos(&s);
+    let ini_sz = state_stack_size(&s);
+    let s = openers_then_indent(c, s);
+    if has_error(&s) {
+        return shrink_stack(set_pos(s, ini_pos), ini_sz);
+    }
+    let num_pos = state_pos(&s);
+    let s = ignore_with(
+        |c, s| {
+            b::take_while1_fn(
+                CharPred::Rust(|ch| (0x30..=0x39).contains(&ch)),
+                &ls("digits"),
+                c,
+                s,
+            )
+        },
+        c,
+        s,
+    );
+    if has_error(&s) {
+        return shrink_stack(set_pos(s, ini_pos), ini_sz);
+    }
+    let digits = input_extract(input(c), num_pos, state_pos(&s));
+    match digits_to_nat(digits.as_str()) {
+        None => set_pos(
+            mk_error(s, &format!("digits, got '{}'", digits.as_str())),
+            ini_pos,
+        ),
+        Some(n) => {
+            let i = state_pos(&s);
+            if at_end(c, i) {
+                return set_pos(mk_eoi_error(s, List::nil()), ini_pos);
+            }
+            let ch = get(c, i);
+            let (s, has_next, ty) = if ch == '.' as u32 {
+                (next(s, input(c), i), true, 0u8)
+            } else if ch == ')' as u32 {
+                (next(s, input(c), i), true, 1u8)
+            } else {
+                let other = char::from_u32(ch).unwrap_or('\u{fffd}');
+                let e = Error::mk(
+                    Syntax::missing(),
+                    LString::new(&format!("unexpected '{other}'")),
+                    List::from_vec(vec![ls("'.'"), ls("')'")]),
+                );
+                (set_error(s, e), false, 0u8)
+            };
+            if has_error(&s) {
+                return set_pos(s, ini_pos);
+            }
+            let s = if has_next { space_or_newline(c, s) } else { s };
+            if has_error(&s) {
+                return set_pos(s, ini_pos);
+            }
+            let s = set_pos(shrink_stack(s, ini_sz), num_pos);
+            let ty = lean_obj::Obj::boxed(ty as usize);
+            let n = Int::of_nat(&n);
+            ParserState::from_obj(p.apply(vec![
+                ty,
+                n.into_obj(),
+                c.clone().into_obj(),
+                s.into_obj(),
+            ]))
+        }
+    }
+}
+
+/// `lookaheadUnorderedListMarker p`: reads an unordered list marker ahead, then runs `p type` from
+/// the marker.
+pub fn lookahead_unordered_list_marker(
+    p: &Closure,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    use lean_types::lean::parser::types::{Error, ErrorApi};
+    let ini_pos = state_pos(&s);
+    let ini_sz = state_stack_size(&s);
+    let s = openers_then_indent(c, s);
+    let marker_pos = state_pos(&s);
+    if has_error(&s) {
+        return shrink_stack(set_pos(s, ini_pos), ini_sz);
+    }
+    let i = state_pos(&s);
+    if at_end(c, i) {
+        return shrink_stack(set_pos(mk_eoi_error(s, List::nil()), ini_pos), ini_sz);
+    }
+    let ch = get(c, i);
+    let (s, ty) = match char::from_u32(ch).unwrap_or('\u{fffd}') {
+        '*' => (next(s, input(c), i), 0u8),
+        '-' => (next(s, input(c), i), 1u8),
+        '+' => (next(s, input(c), i), 2u8),
+        other => {
+            let e = Error::mk(
+                Syntax::missing(),
+                LString::new(&format!("'{other}'")),
+                List::from_vec(vec![ls("*"), ls("-"), ls("+")]),
+            );
+            (set_error(s, e), 2u8)
+        }
+    };
+    if has_error(&s) {
+        return set_pos(s, ini_pos);
+    }
+    let s = space_or_newline(c, s);
+    if has_error(&s) {
+        return set_pos(s, ini_pos);
+    }
+    let s = set_pos(shrink_stack(s, ini_sz), marker_pos);
+    ParserState::from_obj(p.apply3(
+        lean_obj::Obj::boxed(ty as usize),
+        c.clone().into_obj(),
+        s.into_obj(),
+    ))
+}
+
+/// `skipUntilDedent indent`.
+pub fn skip_until_dedent(indent: &Nat, c: &ParserContext, s: ParserState) -> ParserState {
+    let s = skip_rest_of_line(c, s);
+    ok_then(s, |s| {
+        let indent = indent.clone();
+        let line = rs(move |c, s| {
+            let s = b::ch_fn(' ' as u32, false, c, s);
+            let s = ok_then(s, |s| {
+                b::take_while_fn(CharPred::Rust(|ch| ch == ' ' as u32), c, s)
+            });
+            let s = ok_then(s, |s| check_indent(&indent, c, s));
+            ok_then(s, |s| skip_rest_of_line(c, s))
+        });
+        b::many_fn(&line, c, s)
+    })
+}
+
+/// `recoverUnindent indent p finish`.
+pub fn recover_unindent(
+    indent: &Nat,
+    p: &Closure,
+    finish: &Closure,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let (indent, finish) = (indent.clone(), finish.clone());
+    let rec = rs(move |c, s| {
+        let s = ignore_with(|c, s| skip_until_dedent(&indent, c, s), c, s);
+        ok_then(s, |s| run(&finish, c, s))
+    });
+    recover_at_err_pos(p, &rec, c, s)
+}
+
+/// `setStartLeading startPos stx`: the leading whitespace of `stx`'s first token starts at
+/// `startPos`.
+pub fn set_start_leading(start: &PosRaw, stx: Syntax) -> Syntax {
+    match lean_calls::init::prelude::get_head_info_q(&stx)
+        .get()
+        .map(|i| i.view())
+    {
+        Some(SourceInfoView::Original {
+            leading,
+            pos: p,
+            trailing,
+            end_pos,
+        }) => {
+            let lead = SubstringRaw::mk(
+                leading.str().clone(),
+                start.clone(),
+                leading.stop_pos().clone(),
+            );
+            let info = original(lead, p.clone(), trailing.clone(), end_pos.clone());
+            lean_calls::init::meta::defs::set_head_info(stx.clone(), info)
+        }
+        _ => stx,
     }
 }

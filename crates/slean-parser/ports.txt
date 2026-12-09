@@ -391,3 +391,9 @@ _private.Lean.DocString.Parser.0.Lean.Doc.Parser.atBol = safe::doc_entries::at_b
 _private.Lean.DocString.Parser.0.Lean.Doc.Parser.atBaseColumn = safe::doc_entries::at_base_column
 _private.Lean.DocString.Parser.0.Lean.Doc.Parser.bol = safe::doc_entries::bol
 _private.Lean.DocString.Parser.0.Lean.Doc.Parser.bolThen = safe::doc_entries::bol_then
+# Lean.DocString.Parser part 7 (list-marker lookahead, dedent recovery):
+Lean.Doc.Parser.lookaheadOrderedListMarker = safe::doc_entries::lookahead_ordered_list_marker
+Lean.Doc.Parser.lookaheadUnorderedListMarker = safe::doc_entries::lookahead_unordered_list_marker
+Lean.Doc.Parser.setStartLeading = safe::doc_entries::set_start_leading
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.skipUntilDedent = safe::doc_entries::skip_until_dedent
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.recoverUnindent = safe::doc_entries::recover_unindent

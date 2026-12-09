@@ -101,8 +101,6 @@ lean_obj::export! {
         l_Lean_Doc_Parser_listItemFn(O, O, O, O) -> O; // Lean.Doc.Parser.listItemFn def (Object, Object, Object, Object) : Object
         l_Lean_Doc_Parser_locateError(O, O, O) -> O; // Lean.Doc.Parser.locateError def (@& Object, TObject, Object) : Object
         l_Lean_Doc_Parser_locateError___boxed(O, O, O) -> O; // Lean.Doc.Parser.locateError (boxed)
-        l_Lean_Doc_Parser_lookaheadOrderedListMarker(O, O, O) -> O; // Lean.Doc.Parser.lookaheadOrderedListMarker def (Object, Object, Object) : Object
-        l_Lean_Doc_Parser_lookaheadUnorderedListMarker(O, O, O) -> O; // Lean.Doc.Parser.lookaheadUnorderedListMarker def (Object, Object, Object) : Object
         l_Lean_Doc_Parser_metadataBlockFn(O, O, O) -> O; // Lean.Doc.Parser.metadataBlockFn def (Object, Object, Object) : Object
         l_Lean_Doc_Parser_metadataContents_formatter(O, O, O, O) -> O; // Lean.Doc.Parser.metadataContents.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Doc_Parser_metadataContents_formatter___boxed(O, O, O, O, O) -> O; // Lean.Doc.Parser.metadataContents.formatter (boxed)
@@ -110,7 +108,6 @@ lean_obj::export! {
         l_Lean_Doc_Parser_metadataContents_parenthesizer___boxed(O, O, O, O, O) -> O; // Lean.Doc.Parser.metadataContents.parenthesizer (boxed)
         l_Lean_Doc_Parser_orderedListFn(O, O, O) -> O; // Lean.Doc.Parser.orderedListFn def (Object, Object, Object) : Object
         l_Lean_Doc_Parser_paraFn(O, O, O) -> O; // Lean.Doc.Parser.paraFn def (Object, Object, Object) : Object
-        l_Lean_Doc_Parser_setStartLeading(O, O) -> O; // Lean.Doc.Parser.setStartLeading def (TObject, TObject) : TObject
         l_Lean_Doc_Parser_skipFn___redArg(O) -> O; // Lean.Doc.Parser.skipFn._redArg def (@& Object) : Object
         l_Lean_Doc_Parser_skipFn___redArg___boxed(O) -> O; // Lean.Doc.Parser.skipFn._redArg (boxed)
         l_Lean_Doc_Parser_unorderedListFn(O, O, O) -> O; // Lean.Doc.Parser.unorderedListFn def (Object, Object, Object) : Object
@@ -560,6 +557,21 @@ lean_obj::export! {
     port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.bolThen" = crate::safe::doc_entries::bol_then {
         fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_bolThen(x0: &lean_types::lean::doc_string::parser::BlockCtxt, x1: lean_obj::Obj, x2: lean_obj::LString, x3: lean_types::lean::parser::types::ParserContext, x4: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
         boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_bolThen___boxed;
+    }
+    port "Lean.Doc.Parser.lookaheadOrderedListMarker" = crate::safe::doc_entries::lookahead_ordered_list_marker {
+        fn l_Lean_Doc_Parser_lookaheadOrderedListMarker(x0: lean_obj::Obj, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
+    port "Lean.Doc.Parser.lookaheadUnorderedListMarker" = crate::safe::doc_entries::lookahead_unordered_list_marker {
+        fn l_Lean_Doc_Parser_lookaheadUnorderedListMarker(x0: lean_obj::Obj, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
+    port "Lean.Doc.Parser.setStartLeading" = crate::safe::doc_entries::set_start_leading {
+        fn l_Lean_Doc_Parser_setStartLeading(x0: lean_types::init::prelude::PosRaw, x1: lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax;
+    }
+    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.skipUntilDedent" = crate::safe::doc_entries::skip_until_dedent {
+        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_skipUntilDedent(x0: lean_obj::Nat, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
+    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.recoverUnindent" = crate::safe::doc_entries::recover_unindent {
+        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_recoverUnindent(x0: lean_obj::Nat, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_types::lean::parser::types::ParserContext, x4: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
     }
 }
 

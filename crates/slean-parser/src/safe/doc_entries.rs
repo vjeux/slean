@@ -669,3 +669,32 @@ pub fn bol_then(
 ) -> ParserState {
     d::bol_then(ctxt, &cl(&p), &description, &c, s)
 }
+
+// Part 7.
+
+/// `lookaheadOrderedListMarker`.
+pub fn lookahead_ordered_list_marker(p: Obj, c: ParserContext, s: ParserState) -> ParserState {
+    d::lookahead_ordered_list_marker(&cl(&p), &c, s)
+}
+/// `lookaheadUnorderedListMarker`.
+pub fn lookahead_unordered_list_marker(p: Obj, c: ParserContext, s: ParserState) -> ParserState {
+    d::lookahead_unordered_list_marker(&cl(&p), &c, s)
+}
+/// `setStartLeading`.
+pub fn set_start_leading(start: PosRaw, stx: Syntax) -> Syntax {
+    d::set_start_leading(&start, stx)
+}
+/// `skipUntilDedent`.
+pub fn skip_until_dedent(indent: Nat, c: ParserContext, s: ParserState) -> ParserState {
+    d::skip_until_dedent(&indent, &c, s)
+}
+/// `recoverUnindent`.
+pub fn recover_unindent(
+    indent: Nat,
+    p: Obj,
+    finish: Obj,
+    c: ParserContext,
+    s: ParserState,
+) -> ParserState {
+    d::recover_unindent(&indent, &cl(&p), &cl(&finish), &c, s)
+}
