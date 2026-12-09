@@ -1,9 +1,11 @@
 //! Tests of the monad handles, state guards and closures (spec 021), on slean-rt alone.
 
+// The runtime functions on the safe API, whose C entries the inline arithmetic calls.
 use lean_obj::closure::{Closure, MonadFamily};
 use lean_obj::monad::{FromArgs, Io, Layer};
 use lean_obj::{Obj, Value};
 use slean_rt::lean::{lean_object, lean_st_mk_ref};
+use slean_rt_full as _;
 
 // Init is not linked: the runtime's panic path needs this symbol.
 #[unsafe(no_mangle)]

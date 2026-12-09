@@ -1,6 +1,8 @@
 //! Tests of lean-obj's checked core (SAFETY.md section 3), on slean-rt alone.
 
+// The runtime functions on the safe API, whose C entries the inline arithmetic calls.
 use lean_obj::{LArray, LString, Obj, Value};
+use slean_rt_full as _;
 
 // Init is not linked: the runtime's panic path needs this symbol.
 #[unsafe(no_mangle)]

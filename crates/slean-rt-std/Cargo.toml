@@ -14,6 +14,9 @@ slean-rt = { package = "slean-rt-core", path = "../slean-rt-core" }
 [dev-dependencies]
 # Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).
 slean-rt = { package = "slean-rt-core", path = "../slean-rt-core", features = ["abi"] }
+# This crate's own C entries, which the core's inline arithmetic calls (through slean-rt, whose
+# `abi` sets this crate's), linked by each test with `use slean_rt_full as _`.
+slean-rt-full = { package = "slean-rt", path = "../slean-rt", features = ["abi"] }
 
 [features]
 # Export the C entry points (src/exports.rs): set by slean-rt's `abi` feature, which makes slean

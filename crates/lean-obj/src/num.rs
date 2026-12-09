@@ -109,16 +109,24 @@ impl Int {
         n.to_int()
     }
 
+    /// The value of a small (boxed) integer, `None` for a big one. It calls no arithmetic, so the
+    /// runtime's big-integer entries (slean-rt-std) can use it.
+    pub fn to_small(&self) -> Option<i64> {
+        self.obj.is_scalar().then(|| {
+            // SAFETY: a small integer, read from its boxed form.
+            unsafe { lean_scalar_to_int64(self.obj.as_raw()) }
+        })
+    }
+
     /// The value when it fits an `i64`.
     pub fn to_i64(&self) -> Option<i64> {
+        if let Some(v) = self.to_small() {
+            return Some(v);
+        }
         let min = Int::from_i64(i64::MIN);
         let max = Int::from_i64(i64::MAX);
         if self.cmp(&min) == Ordering::Less || self.cmp(&max) == Ordering::Greater {
             return None;
-        }
-        if self.obj.is_scalar() {
-            // SAFETY: a small integer, read from its boxed form.
-            return Some(unsafe { lean_scalar_to_int64(self.obj.as_raw()) });
         }
         // A big integer within i64's range: through its absolute value and sign.
         let abs = self.nat_abs().to_u64()? as i128;

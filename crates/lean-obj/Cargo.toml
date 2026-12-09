@@ -15,3 +15,6 @@ lean-obj-macros = { path = "../lean-obj-macros" }
 
 [dev-dependencies]
 slean-rt = { package = "slean-rt-core", path = "../slean-rt-core", features = ["abi"] }
+# The runtime functions on the safe API (slean-rt-std: big Nat/Int arithmetic, strings, ...), whose
+# C entries the inline arithmetic of slean-rt-core calls; linked by the tests that use them.
+slean-rt-full = { package = "slean-rt", path = "../slean-rt", features = ["abi"] }

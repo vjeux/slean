@@ -3,9 +3,11 @@
 //! (array_parity.rs held that comparison). `SLEAN_BLESS=1` rewrites the file from the current
 //! functions.
 
+// This crate's C entries, which the core's inline arithmetic calls.
 use lean_obj::{LArray, LByteArray, Nat, Obj};
 use lean_types::prelude::*;
 use lean_types::{Boxed, List};
+use slean_rt_full as _;
 use slean_rt_std::array as a;
 use std::fmt::Write;
 

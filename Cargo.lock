@@ -631,6 +631,7 @@ version = "0.0.0"
 dependencies = [
  "blake3",
  "lean-obj-macros",
+ "slean-rt",
  "slean-rt-core",
 ]
 
@@ -1310,6 +1311,7 @@ version = "0.0.0"
 dependencies = [
  "lean-obj",
  "lean-types",
+ "slean-rt",
  "slean-rt-core",
 ]
 

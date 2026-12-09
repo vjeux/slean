@@ -5,11 +5,13 @@
 //! replaced (a parity test held that comparison until the entries moved here).
 //! `SLEAN_BLESS=1` rewrites the file from the current functions.
 
+// This crate's C entries, which the core's inline arithmetic calls.
 use lean_obj::{LByteArray, LString, Nat};
 use lean_types::init::data::string::defs::{Slice, SliceApi, StringPos, StringPosApi};
 use lean_types::init::prelude::{PosRaw, PosRawApi};
 use lean_types::prelude::*;
 use lean_types::{Boxed, List};
+use slean_rt_full as _;
 use slean_rt_std::string as s;
 use std::fmt::Write;
 

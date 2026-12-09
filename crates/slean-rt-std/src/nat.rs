@@ -237,9 +237,10 @@ pub fn size_in_bytes(a: &Nat) -> usize {
     }
 }
 
-/// A `usize` too big for a boxed number (`lean_big_usize_to_nat`, `lean_big_uint64_to_nat`).
+/// A `usize` too big for a boxed number (`lean_big_usize_to_nat`, `lean_big_uint64_to_nat`). Built
+/// from its limb: `Nat::from_u64` would call this entry again for a big number.
 pub fn big_u64_to_nat(n: u64) -> Nat {
-    Nat::from_u64(n)
+    Nat::from_limbs(&[n])
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -258,7 +259,7 @@ fn int_big(i: &Int) -> Big {
                 mag,
             }
         }
-        None => Big::from_i64(i.to_i64().expect("a boxed Int fits an i64")),
+        None => Big::from_i64(i.to_small().expect("an Int without parts is boxed")),
     }
 }
 
@@ -392,4 +393,92 @@ pub fn usize_of_big_nat(a: &Nat) -> usize {
 pub fn int64_of_big_int(a: &Int) -> i64 {
     let b = int_big(a);
     low64(b.neg, &b.mag) as i64
+}
+
+/// `Nat.divExact` on big numbers (`lean_nat_big_div_exact`): the quotient, as [`big_div`].
+pub fn big_div_exact(a: &Nat, b: &Nat) -> Nat {
+    big_div(a, b)
+}
+
+/// `Int.divExact` on big integers (`lean_int_big_div_exact`): the quotient, as [`int_big_div`].
+pub fn int_big_div_exact(a: &Int, b: &Int) -> Int {
+    int_big_div(a, b)
+}
+
+/// A `USize` too big to box, as a `Nat` (`lean_big_usize_to_nat`).
+pub fn big_usize_to_nat(n: usize) -> Nat {
+    big_u64_to_nat(n as u64)
+}
+
+/// [`big_int_to_nat`] with the integer owned, as `lean_big_int_to_nat` takes it.
+pub fn big_int_to_nat_owned(a: Int) -> Nat {
+    big_int_to_nat(&a)
+}
+
+/// `UInt8.ofNat` of a big number (`lean_uint8_of_big_nat`): the number modulo 2⁸.
+pub fn uint8_of_big_nat(a: &Nat) -> u8 {
+    uint64_of_big_nat(a) as u8
+}
+
+/// `UInt16.ofNat` of a big number (`lean_uint16_of_big_nat`): the number modulo 2¹⁶.
+pub fn uint16_of_big_nat(a: &Nat) -> u16 {
+    uint64_of_big_nat(a) as u16
+}
+
+/// `UInt32.ofNat` of a big number (`lean_uint32_of_big_nat`): the number modulo 2³².
+pub fn uint32_of_big_nat(a: &Nat) -> u32 {
+    uint64_of_big_nat(a) as u32
+}
+
+/// `Int8.ofInt` of a big integer (`lean_int8_of_big_int`): two's complement modulo 2⁸.
+pub fn int8_of_big_int(a: &Int) -> i8 {
+    int64_of_big_int(a) as i8
+}
+
+/// `Int16.ofInt` of a big integer (`lean_int16_of_big_int`): two's complement modulo 2¹⁶.
+pub fn int16_of_big_int(a: &Int) -> i16 {
+    int64_of_big_int(a) as i16
+}
+
+/// `Int32.ofInt` of a big integer (`lean_int32_of_big_int`): two's complement modulo 2³².
+pub fn int32_of_big_int(a: &Int) -> i32 {
+    int64_of_big_int(a) as i32
+}
+
+/// `ISize.ofInt` of a big integer (`lean_isize_of_big_int`): two's complement modulo 2⁶⁴.
+pub fn isize_of_big_int(a: &Int) -> isize {
+    int64_of_big_int(a) as isize
+}
+
+// The C entries' signed scalars travel as unsigned ones of the same width, as in Lean's IR (the
+// ABI passes and returns them in the same registers).
+
+/// [`int8_of_big_int`]'s bits.
+pub fn int8_of_big_int_bits(a: &Int) -> u8 {
+    int8_of_big_int(a) as u8
+}
+
+/// [`int16_of_big_int`]'s bits.
+pub fn int16_of_big_int_bits(a: &Int) -> u16 {
+    int16_of_big_int(a) as u16
+}
+
+/// [`int32_of_big_int`]'s bits.
+pub fn int32_of_big_int_bits(a: &Int) -> u32 {
+    int32_of_big_int(a) as u32
+}
+
+/// [`int64_of_big_int`]'s bits.
+pub fn int64_of_big_int_bits(a: &Int) -> u64 {
+    int64_of_big_int(a) as u64
+}
+
+/// [`isize_of_big_int`]'s bits.
+pub fn isize_of_big_int_bits(a: &Int) -> usize {
+    isize_of_big_int(a) as usize
+}
+
+/// [`big_int64_to_int`] of an `Int64` passed as its bits.
+pub fn big_int64_bits_to_int(n: u64) -> Int {
+    big_int64_to_int(n as i64)
 }

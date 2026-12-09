@@ -2,9 +2,11 @@
 //! (`lean_sarray_eq_cold`). The array entries that moved here are checked against their recorded
 //! results (array_golden.rs).
 
+// This crate's C entries, which the core's inline arithmetic calls.
 use lean_obj::LByteArray;
 use lean_obj::ffi::as_raw;
 use slean_rt::lean::*;
+use slean_rt_full as _;
 use slean_rt_std::array as a;
 
 // Lean's `Init` is not linked into the tests, and the runtime's panic path needs this symbol.

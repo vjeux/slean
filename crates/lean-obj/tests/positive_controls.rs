@@ -1,9 +1,11 @@
 //! Positive controls of spec 003 FR6/FR7's compile_fail doctests: the same code without the
 //! violation compiles, so the doctests fail for the violation alone.
 
+// The runtime functions on the safe API, whose C entries the inline arithmetic calls.
 use lean_obj::Obj;
 use lean_obj::closure::Closure;
 use lean_obj::monad::{Io, Layer};
+use slean_rt_full as _;
 
 #[allow(dead_code)]
 fn call_into_lean(_m: &mut Layer<'_, Obj, Obj, Io<'_>>) {}
