@@ -4,5 +4,6 @@
 #![forbid(unsafe_code)]
 
 pub mod basic;
+pub mod entries;
 pub mod imports;
 pub mod types;

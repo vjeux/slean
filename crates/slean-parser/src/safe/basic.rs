@@ -1621,3 +1621,1752 @@ pub fn hex_number_fn(
     );
     mk_node_token(kind, start_pos, include_whitespace, c, s)
 }
+
+/// `numberFnAux includeWhitespace c s`.
+pub fn number_fn_aux(include_whitespace: bool, c: &ParserContext, s: ParserState) -> ParserState {
+    let x = cx(c);
+    let start_pos = state_pos(&s);
+    if x.at_end(start_pos) {
+        return mk_eoi_error(s, List::nil());
+    }
+    let curr = x.get(start_pos);
+    if curr == b'0' as u32 {
+        let i = x.next(start_pos);
+        let curr = x.get(i);
+        if curr == b'b' as u32 || curr == b'B' as u32 {
+            bin_number_fn(start_pos, include_whitespace, c, set_pos(s, x.next(i)))
+        } else if curr == b'o' as u32 || curr == b'O' as u32 {
+            octal_number_fn(start_pos, include_whitespace, c, set_pos(s, x.next(i)))
+        } else if curr == b'x' as u32 || curr == b'X' as u32 {
+            hex_number_fn(
+                start_pos,
+                include_whitespace,
+                &num_lit_kind(),
+                c,
+                set_pos(s, x.next(i)),
+            )
+        } else {
+            decimal_number_fn(start_pos, include_whitespace, c, set_pos(s, i))
+        }
+    } else if is_digit(curr) {
+        decimal_number_fn(
+            start_pos,
+            include_whitespace,
+            c,
+            set_pos(s, x.next(start_pos)),
+        )
+    } else {
+        mk_error(s, "numeral")
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Identifiers and tokens
+
+use lean_types::init::prelude::{
+    SourceInfo, SourceInfoApi, SourceInfoView, SubstringRaw, SubstringRawApi, SyntaxView,
+};
+
+/// `Syntax.ident info rawVal val []` (`mkIdent`).
+pub fn mk_ident(info: SourceInfo, raw_val: SubstringRaw, val: Name) -> Syntax {
+    Syntax::ident(info, raw_val, val, List::nil())
+}
+
+/// An identifier's info, raw value and name.
+pub fn ident_view(stx: &Syntax) -> Option<(&SourceInfo, &SubstringRaw, &Name)> {
+    match stx.view() {
+        SyntaxView::Ident {
+            info, raw_val, val, ..
+        } => Some((info, raw_val, val)),
+        _ => None,
+    }
+}
+
+/// `ss.toString`.
+pub fn substring_to_str(ss: &SubstringRaw) -> LString {
+    slean_rt_std::string::utf8_extract(
+        ss.str(),
+        ss.start_pos().byte_idx(),
+        ss.stop_pos().byte_idx(),
+    )
+}
+
+/// `isIdCont c s`.
+pub fn is_id_cont(c: &ParserContext, s: &ParserState) -> bool {
+    let x = cx(c);
+    let i = state_pos(s);
+    if x.get(i) != b'.' as u32 {
+        return false;
+    }
+    let i = x.next(i);
+    if x.at_end(i) {
+        return false;
+    }
+    let curr = x.get(i);
+    is_id_first(curr) || is_id_begin_escape(curr)
+}
+
+/// `isToken idStartPos idStopPos tk`.
+fn is_token(id_start_pos: usize, id_stop_pos: usize, tk: &LOption<LString>) -> bool {
+    match tk.get() {
+        None => false,
+        // if a token is both a symbol and a valid identifier (i.e. a keyword),
+        // we want it to be recognized as a symbol
+        Some(tk) => tk.as_bytes().len() >= id_stop_pos.saturating_sub(id_start_pos),
+    }
+}
+
+fn forbidden_contains(c: &ParserContext, tk: &str) -> bool {
+    cacheable_of(c)
+        .forbidden_tks()
+        .iter()
+        .any(|t| t.as_str() == tk)
+}
+
+/// `mkTokenAndFixPos startPos tk c s`.
+pub fn mk_token_and_fix_pos(
+    start_pos: usize,
+    tk: &LOption<LString>,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    match tk.get() {
+        None => mk_error_at(s, "token", start_pos, None),
+        Some(tk) => {
+            if forbidden_contains(c, tk.as_str()) {
+                return mk_error_at(s, "forbidden token", start_pos, None);
+            }
+            let ic = input_of(c);
+            let leading = mk_empty_substring_at(ic, start_pos);
+            let stop_pos = start_pos + tk.as_bytes().len();
+            let s = set_pos(s, stop_pos);
+            let s = whitespace(c, s);
+            let trailing = input_substring(ic, stop_pos, state_pos(&s));
+            let atom = Syntax::atom(
+                SourceInfo::original(leading, pos(start_pos), trailing, pos(stop_pos)),
+                tk.clone(),
+            );
+            push_syntax(s, atom)
+        }
+    }
+}
+
+/// `mkIdResult startPos tk val includeWhitespace c s`.
+pub fn mk_id_result(
+    start_pos: usize,
+    tk: &LOption<LString>,
+    val: Name,
+    include_whitespace: bool,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let stop_pos = state_pos(&s);
+    if is_token(start_pos, stop_pos, tk) {
+        return mk_token_and_fix_pos(start_pos, tk, c, s);
+    }
+    let ic = input_of(c);
+    let raw_val = input_substring(ic, start_pos, stop_pos);
+    let s = if include_whitespace {
+        whitespace(c, s)
+    } else {
+        s
+    };
+    let leading = mk_empty_substring_at(ic, start_pos);
+    let trailing = input_substring(ic, stop_pos, state_pos(&s));
+    let info = SourceInfo::original(leading, pos(start_pos), trailing, pos(stop_pos));
+    push_syntax(s, mk_ident(info, raw_val, val))
+}
+
+/// `identFnAux startPos tk r includeWhitespace c s`.
+pub fn ident_fn_aux(
+    start_pos: usize,
+    tk: &LOption<LString>,
+    mut r: Name,
+    include_whitespace: bool,
+    c: &ParserContext,
+    mut s: ParserState,
+) -> ParserState {
+    let x = cx(c);
+    loop {
+        let i = state_pos(&s);
+        if x.at_end(i) {
+            return mk_eoi_error(s, List::nil());
+        }
+        let curr = x.get(i);
+        if is_id_begin_escape(curr) {
+            let start_part = x.next(i);
+            s = take_until_fn(CharPred::Rust(is_id_end_escape), c, set_pos(s, start_part));
+            if x.at_end(state_pos(&s)) {
+                return mk_unexpected_error_at(s, "unterminated identifier escape", start_part);
+            }
+            let stop_part = state_pos(&s);
+            s = set_pos(s, x.next(stop_part));
+            r = Name::str(r, x.extract(start_part, stop_part));
+            if is_id_cont(c, &s) {
+                let p = state_pos(&s);
+                s = set_pos(s, x.next(p));
+            } else {
+                return mk_id_result(start_pos, tk, r, include_whitespace, c, s);
+            }
+        } else if is_id_first(curr) {
+            let start_part = i;
+            s = take_while_fn(CharPred::Rust(is_id_rest), c, set_pos(s, x.next(i)));
+            let stop_part = state_pos(&s);
+            r = Name::str(r, x.extract(start_part, stop_part));
+            if is_id_cont(c, &s) {
+                let p = state_pos(&s);
+                s = set_pos(s, x.next(p));
+            } else {
+                return mk_id_result(start_pos, tk, r, include_whitespace, c, s);
+            }
+        } else {
+            return mk_token_and_fix_pos(start_pos, tk, c, s);
+        }
+    }
+}
+
+/// `nameLitAux startPos c s`.
+fn name_lit_aux(start_pos: usize, c: &ParserContext, s: ParserState) -> ParserState {
+    let x = cx(c);
+    let s = ident_fn_aux(
+        start_pos,
+        &LOption::none(),
+        Name::anonymous(),
+        true,
+        c,
+        set_pos(s, x.next(start_pos)),
+    );
+    if has_error(&s) {
+        return s;
+    }
+    let stx = stack_back(s.stx_stack());
+    match ident_view(&stx) {
+        Some((info, raw_str, _)) => {
+            let lit =
+                lean_calls::init::meta::defs::mk_name_lit(substring_to_str(raw_str), info.clone());
+            push_syntax(
+                pop_syntax(s),
+                lean_types::init::prelude::TSyntaxApi::raw(&lit).clone(),
+            )
+        }
+        None => mk_error(s, "invalid Name literal"),
+    }
+}
+
+/// `tokenFnAux c s`.
+fn token_fn_aux(c: &ParserContext, s: ParserState) -> ParserState {
+    let x = cx(c);
+    let i = state_pos(&s);
+    let curr = x.get(i);
+    let get_next = |i: usize| x.get(x.next(i));
+    if curr == b'"' as u32 {
+        str_lit_fn_aux(i, true, c, set_pos(s, x.next(i)))
+    } else if curr == b'\'' as u32 && get_next(i) != b'\'' as u32 {
+        char_lit_fn_aux(i, c, set_pos(s, x.next(i)))
+    } else if is_digit(curr) {
+        number_fn_aux(true, c, s)
+    } else if curr == b'`' as u32 && {
+        let n = get_next(i);
+        is_id_first(n) || is_id_begin_escape(n)
+    } {
+        name_lit_aux(i, c, s)
+    } else if curr == b'r' as u32 && is_raw_str_lit_start(c, x.next(i)) {
+        raw_str_lit_fn_aux(i, c, set_pos(s, x.next(i)))
+    } else {
+        let ic = input_of(c);
+        let tk = lean_calls::lean::data::trie::match_prefix(
+            ic.input_string(),
+            c.to_parser_context_core().tokens(),
+            pos(i),
+            ic.end_pos().byte_idx(),
+        );
+        ident_fn_aux(i, &tk, Name::anonymous(), true, c, s)
+    }
+}
+
+/// `updateTokenCache startPos s`.
+fn update_token_cache(start_pos: usize, s: ParserState) -> ParserState {
+    // do not cache token parsing errors, which are rare and usually fatal and thus not worth an extra field in `TokenCache`
+    if has_error(&s) || state_stack_size(&s) == 0 {
+        return s;
+    }
+    let tk = stack_back(s.stx_stack());
+    let entry = TokenCacheEntry::mk(pos(start_pos), s.pos().clone(), tk);
+    let cache = s.cache().clone().with_token_cache(entry);
+    s.with_cache(cache)
+}
+
+/// `tokenFn expected c s`.
+pub fn token_fn(expected: &List<LString>, c: &ParserContext, s: ParserState) -> ParserState {
+    let i = state_pos(&s);
+    if cx(c).at_end(i) {
+        return mk_eoi_error(s, expected.clone());
+    }
+    let tkc = s.cache().token_cache().clone();
+    if pos_usize(tkc.start_pos()) == i {
+        let s = push_syntax(s, tkc.token().clone());
+        s.with_pos(tkc.stop_pos().clone())
+    } else {
+        let s = token_fn_aux(c, s);
+        update_token_cache(i, s)
+    }
+}
+
+/// `peekTokenAux c s`: the state and `.ok stx` or `.error s'`.
+pub fn peek_token_aux(
+    c: &ParserContext,
+    s: ParserState,
+) -> (ParserState, Result<Syntax, ParserState>) {
+    let ini_sz = state_stack_size(&s);
+    let ini_pos = state_pos(&s);
+    let s = token_fn(&List::nil(), c, s);
+    if has_error(&s) {
+        (restore(s.clone(), ini_sz, ini_pos), Err(s))
+    } else {
+        let stx = stack_back(s.stx_stack());
+        (restore(s, ini_sz, ini_pos), Ok(stx))
+    }
+}
+
+/// `peekToken c s`.
+pub fn peek_token(c: &ParserContext, s: ParserState) -> (ParserState, Result<Syntax, ParserState>) {
+    let tkc = s.cache().token_cache().clone();
+    if pos_usize(tkc.start_pos()) == state_pos(&s) {
+        (s, Ok(tkc.token().clone()))
+    } else {
+        peek_token_aux(c, s)
+    }
+}
+
+/// `(s, r)` as Lean's `ParserState × Except ParserState Syntax`.
+pub fn peek_result(
+    r: (ParserState, Result<Syntax, ParserState>),
+) -> lean_types::Prod<ParserState, lean_types::init::prelude::Except<ParserState, Syntax>> {
+    use lean_types::init::prelude::{Except, ExceptApi};
+    let e = match r.1 {
+        Ok(stx) => Except::ok(stx),
+        Err(s) => Except::error(s),
+    };
+    lean_types::Prod::new(r.0, e)
+}
+
+/// `rawIdentFn includeWhitespace c s`.
+pub fn raw_ident_fn(include_whitespace: bool, c: &ParserContext, s: ParserState) -> ParserState {
+    let i = state_pos(&s);
+    if cx(c).at_end(i) {
+        mk_eoi_error(s, List::nil())
+    } else {
+        ident_fn_aux(
+            i,
+            &LOption::none(),
+            Name::anonymous(),
+            include_whitespace,
+            c,
+            s,
+        )
+    }
+}
+
+/// The symbol test of `satisfySymbolFn`.
+pub enum SymPred<'a> {
+    Eq(&'a str),
+    Eq2(&'a str, &'a str),
+    Lean(&'a Closure),
+}
+
+impl SymPred<'_> {
+    fn test(&self, sym: &LString) -> bool {
+        match self {
+            SymPred::Eq(a) => sym.as_str() == *a,
+            SymPred::Eq2(a, b) => sym.as_str() == *a || sym.as_str() == *b,
+            SymPred::Lean(f) => f.apply1(sym.clone().into_obj()).unbox() != Some(0),
+        }
+    }
+}
+
+/// `satisfySymbolFn p expected c s`.
+pub fn satisfy_symbol_fn(
+    p: SymPred,
+    expected: &List<LString>,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let ini_pos = state_pos(&s);
+    let s = token_fn(expected, c, s);
+    if has_error(&s) {
+        return s;
+    }
+    if let SyntaxView::Atom { val, .. } = stack_back(s.stx_stack()).view()
+        && p.test(val)
+    {
+        return s;
+    }
+    // this is a very hot `mkUnexpectedTokenErrors` call, so explicitly pass `iniPos`
+    mk_unexpected_token_errors(s, expected.clone(), ini_pos)
+}
+
+/// `symbolFnAux sym errorMsg c s`.
+pub fn symbol_fn_aux(
+    sym: &LString,
+    error_msg: &LString,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    satisfy_symbol_fn(
+        SymPred::Eq(sym.as_str()),
+        &List::from_vec(vec![error_msg.clone()]),
+        c,
+        s,
+    )
+}
+
+/// `symbolFn sym c s`: `symbolFnAux sym ("'" ++ sym ++ "'")`.
+pub fn symbol_fn(sym: &LString, c: &ParserContext, s: ParserState) -> ParserState {
+    symbol_fn_aux(sym, &quoted(sym.as_str()), c, s)
+}
+
+/// `symbolInfo sym`: compiled Lean's lambda consing `sym` onto the tokens.
+pub fn symbol_info(sym: &LString) -> ParserInfo {
+    ParserInfo::mk(
+        imp::symbol_info_lam_0_pap(sym.clone().into_obj()).into_obj(),
+        id_kinds(),
+        FirstTokens::tokens(List::from_vec(vec![sym.clone()])),
+    )
+}
+
+fn quoted(sym: &str) -> LString {
+    LString::new(&format!("'{sym}'"))
+}
+
+/// `sym.trimAscii.copy`.
+pub fn trim_ascii(sym: &LString) -> LString {
+    let t = sym
+        .as_str()
+        .trim_matches(|ch: char| ch.is_ascii_whitespace());
+    if t.len() == sym.as_str().len() {
+        sym.clone()
+    } else {
+        LString::new(t)
+    }
+}
+
+/// `symbolNoAntiquot sym`.
+pub fn symbol_no_antiquot(sym: &LString) -> Parser {
+    let sym = trim_ascii(sym);
+    mk_parser(symbol_info(&sym), imp::symbol_fn_pap(sym.into_obj()))
+}
+
+/// `nonReservedSymbolFnAux sym errorMsg c s`.
+pub fn non_reserved_symbol_fn_aux(
+    sym: &LString,
+    error_msg: &LString,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let s = token_fn(&List::from_vec(vec![error_msg.clone()]), c, s);
+    if has_error(&s) {
+        return s;
+    }
+    let back = stack_back(s.stx_stack());
+    match back.view() {
+        SyntaxView::Atom { val, .. } if val.as_str() == sym.as_str() => return s,
+        SyntaxView::Ident { info, raw_val, .. } => {
+            if substring_to_str(raw_val).as_str() == sym.as_str() {
+                let atom = Syntax::atom(info.clone(), sym.clone());
+                return push_syntax(pop_syntax(s), atom);
+            }
+        }
+        _ => {}
+    }
+    mk_unexpected_token_error(s, error_msg.as_str(), 0)
+}
+
+/// `nonReservedSymbolFn sym c s`.
+pub fn non_reserved_symbol_fn(sym: &LString, c: &ParserContext, s: ParserState) -> ParserState {
+    non_reserved_symbol_fn_aux(sym, &quoted(sym.as_str()), c, s)
+}
+
+/// `nonReservedSymbolInfo sym includeIdent`.
+pub fn non_reserved_symbol_info(sym: &LString, include_ident: bool) -> ParserInfo {
+    let toks = if include_ident {
+        vec![sym.clone(), LString::new("ident")]
+    } else {
+        vec![sym.clone()]
+    };
+    info_ft(FirstTokens::tokens(List::from_vec(toks)))
+}
+
+/// `nonReservedSymbolNoAntiquot sym includeIdent`.
+pub fn non_reserved_symbol_no_antiquot(sym: &LString, include_ident: bool) -> Parser {
+    let sym = trim_ascii(sym);
+    mk_parser(
+        non_reserved_symbol_info(&sym, include_ident),
+        imp::non_reserved_symbol_fn_pap(sym.into_obj()),
+    )
+}
+
+/// `strAux sym errorMsg j c s`.
+pub fn str_aux(
+    sym: &LString,
+    error_msg: &LString,
+    mut j: usize,
+    c: &ParserContext,
+    mut s: ParserState,
+) -> ParserState {
+    let x = cx(c);
+    let bytes = sym.as_str();
+    loop {
+        if j >= bytes.len() {
+            return s;
+        }
+        let i = state_pos(&s);
+        if x.at_end(i) {
+            return mk_error(s, error_msg.as_str());
+        }
+        let ch = bytes[j..].chars().next().map(|ch| ch as u32).unwrap_or(65);
+        if ch != x.get(i) {
+            return mk_error(s, error_msg.as_str());
+        }
+        j += char::from_u32(ch).map(|ch| ch.len_utf8()).unwrap_or(1);
+        s = set_pos(s, x.next(i));
+    }
+}
+
+/// `pickNonNone stack`.
+fn pick_non_none(stack: &SyntaxStack) -> Syntax {
+    let n = stack_size(stack);
+    for i in (0..n).rev() {
+        let stx = stack_get(stack, i);
+        if !lean_calls::init::meta::defs::is_none(&stx) {
+            return stx;
+        }
+    }
+    Syntax::missing()
+}
+
+/// The trailing whitespace of `prev`'s tail info, if `original`.
+fn tail_trailing(prev: &Syntax) -> Option<SubstringRaw> {
+    let info = lean_calls::init::meta::defs::get_tail_info(prev);
+    match info.view() {
+        SourceInfoView::Original { trailing, .. } => Some(trailing.clone()),
+        _ => None,
+    }
+}
+
+/// `checkTailWs prev`.
+pub fn check_tail_ws(prev: &Syntax) -> bool {
+    tail_trailing(prev).is_some_and(|t| pos_usize(t.stop_pos()) > pos_usize(t.start_pos()))
+}
+
+/// `checkWsBeforeFn errorMsg c s`.
+pub fn check_ws_before_fn(error_msg: &LString, s: ParserState) -> ParserState {
+    let prev = pick_non_none(s.stx_stack());
+    if check_tail_ws(&prev) {
+        s
+    } else {
+        mk_error(s, error_msg.as_str())
+    }
+}
+
+/// `checkWsBefore errorMsg`.
+pub fn check_ws_before(error_msg: LString) -> Parser {
+    mk_parser(
+        epsilon_info(),
+        imp::check_ws_before_fn_pap(error_msg.into_obj()),
+    )
+}
+
+/// `checkTailLinebreak prev`.
+pub fn check_tail_linebreak(prev: &Syntax) -> bool {
+    tail_trailing(prev).is_some_and(|t| {
+        let s = t.str().as_bytes();
+        let (a, b) = (
+            pos_usize(t.start_pos()).min(s.len()),
+            pos_usize(t.stop_pos()).min(s.len()),
+        );
+        a < b && s[a..b].contains(&b'\n')
+    })
+}
+
+/// `checkLinebreakBeforeFn errorMsg c s`.
+pub fn check_linebreak_before_fn(error_msg: &LString, s: ParserState) -> ParserState {
+    let prev = stack_back(s.stx_stack());
+    if check_tail_linebreak(&prev) {
+        s
+    } else {
+        mk_error(s, error_msg.as_str())
+    }
+}
+
+/// `checkLinebreakBefore errorMsg`.
+pub fn check_linebreak_before(error_msg: LString) -> Parser {
+    mk_parser(
+        epsilon_info(),
+        imp::check_linebreak_before_fn_pap(error_msg.into_obj()),
+    )
+}
+
+/// `checkTailNoWs prev`.
+pub fn check_tail_no_ws(prev: &Syntax) -> bool {
+    tail_trailing(prev).is_some_and(|t| pos_usize(t.stop_pos()) == pos_usize(t.start_pos()))
+}
+
+/// `checkNoWsBeforeFn errorMsg c s`.
+pub fn check_no_ws_before_fn(error_msg: &LString, s: ParserState) -> ParserState {
+    let prev = pick_non_none(s.stx_stack());
+    if check_tail_no_ws(&prev) {
+        s
+    } else {
+        mk_error(s, error_msg.as_str())
+    }
+}
+
+/// `checkNoWsBefore errorMsg`.
+pub fn check_no_ws_before(error_msg: LString) -> Parser {
+    mk_parser(
+        epsilon_info(),
+        imp::check_no_ws_before_fn_pap(error_msg.into_obj()),
+    )
+}
+
+/// `unicodeSymbolFnAux sym asciiSym expected c s`.
+pub fn unicode_symbol_fn_aux(
+    sym: &LString,
+    ascii_sym: &LString,
+    expected: &List<LString>,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    satisfy_symbol_fn(
+        SymPred::Eq2(sym.as_str(), ascii_sym.as_str()),
+        expected,
+        c,
+        s,
+    )
+}
+
+/// `unicodeSymbolFn sym asciiSym c s`: expecting `'sym', 'asciiSym'`.
+pub fn unicode_symbol_fn(
+    sym: &LString,
+    ascii_sym: &LString,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let expected = List::from_vec(vec![quoted(sym.as_str()), quoted(ascii_sym.as_str())]);
+    unicode_symbol_fn_aux(sym, ascii_sym, &expected, c, s)
+}
+
+/// `unicodeSymbolInfo sym asciiSym`: compiled Lean's lambda, `asciiSym` fixed first.
+pub fn unicode_symbol_info(sym: &LString, ascii_sym: &LString) -> ParserInfo {
+    ParserInfo::mk(
+        imp::unicode_symbol_info_lam_0_pap(ascii_sym.clone().into_obj(), sym.clone().into_obj())
+            .into_obj(),
+        id_kinds(),
+        FirstTokens::tokens(List::from_vec(vec![sym.clone(), ascii_sym.clone()])),
+    )
+}
+
+/// `unicodeSymbolNoAntiquot sym asciiSym`.
+pub fn unicode_symbol_no_antiquot(sym: &LString, ascii_sym: &LString) -> Parser {
+    let (sym, ascii_sym) = (trim_ascii(sym), trim_ascii(ascii_sym));
+    mk_parser(
+        unicode_symbol_info(&sym, &ascii_sym),
+        imp::unicode_symbol_fn_pap(sym.into_obj(), ascii_sym.into_obj()),
+    )
+}
+
+/// `mkAtomicInfo k`.
+pub fn mk_atomic_info(k: &str) -> ParserInfo {
+    info_ft(FirstTokens::tokens(list_of(&[k])))
+}
+
+/// `expectTokenFn k desc c s`.
+pub fn expect_token_fn(k: &Name, desc: &LString, c: &ParserContext, s: ParserState) -> ParserState {
+    let s = token_fn(&List::from_vec(vec![desc.clone()]), c, s);
+    if !has_error(&s) && !is_of_kind(&stack_back(s.stx_stack()), k) {
+        mk_unexpected_token_error(s, desc.as_str(), 0)
+    } else {
+        s
+    }
+}
+
+/// `numLitFn c s`.
+pub fn num_lit_fn(c: &ParserContext, s: ParserState) -> ParserState {
+    expect_token_fn(&num_lit_kind(), &LString::new("numeral"), c, s)
+}
+
+/// `hexnumFn c s`.
+pub fn hexnum_fn(c: &ParserContext, s: ParserState) -> ParserState {
+    let p = state_pos(&s);
+    let k = lean_calls::init::prelude::HEXNUM_KIND.get().clone();
+    hex_number_fn(p, true, &k, c, s)
+}
+
+/// `scientificLitFn c s`.
+pub fn scientific_lit_fn(c: &ParserContext, s: ParserState) -> ParserState {
+    expect_token_fn(
+        &scientific_lit_kind(),
+        &LString::new("scientific number"),
+        c,
+        s,
+    )
+}
+
+/// `strLitFn c s`.
+pub fn str_lit_fn(c: &ParserContext, s: ParserState) -> ParserState {
+    expect_token_fn(&str_lit_kind(), &LString::new("string literal"), c, s)
+}
+
+/// `charLitFn c s`.
+pub fn char_lit_fn(c: &ParserContext, s: ParserState) -> ParserState {
+    expect_token_fn(&char_lit_kind(), &LString::new("character literal"), c, s)
+}
+
+/// `nameLitFn c s`.
+pub fn name_lit_fn(c: &ParserContext, s: ParserState) -> ParserState {
+    let k = lean_calls::init::prelude::NAME_LIT_KIND.get().clone();
+    expect_token_fn(&k, &LString::new("Name literal"), c, s)
+}
+
+/// `identFn c s`.
+pub fn ident_fn(c: &ParserContext, s: ParserState) -> ParserState {
+    let ident = lean_calls::init::prelude::IDENT_KIND.get().clone();
+    let desc = LString::new("identifier");
+    if cacheable_of(c).forbidden_tks().is_empty() {
+        return expect_token_fn(&ident, &desc, c, s);
+    }
+    // A forbidden token used as an identifier (e.g. a non-reserved clause keyword like
+    // `invariant`) stops the enclosing term, mirroring `mkTokenAndFixPos`.
+    let ini_sz = state_stack_size(&s);
+    let ini_pos = state_pos(&s);
+    let s = expect_token_fn(&ident, &desc, c, s);
+    if has_error(&s) {
+        return s;
+    }
+    let back = stack_back(s.stx_stack());
+    match ident_view(&back) {
+        Some((_, raw_val, _)) if forbidden_contains(c, substring_to_str(raw_val).as_str()) => {
+            mk_error_at(s, "forbidden token", ini_pos, Some(ini_sz))
+        }
+        _ => s,
+    }
+}
+
+/// `identEqFn id c s`.
+pub fn ident_eq_fn(id: &Name, c: &ParserContext, s: ParserState) -> ParserState {
+    let s = token_fn(&list_of(&["identifier"]), c, s);
+    if has_error(&s) {
+        return s;
+    }
+    let back = stack_back(s.stx_stack());
+    match ident_view(&back) {
+        Some((_, _, val)) => {
+            if val != id {
+                let name = lean_calls::init::data::to_string::name::to_string(id.clone(), true);
+                mk_unexpected_token_error(s, &format!("identifier '{}'", name.as_str()), 0)
+            } else {
+                s
+            }
+        }
+        None => mk_unexpected_token_error(s, "identifier", 0),
+    }
+}
+
+/// `hygieneInfoFn c s`.
+pub fn hygiene_info_fn(c: &ParserContext, s: ParserState) -> ParserState {
+    let ic = input_of(c);
+    let finish = |p: lean_types::init::prelude::PosRaw,
+                  str: SubstringRaw,
+                  trailing: SubstringRaw,
+                  s: ParserState| {
+        // Builds an actual hygieneInfo node from empty string `str` and trailing whitespace `trailing`.
+        let info = SourceInfo::original(str.clone(), p.clone(), trailing, p);
+        let ident = mk_ident(info, str, Name::anonymous());
+        let k = lean_calls::init::prelude::HYGIENE_INFO_KIND.get().clone();
+        let stx = Syntax::node(SourceInfo::none(), k, lean_obj::LArray::new().push(ident));
+        push_syntax(s, stx)
+    };
+    if state_stack_size(&s) != 0 {
+        let prev = stack_back(s.stx_stack());
+        let tail = lean_calls::init::meta::defs::get_tail_info(&prev);
+        if let SourceInfoView::Original {
+            leading,
+            pos: p,
+            trailing,
+            end_pos,
+        } = tail.view()
+        {
+            let str = mk_empty_substring_at(ic, pos_usize(end_pos));
+            // steal the trailing whitespace from the last node and use it for this node
+            let new_info =
+                SourceInfo::original(leading.clone(), p.clone(), str.clone(), end_pos.clone());
+            let prev2 = lean_calls::init::meta::defs::set_tail_info(prev.clone(), new_info);
+            let (end_pos, trailing) = (end_pos.clone(), trailing.clone());
+            let s = push_syntax(pop_syntax(s), prev2);
+            return finish(end_pos, str, trailing, s);
+        }
+    }
+    // The stack can be empty if this is either the first token, or if we are in a fresh cache.
+    // In that case we just put the hygieneInfo at the current location.
+    let str = mk_empty_substring_at(ic, state_pos(&s));
+    let p = s.pos().clone();
+    finish(p, str.clone(), str, s)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Longest match
+
+/// `ParserState.keepTop s startStackSize`.
+fn keep_top(s: ParserState, start_stack_size: usize) -> ParserState {
+    let node = stack_back(s.stx_stack());
+    push_syntax(shrink_stack(s, start_stack_size), node)
+}
+
+/// `ParserState.keepNewError s oldStackSize`.
+pub fn keep_new_error(s: ParserState, old_stack_size: usize) -> ParserState {
+    keep_top(s, old_stack_size)
+}
+
+/// `ParserState.keepPrevError s oldStackSize oldStopPos oldError oldLhsPrec`.
+pub fn keep_prev_error(
+    s: ParserState,
+    old_stack_size: usize,
+    old_stop_pos: lean_types::init::prelude::PosRaw,
+    old_error: LOption<Error>,
+    old_lhs_prec: Nat,
+) -> ParserState {
+    shrink_stack(s, old_stack_size)
+        .with_lhs_prec(old_lhs_prec)
+        .with_pos(old_stop_pos)
+        .with_error_msg(old_error)
+}
+
+/// `ParserState.mergeErrors s oldStackSize oldError`.
+pub fn merge_errors(s: ParserState, old_stack_size: usize, old_error: &Error) -> ParserState {
+    let Some(err) = s.error_msg().get().cloned() else {
+        return s;
+    };
+    let new_error = if lean_calls::lean::parser::types::inst_b_eq_error_beq(old_error, &err) {
+        err
+    } else {
+        error_merge(old_error, &err)
+    };
+    set_error(shrink_stack(s, old_stack_size), new_error)
+}
+
+/// `ParserState.keepLatest s startStackSize`.
+pub fn keep_latest(s: ParserState, start_stack_size: usize) -> ParserState {
+    keep_top(s, start_stack_size).with_error_msg(LOption::none())
+}
+
+/// `invalidLongestMatchParser s`.
+pub fn invalid_longest_match_parser(s: ParserState) -> ParserState {
+    mk_error(
+        s,
+        "longestMatch parsers must generate exactly one Syntax node",
+    )
+}
+
+/// `runLongestMatchParser left? startLhsPrec p c s`.
+pub fn run_longest_match_parser(
+    left: Option<&Syntax>,
+    start_lhs_prec: &Nat,
+    p: &Closure,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let lhs = if left.is_some() {
+        start_lhs_prec.clone()
+    } else {
+        Nat::small(MAX_PREC)
+    };
+    let mut s = s.with_lhs_prec(lhs);
+    let start_size = state_stack_size(&s);
+    if let Some(left) = left {
+        s = push_syntax(s, left.clone());
+    }
+    s = run(p, c, s);
+    // stack contains `[..., result ]`
+    if state_stack_size(&s) == start_size + 1 {
+        s // success or error with the expected number of nodes
+    } else if has_error(&s) {
+        // error with an unexpected number of nodes.
+        push_syntax(shrink_stack(s, start_size), Syntax::missing())
+    } else {
+        // parser succeeded with incorrect number of nodes
+        invalid_longest_match_parser(s)
+    }
+}
+
+fn nat_usize(n: &Nat) -> usize {
+    n.to_small().unwrap_or(usize::MAX)
+}
+
+/// `longestMatchStep left? startSize startLhsPrec startPos prevPrio prio p c s`.
+#[allow(clippy::too_many_arguments)]
+pub fn longest_match_step(
+    left: Option<&Syntax>,
+    start_size: usize,
+    start_lhs_prec: &Nat,
+    start_pos: usize,
+    prev_prio: &Nat,
+    prio: &Nat,
+    p: &Closure,
+    c: &ParserContext,
+    s: ParserState,
+) -> (ParserState, Nat) {
+    let score = |s: &ParserState, prio: &Nat| {
+        (
+            state_pos(s),
+            if has_error(s) { 0 } else { 1 },
+            nat_usize(prio),
+        )
+    };
+    let previous_score = score(&s, prev_prio);
+    let prev_error_msg = s.error_msg().clone();
+    let prev_stop_pos = s.pos().clone();
+    let prev_size = state_stack_size(&s);
+    let prev_lhs_prec = s.lhs_prec().clone();
+    let s = restore(s, prev_size, start_pos);
+    let s = run_longest_match_parser(left, start_lhs_prec, p, c, s);
+    match previous_score.cmp(&score(&s, prio)) {
+        core::cmp::Ordering::Less => (keep_new_error(s, start_size), prio.clone()),
+        core::cmp::Ordering::Greater => (
+            keep_prev_error(s, prev_size, prev_stop_pos, prev_error_msg, prev_lhs_prec),
+            prev_prio.clone(),
+        ),
+        core::cmp::Ordering::Equal => match prev_error_msg.get() {
+            None => {
+                // it is not clear what the precedence of a choice node should be, so we conservatively take the minimum
+                let m = if nat_le(s.lhs_prec(), &prev_lhs_prec) {
+                    s.lhs_prec().clone()
+                } else {
+                    prev_lhs_prec
+                };
+                (s.with_lhs_prec(m), prio.clone())
+            }
+            Some(old_error) => (merge_errors(s, prev_size, old_error), prio.clone()),
+        },
+    }
+}
+
+/// `longestMatchMkResult startSize s`.
+pub fn longest_match_mk_result(start_size: usize, s: ParserState) -> ParserState {
+    if state_stack_size(&s) > start_size + 1 {
+        mk_node(s, choice_kind(), start_size)
+    } else {
+        s
+    }
+}
+
+/// `longestMatchFnAux left? startSize startLhsPrec startPos prevPrio ps c s`.
+#[allow(clippy::too_many_arguments)]
+pub fn longest_match_fn_aux(
+    left: Option<&Syntax>,
+    start_size: usize,
+    start_lhs_prec: &Nat,
+    start_pos: usize,
+    prev_prio: &Nat,
+    ps: &[&lean_types::Prod<Parser, Nat>],
+    c: &ParserContext,
+    mut s: ParserState,
+) -> ParserState {
+    let mut prev_prio = prev_prio.clone();
+    for p in ps {
+        let (s2, pp) = longest_match_step(
+            left,
+            start_size,
+            start_lhs_prec,
+            start_pos,
+            &prev_prio,
+            p.snd(),
+            &pfn(p.fst()),
+            c,
+            s,
+        );
+        s = s2;
+        prev_prio = pp;
+    }
+    longest_match_mk_result(start_size, s)
+}
+
+/// `longestMatchFn left? ps c s`.
+pub fn longest_match_fn(
+    left: Option<&Syntax>,
+    ps: &List<lean_types::Prod<Parser, Nat>>,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let ps: Vec<&lean_types::Prod<Parser, Nat>> = ps.iter().collect();
+    match ps.as_slice() {
+        [] => mk_error(s, "longestMatch: empty list"),
+        [p] => {
+            let lhs = s.lhs_prec().clone();
+            run_longest_match_parser(left, &lhs, &pfn(p.fst()), c, s)
+        }
+        [p, rest @ ..] => {
+            let start_size = state_stack_size(&s);
+            let start_lhs_prec = s.lhs_prec().clone();
+            let start_pos = state_pos(&s);
+            let s = run_longest_match_parser(left, &start_lhs_prec, &pfn(p.fst()), c, s);
+            longest_match_fn_aux(
+                left,
+                start_size,
+                &start_lhs_prec,
+                start_pos,
+                p.snd(),
+                rest,
+                c,
+                s,
+            )
+        }
+    }
+}
+
+/// `anyOfFn ps c s`.
+pub fn any_of_fn(ps: &List<Parser>, c: &ParserContext, s: ParserState) -> ParserState {
+    use lean_types::containers::ListView;
+    match ps.view() {
+        ListView::Nil => mk_error(s, "anyOf: empty list"),
+        ListView::Cons { head, tail } => match tail.view() {
+            ListView::Nil => run(&pfn(head), c, s),
+            ListView::Cons { .. } => {
+                let q = imp::any_of_fn_pap(tail.clone().into_obj());
+                orelse_fn(&pfn(head), &q, c, s)
+            }
+        },
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Positions and forbidden tokens
+
+/// `(line, column)` of `c.fileMap.toPosition p`.
+fn to_position(c: &ParserContext, p: &lean_types::init::prelude::PosRaw) -> (usize, usize) {
+    use lean_types::lean::data::position::PositionApi;
+    let position = lean_calls::lean::data::position::to_position(input_of(c).file_map().clone(), p);
+    (nat_usize(position.line()), nat_usize(position.column()))
+}
+
+/// The checks of `checkColEqFn`, `checkColGeFn`, `checkColGtFn` and `checkLineEqFn`.
+#[derive(Clone, Copy)]
+enum PosCheck {
+    ColEq,
+    ColGe,
+    ColGt,
+    LineEq,
+}
+
+fn check_pos_fn(
+    check: PosCheck,
+    error_msg: &LString,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let Some(saved) = cacheable_of(c).saved_pos_q().get() else {
+        return s;
+    };
+    let (sl, sc) = to_position(c, saved);
+    let (l, col) = to_position(c, s.pos());
+    let ok = match check {
+        PosCheck::ColEq => col == sc,
+        PosCheck::ColGe => col >= sc,
+        PosCheck::ColGt => col > sc,
+        PosCheck::LineEq => l == sl,
+    };
+    if ok {
+        s
+    } else {
+        mk_error(s, error_msg.as_str())
+    }
+}
+
+/// `checkColEqFn errorMsg c s`.
+pub fn check_col_eq_fn(error_msg: &LString, c: &ParserContext, s: ParserState) -> ParserState {
+    check_pos_fn(PosCheck::ColEq, error_msg, c, s)
+}
+
+/// `checkColGeFn errorMsg c s`.
+pub fn check_col_ge_fn(error_msg: &LString, c: &ParserContext, s: ParserState) -> ParserState {
+    check_pos_fn(PosCheck::ColGe, error_msg, c, s)
+}
+
+/// `checkColGtFn errorMsg c s`.
+pub fn check_col_gt_fn(error_msg: &LString, c: &ParserContext, s: ParserState) -> ParserState {
+    check_pos_fn(PosCheck::ColGt, error_msg, c, s)
+}
+
+/// `checkLineEqFn errorMsg c s`.
+pub fn check_line_eq_fn(error_msg: &LString, c: &ParserContext, s: ParserState) -> ParserState {
+    check_pos_fn(PosCheck::LineEq, error_msg, c, s)
+}
+
+/// `checkColEq errorMsg`.
+pub fn check_col_eq(error_msg: LString) -> Parser {
+    parser_of(imp::check_col_eq_fn_pap(error_msg.into_obj()))
+}
+
+/// `checkColGe errorMsg`.
+pub fn check_col_ge(error_msg: LString) -> Parser {
+    mk_parser(
+        epsilon_info(),
+        imp::check_col_ge_fn_pap(error_msg.into_obj()),
+    )
+}
+
+/// `checkColGt errorMsg`.
+pub fn check_col_gt(error_msg: LString) -> Parser {
+    parser_of(imp::check_col_gt_fn_pap(error_msg.into_obj()))
+}
+
+/// `checkLineEq errorMsg`.
+pub fn check_line_eq(error_msg: LString) -> Parser {
+    parser_of(imp::check_line_eq_fn_pap(error_msg.into_obj()))
+}
+
+/// `withPosition p`: compiled Lean's lambda over `p.fn`.
+pub fn with_position(p: Parser) -> Parser {
+    with_fn(|f| imp::with_position_lam_1_pap(f.into_obj()), p)
+}
+
+/// `withPositionAfterLinebreak p`: compiled Lean's lambda over `p.fn`.
+pub fn with_position_after_linebreak(p: Parser) -> Parser {
+    with_fn(
+        |f| imp::with_position_after_linebreak_lam_1_pap(f.into_obj()),
+        p,
+    )
+}
+
+/// `withoutPosition p`.
+pub fn without_position(p: Parser) -> Parser {
+    adapt_cacheable_context(imp::without_position_lam_0_pap(), p)
+}
+
+/// `withForbidden tk p`.
+pub fn with_forbidden(tk: LString, p: Parser) -> Parser {
+    adapt_cacheable_context(imp::with_forbidden_lam_0_pap(tk.into_obj()), p)
+}
+
+/// `withForbiddens tks p`.
+pub fn with_forbiddens(tks: lean_obj::LArray<LString>, p: Parser) -> Parser {
+    adapt_cacheable_context(imp::with_forbiddens_red_arg_lam_0_pap(tks.into_obj()), p)
+}
+
+/// `withoutForbidden p`.
+pub fn without_forbidden(p: Parser) -> Parser {
+    adapt_cacheable_context(imp::without_forbidden_lam_0_pap(), p)
+}
+
+/// `eoiFn c s`.
+pub fn eoi_fn(c: &ParserContext, s: ParserState) -> ParserState {
+    if cx(c).at_end(state_pos(&s)) {
+        s
+    } else {
+        mk_error(s, "expected end of file")
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Token maps, Pratt parsing tables and categories
+
+/// A `TokenMap α`: `Std.TreeMap Name (List α) Name.quickCmp`.
+type TokenMap = lean_types::lean_std::data::tree_map::basic::TreeMap<Name, List<Obj>>;
+
+/// `map.get? k`.
+fn token_map_get<'a>(map: &'a TokenMap, k: &Name) -> Option<&'a List<Obj>> {
+    use lean_containers::tree_map::TreeMapExt;
+    map.get(lean_containers::name::quick_cmp, k)
+}
+
+/// `LeadingIdentBehavior`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
+pub enum LeadingIdentBehavior {
+    Default = 0,
+    Symbol = 1,
+    Both = 2,
+}
+
+impl LeadingIdentBehavior {
+    pub fn of(b: u8) -> Self {
+        match b {
+            0 => LeadingIdentBehavior::Default,
+            1 => LeadingIdentBehavior::Symbol,
+            _ => LeadingIdentBehavior::Both,
+        }
+    }
+}
+
+/// `indexed map c s behavior`.
+pub fn indexed(
+    map: &Obj,
+    c: &ParserContext,
+    s: ParserState,
+    behavior: LeadingIdentBehavior,
+) -> (ParserState, List<Obj>) {
+    let map = TokenMap::from_obj(map.clone());
+    let (s, stx) = peek_token(c, s);
+    let ident = lean_calls::init::prelude::IDENT_KIND.get().clone();
+    let found =
+        |n: &Name| -> List<Obj> { token_map_get(&map, n).cloned().unwrap_or_else(List::nil) };
+    match stx {
+        Err(s2) => (s2, List::nil()),
+        Ok(stx) => match stx.view() {
+            SyntaxView::Atom { val, .. } => {
+                let n = Name::str(Name::anonymous(), val.clone());
+                (s, found(&n))
+            }
+            SyntaxView::Ident { val, .. } => match behavior {
+                LeadingIdentBehavior::Default => (s, found(&ident)),
+                LeadingIdentBehavior::Symbol => match token_map_get(&map, val) {
+                    Some(vs) => (s, vs.clone()),
+                    None => (s, found(&ident)),
+                },
+                LeadingIdentBehavior::Both => match token_map_get(&map, val) {
+                    Some(vs) => {
+                        if *val == ident {
+                            (s, vs.clone()) // avoid running the same parsers twice
+                        } else {
+                            match token_map_get(&map, &ident) {
+                                Some(vs2) => {
+                                    let all: Vec<Obj> =
+                                        vs.iter().chain(vs2.iter()).cloned().collect();
+                                    (s, List::from_vec(all))
+                                }
+                                None => (s, vs.clone()),
+                            }
+                        }
+                    }
+                    None => (s, found(&ident)),
+                },
+            },
+            SyntaxView::Node { kind: k, .. } => (s, found(k)),
+            SyntaxView::Missing => (s, List::nil()),
+        },
+    }
+}
+
+/// `categoryParserFn catName ctx s`: the function registered in `categoryParserFnExtension`.
+pub fn category_parser_fn(cat_name: &Name, c: &ParserContext, s: ParserState) -> ParserState {
+    use lean_types::lean::environment::EnvExtensionApi;
+    let ext = lean_calls::lean::parser::basic::CATEGORY_PARSER_FN_EXTENSION.get();
+    let env = c
+        .to_parser_context_core()
+        .to_parser_module_context()
+        .env()
+        .clone();
+    let inhabited = lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0));
+    let f: Obj = lean_calls::lean::environment::get_state_unsafe(
+        &inhabited,
+        ext,
+        env,
+        ext.async_mode(),
+        Name::anonymous(),
+        false,
+    );
+    let f = Closure::from_obj(f);
+    ParserState::from_obj(f.apply3(
+        cat_name.clone().into_obj(),
+        c.clone().into_obj(),
+        s.into_obj(),
+    ))
+}
+
+/// `categoryParser catName prec`, built as Lean's compiled code builds it:
+/// `adaptCacheableContextFn ({ · with prec }) (withCacheFn catName (categoryParserFn catName))`.
+pub fn category_parser(cat_name: Name, prec: Nat) -> Parser {
+    let with_prec = imp::category_parser_lam_0_pap(prec.into_obj());
+    let run = imp::category_parser_fn_pap(cat_name.clone().into_obj());
+    let cached = imp::with_cache_fn_pap(cat_name.into_obj(), run.into_obj());
+    parser_of(imp::adapt_cacheable_context_fn_pap(
+        with_prec.into_obj(),
+        cached.into_obj(),
+    ))
+}
+
+/// `termParser prec`.
+pub fn term_parser(prec: Nat) -> Parser {
+    category_parser(name(&["term"]), prec)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Antiquotations
+
+/// `checkNoImmediateColon`'s function.
+pub fn check_no_immediate_colon_fn(c: &ParserContext, s: ParserState) -> ParserState {
+    let prev = stack_back(s.stx_stack());
+    if check_tail_no_ws(&prev) {
+        let (x, i) = (cx(c), state_pos(&s));
+        if !x.at_end(i) && x.get(i) == b':' as u32 {
+            return mk_unexpected_error(s, LString::new("unexpected ':'"), List::nil(), true);
+        }
+    }
+    s
+}
+
+/// `setExpectedFn expected p c s`.
+pub fn set_expected_fn(
+    expected: &List<LString>,
+    p: &Closure,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let s = run(p, c, s);
+    match s.error_msg().get() {
+        Some(msg) => {
+            let e = msg.clone().with_expected(expected.clone());
+            set_error(s, e)
+        }
+        None => s,
+    }
+}
+
+/// `setExpected expected p`.
+pub fn set_expected(expected: List<LString>, p: Parser) -> Parser {
+    with_fn(
+        |f| imp::set_expected_fn_pap(expected.into_obj(), f.into_obj()),
+        p,
+    )
+}
+
+/// `pushNone`'s function.
+pub fn push_none_fn(s: ParserState) -> ParserState {
+    let none = lean_calls::init::prelude::mk_null_node(lean_obj::LArray::new());
+    push_syntax(s, none)
+}
+
+/// The `antiquotExpr` parser.
+fn antiquot_expr() -> Parser {
+    lean_calls::lean::parser::basic::ANTIQUOT_EXPR.get().clone()
+}
+
+/// `checkNoWsBefore >> symbolNoAntiquot "%" >> symbolNoAntiquot "$" >> checkNoWsBefore >> antiquotExpr`.
+fn token_antiquot_parser() -> Parser {
+    let ws = || check_no_ws_before(LString::new("no space before"));
+    andthen_chain(vec![
+        ws(),
+        symbol_no_antiquot(&LString::new("%")),
+        symbol_no_antiquot(&LString::new("$")),
+        ws(),
+        antiquot_expr(),
+    ])
+}
+
+/// `tokenAntiquotFn c s`.
+pub fn token_antiquot_fn(c: &ParserContext, s: ParserState) -> ParserState {
+    if has_error(&s) {
+        return s;
+    }
+    let ini_sz = state_stack_size(&s);
+    let ini_pos = state_pos(&s);
+    let s = run(&pfn(&token_antiquot_parser()), c, s);
+    if has_error(&s) {
+        return restore(s, ini_sz, ini_pos);
+    }
+    mk_node(s, name(&["token_antiquot"]), ini_sz - 1)
+}
+
+/// `tokenWithAntiquot p`: compiled Lean's lambda over `p.fn`.
+pub fn token_with_antiquot(p: Parser) -> Parser {
+    with_fn(|f| imp::token_with_antiquot_lam_0_pap(f.into_obj()), p)
+}
+
+/// `symbol sym`.
+pub fn symbol(sym: &LString) -> Parser {
+    token_with_antiquot(symbol_no_antiquot(sym))
+}
+
+/// `nonReservedSymbol sym includeIdent`.
+pub fn non_reserved_symbol(sym: &LString, include_ident: bool) -> Parser {
+    token_with_antiquot(non_reserved_symbol_no_antiquot(sym, include_ident))
+}
+
+/// `unicodeSymbol sym asciiSym`.
+pub fn unicode_symbol(sym: &LString, ascii_sym: &LString) -> Parser {
+    token_with_antiquot(unicode_symbol_no_antiquot(sym, ascii_sym))
+}
+
+/// `name₁ ++ name₂`.
+fn name_append(a: Name, b: Name) -> Name {
+    lean_calls::init::prelude::name_append(a, b)
+}
+
+/// `setExpected [] "$" >> manyNoAntiquot (checkNoWsBefore "" >> "$") >> checkNoWsBefore "no space
+/// before spliced term"`, as its three parsers (the chain they start continues after them).
+fn antiquot_prefix() -> Vec<Parser> {
+    let dollar = symbol(&LString::new("$"));
+    vec![
+        set_expected(List::nil(), dollar.clone()),
+        many_no_antiquot(&andthen(&check_no_ws_before(LString::new("")), &dollar)),
+        check_no_ws_before(LString::new("no space before spliced term")),
+    ]
+}
+
+/// `mkAntiquot name kind anonymous isPseudoKind`.
+pub fn mk_antiquot(nm: &LString, kind: &Name, anonymous: bool, is_pseudo_kind: bool) -> Parser {
+    let mut k = kind.clone();
+    if is_pseudo_kind {
+        k = name_append(k, name(&["pseudo"]));
+    }
+    let k = name_append(k, name(&["antiquot"]));
+    let name_p = andthen_chain(vec![
+        check_no_ws_before(LString::new(&format!("no space before ':{}'", nm.as_str()))),
+        symbol(&LString::new(":")),
+        non_reserved_symbol(nm, false),
+    ]);
+    let name_p = node(&name(&["antiquotName"]), &name_p);
+    // if parsing the kind fails and `anonymous` is true, check that we're not ignoring a different
+    // antiquotation kind via `noImmediateColon`
+    let name_p = if anonymous {
+        let cnic = lean_calls::lean::parser::basic::CHECK_NO_IMMEDIATE_COLON
+            .get()
+            .clone();
+        let push_none = lean_calls::lean::parser::basic::PUSH_NONE.get().clone();
+        orelse(&name_p, &andthen(&cnic, &push_none))
+    } else {
+        name_p
+    };
+    // antiquotations are not part of the "standard" syntax, so hide "expected '$'" on error
+    let mut parts = antiquot_prefix();
+    parts.extend([antiquot_expr(), name_p]);
+    let body = andthen_chain(parts);
+    leading_node(&k, &Nat::small(MAX_PREC), &atomic(body))
+}
+
+/// `withAntiquotFn antiquotP p antiquotBehavior c s`.
+pub fn with_antiquot_fn(
+    antiquot_p: &Closure,
+    p: &Closure,
+    behavior: OrElseOnAntiquotBehavior,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    // fast check that is false in most cases
+    if cx(c).get(state_pos(&s)) == b'$' as u32 {
+        // `antiquotBehavior` should not be `.merge`: antiquotation choice nodes are not useful here as
+        // `antiquotP` is the strictly more general antiquotation than any in `p`.
+        orelse_fn_core(antiquot_p, p, behavior, c, s)
+    } else {
+        run(p, c, s)
+    }
+}
+
+fn with_antiquot_behavior(
+    antiquot_p: &Parser,
+    p: &Parser,
+    behavior: OrElseOnAntiquotBehavior,
+) -> Parser {
+    mk_parser(
+        orelse_info(antiquot_p.info(), p.info()),
+        imp::with_antiquot_fn_pap(
+            antiquot_p.r#fn().clone(),
+            p.r#fn().clone(),
+            Obj::boxed(behavior as usize),
+        ),
+    )
+}
+
+/// `withAntiquot antiquotP p`.
+pub fn with_antiquot(antiquot_p: &Parser, p: &Parser) -> Parser {
+    with_antiquot_behavior(antiquot_p, p, OrElseOnAntiquotBehavior::TakeLongest)
+}
+
+/// `withAntiquotAcceptLhs antiquotP p`.
+pub fn with_antiquot_accept_lhs(antiquot_p: &Parser, p: &Parser) -> Parser {
+    with_antiquot_behavior(antiquot_p, p, OrElseOnAntiquotBehavior::AcceptLhs)
+}
+
+/// `withoutInfo p`.
+pub fn without_info(p: &Parser) -> Parser {
+    parser_of(pfn(p))
+}
+
+/// `mkAntiquotSplice kind p suffix`.
+pub fn mk_antiquot_splice(kind: &Name, p: &Parser, suffix: &Parser) -> Parser {
+    let k = name_append(kind.clone(), name(&["antiquot_scope"]));
+    let mut parts = antiquot_prefix();
+    parts.extend([
+        symbol(&LString::new("[")),
+        node(&null_kind(), p),
+        symbol(&LString::new("]")),
+        suffix.clone(),
+    ]);
+    let a = andthen_chain(parts);
+    leading_node(&k, &Nat::small(MAX_PREC), &atomic(a))
+}
+
+/// `withAntiquotSuffixSpliceFn kind suffix c s`.
+pub fn with_antiquot_suffix_splice_fn(
+    kind: &Name,
+    suffix: &Closure,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let ini_sz = state_stack_size(&s);
+    let ini_pos = state_pos(&s);
+    let s = run(suffix, c, s);
+    if has_error(&s) {
+        return restore(s, ini_sz, ini_pos);
+    }
+    let n = state_stack_size(&s);
+    mk_node(
+        s,
+        name_append(kind.clone(), name(&["antiquot_suffix_splice"])),
+        n.saturating_sub(2),
+    )
+}
+
+/// `withAntiquotSuffixSplice kind p suffix`: compiled Lean's lambda over `p.fn`, the kind and the
+/// suffix's function.
+pub fn with_antiquot_suffix_splice(kind: &Name, p: &Parser, suffix: &Parser) -> Parser {
+    mk_parser(
+        andthen_info(p.info(), suffix.info()),
+        imp::with_antiquot_suffix_splice_lam_0_pap(
+            p.r#fn().clone(),
+            kind.clone().into_obj(),
+            suffix.r#fn().clone(),
+        ),
+    )
+}
+
+/// `withAntiquotSpliceAndSuffix kind p suffix`.
+pub fn with_antiquot_splice_and_suffix(kind: &Name, p: &Parser, suffix: &Parser) -> Parser {
+    // prevent `p`'s info from being collected twice
+    with_antiquot(
+        &mk_antiquot_splice(kind, &without_info(p), suffix),
+        &with_antiquot_suffix_splice(kind, p, suffix),
+    )
+}
+
+/// `nodeWithAntiquot name kind p anonymous`.
+pub fn node_with_antiquot(nm: &LString, kind: &Name, p: &Parser, anonymous: bool) -> Parser {
+    with_antiquot(&mk_antiquot(nm, kind, anonymous, false), &node(kind, p))
+}
+
+/// `sepByElemParser p sep`.
+pub fn sep_by_elem_parser(p: &Parser, sep: &LString) -> Parser {
+    let suffix = symbol(&LString::new(&format!("{}*", trim_ascii(sep).as_str())));
+    with_antiquot_splice_and_suffix(&name(&["sepBy"]), p, &suffix)
+}
+
+/// `sepBy p sep psep allowTrailingSep`.
+pub fn sep_by(p: &Parser, sep: &LString, psep: &Parser, allow_trailing_sep: bool) -> Parser {
+    sep_by_no_antiquot(&sep_by_elem_parser(p, sep), psep, allow_trailing_sep)
+}
+
+/// `sepBy1 p sep psep allowTrailingSep`.
+pub fn sep_by1(p: &Parser, sep: &LString, psep: &Parser, allow_trailing_sep: bool) -> Parser {
+    sep_by1_no_antiquot(&sep_by_elem_parser(p, sep), psep, allow_trailing_sep)
+}
+
+// ---------------------------------------------------------------------------------------------
+// The Pratt parser
+
+/// `mkResult s iniSz`.
+fn mk_result(s: ParserState, ini_sz: usize) -> ParserState {
+    if state_stack_size(&s) == ini_sz + 1 {
+        s
+    } else {
+        mk_node(s, null_kind(), ini_sz)
+    }
+}
+
+use lean_types::lean::parser::basic::{PrattParsingTables, PrattParsingTablesApi};
+
+/// The `Parser × Nat` list of `indexed`'s result, typed.
+fn as_parser_list(l: List<Obj>) -> List<lean_types::Prod<Parser, Nat>> {
+    List::from_obj(l.into_obj())
+}
+
+fn append<T: Value + Clone>(a: &List<T>, b: &List<T>) -> List<T> {
+    if b.iter().next().is_none() {
+        return a.clone();
+    }
+    List::from_vec(a.iter().chain(b.iter()).cloned().collect())
+}
+
+/// `leadingParserAux kind tables behavior c s`.
+pub fn leading_parser_aux(
+    kind: &Name,
+    tables: &PrattParsingTables,
+    behavior: LeadingIdentBehavior,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let ini_sz = state_stack_size(&s);
+    let (s, ps) = indexed(tables.leading_table(), c, s, behavior);
+    if has_error(&s) {
+        return s;
+    }
+    let ps = append(tables.leading_parsers(), &as_parser_list(ps));
+    if ps.iter().next().is_none() {
+        // if there are no applicable parsers, consume the leading token and flag it as unexpected at this position
+        let k = lean_calls::init::data::to_string::name::to_string(kind.clone(), true);
+        let s = token_fn(&List::from_vec(vec![k.clone()]), c, s);
+        if has_error(&s) {
+            return s;
+        }
+        return mk_unexpected_token_error(s, k.as_str(), 0);
+    }
+    let s = longest_match_fn(None, &ps, c, s);
+    mk_result(s, ini_sz)
+}
+
+/// `leadingParser kind tables behavior antiquotParser c s`.
+pub fn leading_parser(
+    kind: &Name,
+    tables: &PrattParsingTables,
+    behavior: LeadingIdentBehavior,
+    antiquot_parser: &Closure,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    // Do not backtrack into the category after a category antiquotation, as that would run *all*
+    // parsers of the category, and trailing parsers will later be applied anyway.
+    if cx(c).get(state_pos(&s)) == b'$' as u32 {
+        let aux = imp::leading_parser_aux_pap(
+            kind.clone().into_obj(),
+            tables.clone().into_obj(),
+            Obj::boxed(behavior as usize),
+        );
+        orelse_fn_core(
+            antiquot_parser,
+            &aux,
+            OrElseOnAntiquotBehavior::AcceptLhs,
+            c,
+            s,
+        )
+    } else {
+        leading_parser_aux(kind, tables, behavior, c, s)
+    }
+}
+
+/// `trailingLoopStep tables left ps c s`.
+pub fn trailing_loop_step(
+    tables: &PrattParsingTables,
+    left: &Syntax,
+    ps: List<lean_types::Prod<Parser, Nat>>,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    longest_match_fn(Some(left), &append(&ps, tables.trailing_parsers()), c, s)
+}
+
+/// `trailingLoop tables c s`.
+pub fn trailing_loop(
+    tables: &PrattParsingTables,
+    c: &ParserContext,
+    mut s: ParserState,
+) -> ParserState {
+    loop {
+        let ini_sz = state_stack_size(&s);
+        let ini_pos = state_pos(&s);
+        let (s1, ps) = indexed(tables.trailing_table(), c, s, LeadingIdentBehavior::Default);
+        if has_error(&s1) {
+            // Discard token parse errors and break the trailing loop instead.
+            // The error will be flagged when the next leading position is parsed, unless the token
+            // is in fact valid there (e.g. EOI at command level, no-longer forbidden token)
+            return restore(s1, ini_sz, ini_pos);
+        }
+        if ps.iter().next().is_none() && tables.trailing_parsers().iter().next().is_none() {
+            return s1; // no available trailing parser
+        }
+        let left = stack_back(s1.stx_stack());
+        let s2 = pop_syntax(s1);
+        let s3 = trailing_loop_step(tables, &left, as_parser_list(ps), c, s2);
+        if has_error(&s3) {
+            // Discard non-consuming parse errors and break the trailing loop instead, restoring `left`.
+            // This is necessary for fallback parsers like `app` that pretend to be always applicable.
+            return if state_pos(&s3) == ini_pos {
+                push_syntax(restore(s3, ini_sz - 1, ini_pos), left)
+            } else {
+                s3
+            };
+        }
+        s = s3;
+    }
+}
+
+/// `prattParser kind tables behavior antiquotParser c s`.
+pub fn pratt_parser(
+    kind: &Name,
+    tables: &PrattParsingTables,
+    behavior: LeadingIdentBehavior,
+    antiquot_parser: &Closure,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let s = leading_parser(kind, tables, behavior, antiquot_parser, c, s);
+    if has_error(&s) {
+        s
+    } else {
+        trailing_loop(tables, c, s)
+    }
+}
+
+/// `fieldIdxFn c s`.
+pub fn field_idx_fn(c: &ParserContext, s: ParserState) -> ParserState {
+    let x = cx(c);
+    let init_stack_sz = state_stack_size(&s);
+    let ini_pos = state_pos(&s);
+    let curr = x.get(ini_pos);
+    if is_digit(curr) && curr != b'0' as u32 {
+        let s = take_while_fn(CharPred::Rust(is_digit), c, s);
+        let k = lean_calls::init::prelude::FIELD_IDX_KIND.get().clone();
+        mk_node_token(&k, ini_pos, true, c, s)
+    } else {
+        mk_error_at(s, "field index", ini_pos, Some(init_stack_sz))
+    }
+}
+
+/// `TokenMap.insert map k v`: `v` consed onto `k`'s parsers.
+pub fn token_map_insert(map: Obj, k: Name, v: Obj) -> Obj {
+    use lean_containers::tree_map::TreeMapExt;
+    let map = TokenMap::from_obj(map);
+    let vs = match token_map_get(&map, &k) {
+        None => List::from_vec(vec![v]),
+        Some(vs) => List::cons(v, vs.clone()),
+    };
+    map.insert(lean_containers::name::quick_cmp, k, vs)
+        .into_obj()
+}
+
+/// `dbgTraceStateFn label p c s`: runs `p` and traces its position, error and output.
+pub fn dbg_trace_state_fn(
+    label: &LString,
+    p: &Closure,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let sz = state_stack_size(&s);
+    let s2 = run(p, c, s);
+    let err = match s2.error_msg().get() {
+        None => "none".to_string(),
+        Some(e) => format!("(some {})", error_to_string(e)),
+    };
+    let out: Vec<String> = stack_extract(s2.stx_stack(), sz, state_stack_size(&s2))
+        .iter()
+        .map(|stx| {
+            let f = lean_calls::init::data::format::syntax::format_stx(
+                stx.clone(),
+                LOption::none(),
+                false,
+            );
+            let st = lean_calls::init::data::format::basic::pretty(
+                f,
+                &Nat::small(120),
+                Nat::small(0),
+                Nat::small(0),
+            );
+            st.as_str().to_string()
+        })
+        .collect();
+    eprintln!(
+        "{}\n  pos: {}\n  err: {}\n  out: #[{}]",
+        label.as_str(),
+        state_pos(&s2),
+        err,
+        out.join(", ")
+    );
+    s2
+}
