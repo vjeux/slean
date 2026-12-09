@@ -118,7 +118,12 @@ fn except(e: Obj) -> Result<Obj, String> {
 }
 
 /// `Lake.LakefileConfig.loadFromEnv env opts`, a `LogIO` computation.
-pub fn load_from_env(env: Obj, opts: Obj, log: Obj) -> Obj {
+pub fn load_from_env(
+    env: lean_types::lean::environment::LeanEnvironment,
+    opts: lean_types::lean::data::options::Options,
+    log: Obj,
+) -> Obj {
+    let (env, opts) = (env.into_obj(), opts.into_obj());
     let mut log = Log::of(log);
     let r = load(&mut log, &env, &opts);
     log.finish(r)
