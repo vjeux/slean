@@ -9,6 +9,7 @@ pub mod file_path;
 pub mod git;
 pub mod io;
 pub mod log;
+pub mod message;
 pub mod name;
 pub mod native_lib;
 pub mod opaque;

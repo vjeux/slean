@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 pub mod build;
+pub mod cli;
 pub mod config;
 pub mod toml;
 pub mod util;
