@@ -17,6 +17,7 @@ pub mod config;
 pub mod decl_modifiers;
 pub mod decl_util;
 pub mod declaration_range;
+pub mod def_view;
 pub mod error_utils;
 pub mod exception;
 pub mod import;

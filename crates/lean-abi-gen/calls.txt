@@ -418,3 +418,4 @@ Lean.Data.Html.Basic
 Lean.Hygiene
 Lean.Linter.Deprecated
 Lean.Elab.Command
+Lean.Elab.DefView
