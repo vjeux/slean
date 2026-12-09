@@ -194,3 +194,8 @@ pub fn is_unsupported_syntax_exception(ex: &Exception) -> bool {
 pub fn is_abort_term_exception(ex: &Exception) -> bool {
     matches!(ex.view(), ExceptionView::Internal { id, .. } if same_id(id, ABORT_TERM_EXCEPTION_ID.get()))
 }
+
+/// `Exception.internal unsupportedSyntaxExceptionId`: what `throwUnsupportedSyntax` throws.
+pub fn unsupported_syntax_exception() -> Exception {
+    internal(UNSUPPORTED_SYNTAX_EXCEPTION_ID.get())
+}
