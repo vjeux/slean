@@ -1100,3 +1100,162 @@ pub mod entries7 {
         super::delab_named_pattern(m)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Coercions and lazy binary operators
+
+use lean_types::lean::meta::coe_attr::{CoeFnInfo, CoeFnInfoApi, CoeFnType};
+
+/// `coeDelaborator.delabHead info nargs insertExplicit`.
+fn coe_delab_head(m: &mut DelabM<'_>, info: &CoeFnInfo, nargs: usize, insert_explicit: bool) -> RS {
+    use crate::delab_basic::{delab, with_nary_arg, with_option_at_curr_pos};
+    let cond = opt(m, crate::delab_options::get_pp_coercions_types)?;
+    let coercee = info.coercee().to_small().unwrap_or(usize::MAX);
+    let ty = info.r#type();
+    with_type_ascription(
+        m,
+        |m| {
+            if insert_explicit {
+                return failure(m);
+            }
+            if ty == CoeFnType::CoeFun && nargs > 0 {
+                let tag = opt(m, crate::delab_options::get_pp_tag_app_fns)?;
+                return with_nary_arg(m, coercee, |m| {
+                    use lean_types::lean::data::kv_map::{DataValue, DataValueApi};
+                    let v = DataValue::of_bool(tag);
+                    with_option_at_curr_pos(m, name(&["pp", "tagAppFns"]), v, |m| {
+                        delab(m).map(|s| s.into_obj())
+                    })
+                    .map(TSyntax::from_obj)
+                });
+            }
+            let x = with_nary_arg(m, coercee, delab)?;
+            let (kind, sym) = match ty {
+                CoeFnType::Coe => ("coeNotation", "↑"),
+                CoeFnType::CoeFun => ("coeFunNotation", "⇑"),
+                CoeFnType::CoeSort => ("coeSortNotation", "↥"),
+            };
+            let info = ref_info(m);
+            let stx = TSyntax::mk(node(
+                &info,
+                name(&[kind]),
+                vec![atom(&info, sym), x.raw().clone()],
+            ));
+            crate::delab_basic::annotate_term_info(m, stx)
+        },
+        cond,
+    )
+}
+
+/// `coeDelaborator`: a known coercion function prints as `↑x`, `⇑x` or `↥x`.
+pub fn coe_delaborator(m: &mut DelabM<'_>) -> RS {
+    if !opt(m, crate::delab_options::get_pp_coercions)? {
+        return failure(m);
+    }
+    let e = get_expr(m);
+    let head_fn = lean_calls::lean::expr::get_app_fn(&e);
+    let ExprView::Const { decl_name, .. } = head_fn.view() else {
+        return failure(m);
+    };
+    let decl_name = decl_name.clone();
+    let Some(info) =
+        lean_calls::lean::meta::coe_attr::get_coe_fn_info_q(m.inner_mut().inner_mut(), &decl_name)?
+            .get()
+            .cloned()
+    else {
+        return failure(m);
+    };
+    let n = lean_calls::lean::expr::get_app_num_args(&e);
+    if n < *info.num_args() {
+        return failure(m);
+    }
+    if opt(m, crate::delab_options::get_pp_explicit)? && *info.coercee() != Nat::small(0) {
+        return failure(m);
+    }
+    if n == *info.num_args() {
+        return coe_delab_head(m, &info, 0, false);
+    }
+    let nargs = n.sub(info.num_args()).to_small().unwrap_or(usize::MAX);
+    let head = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::DelabFamily>(
+        1,
+        move |m, args| {
+            let insert_explicit = args[0].unbox().unwrap_or(0) != 0;
+            coe_delab_head(m, &info, nargs, insert_explicit)
+                .map(|s| s.into_obj())
+                .map_err(|e| e.into_obj())
+        },
+    );
+    lean_calls::lean::pretty_printer::delaborator::builtins::delab_app_core(
+        m,
+        Nat::small(nargs),
+        head.into_obj(),
+        false,
+    )
+}
+
+/// `delabLazyBinop arity k` for the binary notation `kind` with operator `op`: `x op y` of
+/// `f … x (fun _ : Unit => y)`.
+pub fn delab_lazy_binop(
+    m: &mut DelabM<'_>,
+    arity: usize,
+    kind: &'static str,
+    op: &'static str,
+) -> RS {
+    if opt(m, crate::delab_options::get_pp_explicit)?
+        || !opt(m, crate::delab_options::get_pp_notation)?
+    {
+        return failure(m);
+    }
+    with_over_app_fn(m, arity, move |m| {
+        use crate::delab_basic::{delab, with_app_arg, with_app_fn};
+        let y = with_app_arg(m, |m| {
+            let unit = lean_types::lean::expr::Expr::r#const(
+                name(&["Unit", "unit"]),
+                lean_types::List::from_vec(vec![]),
+            );
+            let b = lean_calls::lean::expr::beta(get_expr(m), LArray::from_vec(vec![unit]));
+            // `pushBindingBody`: child 1
+            let pos = crate::delab_basic::get_pos(m)
+                .mul(&Nat::small(4))
+                .add(&Nat::small(1));
+            crate::delab_basic::with_sub_expr_at(m, b, pos, delab)
+        })?;
+        let x = with_app_fn(m, |m| with_app_arg(m, delab))?;
+        let info = ref_info(m);
+        Ok(TSyntax::mk(node(
+            &info,
+            name(&[kind]),
+            vec![x.raw().clone(), atom(&info, op), y.raw().clone()],
+        )))
+    })
+}
+
+/// Port entries of the coercion and lazy binary operator delaborators.
+pub mod entries8 {
+    use super::*;
+
+    /// `coeDelaborator`.
+    pub fn coe_delaborator(m: &mut DelabM<'_>) -> RS {
+        super::coe_delaborator(m)
+    }
+    /// `delabHOrElse`.
+    pub fn delab_h_or_else(m: &mut DelabM<'_>) -> RS {
+        super::delab_lazy_binop(m, 6, "term_<|>_", "<|>")
+    }
+    /// `delabHAndThen`.
+    pub fn delab_h_and_then(m: &mut DelabM<'_>) -> RS {
+        super::delab_lazy_binop(m, 6, "term_>>_", ">>")
+    }
+    /// `delabSeq`.
+    pub fn delab_seq(m: &mut DelabM<'_>) -> RS {
+        super::delab_lazy_binop(m, 6, "term_<*>_", "<*>")
+    }
+    /// `delabSeqLeft`.
+    pub fn delab_seq_left(m: &mut DelabM<'_>) -> RS {
+        super::delab_lazy_binop(m, 6, "term_<*_", "<*")
+    }
+    /// `delabSeqRight`.
+    pub fn delab_seq_right(m: &mut DelabM<'_>) -> RS {
+        super::delab_lazy_binop(m, 6, "term_*>_", "*>")
+    }
+}
