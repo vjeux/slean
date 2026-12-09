@@ -20,6 +20,5 @@ pub fn entry_points() -> Vec<*const ()> {
     v.extend(util::exit::entry_points());
     v.extend(util::error::entry_points());
     v.extend(build::trace_entry_points());
-    v.extend(build::key::entry_points());
     v
 }

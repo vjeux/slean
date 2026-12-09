@@ -4,6 +4,73 @@
 //! and its initializers, so the module swaps whole (spec 016).
 
 lean_obj::export! {
+    module lake_build_key = "Lake.Build.Key";
+    initializers runtime_initialize_Lake_Build_Key, meta_initialize_Lake_Build_Key, initialize_Lake_Build_Key;
+    imports [
+        Init_Data_Order: runtime_initialize_Init_Data_Order, initialize_Init_Data_Order;
+        Lake_Util_Name: runtime_initialize_Lake_Util_Name, initialize_Lake_Util_Name;
+        Init_Data_String_Search: runtime_initialize_Init_Data_String_Search, initialize_Init_Data_String_Search;
+        Init_Data_Iterators_Consumers: runtime_initialize_Init_Data_Iterators_Consumers, initialize_Init_Data_Iterators_Consumers;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Order, runtime_initialize_Lake_Util_Name, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_Data_Iterators_Consumers] meta [];
+    forward [
+        l_Lake_BuildKey_ctorElim(O, O, O, O, O) -> O; // Lake.BuildKey.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Lake_BuildKey_ctorElim___boxed(O, O, O, O, O) -> O; // Lake.BuildKey.ctorElim (boxed)
+        l_Lake_BuildKey_ctorElim___redArg(O, O) -> O; // Lake.BuildKey.ctorElim._redArg def (Object, TObject) : TObject
+        l_Lake_BuildKey_facet_elim(O, O, O, O) -> O; // Lake.BuildKey.facet.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lake_BuildKey_facet_elim___redArg(O, O) -> O; // Lake.BuildKey.facet.elim._redArg def (Object, TObject) : TObject
+        l_Lake_BuildKey_module_elim(O, O, O, O) -> O; // Lake.BuildKey.module.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lake_BuildKey_module_elim___redArg(O, O) -> O; // Lake.BuildKey.module.elim._redArg def (Object, TObject) : TObject
+        l_Lake_BuildKey_packageModule_elim(O, O, O, O) -> O; // Lake.BuildKey.packageModule.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lake_BuildKey_packageModule_elim___redArg(O, O) -> O; // Lake.BuildKey.packageModule.elim._redArg def (Object, TObject) : TObject
+        l_Lake_BuildKey_packageTarget_elim(O, O, O, O) -> O; // Lake.BuildKey.packageTarget.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lake_BuildKey_packageTarget_elim___redArg(O, O) -> O; // Lake.BuildKey.packageTarget.elim._redArg def (Object, TObject) : TObject
+        l_Lake_BuildKey_package_elim(O, O, O, O) -> O; // Lake.BuildKey.package.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lake_BuildKey_package_elim___redArg(O, O) -> O; // Lake.BuildKey.package.elim._redArg def (Object, TObject) : TObject
+        l_Lake_BuildKey_toSimpleString(O) -> O; // Lake.BuildKey.toSimpleString def (Object) : Object
+        l_Lake_BuildKey_toString(O) -> O; // Lake.BuildKey.toString def (Object) : Object
+        l_Lake_PartialBuildKey_parse(O) -> O; // Lake.PartialBuildKey.parse def (Object) : Object
+        l_Lake_PartialBuildKey_toString(O) -> O; // Lake.PartialBuildKey.toString def (Object) : Object
+        l_Lake_instDecidableEqBuildKey(O, O) -> u8; // Lake.instDecidableEqBuildKey def (@& Object, @& Object) : UInt8
+        l_Lake_instDecidableEqBuildKey___boxed(O, O) -> O; // Lake.instDecidableEqBuildKey (boxed)
+        l_Lake_instDecidableEqBuildKey_decEq(O, O) -> u8; // Lake.instDecidableEqBuildKey.decEq def (@& Object, @& Object) : UInt8
+        l_Lake_instDecidableEqBuildKey_decEq___boxed(O, O) -> O; // Lake.instDecidableEqBuildKey.decEq (boxed)
+        l_Lake_instReprBuildKey_repr(O, O) -> O; // Lake.instReprBuildKey.repr def (Object, @& TObject) : TObject
+        l_Lake_instReprBuildKey_repr___boxed(O, O) -> O; // Lake.instReprBuildKey.repr (boxed)
+    ];
+    aliases [l_Lake_BuildKey_instToString, l_Lake_PartialBuildKey_instCoeBuildKey, l_Lake_PartialBuildKey_instInhabited, l_Lake_PartialBuildKey_instRepr, l_Lake_PartialBuildKey_instToString, l_Lake_instHashableBuildKey, l_Lake_instInhabitedBuildKey, l_Lake_instInhabitedBuildKey_default, l_Lake_instReprBuildKey];
+    globals [];
+    scalar_globals [];
+    port "Lake.BuildKey.quickCmp" = crate::build::key::quick_cmp_port {
+        fn l_Lake_BuildKey_quickCmp(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Lake_BuildKey_quickCmp___boxed;
+    }
+    port "Lake.instHashableBuildKey.hash" = crate::build::key::hash_port {
+        fn l_Lake_instHashableBuildKey_hash(x0: &lean_obj::Obj) -> u64;
+        boxed l_Lake_instHashableBuildKey_hash___boxed;
+    }
+    port "Lake.BuildKey.customTarget" = crate::build::key::custom_target {
+        fn l_Lake_BuildKey_customTarget(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name) -> lean_obj::Obj;
+    }
+    port "Lake.BuildKey.moduleFacet" = crate::build::key::module_facet {
+        fn l_Lake_BuildKey_moduleFacet(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name) -> lean_obj::Obj;
+    }
+    port "Lake.BuildKey.packageFacet" = crate::build::key::package_facet {
+        fn l_Lake_BuildKey_packageFacet(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name) -> lean_obj::Obj;
+    }
+    port "Lake.BuildKey.packageModuleFacet" = crate::build::key::package_module_facet {
+        fn l_Lake_BuildKey_packageModuleFacet(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name) -> lean_obj::Obj;
+    }
+    port "Lake.BuildKey.targetFacet" = crate::build::key::target_facet {
+        fn l_Lake_BuildKey_targetFacet(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name) -> lean_obj::Obj;
+    }
+    port "Lake.PartialBuildKey.mk" = crate::build::key::partial_mk {
+        fn l_Lake_PartialBuildKey_mk(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PartialBuildKey_mk___boxed;
+    }
+}
+
+lean_obj::export! {
     module lake_config_kinds = "Lake.Config.Kinds";
     initializers runtime_initialize_Lake_Config_Kinds, meta_initialize_Lake_Config_Kinds, initialize_Lake_Config_Kinds;
     imports [
@@ -273,5 +340,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lake_config_kinds, lake_config_lang, lake_util_casing, lake_util_date, lake_util_filepath, lake_util_nativelib, lake_util_opaque, lake_util_string];
+    entry_points [lake_build_key, lake_config_kinds, lake_config_lang, lake_util_casing, lake_util_date, lake_util_filepath, lake_util_nativelib, lake_util_opaque, lake_util_string];
 }
