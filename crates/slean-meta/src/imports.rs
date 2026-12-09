@@ -319,15 +319,6 @@ pub fn get_erased_instances(c: &mut CoreM<'_>) -> MetaResult<Obj> {
     lc::meta::instances::get_erased_instances(c)
 }
 
-/// `Lean.Meta.DiscrTree.getUnify d e`.
-pub fn discr_tree_get_unify(
-    m: &mut MetaM<'_>,
-    d: lean_types::lean::meta::discr_tree::types::DiscrTree<InstanceEntry>,
-    e: Expr,
-) -> MetaResult<LArray<InstanceEntry>> {
-    crate::discr_tree::main::get_unify(m, &d, e)
-}
-
 /// `Lean.Environment.contains env n skipRealize`.
 pub fn environment_contains(env: &Environment, n: &Name, skip_realize: bool) -> bool {
     lc::environment::contains(env.clone(), n.clone(), skip_realize)
@@ -350,45 +341,7 @@ pub fn term_saved_state_restore(
 // ---------------------------------------------------------------------------------------------
 // Lean.Meta.SynthInstance's callees.
 
-pub use lean_calls::lean::meta::synth_instance::{
-    apply_abstract_result_q, apply_cached_abstract_result_q, cache_value_q, find_cached_result_q,
-    get_max_heartbeats, normalize_context_q, panic_cache_hit_differs, preprocess,
-    preprocess_out_param,
-};
-
-/// `insertCacheEntry key entry persist` (private in Lean/Meta/SynthInstance.lean).
-pub fn insert_cache_entry(
-    m: &mut MetaM<'_>,
-    key: SynthInstanceCacheKey,
-    entry: SynthInstanceCacheEntry,
-    persist: bool,
-) -> MetaResult<()> {
-    lc::meta::synth_instance::insert_cache_entry(m, key, entry, persist).map(drop)
-}
-
-/// `cacheResult cacheKey rawKey norm? log kind abstResult? result?` (private).
-#[allow(clippy::too_many_arguments)]
-pub fn cache_result(
-    m: &mut MetaM<'_>,
-    cache_key: SynthInstanceCacheKey,
-    raw_key: SynthInstanceCacheKey,
-    norm: &lean_types::Option<SynthNormContext>,
-    log: lean_types::lean::core_m::RecordedDeps,
-    kind: u8,
-    abst: &lean_types::Option<AbstractMVarsResult>,
-    result: lean_types::Option<Expr>,
-) -> MetaResult<()> {
-    lc::meta::synth_instance::cache_result(m, cache_key, raw_key, norm, log, kind, abst, result)
-        .map(drop)
-}
-
-/// `RecordedDeps.mergeInto child parent` (private).
-pub fn recorded_deps_merge_into(
-    child: &lean_types::lean::core_m::RecordedDeps,
-    parent: lean_types::lean::core_m::RecordedDeps,
-) -> lean_types::lean::core_m::RecordedDeps {
-    lc::meta::synth_instance::merge_into(child, parent)
-}
+pub use lean_calls::lean::meta::synth_instance::{get_max_heartbeats, panic_cache_hit_differs};
 
 /// `recordOptionAccess name value` (private in Lean/CoreM.lean).
 pub fn record_option_access(
@@ -544,4 +497,367 @@ pub fn max_synth_pending_depth_option() -> (Name, usize) {
 /// `Lean.Meta.recordSynthPendingFailure type`.
 pub fn record_synth_pending_failure(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<()> {
     lc::meta::basic::record_synth_pending_failure(m, ty).map(drop)
+}
+
+// ---------------------------------------------------------------------------------------------
+// The Meta core's helpers (InferType, WHNF).
+
+/// `throwError msg` in `MetaM`: the message with its context, at the current reference.
+pub fn throw_error_meta<T>(
+    m: &mut MetaM<'_>,
+    msg: slean_core::rt::message::MessageData,
+) -> MetaResult<T> {
+    use slean_core::rt::core_m::CoreOps;
+    use slean_core::rt::trace::TraceM;
+    let r = m.inner().ref_();
+    let msg = m.add_message_context(msg)?;
+    Err(lean_types::lean::exception::Exception::error(r, msg))
+}
+
+/// `mkAppRange f i j args`.
+pub fn mk_app_range(f: Expr, i: usize, j: usize, args: &[Expr]) -> Expr {
+    lc::expr::mk_app_range(
+        f,
+        Nat::small(i),
+        &Nat::small(j),
+        &LArray::from_vec(args.to_vec()),
+    )
+}
+
+/// `getConstVal c` in `MetaM` (InferType's specialization, so that an unknown constant throws
+/// Lean's own error).
+pub fn get_const_val(
+    m: &mut MetaM<'_>,
+    c: Name,
+) -> MetaResult<lean_types::lean::declaration::ConstantVal> {
+    lc::meta::infer_type::get_const_val_at_infer_const_type(m, c)
+}
+
+/// `instantiateTypeLevelParams c us`.
+pub fn instantiate_type_level_params(
+    m: &mut MetaM<'_>,
+    c: lean_types::lean::declaration::ConstantVal,
+    us: List<Level>,
+) -> MetaResult<Expr> {
+    lc::core_m::instantiate_type_level_params(m.inner_mut(), c, us)
+}
+
+/// `matchConstStructure e`: the structure, its universe levels and its one constructor, when `e`
+/// is the constant of a structure-like inductive type.
+pub fn match_const_structure(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+) -> MetaResult<
+    Option<(
+        lean_types::lean::declaration::InductiveVal,
+        List<Level>,
+        lean_types::lean::declaration::ConstructorVal,
+    )>,
+> {
+    use crate::basic::MetaOps;
+    use lean_types::lean::declaration::ConstantInfoView;
+    let ExprView::Const { decl_name, us } = e.view() else {
+        return Ok(None);
+    };
+    let env = m.env();
+    let Some(info) = environment_find_q(&env, decl_name) else {
+        return Ok(None);
+    };
+    let ConstantInfoView::InductInfo { val } = info.view() else {
+        return Ok(None);
+    };
+    let mut ctors = val.ctors().iter();
+    let (Some(ctor), None) = (ctors.next(), ctors.next()) else {
+        return Ok(None);
+    };
+    let Some(cinfo) = environment_find_q(&env, ctor) else {
+        unreachable!("the constructor of an inductive type is declared")
+    };
+    match cinfo.view() {
+        ConstantInfoView::CtorInfo { val: cval } => {
+            Ok(Some((val.clone(), us.clone(), cval.clone())))
+        }
+        _ => Ok(None),
+    }
+}
+
+/// `env.find? n`.
+pub fn environment_find_q(
+    env: &Environment,
+    n: &Name,
+) -> Option<lean_types::lean::declaration::ConstantInfo> {
+    lc::environment::environment_find_q_(env.clone(), n.clone(), false)
+        .get()
+        .cloned()
+}
+
+/// `mvarId.assign val`.
+pub fn mvar_id_assign(m: &mut MetaM<'_>, id: MVarId, val: Expr) -> MetaResult<()> {
+    use crate::basic::MetaOps;
+    m.modify_mctx(|mctx| metavar_context_assign(mctx, id, val));
+    Ok(())
+}
+
+/// `mctx.findDecl? mvarId`.
+pub fn metavar_context_find_decl_q(mctx: &MetavarContext, id: &MVarId) -> Option<MetavarDecl> {
+    lc::metavar_context::find_decl_q(mctx, id).get().cloned()
+}
+
+/// `fvarId.throwUnknown`.
+pub fn fvar_id_throw_unknown<T: Value>(m: &mut MetaM<'_>, id: FVarId) -> MetaResult<T> {
+    lc::meta::basic::throw_unknown::<T>(m.inner_mut(), id)
+}
+
+/// `Core.checkInterrupted`.
+pub fn core_check_interrupted(c: &mut CoreM<'_>) -> MetaResult<()> {
+    lc::core_m::check_interrupted(c).map(drop)
+}
+
+/// `ProjReductionKind.yesWithDelta`.
+pub const PROJ_YES_WITH_DELTA: lean_types::lean::meta::basic::ProjReductionKind =
+    lean_types::lean::meta::basic::ProjReductionKind::YesWithDelta;
+/// `EtaStructMode.all`.
+pub const ETA_STRUCT_ALL: lean_types::init::meta_types::EtaStructMode =
+    lean_types::init::meta_types::EtaStructMode::All;
+
+/// `withConfig (fun _ => cfg) x`.
+pub fn with_config<R>(
+    m: &mut MetaM<'_>,
+    cfg: MetaConfig,
+    k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
+) -> MetaResult<R> {
+    use crate::basic::MetaOps;
+    let ctx = m
+        .context()
+        .clone()
+        .with_keyed_config(config_to_config_with_key(cfg));
+    m.with_meta_ctx(&ctx, k)
+}
+
+/// `withAtLeastTransparency mode x`.
+pub fn with_at_least_transparency<R>(
+    m: &mut MetaM<'_>,
+    mode: lean_types::init::meta_types::TransparencyMode,
+    k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
+) -> MetaResult<R> {
+    use crate::basic::MetaOps;
+    if transparency_lt(m.config().transparency(), mode) {
+        m.with_transparency(mode, k)
+    } else {
+        k(m)
+    }
+}
+
+/// `instantiateLevelMVars u`.
+pub fn instantiate_level_mvars(m: &mut MetaM<'_>, u: Level) -> Level {
+    use crate::basic::MetaOps;
+    let r = lc::metavar_context::instantiate_level_m_vars_imp(m.mctx(), u);
+    let (mctx, u) = (r.fst().clone(), r.snd().clone());
+    m.set_mctx(mctx);
+    u
+}
+
+/// `TransparencyMode.lt a b`.
+pub fn transparency_lt(
+    a: lean_types::init::meta_types::TransparencyMode,
+    b: lean_types::init::meta_types::TransparencyMode,
+) -> bool {
+    use lean_types::init::meta_types::TransparencyMode as T;
+    match (a, b) {
+        (_, T::None) => false,
+        (T::None, _) => true,
+        (_, T::Reducible) => false,
+        (T::Reducible, _) => true,
+        (_, T::Instances) => false,
+        (T::Instances, _) => true,
+        (_, T::Implicit) => false,
+        (T::Implicit, _) => true,
+        (T::Default, T::All) => true,
+        _ => false,
+    }
+}
+
+/// `lambdaTelescopeImp e consumeLambda consumeLet preserveNondepLet nondepLetOnly maxFVars? k
+/// cleanupAnnotations`.
+#[allow(clippy::too_many_arguments)]
+pub fn lambda_telescope_imp<R>(
+    m: &mut MetaM<'_>,
+    e: Expr,
+    consume_lambda: bool,
+    consume_let: bool,
+    preserve_nondep_let: bool,
+    nondep_let_only: bool,
+    max_fvars: Option<usize>,
+    cleanup: bool,
+    k: impl FnOnce(&mut MetaM<'_>, &[Expr], Expr) -> MetaResult<R>,
+) -> MetaResult<R> {
+    use crate::basic::MetaOps;
+    let mut lctx = m.lctx().clone();
+    let mut fvars: Vec<Expr> = Vec::new();
+    let mut e = e;
+    let mut consume_lambda = consume_lambda;
+    let mut consume_let = consume_let;
+    loop {
+        let lt = max_fvars.is_none_or(|n| fvars.len() < n);
+        let subst = LArray::from_vec(fvars.clone());
+        match e.view() {
+            ExprView::Lam {
+                binder_name,
+                binder_type,
+                body,
+                binder_info,
+            } if lt && consume_lambda => {
+                let d = expr_instantiate_rev_range(binder_type, 0, fvars.len(), &subst);
+                let d = if cleanup {
+                    expr_cleanup_annotations(d)
+                } else {
+                    d
+                };
+                let id = m.mk_fresh_fvar_id();
+                lctx = local_context_mk_local_decl(
+                    lctx,
+                    id.clone(),
+                    binder_name.clone(),
+                    d,
+                    binder_info,
+                    0,
+                );
+                fvars.push(Expr::fvar(id));
+                consume_lambda = true;
+                let b = body.clone();
+                e = b;
+            }
+            ExprView::LetE {
+                decl_name,
+                r#type,
+                value,
+                body,
+                nondep,
+            } if lt && consume_let && !(!nondep && nondep_let_only) => {
+                let t = expr_instantiate_rev_range(r#type, 0, fvars.len(), &subst);
+                let t = if cleanup {
+                    expr_cleanup_annotations(t)
+                } else {
+                    t
+                };
+                let v = expr_instantiate_rev_range(value, 0, fvars.len(), &subst);
+                let id = m.mk_fresh_fvar_id();
+                lctx = local_context_mk_let_decl(
+                    lctx,
+                    id.clone(),
+                    decl_name.clone(),
+                    t,
+                    v,
+                    nondep && preserve_nondep_let,
+                    0,
+                );
+                fvars.push(Expr::fvar(id));
+                consume_let = true;
+                let b = body.clone();
+                e = b;
+            }
+            _ => {
+                let e = expr_instantiate_rev_range(&e, 0, fvars.len(), &subst);
+                return m.with_lctx(lctx, |m| {
+                    m.with_new_local_instances(&fvars, 0, |m| k(m, &fvars, e))
+                });
+            }
+        }
+    }
+}
+
+/// `lambdaLetTelescope e k` (`cleanupAnnotations := false`, `preserveNondepLet := true`).
+pub fn lambda_let_telescope<R>(
+    m: &mut MetaM<'_>,
+    e: Expr,
+    k: impl FnOnce(&mut MetaM<'_>, &[Expr], Expr) -> MetaResult<R>,
+) -> MetaResult<R> {
+    lambda_telescope_imp(m, e, true, true, true, false, None, false, k)
+}
+
+/// `fvarId.getDecl`.
+pub fn get_local_decl(m: &mut MetaM<'_>, id: &FVarId) -> MetaResult<LocalDecl> {
+    use crate::basic::MetaOps;
+    match lc::local_context::find_q(m.lctx().clone(), id.clone()).get() {
+        Some(d) => Ok(d.clone()),
+        None => fvar_id_throw_unknown(m, id.clone()),
+    }
+}
+
+/// `s.contains fvarId` on an `FVarIdSet` (`Std.TreeSet FVarId` ordered by `Name.quickCmp`).
+pub fn fvar_id_set_contains(
+    s: &lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>,
+    id: &FVarId,
+) -> bool {
+    use lean_containers::TreeSetExt;
+    s.contains(
+        |a, b| lean_containers::name::quick_cmp(a.name(), b.name()),
+        id,
+    )
+}
+
+/// `c.withCanUnfoldAtMatcherPred`.
+pub fn config_with_key_with_can_unfold_at_matcher_pred(
+    c: &lean_types::lean::meta::basic::ConfigWithKey,
+) -> lean_types::lean::meta::basic::ConfigWithKey {
+    lean_types::lean::meta::basic::ConfigWithKey::mk(
+        c.config().clone().with_can_unfold_predicate_config(true),
+        c.key() | (1u64 << 23),
+    )
+}
+
+/// `throwUnknownConstant constName`.
+pub fn throw_unknown_constant<T: Value>(m: &mut MetaM<'_>, c: Name) -> MetaResult<T> {
+    lc::elab::info_tree::main::throw_unknown_constant_at_add_const_info(m.inner_mut(), c)
+        .map(T::from_obj)
+}
+
+/// `e.instantiateLevelParams ps us`.
+pub fn expr_instantiate_level_params(e: &Expr, ps: &List<Name>, us: &List<Level>) -> Expr {
+    crate::level_params::instantiate(e, ps.clone(), us.clone())
+}
+
+/// `panic! msg` in `MetaM` at `decl` (`mod:line:col`): Lean's message on stderr, then the
+/// default action, which throws the default exception.
+pub fn panic_meta<T>(
+    _m: &mut MetaM<'_>,
+    decl: &str,
+    module: &str,
+    line: usize,
+    col: usize,
+    msg: &str,
+) -> MetaResult<T> {
+    let text = format!("PANIC at {decl} {module}:{line}:{col}: {msg}");
+    let _: Nat = lean_calls::init::prelude::panic_core(
+        &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
+        lean_obj::LString::new(&text),
+    );
+    Err(lean_types::lean::exception::Exception::error(
+        lean_types::init::prelude::Syntax::missing(),
+        slean_core::rt::message::of_format(lean_types::init::data::format::basic::Format::nil()),
+    ))
+}
+
+/// `Meta.Cache` field indices.
+pub const CACHE_INFER_TYPE: usize = 0;
+pub const CACHE_SYNTH_INSTANCE: usize = 2;
+pub const CACHE_WHNF: usize = 3;
+
+/// `modifyCache fun c => { c with <field i> := f c.<field i> }`: each level moved out of its
+/// parent, so that exclusive objects are updated in place as Lean's compiled code updates them.
+pub fn modify_meta_cache_field<T: Value>(m: &mut MetaM<'_>, i: usize, f: impl FnOnce(T) -> T) {
+    m.state().update(|s| {
+        let mut o = s.into_obj();
+        {
+            let mut sm = o.make_mut().expect("Meta.State: a constructor");
+            let mut c = sm.take(1);
+            {
+                let mut cm = c.make_mut().expect("Meta.Cache: a constructor");
+                let field = T::from_obj(cm.take(i));
+                cm.set(i, f(field).into_obj());
+            }
+            sm.set(1, c);
+        }
+        lean_types::lean::meta::basic::State::from_obj(o)
+    });
 }

@@ -107,3 +107,8 @@ lean_obj::import! {
     /// `Lean.Meta.isProof`
     pub fn is_proof(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_isProof"(e0, m..4);
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.getConstVal._at_._private.Lean.Meta.InferType.0.Lean.Meta.inferConstType.spec_0` (calls-aux.txt)
+    pub fn get_const_val_at_infer_const_type(m: &mut lean_types::monad::MetaM<'_>, const_name: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::declaration::ConstantVal, lean_types::lean::exception::Exception> = "l_Lean_getConstVal___at___00__private_Lean_Meta_InferType_0__Lean_Meta_inferConstType_spec__0"(const_name, m..4);
+}

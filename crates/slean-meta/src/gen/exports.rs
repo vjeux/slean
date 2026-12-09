@@ -79,7 +79,7 @@ lean_obj::export! {
         l_Lean_Meta_DiscrTree_insert___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.DiscrTree.insert._redArg (boxed)
     ];
     aliases [];
-    globals [];
+    globals [l___private_Lean_Meta_DiscrTree_Main_0__Lean_Meta_DiscrTree_initCapacity, l___private_Lean_Meta_DiscrTree_Main_0__Lean_Meta_DiscrTree_tmpStar];
     scalar_globals [];
     port "Lean.Meta.DiscrTree.getMatch" = crate::discr_tree::main::exports::get_match {
         fn l_Lean_Meta_DiscrTree_getMatch(x0: _ O, x1: &lean_types::lean::meta::discr_tree::types::DiscrTree<lean_obj::Obj>, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::LArray<lean_obj::Obj> via lean_types::monad::MetaM<'_>;

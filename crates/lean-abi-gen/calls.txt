@@ -143,3 +143,15 @@ Lean.Meta.Sym.ExprPtr
 Lean.Meta.Constructions.CtorIdx
 Lean.Meta.CtorIdxHInj
 Lean.Meta.Tactic.Grind.Diseq
+# SynthInstance cache helpers: collectFVars.
+Lean.Util.CollectFVars
+# Meta core (WHNF, InferType, GetUnfoldableConst): their helpers.
+Lean.AuxRecursor
+Lean.Structure
+Lean.Util.SafeExponentiation
+Lean.Meta.GetUnfoldableConst
+Lean.Meta.Match.MatchPatternAttr
+Lean.Util.Recognizers
+Init.Data.Nat.Gcd
+Init.Data.Nat.Bitwise.Basic
+Init.Data.Repr

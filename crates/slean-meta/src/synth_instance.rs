@@ -265,8 +265,8 @@ pub fn get_instances(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<Vec<Instance>> {
             return throw_error(m, m!("type class instance expected", indent_expr(&ty)));
         };
         let globals = lean::get_global_instances_index(m.inner_mut())?;
-        let result = lean::discr_tree_get_unify(m, globals, ty.clone())?;
-        let mut entries: Vec<lean::InstanceEntry> = result.iter().cloned().collect();
+        let mut entries: Vec<lean::InstanceEntry> =
+            crate::discr_tree::main::get_unify_vec(m, &globals, ty.clone())?;
         // `insertionSort fun e₁ e₂ => e₁.priority < e₂.priority`: stable.
         for i in 1..entries.len() {
             let mut j = i;
@@ -1116,7 +1116,7 @@ pub fn synth_instance_core(
     m.inner_mut().state().update(|s| {
         let env = lean::environment_set_recording_deps(s.env().clone(), parent_recording);
         let deps = if parent_recording {
-            lean::recorded_deps_merge_into(s.recorded_deps(), parent_deps.clone())
+            cache::merge_into(s.recorded_deps(), parent_deps.clone())
         } else {
             parent_deps.clone()
         };
@@ -1166,7 +1166,7 @@ fn synth_instance_search(
 ) -> MetaResult<Option<Expr>> {
     let local_insts = m.local_instances().clone();
     let ty = m.instantiate_mvars(ty);
-    let pre = lean::preprocess(m, ty)?;
+    let pre = cache::preprocess(m, ty)?;
     let ty = pre.r#type().clone();
     let cache_key_type = pre.cache_key_type().clone();
     let kind = pre.kind();
@@ -1183,12 +1183,16 @@ fn synth_instance_search(
         exporting,
         LArray::new(),
     );
-    let raw_entry = lean::find_cached_result_q(m, raw_key.clone())?;
+    let raw_entry = cache::find_cached_result_q(m, raw_key.clone())?;
     let norm: lean_types::Option<SynthNormContext> =
         if raw_entry.get().is_some() || kind != PreprocessKind::NoMVars {
             lean_types::Option::none()
         } else {
-            lean::normalize_context_q(m, cache_key_type.clone(), local_insts.clone())?
+            lean_calls::lean::meta::synth_instance::normalize_context_q(
+                m,
+                cache_key_type.clone(),
+                local_insts.clone(),
+            )?
         };
     let cache_key = match norm.get() {
         None => raw_key.clone(),
@@ -1203,14 +1207,14 @@ fn synth_instance_search(
             let t = if kind == PreprocessKind::MvarsNoOutputParams {
                 ty.clone()
             } else {
-                lean::preprocess_out_param(m, ty.clone())?
+                cache::preprocess_out_param(m, ty.clone())?
             };
             main(m, t, max_result_size)
         })
     };
     let entry: Option<SynthInstanceCacheEntry> = match norm.get() {
         None => raw_entry.get().cloned(),
-        Some(c) => match lean::find_cached_result_q(m, cache_key.clone())?.get() {
+        Some(c) => match cache::find_cached_result_q(m, cache_key.clone())?.get() {
             None => None,
             Some(e) => {
                 // `{ entry with result? := entry.result?.map fun r =>
@@ -1223,7 +1227,7 @@ fn synth_instance_search(
                     }
                 };
                 let entry2 = SynthInstanceCacheEntry::mk(e.deps().clone(), res2);
-                lean::insert_cache_entry(m, raw_key.clone(), entry2.clone(), false)?;
+                cache::insert_cache_entry(m, raw_key.clone(), entry2.clone(), false)?;
                 Some(entry2)
             }
         },
@@ -1233,12 +1237,13 @@ fn synth_instance_search(
         if parent_recording {
             let deps = entry.deps().clone();
             m.inner_mut().state().update(|s| {
-                let merged = lean::recorded_deps_merge_into(&deps, s.recorded_deps().clone());
+                let merged = cache::merge_into(&deps, s.recorded_deps().clone());
                 s.with_recorded_deps(merged)
             });
         }
         check_hit(m, &ty, kind, entry.result_q(), &run_search)?;
-        let result = lean::apply_cached_abstract_result_q(m, ty.clone(), entry.result_q().clone())?;
+        let result =
+            cache::apply_cached_abstract_result_q(m, ty.clone(), entry.result_q().clone())?;
         let result: Option<Expr> = result.get().cloned();
         trace_m(m, C_SYNTH.get(), |_| {
             m!("result ", opt_expr_message(&result), " (cached)")
@@ -1247,13 +1252,15 @@ fn synth_instance_search(
     }
     trace_m(m, C_CACHE.get(), |_| m!("new: ", ty))?;
     let abst = lean_types::Option::from_option(run_search(m)?);
-    let result = lean::apply_abstract_result_q(m, ty.clone(), abst.clone())?;
+    let result = cache::apply_abstract_result_q(m, ty.clone(), abst.clone())?;
     let result_opt: Option<Expr> = result.get().cloned();
     trace_m(m, C_SYNTH.get(), |_| {
         m!("result ", opt_expr_message(&result_opt))
     })?;
     let log = m.inner().with_state(|s| s.recorded_deps().clone());
-    lean::cache_result(m, cache_key, raw_key, &norm, log, kind as u8, &abst, result)?;
+    lean_calls::lean::meta::synth_instance::cache_result(
+        m, cache_key, raw_key, &norm, log, kind as u8, &abst, result,
+    )?;
     Ok(result_opt)
 }
 
@@ -1385,8 +1392,10 @@ fn check_hit(
                 try_catch(
                     m,
                     |m| {
-                        let applied = lean::apply_abstract_result_q(m, ty.clone(), abst.clone())?;
-                        Ok(lean::cache_value_q(kind as u8, &abst, applied))
+                        let applied = cache::apply_abstract_result_q(m, ty.clone(), abst.clone())?;
+                        Ok(lean_calls::lean::meta::synth_instance::cache_value_q(
+                            kind as u8, &abst, applied,
+                        ))
                     },
                     |_, ex: Exception| match ex.view() {
                         ExceptionView::Internal { .. } => Ok(served.clone()),
@@ -1571,5 +1580,477 @@ pub mod exports {
     /// `synthPendingImp mvarId` (`@[export lean_synth_pending]`).
     pub fn synth_pending_imp(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
         super::synth_pending(m, mvar_id)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The query's preprocessing, the cache and its free-variable normalization (`preprocess` to
+// `cacheResult` in Lean/Meta/SynthInstance.lean).
+
+pub mod cache {
+    use super::*;
+    use crate::basic::TransparencyMode;
+    use lean_calls::lean as lc;
+    use lean_containers::PersistentHashMapExt;
+    use lean_obj::closure::Closure;
+    use lean_types::lean::core_m::RecordedDeps;
+    use lean_types::lean::meta::synth_instance::PreprocessResult;
+
+    slean_core::static_name! {
+        N_WILD = "__wild__";
+    }
+
+    /// `i ∈ positions`.
+    fn contains_pos(positions: &LArray<Nat>, i: usize) -> bool {
+        positions.iter().any(|p| p.to_small() == Some(i))
+    }
+
+    /// The class `declName`'s output parameter positions and output universe positions
+    /// (`getOutParamPositions?`, `getOutLevelParamPositions?`), when it is a class.
+    fn out_positions(env: &Environment, decl_name: &Name) -> Option<(LArray<Nat>, LArray<Nat>)> {
+        let pos = lc::class::get_out_param_positions_q(env.clone(), decl_name);
+        let pos = pos.get()?.clone();
+        let lvl = lc::class::get_out_level_param_positions_q(env.clone(), decl_name);
+        let Some(lvl) = lvl.get() else {
+            unreachable!("a class has output universe positions")
+        };
+        Some((pos, lvl.clone()))
+    }
+
+    /// `preprocess type`: the query in weak head normal form under its binders, its cache key type
+    /// (output parameters and their universes replaced by wildcards), and its kind.
+    pub fn preprocess(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<PreprocessResult> {
+        m.forall_telescope_reducing(ty, false, false, |m, xs, type_body| {
+            let xs_arr = expr_array(xs);
+            let type_body = m.whnf(type_body)?;
+            let fvars = |m: &mut MetaM<'_>, e: Expr| {
+                lean::mk_forall_fvars(m, &xs_arr, e, false, true, true, BinderInfo::Implicit)
+            };
+            let ty = fvars(m, type_body.clone())?;
+            let plain = |ty: Expr, kind| Ok(PreprocessResult::mk(ty.clone(), ty, kind));
+            if !ty.has_mvar() {
+                return plain(ty, PreprocessKind::NoMVars);
+            }
+            if type_body.is_const() {
+                return plain(ty, PreprocessKind::MvarsNoOutputParams);
+            }
+            let c = type_body.get_app_fn().clone();
+            let ExprView::Const { decl_name, us } = c.view() else {
+                return plain(ty, PreprocessKind::MvarsNoOutputParams);
+            };
+            let Some((out_pos, out_lvl)) = out_positions(&m.env(), decl_name) else {
+                return plain(ty, PreprocessKind::MvarsNoOutputParams);
+            };
+            if out_pos.len() == 0 && out_lvl.len() == 0 {
+                return plain(ty, PreprocessKind::MvarsNoOutputParams);
+            }
+            let c = if out_lvl.len() == 0 {
+                c.clone()
+            } else {
+                let wild = Level::param(N_WILD.get().clone());
+                let us: Vec<Level> = us
+                    .iter()
+                    .enumerate()
+                    .map(|(i, u)| {
+                        if contains_pos(&out_lvl, i) {
+                            wild.clone()
+                        } else {
+                            u.clone()
+                        }
+                    })
+                    .collect();
+                Expr::r#const(decl_name.clone(), List::from_vec(us))
+            };
+            // `norm`: the arguments at output positions replaced by the wildcard.
+            let wild = Expr::fvar(FVarId::mk(N_WILD.get().clone()));
+            let args = type_body.get_app_args();
+            let mut e = c;
+            for (i, a) in args.into_iter().enumerate() {
+                let a = if contains_pos(&out_pos, i) {
+                    wild.clone()
+                } else {
+                    a
+                };
+                e = Expr::app(e, a);
+            }
+            let cache_key_type = fvars(m, e)?;
+            Ok(PreprocessResult::mk(
+                ty,
+                cache_key_type,
+                PreprocessKind::MvarsOutputParams,
+            ))
+        })
+    }
+
+    /// `preprocessOutParam type`: the query with fresh metavariables at output parameter positions
+    /// and fresh universe metavariables at output universe positions.
+    pub fn preprocess_out_param(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<Expr> {
+        m.forall_telescope(ty.clone(), false, |m, xs, type_body| {
+            if type_body.is_const() {
+                return Ok(ty.clone());
+            }
+            let c = type_body.get_app_fn().clone();
+            let ExprView::Const { decl_name, us } = c.view() else {
+                return Ok(ty.clone());
+            };
+            let Some((out_pos, out_lvl)) = out_positions(&m.env(), decl_name) else {
+                return Ok(ty.clone());
+            };
+            if out_pos.len() == 0 && out_lvl.len() == 0 {
+                return Ok(ty.clone());
+            }
+            let c = if out_lvl.len() == 0 {
+                c.clone()
+            } else {
+                let mut ls = Vec::new();
+                for (i, u) in us.iter().enumerate() {
+                    ls.push(if contains_pos(&out_lvl, i) {
+                        m.mk_fresh_level_mvar()?
+                    } else {
+                        u.clone()
+                    });
+                }
+                Expr::r#const(decl_name.clone(), List::from_vec(ls))
+            };
+            let mut args = type_body.get_app_args();
+            if out_pos.len() > 0 {
+                // `preprocessArgs (← inferType c) 0 args`.
+                let mut t = m.infer_type(c.clone())?;
+                for i in 0..args.len() {
+                    t = m.whnf(t)?;
+                    let ExprView::ForallE {
+                        binder_type, body, ..
+                    } = t.view()
+                    else {
+                        return throw_error(
+                            m,
+                            m!("type class resolution failed, insufficient number of arguments"),
+                        );
+                    };
+                    if contains_pos(&out_pos, i) {
+                        args[i] = lean::mk_fresh_expr_mvar(
+                            m,
+                            Some(binder_type.clone()),
+                            MetavarKind::Natural,
+                            Name::anonymous(),
+                        )?;
+                    }
+                    let next = lc::expr::instantiate1(body, &args[i]);
+                    t = next;
+                }
+            }
+            let e = lean::mk_app_n(c, &LArray::from_vec(args));
+            lean::mk_forall_fvars(
+                m,
+                &expr_array(xs),
+                e,
+                false,
+                true,
+                true,
+                BinderInfo::Implicit,
+            )
+        })
+    }
+
+    /// `assignOutParams type result`: whether `result`'s type unifies with the query (assigning
+    /// its output parameters), at default transparency with synthetic opaque metavariables
+    /// assignable.
+    pub fn assign_out_params(m: &mut MetaM<'_>, ty: Expr, result: Expr) -> MetaResult<bool> {
+        let result_type = m.infer_type(result)?;
+        let def_eq = m.with_transparency(TransparencyMode::Default, |m| {
+            with_assignable_synthetic_opaque(m, |m| m.is_def_eq(ty.clone(), result_type.clone()))
+        })?;
+        if !def_eq {
+            trace_m(m, C_SYNTH.get(), |_| {
+                m!(
+                    lean::cross_emoji().as_str().to_string(),
+                    " result type",
+                    indent_expr(&result_type),
+                    "\nis not definitionally equal to",
+                    indent_expr(&ty)
+                )
+            })?;
+        }
+        Ok(def_eq)
+    }
+
+    /// `withAssignableSyntheticOpaque x`.
+    fn with_assignable_synthetic_opaque<R>(
+        m: &mut MetaM<'_>,
+        k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
+    ) -> MetaResult<R> {
+        let ctx = m.context().clone();
+        let cfg = lean::context_config(&ctx).with_assign_synthetic_opaque(true);
+        let ctx = ctx.with_keyed_config(lean::config_to_config_with_key(cfg));
+        m.with_meta_ctx(&ctx, k)
+    }
+
+    /// `decl.value?`: a let-bound variable's value, unless it is nondependent (`have`).
+    fn decl_value(d: &LocalDecl) -> Option<Expr> {
+        match d.view() {
+            lean_types::lean::local_context::LocalDeclView::Ldecl {
+                value,
+                nondep: false,
+                ..
+            } => Some(value.clone()),
+            _ => None,
+        }
+    }
+
+    /// `checkMayHaveSideEffects result`: whether a metavariable is reachable from `result` or from
+    /// the types and values of its free variables, transitively.
+    pub fn check_may_have_side_effects(m: &mut MetaM<'_>, result: Expr) -> MetaResult<bool> {
+        if result.has_expr_mvar() || result.has_level_mvar() {
+            return Ok(true);
+        }
+        let mut s = lc::util::collect_f_vars::collect_f_vars(
+            lc::util::collect_f_vars::DEFAULT.get().clone(),
+            result.clone(),
+        );
+        let mut i = 0;
+        while let Some(id) = s.fvar_ids().get(i).cloned() {
+            let decl = m.get_fvar_decl(&id)?;
+            let ty = m.instantiate_mvars(decl.type_().clone());
+            if ty.has_expr_mvar() || ty.has_level_mvar() {
+                return Ok(true);
+            }
+            s = lc::util::collect_f_vars::collect_f_vars(s, ty.clone());
+            if let Some(v) = decl_value(&decl) {
+                let v = m.instantiate_mvars(v.clone());
+                if v.has_expr_mvar() || v.has_level_mvar() {
+                    return Ok(true);
+                }
+                s = lc::util::collect_f_vars::collect_f_vars(s, v.clone());
+            }
+            i += 1;
+        }
+        Ok(false)
+    }
+
+    /// `applyAbstractResult? type abstResult?`: the search's result opened in the current
+    /// metavariable context, its output parameters assigned, and checked when that may propagate
+    /// universe constraints.
+    pub fn apply_abstract_result_q(
+        m: &mut MetaM<'_>,
+        ty: Expr,
+        abst: lean_types::Option<AbstractMVarsResult>,
+    ) -> MetaResult<lean_types::Option<Expr>> {
+        let Some(abst) = abst.get() else {
+            return Ok(lean_types::Option::none());
+        };
+        let opened = lean::open_abstract_mvars_result(m, abst.clone())?;
+        let result = opened.snd().snd().clone();
+        if !assign_out_params(m, ty, result.clone())? {
+            return Ok(lean_types::Option::none());
+        }
+        let result = m.instantiate_mvars(result);
+        if !check_may_have_side_effects(m, result.clone())? {
+            return Ok(lean_types::Option::some(result));
+        }
+        lc::meta::check::meta_check(m, result.clone(), TransparencyMode::All as u8)?;
+        Ok(lean_types::Option::some(result))
+    }
+
+    /// `o.find? n == o'.find? n` on options (`DataValue`'s `BEq`).
+    fn same_option(a: &Options, b: &Options, n: &Name) -> bool {
+        let x = lc::data::options::find_q(a, n);
+        let y = lc::data::options::find_q(b, n);
+        match (x.get(), y.get()) {
+            (None, None) => true,
+            (Some(x), Some(y)) => {
+                let beq = Closure::from_obj(
+                    lc::data::kv_map::INST_B_EQ_DATA_VALUE
+                        .get()
+                        .clone()
+                        .into_obj(),
+                );
+                let r = beq.apply2(x.clone().into_obj(), y.clone().into_obj());
+                r.unbox() == Some(1)
+            }
+            _ => false,
+        }
+    }
+
+    /// `validOptionAccesses opts log`.
+    fn valid_option_accesses(opts: &Options, log: &RecordedDeps) -> bool {
+        log.options()
+            .iter()
+            .all(|n| same_option(opts, log.base(), n))
+    }
+
+    /// `validEnvDeps env deps`.
+    fn valid_env_deps(env: &Environment, deps: &RecordedDeps) -> bool {
+        (*deps.base_tracked_gen() == lean::environment_tracked_gen(env)
+            && deps.base_change_log_pos() == env.decl_change_log().size())
+            || (deps
+                .ext_gens()
+                .iter()
+                .all(|d| lc::environment::get_gen_at(env, d.fst()) == *d.snd())
+                && lc::environment::check_decl_change_log(
+                    env.clone(),
+                    deps.base_change_log_pos(),
+                    deps.base_const_gen().clone(),
+                ))
+    }
+
+    /// `RecordedDeps.mergeInto child parent`.
+    pub fn merge_into(child: &RecordedDeps, parent: RecordedDeps) -> RecordedDeps {
+        let mut options = parent.options().clone();
+        for n in child.options().iter() {
+            if options.iter().any(|x| x == n) || !same_option(parent.base(), child.base(), n) {
+                continue;
+            }
+            options = options.push(n.clone());
+        }
+        let mut ext_gens = parent.ext_gens().clone();
+        for d in child.ext_gens().iter() {
+            if ext_gens.iter().any(|x| x.fst() == d.fst()) {
+                continue;
+            }
+            ext_gens = ext_gens.push(d.clone());
+        }
+        parent.with_options(options).with_ext_gens(ext_gens)
+    }
+
+    type Cache = lean_types::lean::data::persistent_hash_map::PersistentHashMap<
+        SynthInstanceCacheKey,
+        List<SynthInstanceCacheEntry>,
+    >;
+
+    /// `SynthInstanceCache.insertEntry c key entry`: `entry` first, then the entries of `key` that
+    /// recorded other option lookups or answers.
+    fn insert_entry(c: Cache, key: SynthInstanceCacheKey, entry: SynthInstanceCacheEntry) -> Cache {
+        c.alter(key, |entries| {
+            let mut kept = vec![entry.clone()];
+            if let Some(es) = entries {
+                for e in es.iter() {
+                    if !same_names(e.deps().options(), entry.deps().options())
+                        || !same_options(e.deps().base(), entry.deps().base())
+                    {
+                        kept.push(e.clone());
+                    }
+                }
+            }
+            Some(List::from_vec(kept))
+        })
+    }
+
+    fn same_names(a: &LArray<Name>, b: &LArray<Name>) -> bool {
+        a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| x == y)
+    }
+
+    /// `a == b` on options (`instBEqOptions`).
+    fn same_options(a: &Options, b: &Options) -> bool {
+        let beq = Closure::from_obj(lc::data::options::INST_B_EQ.get().clone().into_obj());
+        beq.apply2(a.clone().into_obj(), b.clone().into_obj())
+            .unbox()
+            == Some(1)
+    }
+
+    /// `insertCacheEntry key entry persist`: into the transient tier, and the persistent one when
+    /// `persist`.
+    pub fn insert_cache_entry(
+        m: &mut MetaM<'_>,
+        key: SynthInstanceCacheKey,
+        entry: SynthInstanceCacheEntry,
+        persist: bool,
+    ) -> MetaResult<()> {
+        if persist {
+            insert_persistent(m, key.clone(), entry.clone());
+        }
+        insert_transient(m, key, entry);
+        Ok(())
+    }
+
+    /// `modifyThe Core.State fun s => { s with env := s.env.setSynthCache (…insertEntry …) }`.
+    fn insert_persistent(
+        m: &mut MetaM<'_>,
+        key: SynthInstanceCacheKey,
+        entry: SynthInstanceCacheEntry,
+    ) {
+        m.inner_mut().state().update(|s| {
+            let env = s.env().clone();
+            let c = lc::meta::basic::synth_cache(&env);
+            let env = lc::meta::basic::set_synth_cache(env, insert_entry(c, key, entry));
+            s.with_env(env)
+        });
+    }
+
+    /// `modifyCache fun c => { c with synthInstance := c.synthInstance.insertEntry key entry }`.
+    fn insert_transient(
+        m: &mut MetaM<'_>,
+        key: SynthInstanceCacheKey,
+        entry: SynthInstanceCacheEntry,
+    ) {
+        m.state().update(|s| {
+            let cache = s.cache().clone();
+            let c = cache.synth_instance().clone();
+            let cache = cache.with_synth_instance(insert_entry(c, key, entry));
+            s.with_cache(cache)
+        });
+    }
+
+    /// `findCachedResult? key`: the entry for `key` whose recorded dependencies hold now, from the
+    /// transient tier or else the persistent one, re-stamped when the environment moved on.
+    pub fn find_cached_result_q(
+        m: &mut MetaM<'_>,
+        key: SynthInstanceCacheKey,
+    ) -> MetaResult<lean_types::Option<SynthInstanceCacheEntry>> {
+        let opts = m.options().clone();
+        let env = m.env();
+        let find = |c: &Cache| -> Option<SynthInstanceCacheEntry> {
+            c.find(&key)?
+                .iter()
+                .find(|e| valid_option_accesses(&opts, e.deps()) && valid_env_deps(&env, e.deps()))
+                .cloned()
+        };
+        let transient = m.with_state(|s| s.cache().synth_instance().clone());
+        let (entry, persistent) = if let Some(e) = find(&transient) {
+            (e, false)
+        } else if let Some(e) = find(&lc::meta::basic::synth_cache(&env)) {
+            (e, true)
+        } else {
+            return Ok(lean_types::Option::none());
+        };
+        let tgen = lean::environment_tracked_gen(&env);
+        let pos = env.decl_change_log().size().clone();
+        let entry = if *entry.deps().base_tracked_gen() != tgen
+            || *entry.deps().base_change_log_pos() != pos
+        {
+            let deps = entry
+                .deps()
+                .clone()
+                .with_base_tracked_gen(tgen)
+                .with_base_change_log_pos(pos);
+            let entry = entry.with_deps(deps);
+            if persistent {
+                insert_persistent(m, key.clone(), entry.clone());
+            } else {
+                insert_transient(m, key.clone(), entry.clone());
+            }
+            entry
+        } else {
+            entry
+        };
+        Ok(lean_types::Option::some(entry))
+    }
+
+    /// `applyCachedAbstractResult? type abstResult?`: a closed result needs no `check` again.
+    pub fn apply_cached_abstract_result_q(
+        m: &mut MetaM<'_>,
+        ty: Expr,
+        abst: lean_types::Option<AbstractMVarsResult>,
+    ) -> MetaResult<lean_types::Option<Expr>> {
+        let Some(a) = abst.get() else {
+            return Ok(lean_types::Option::none());
+        };
+        if a.mvars().len() == 0 && a.param_names().len() == 0 {
+            let e = a.expr().clone();
+            if !assign_out_params(m, ty, e.clone())? {
+                return Ok(lean_types::Option::none());
+            }
+            return Ok(lean_types::Option::some(e));
+        }
+        apply_abstract_result_q(m, ty, abst)
     }
 }

@@ -481,30 +481,49 @@ fn find_key<'c, V: Value>(
     None
 }
 
+/// A traversal's work list: Lean's `todo` array as a persistent stack (its last element on top),
+/// so a branch shares it instead of copying it.
+#[derive(Clone, Default)]
+struct Todo(Option<std::rc::Rc<(Expr, Todo)>>);
+
+impl Todo {
+    /// `todo ++ args`: the arguments pushed in order, the last on top.
+    fn with(mut self, args: Vec<Expr>) -> Todo {
+        for a in args {
+            self = Todo(Some(std::rc::Rc::new((a, self))));
+        }
+        self
+    }
+
+    /// `(todo.back!, todo.pop)`.
+    fn pop(&self) -> Option<(Expr, Todo)> {
+        self.0.as_ref().map(|c| (c.0.clone(), c.1.clone()))
+    }
+}
+
 /// `getMatchLoop todo c result`.
 fn get_match_loop<V: Value>(
     m: &mut MetaM<'_>,
-    mut todo: Vec<Expr>,
+    todo: Todo,
     c: &Trie<V>,
     result: &mut Vec<V>,
 ) -> MetaResult<()> {
     match c.view() {
         TrieView::Chain { key, child } => {
-            let Some(e) = todo.pop() else {
+            let Some((e, todo)) = todo.pop() else {
                 return Ok(());
             };
             let (k, args) = get_key_args(m, e, true, false)?;
             if is_star(key) {
                 get_match_loop(m, todo, child, result)
             } else if *key == k {
-                todo.extend(args);
-                get_match_loop(m, todo, child, result)
+                get_match_loop(m, todo.with(args), child, result)
             } else {
                 Ok(())
             }
         }
         TrieView::Node { vs, children } => {
-            let Some(e) = todo.pop() else {
+            let Some((e, todo)) = todo.pop() else {
                 result.extend(vs.iter().cloned());
                 return Ok(());
             };
@@ -521,8 +540,7 @@ fn get_match_loop<V: Value>(
                 return Ok(());
             }
             if let Some(c) = find_key(children, &k) {
-                todo.extend(args);
-                get_match_loop(m, todo, c.snd(), result)?;
+                get_match_loop(m, todo.with(args), c.snd(), result)?;
             }
             Ok(())
         }
@@ -544,7 +562,7 @@ fn get_match_core<V: Value>(
         }
         // `getMatchRoot`.
         if let Some(c) = d.root().find(&k) {
-            get_match_loop(m, args, c, &mut result)?;
+            get_match_loop(m, Todo::default().with(args), c, &mut result)?;
         }
         Ok((k, result))
     })
@@ -667,6 +685,11 @@ pub fn get_match_liberal<V: Value>(
 
 /// `getUnify d e`: the values whose keys may unify with `e`.
 pub fn get_unify<V: Value>(m: &mut MetaM<'_>, d: &DiscrTree<V>, e: Expr) -> MetaResult<LArray<V>> {
+    Ok(array(get_unify_vec(m, d, e)?))
+}
+
+/// [`get_unify`]'s candidates as a vector, for Rust callers (type class resolution).
+pub fn get_unify_vec<V: Value>(m: &mut MetaM<'_>, d: &DiscrTree<V>, e: Expr) -> MetaResult<Vec<V>> {
     m.with_reducible(|m| {
         let (k, args) = get_key_args(m, e, false, true)?;
         let mut result = Vec::new();
@@ -674,7 +697,7 @@ pub fn get_unify<V: Value>(m: &mut MetaM<'_>, d: &DiscrTree<V>, e: Expr) -> Meta
             let mut err = None;
             d.root().foldl((), |(), k, c| {
                 if err.is_none()
-                    && let Err(ex) = process(m, key_arity(k), Vec::new(), c, &mut result)
+                    && let Err(ex) = process(m, key_arity(k), Todo::default(), c, &mut result)
                 {
                     err = Some(ex);
                 }
@@ -682,13 +705,13 @@ pub fn get_unify<V: Value>(m: &mut MetaM<'_>, d: &DiscrTree<V>, e: Expr) -> Meta
             if let Some(ex) = err {
                 return Err(ex);
             }
-            return Ok(array(result));
+            return Ok(result);
         }
         result = get_star_result(d);
         if let Some(c) = d.root().find(&k) {
-            process(m, 0, args, c, &mut result)?;
+            process(m, 0, Todo::default().with(args), c, &mut result)?;
         }
-        Ok(array(result))
+        Ok(result)
     })
 }
 
@@ -696,7 +719,7 @@ pub fn get_unify<V: Value>(m: &mut MetaM<'_>, d: &DiscrTree<V>, e: Expr) -> Meta
 fn process<V: Value>(
     m: &mut MetaM<'_>,
     skip: usize,
-    mut todo: Vec<Expr>,
+    todo: Todo,
     c: &Trie<V>,
     result: &mut Vec<V>,
 ) -> MetaResult<()> {
@@ -720,40 +743,51 @@ fn process<V: Value>(
             _ => unreachable!("Trie: a constructor"),
         };
     }
-    let Some(e) = todo.pop() else {
-        result.extend(node_values(c));
+    let Some((e, todo)) = todo.pop() else {
+        if let TrieView::Node { vs, .. } = c.view() {
+            result.extend(vs.iter().cloned());
+        }
         return Ok(());
     };
-    // `c.nodeChildren`.
-    let chain;
-    let cs: &LArray<Prod<Key, Trie<V>>> = match c.view() {
+    // `c.nodeChildren`: a chain's one child, or a node's children.
+    match c.view() {
         TrieView::Chain { key, child } => {
-            chain = LArray::new().push(Prod::new(key.clone(), child.clone()));
-            &chain
+            let (k, args) = get_key_args(m, e, false, false)?;
+            if is_star(&k) {
+                process(m, key_arity(key), todo, child, result)
+            } else if is_star(key) {
+                // `visitStar`; `findKey` then finds `k` only if it is the chain's key, which it
+                // is not (`k` is not a star).
+                process(m, 0, todo, child, result)
+            } else if *key == k {
+                process(m, 0, todo.with(args), child, result)
+            } else {
+                Ok(())
+            }
         }
-        TrieView::Node { children, .. } => children,
+        TrieView::Node { children: cs, .. } => {
+            if cs.len() == 0 {
+                return Ok(());
+            }
+            let (k, args) = get_key_args(m, e, false, false)?;
+            if is_star(&k) {
+                for kc in cs.iter() {
+                    process(m, key_arity(kc.fst()), todo.clone(), kc.snd(), result)?;
+                }
+                return Ok(());
+            }
+            // `visitStar`, then `visitNonStar`.
+            let first = cs.get(0).expect("non-empty");
+            if is_star(first.fst()) {
+                process(m, 0, todo.clone(), first.snd(), result)?;
+            }
+            if let Some(c) = find_key(cs, &k) {
+                process(m, 0, todo.with(args), c.snd(), result)?;
+            }
+            Ok(())
+        }
         _ => unreachable!("Trie: a constructor"),
-    };
-    if cs.len() == 0 {
-        return Ok(());
     }
-    let (k, args) = get_key_args(m, e, false, false)?;
-    if is_star(&k) {
-        for kc in cs.iter() {
-            process(m, key_arity(kc.fst()), todo.clone(), kc.snd(), result)?;
-        }
-        return Ok(());
-    }
-    // `visitStar`, then `visitNonStar`.
-    let first = cs.get(0).expect("non-empty");
-    if is_star(first.fst()) {
-        process(m, 0, todo.clone(), first.snd(), result)?;
-    }
-    if let Some(c) = find_key(cs, &k) {
-        todo.extend(args);
-        process(m, 0, todo, c.snd(), result)?;
-    }
-    Ok(())
 }
 
 /// The ported declarations with the signatures of their compiled code (type parameters erased
