@@ -16,3 +16,4 @@ pub mod markdown;
 pub mod module;
 pub mod str_interpolation;
 pub mod types;
+pub mod view;
