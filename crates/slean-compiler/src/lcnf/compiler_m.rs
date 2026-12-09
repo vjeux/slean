@@ -10,12 +10,16 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
     Arg, ArgView, Code, FunDecl, LetDecl, Param, Purity,
 };
+use lean_types::lean::compiler::lcnf::compiler_m::Phase;
 use lean_types::lean::compiler::lcnf::l_ctx::LCtx;
+use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
+use lean_types::lean::message::MessageData;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
-use lean_types::monad::CompilerM;
+use lean_types::monad::{CompilerM, CoreM};
 use lean_types::prelude::*;
+use slean_core::rt::trace::TraceM;
 use slean_core::rt::views::ExprUpdate;
 
 /// `Lean.Compiler.LCNF.FVarSubst` (`Std.HashMap FVarId (Arg pu)`).
@@ -285,4 +289,41 @@ pub(crate) fn lctx_add_fun_decl(lctx: LCtx, pu: Purity, d: FunDecl) -> LCtx {
 /// `mkReturnErased`: `let _x := ◾; return _x`.
 pub(crate) fn mk_return_erased(m: &mut CompilerM<'_>, pu: Purity) -> Result<Code, Exception> {
     lean_calls::lean::compiler::lcnf::compiler_m::mk_return_erased(m, pu as u8)
+}
+
+/// `getPurity`: the purity of the current phase.
+pub(crate) fn get_purity(m: &CompilerM<'_>) -> Purity {
+    match m.ctx().phase() {
+        Phase::Base | Phase::Mono => Purity::Pure,
+        Phase::Impure => Purity::Impure,
+    }
+}
+
+/// `CompilerM` as a traced monad (`instance : AddMessageContext CompilerM`): a message gets the
+/// environment, the LCNF local context as a `LocalContext` of the current purity, the options and
+/// an empty metavariable context.
+pub(crate) struct CompilerTrace<'m, 'a>(pub(crate) &'m mut CompilerM<'a>);
+
+impl<'a> TraceM<'a> for CompilerTrace<'_, 'a> {
+    fn trace_core(&self) -> &CoreM<'a> {
+        self.0.inner()
+    }
+    fn trace_core_mut(&mut self) -> &mut CoreM<'a> {
+        self.0.inner_mut()
+    }
+    fn add_message_context(&mut self, msg: MessageData) -> Result<MessageData, Exception> {
+        let env = self.0.inner().with_state(|s| s.env().clone());
+        let pu = get_purity(self.0);
+        let lctx = self.0.with_state(|s| {
+            lean_calls::lean::compiler::lcnf::l_ctx::to_local_context(s.lctx(), pu as u8)
+        });
+        let opts = self.0.inner().ctx().to_cold().options().clone();
+        Ok(slean_core::rt::trace::with_context(
+            env,
+            slean_core::rt::imports::metavar_context_default(),
+            lctx,
+            opts,
+            msg,
+        ))
+    }
 }

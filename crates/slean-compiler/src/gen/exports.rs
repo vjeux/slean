@@ -875,6 +875,40 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_compiler_lcnf_reducearity = "Lean.Compiler.LCNF.ReduceArity";
+    initializers runtime_initialize_Lean_Compiler_LCNF_ReduceArity, meta_initialize_Lean_Compiler_LCNF_ReduceArity, initialize_Lean_Compiler_LCNF_ReduceArity;
+    imports [
+        Lean_Compiler_LCNF_Internalize: runtime_initialize_Lean_Compiler_LCNF_Internalize, initialize_Lean_Compiler_LCNF_Internalize;
+    ];
+    phases runtime [runtime_initialize_Lean_Compiler_LCNF_Internalize] meta [];
+    forward [
+        l_Lean_Compiler_LCNF_FindUsed_collectUsedParams(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.FindUsed.collectUsedParams def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_FindUsed_collectUsedParams___boxed(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.FindUsed.collectUsedParams (boxed)
+        l_Lean_Compiler_LCNF_FindUsed_visit(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.FindUsed.visit def (Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_FindUsed_visitArg(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.FindUsed.visitArg def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_FindUsed_visitArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.FindUsed.visitArg (boxed)
+        l_Lean_Compiler_LCNF_FindUsed_visitArg___redArg(O, O, O) -> O; // Lean.Compiler.LCNF.FindUsed.visitArg._redArg def (TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_FindUsed_visitArg___redArg___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.FindUsed.visitArg._redArg (boxed)
+        l_Lean_Compiler_LCNF_FindUsed_visitFVar(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.FindUsed.visitFVar def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_FindUsed_visitFVar___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.FindUsed.visitFVar (boxed)
+        l_Lean_Compiler_LCNF_FindUsed_visitFVar___redArg(O, O, O) -> O; // Lean.Compiler.LCNF.FindUsed.visitFVar._redArg def (TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_FindUsed_visitFVar___redArg___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.FindUsed.visitFVar._redArg (boxed)
+        l_Lean_Compiler_LCNF_FindUsed_visitLetValue(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.FindUsed.visitLetValue def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_FindUsed_visitLetValue___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.FindUsed.visitLetValue (boxed)
+        l_Lean_Compiler_LCNF_FindUsed_visit___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.FindUsed.visit (boxed)
+        l_Lean_Compiler_LCNF_ReduceArity_reduce(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.ReduceArity.reduce def (Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_ReduceArity_reduce___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.ReduceArity.reduce (boxed)
+    ];
+    aliases [l_Lean_Compiler_LCNF_reduceArity];
+    globals [];
+    scalar_globals [];
+    port "Lean.Compiler.LCNF.Decl.reduceArity" = crate::lcnf::reduce_arity::decl_reduce_arity {
+        fn l_Lean_Compiler_LCNF_Decl_reduceArity(x0: lean_types::lean::compiler::lcnf::basic::Decl, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl> via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_Decl_reduceArity___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_compiler_lcnf_structprojcases = "Lean.Compiler.LCNF.StructProjCases";
     initializers runtime_initialize_Lean_Compiler_LCNF_StructProjCases, meta_initialize_Lean_Compiler_LCNF_StructProjCases, initialize_Lean_Compiler_LCNF_StructProjCases;
     imports [
@@ -916,5 +950,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_compiler_lcnf_basic, lean_compiler_lcnf_internalize, lean_compiler_lcnf_phaseext, lean_compiler_lcnf_pullfundecls, lean_compiler_lcnf_pushproj, lean_compiler_lcnf_structprojcases];
+    entry_points [lean_compiler_lcnf_basic, lean_compiler_lcnf_internalize, lean_compiler_lcnf_phaseext, lean_compiler_lcnf_pullfundecls, lean_compiler_lcnf_pushproj, lean_compiler_lcnf_reducearity, lean_compiler_lcnf_structprojcases];
 }

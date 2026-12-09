@@ -13,11 +13,26 @@ pub mod lcnf {
     pub mod phase_ext;
     pub mod pull_fun_decls;
     pub mod push_proj;
+    pub mod reduce_arity;
     pub mod struct_proj_cases;
 }
 
 #[path = "gen/exports.rs"]
 pub mod exports;
+
+/// A closed term of Lean's compiled code whose identity can reach saved data (a binder name's
+/// prefix in an LCNF declaration, spec 019 FR2): one object per site, shared by every call, as the
+/// compiled C has one static object per closed term. (`.olean` files share constructor objects by
+/// address, not by contents.)
+macro_rules! closed {
+    ($ty:ty, $init:expr) => {{
+        static CELL: std::sync::OnceLock<lean_obj::Shared<$ty>> = std::sync::OnceLock::new();
+        CELL.get_or_init(|| lean_obj::Shared::new($init))
+            .get()
+            .clone()
+    }};
+}
+pub(crate) use closed;
 
 /// Lean's `panic!`/`unreachable!` in a pure function (`mkPanicMessageWithDecl`): prints
 /// `PANIC at {decl} {module}:{line}:{col}: {msg}` as Lean's runtime does, and returns `default`,

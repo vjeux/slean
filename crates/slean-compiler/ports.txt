@@ -18,6 +18,7 @@ Lean.Compiler.LCNF.StructProjCases.visitDecl = lcnf::struct_proj_cases::visit_de
 Lean.Compiler.LCNF.Decl.pullFunDecls = lcnf::pull_fun_decls::decl_pull_fun_decls
 Lean.Compiler.LCNF.Code.internalize = lcnf::internalize::code_internalize
 Lean.Compiler.LCNF.Decl.internalize = lcnf::internalize::decl_internalize
+Lean.Compiler.LCNF.Decl.reduceArity = lcnf::reduce_arity::decl_reduce_arity
 Lean.Compiler.LCNF.instInhabitedLitValue.default = lcnf::basic::inst_inhabited_lit_value_default
 # Lean.Compiler.LCNF.PhaseExt: keyed recording for build's B2 reuse (INCREMENTAL.md 11). Every
 # entry that reaches a lookup or a save is ported (the original's internal calls stay internal).
