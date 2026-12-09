@@ -46,6 +46,10 @@ The default kernel evaluates terms to hash-consed values (normalization by evalu
 
 Lean's `quick_is_def_eq` compares terms structurally with its equivalence manager. The evaluation-based kernel has no structural comparison of values: most of such a comparison's work goes into pairs that turn out different. Two applications of the same definition compare their arguments within a step budget before either side reduces. Lazy delta remembers the forms each side unfolded through, and compares arguments when one side lands on a head the other side passed (nano-lean's `met_past`). Rejected: a structural comparison limited to applications whose head does not unfold. It makes core-bv-decide and core-wf-recursion about 4% faster and the arena Mathlib export about 2.5% slower. Dec 8, 2026.
 
+### DEC-3 — Namespace order, one part per worker, sessions across declarations
+
+The workers check declarations in namespace order: grouped by the first two components of their namespace, groups by first appearance, file order within a group (as gruszka). Each worker starts with a contiguous part of that order and takes half of the largest part left when it runs out. A worker keeps its values and caches from one declaration to the next, whatever their file order, because facts about a declaration's terms involve only the constants those terms name and earlier ones. It drops them only before a declaration that names a constant at or after its own position (FR4), which happens only in an invalid export. On the arena Mathlib export this order checks with about 10% fewer instructions and 15% fewer cycles than file order. Rejected: file order, which spreads a namespace's declarations over many modules and so over many sessions; and dropping the caches at every backward jump, which costs the small lean-bench exports 2-8% more instructions. Dec 8, 2026.
+
 ## Open questions
 
 - **OQ1 — `eta-struct-major-and-no-whnf`.** The one arena timeout: a structure-eta comparison whose major premise the kernel does not put in weak head normal form first. Decide whether to fix it or to keep it as a documented timeout.
