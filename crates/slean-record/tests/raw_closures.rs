@@ -36,8 +36,8 @@ fn boxed(n: usize) -> *const u8 {
     (n << 1 | 1) as *const u8
 }
 
-/// spec 030 FR3: in states, closures compare by function and captured arguments (an attribute's
-/// rebuilt handler table is no change), while entries keep closures as identities.
+/// spec 030 FR3: closures compare by function and captured arguments, in states (an attribute's
+/// rebuilt handler table is no change) and in entries.
 #[test]
 fn state_diffs_compare_closures_by_contents() {
     let (c1, c2, c3) = (
@@ -55,6 +55,10 @@ fn state_diffs_compare_closures_by_contents() {
             diff_fp(ptr(&changed), ptr(&before)),
             Some(Some(_))
         ));
-        assert_eq!(entry_fp(ptr(&c1)), None);
+        // Entries too (an attribute's entry holds its handler): equal closures, equal
+        // fingerprints; another capture, another.
+        assert!(entry_fp(ptr(&c1)).is_some());
+        assert_eq!(entry_fp(ptr(&c1)), entry_fp(ptr(&c2)));
+        assert_ne!(entry_fp(ptr(&c1)), entry_fp(ptr(&c3)));
     }
 }

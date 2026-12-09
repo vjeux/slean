@@ -515,3 +515,68 @@ fn persistent_hash_map_alter() {
         );
     }
 }
+
+/// spec 030 FR4: the state diff of an insertion into a large `Std.TreeMap` that rotates the
+/// root (the rebalancing moves the old root's whole left subtree one level down) stays small: the
+/// moved subtrees are references to their place in the state before (32,768 entries: within
+/// 4,096 objects, where digesting the moved subtrees whole took 65,536).
+/// It is versioned by content: the same insertion into an equal map gives the same digest,
+/// another insertion another digest.
+#[test]
+fn tree_map_rotation_diffs_reference_moved_subtrees() {
+    use lean_containers::TreeMapExt;
+    use lean_obj::graph::Walk;
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+    type Map = TreeMap<Obj, Obj>;
+    let cmp = |a: &Obj, b: &Obj| a.unbox().cmp(&b.unbox());
+    let root_key = |m: &Map| m.obj().ctor().expect("an inner node").field(1).unbox();
+    // Ascending insertions from 20,000 entries until one rotates the root: `(before, after)`.
+    let rotation = || {
+        let mut m = (0..20_000usize).fold(Map::empty(), |m, i| {
+            m.insert(cmp, Obj::boxed(i), Obj::boxed(0))
+        });
+        for k in 20_000usize.. {
+            let after = m.clone().insert(cmp, Obj::boxed(k), Obj::boxed(0));
+            if root_key(&after) != root_key(&m) {
+                return (m, after, k);
+            }
+            m = after;
+        }
+        unreachable!()
+    };
+    let (before, after, k) = rotation();
+    let (twin_before, twin_after, _) = rotation();
+    let diff = |after: &Map, before: &Map| {
+        Walk::new(4_096)
+            .closures()
+            .diff(after.obj(), before.obj())
+            .expect("within the budget")
+            .expect("a change")
+    };
+    let d = diff(&after, &before);
+    assert_eq!(d, diff(&twin_after, &twin_before));
+    let other = before.clone().insert(cmp, Obj::boxed(k), Obj::boxed(1));
+    assert_ne!(d, diff(&other, &before));
+}
+
+/// spec 030 FR4: a state that grows by consing onto a long list (an attribute's handler list, a
+/// scope stack) is a small diff: the old list is the before-state's node, referenced, instead of
+/// the list compared element by element with its own tail.
+#[test]
+fn list_push_diffs_reference_the_old_list() {
+    use lean_obj::graph::Walk;
+    let cons = |h: Obj, t: Obj| Obj::new_ctor(1, [h, t], 0).finish();
+    let before = (0..10_000usize).fold(Obj::boxed(0), |l, i| {
+        cons(LString::new(&format!("handler {i}")).into_obj(), l)
+    });
+    let push = |s: &str| cons(LString::new(s).into_obj(), before.clone());
+    let d = |after: &Obj| {
+        Walk::new(100)
+            .closures()
+            .diff(after, &before)
+            .expect("within the budget")
+            .expect("a change")
+    };
+    assert_eq!(d(&push("new")), d(&push("new")));
+    assert_ne!(d(&push("new")), d(&push("other")));
+}

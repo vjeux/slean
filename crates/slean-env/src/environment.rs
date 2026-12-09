@@ -162,7 +162,10 @@ pub fn add_entry(
 ) -> LeanEnvironment {
     if slean_record::recording_enabled() {
         let fp = ext_key(ext.to_env_extension());
-        let efp = lean_obj::graph::Walk::new(ENTRY_BUDGET).fingerprint(&b);
+        // Closures by contents: an attribute's entry holds its handler (`macro_rules`, `syntax`).
+        let efp = lean_obj::graph::Walk::new(ENTRY_BUDGET)
+            .closures()
+            .fingerprint(&b);
         slean_record::write_ext_entry(fp, efp);
         if efp.is_some() {
             ENTRY_WRITE.with(|e| e.set(Some(fp)));

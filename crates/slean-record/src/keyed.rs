@@ -54,7 +54,10 @@ pub fn read(ext: Fp, key: &Name) {
 /// extension.
 pub fn write(ext: Fp, key: &Name, entry: &lean_obj::Obj) {
     if crate::recording_enabled() {
-        match lean_obj::graph::Walk::new(ENTRY_BUDGET).fingerprint(entry) {
+        match lean_obj::graph::Walk::new(ENTRY_BUDGET)
+            .closures()
+            .fingerprint(entry)
+        {
             Some(v) => crate::write_ext_key(ext, name_fp(key), v),
             None => crate::write_ext(ext),
         }
@@ -74,7 +77,9 @@ pub fn write_entry(ext: Fp, entry: &lean_obj::Obj) {
     if crate::recording_enabled() {
         crate::write_ext_entry(
             ext,
-            lean_obj::graph::Walk::new(ENTRY_BUDGET).fingerprint(entry),
+            lean_obj::graph::Walk::new(ENTRY_BUDGET)
+                .closures()
+                .fingerprint(entry),
         );
     }
 }

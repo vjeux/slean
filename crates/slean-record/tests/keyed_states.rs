@@ -114,3 +114,31 @@ fn typed_states_with_closures_compare_by_contents() {
     assert_eq!(rec.writes, vec![Read::Ext { ext: 44 }]);
     assert!(rec.entries.iter().any(|e| e.0 == 44));
 }
+
+/// spec 030 FR4: an entry holding a closure (a `macro_rules` or `syntax` declaration's attribute
+/// entry) versions the extension by the closure's function and captured arguments, not as an
+/// opaque write of the whole extension.
+#[test]
+fn typed_entries_with_closures_version_by_contents() {
+    let handler = |captured: &str| {
+        // SAFETY: `test_handler` takes two objects and returns one; the closure captures one of
+        // its two arguments.
+        unsafe {
+            lean_obj::closure::Closure::pap(
+                test_handler as *const std::ffi::c_void,
+                2,
+                vec![LString::new(captured).into_obj()],
+            )
+        }
+        .into_obj()
+    };
+    let entry = |s: &str| Obj::new_ctor(0, [handler(s), Obj::boxed(3)], 0).finish();
+    let fp = |s: &str| {
+        let ((), rec) = recording(|| keyed::write_entry(45, &entry(s)));
+        assert_eq!(rec.writes, vec![Read::Ext { ext: 45 }]);
+        assert!(rec.opaque.is_empty(), "an opaque write: {:?}", rec.opaque);
+        rec.entries[0]
+    };
+    assert_eq!(fp("a"), fp("a"));
+    assert_ne!(fp("a"), fp("b"));
+}

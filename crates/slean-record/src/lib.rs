@@ -634,21 +634,22 @@ fn write_entry(ext: Fp, entry: Option<Fp>, whole: bool) {
 }
 
 /// A structural fingerprint of a Lean object (an extension entry): constructor tags, fields and
-/// scalar bytes, arrays, strings, recursively, with shared subobjects hashed once; `None` past a
-/// budget of 50,000 distinct objects or for objects that only have an identity (closures,
-/// thunks, tasks, references, big numbers, external objects). Layout as in [`obj_eq`].
+/// scalar bytes, arrays, strings, closures (function and captured arguments), recursively, with
+/// shared subobjects hashed once; `None` past a budget of 50,000 distinct objects or for objects
+/// that only have an identity (thunks, tasks, references, big numbers, external objects). Layout
+/// as in [`obj_eq`].
 ///
 /// # Safety
 /// `o` must be a valid Lean object (or scalar).
 pub unsafe fn entry_fp(o: *const u8) -> Option<Fp> {
     let mut memo = HashMap::new();
     let mut budget = 50_000;
-    unsafe { hash_obj(o, &mut memo, &mut budget, false) }
+    unsafe { hash_obj(o, &mut memo, &mut budget, true) }
 }
 
 /// The structural hash behind [`entry_fp`] and [`diff_fp`], sharing `memo` and `budget` across
-/// calls; with `closures`, closures are hashed by contents (states), else they have only an
-/// identity (entries).
+/// calls; with `closures`, closures are hashed by contents (entries and states: an attribute's
+/// entry or table holds its handlers), else they have only an identity.
 unsafe fn hash_obj(
     o: *const u8,
     memo: &mut HashMap<usize, Fp>,
@@ -1715,9 +1716,9 @@ mod tests {
         // Separately built, equal content: equal fingerprints; different content: different.
         assert_eq!(fa, unsafe { entry_fp(ptr(&b)) });
         assert_ne!(fa, unsafe { entry_fp(ptr(&c)) });
-        // A closure (tag 245) has only an identity.
-        let clo = ctor(245, &[], &[]);
-        assert_eq!(unsafe { entry_fp(ptr(&clo)) }, None);
+        // A reference (tag 253) has only an identity (closures hash by contents: raw_closures.rs).
+        let r = ctor(253, &[], &[]);
+        assert_eq!(unsafe { entry_fp(ptr(&r)) }, None);
     }
 
     /// spec 030 FR4: state writes version by what changed; net no-ops drop.
