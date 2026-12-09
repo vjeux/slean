@@ -117,7 +117,7 @@ pub fn grammar_module(text: &str) -> Option<String> {
     (!m.is_empty() && m.contains('.')).then_some(m)
 }
 
-fn matches(path: &str, pattern: &str) -> bool {
+pub fn matches(path: &str, pattern: &str) -> bool {
     match pattern.strip_prefix('/') {
         Some(suffix) => path.ends_with(suffix) || path.contains(&format!("/{suffix}")),
         None => path.starts_with(pattern),
