@@ -138,13 +138,15 @@ pub fn switch(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, m: Map) -> Map {
     mk(m1, m2, false)
 }
 /// `foldStage2 f s m`: over `map₂`.
-pub fn fold_stage2(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, f: Closure, s: Obj, m: Map) -> Obj {
+pub fn fold_stage2(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, f: Obj, s: Obj, m: Map) -> Obj {
+    let f = Closure::from_obj(f);
     pmap::foldl(fields(m.as_obj()).1, s, |acc, k, v| {
         f.apply3(acc, k.clone(), v.clone())
     })
 }
 /// `fold f init m`: `map₁`, then `map₂`.
-pub fn fold(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, f: Closure, init: Obj, m: Map) -> Obj {
+pub fn fold(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, f: Obj, init: Obj, m: Map) -> Obj {
+    let f = Closure::from_obj(f);
     let (m1, m2, _) = fields(m.as_obj());
     let acc = hmap::fold(m1, init, |acc, k, v| f.apply3(acc, k.clone(), v.clone()));
     pmap::foldl(m2, acc, |acc, k, v| f.apply3(acc, k.clone(), v.clone()))
@@ -167,16 +169,18 @@ pub fn fold_m(
     _beq: &BEq<Obj>,
     _hash: &Hashable<Obj>,
     inst: Monad<Obj>,
-    f: Closure,
+    f: Obj,
     init: Obj,
     map: Map,
 ) -> Obj {
+    let f = Closure::from_obj(f);
     let step: Rc<dyn Fn(&Rc<Dict>, Obj, &(Obj, Obj)) -> Obj> =
         Rc::new(move |_, acc, (k, v)| f.apply3(acc, k.clone(), v.clone()));
     Rc::new(Dict::new(&inst)).fold(Rc::new(pairs(map.as_obj())), 0, init, step)
 }
 /// `forM s f`: `map₁`, then `map₂`.
-pub fn for_m(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, inst: Monad<Obj>, s: Map, f: Closure) -> Obj {
+pub fn for_m(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, inst: Monad<Obj>, s: Map, f: Obj) -> Obj {
+    let f = Closure::from_obj(f);
     let step: Rc<dyn Fn(&Rc<Dict>, Obj, &(Obj, Obj)) -> Obj> =
         Rc::new(move |_, _, (k, v)| f.apply2(k.clone(), v.clone()));
     Rc::new(Dict::new(&inst)).fold(Rc::new(pairs(s.as_obj())), 0, Obj::boxed(0), step)

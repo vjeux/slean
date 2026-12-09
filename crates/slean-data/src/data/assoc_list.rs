@@ -63,19 +63,22 @@ pub fn is_empty(l: &AList) -> bool {
     l.as_obj().unbox().is_some()
 }
 /// `foldl f init as`.
-pub fn foldl(f: Closure, init: Obj, as_: AList) -> Obj {
+pub fn foldl(f: Obj, init: Obj, as_: AList) -> Obj {
+    let f = Closure::from_obj(f);
     pairs(as_.as_obj())
         .into_iter()
         .fold(init, |d, (k, v)| f.apply3(d, k, v))
 }
 /// `foldlM f init as`.
-pub fn foldl_m(inst: Monad<Obj>, f: Closure, init: Obj, as_: AList) -> Obj {
+pub fn foldl_m(inst: Monad<Obj>, f: Obj, init: Obj, as_: AList) -> Obj {
+    let f = Closure::from_obj(f);
     let step: Rc<dyn Fn(&Rc<Dict>, Obj, &(Obj, Obj)) -> Obj> =
         Rc::new(move |_, d, (k, v)| f.apply3(d, k.clone(), v.clone()));
     Rc::new(Dict::new(&inst)).fold(Rc::new(pairs(as_.as_obj())), 0, init, step)
 }
 /// `forM f as`.
-pub fn for_m(inst: Monad<Obj>, f: Closure, as_: AList) -> Obj {
+pub fn for_m(inst: Monad<Obj>, f: Obj, as_: AList) -> Obj {
+    let f = Closure::from_obj(f);
     let step: Rc<dyn Fn(&Rc<Dict>, Obj, &(Obj, Obj)) -> Obj> =
         Rc::new(move |_, _, (k, v)| f.apply2(k.clone(), v.clone()));
     Rc::new(Dict::new(&inst)).fold(Rc::new(pairs(as_.as_obj())), 0, Obj::boxed(0), step)
@@ -90,7 +93,8 @@ pub fn to_list(as_: &AList) -> List<Prod<Obj, Obj>> {
     )
 }
 /// `mapKey f l`.
-pub fn map_key(f: Closure, l: AList) -> AList {
+pub fn map_key(f: Obj, l: AList) -> AList {
+    let f = Closure::from_obj(f);
     let ps = pairs(l.as_obj())
         .into_iter()
         .map(|(k, v)| (f.apply1(k), v))
@@ -98,7 +102,8 @@ pub fn map_key(f: Closure, l: AList) -> AList {
     AList::from_obj(rebuild(ps, nil()))
 }
 /// `mapVal f l`.
-pub fn map_val(f: Closure, l: AList) -> AList {
+pub fn map_val(f: Obj, l: AList) -> AList {
+    let f = Closure::from_obj(f);
     let ps = pairs(l.as_obj())
         .into_iter()
         .map(|(k, v)| (k, f.apply1(v)))
@@ -158,13 +163,15 @@ pub fn erase(beq: BEq<Obj>, a: Obj, l: AList) -> AList {
     }
 }
 /// `any p l`.
-pub fn any(p: Closure, l: AList) -> bool {
+pub fn any(p: Obj, l: AList) -> bool {
+    let p = Closure::from_obj(p);
     pairs(l.as_obj())
         .into_iter()
         .any(|(k, v)| p.apply2(k, v).unbox() == Some(1))
 }
 /// `all p l`.
-pub fn all(p: Closure, l: AList) -> bool {
+pub fn all(p: Obj, l: AList) -> bool {
+    let p = Closure::from_obj(p);
     pairs(l.as_obj())
         .into_iter()
         .all(|(k, v)| p.apply2(k, v).unbox() == Some(1))

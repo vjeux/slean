@@ -1,0 +1,283 @@
+//! Lean/Data/PrefixTree.lean: a trie keyed by lists, each node a value and a `Std.TreeMap.Raw`
+//! of children (lean-containers' `tree_map::raw`) ordered by the comparison it receives.
+//! `PrefixTreeNode.Node v m` is constructor 0 with the fields `v`, `m`; a `PrefixTree` is its
+//! root node (the well-formedness proof is erased).
+
+use crate::monad::Dict;
+use lean_containers::tree_map::raw as tmap;
+use lean_obj::closure::Closure;
+use lean_obj::{Obj, Value};
+use lean_types::List;
+use lean_types::init::prelude::Monad;
+use lean_types::lean::data::prefix_tree::PrefixTreeNode;
+use lean_types::prelude::*;
+use std::cmp::Ordering;
+use std::rc::Rc;
+
+type LOption<T> = lean_types::Option<T>;
+type PNode = PrefixTreeNode<Obj, Obj>;
+/// A comparison on keys.
+pub(crate) type Cmp = Rc<dyn Fn(&Obj, &Obj) -> Ordering>;
+
+/// `cmp a b` as an `Ordering` (`lt`, `eq`, `gt` are 0, 1, 2).
+pub(crate) fn closure_cmp(cmp: Closure) -> Cmp {
+    Rc::new(move |a, b| match cmp.apply2(a.clone(), b.clone()).unbox() {
+        Some(0) => Ordering::Less,
+        Some(1) => Ordering::Equal,
+        _ => Ordering::Greater,
+    })
+}
+
+fn node(v: Obj, m: Obj) -> Obj {
+    Obj::new_ctor(0, [v, m], 0).finish()
+}
+
+/// A node's value and children, borrowed.
+fn fields(t: &Obj) -> (&Obj, &Obj) {
+    let c = t.ctor().expect("a prefix tree node");
+    (c.field(0), c.field(1))
+}
+
+fn some(v: Obj) -> Obj {
+    LOption::<Obj>::from_option(Some(v)).into_obj()
+}
+
+fn none() -> Obj {
+    Obj::boxed(0)
+}
+
+fn is_some(o: &Obj) -> bool {
+    o.unbox().is_none()
+}
+
+/// `empty`.
+pub(crate) fn empty_obj() -> Obj {
+    node(none(), tmap::empty())
+}
+
+fn insert_empty(ks: &[Obj], val: &Obj) -> Obj {
+    match ks.split_first() {
+        None => node(some(val.clone()), tmap::empty()),
+        Some((k, rest)) => {
+            let t = insert_empty(rest, val);
+            // `{(k, t)}`: `∅.insert k t`.
+            node(
+                none(),
+                tmap::insert(
+                    &|_: &Obj, _: &Obj| Ordering::Equal,
+                    tmap::empty(),
+                    k.clone(),
+                    t,
+                ),
+            )
+        }
+    }
+}
+
+fn insert_loop(cmp: &Cmp, t: Obj, ks: &[Obj], val: &Obj) -> Obj {
+    let (v, m) = {
+        let (v, m) = fields(&t);
+        (v.clone(), m.clone())
+    };
+    drop(t);
+    match ks.split_first() {
+        None => node(some(val.clone()), m),
+        Some((k, rest)) => {
+            let child = match tmap::get_entry(&&**cmp, &m, k) {
+                None => insert_empty(rest, val),
+                Some((_, c)) => insert_loop(cmp, c.clone(), rest, val),
+            };
+            node(v, tmap::insert(&&**cmp, m, k.clone(), child))
+        }
+    }
+}
+/// `insert cmp t k val`.
+pub(crate) fn insert_obj(cmp: &Cmp, t: Obj, k: &List<Obj>, val: Obj) -> Obj {
+    let ks: Vec<Obj> = k.iter().cloned().collect();
+    insert_loop(cmp, t, &ks, &val)
+}
+/// `find? cmp t k`.
+pub(crate) fn find_obj(cmp: &Cmp, t: &Obj, ks: &[Obj]) -> Obj {
+    let mut t = t;
+    for k in ks {
+        match tmap::get_entry(&&**cmp, fields(t).1, k) {
+            None => return none(),
+            Some((_, c)) => t = c,
+        }
+    }
+    fields(t).0.clone()
+}
+/// `findLongestPrefix? cmp t k`.
+pub(crate) fn find_longest_prefix_obj(cmp: &Cmp, t: &Obj, ks: &[Obj]) -> Obj {
+    let mut acc = none();
+    let mut t = t;
+    for k in ks {
+        let (v, m) = fields(t);
+        match tmap::get_entry(&&**cmp, m, k) {
+            // The missing child's case returns the node's own value only.
+            None => return v.clone(),
+            Some((_, c)) => {
+                if is_some(v) {
+                    acc = v.clone();
+                }
+                t = c;
+            }
+        }
+    }
+    let v = fields(t).0;
+    if is_some(v) { v.clone() } else { acc }
+}
+
+/// `foldMatchingM.fold t d`: the node's value, then the children in key order.
+fn fold_node(d: &Rc<Dict>, f: &Closure, t: &Obj, acc: Obj) -> Obj {
+    let (v, m) = fields(t);
+    let x = if is_some(v) {
+        let b = v.ctor().unwrap().field(0).clone();
+        f.apply2(b, acc)
+    } else {
+        d.pure(acc)
+    };
+    let children: Vec<Obj> = tmap::foldl(m, Vec::new(), |mut cs, _, c| {
+        cs.push(c.clone());
+        cs
+    });
+    let dd = d.clone();
+    let f = f.clone();
+    d.bind(x, move |acc| {
+        let f = f.clone();
+        let step: Rc<dyn Fn(&Rc<Dict>, Obj, &Obj) -> Obj> =
+            Rc::new(move |d, acc, c| fold_node(d, &f, c, acc));
+        dd.fold(Rc::new(children.clone()), 0, acc, step)
+    })
+}
+/// `foldMatchingM cmp t k init f`: the values under the node of `k`, or `pure init` when it is
+/// missing.
+pub(crate) fn fold_matching_obj(
+    inst: &Monad<Obj>,
+    cmp: &Cmp,
+    t: &Obj,
+    ks: &[Obj],
+    init: Obj,
+    f: &Closure,
+) -> Obj {
+    let d = Rc::new(Dict::new(inst));
+    let mut t = t;
+    for k in ks {
+        match tmap::get_entry(&&**cmp, fields(t).1, k) {
+            None => return d.pure(init),
+            Some((_, c)) => t = c,
+        }
+    }
+    fold_node(&d, f, t, init)
+}
+fn keys(k: &List<Obj>) -> Vec<Obj> {
+    k.iter().cloned().collect()
+}
+/// `f` as `fun b _ => f b` (`forMatchingM`).
+pub(crate) fn ignore_acc(f: Closure) -> Closure {
+    Closure::from_fn(2, move |mut args| {
+        args.pop();
+        f.apply1(args.pop().unwrap())
+    })
+}
+
+// ----- PrefixTreeNode -----
+
+/// `PrefixTreeNode.empty`.
+pub fn node_empty(_cmp: &Obj) -> PNode {
+    let _cmp = Closure::cast_ref(_cmp);
+    PNode::from_obj(empty_obj())
+}
+/// `PrefixTreeNode.insert cmp t k val`.
+pub fn node_insert(cmp: Obj, t: PNode, k: List<Obj>, val: Obj) -> PNode {
+    let cmp = Closure::from_obj(cmp);
+    PNode::from_obj(insert_obj(&closure_cmp(cmp), t.into_obj(), &k, val))
+}
+/// `PrefixTreeNode.find? cmp t k`.
+pub fn node_find_q(cmp: Obj, t: PNode, k: List<Obj>) -> LOption<Obj> {
+    let cmp = Closure::from_obj(cmp);
+    LOption::from_obj(find_obj(&closure_cmp(cmp), t.as_obj(), &keys(&k)))
+}
+/// `PrefixTreeNode.findLongestPrefix? cmp t k`.
+pub fn node_find_longest_prefix_q(cmp: Obj, t: PNode, k: List<Obj>) -> LOption<Obj> {
+    let cmp = Closure::from_obj(cmp);
+    LOption::from_obj(find_longest_prefix_obj(
+        &closure_cmp(cmp),
+        t.as_obj(),
+        &keys(&k),
+    ))
+}
+/// `PrefixTreeNode.foldMatchingM cmp t k init f`.
+pub fn node_fold_matching_m(
+    inst: Monad<Obj>,
+    cmp: Obj,
+    t: PNode,
+    k: List<Obj>,
+    init: Obj,
+    f: Obj,
+) -> Obj {
+    let cmp = Closure::from_obj(cmp);
+    let f = Closure::from_obj(f);
+    fold_matching_obj(&inst, &closure_cmp(cmp), t.as_obj(), &keys(&k), init, &f)
+}
+
+// ----- PrefixTree -----
+
+/// `PrefixTree.empty`.
+pub fn empty(_p: &Obj) -> Obj {
+    let _p = Closure::cast_ref(_p);
+    empty_obj()
+}
+/// `PrefixTree.insert t k v`.
+pub fn insert(p: Obj, t: Obj, k: List<Obj>, v: Obj) -> Obj {
+    let p = Closure::from_obj(p);
+    insert_obj(&closure_cmp(p), t, &k, v)
+}
+/// `PrefixTree.find? t k`.
+pub fn find_q(p: Obj, t: Obj, k: List<Obj>) -> LOption<Obj> {
+    let p = Closure::from_obj(p);
+    LOption::from_obj(find_obj(&closure_cmp(p), &t, &keys(&k)))
+}
+/// `PrefixTree.findLongestPrefix? t k`.
+pub fn find_longest_prefix_q(p: Obj, t: Obj, k: List<Obj>) -> LOption<Obj> {
+    let p = Closure::from_obj(p);
+    LOption::from_obj(find_longest_prefix_obj(&closure_cmp(p), &t, &keys(&k)))
+}
+/// `PrefixTree.foldMatchingM t k init f`.
+pub fn fold_matching_m(p: Obj, inst: Monad<Obj>, t: Obj, k: List<Obj>, init: Obj, f: Obj) -> Obj {
+    let p = Closure::from_obj(p);
+    let f = Closure::from_obj(f);
+    fold_matching_obj(&inst, &closure_cmp(p), &t, &keys(&k), init, &f)
+}
+/// `PrefixTree.foldM t init f`.
+pub fn fold_m(p: Obj, inst: Monad<Obj>, t: Obj, init: Obj, f: Obj) -> Obj {
+    let p = Closure::from_obj(p);
+    let f = Closure::from_obj(f);
+    fold_matching_obj(&inst, &closure_cmp(p), &t, &[], init, &f)
+}
+/// `PrefixTree.forMatchingM t k f`.
+pub fn for_matching_m(p: Obj, inst: Monad<Obj>, t: Obj, k: List<Obj>, f: Obj) -> Obj {
+    let p = Closure::from_obj(p);
+    let f = Closure::from_obj(f);
+    fold_matching_obj(
+        &inst,
+        &closure_cmp(p),
+        &t,
+        &keys(&k),
+        Obj::boxed(0),
+        &ignore_acc(f),
+    )
+}
+/// `PrefixTree.forM t f`.
+pub fn for_m(p: Obj, inst: Monad<Obj>, t: Obj, f: Obj) -> Obj {
+    let p = Closure::from_obj(p);
+    let f = Closure::from_obj(f);
+    fold_matching_obj(
+        &inst,
+        &closure_cmp(p),
+        &t,
+        &[],
+        Obj::boxed(0),
+        &ignore_acc(f),
+    )
+}

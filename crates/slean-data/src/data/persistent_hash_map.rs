@@ -151,12 +151,13 @@ pub fn insert_at_collision_node(beq: BEq<Obj>, n: Obj, k: Obj, v: Obj) -> Obj {
 }
 /// `isUnaryEntries a i acc`.
 pub fn is_unary_entries(
-    a: &LArray<Obj>,
+    a: &LArray<lean_types::lean::data::persistent_hash_map::Entry<Obj, Obj, PNode>>,
     i: Nat,
     acc: LOption<Prod<Obj, Obj>>,
 ) -> LOption<Prod<Obj, Obj>> {
     let mut acc = acc;
     for e in a.iter().skip(nat_index(&i)) {
+        let e = e.as_obj();
         if e.unbox() == Some(2) {
             continue;
         }
@@ -224,12 +225,13 @@ fn option_fn(f: Closure) -> impl FnOnce(Option<Obj>) -> Option<Obj> {
 pub fn alter_aux(
     beq: BEq<Obj>,
     hash: Hashable<Obj>,
-    f: Closure,
+    f: Obj,
     n: PNode,
     h: usize,
     depth: usize,
     k: Obj,
 ) -> PNode {
+    let f = Closure::from_obj(f);
     PNode::from_obj(raw::alter_aux(
         &ops(&beq, &hash),
         n.into_obj(),
@@ -240,7 +242,8 @@ pub fn alter_aux(
     ))
 }
 /// `alter m k f`.
-pub fn alter(beq: BEq<Obj>, hash: Hashable<Obj>, m: PMap, k: Obj, f: Closure) -> PMap {
+pub fn alter(beq: BEq<Obj>, hash: Hashable<Obj>, m: PMap, k: Obj, f: Obj) -> PMap {
+    let f = Closure::from_obj(f);
     let ops = ops(&beq, &hash);
     let h = ops.hash(&k);
     PMap::from_obj(raw::alter_aux(&ops, m.into_obj(), h, 1, k, option_fn(f)))
@@ -395,7 +398,8 @@ pub fn contains(beq: BEq<Obj>, hash: Hashable<Obj>, m: PMap, k: Obj) -> bool {
 // ----- Folds and maps -----
 
 /// `foldl map f init`.
-pub fn foldl(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, map: PMap, f: Closure, init: Obj) -> Obj {
+pub fn foldl(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, map: PMap, f: Obj, init: Obj) -> Obj {
+    let f = Closure::from_obj(f);
     raw::foldl(map.as_obj(), init, |acc, k, v| {
         f.apply3(acc, k.clone(), v.clone())
     })
@@ -455,7 +459,8 @@ fn foldlm_node(d: &Rc<Dict>, f: Closure, n: &Obj, acc: Obj) -> Obj {
     d.fold(Rc::new(items(n)), 0, acc, step)
 }
 /// `foldlMAux f n acc`.
-pub fn foldl_m_aux(inst: Monad<Obj>, f: Closure, n: PNode, acc: Obj) -> Obj {
+pub fn foldl_m_aux(inst: Monad<Obj>, f: Obj, n: PNode, acc: Obj) -> Obj {
+    let f = Closure::from_obj(f);
     foldlm_node(&Rc::new(Dict::new(&inst)), f, n.as_obj(), acc)
 }
 /// `foldlM map f init`.
@@ -464,19 +469,15 @@ pub fn foldl_m(
     _beq: &BEq<Obj>,
     _hash: &Hashable<Obj>,
     map: PMap,
-    f: Closure,
+    f: Obj,
     init: Obj,
 ) -> Obj {
+    let f = Closure::from_obj(f);
     foldlm_node(&Rc::new(Dict::new(&inst)), f, map.as_obj(), init)
 }
 /// `forM map f`: `map.foldlM (fun _ => f) ⟨⟩`.
-pub fn for_m(
-    inst: Monad<Obj>,
-    _beq: &BEq<Obj>,
-    _hash: &Hashable<Obj>,
-    map: PMap,
-    f: Closure,
-) -> Obj {
+pub fn for_m(inst: Monad<Obj>, _beq: &BEq<Obj>, _hash: &Hashable<Obj>, map: PMap, f: Obj) -> Obj {
+    let f = Closure::from_obj(f);
     let g = Closure::from_fn(3, move |mut args| {
         let v = args.pop().unwrap();
         let k = args.pop().unwrap();

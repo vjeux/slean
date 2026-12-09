@@ -261,11 +261,13 @@ fn modify_aux_obj(f: &Closure, n: Obj, i: usize, shift: usize) -> Obj {
     }
 }
 /// `modifyAux f n i shift`.
-pub fn modify_aux(_inst: &Inhabited<Obj>, f: Closure, n: PNode, i: usize, shift: usize) -> PNode {
+pub fn modify_aux(_inst: &Inhabited<Obj>, f: Obj, n: PNode, i: usize, shift: usize) -> PNode {
+    let f = Closure::from_obj(f);
     PNode::from_obj(modify_aux_obj(&f, n.into_obj(), i, shift))
 }
 /// `modify t i f`.
-pub fn modify_(_inst: &Inhabited<Obj>, t: PArr, i: &Nat, f: Closure) -> PArr {
+pub fn modify_(_inst: &Inhabited<Obj>, t: PArr, i: &Nat, f: Obj) -> PArr {
+    let f = Closure::from_obj(f);
     let mut p = parts(t);
     if i >= &p.tail_off {
         let j = index(&i.sub(&p.tail_off));
@@ -478,7 +480,8 @@ fn elems(t: &PArr) -> Vec<Obj> {
 }
 
 /// `foldl t f init start`.
-pub fn foldl(t: PArr, f: Closure, init: Obj, start: &Nat) -> Obj {
+pub fn foldl(t: PArr, f: Obj, init: Obj, start: &Nat) -> Obj {
+    let f = Closure::from_obj(f);
     let mut acc = Some(init);
     for_each(&t, start, &mut |x| {
         acc = Some(f.apply2(acc.take().unwrap(), x.clone()));
@@ -486,14 +489,16 @@ pub fn foldl(t: PArr, f: Closure, init: Obj, start: &Nat) -> Obj {
     acc.unwrap()
 }
 /// `foldr t f init`: the tail from the right, then the root from the right.
-pub fn foldr(t: PArr, f: Closure, init: Obj) -> Obj {
+pub fn foldr(t: PArr, f: Obj, init: Obj) -> Obj {
+    let f = Closure::from_obj(f);
     elems(&t)
         .into_iter()
         .rev()
         .fold(init, |acc, x| f.apply2(x, acc))
 }
 /// `filter as p`.
-pub fn filter(as_: PArr, p: Closure) -> PArr {
+pub fn filter(as_: PArr, p: Obj) -> PArr {
+    let p = Closure::from_obj(p);
     let mut out = parts(empty());
     for x in elems(&as_) {
         if p.apply1(x.clone()).unbox() == Some(1) {
@@ -518,7 +523,8 @@ pub fn append(t1: PArr, t2: &PArr) -> PArr {
     build(p)
 }
 /// `findSome? t f`: the first `some` in order.
-pub fn find_some_q(t: PArr, f: Closure) -> LOption<Obj> {
+pub fn find_some_q(t: PArr, f: Obj) -> LOption<Obj> {
+    let f = Closure::from_obj(f);
     for x in elems(&t) {
         let r = LOption::<Obj>::from_obj(f.apply1(x));
         if r.get().is_some() {
@@ -528,7 +534,8 @@ pub fn find_some_q(t: PArr, f: Closure) -> LOption<Obj> {
     LOption::from_option(None)
 }
 /// `findSomeRev? t f`: the first `some` from the end.
-pub fn find_some_rev_q(t: PArr, f: Closure) -> LOption<Obj> {
+pub fn find_some_rev_q(t: PArr, f: Obj) -> LOption<Obj> {
+    let f = Closure::from_obj(f);
     for x in elems(&t).into_iter().rev() {
         let r = LOption::<Obj>::from_obj(f.apply1(x));
         if r.get().is_some() {
@@ -545,13 +552,15 @@ pub fn to_list(t: &PArr) -> List<Obj> {
         .fold(List::nil(), |l, x| List::cons(x, l))
 }
 /// `any a p`: in order, stopping at the first `true`.
-pub fn any(a: PArr, p: Closure) -> bool {
+pub fn any(a: PArr, p: Obj) -> bool {
+    let p = Closure::from_obj(p);
     elems(&a)
         .into_iter()
         .any(|x| p.apply1(x).unbox() == Some(1))
 }
 /// `all a p`: `!any a fun v => !p v`.
-pub fn all(a: PArr, p: Closure) -> bool {
+pub fn all(a: PArr, p: Obj) -> bool {
+    let p = Closure::from_obj(p);
     elems(&a)
         .into_iter()
         .all(|x| p.apply1(x).unbox() == Some(1))
@@ -568,7 +577,8 @@ fn map_node(f: &Closure, n: &Obj) -> Obj {
     }
 }
 /// `map f t`: the root, then the tail.
-pub fn map(f: Closure, t: PArr) -> PArr {
+pub fn map(f: Obj, t: PArr) -> PArr {
+    let f = Closure::from_obj(f);
     let mut p = parts(t);
     let root = map_node(&f, &p.root);
     p.tail = LArray::from_vec(p.tail.iter().map(|x| f.apply1(x.clone())).collect());
@@ -579,7 +589,8 @@ pub fn map(f: Closure, t: PArr) -> PArr {
 // ----- Monadic folds -----
 
 /// `foldlM t f init start`.
-pub fn foldl_m(inst: Monad<Obj>, t: PArr, f: Closure, init: Obj, start: &Nat) -> Obj {
+pub fn foldl_m(inst: Monad<Obj>, t: PArr, f: Obj, init: Obj, start: &Nat) -> Obj {
+    let f = Closure::from_obj(f);
     let mut items = Vec::new();
     for_each(&t, start, &mut |x| items.push(x.clone()));
     let step: Rc<dyn Fn(&Rc<Dict>, Obj, &Obj) -> Obj> =
@@ -587,7 +598,8 @@ pub fn foldl_m(inst: Monad<Obj>, t: PArr, f: Closure, init: Obj, start: &Nat) ->
     Rc::new(Dict::new(&inst)).fold(Rc::new(items), 0, init, step)
 }
 /// `forM t f start`.
-pub fn for_m(inst: Monad<Obj>, t: PArr, f: Closure, start: &Nat) -> Obj {
+pub fn for_m(inst: Monad<Obj>, t: PArr, f: Obj, start: &Nat) -> Obj {
+    let f = Closure::from_obj(f);
     let mut items = Vec::new();
     for_each(&t, start, &mut |x| items.push(x.clone()));
     let step: Rc<dyn Fn(&Rc<Dict>, Obj, &Obj) -> Obj> = Rc::new(move |_, _, x| f.apply1(x.clone()));

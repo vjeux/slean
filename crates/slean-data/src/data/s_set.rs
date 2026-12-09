@@ -1,8 +1,8 @@
 //! Lean/Data/SSet.lean: an `SSet α` is an `SMap α Unit`.
 
 use super::s_map;
-use lean_obj::Obj;
 use lean_obj::closure::Closure;
+use lean_obj::{Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::{BEq, Hashable, Monad};
 use lean_types::lean::data::s_map::SMap;
@@ -23,26 +23,28 @@ pub fn contains(beq: BEq<Obj>, hash: Hashable<Obj>, s: Obj, a: Obj) -> bool {
     s_map::contains(beq, hash, Map::from_obj(s), a)
 }
 /// `forM s f`.
-pub fn for_m(beq: &BEq<Obj>, hash: &Hashable<Obj>, inst: Monad<Obj>, s: Obj, f: Closure) -> Obj {
+pub fn for_m(beq: &BEq<Obj>, hash: &Hashable<Obj>, inst: Monad<Obj>, s: Obj, f: Obj) -> Obj {
+    let f = Closure::from_obj(f);
     let g = Closure::from_fn(2, move |mut args| {
         args.pop();
         f.apply1(args.pop().unwrap())
     });
-    s_map::for_m(beq, hash, inst, Map::from_obj(s), g)
+    s_map::for_m(beq, hash, inst, Map::from_obj(s), g.into_obj())
 }
 /// `switch s`.
 pub fn switch(beq: &BEq<Obj>, hash: &Hashable<Obj>, s: Obj) -> Obj {
     s_map::switch(beq, hash, Map::from_obj(s)).into_obj()
 }
 /// `fold f init s`.
-pub fn fold(beq: &BEq<Obj>, hash: &Hashable<Obj>, f: Closure, init: Obj, s: Obj) -> Obj {
+pub fn fold(beq: &BEq<Obj>, hash: &Hashable<Obj>, f: Obj, init: Obj, s: Obj) -> Obj {
+    let f = Closure::from_obj(f);
     let g = Closure::from_fn(3, move |mut args| {
         args.pop();
         let a = args.pop().unwrap();
         let d = args.pop().unwrap();
         f.apply2(d, a)
     });
-    s_map::fold(beq, hash, g, init, Map::from_obj(s))
+    s_map::fold(beq, hash, g.into_obj(), init, Map::from_obj(s))
 }
 /// `toList m`: the elements consed in `fold`'s order.
 pub fn to_list(beq: &BEq<Obj>, hash: &Hashable<Obj>, m: Obj) -> List<Obj> {

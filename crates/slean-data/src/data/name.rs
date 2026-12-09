@@ -3,7 +3,7 @@
 use lean_calls::init::prelude::panic_core;
 use lean_containers::name;
 use lean_obj::closure::Closure;
-use lean_obj::{LString, Nat, Value};
+use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::List;
 use lean_types::init::data::ord::basic::Ordering as LOrdering;
 use lean_types::init::prelude::{Inhabited, Name, NameApi, NameView};
@@ -255,7 +255,8 @@ pub fn is_num(n: &Name) -> bool {
     matches!(n.view(), NameView::Num { .. })
 }
 /// `anyS n f`: from the last string part.
-pub fn any_s(n: Name, f: Closure) -> bool {
+pub fn any_s(n: Name, f: Obj) -> bool {
+    let f = Closure::from_obj(f);
     let mut cur = &n;
     loop {
         match cur.view() {

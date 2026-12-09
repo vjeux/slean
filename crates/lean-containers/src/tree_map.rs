@@ -395,3 +395,39 @@ impl<K: Value, V: Value> TreeMapExt<K, V> for TreeMap<K, V> {
         foldl_obj(self.obj(), init, &mut f)
     }
 }
+
+/// The algorithms on raw trees (`Std.DTreeMap.Internal.Impl`, which `Std.TreeMap` and
+/// `Std.TreeMap.Raw` both are), for ports of generic declarations ordered by the comparison
+/// closure they receive.
+pub mod raw {
+    use super::*;
+
+    /// `Impl.get? t k` with its stored key.
+    pub fn get_entry<'a>(
+        cmp: &impl Fn(&Obj, &Obj) -> Ordering,
+        t: &'a Obj,
+        k: &Obj,
+    ) -> Option<(&'a Obj, &'a Obj)> {
+        get_entry_obj(cmp, t, k)
+    }
+    /// `foldl`, in key order.
+    pub fn foldl<A>(t: &Obj, init: A, mut f: impl FnMut(A, &Obj, &Obj) -> A) -> A {
+        foldl_obj::<Obj, Obj, A>(t, init, &mut f)
+    }
+    /// `∅`.
+    pub fn empty() -> Obj {
+        empty_obj()
+    }
+    /// `size`.
+    pub fn size(t: &Obj) -> usize {
+        size_obj(t)
+    }
+    /// `insert t k v`.
+    pub fn insert(cmp: &impl Fn(&Obj, &Obj) -> Ordering, t: Obj, k: Obj, v: Obj) -> Obj {
+        insert_obj(cmp, t, k, v)
+    }
+    /// `erase t k`.
+    pub fn erase(cmp: &impl Fn(&Obj, &Obj) -> Ordering, t: Obj, k: &Obj) -> Obj {
+        erase_obj(cmp, t, k)
+    }
+}

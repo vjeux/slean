@@ -65,10 +65,11 @@ pub fn fold_m(
     _beq: &BEq<Obj>,
     _hash: &Hashable<Obj>,
     inst: Monad<Obj>,
-    f: Closure,
+    f: Obj,
     init: Obj,
     s: PSet,
 ) -> Obj {
+    let f = Closure::from_obj(f);
     let g = Closure::from_fn(3, move |mut args| {
         args.pop();
         let a = args.pop().unwrap();
@@ -80,12 +81,13 @@ pub fn fold_m(
         _beq,
         _hash,
         map::PMap::from_obj(s.into_obj()),
-        g,
+        g.into_obj(),
         init,
     )
 }
 /// `fold f init s`.
-pub fn fold(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, f: Closure, init: Obj, s: PSet) -> Obj {
+pub fn fold(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, f: Obj, init: Obj, s: PSet) -> Obj {
+    let f = Closure::from_obj(f);
     raw::foldl(s.as_obj(), init, |acc, a, _| f.apply2(acc, a.clone()))
 }
 /// `toList s`: `s.set.toList.map (·.1)`.
