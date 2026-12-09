@@ -2,6 +2,7 @@
 
 pub mod assoc_list;
 pub mod edit_distance;
+pub mod json;
 pub mod kv_map;
 pub mod l_bool;
 pub mod l_option;

@@ -9,6 +9,8 @@ pub mod find_mvar;
 pub mod fold_consts;
 pub mod fvar_subset;
 pub mod has_const_cache;
+pub mod num_objs;
+pub mod recognizers;
 pub mod replace_level;
 pub mod scc;
 pub mod sorry;
