@@ -2,6 +2,8 @@
 
 pub mod app;
 pub mod congr_info;
+pub mod control_flow;
+pub mod discharger;
 pub mod discr_tree;
 pub mod forall;
 pub mod have;

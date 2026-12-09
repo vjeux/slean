@@ -625,3 +625,35 @@ pub fn with_let_decl_sym<R>(
     let fvar = Expr::fvar(fvar_id);
     with_meta_ctx_sym(s, &ctx, |s| with_new_fvar_sym(s, fvar, ty, k))
 }
+
+/// `profileitM Exception category opts x decl` in `SymM`: `x` timed under the profiler's
+/// `category` (only called when the profiler is on).
+pub fn profileit_sym<T: lean_obj::Value>(
+    s: &mut SymM<'_>,
+    category: &str,
+    opts: &lean_types::lean::data::options::Options,
+    decl: Name,
+    x: impl Fn(&mut SymM<'_>) -> Res<T> + 'static,
+) -> Res<T> {
+    use lean_obj::closure::Closure;
+    use lean_types::monad::SymFamily;
+    let action = Closure::from_monadic_fn::<SymFamily>(0, move |s, _| match x(s) {
+        Ok(v) => Ok(v.into_obj()),
+        Err(e) => Err(e.into_obj()),
+    });
+    // The action applied to the handle's context arguments: an `EIO Exception T`.
+    let n = <SymM<'static> as lean_obj::monad::MonadHandle>::ARGS;
+    let bind = Closure::from_fn(n + 1, move |mut args| {
+        args.pop();
+        lean_obj::closure::est_out(Ok(action.apply(args)))
+    });
+    let eio = bind
+        .call(s, Vec::new())
+        .unwrap_or_else(|_| unreachable!("a partial application"));
+    lean_calls::lean::util::profile::profileit_io_unsafe(
+        &lean_obj::LString::new(category),
+        opts,
+        eio,
+        decl,
+    )
+}
