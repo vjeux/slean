@@ -503,3 +503,60 @@ pub mod exports {
         super::get_name_of_ident_prime(id)
     }
 }
+
+/// `liftMetaMAtMain x`: `x` on the main goal, in its context.
+pub fn lift_meta_m_at_main<R>(
+    t: &mut TacticM<'_>,
+    x: impl FnOnce(&mut MetaM<'_>, MVarId) -> MetaResult<R>,
+) -> TacticResult<R> {
+    with_main_context(t, |t| {
+        let g = get_main_goal(t)?;
+        x(meta(t), g)
+    })
+}
+
+/// `liftMetaTacticAux tac`: the main goal replaced by the goals `tac` returns.
+pub fn lift_meta_tactic_aux<R>(
+    t: &mut TacticM<'_>,
+    tac: impl FnOnce(&mut MetaM<'_>, MVarId) -> MetaResult<(R, List<MVarId>)>,
+) -> TacticResult<R> {
+    with_main_context(t, |t| {
+        let g = get_main_goal(t)?;
+        let (a, gs) = tac(meta(t), g)?;
+        replace_main_goal(t, &gs)?;
+        Ok(a)
+    })
+}
+
+/// `liftMetaTactic tactic`.
+pub fn lift_meta_tactic(
+    t: &mut TacticM<'_>,
+    tactic: impl FnOnce(&mut MetaM<'_>, MVarId) -> MetaResult<List<MVarId>>,
+) -> TacticResult<()> {
+    lift_meta_tactic_aux(t, |m, g| Ok(((), tactic(m, g)?)))
+}
+
+/// `liftMetaTactic1 tactic`: the main goal replaced by the goal `tactic` returns, if any.
+pub fn lift_meta_tactic1(
+    t: &mut TacticM<'_>,
+    tactic: impl FnOnce(&mut MetaM<'_>, MVarId) -> MetaResult<Option<MVarId>>,
+) -> TacticResult<()> {
+    with_main_context(t, |t| {
+        let g = get_main_goal(t)?;
+        match tactic(meta(t), g)? {
+            Some(g) => replace_main_goal(t, &List::cons(g, List::nil())),
+            None => replace_main_goal(t, &List::nil()),
+        }
+    })
+}
+
+/// `liftMetaFinishingTactic tac`.
+pub fn lift_meta_finishing_tactic(
+    t: &mut TacticM<'_>,
+    tac: impl FnOnce(&mut MetaM<'_>, MVarId) -> MetaResult<()>,
+) -> TacticResult<()> {
+    lift_meta_tactic(t, |m, g| {
+        tac(m, g)?;
+        Ok(List::nil())
+    })
+}

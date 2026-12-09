@@ -1,0 +1,590 @@
+//! `Lean.Elab.Tactic.ElabTerm` (`Lean/Elab/Tactic/ElabTerm.lean`): elaborating terms inside
+//! tactics (`runTermElab`, `elabTerm`, `elabTermEnsuringType`, `elabTermWithHoles`), closing goals
+//! with them (`closeMainGoalUsing`, `refineCore`), and the tactics built on them: `exact`,
+//! `refine`, `refine'`, `specialize`, `apply`, `with_reducible` and friends.
+//!
+//! Not ported yet (the compiled originals run): `evalConstructor` (it logs a warning, and
+//! logging at `TacticM` is not ported), `elabConstructorConfig`, `evalRename`, `elabAsFVar`.
+
+use crate::calls;
+use crate::elab::tactic::basic::{
+    eval_tactic, get_main_goal, get_main_tag, get_main_target, pop_main_goal, push_goal,
+    replace_main_goal, tag_untagged_goals, throw_abort_tactic, with_main_context,
+};
+use crate::meta::tactic::util::{throw_error, throw_tactic_ex};
+use crate::names;
+use crate::runtime::{TacticCtxOps, TacticOps, TacticResult};
+use crate::syntax;
+use lean_calls::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID;
+use lean_calls::lean::elab::synthetic_m_vars as synth_calls;
+use lean_calls::lean::elab::term::term_elab_m as term_calls;
+use lean_obj::{LArray, LeanStatic, Nat};
+use lean_types::List;
+use lean_types::init::prelude::{Name, Syntax};
+use lean_types::lean::data::kv_map::{KVMap, KVMapApi};
+use lean_types::lean::elab::term::term_elab_m::{
+    Context as TermContext, ContextApi as TermContextApi,
+};
+use lean_types::lean::exception::{Exception, ExceptionApi};
+use lean_types::lean::expr::{Expr, ExprApi, ExprView, FVarId, MVarId};
+use lean_types::lean::message::MessageData;
+use lean_types::lean::metavar_context::{MetavarDeclApi, MetavarKind};
+use lean_types::monad::{MetaM, TacticM, TermM};
+use lean_types::prelude::*;
+use slean_core::m;
+use slean_core::rt::message::indent_expr;
+use slean_meta::basic::{MetaOps, TransparencyMode};
+
+static KIND_EXACT: LeanStatic<Name> = LeanStatic::new();
+static KIND_REFINE: LeanStatic<Name> = LeanStatic::new();
+static KIND_REFINE_PRIME: LeanStatic<Name> = LeanStatic::new();
+static KIND_SPECIALIZE: LeanStatic<Name> = LeanStatic::new();
+static KIND_APPLY: LeanStatic<Name> = LeanStatic::new();
+static NAME_EXACT: LeanStatic<Name> = LeanStatic::new();
+static NAME_REFINE: LeanStatic<Name> = LeanStatic::new();
+static NAME_REFINE_PRIME: LeanStatic<Name> = LeanStatic::new();
+static NAME_SPECIALIZE: LeanStatic<Name> = LeanStatic::new();
+static OPT_TRACE_ELAB_REUSE: LeanStatic<Name> = LeanStatic::new();
+static MSG_SPECIALIZE: LeanStatic<MessageData> = LeanStatic::new();
+
+fn dotted(parts: &[&str]) -> Name {
+    parts.iter().fold(names::anonymous(), |n, s| {
+        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
+    })
+}
+
+/// The module's closed terms, built once at initialization.
+pub fn init() {
+    KIND_EXACT.set(dotted(&["Lean", "Parser", "Tactic", "exact"]));
+    KIND_REFINE.set(dotted(&["Lean", "Parser", "Tactic", "refine"]));
+    KIND_REFINE_PRIME.set(dotted(&["Lean", "Parser", "Tactic", "refine'"]));
+    KIND_SPECIALIZE.set(dotted(&["Lean", "Parser", "Tactic", "specialize"]));
+    KIND_APPLY.set(dotted(&["Lean", "Parser", "Tactic", "apply"]));
+    NAME_EXACT.set(names::simple("exact"));
+    NAME_REFINE.set(names::simple("refine"));
+    NAME_REFINE_PRIME.set(names::simple("refine'"));
+    NAME_SPECIALIZE.set(names::simple("specialize"));
+    OPT_TRACE_ELAB_REUSE.set(dotted(&["trace", "Elab", "reuse"]));
+    MSG_SPECIALIZE.set(calls::string_to_message_data(
+        "`specialize` requires a term of the form `h x_1 .. x_n` where `h` appears in the local context",
+    ));
+}
+
+fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
+    t.inner_mut().inner_mut()
+}
+
+/// `throwUnsupportedSyntax`.
+pub fn throw_unsupported_syntax<T>() -> TacticResult<T> {
+    Err(Exception::internal(
+        UNSUPPORTED_SYNTAX_EXCEPTION_ID.get().clone(),
+        KVMap::mk(List::nil()),
+    ))
+}
+
+/// `Term.withoutTacticIncrementality cond act` at `TacticM`: `tacSnap?` dropped when `cond`
+/// (with `trace.Elab.reuse`'s debug line when an old snapshot is dropped).
+pub fn without_tactic_incrementality<R>(
+    t: &mut TacticM<'_>,
+    cond: bool,
+    act: impl FnOnce(&mut TacticM<'_>) -> TacticResult<R>,
+) -> TacticResult<R> {
+    let term_ctx: TermContext = t.inner().ctx().clone();
+    let snap = term_ctx.tac_snap_q().clone();
+    let Some(s) = snap.get().cloned() else {
+        // `none.filter p = none`: the same context.
+        return act(t);
+    };
+    if cond {
+        use lean_types::lean::language::basic::{SnapshotBundleApi, SyntaxGuardedApi};
+        if let Some(old) = s.old_q().get() {
+            use lean_types::lean::core_m::{ColdApi, ContextApi as CoreContextApi};
+            let opts = t.inner().inner().inner().ctx().to_cold().options().clone();
+            if calls::options_get_bool(&opts, OPT_TRACE_ELAB_REUSE.get(), false) {
+                let f = lean_calls::init::data::format::syntax::format_stx(
+                    old.stx().clone(),
+                    lean_types::Option::none(),
+                    false,
+                );
+                let s = lean_calls::init::data::format::basic::pretty(
+                    f,
+                    &Nat::small(120),
+                    Nat::small(0),
+                    Nat::small(0),
+                );
+                eprintln!("reuse stopped: guard failed at {}", s.as_str());
+            }
+        }
+        let ctx = term_ctx.with_tac_snap_q(lean_types::Option::none());
+        t.with_term_ctx_tactic(&ctx, act)
+    } else {
+        act(t)
+    }
+}
+
+/// `runTermElab k mayPostpone`: `k`, then `Term.synthesizeSyntheticMVars` (postponing only if
+/// `mayPostpone`), without error-to-sorry when recovery is off and without incrementality.
+pub fn run_term_elab<R>(
+    t: &mut TacticM<'_>,
+    k: impl FnOnce(&mut TermM<'_>) -> TacticResult<R>,
+    may_postpone: bool,
+) -> TacticResult<R> {
+    without_tactic_incrementality(t, true, |t| {
+        let go = |t: &mut TacticM<'_>| -> TacticResult<R> {
+            let r = k(t.inner_mut())?;
+            // `PostponeBehavior.ofBool`: `.yes` (0) or `.no` (1).
+            let postpone = if may_postpone { 0 } else { 1 };
+            synth_calls::synthesize_synthetic_m_vars(t.inner_mut(), postpone, false)?;
+            Ok(r)
+        };
+        if t.recover() {
+            go(t)
+        } else {
+            let ctx = t.inner().ctx().clone().with_err_to_sorry(false);
+            t.with_term_ctx_tactic(&ctx, go)
+        }
+    })
+}
+
+/// `elabTerm stx expectedType? mayPostpone`: the elaborated term, metavariables instantiated.
+pub fn elab_term(
+    t: &mut TacticM<'_>,
+    stx: &Syntax,
+    expected: Option<Expr>,
+    may_postpone: bool,
+) -> TacticResult<Expr> {
+    t.with_ref_tactic(stx, |t| {
+        let stx = stx.clone();
+        let e = run_term_elab(
+            t,
+            |term| {
+                let expected = match expected {
+                    Some(e) => lean_types::Option::some(e),
+                    None => lean_types::Option::none(),
+                };
+                term_calls::elab_term(term, stx, expected, true, true)
+            },
+            may_postpone,
+        )?;
+        Ok(meta(t).instantiate_mvars(e))
+    })
+}
+
+/// `elabTermEnsuringType stx expectedType? mayPostpone`: `elabTerm`, then a type mismatch error
+/// unless its type unifies with the expected type (synthetic opaque metavariables assignable).
+pub fn elab_term_ensuring_type(
+    t: &mut TacticM<'_>,
+    stx: &Syntax,
+    expected: Option<Expr>,
+    may_postpone: bool,
+) -> TacticResult<Expr> {
+    let e = elab_term(t, stx, expected.clone(), may_postpone)?;
+    let Some(expected) = expected else {
+        return Ok(e);
+    };
+    let m = meta(t);
+    let e_type = m.infer_type(e.clone())?;
+    if !calls::with_assignable_synthetic_opaque_is_def_eq(m, e_type.clone(), expected.clone())? {
+        return term_calls::throw_type_mismatch_error(
+            m,
+            &lean_types::Option::none(),
+            expected,
+            e_type,
+            e,
+            lean_types::Option::none(),
+            &lean_types::Option::none(),
+        );
+    }
+    Ok(e)
+}
+
+/// `logUnassignedAndAbort mvarIds`.
+pub fn log_unassigned_and_abort(t: &mut TacticM<'_>, mvar_ids: &[MVarId]) -> TacticResult<()> {
+    if calls::log_unassigned_using_error_infos(t.inner_mut(), &LArray::from_vec(mvar_ids.to_vec()))?
+    {
+        return throw_abort_tactic();
+    }
+    Ok(())
+}
+
+/// `filterOldMVars mvarIds mvarCounterSaved`: the metavariables created after the counter.
+pub fn filter_old_mvars(m: &mut MetaM<'_>, mvar_ids: &[MVarId], saved: &Nat) -> Vec<MVarId> {
+    mvar_ids
+        .iter()
+        .filter(|g| {
+            let d = calls::mctx_get_decl(m, g);
+            d.index() >= saved
+        })
+        .cloned()
+        .collect()
+}
+
+/// `closeMainGoalUsing tacName x checkNewUnassigned`: closes the main goal with `x target tag`,
+/// run in its context without it in the goal list; the goal goes back on failure.
+pub fn close_main_goal_using(
+    t: &mut TacticM<'_>,
+    tac_name: &Name,
+    x: impl FnOnce(&mut TacticM<'_>, Expr, Name) -> TacticResult<Expr>,
+    check_new_unassigned: bool,
+) -> TacticResult<()> {
+    let saved = calls::mvar_counter(meta(t));
+    let mvar_id = pop_main_goal(t)?;
+    // `Tactic.tryCatch`: no backtracking, the goal pushed back before rethrowing.
+    let r = lean_obj::except::try_catch(
+        t,
+        |t| {
+            t.with_mvar_context_tactic(&mvar_id, |t| {
+                let ty = meta(t).get_mvar_decl(&mvar_id)?.r#type().clone();
+                let tag = crate::meta::tactic::util::get_tag(meta(t), &mvar_id)?;
+                let val = x(t, ty, tag)?;
+                if check_new_unassigned {
+                    let mvars = calls::get_mvars(meta(t), val.clone())?;
+                    let mvars: Vec<MVarId> = mvars.iter().cloned().collect();
+                    let fresh = filter_old_mvars(meta(t), &mvars, &saved);
+                    log_unassigned_and_abort(t, &fresh)?;
+                }
+                if !calls::checked_assign(meta(t), &mvar_id, val.clone())? {
+                    let msg = m!(
+                        "attempting to close the goal using",
+                        indent_expr(&val),
+                        "\nthis is often due to an occurs-check failure"
+                    );
+                    return throw_tactic_ex(meta(t), tac_name, &mvar_id, Some(&msg));
+                }
+                Ok(())
+            })
+        },
+        |t, ex| {
+            push_goal(t, mvar_id.clone());
+            Err(ex)
+        },
+    );
+    r
+}
+
+/// `evalExact`: `exact e`.
+pub fn eval_exact(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    if !syntax::is_node_of(stx, KIND_EXACT.get(), 2) {
+        return throw_unsupported_syntax();
+    }
+    let e = syntax::arg(stx, 1);
+    close_main_goal_using(
+        t,
+        NAME_EXACT.get(),
+        |t, ty, _| elab_term_ensuring_type(t, &e, Some(ty), false),
+        true,
+    )
+}
+
+/// `sortMVarIdArrayByIndex mvarIds`: by creation index, then `Name.quickLt` on the ids.
+pub fn sort_mvar_ids_by_index(m: &mut MetaM<'_>, mvar_ids: Vec<MVarId>) -> Vec<MVarId> {
+    let keyed: Vec<(Nat, MVarId)> = mvar_ids
+        .into_iter()
+        .map(|g| (calls::mctx_get_decl(m, &g).index().clone(), g))
+        .collect();
+    let lt = |a: &(Nat, MVarId), b: &(Nat, MVarId)| -> bool {
+        if a.0 != b.0 {
+            a.0 < b.0
+        } else {
+            use lean_types::lean::expr::MVarIdApi;
+            lean_calls::lean::data::name::quick_lt(a.1.name(), b.1.name())
+        }
+    };
+    calls::qsort(keyed, lt)
+        .into_iter()
+        .map(|(_, g)| g)
+        .collect()
+}
+
+/// `collectFreshMVars k`: `k`'s result and the metavariables it created, by creation order.
+pub fn collect_fresh_mvars(
+    t: &mut TacticM<'_>,
+    k: impl FnOnce(&mut TacticM<'_>) -> TacticResult<Expr>,
+) -> TacticResult<(Expr, Vec<MVarId>)> {
+    let saved = calls::mvar_counter(meta(t));
+    let val = k(t)?;
+    let new_ids = calls::get_mvars_no_delayed(meta(t), val.clone())?;
+    let new_ids = filter_old_mvars(meta(t), &new_ids, &saved);
+    let new_ids = sort_mvar_ids_by_index(meta(t), new_ids);
+    Ok((val, new_ids))
+}
+
+/// `withCollectingNewGoalsFrom k parentTag tagSuffix allowNaturalHoles`.
+pub fn with_collecting_new_goals_from(
+    t: &mut TacticM<'_>,
+    k: impl FnOnce(&mut TacticM<'_>) -> TacticResult<Expr>,
+    parent_tag: &Name,
+    tag_suffix: &Name,
+    allow_natural_holes: bool,
+) -> TacticResult<(Expr, List<MVarId>)> {
+    let go = |t: &mut TacticM<'_>| -> TacticResult<(Expr, List<MVarId>)> {
+        let (val, new_ids) = collect_fresh_mvars(t, k)?;
+        let mut kept = Vec::new();
+        for g in new_ids {
+            if !term_calls::is_let_rec_aux_m_var(t.inner_mut(), g.clone())? {
+                kept.push(g);
+            }
+        }
+        if !allow_natural_holes {
+            let mut natural = Vec::new();
+            for g in &kept {
+                if meta(t).get_mvar_decl(g)?.kind() == MetavarKind::Natural {
+                    natural.push(g.clone());
+                }
+            }
+            log_unassigned_and_abort(t, &natural)?;
+        }
+        let list = List::from_vec(kept);
+        tag_untagged_goals(t, parent_tag, tag_suffix, &list);
+        Ok((val, list))
+    };
+    if allow_natural_holes {
+        let ctx = t.inner().ctx().clone();
+        let holes = ctx.holes_as_synthetic_opaque() || allow_natural_holes;
+        let ctx = ctx.with_holes_as_synthetic_opaque(holes);
+        t.with_term_ctx_tactic(&ctx, |t| {
+            calls::with_assignable_synthetic_opaque_tactic(t, go)
+        })
+    } else {
+        go(t)
+    }
+}
+
+/// `elabTermWithHoles stx expectedType? tagSuffix allowNaturalHoles parentTag?`.
+pub fn elab_term_with_holes(
+    t: &mut TacticM<'_>,
+    stx: &Syntax,
+    expected: Option<Expr>,
+    tag_suffix: &Name,
+    allow_natural_holes: bool,
+    parent_tag: Option<Name>,
+) -> TacticResult<(Expr, List<MVarId>)> {
+    let parent_tag = match parent_tag {
+        Some(n) => n,
+        None => get_main_tag(t)?,
+    };
+    with_collecting_new_goals_from(
+        t,
+        |t| elab_term_ensuring_type(t, stx, expected, false),
+        &parent_tag,
+        tag_suffix,
+        allow_natural_holes,
+    )
+}
+
+/// Whether the metavariable `id` occurs in `e`.
+fn occurs_mvar(e: &Expr, id: &MVarId) -> bool {
+    if !e.has_expr_mvar() {
+        return false;
+    }
+    match e.view() {
+        ExprView::Mvar { mvar_id } => mvar_id == id,
+        ExprView::App { r#fn, arg } => occurs_mvar(r#fn, id) || occurs_mvar(arg, id),
+        ExprView::Lam {
+            binder_type, body, ..
+        }
+        | ExprView::ForallE {
+            binder_type, body, ..
+        } => occurs_mvar(binder_type, id) || occurs_mvar(body, id),
+        ExprView::LetE {
+            r#type,
+            value,
+            body,
+            ..
+        } => occurs_mvar(r#type, id) || occurs_mvar(value, id) || occurs_mvar(body, id),
+        ExprView::Mdata { expr, .. } => occurs_mvar(expr, id),
+        ExprView::Proj { r#struct, .. } => occurs_mvar(r#struct, id),
+        _ => false,
+    }
+}
+
+/// `refineCore stx tagSuffix allowNaturalHoles`.
+pub fn refine_core(
+    t: &mut TacticM<'_>,
+    stx: &Syntax,
+    tag_suffix: &Name,
+    allow_natural_holes: bool,
+) -> TacticResult<()> {
+    with_main_context(t, |t| {
+        let target = get_main_target(t)?;
+        let (val, new_ids) =
+            elab_term_with_holes(t, stx, Some(target), tag_suffix, allow_natural_holes, None)?;
+        let mvar_id = get_main_goal(t)?;
+        let val = meta(t).instantiate_mvars(val);
+        if calls::expr_eqv(&val, &Expr::mvar(mvar_id.clone())) {
+            return replace_main_goal(t, &List::cons(mvar_id, new_ids));
+        }
+        if occurs_mvar(&val, &mvar_id) {
+            let msg = m!(
+                "`refine` tactic failed, value",
+                indent_expr(&val),
+                "\ndepends on the main goal metavariable `",
+                Expr::mvar(mvar_id.clone()),
+                "`"
+            );
+            return throw_error(meta(t), msg);
+        }
+        calls::assign(meta(t), &mvar_id, val);
+        replace_main_goal(t, &new_ids)
+    })
+}
+
+/// `evalRefine`: `refine e`.
+pub fn eval_refine(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    if !syntax::is_node_of(stx, KIND_REFINE.get(), 2) {
+        return throw_unsupported_syntax();
+    }
+    refine_core(t, &syntax::arg(stx, 1), NAME_REFINE.get(), false)
+}
+
+/// `evalRefine'`: `refine' e`.
+pub fn eval_refine_prime(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    if !syntax::is_node_of(stx, KIND_REFINE_PRIME.get(), 2) {
+        return throw_unsupported_syntax();
+    }
+    refine_core(t, &syntax::arg(stx, 1), NAME_REFINE_PRIME.get(), true)
+}
+
+/// `evalSpecialize`: `specialize h a₁ ... aₙ`.
+pub fn eval_specialize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    with_main_context(t, |t| {
+        if !syntax::is_node_of(stx, KIND_SPECIALIZE.get(), 2) {
+            return throw_unsupported_syntax();
+        }
+        let e = syntax::arg(stx, 1);
+        let (e, new_ids) = elab_term_with_holes(t, &e, None, NAME_SPECIALIZE.get(), true, None)?;
+        let head = crate::expr_util::app_fn_args(&lambda_body(&e)).0;
+        let ExprView::Fvar { fvar_id } = head.view() else {
+            return throw_error(meta(t), MSG_SPECIALIZE.get().clone());
+        };
+        let fvar_id = fvar_id.clone();
+        let mvar_id = get_main_goal(t)?;
+        let ty = meta(t).infer_type(e.clone())?;
+        let ty = calls::head_beta(ty);
+        let result =
+            crate::meta::tactic::replace::replace(meta(t), &mvar_id, &fvar_id, e, Some(ty), None)?;
+        let mut goals: Vec<MVarId> = new_ids.iter().cloned().collect();
+        goals.push(result.mvar_id.clone());
+        replace_main_goal(t, &List::from_vec(goals))
+    })
+}
+
+/// `e.getLambdaBody`.
+fn lambda_body(e: &Expr) -> Expr {
+    match e.view() {
+        ExprView::Lam { body, .. } => lambda_body(body),
+        _ => e.clone(),
+    }
+}
+
+/// `elabTermForApply stx mayPostpone`: an identifier resolves without inserting implicit
+/// arguments (`@f`).
+pub fn elab_term_for_apply(
+    t: &mut TacticM<'_>,
+    stx: &Syntax,
+    may_postpone: bool,
+) -> TacticResult<Expr> {
+    if syntax::is_ident(stx) {
+        let r = term_calls::resolve_id_q(
+            t.inner_mut(),
+            stx.clone(),
+            lean_obj::LString::new("term"),
+            true,
+        )?;
+        if let Some(e) = r.get() {
+            return Ok(e.clone());
+        }
+    }
+    elab_term(t, stx, None, may_postpone)
+}
+
+/// `getFVarId id`.
+pub fn get_fvar_id(t: &mut TacticM<'_>, id: &Syntax) -> TacticResult<FVarId> {
+    t.with_ref_tactic(id, |t| {
+        with_main_context(t, |t| {
+            let e = t.without_recover(|t| elab_term_for_apply(t, id, false))?;
+            match e.view() {
+                ExprView::Fvar { fvar_id } => Ok(fvar_id.clone()),
+                _ => {
+                    let msg = m!(
+                        "Unexpected term `",
+                        e.clone(),
+                        "`; expected single reference to variable"
+                    );
+                    throw_error(meta(t), msg)
+                }
+            }
+        })
+    })
+}
+
+/// `getFVarIds ids`.
+pub fn get_fvar_ids(t: &mut TacticM<'_>, ids: &[Syntax]) -> TacticResult<Vec<FVarId>> {
+    with_main_context(t, |t| ids.iter().map(|id| get_fvar_id(t, id)).collect())
+}
+
+/// `evalApplyLikeTactic tac e`.
+pub fn eval_apply_like_tactic(
+    t: &mut TacticM<'_>,
+    tac: impl FnOnce(&mut MetaM<'_>, MVarId, Expr) -> TacticResult<List<MVarId>>,
+    e: &Syntax,
+) -> TacticResult<()> {
+    with_main_context(t, |t| {
+        let val = elab_term_for_apply(t, e, true)?;
+        let mut val = meta(t).instantiate_mvars(val);
+        if matches!(val.view(), ExprView::Mvar { .. }) {
+            synth_calls::synthesize_synthetic_m_vars_no_postponing(t.inner_mut(), false)?;
+            val = meta(t).instantiate_mvars(val);
+        }
+        let g = get_main_goal(t)?;
+        let new_ids = tac(meta(t), g, val)?;
+        synth_calls::synthesize_synthetic_m_vars_no_postponing(t.inner_mut(), false)?;
+        replace_main_goal(t, &new_ids)
+    })
+}
+
+/// `evalApply`: `apply e` (the term shown as `` `e` `` in failures).
+pub fn eval_apply(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    if !syntax::is_node_of(stx, KIND_APPLY.get(), 2) {
+        return throw_unsupported_syntax();
+    }
+    let e = syntax::arg(stx, 1);
+    eval_apply_like_tactic(
+        t,
+        |m, g, e| {
+            let term = m!("`", e.clone(), "`");
+            crate::meta::tactic::apply::apply(
+                m,
+                &g,
+                e,
+                &crate::meta::tactic::apply::default_config(),
+                Some(term),
+            )
+        },
+        &e,
+    )
+}
+
+/// `evalWithReducible`: `with_reducible tac`.
+pub fn eval_with_reducible(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    let tac = syntax::arg(stx, 1);
+    t.with_transparency_tactic(TransparencyMode::Reducible, |t| eval_tactic(t, tac))
+}
+
+/// `evalWithReducibleAndInstances`: `with_reducible_and_instances tac`.
+pub fn eval_with_reducible_and_instances(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    let tac = syntax::arg(stx, 1);
+    t.with_transparency_tactic(TransparencyMode::Instances, |t| eval_tactic(t, tac))
+}
+
+/// `evalWithUnfoldingAll`: `with_unfolding_all tac`.
+pub fn eval_with_unfolding_all(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    let tac = syntax::arg(stx, 1);
+    t.with_transparency_tactic(TransparencyMode::All, |t| eval_tactic(t, tac))
+}
+
+/// `evalWithUnfoldingNone`: `with_unfolding_none tac`.
+pub fn eval_with_unfolding_none(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    let tac = syntax::arg(stx, 1);
+    t.with_transparency_tactic(TransparencyMode::None, |t| eval_tactic(t, tac))
+}

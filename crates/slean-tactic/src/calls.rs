@@ -755,3 +755,221 @@ pub fn log_unassigned_using_error_infos(
         lean_types::Option::none(),
     )
 }
+
+/// The `MetaM` context with `assignSyntheticOpaque := true` (`withAssignableSyntheticOpaque`:
+/// `withConfig`, the key recomputed).
+fn assignable_synthetic_opaque_ctx(
+    ctx: &lean_types::lean::meta::basic::Context,
+) -> lean_types::lean::meta::basic::Context {
+    use lean_types::lean::meta::basic::{ConfigApi, ConfigWithKeyApi, ContextApi};
+    let cfg = ctx
+        .keyed_config()
+        .config()
+        .clone()
+        .with_assign_synthetic_opaque(true);
+    ctx.clone()
+        .with_keyed_config(meta_basic::to_config_with_key(cfg))
+}
+
+/// `withAssignableSyntheticOpaque <| isDefEq a b`.
+pub fn with_assignable_synthetic_opaque_is_def_eq(
+    m: &mut MetaM<'_>,
+    a: Expr,
+    b: Expr,
+) -> MetaResult<bool> {
+    let ctx = assignable_synthetic_opaque_ctx(m.ctx());
+    m.with_ctx(&ctx, |m| m.is_def_eq(a, b))
+}
+
+/// `withAssignableSyntheticOpaque x` at `TacticM`.
+pub fn with_assignable_synthetic_opaque_tactic<R>(
+    t: &mut lean_types::monad::TacticM<'_>,
+    x: impl FnOnce(&mut lean_types::monad::TacticM<'_>) -> R,
+) -> R {
+    use crate::runtime::TacticOps;
+    let ctx = assignable_synthetic_opaque_ctx(t.inner().inner().ctx());
+    t.with_meta_ctx(&ctx, x)
+}
+
+/// `(← getMCtx).getDecl mvarId` (the metavariable is declared).
+pub fn mctx_get_decl(m: &MetaM<'_>, id: &MVarId) -> lean_types::lean::metavar_context::MetavarDecl {
+    find_mvar_decl(m, id).expect("a declared metavariable")
+}
+
+/// `(← getMCtx).mvarCounter`.
+pub fn mvar_counter(m: &MetaM<'_>) -> Nat {
+    use lean_types::lean::metavar_context::MetavarContextApi;
+    m.with_mctx_ref(|mctx| mctx.mvar_counter().clone())
+}
+
+/// `xs.qsort lt` for a strict total order (no ties, so every correct sort agrees with Lean's).
+pub fn qsort<T>(mut xs: Vec<T>, lt: impl Fn(&T, &T) -> bool) -> Vec<T> {
+    xs.sort_by(|a, b| {
+        if lt(a, b) {
+            std::cmp::Ordering::Less
+        } else if lt(b, a) {
+            std::cmp::Ordering::Greater
+        } else {
+            std::cmp::Ordering::Equal
+        }
+    });
+    xs
+}
+
+/// `stx.toNat`: a numeral's value, 0 otherwise (sizes in tactic syntax always fit).
+pub fn syntax_to_nat(stx: &lean_types::init::prelude::Syntax) -> usize {
+    init_meta_defs::to_nat(stx).to_small().unwrap_or(usize::MAX)
+}
+
+/// `stx.isStrLit?`.
+pub fn is_str_lit_q(stx: &lean_types::init::prelude::Syntax) -> Option<String> {
+    init_meta_defs::is_str_lit_q(stx)
+        .get()
+        .map(|s| s.as_str().to_owned())
+}
+
+/// `withAssignableSyntheticOpaque x` in `MetaM`.
+pub fn with_assignable_synthetic_opaque<R>(
+    m: &mut MetaM<'_>,
+    x: impl FnOnce(&mut MetaM<'_>) -> R,
+) -> R {
+    let ctx = assignable_synthetic_opaque_ctx(m.ctx());
+    m.with_ctx(&ctx, x)
+}
+
+/// `mvarId.contradiction` (the default configuration: `useDecide`, `emptyType`, search fuel 16,
+/// no `genDiseq`).
+pub fn contradiction(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<()> {
+    use lean_types::lean::meta::tactic::contradiction::{Config, ConfigApi};
+    let cfg = Config::mk(true, true, Nat::small(16), false);
+    lean_calls::lean::meta::tactic::contradiction::contradiction(m, g, cfg).map(drop)
+}
+
+/// `mvarId.refl` (`check := true`).
+pub fn refl(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<()> {
+    lean_calls::lean::meta::tactic::refl::refl(m, g, true).map(drop)
+}
+
+/// `Term.addLocalVarInfo stx fvar`.
+pub fn add_local_var_info(
+    t: &mut lean_types::monad::TermM<'_>,
+    stx: lean_types::init::prelude::Syntax,
+    fvar: Expr,
+) -> MetaResult<()> {
+    lean_calls::lean::elab::binders::add_local_var_info(t, stx, fvar).map(drop)
+}
+
+/// `sortFVarIds fvarIds`: by position in the local context.
+pub fn sort_fvar_ids(m: &mut MetaM<'_>, fvars: &[FVarId]) -> MetaResult<Vec<FVarId>> {
+    Ok(meta_basic::sort_f_var_ids(m, larray(fvars))?
+        .iter()
+        .cloned()
+        .collect())
+}
+
+/// `Meta.subst mvarId h`.
+pub fn subst(m: &mut MetaM<'_>, g: MVarId, h: FVarId) -> MetaResult<MVarId> {
+    lean_calls::lean::meta::tactic::subst::subst(m, g, h)
+}
+
+/// `substVars mvarId`.
+pub fn subst_vars(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<MVarId> {
+    lean_calls::lean::meta::tactic::subst::subst_vars(m, g)
+}
+
+/// `pushInfoLeaf (.ofChoiceResolutionInfo { stx := choiceStx, chosenAltIdx := i })` (into the
+/// info state of `Core.State`, when enabled).
+pub fn push_choice_resolution_info(
+    m: &mut MetaM<'_>,
+    choice_stx: &lean_types::init::prelude::Syntax,
+    i: usize,
+) {
+    use lean_types::lean::elab::info_tree::types::{
+        ChoiceResolutionInfo, ChoiceResolutionInfoApi, Info, InfoApi,
+    };
+    let info = Info::of_choice_resolution_info(ChoiceResolutionInfo::mk(
+        choice_stx.clone(),
+        Nat::small(i),
+    ));
+    push_info_leaf(m, info);
+}
+
+/// `pushInfoLeaf info` in `MetaM` (the info state is in `Core.State`).
+pub fn push_info_leaf(m: &mut MetaM<'_>, info: lean_types::lean::elab::info_tree::types::Info) {
+    use lean_types::lean::core_m::StateApi;
+    use lean_types::lean::elab::info_tree::types::{
+        InfoState, InfoStateApi, InfoTree, InfoTreeApi,
+    };
+    let mut st = m.inner_mut().state();
+    st.update(|s| {
+        if !s.info_state().enabled() {
+            return s;
+        }
+        let tree = InfoTree::node(info, lean_calls::lean::data::persistent_array::empty());
+        let is = s.info_state().clone();
+        let trees = lean_calls::lean::data::persistent_array::push(is.trees().clone(), tree);
+        s.with_info_state(InfoState::with_trees(is, trees))
+    });
+}
+
+/// `MessageData` of an array of names (`toMessageData (names : Array Name)`: `.ofList` of
+/// `.ofName`s).
+pub fn message_of_name_array(names: &[Name]) -> MessageData {
+    let items: Vec<MessageData> = names.iter().map(slean_core::rt::message::of_name).collect();
+    slean_core::rt::message::of_list(List::from_vec(items))
+}
+
+/// `mkEqSymm h`.
+pub fn mk_eq_symm(m: &mut MetaM<'_>, h: Expr) -> MetaResult<Expr> {
+    app_builder::mk_eq_symm(m, h)
+}
+
+/// `mkEqRec motive h1 h2`.
+pub fn mk_eq_rec(m: &mut MetaM<'_>, motive: Expr, h1: Expr, h2: Expr) -> MetaResult<Expr> {
+    app_builder::mk_eq_rec(m, motive, h1, h2)
+}
+
+/// `mkEqNDRec motive h1 h2`.
+pub fn mk_eq_nd_rec(m: &mut MetaM<'_>, motive: Expr, h1: Expr, h2: Expr) -> MetaResult<Expr> {
+    app_builder::mk_eq_nd_rec(m, motive, h1, h2)
+}
+
+/// `mkEqOfHEq h` (`check := true`).
+pub fn mk_eq_of_heq(m: &mut MetaM<'_>, h: Expr) -> MetaResult<Expr> {
+    app_builder::mk_eq_of_h_eq(m, h, true)
+}
+
+/// `matchHEq? e`.
+pub fn match_heq(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Option<(Expr, Expr, Expr, Expr)>> {
+    Ok(match_util::match_h_eq_q(m, e)?.get().map(|p| {
+        (
+            p.fst().clone(),
+            p.snd().fst().clone(),
+            p.snd().snd().fst().clone(),
+            p.snd().snd().snd().clone(),
+        )
+    }))
+}
+
+/// `commitIfNoEx x`: the state before `x` restored when it throws (then rethrown).
+pub fn commit_if_no_ex<T>(
+    m: &mut MetaM<'_>,
+    x: impl FnOnce(&mut MetaM<'_>) -> MetaResult<T>,
+) -> MetaResult<T> {
+    let s = m.save_state()?;
+    lean_obj::except::try_catch(m, x, |m, ex| {
+        m.restore(&s)?;
+        Err(ex)
+    })
+}
+
+/// `e.arrow?`: the domain and body of a non-dependent `∀`.
+pub fn expr_arrow_q(e: &Expr) -> Option<(Expr, Expr)> {
+    use lean_types::expr_data::ExprDataApi;
+    match e.view() {
+        lean_types::lean::expr::ExprView::ForallE {
+            binder_type, body, ..
+        } if body.loose_bvar_range() == 0 => Some((binder_type.clone(), body.clone())),
+        _ => None,
+    }
+}

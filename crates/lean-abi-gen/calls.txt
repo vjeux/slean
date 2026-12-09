@@ -118,3 +118,13 @@ Lean.Elab.Tactic.Basic
 Lean.Runtime
 # Build.
 Init.Meta
+Lean.Elab.SyntheticMVars
+Lean.Elab.Tactic.ElabTerm
+Lean.Elab.Tactic.Location
+Lean.Elab.Tactic.BuiltinTactic
+Init.Data.Format.Syntax
+Init.Data.Format.Basic
+Lean.Meta.Tactic.Contradiction
+Lean.Meta.Tactic.Refl
+Lean.Meta.Tactic.Subst
+Lean.Elab.Binders

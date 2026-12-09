@@ -12,4 +12,5 @@ pub mod rename;
 pub mod repeat;
 pub mod replace;
 pub mod revert;
+pub mod subst;
 pub mod util;

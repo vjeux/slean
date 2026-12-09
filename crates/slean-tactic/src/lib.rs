@@ -13,6 +13,7 @@ pub mod meta;
 pub mod names;
 pub mod runtime;
 pub mod selftest;
+pub mod syntax;
 
 /// Every entry point of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
@@ -38,7 +39,11 @@ pub fn init_ports() {
         meta::tactic::repeat::init();
         meta::tactic::apply::init();
         meta::tactic::constructor::init();
+        meta::tactic::subst::init();
+        syntax::init();
         elab::tactic::basic::init();
+        elab::tactic::elab_term::init();
+        elab::tactic::builtin_tactic::init();
     });
 }
 

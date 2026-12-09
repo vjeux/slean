@@ -215,3 +215,74 @@ impl<'a> TacticOps for TacticM<'a> {
         self.with_meta_ctx(&ctx, f)
     }
 }
+
+/// Context changes of the inner layers seen from `TacticM` (`withTheReader Term.Context`,
+/// `withRef`, `withTransparency`, ...).
+pub trait TacticCtxOps {
+    /// `withTheReader Term.Context (fun _ => ctx) f`.
+    fn with_term_ctx_tactic<R>(
+        &mut self,
+        ctx: &lean_types::lean::elab::term::term_elab_m::Context,
+        f: impl FnOnce(&mut TacticM<'_>) -> R,
+    ) -> R;
+    /// `withTheReader Core.Context (fun _ => ctx) f`.
+    fn with_core_ctx_tactic<R>(
+        &mut self,
+        ctx: &lean_types::lean::core_m::Context,
+        f: impl FnOnce(&mut TacticM<'_>) -> R,
+    ) -> R;
+    /// `withRef ref f`: the reference replaced when `ref` has a position (`replaceRef`).
+    fn with_ref_tactic<R>(&mut self, r: &Syntax, f: impl FnOnce(&mut TacticM<'_>) -> R) -> R;
+    /// `withTransparency mode f` (the same context when the mode is already `mode`).
+    fn with_transparency_tactic<R>(
+        &mut self,
+        mode: slean_meta::basic::TransparencyMode,
+        f: impl FnOnce(&mut TacticM<'_>) -> R,
+    ) -> R;
+}
+
+impl<'a> TacticCtxOps for TacticM<'a> {
+    fn with_term_ctx_tactic<R>(
+        &mut self,
+        ctx: &lean_types::lean::elab::term::term_elab_m::Context,
+        f: impl FnOnce(&mut TacticM<'_>) -> R,
+    ) -> R {
+        self.with_inner(|term| term.rebind(ctx), f)
+    }
+
+    fn with_core_ctx_tactic<R>(
+        &mut self,
+        ctx: &lean_types::lean::core_m::Context,
+        f: impl FnOnce(&mut TacticM<'_>) -> R,
+    ) -> R {
+        self.with_inner(
+            |term| term.map_inner(|meta| meta.map_inner(|core| core.rebind(ctx))),
+            f,
+        )
+    }
+
+    fn with_ref_tactic<R>(&mut self, r: &Syntax, f: impl FnOnce(&mut TacticM<'_>) -> R) -> R {
+        use lean_types::lean::core_m::ContextApi as CoreContextApi;
+        let core = self.inner().inner().inner().ctx();
+        let r = crate::syntax::replace_ref(r, core.r#ref());
+        let ctx = core.clone().with_ref(r);
+        self.with_core_ctx_tactic(&ctx, f)
+    }
+
+    fn with_transparency_tactic<R>(
+        &mut self,
+        mode: slean_meta::basic::TransparencyMode,
+        f: impl FnOnce(&mut TacticM<'_>) -> R,
+    ) -> R {
+        let meta = self.inner().inner();
+        if meta.transparency() == mode {
+            return f(self);
+        }
+        let keyed = lean_calls::lean::meta::basic::config_with_key_set_transparency(
+            mode as u8,
+            meta.ctx().keyed_config().clone(),
+        );
+        let ctx = meta.ctx().clone().with_keyed_config(keyed);
+        self.with_meta_ctx(&ctx, f)
+    }
+}
