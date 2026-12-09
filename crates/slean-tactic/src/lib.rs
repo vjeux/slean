@@ -64,6 +64,7 @@ pub fn init_ports() {
         meta::tactic::norm_cast::init();
         elab::tactic::norm_cast::init();
         elab::tactic::conv::pattern::init();
+        meta::tactic::ac::init();
         elab::tactic::location::init();
         elab::tactic::injection::init();
         elab::tactic::induction::init();

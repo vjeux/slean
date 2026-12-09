@@ -2,6 +2,7 @@
 pub mod data;
 pub mod grind;
 pub mod meta;
+pub mod meta_types;
 pub mod prelude;
 pub mod syntax;
 pub mod system;

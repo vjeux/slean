@@ -117,6 +117,9 @@ Lean.Meta.CoeAttr
 Lean.Meta.Tactic.NormCast
 Lean.Elab.Tactic.NormCast
 Lean.Elab.Tactic.Conv.Pattern
+Lean.Meta.Tactic.AC.Main
+Init.Data.AC
+Init.MetaTypes
 Lean.Meta.MatchUtil
 Lean.Meta.LetToHave
 Init.Meta.Defs
