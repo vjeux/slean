@@ -10,6 +10,7 @@ pub mod env_extension;
 pub mod environment;
 pub mod exception;
 pub mod expr;
+pub mod head_index;
 pub mod level;
 pub mod local_context;
 pub mod message;

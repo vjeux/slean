@@ -159,3 +159,5 @@ Lean.EnvExtension
 Lean.Modifiers
 Lean.OriginalConstKind
 Lean.ProjFns
+Lean.HeadIndex
+Init.Util

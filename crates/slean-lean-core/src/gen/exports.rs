@@ -4,6 +4,67 @@
 //! and its initializers, so the module swaps whole (spec 016).
 
 lean_obj::export! {
+    module lean_headindex = "Lean.HeadIndex";
+    initializers runtime_initialize_Lean_HeadIndex, meta_initialize_Lean_HeadIndex, initialize_Lean_HeadIndex;
+    imports [
+        Lean_Expr: runtime_initialize_Lean_Expr, initialize_Lean_Expr;
+    ];
+    phases runtime [runtime_initialize_Lean_Expr] meta [];
+    forward [
+        l_Lean_HeadIndex_const_elim(O, O, O, O) -> O; // Lean.HeadIndex.const.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_HeadIndex_const_elim___redArg(O, O) -> O; // Lean.HeadIndex.const.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_HeadIndex_ctorElim(O, O, O, O, O) -> O; // Lean.HeadIndex.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Lean_HeadIndex_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.HeadIndex.ctorElim (boxed)
+        l_Lean_HeadIndex_ctorElim___redArg(O, O) -> O; // Lean.HeadIndex.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Lean_HeadIndex_forallE_elim(O, O, O, O) -> O; // Lean.HeadIndex.forallE.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_HeadIndex_forallE_elim___redArg(O, O) -> O; // Lean.HeadIndex.forallE.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_HeadIndex_fvar_elim(O, O, O, O) -> O; // Lean.HeadIndex.fvar.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_HeadIndex_fvar_elim___redArg(O, O) -> O; // Lean.HeadIndex.fvar.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_HeadIndex_lam_elim(O, O, O, O) -> O; // Lean.HeadIndex.lam.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_HeadIndex_lam_elim___redArg(O, O) -> O; // Lean.HeadIndex.lam.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_HeadIndex_lit_elim(O, O, O, O) -> O; // Lean.HeadIndex.lit.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_HeadIndex_lit_elim___redArg(O, O) -> O; // Lean.HeadIndex.lit.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_HeadIndex_mvar_elim(O, O, O, O) -> O; // Lean.HeadIndex.mvar.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_HeadIndex_mvar_elim___redArg(O, O) -> O; // Lean.HeadIndex.mvar.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_HeadIndex_proj_elim(O, O, O, O) -> O; // Lean.HeadIndex.proj.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_HeadIndex_proj_elim___redArg(O, O) -> O; // Lean.HeadIndex.proj.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_HeadIndex_sort_elim(O, O, O, O) -> O; // Lean.HeadIndex.sort.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_HeadIndex_sort_elim___redArg(O, O) -> O; // Lean.HeadIndex.sort.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_instReprHeadIndex_repr(O, O) -> O; // Lean.instReprHeadIndex.repr def (TObject, @& TObject) : TObject
+        l_Lean_instReprHeadIndex_repr___boxed(O, O) -> O; // Lean.instReprHeadIndex.repr (boxed)
+    ];
+    aliases [l_Lean_instBEqHeadIndex, l_Lean_instHashableHeadIndex, l_Lean_instInhabitedHeadIndex, l_Lean_instInhabitedHeadIndex_default, l_Lean_instReprHeadIndex];
+    globals [];
+    scalar_globals [];
+    port "Lean.HeadIndex.hash" = crate::head_index::hash {
+        fn l_Lean_HeadIndex_hash(x0: &lean_types::lean::head_index::HeadIndex) -> u64;
+        boxed l_Lean_HeadIndex_hash___boxed;
+    }
+    port "Lean.instBEqHeadIndex.beq" = crate::head_index::beq {
+        fn l_Lean_instBEqHeadIndex_beq(x0: &lean_types::lean::head_index::HeadIndex, x1: &lean_types::lean::head_index::HeadIndex) -> bool;
+        boxed l_Lean_instBEqHeadIndex_beq___boxed;
+    }
+    port "Lean.Expr.headNumArgs" = crate::head_index::head_num_args {
+        fn l_Lean_Expr_headNumArgs(x0: &lean_types::lean::expr::Expr) -> lean_obj::Nat;
+        boxed l_Lean_Expr_headNumArgs___boxed;
+    }
+    port "_private.Lean.HeadIndex.0.Lean.Expr.headNumArgs.go" = crate::head_index::head_num_args_go {
+        fn l___private_Lean_HeadIndex_0__Lean_Expr_headNumArgs_go(x0: &lean_types::lean::expr::Expr, x1: lean_obj::Nat) -> lean_obj::Nat;
+        boxed l___private_Lean_HeadIndex_0__Lean_Expr_headNumArgs_go___boxed;
+    }
+    port "_private.Lean.HeadIndex.0.Lean.Expr.toHeadIndexQuick?" = crate::head_index::to_head_index_quick_q {
+        fn l___private_Lean_HeadIndex_0__Lean_Expr_toHeadIndexQuick_x3f(x0: &lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::lean::head_index::HeadIndex>;
+        boxed l___private_Lean_HeadIndex_0__Lean_Expr_toHeadIndexQuick_x3f___boxed;
+    }
+    port "_private.Lean.HeadIndex.0.Lean.Expr.toHeadIndexSlow" = crate::head_index::to_head_index_slow {
+        fn l___private_Lean_HeadIndex_0__Lean_Expr_toHeadIndexSlow(x0: lean_types::lean::expr::Expr) -> lean_types::lean::head_index::HeadIndex;
+    }
+    port "Lean.Expr.toHeadIndex" = crate::head_index::to_head_index {
+        fn l_Lean_Expr_toHeadIndex(x0: lean_types::lean::expr::Expr) -> lean_types::lean::head_index::HeadIndex;
+    }
+}
+
+lean_obj::export! {
     module lean_modifiers = "Lean.Modifiers";
     initializers runtime_initialize_Lean_Modifiers, meta_initialize_Lean_Modifiers, initialize_Lean_Modifiers;
     imports [
@@ -204,5 +265,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_modifiers, lean_originalconstkind, lean_privatename, lean_projfns, lean_runtime, lean_tolevel];
+    entry_points [lean_headindex, lean_modifiers, lean_originalconstkind, lean_privatename, lean_projfns, lean_runtime, lean_tolevel];
 }

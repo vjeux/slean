@@ -6,6 +6,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod head_index;
 pub mod modifiers;
 pub mod original_const_kind;
 pub mod private_name;
