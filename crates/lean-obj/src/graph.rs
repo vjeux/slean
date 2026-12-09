@@ -164,6 +164,7 @@ pub struct Walk {
     memo: HashMap<usize, u128>,
     budget: usize,
     contents: bool,
+    closures: bool,
 }
 
 impl Walk {
@@ -173,6 +174,7 @@ impl Walk {
             memo: HashMap::new(),
             budget,
             contents: false,
+            closures: false,
         }
     }
 
@@ -181,6 +183,15 @@ impl Walk {
     /// comparisons of results that carry closures).
     pub fn contents(mut self) -> Walk {
         self.contents = true;
+        self
+    }
+
+    /// Digests closures by function and captured arguments, the function as its offset from a
+    /// fixed point of this binary (so the digest is the same in every run of the binary), while
+    /// thunks and references keep their identity: an extension state that holds closures (an
+    /// attribute's table of handlers) can then be compared with the state before a command.
+    pub fn closures(mut self) -> Walk {
+        self.closures = true;
         self
     }
 
@@ -228,6 +239,14 @@ impl Walk {
                 b.push(LeanString);
                 b.extend_from_slice(bytes);
             }
+            Node::Closure { fun, arity, fixed } if self.closures => {
+                b.push(LeanClosure);
+                b.extend_from_slice(&fun.wrapping_sub(code_anchor()).to_le_bytes());
+                b.extend_from_slice(&arity.to_le_bytes());
+                for f in fixed {
+                    b.extend_from_slice(&self.fingerprint(f)?.to_le_bytes());
+                }
+            }
             Node::Closure { fun, arity, fixed } if self.contents => {
                 b.push(LeanClosure);
                 b.extend_from_slice(&fun.to_le_bytes());
@@ -265,6 +284,11 @@ impl Walk {
         }
         let whole = |w: &mut Walk| {
             let f = w.fingerprint(after)?;
+            // A different object with the same structure (a rebuilt string or closure) is no
+            // change.
+            if w.fingerprint(before) == Some(f) {
+                return Some(None);
+            }
             let mut v = Vec::with_capacity(48);
             for x in [2u128, f, 0] {
                 v.extend_from_slice(&x.to_le_bytes());
@@ -409,6 +433,12 @@ pub fn diff_path(a: &Obj, b: &Obj, depth: usize) -> Option<String> {
         }
     }
     Some(format!("scalars of [{}] vs [{}]", desc(a), desc(b)))
+}
+
+/// A fixed point of this binary's code, from which [`Walk::closures`] measures closures'
+/// functions (absolute addresses move between runs of a position-independent binary).
+fn code_anchor() -> usize {
+    code_anchor as fn() -> usize as usize
 }
 
 #[cfg(test)]

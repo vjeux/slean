@@ -70,3 +70,47 @@ fn typed_entry_writes_version_by_content() {
     assert_eq!(fp("a"), fp("a"));
     assert_ne!(fp("a"), fp("b"));
 }
+
+/// A closure's code for the tests (never called).
+extern "C" fn test_handler(
+    a: *mut slean_rt::lean::lean_object,
+    _b: *mut slean_rt::lean::lean_object,
+) -> *mut slean_rt::lean::lean_object {
+    a
+}
+
+/// spec 030 FR3: a state holding closures (an attribute's handler table) compares by each
+/// closure's function and captured arguments: a command that rebuilds an equal table is a net
+/// no-op (its write dropped, not an opaque write with a fresh version), and a changed capture
+/// versions the state by content.
+#[test]
+fn typed_states_with_closures_compare_by_contents() {
+    keyed::set_state_fn(state_at);
+    let handler = |captured: &str| {
+        // SAFETY: `test_handler` takes two objects and returns one; the closure captures one of
+        // its two arguments.
+        unsafe {
+            lean_obj::closure::Closure::pap(
+                test_handler as *const std::ffi::c_void,
+                2,
+                vec![LString::new(captured).into_obj()],
+            )
+        }
+        .into_obj()
+    };
+    let table = |captured: &str| Obj::new_ctor(0, [handler(captured), Obj::boxed(7)], 0).finish();
+    let before = table("macro");
+    let ((), mut rec) = recording(|| keyed::write_state(43, 0, before.clone()));
+    assert_eq!(
+        keyed::drop_noop_states(&mut rec, 1, &env_of(vec![table("macro")])),
+        1
+    );
+    assert!(rec.writes.is_empty());
+    let ((), mut rec) = recording(|| keyed::write_state(44, 0, before.clone()));
+    assert_eq!(
+        keyed::drop_noop_states(&mut rec, 1, &env_of(vec![table("other")])),
+        0
+    );
+    assert_eq!(rec.writes, vec![Read::Ext { ext: 44 }]);
+    assert!(rec.entries.iter().any(|e| e.0 == 44));
+}

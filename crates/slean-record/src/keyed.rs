@@ -134,8 +134,11 @@ pub fn drop_noop_states(rec: &mut crate::Recording, depth: usize, env: &lean_obj
     };
     let mut noop = Vec::new();
     for (_, ext, idx, before) in kept {
-        let diff = state_at(env, idx)
-            .and_then(|after| lean_obj::graph::Walk::new(STATE_BUDGET).diff(&after, &before));
+        let diff = state_at(env, idx).and_then(|after| {
+            lean_obj::graph::Walk::new(STATE_BUDGET)
+                .closures()
+                .diff(&after, &before)
+        });
         match diff {
             Some(None) => noop.push(ext),
             Some(Some(d)) => {

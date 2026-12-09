@@ -643,12 +643,24 @@ fn write_entry(ext: Fp, entry: Option<Fp>, whole: bool) {
 pub unsafe fn entry_fp(o: *const u8) -> Option<Fp> {
     let mut memo = HashMap::new();
     let mut budget = 50_000;
-    unsafe { hash_obj(o, &mut memo, &mut budget) }
+    unsafe { hash_obj(o, &mut memo, &mut budget, false) }
 }
 
-/// The structural hash behind [`entry_fp`], sharing `memo` and `budget` across calls.
-unsafe fn hash_obj(o: *const u8, memo: &mut HashMap<usize, Fp>, budget: &mut usize) -> Option<Fp> {
-    unsafe fn go(o: *const u8, memo: &mut HashMap<usize, Fp>, budget: &mut usize) -> Option<Fp> {
+/// The structural hash behind [`entry_fp`] and [`diff_fp`], sharing `memo` and `budget` across
+/// calls; with `closures`, closures are hashed by contents (states), else they have only an
+/// identity (entries).
+unsafe fn hash_obj(
+    o: *const u8,
+    memo: &mut HashMap<usize, Fp>,
+    budget: &mut usize,
+    closures: bool,
+) -> Option<Fp> {
+    unsafe fn go(
+        o: *const u8,
+        memo: &mut HashMap<usize, Fp>,
+        budget: &mut usize,
+        closures: bool,
+    ) -> Option<Fp> {
         unsafe {
             if (o as usize) & 1 == 1 {
                 return Some(mix(1, o as usize as u128, 0));
@@ -669,7 +681,12 @@ unsafe fn hash_obj(o: *const u8, memo: &mut HashMap<usize, Fp>, budget: &mut usi
                     let size = *(o.add(4) as *const u16) as usize;
                     b.push(n as u8);
                     for i in 0..n {
-                        let f = go(*(o.add(8 + 8 * i) as *const *const u8), memo, budget)?;
+                        let f = go(
+                            *(o.add(8 + 8 * i) as *const *const u8),
+                            memo,
+                            budget,
+                            closures,
+                        )?;
                         b.extend_from_slice(&f.to_le_bytes());
                     }
                     let start = 8 + 8 * n;
@@ -681,7 +698,12 @@ unsafe fn hash_obj(o: *const u8, memo: &mut HashMap<usize, Fp>, budget: &mut usi
                     let n = word(8);
                     b.extend_from_slice(&n.to_le_bytes());
                     for i in 0..n {
-                        let f = go(*(o.add(24 + 8 * i) as *const *const u8), memo, budget)?;
+                        let f = go(
+                            *(o.add(24 + 8 * i) as *const *const u8),
+                            memo,
+                            budget,
+                            closures,
+                        )?;
                         b.extend_from_slice(&f.to_le_bytes());
                     }
                 }
@@ -694,6 +716,23 @@ unsafe fn hash_obj(o: *const u8, memo: &mut HashMap<usize, Fp>, budget: &mut usi
                     let n = word(8);
                     b.extend_from_slice(std::slice::from_raw_parts(o.add(32), n));
                 }
+                245 if closures => {
+                    // A closure (`lean_closure_object`): its function, as an offset from a fixed
+                    // point of this binary (the same in every run), arity and captured arguments.
+                    let fun = word(8);
+                    let anchor = hash_obj as unsafe fn(_, _, _, _) -> _ as usize;
+                    b.extend_from_slice(&fun.wrapping_sub(anchor).to_le_bytes());
+                    b.extend_from_slice(&*(o.add(16) as *const [u8; 2]));
+                    for i in 0..*(o.add(18) as *const u16) as usize {
+                        let f = go(
+                            *(o.add(24 + 8 * i) as *const *const u8),
+                            memo,
+                            budget,
+                            closures,
+                        )?;
+                        b.extend_from_slice(&f.to_le_bytes());
+                    }
+                }
                 _ => return None,
             }
             let f = fp_bytes(&b);
@@ -701,7 +740,7 @@ unsafe fn hash_obj(o: *const u8, memo: &mut HashMap<usize, Fp>, budget: &mut usi
             Some(f)
         }
     }
-    unsafe { go(o, memo, budget) }
+    unsafe { go(o, memo, budget, closures) }
 }
 
 /// A fingerprint of how `after` differs from `before` (a state after and before a command's
@@ -725,7 +764,13 @@ pub unsafe fn diff_fp(after: *const u8, before: *const u8) -> Option<Option<Fp>>
                 return Some(None);
             }
             let whole = |memo: &mut HashMap<usize, Fp>, budget: &mut usize| {
-                hash_obj(a, memo, budget).map(|f| Some(mix(2, f, 0)))
+                let f = hash_obj(a, memo, budget, true)?;
+                // A different object with the same structure (a rebuilt string or closure) is
+                // no change.
+                if hash_obj(b, memo, budget, true) == Some(f) {
+                    return Some(None);
+                }
+                Some(Some(mix(2, f, 0)))
             };
             if (a as usize) & 1 == 1 || (b as usize) & 1 == 1 {
                 return whole(memo, budget);
