@@ -5,6 +5,7 @@ pub mod date;
 pub mod error;
 pub mod exit;
 pub mod file_path;
+pub mod log;
 pub mod name;
 pub mod native_lib;
 pub mod opaque;
