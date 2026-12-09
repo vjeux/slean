@@ -1,0 +1,189 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/GetUnfoldableConst.lean` (Copyright Microsoft
+//! Corporation, Apache 2.0) on SAFETY.md's safe API: which constants `whnf` may unfold at the
+//! current transparency.
+
+use crate::basic::{MetaM, MetaOps, TransparencyMode};
+use crate::imports::{self as lean, MetaResult};
+use lean_calls::lean as lc;
+use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView};
+use lean_types::lean::environment::ConstantKind;
+use lean_types::lean::meta::basic::Config as MetaConfig;
+use slean_core::rt::views::*;
+
+slean_core::static_name! {
+    N_OF_NAT = "OfNat.ofNat";
+    N_NAT_CAST = "NatCast.natCast";
+    N_ZERO = "Zero.zero";
+    N_ONE = "One.one";
+    N_DEC_EQ = "decEq";
+    N_NAT_DEC_EQ = "Nat.decEq";
+    N_CHAR_OF_NAT = "Char.ofNat";
+    N_CHAR_OF_NAT_AUX = "Char.ofNatAux";
+    N_STRING_DEC_EQ = "String.decEq";
+    N_LIST_HAS_DEC_EQ = "List.hasDecEq";
+    N_FIN_OF_NAT = "Fin.ofNat";
+    N_UINT8_OF_NAT = "UInt8.ofNat";
+    N_UINT8_DEC_EQ = "UInt8.decEq";
+    N_UINT16_OF_NAT = "UInt16.ofNat";
+    N_UINT16_DEC_EQ = "UInt16.decEq";
+    N_UINT32_OF_NAT = "UInt32.ofNat";
+    N_UINT32_DEC_EQ = "UInt32.decEq";
+    N_UINT64_OF_NAT = "UInt64.ofNat";
+    N_UINT64_DEC_EQ = "UInt64.decEq";
+    N_HMOD = "HMod.hMod";
+    N_MOD = "Mod.mod";
+}
+
+/// `ReducibilityStatus` constructor indices.
+const STATUS_REDUCIBLE: u8 = 0;
+const STATUS_IRREDUCIBLE: u8 = 2;
+const STATUS_IMPLICIT_REDUCIBLE: u8 = 3;
+const STATUS_INSTANCE_REDUCIBLE: u8 = 4;
+
+fn info_name(info: &ConstantInfo) -> &Name {
+    match info.view() {
+        ConstantInfoView::AxiomInfo { val } => val.to_constant_val().name(),
+        ConstantInfoView::DefnInfo { val } => val.to_constant_val().name(),
+        ConstantInfoView::ThmInfo { val } => val.to_constant_val().name(),
+        ConstantInfoView::OpaqueInfo { val } => val.to_constant_val().name(),
+        ConstantInfoView::QuotInfo { val } => val.to_constant_val().name(),
+        ConstantInfoView::InductInfo { val } => val.to_constant_val().name(),
+        ConstantInfoView::CtorInfo { val } => val.to_constant_val().name(),
+        ConstantInfoView::RecInfo { val } => val.to_constant_val().name(),
+    }
+}
+
+/// `canUnfoldDefault cfg info`.
+pub fn can_unfold_default(m: &MetaM<'_>, cfg: &MetaConfig, info: &ConstantInfo) -> bool {
+    let status =
+        || lc::reducibility_attrs::get_reducibility_status_core(m.env(), info_name(info).clone());
+    match cfg.transparency() {
+        TransparencyMode::None => false,
+        TransparencyMode::All => true,
+        TransparencyMode::Default => status() != STATUS_IRREDUCIBLE,
+        mode => {
+            let s = status();
+            s == STATUS_REDUCIBLE
+                || (s == STATUS_INSTANCE_REDUCIBLE
+                    && matches!(
+                        mode,
+                        TransparencyMode::Instances | TransparencyMode::Implicit
+                    ))
+                || (s == STATUS_IMPLICIT_REDUCIBLE && mode == TransparencyMode::Implicit)
+        }
+    }
+}
+
+/// `canUnfoldAtMatcher cfg info`.
+pub fn can_unfold_at_matcher(m: &MetaM<'_>, cfg: &MetaConfig, info: &ConstantInfo) -> bool {
+    if can_unfold_default(m, cfg, info) {
+        return true;
+    }
+    let n = info_name(info);
+    if lc::meta::r#match::match_pattern_attr::has_match_pattern_attribute(m.env(), n.clone()) {
+        return true;
+    }
+    [
+        &N_OF_NAT,
+        &N_NAT_CAST,
+        &N_ZERO,
+        &N_ONE,
+        &N_DEC_EQ,
+        &N_NAT_DEC_EQ,
+        &N_CHAR_OF_NAT,
+        &N_CHAR_OF_NAT_AUX,
+        &N_STRING_DEC_EQ,
+        &N_LIST_HAS_DEC_EQ,
+        &N_FIN_OF_NAT,
+        &N_UINT8_OF_NAT,
+        &N_UINT8_DEC_EQ,
+        &N_UINT16_OF_NAT,
+        &N_UINT16_DEC_EQ,
+        &N_UINT32_OF_NAT,
+        &N_UINT32_DEC_EQ,
+        &N_UINT64_OF_NAT,
+        &N_UINT64_DEC_EQ,
+        &N_HMOD,
+        &N_MOD,
+    ]
+    .iter()
+    .any(|c| n == c.get())
+}
+
+/// `canUnfold info`.
+pub fn can_unfold(m: &mut MetaM<'_>, info: &ConstantInfo) -> MetaResult<bool> {
+    if m.context().custom_can_unfold_predicate_q().get().is_some() {
+        // A custom predicate is a Lean closure: Lean's own `canUnfold` applies it.
+        return lc::meta::get_unfoldable_const::can_unfold(m, info.clone());
+    }
+    let cfg = m.config();
+    Ok(if cfg.can_unfold_predicate_config() {
+        can_unfold_at_matcher(m, &cfg, info)
+    } else {
+        can_unfold_default(m, &cfg, info)
+    })
+}
+
+/// `getUnfoldableConst? constName`: the definition, when the current transparency unfolds it.
+pub fn get_unfoldable_const_q(m: &mut MetaM<'_>, n: &Name) -> MetaResult<Option<ConstantInfo>> {
+    let Some(ainfo) = lc::environment::find_async_q(m.env(), n.clone(), false)
+        .get()
+        .cloned()
+    else {
+        return lean::throw_unknown_constant::<lean_obj::Obj>(m, n.clone()).map(|_| None);
+    };
+    match ainfo.kind() {
+        ConstantKind::Defn => {
+            let info = lc::environment::to_constant_info(ainfo);
+            Ok(if can_unfold(m, &info)? {
+                Some(info)
+            } else {
+                None
+            })
+        }
+        _ => Ok(None),
+    }
+}
+
+/// `getUnfoldableConstNoEx? constName`.
+pub fn get_unfoldable_const_no_ex_q(
+    m: &mut MetaM<'_>,
+    n: &Name,
+) -> MetaResult<Option<ConstantInfo>> {
+    let Some(info) = lean::environment_find_q(&m.env(), n) else {
+        return Ok(None);
+    };
+    match info.view() {
+        ConstantInfoView::DefnInfo { .. } => Ok(if can_unfold(m, &info)? {
+            Some(info)
+        } else {
+            None
+        }),
+        ConstantInfoView::AxiomInfo { .. } => {
+            lc::meta::basic::record_unfold_axiom(m, n.clone())?;
+            Ok(None)
+        }
+        _ => Ok(None),
+    }
+}
+
+/// The compiled entries (signatures as the IR has them).
+pub mod exports {
+    use super::*;
+
+    /// `getUnfoldableConst? constName`.
+    pub fn get_unfoldable_const_q(
+        m: &mut MetaM<'_>,
+        n: Name,
+    ) -> MetaResult<lean_types::Option<ConstantInfo>> {
+        super::get_unfoldable_const_q(m, &n).map(lean_types::Option::from_option)
+    }
+
+    /// `getUnfoldableConstNoEx? constName`.
+    pub fn get_unfoldable_const_no_ex_q(
+        m: &mut MetaM<'_>,
+        n: Name,
+    ) -> MetaResult<lean_types::Option<ConstantInfo>> {
+        super::get_unfoldable_const_no_ex_q(m, &n).map(lean_types::Option::from_option)
+    }
+}

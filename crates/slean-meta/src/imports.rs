@@ -154,7 +154,7 @@ pub fn config_with_key_set_transparency(mode: u8, cfg: ConfigWithKey) -> ConfigW
 
 /// `Lean.Meta.Context.config ctx`.
 pub fn context_config(ctx: &MetaContext) -> MetaConfig {
-    lc::meta::basic::config(ctx)
+    ctx.keyed_config().config().clone()
 }
 
 /// `Lean.Meta.Config.toConfigWithKey cfg`.
@@ -842,6 +842,8 @@ pub fn panic_meta<T>(
 pub const CACHE_INFER_TYPE: usize = 0;
 pub const CACHE_SYNTH_INSTANCE: usize = 2;
 pub const CACHE_WHNF: usize = 3;
+pub const CACHE_DEF_EQ_TRANS: usize = 4;
+pub const CACHE_DEF_EQ_PERM: usize = 5;
 
 /// `modifyCache fun c => { c with <field i> := f c.<field i> }`: each level moved out of its
 /// parent, so that exclusive objects are updated in place as Lean's compiled code updates them.

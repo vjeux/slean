@@ -19,9 +19,11 @@
 
 pub mod basic;
 pub mod discr_tree;
+pub mod get_unfoldable_const;
 pub mod imports;
 pub mod infer_type;
 pub mod level_params;
+pub mod meta_basic;
 pub mod synth_instance;
 pub mod whnf;
 

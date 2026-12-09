@@ -1188,11 +1188,7 @@ fn synth_instance_search(
         if raw_entry.get().is_some() || kind != PreprocessKind::NoMVars {
             lean_types::Option::none()
         } else {
-            lean_calls::lean::meta::synth_instance::normalize_context_q(
-                m,
-                cache_key_type.clone(),
-                local_insts.clone(),
-            )?
+            cache::normalize_context_q(m, cache_key_type.clone(), local_insts.clone())?
         };
     let cache_key = match norm.get() {
         None => raw_key.clone(),
@@ -1258,9 +1254,7 @@ fn synth_instance_search(
         m!("result ", opt_expr_message(&result_opt))
     })?;
     let log = m.inner().with_state(|s| s.recorded_deps().clone());
-    lean_calls::lean::meta::synth_instance::cache_result(
-        m, cache_key, raw_key, &norm, log, kind as u8, &abst, result,
-    )?;
+    cache::cache_result(m, cache_key, raw_key, &norm, log, kind as u8, &abst, result)?;
     Ok(result_opt)
 }
 
@@ -1393,9 +1387,7 @@ fn check_hit(
                     m,
                     |m| {
                         let applied = cache::apply_abstract_result_q(m, ty.clone(), abst.clone())?;
-                        Ok(lean_calls::lean::meta::synth_instance::cache_value_q(
-                            kind as u8, &abst, applied,
-                        ))
+                        Ok(cache::cache_value_q(kind as u8, &abst, applied))
                     },
                     |_, ex: Exception| match ex.view() {
                         ExceptionView::Internal { .. } => Ok(served.clone()),
@@ -1591,9 +1583,10 @@ pub mod cache {
     use super::*;
     use crate::basic::TransparencyMode;
     use lean_calls::lean as lc;
-    use lean_containers::PersistentHashMapExt;
+    use lean_containers::{PersistentHashMapExt, PersistentHashSetExt};
     use lean_obj::closure::Closure;
     use lean_types::lean::core_m::RecordedDeps;
+    use lean_types::lean::meta::basic::{SynthNormClosure, SynthNormClosureMemo};
     use lean_types::lean::meta::synth_instance::PreprocessResult;
 
     slean_core::static_name! {
@@ -1982,11 +1975,8 @@ pub mod cache {
         key: SynthInstanceCacheKey,
         entry: SynthInstanceCacheEntry,
     ) {
-        m.state().update(|s| {
-            let cache = s.cache().clone();
-            let c = cache.synth_instance().clone();
-            let cache = cache.with_synth_instance(insert_entry(c, key, entry));
-            s.with_cache(cache)
+        crate::imports::modify_meta_cache_field(m, crate::imports::CACHE_SYNTH_INSTANCE, |c| {
+            insert_entry(c, key, entry)
         });
     }
 
@@ -2052,5 +2042,274 @@ pub mod cache {
             return Ok(lean_types::Option::some(e));
         }
         apply_abstract_result_q(m, ty, abst)
+    }
+
+    /// `SynthNorm.State`.
+    struct NormState {
+        fvar_set: lean_types::lean::data::persistent_hash_set::PersistentHashSet<FVarId>,
+        idx2fvar: Vec<Expr>,
+        types: Vec<Expr>,
+        bail: bool,
+        stuck_type: Option<Expr>,
+        decls: Vec<LocalDecl>,
+    }
+
+    impl Default for NormState {
+        fn default() -> Self {
+            NormState {
+                fvar_set: PersistentHashSetExt::empty(),
+                idx2fvar: Vec::new(),
+                types: Vec::new(),
+                bail: false,
+                stuck_type: None,
+                decls: Vec::new(),
+            }
+        }
+    }
+
+    /// `SynthNorm.addFVars e`: the free variables of `e` and, transitively, of their types, each
+    /// after those its type mentions; `bail` on a let-bound variable or a type with an unassigned
+    /// metavariable.
+    fn add_fvars(m: &mut MetaM<'_>, st: &mut NormState, e: &Expr) -> MetaResult<()> {
+        if !e.has_fvar() {
+            return Ok(());
+        }
+        let ids = lc::util::collect_f_vars::collect_f_vars(
+            lc::util::collect_f_vars::DEFAULT.get().clone(),
+            e.clone(),
+        );
+        for id in ids.fvar_ids().iter() {
+            if st.bail {
+                return Ok(());
+            }
+            if st.fvar_set.contains(id) {
+                continue;
+            }
+            let decl = m.get_fvar_decl(id)?;
+            st.decls.push(decl.clone());
+            if decl_value(&decl).is_some() {
+                st.bail = true;
+                return Ok(());
+            }
+            let mut ty = decl.type_().clone();
+            if ty.has_mvar() {
+                ty = m.instantiate_mvars(ty);
+                if ty.has_mvar() {
+                    st.bail = true;
+                    st.stuck_type = Some(ty);
+                    return Ok(());
+                }
+            }
+            add_fvars(m, st, &ty)?;
+            if st.bail {
+                return Ok(());
+            }
+            let abstracted = lc::expr::r_abstract(&ty, &LArray::from_vec(st.idx2fvar.clone()));
+            st.fvar_set = std::mem::replace(&mut st.fvar_set, PersistentHashSetExt::empty())
+                .insert(id.clone());
+            st.types.push(abstracted);
+            st.idx2fvar.push(Expr::fvar(id.clone()));
+        }
+        Ok(())
+    }
+
+    /// `getClosure? localInsts`: the normalized closure of the local instances, memoized in the
+    /// metavariable context.
+    fn get_closure_q(
+        m: &mut MetaM<'_>,
+        local_insts: &LArray<LocalInstance>,
+    ) -> MetaResult<Option<SynthNormClosure>> {
+        let memo = lc::meta::basic::synth_norm_memo_q(&m.mctx());
+        if let Some(memo) = memo.get() {
+            let lctx = m.lctx().clone();
+            let same_decl =
+                |d: &LocalDecl| match lc::local_context::find_q(lctx.clone(), d.fvar_id().clone())
+                    .get()
+                {
+                    Some(d2) => {
+                        d2.type_() == d.type_()
+                            && decl_value(d2).is_some() == decl_value(d).is_some()
+                    }
+                    None => false,
+                };
+            if memo.local_insts().len() == local_insts.len()
+                && memo
+                    .local_insts()
+                    .iter()
+                    .zip(local_insts.iter())
+                    .all(|(a, b)| a == b)
+                && memo.decls().iter().all(same_decl)
+            {
+                match memo.stuck_type_q().get() {
+                    None => return Ok(memo.closure_q().get().cloned()),
+                    Some(t) => {
+                        if m.instantiate_mvars(t.clone()).has_mvar() {
+                            return Ok(None);
+                        }
+                    }
+                }
+            }
+        }
+        let mut st = NormState::default();
+        for li in local_insts.iter() {
+            add_fvars(m, &mut st, li.fvar())?;
+        }
+        let closure = if st.bail {
+            None
+        } else {
+            Some(SynthNormClosure::mk(
+                st.fvar_set.clone(),
+                LArray::from_vec(st.idx2fvar.clone()),
+                LArray::from_vec(st.types.clone()),
+            ))
+        };
+        let memo = SynthNormClosureMemo::mk(
+            local_insts.clone(),
+            LArray::from_vec(st.decls),
+            lean_types::Option::from_option(closure.clone()),
+            lean_types::Option::from_option(st.stuck_type),
+        );
+        m.modify_mctx(|mctx| lc::meta::basic::set_synth_norm_memo(mctx, memo));
+        Ok(closure)
+    }
+
+    /// `SynthNorm.normalizeContext? cacheKeyType localInsts`: the free-variable-normalized cache
+    /// context of a `.noMVars` query, if it can be soundly normalized.
+    pub fn normalize_context_q(
+        m: &mut MetaM<'_>,
+        cache_key_type: Expr,
+        local_insts: LArray<LocalInstance>,
+    ) -> MetaResult<lean_types::Option<SynthNormContext>> {
+        let Some(closure) = get_closure_q(m, &local_insts)? else {
+            return Ok(lean_types::Option::none());
+        };
+        let mut st = NormState {
+            fvar_set: closure.fvar_set().clone(),
+            idx2fvar: closure.idx2fvar().iter().cloned().collect(),
+            types: closure.types().iter().cloned().collect(),
+            ..Default::default()
+        };
+        add_fvars(m, &mut st, &cache_key_type)?;
+        if st.bail || st.idx2fvar.is_empty() {
+            return Ok(lean_types::Option::none());
+        }
+        let idx2fvar = LArray::from_vec(st.idx2fvar);
+        let canon: Vec<LocalInstance> = local_insts
+            .iter()
+            .map(|li| {
+                li.clone()
+                    .with_fvar(lc::expr::r_abstract(li.fvar(), &idx2fvar))
+            })
+            .collect();
+        Ok(lean_types::Option::some(SynthNormContext::mk(
+            lc::expr::r_abstract(&cache_key_type, &idx2fvar),
+            LArray::from_vec(canon),
+            LArray::from_vec(st.types),
+            idx2fvar,
+        )))
+    }
+
+    fn closed_abst(r: &AbstractMVarsResult) -> bool {
+        r.mvars().len() == 0 && r.param_names().len() == 0
+    }
+
+    /// `cacheValue? kind abstResult? result?`: a closed result of a query without output
+    /// metavariables is stored as an empty `AbstractMVarsResult` around the result.
+    pub fn cache_value_q(
+        kind: u8,
+        abst: &lean_types::Option<AbstractMVarsResult>,
+        result: lean_types::Option<Expr>,
+    ) -> lean_types::Option<AbstractMVarsResult> {
+        let Some(a) = abst.get() else {
+            return lean_types::Option::none();
+        };
+        if closed_abst(a)
+            && (kind == PreprocessKind::NoMVars as u8
+                || kind == PreprocessKind::MvarsNoOutputParams as u8)
+        {
+            lean_types::Option::from_option(
+                result
+                    .get()
+                    .map(|r| AbstractMVarsResult::mk(LArray::new(), LArray::new(), r.clone())),
+            )
+        } else {
+            lean_types::Option::some(a.clone())
+        }
+    }
+
+    /// `cacheResult cacheKey rawKey norm? log kind abstResult? result?`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn cache_result(
+        m: &mut MetaM<'_>,
+        cache_key: SynthInstanceCacheKey,
+        raw_key: SynthInstanceCacheKey,
+        norm: &lean_types::Option<SynthNormContext>,
+        log: RecordedDeps,
+        kind: u8,
+        abst: &lean_types::Option<AbstractMVarsResult>,
+        result: lean_types::Option<Expr>,
+    ) -> MetaResult<()> {
+        let value = cache_value_q(kind, abst, result);
+        // Sorted names, and `base` restricted to them.
+        let mut names: Vec<Name> = log.options().iter().cloned().collect();
+        sort_quick_lt(&mut names);
+        let mut base = lc::data::options::get_empty(Obj::boxed(0));
+        for n in &names {
+            if let Some(v) = lc::data::options::find_q(log.base(), n).get() {
+                base = lc::data::options::insert(base, n.clone(), v.clone());
+            }
+        }
+        let deps = log.with_options(LArray::from_vec(names)).with_base(base);
+        let closed = |v: &lean_types::Option<AbstractMVarsResult>| match v.get() {
+            None => true,
+            Some(r) => closed_abst(r) && !r.expr().has_fvar(),
+        };
+        if let Some(c) = norm.get() {
+            insert_cache_entry(
+                m,
+                raw_key,
+                SynthInstanceCacheEntry::mk(deps.clone(), value.clone()),
+                false,
+            )?;
+            let value = lean_types::Option::from_option(value.get().map(|r| {
+                r.clone()
+                    .with_expr(lc::expr::r_abstract(r.expr(), c.idx2fvar()))
+            }));
+            if !value.get().is_some_and(|r| r.expr().has_fvar()) {
+                let persist = closed(&value);
+                insert_cache_entry(
+                    m,
+                    cache_key,
+                    SynthInstanceCacheEntry::mk(deps, value),
+                    persist,
+                )?;
+            }
+        } else {
+            let persist = kind == PreprocessKind::NoMVars as u8
+                && cache_key.local_insts().len() == 0
+                && !cache_key.r#type().has_fvar()
+                && closed(&value);
+            insert_cache_entry(
+                m,
+                cache_key,
+                SynthInstanceCacheEntry::mk(deps, value),
+                persist,
+            )?;
+        }
+        Ok(())
+    }
+
+    /// `names.qsort Name.quickLt`: the recorded names are distinct and `Name.quickLt` orders distinct
+    /// names totally, so any sort gives Lean's order.
+    fn sort_quick_lt(names: &mut [Name]) {
+        names.sort_by(|a, b| {
+            if lc::data::name::quick_lt(a, b) {
+                std::cmp::Ordering::Less
+            } else if lc::data::name::quick_lt(b, a) {
+                std::cmp::Ordering::Greater
+            } else {
+                std::cmp::Ordering::Equal
+            }
+        });
     }
 }

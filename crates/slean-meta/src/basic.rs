@@ -393,19 +393,19 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
         lean::whnf(self, e)
     }
     fn whnf_r(&mut self, e: Expr) -> MetaResult<Expr> {
-        lean::whnf_r(self, e)
+        self.with_transparency(TRANSPARENCY_REDUCIBLE, |m| m.whnf(e))
     }
     fn whnf_d(&mut self, e: Expr) -> MetaResult<Expr> {
-        lean::whnf_d(self, e)
+        self.with_transparency(TransparencyMode::Default, |m| m.whnf(e))
     }
     fn infer_type(&mut self, e: Expr) -> MetaResult<Expr> {
         lean::infer_type(self, e)
     }
     fn is_def_eq(&mut self, a: Expr, b: Expr) -> MetaResult<bool> {
-        lean::is_expr_def_eq(self, a, b)
+        crate::meta_basic::is_expr_def_eq(&mut self.reborrow(), a, b)
     }
     fn mk_fresh_level_mvar(&mut self) -> MetaResult<Level> {
-        lean::mk_fresh_level_mvar(self)
+        Ok(crate::meta_basic::mk_fresh_level_mvar(&mut self.reborrow()))
     }
     fn instantiate_mvars(&mut self, e: Expr) -> Expr {
         if !e.has_mvar() {
@@ -430,14 +430,14 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
         })
     }
     fn get_fvar_decl(&mut self, fvar_id: &FVarId) -> MetaResult<LocalDecl> {
-        lean::fvar_id_get_decl(self, fvar_id.clone())
+        crate::meta_basic::fvar_id_get_decl(&mut self.reborrow(), fvar_id)
     }
     fn get_fvar_local_decl(&mut self, fvar: &Expr) -> MetaResult<LocalDecl> {
         let id = fvar.fvar_id().clone();
         self.get_fvar_decl(&id)
     }
     fn get_mvar_decl(&mut self, id: &MVarId) -> MetaResult<MetavarDecl> {
-        lean::mvar_id_get_decl(self, id.clone())
+        crate::meta_basic::mvar_id_get_decl(&mut self.reborrow(), id)
     }
     fn with_mvar_context<R>(
         &mut self,

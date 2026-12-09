@@ -841,6 +841,155 @@ pub fn is_type(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
     }
 }
 
+/// `typeFormerTypeLevelQuick type`.
+pub fn type_former_type_level_quick(ty: &Expr) -> Option<Level> {
+    let mut t = ty;
+    loop {
+        match t.view() {
+            ExprView::ForallE { body, .. } => t = body,
+            ExprView::Sort { u } => return Some(u.clone()),
+            _ => return None,
+        }
+    }
+}
+
+/// `savingCache x`: `x` with the cache put back afterwards, whatever happens.
+fn saving_cache<R>(
+    m: &mut MetaM<'_>,
+    k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
+) -> MetaResult<R> {
+    let saved = m.with_state(|s| s.cache().clone());
+    let r = k(m);
+    m.state().update(|s| s.with_cache(saved));
+    r
+}
+
+/// `typeFormerTypeLevel type`: `u` when `type` is `Sort u` or `As → Sort u`.
+pub fn type_former_type_level(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<Option<Level>> {
+    if let Some(l) = type_former_type_level_quick(ty) {
+        return Ok(Some(l));
+    }
+    saving_cache(m, |m| tftl_go(m, ty.clone(), Vec::new()))
+}
+
+fn tftl_go(m: &mut MetaM<'_>, ty: Expr, xs: Vec<Expr>) -> MetaResult<Option<Level>> {
+    match ty.view() {
+        ExprView::Sort { u } => Ok(Some(u.clone())),
+        ExprView::ForallE {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        } => {
+            let d = lc::expr::instantiate_rev(binder_type, &LArray::from_vec(xs.clone()));
+            let id = m.mk_fresh_fvar_id();
+            let lctx = lean::local_context_mk_local_decl(
+                m.lctx().clone(),
+                id.clone(),
+                binder_name.clone(),
+                d,
+                binder_info,
+                0,
+            );
+            let b = body.clone();
+            m.with_lctx(lctx, |m| {
+                let mut xs = xs;
+                xs.push(Expr::fvar(id));
+                tftl_go(m, b, xs)
+            })
+        }
+        _ => {
+            let t = lc::expr::instantiate_rev(&ty, &LArray::from_vec(xs));
+            let t = m.whnf_d(t)?;
+            match t.view() {
+                ExprView::Sort { u } => Ok(Some(u.clone())),
+                ExprView::ForallE { .. } => tftl_go(m, t.clone(), Vec::new()),
+                _ => Ok(None),
+            }
+        }
+    }
+}
+
+/// `isTypeFormerType type`.
+pub fn is_type_former_type(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<bool> {
+    Ok(type_former_type_level(m, ty)?.is_some())
+}
+
+/// `isPropFormerType type`.
+pub fn is_prop_former_type(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<bool> {
+    Ok(type_former_type_level(m, ty)? == Some(Level::zero()))
+}
+
+/// `isTypeFormer e`.
+pub fn is_type_former(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
+    let t = m.infer_type(e.clone())?;
+    is_type_former_type(m, &t)
+}
+
+/// Whether `t` mentions one of the free variables `xs`.
+fn has_any_fvar_of(t: &Expr, xs: &[Expr]) -> bool {
+    if !t.has_fvar() {
+        return false;
+    }
+    match t.view() {
+        ExprView::Fvar { .. } => xs.iter().any(|x| x == t),
+        ExprView::App { r#fn, arg } => has_any_fvar_of(r#fn, xs) || has_any_fvar_of(arg, xs),
+        ExprView::Lam {
+            binder_type, body, ..
+        }
+        | ExprView::ForallE {
+            binder_type, body, ..
+        } => has_any_fvar_of(binder_type, xs) || has_any_fvar_of(body, xs),
+        ExprView::LetE {
+            r#type,
+            value,
+            body,
+            ..
+        } => has_any_fvar_of(r#type, xs) || has_any_fvar_of(value, xs) || has_any_fvar_of(body, xs),
+        ExprView::Mdata { expr, .. } => has_any_fvar_of(expr, xs),
+        ExprView::Proj { r#struct, .. } => has_any_fvar_of(r#struct, xs),
+        _ => false,
+    }
+}
+
+/// `arrowDomainsN n type`.
+pub fn arrow_domains_n(m: &mut MetaM<'_>, n: usize, ty: &Expr) -> MetaResult<LArray<Expr>> {
+    let ty0 = ty.clone();
+    m.forall_telescope_reducing_aux(ty.clone(), Some(n), false, false, |m, xs, _| {
+        if xs.len() != n {
+            return throw(
+                m,
+                m!(
+                    "type ",
+                    ty0.clone(),
+                    " does not have ",
+                    n.to_string(),
+                    " parameters"
+                ),
+            );
+        }
+        let mut types = Vec::with_capacity(xs.len());
+        for x in xs {
+            types.push(m.infer_type(x.clone())?);
+        }
+        for t in &types {
+            if has_any_fvar_of(t, xs) {
+                return throw(
+                    m,
+                    m!("unexpected dependent type ", t.clone(), " in ", ty0.clone()),
+                );
+            }
+        }
+        Ok(LArray::from_vec(types))
+    })
+}
+
+/// `inferArgumentTypesN n e`.
+pub fn infer_argument_types_n(m: &mut MetaM<'_>, n: usize, e: &Expr) -> MetaResult<LArray<Expr>> {
+    let t = m.infer_type(e.clone())?;
+    arrow_domains_n(m, n, &t)
+}
+
 /// `e.consumeMData`.
 fn consume_mdata(e: &Expr) -> &Expr {
     let mut e = e;
@@ -900,6 +1049,44 @@ pub mod exports {
     /// `getLevel type`.
     pub fn get_level(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<Level> {
         super::get_level(m, &ty)
+    }
+
+    /// `typeFormerTypeLevel type`.
+    pub fn type_former_type_level(
+        m: &mut MetaM<'_>,
+        ty: Expr,
+    ) -> MetaResult<lean_types::Option<Level>> {
+        super::type_former_type_level(m, &ty).map(lean_types::Option::from_option)
+    }
+
+    /// `isTypeFormerType type`.
+    pub fn is_type_former_type(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<bool> {
+        super::is_type_former_type(m, &ty)
+    }
+
+    /// `isPropFormerType type`.
+    pub fn is_prop_former_type(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<bool> {
+        super::is_prop_former_type(m, &ty)
+    }
+
+    /// `isTypeFormer e`.
+    pub fn is_type_former(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
+        super::is_type_former(m, &e)
+    }
+
+    /// `typeFormerTypeLevelQuick type`.
+    pub fn type_former_type_level_quick(ty: &Expr) -> lean_types::Option<Level> {
+        lean_types::Option::from_option(super::type_former_type_level_quick(ty))
+    }
+
+    /// `arrowDomainsN n type`.
+    pub fn arrow_domains_n(m: &mut MetaM<'_>, n: Nat, ty: Expr) -> MetaResult<LArray<Expr>> {
+        super::arrow_domains_n(m, n.to_small().unwrap_or(usize::MAX), &ty)
+    }
+
+    /// `inferArgumentTypesN n e`.
+    pub fn infer_argument_types_n(m: &mut MetaM<'_>, n: Nat, e: Expr) -> MetaResult<LArray<Expr>> {
+        super::infer_argument_types_n(m, n.to_small().unwrap_or(usize::MAX), &e)
     }
 
     /// `Expr.instantiateBetaRevRange e start stop args`.

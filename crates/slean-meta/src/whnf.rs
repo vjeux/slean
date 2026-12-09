@@ -78,8 +78,28 @@ fn with_transparency<R>(
     m.with_transparency(mode, k)
 }
 
+/// `Expr` constructor tags.
+const T_APP: u8 = 5;
+const T_LAM: u8 = 6;
+
+fn tag(e: &Expr) -> u8 {
+    e.as_obj().tag().unwrap_or(u8::MAX)
+}
+
 fn is_lambda(e: &Expr) -> bool {
-    matches!(e.view(), ExprView::Lam { .. })
+    tag(e) == T_LAM
+}
+
+/// `as.length == bs.length`, stopping at the shorter list.
+fn same_len<A: Value, B: Value>(a: &List<A>, b: &List<B>) -> bool {
+    let (mut i, mut j) = (a.iter(), b.iter());
+    loop {
+        match (i.next(), j.next()) {
+            (None, None) => return true,
+            (Some(_), Some(_)) => {}
+            _ => return false,
+        }
+    }
 }
 
 fn const_name(e: &Expr) -> Option<&Name> {
@@ -106,8 +126,8 @@ fn cval(c: &ConstantInfo) -> &lean_types::lean::declaration::ConstantVal {
     }
 }
 
-fn level_params_len(c: &ConstantInfo) -> usize {
-    cval(c).level_params().len()
+fn level_params_match(c: &ConstantInfo, us: &List<Level>) -> bool {
+    same_len(cval(c).level_params(), us)
 }
 
 fn const_info_name(c: &ConstantInfo) -> Name {
@@ -201,11 +221,7 @@ fn get_const_info_q(m: &mut MetaM<'_>, n: &Name, ignore: bool) -> MetaResult<Opt
     if ignore {
         Ok(find(m, n))
     } else {
-        Ok(
-            lc::meta::get_unfoldable_const::get_unfoldable_const_q(m, n.clone())?
-                .get()
-                .cloned(),
-        )
+        crate::get_unfoldable_const::get_unfoldable_const_q(m, n)
     }
 }
 
@@ -218,11 +234,7 @@ fn get_const_info_no_ex_q(
     if ignore {
         Ok(find(m, n))
     } else {
-        Ok(
-            lc::meta::get_unfoldable_const::get_unfoldable_const_no_ex_q(m, n.clone())?
-                .get()
-                .cloned(),
-        )
+        crate::get_unfoldable_const::get_unfoldable_const_no_ex_q(m, n)
     }
 }
 
@@ -413,7 +425,7 @@ fn reduce_rec(
     };
     let major_args = major.get_app_args();
     let lps = rec_val.to_constant_val().level_params();
-    if rec_lvls.len() != lps.len() {
+    if !same_len(rec_lvls, lps) {
         return Ok(None);
     }
     let rhs = lean::expr_instantiate_level_params(rule.rhs(), lps, rec_lvls);
@@ -636,6 +648,12 @@ pub fn whnf_easy_cases(
 ) -> MetaResult<Expr> {
     let mut e = e;
     loop {
+        // The common cases by constructor tag, before building a view.
+        match tag(&e) {
+            3 | 6 | 7 | 9 => return Ok(e),
+            4 | 5 | 8 | 11 => return k(m, e),
+            _ => {}
+        }
         match e.view() {
             ExprView::ForallE { .. }
             | ExprView::Lam { .. }
@@ -705,7 +723,7 @@ fn delta_beta_definition(
     rev_args: &LArray<Expr>,
     preserve_mdata: bool,
 ) -> MetaResult<Option<Expr>> {
-    if level_params_len(c) != lvls.len() {
+    if !level_params_match(c, lvls) {
         return Ok(None);
     }
     let val = instantiate_value_level_params(m, c, lvls.clone())?;
@@ -1186,11 +1204,7 @@ pub fn unfold_proj_inst_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr
     }
     let n = decl_name.clone();
     let Some(f_info) = with_transparency(m, TransparencyMode::Default, |m| {
-        Ok(
-            lc::meta::get_unfoldable_const::get_unfoldable_const_q(m, n.clone())?
-                .get()
-                .cloned(),
-        )
+        crate::get_unfoldable_const::get_unfoldable_const_q(m, &n)
     })?
     else {
         return Ok(None);
@@ -1271,7 +1285,7 @@ pub fn unfold_definition_q(m: &mut MetaM<'_>, e: &Expr, ignore: bool) -> MetaRes
             let Some(f_info) = get_const_info_q(m, decl_name, ignore)? else {
                 return unfold_proj_inst_when_instances_q(m, e);
             };
-            if level_params_len(&f_info) != f_lvls.len() {
+            if !level_params_match(&f_info, f_lvls) {
                 return Ok(None);
             }
             if option_flags(m) & FLAG_SMART_UNFOLDING == 0 {
@@ -1352,7 +1366,7 @@ pub fn unfold_definition_q(m: &mut MetaM<'_>, e: &Expr, ignore: bool) -> MetaRes
                 }
                 return Ok(None);
             }
-            if level_params_len(&cinfo) != lvls.len() {
+            if !level_params_match(&cinfo, lvls) {
                 return Ok(None);
             }
             let v = instantiate_value_level_params(m, &cinfo, lvls.clone())?;
@@ -1538,8 +1552,45 @@ fn reduce_bin_nat_pred(
     Ok(Some(Expr::r#const(n.clone(), List::nil())))
 }
 
+/// The hashes of the names `reduceNat?` reduces, to reject other heads without comparing names.
+fn nat_op_hashes() -> &'static [u64] {
+    static H: std::sync::OnceLock<Vec<u64>> = std::sync::OnceLock::new();
+    H.get_or_init(|| {
+        [
+            &N_NAT_SUCC,
+            &N_NAT_ADD,
+            &N_NAT_SUB,
+            &N_NAT_MUL,
+            &N_NAT_DIV,
+            &N_NAT_MOD,
+            &N_NAT_POW,
+            &N_NAT_GCD,
+            &N_NAT_BEQ,
+            &N_NAT_BLE,
+            &N_NAT_LAND,
+            &N_NAT_LOR,
+            &N_NAT_XOR,
+            &N_NAT_SHIFT_LEFT,
+            &N_NAT_SHIFT_RIGHT,
+        ]
+        .iter()
+        .map(|n| n.get().hash())
+        .collect()
+    })
+}
+
 /// `reduceNat? e`.
 pub fn reduce_nat_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
+    if tag(e) != T_APP {
+        return Ok(None);
+    }
+    let head = e.get_app_fn();
+    let ExprView::Const { decl_name, .. } = head.view() else {
+        return Ok(None);
+    };
+    if !nat_op_hashes().contains(&decl_name.hash()) {
+        return Ok(None);
+    }
     let ExprView::App { r#fn, arg } = e.view() else {
         return Ok(None);
     };
