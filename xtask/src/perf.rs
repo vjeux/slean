@@ -45,6 +45,9 @@ struct PerfArgs {
     /// The slean binary (default: build `slean` in release mode).
     #[arg(long)]
     slean: Option<PathBuf>,
+    /// Only measure slean (a comparison of slean builds by instructions needs no reference runs).
+    #[arg(long)]
+    slean_only: bool,
     /// Only measure the reference.
     #[arg(long)]
     reference_only: bool,
@@ -182,12 +185,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if !git(&["status", "--porcelain", "--untracked-files=no"]).is_empty() {
         commit.push_str("-dirty");
     }
-    let mut report = perf::measure(
+    let mut report = perf::measure_sides(
         &ctx,
         &items,
         a.runs,
         &commit,
         perf::describe_machine(a.machine_id),
+        !a.slean_only,
     )?;
     // Port progress of the measured slean (the share of Lean's implementation in Rust).
     if let Some(sl) = &ctx.slean {

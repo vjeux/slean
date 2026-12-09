@@ -14,7 +14,8 @@ pub const USAGE: &str = "  batch-check [--force] [--asan] [--full] [--mathlib] [
       too) and run lean-tests-smoke with it (--full: all of lean-tests) at -j N (default 4:
       memcheck costs about 2x time and 1.5 GB per Mathlib import). Fails on any memory report or
       failing item; records what it checked in the oracle's work directory. After the memcheck
-      smoke, `oracle lean-bench` with the normal build, and `oracle mathlib-modules -j 20` every 3
+      smoke, `oracle lean-bench` with the normal build and its instructions against the previous
+      run (`xtask perf --slean-only`; over +2% is flagged), and `oracle mathlib-modules -j 20` every 3
       batches and 3 hours, whichever comes later (--mathlib: now). New batches are listed, so a
       failure goes to its owners.
 ";
@@ -160,6 +161,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .unwrap_or(0);
     let mut mathlib_batches = previous["mathlib_batches"].as_u64().unwrap_or(0) as usize;
     let mut mathlib_unix = previous["mathlib_unix"].as_u64().unwrap_or(0);
+    // The instruction measurements this run wrote (the next run compares against them).
+    let mut perf_out: Option<String> = previous["perf_file"].as_str().map(String::from);
     // After landing (spec 004 FR2, DEC-3): lean-bench with the normal build every time, and
     // Mathlib every few batches or every few hours, whichever comes later.
     if !asan && corpus == "lean-tests-smoke" {
@@ -182,6 +185,79 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             if lb.success() { "ok" } else { "FAILED" }
         ));
         failed |= !lb.success();
+        // Instructions per lean-bench program with this build, against the previous
+        // batch-check's (spec 040 FR18): a program more than +2% up is flagged, with the batches
+        // this run is the first to check (their owners get it).
+        let perf_dir = work_dir(None).join("batch-perf");
+        std::fs::create_dir_all(&perf_dir).map_err(|e| e.to_string())?;
+        let perf_file = perf_dir.join(format!("{commit}.json"));
+        let perf_s = perf_file.to_string_lossy().to_string();
+        let p = xtask(&[
+            "perf",
+            "--corpus",
+            "lean-bench",
+            "--runs",
+            "1",
+            "--slean-only",
+            "--no-write",
+            "--busy-ok",
+            "--slean",
+            &normal_s,
+            "--out",
+            &perf_s,
+        ])?;
+        if p.success() {
+            let now_instr = read_instructions(&perf_file);
+            match previous["perf_file"].as_str() {
+                Some(prev) if std::path::Path::new(prev).is_file() => {
+                    let prev_instr = read_instructions(std::path::Path::new(prev));
+                    let deltas = instruction_deltas(&prev_instr, &now_instr);
+                    let flagged: Vec<&Delta> = deltas
+                        .iter()
+                        .filter(|d| d.percent > FLAG_PERCENT)
+                        .collect();
+                    for d in &deltas {
+                        println!(
+                            "instructions: {} {:.2} G -> {:.2} G ({:+.2}%){}",
+                            d.id,
+                            d.before as f64 / 1e9,
+                            d.after as f64 / 1e9,
+                            d.percent,
+                            if d.percent > FLAG_PERCENT {
+                                "  FLAG"
+                            } else {
+                                ""
+                            }
+                        );
+                    }
+                    summaries.push(format!(
+                        "lean-bench instructions against {}: {} program(s) compared, {} over +{FLAG_PERCENT}%{}",
+                        previous["commit"].as_str().unwrap_or("?"),
+                        deltas.len(),
+                        flagged.len(),
+                        if flagged.is_empty() {
+                            String::new()
+                        } else {
+                            format!(
+                                ": {}",
+                                flagged
+                                    .iter()
+                                    .map(|d| format!("{} {:+.1}%", d.id, d.percent))
+                                    .collect::<Vec<_>>()
+                                    .join(", ")
+                            )
+                        }
+                    ));
+                }
+                _ => summaries.push(format!(
+                    "lean-bench instructions: {} program(s) measured (no previous batch-check to compare with)",
+                    now_instr.len()
+                )),
+            }
+            perf_out = Some(perf_s);
+        } else {
+            summaries.push("lean-bench instructions: FAILED to measure".to_string());
+        }
         if flag("--mathlib") || mathlib_due(batches.len(), mathlib_batches, now, mathlib_unix) {
             let mm = xtask(&[
                 "oracle",
@@ -221,6 +297,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             "reports": reports,
             "mathlib_batches": mathlib_batches,
             "mathlib_unix": mathlib_unix,
+            "perf_file": perf_out,
         }))
         .map_err(|e| e.to_string())?,
     )
@@ -240,6 +317,61 @@ pub const MATHLIB_EVERY_SECS: u64 = 3 * 3600;
 /// Whether the per-batch Mathlib run is due.
 pub fn mathlib_due(batches: usize, last_batches: usize, now: u64, last_unix: u64) -> bool {
     batches >= last_batches + MATHLIB_EVERY_BATCHES && now >= last_unix + MATHLIB_EVERY_SECS
+}
+
+/// A program whose instructions grew more than this (percent) since the previous batch-check is
+/// flagged to the owners of the batches in between (spec 040 FR18).
+pub const FLAG_PERCENT: f64 = 2.0;
+
+/// One program's instructions in two batch-checks.
+#[derive(Debug, PartialEq)]
+pub struct Delta {
+    pub id: String,
+    pub before: u64,
+    pub after: u64,
+    pub percent: f64,
+}
+
+/// slean's instructions per program in an `xtask perf --out` report.
+pub fn read_instructions(path: &std::path::Path) -> std::collections::BTreeMap<String, u64> {
+    let v: serde_json::Value = std::fs::read_to_string(path)
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default();
+    v["items"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|i| {
+            let n = i["slean"]["instructions"].as_u64()?;
+            (n > 0).then(|| (i["id"].as_str().unwrap_or("?").to_string(), n))
+        })
+        .collect()
+}
+
+/// The programs measured both times, with their change, largest increase first.
+pub fn instruction_deltas(
+    before: &std::collections::BTreeMap<String, u64>,
+    after: &std::collections::BTreeMap<String, u64>,
+) -> Vec<Delta> {
+    let mut out: Vec<Delta> = after
+        .iter()
+        .filter_map(|(id, &a)| {
+            let &b = before.get(id)?;
+            Some(Delta {
+                id: id.clone(),
+                before: b,
+                after: a,
+                percent: (a as f64 - b as f64) * 100.0 / b as f64,
+            })
+        })
+        .collect();
+    out.sort_by(|x, y| {
+        y.percent
+            .partial_cmp(&x.percent)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    out
 }
 
 #[cfg(test)]
@@ -262,5 +394,41 @@ mod tests {
         assert!(!mathlib_due(32, 30, 10 * h, 6 * h), "too few batches");
         assert!(!mathlib_due(40, 30, 8 * h, 6 * h), "too soon");
         assert!(mathlib_due(3, 0, 4 * h, 0));
+    }
+
+    /// spec 040 FR18: instructions are compared program by program with the previous
+    /// batch-check; more than +2% is flagged, a program measured only once is not compared.
+    #[test]
+    fn instruction_deltas_flag_programs_over_two_percent() {
+        let before = std::collections::BTreeMap::from([
+            ("a".to_string(), 100_000u64),
+            ("b".to_string(), 100_000),
+            ("gone".to_string(), 5),
+        ]);
+        let after = std::collections::BTreeMap::from([
+            ("a".to_string(), 101_000u64),
+            ("b".to_string(), 125_000),
+            ("new".to_string(), 7),
+        ]);
+        let d = instruction_deltas(&before, &after);
+        assert_eq!(d.len(), 2);
+        assert_eq!((d[0].id.as_str(), d[0].percent), ("b", 25.0));
+        let flagged: Vec<&str> = d
+            .iter()
+            .filter(|x| x.percent > FLAG_PERCENT)
+            .map(|x| x.id.as_str())
+            .collect();
+        assert_eq!(flagged, vec!["b"]);
+        // The report format `xtask perf --out` writes.
+        let path = std::env::temp_dir().join(format!("slean-deltas-{}.json", std::process::id()));
+        std::fs::write(
+            &path,
+            r#"{"items":[{"id":"x","slean":{"instructions":42}},{"id":"y","slean":null}]}"#,
+        )
+        .unwrap();
+        let m = read_instructions(&path);
+        assert_eq!(m.get("x"), Some(&42));
+        assert_eq!(m.len(), 1);
+        let _ = std::fs::remove_file(&path);
     }
 }

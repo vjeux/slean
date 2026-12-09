@@ -302,6 +302,20 @@ pub fn measure(
     commit: &str,
     machine: Machine,
 ) -> Result<PerfReport, String> {
+    measure_sides(ctx, items, runs, commit, machine, true)
+}
+
+/// [`measure`], measuring the reference only when `reference` (`xtask perf --slean-only`: a
+/// slean-against-slean comparison, such as batch-check's instruction deltas, needs no reference
+/// runs).
+pub fn measure_sides(
+    ctx: &Ctx,
+    items: &[(String, Item)],
+    runs: u32,
+    commit: &str,
+    machine: Machine,
+    measure_reference: bool,
+) -> Result<PerfReport, String> {
     // The oracle decides which sides may be compared.
     let jobs: Vec<crate::pool::Job<&Item>> = items
         .iter()
@@ -319,8 +333,10 @@ pub fn measure(
     let mut measured: Vec<[bool; 2]> = vec![];
     for ((corpus_name, item), res) in items.iter().zip(&checked) {
         let mut notes = vec![];
-        let reference = measurable(item) && res.reference_ok == Some(true);
-        if !reference {
+        let reference = measure_reference && measurable(item) && res.reference_ok == Some(true);
+        if !measure_reference {
+            notes.push("reference not measured: --slean-only".to_string());
+        } else if !reference {
             notes.push(format!(
                 "reference not measured: it does not meet the item's expectation: {}",
                 res.reference_detail
