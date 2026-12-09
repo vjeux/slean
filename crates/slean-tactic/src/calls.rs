@@ -1328,3 +1328,68 @@ pub fn with_at_least_transparency<R>(
         x(m)
     }
 }
+
+/// The `ConstantVal` of any constant.
+pub fn constant_info_val(
+    info: &lean_types::lean::declaration::ConstantInfo,
+) -> lean_types::lean::declaration::ConstantVal {
+    use lean_types::lean::declaration::ConstantInfoView;
+    match info.view() {
+        ConstantInfoView::AxiomInfo { val } => val.view().to_constant_val.clone(),
+        ConstantInfoView::DefnInfo { val } => val.view().to_constant_val.clone(),
+        ConstantInfoView::ThmInfo { val } => val.view().to_constant_val.clone(),
+        ConstantInfoView::OpaqueInfo { val } => val.view().to_constant_val.clone(),
+        ConstantInfoView::QuotInfo { val } => val.view().to_constant_val.clone(),
+        ConstantInfoView::InductInfo { val } => val.view().to_constant_val.clone(),
+        ConstantInfoView::CtorInfo { val } => val.view().to_constant_val.clone(),
+        ConstantInfoView::RecInfo { val } => val.view().to_constant_val.clone(),
+        _ => unreachable!(),
+    }
+}
+
+/// `findLocalDeclDependsOn localDecl fvarIds.contains`.
+pub fn find_local_decl_depends_on_any(
+    m: &mut MetaM<'_>,
+    d: &LocalDecl,
+    fvar_ids: &[FVarId],
+) -> MetaResult<bool> {
+    let set: std::collections::HashSet<FVarId> = fvar_ids.iter().cloned().collect();
+    let set = std::rc::Rc::new(set);
+    let pf_obj = Closure::from_fn(1, move |mut args| {
+        let f = FVarId::from_obj(args.pop().expect("one argument"));
+        Obj::boxed(set.contains(&f) as usize)
+    });
+    let pm = Closure::from_fn(1, |_| Obj::boxed(0));
+    let (monad, mctx) = meta_instances();
+    let act: Obj = mctx_calls::find_local_decl_depends_on(
+        monad,
+        mctx,
+        d.clone(),
+        pf_obj.into_obj(),
+        pm.into_obj(),
+        true,
+    );
+    run_meta::<lean_obj::Obj>(m, act).map(|b| b.unbox() == Some(1))
+}
+
+/// `localDecl.fvarId`.
+pub fn local_decl_fvar_id(d: &LocalDecl) -> FVarId {
+    use lean_types::lean::local_context::LocalDeclView;
+    match d.view() {
+        LocalDeclView::Cdecl { fvar_id, .. } | LocalDeclView::Ldecl { fvar_id, .. } => {
+            fvar_id.clone()
+        }
+        _ => unreachable!(),
+    }
+}
+
+/// A small `Nat` as a `usize` (indices and counts).
+pub fn nat_to_usize(n: &lean_obj::Nat) -> usize {
+    n.to_small().unwrap_or(usize::MAX)
+}
+
+/// `default : FVarId`.
+pub fn default_fvar_id() -> FVarId {
+    use lean_types::lean::expr::FVarIdApi;
+    FVarId::mk(crate::names::anonymous())
+}

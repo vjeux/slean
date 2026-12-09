@@ -221,6 +221,10 @@ Init.Syntax
 Lean.Declaration
 Lean.Meta.Tactic.ElimInfo
 Lean.Elab.Tactic.Induction
+Lean.Elab.Tactic.RCases
+Lean.Elab.Tactic.Ext
+Lean.Meta.Tactic.Ext
+Lean.Meta.GeneralizeVars
 Lean.Meta.Tactic.Rfl
 Lean.Meta.Tactic.Symm
 Lean.Meta.Tactic.Delta

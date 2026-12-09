@@ -7,6 +7,7 @@ pub mod clear;
 pub mod contradiction;
 pub mod delta;
 pub mod elim_info;
+pub mod ext;
 pub mod f_var_subst;
 pub mod grind;
 pub mod injection;

@@ -77,6 +77,8 @@ pub fn init_ports() {
         elab::tactic::congr::init();
         elab::tactic::decide::init();
         elab::tactic::conv::lets::init();
+        elab::tactic::rcases::init();
+        elab::tactic::ext::init();
         meta::tactic::expose_names::init();
     });
 }
