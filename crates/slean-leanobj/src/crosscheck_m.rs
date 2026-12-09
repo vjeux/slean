@@ -240,9 +240,10 @@ pub unsafe fn monadic_unless(
     if !port::checked(module) {
         return port();
     }
-    match port::plan() {
+    match port::plan_for(function) {
         port::Plan::Only(port::Side::Port) => return port(),
         port::Plan::Only(port::Side::Lean) => return lean(),
+        port::Plan::Skip => return port::as_side(port::Side::Lean, lean),
         port::Plan::Compare => {}
     }
     let call = CALLS.fetch_add(1, Ordering::Relaxed);
@@ -298,6 +299,12 @@ pub unsafe fn monadic_cells(
 ) -> *mut lean_object {
     if !port::checked(module) {
         return port();
+    }
+    match port::plan_for(function) {
+        port::Plan::Only(port::Side::Port) => return port(),
+        port::Plan::Only(port::Side::Lean) => return lean(),
+        port::Plan::Skip => return port::as_side(port::Side::Lean, lean),
+        port::Plan::Compare => {}
     }
     // SAFETY: `restored` are live references (the caller's contract) or placeholders, which
     // `live_refs` drops. Each restored cell is held by a reference of ours until its final state is

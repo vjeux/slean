@@ -79,6 +79,9 @@ pub enum Plan {
     Compare,
     /// Run one side only: the call is nested in a compared call's run of that side.
     Only(Side),
+    /// Run the original alone, nested calls included: an outermost call that is not sampled
+    /// ([`plan_for`]).
+    Skip,
 }
 
 /// The plan for a call of a checked entry point (spec 002 FR10): compared at the outermost
@@ -90,6 +93,60 @@ pub fn plan() -> Plan {
     match SIDE.with(|s| s.get()) {
         Some(side) => Plan::Only(side),
         None => Plan::Compare,
+    }
+}
+
+/// Whether call `n` (from 0) of a checked function is compared: the first `first` calls, then
+/// every `every`th (spec 002 FR12).
+pub fn sampled(n: u64, first: u64, every: u64) -> bool {
+    n < first || (every != 0 && (n - first) % every == 0)
+}
+
+/// `SLEAN_RUST_CHECK_SAMPLE`: `first,every` (default `100,100`), or `all` for every call.
+fn sample_rate() -> Option<(u64, u64)> {
+    static RATE: OnceLock<Option<(u64, u64)>> = OnceLock::new();
+    *RATE.get_or_init(|| {
+        let v = std::env::var("SLEAN_RUST_CHECK_SAMPLE").ok();
+        match v.as_deref().map(str::trim) {
+            Some("all") => None,
+            Some(v) => Some(
+                v.split_once(',')
+                    .and_then(|(a, b)| Some((a.trim().parse().ok()?, b.trim().parse().ok()?)))
+                    .unwrap_or((100, 100)),
+            ),
+            None => Some((100, 100)),
+        }
+    })
+}
+
+/// Calls of each checked function so far, by the address of its name.
+static SAMPLE_COUNTS: std::sync::Mutex<Option<crate::fx::FxHashMap<usize, u64>>> =
+    std::sync::Mutex::new(None);
+
+/// The plan for a call of checked `function`: [`plan`], and at the outermost level a comparison
+/// only for sampled calls (spec 002 FR12); the others run the original alone, nested calls
+/// included ([`Plan::Skip`]), as check mode returns the original's results anyway.
+pub fn plan_for(function: &str) -> Plan {
+    let p = plan();
+    if p != Plan::Compare {
+        return p;
+    }
+    let Some((first, every)) = sample_rate() else {
+        return Plan::Compare;
+    };
+    let n = {
+        let mut m = SAMPLE_COUNTS.lock().unwrap_or_else(|e| e.into_inner());
+        let c = m
+            .get_or_insert_with(crate::fx::FxHashMap::default)
+            .entry(function.as_ptr() as usize)
+            .or_insert(0);
+        *c += 1;
+        *c - 1
+    };
+    if sampled(n, first, every) {
+        Plan::Compare
+    } else {
+        Plan::Skip
     }
 }
 
@@ -522,9 +579,10 @@ pub fn object(
     if !checked(module) {
         return rust();
     }
-    match plan() {
+    match plan_for(function) {
         Plan::Only(Side::Port) => return rust(),
         Plan::Only(Side::Lean) => return lean(),
+        Plan::Skip => return as_side(Side::Lean, lean),
         Plan::Compare => {}
     }
     let call = CALLS.fetch_add(1, Ordering::Relaxed);
@@ -582,9 +640,10 @@ pub fn scalar<T: PartialEq + std::fmt::Debug>(
     if !checked(module) {
         return rust();
     }
-    match plan() {
+    match plan_for(function) {
         Plan::Only(Side::Port) => return rust(),
         Plan::Only(Side::Lean) => return lean(),
+        Plan::Skip => return as_side(Side::Lean, lean),
         Plan::Compare => {}
     }
     let call = CALLS.fetch_add(1, Ordering::Relaxed);
@@ -1281,7 +1340,7 @@ mod plan_tests {
             return;
         }
         match plan() {
-            Plan::Only(_) => nested(d - 1, calls),
+            Plan::Only(_) | Plan::Skip => nested(d - 1, calls),
             Plan::Compare => {
                 as_side(Side::Port, || nested(d - 1, calls));
                 as_side(Side::Lean, || nested(d - 1, calls));
@@ -1291,6 +1350,31 @@ mod plan_tests {
 
     /// spec 002 FR10: nested checked calls run one side only, so checking costs two runs of the
     /// outermost call, not 2^depth; the side is restored after each run, unwinding included.
+    /// spec 002 FR12: a checked function's first calls are compared, then every `every`th; the
+    /// count is per function, and the others run the original alone.
+    #[test]
+    fn check_mode_samples_calls_per_function() {
+        assert!((0..100).all(|n| super::sampled(n, 100, 100)));
+        assert!(!(101..200).any(|n| super::sampled(n, 100, 100)));
+        assert!(super::sampled(100, 100, 100) && super::sampled(200, 100, 100));
+        assert!((0..1000).all(|n| super::sampled(n, 0, 1)), "every call");
+        let compared = |f: &str, calls: u64| {
+            (0..calls)
+                .filter(|_| super::plan_for(f) == Plan::Compare)
+                .count()
+        };
+        // Default rate (the variable is unset in tests): 100, then every 100th.
+        assert_eq!(compared("sampled_f", 250), 102);
+        assert_eq!(
+            compared("sampled_g", 50),
+            50,
+            "each function counts its own calls"
+        );
+        as_side(Side::Port, || {
+            assert_eq!(super::plan_for("sampled_f"), Plan::Only(Side::Port))
+        });
+    }
+
     #[test]
     fn nested_checked_calls_run_one_side() {
         let mut calls = 0;
