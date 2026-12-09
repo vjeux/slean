@@ -2104,3 +2104,194 @@ pub fn throw_type_mismatch_error(
         Some(f) => lean_calls::lean::meta::check::throw_app_type_mismatch(m, f, e),
     }
 }
+
+/// `withLCtx lctx {} x` in `TermElabM`: `x` in the local context `lctx` with no local instances.
+fn with_lctx_no_insts<T>(
+    m: &mut TermM<'_>,
+    lctx: lean_types::lean::local_context::LocalContext,
+    x: impl FnOnce(&mut TermM<'_>) -> TermResult<T>,
+) -> TermResult<T> {
+    use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
+    let meta_ctx = MetaContextApi::with_local_instances(
+        MetaContextApi::with_lctx(m.inner().ctx().clone(), lctx),
+        LArray::new(),
+    );
+    with_meta_ctx(m, &meta_ctx, x)
+}
+
+fn text_md(s: &str) -> MessageData {
+    lean_calls::lean::message::string_to_message_data(LString::new(s))
+}
+
+fn line_md() -> MessageData {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    lean_calls::lean::message::of_format(Format::line())
+}
+
+static ELAB_SYNTH_PLACEHOLDER: LeanLazy<Name> =
+    LeanLazy::new(|| crate::options::name_of(&["Elab", "synthPlaceholder"]));
+
+/// `MVarErrorInfo.logError info extraMsg?`: the error for an unassigned metavariable (an implicit
+/// argument, a placeholder or a custom message), with the argument name when known.
+pub fn mvar_error_info_log_error(
+    m: &mut TermM<'_>,
+    info: lean_types::lean::elab::term::term_elab_m::MVarErrorInfo,
+    extra_msg_q: LOption<MessageData>,
+) -> TermResult<()> {
+    use lean_calls::lean::elab::synthetic_m_vars::term_log_error_at;
+    use lean_types::lean::elab::term::term_elab_m::{MVarErrorInfoApi, MVarErrorKindView};
+    let mvar_id = info.mvar_id().clone();
+    let r = info.r#ref().clone();
+    let append_extra = |msg: MessageData| match extra_msg_q.get() {
+        None => msg,
+        Some(extra) => lean_calls::lean::message::compose_preserving_kind(msg, extra.clone()),
+    };
+    let add_arg_name = |m: &mut TermM<'_>, msg: MessageData, extra: &str| -> MessageData {
+        let names = m.with_state(|s| s.mvar_arg_names().clone());
+        match tree_get(&names, mvar_id.as_obj(), mvar_id_cmp) {
+            None => msg,
+            Some(arg_name) => {
+                let arg_name = Name::cast_ref(arg_name).clone();
+                if lean_calls::init::prelude::has_macro_scopes(&arg_name) {
+                    msg
+                } else {
+                    MessageData::compose(
+                        MessageData::compose(msg, text_md(extra)),
+                        MessageData::compose(
+                            MessageData::compose(
+                                text_md(" `"),
+                                lean_calls::lean::message::of_name(arg_name),
+                            ),
+                            text_md("`"),
+                        ),
+                    )
+                }
+            }
+        }
+    };
+    let context = |msg: MessageData| {
+        MessageData::compose(
+            MessageData::compose(
+                MessageData::compose(MessageData::compose(msg, line_md()), text_md("context:")),
+                line_md(),
+            ),
+            MessageData::of_goal(mvar_id.clone()),
+        )
+    };
+    match info.kind().view() {
+        MVarErrorKindView::ImplicitArg { lctx, ctx } => {
+            let (lctx, app) = (lctx.clone(), ctx.clone());
+            with_lctx_no_insts(m, lctx, |m| {
+                let app =
+                    lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, app)?;
+                let msg = add_arg_name(
+                    m,
+                    text_md("don't know how to synthesize implicit argument"),
+                    "",
+                );
+                let msg = MessageData::compose(
+                    msg,
+                    lean_calls::lean::message::indent_expr(
+                        lean_calls::lean::expr::set_app_pp_explicit_for_exposing_m_vars(app),
+                    ),
+                );
+                term_log_error_at(m, &r, append_extra(context(msg)))?;
+                Ok(())
+            })
+        }
+        MVarErrorKindView::Hole => {
+            let msg = add_arg_name(
+                m,
+                text_md("don't know how to synthesize placeholder"),
+                " for argument",
+            );
+            let msg = MessageData::tagged(
+                ELAB_SYNTH_PLACEHOLDER.get().clone(),
+                append_extra(context(msg)),
+            );
+            term_log_error_at(m, &r, msg)?;
+            Ok(())
+        }
+        MVarErrorKindView::Custom { msg_data } => {
+            term_log_error_at(m, &r, append_extra(msg_data.clone()))?;
+            Ok(())
+        }
+        _ => unreachable!(),
+    }
+}
+
+/// `logUnassignedUsingErrorInfos pendingMVarIds extraMsg?`: the errors of the error infos whose
+/// metavariables depend on a pending one (only when no error was logged before); whether there
+/// were any.
+pub fn log_unassigned_using_error_infos(
+    m: &mut TermM<'_>,
+    pending_mvar_ids: &LArray<MVarId>,
+    extra_msg_q: LOption<MessageData>,
+) -> TermResult<bool> {
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::elab::term::term_elab_m::MVarErrorInfoApi;
+    if pending_mvar_ids.is_empty() {
+        return Ok(false);
+    }
+    let name_eq = |a: &MVarId, b: &MVarId| {
+        <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(a.as_obj(), b.as_obj())
+    };
+    let has_other_errors = m
+        .inner()
+        .inner()
+        .with_state(|s| lean_calls::lean::message::has_errors(s.messages()));
+    let mut has_new_errors = false;
+    let mut already_visited: Vec<MVarId> = Vec::new();
+    let mut errors = Vec::new();
+    let infos = m.with_state(|s| s.mvar_error_infos().clone());
+    for info in infos.iter() {
+        let mvar_id = info.mvar_id().clone();
+        if already_visited.iter().any(|v| name_eq(v, &mvar_id)) {
+            continue;
+        }
+        already_visited.push(mvar_id.clone());
+        let deps = lean_calls::lean::meta::collect_m_vars::get_m_vars(
+            m.inner_mut(),
+            lean_calls::lean::expr::mk_m_var(mvar_id),
+        )?;
+        if deps
+            .iter()
+            .any(|d| pending_mvar_ids.iter().any(|p| name_eq(p, d)))
+        {
+            if !has_other_errors {
+                errors.push(info.clone());
+            }
+            has_new_errors = true;
+        }
+    }
+    for error in errors {
+        let mvar_id = error.mvar_id().clone();
+        let extra = extra_msg_q.clone();
+        with_mvar_context(m, &mvar_id, |m| mvar_error_info_log_error(m, error, extra))?;
+    }
+    Ok(has_new_errors)
+}
+
+/// `LevelMVarErrorInfo.logError info`: the error for unassigned universe metavariables, with
+/// them exposed in the expression.
+pub fn level_mvar_error_info_log_error(
+    m: &mut TermM<'_>,
+    info: lean_types::lean::elab::term::term_elab_m::LevelMVarErrorInfo,
+) -> TermResult<()> {
+    use lean_types::lean::elab::term::term_elab_m::LevelMVarErrorInfoApi;
+    let lctx = info.lctx().clone();
+    with_lctx_no_insts(m, lctx, |m| {
+        let e = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(
+            m,
+            info.expr().clone(),
+        )?;
+        let e2 = lean_calls::lean::elab::term::term_elab_m::expose_level_m_vars(m.inner_mut(), e)?;
+        let msg = match info.msg_data_q().get() {
+            Some(msg) => msg.clone(),
+            None => text_md("don't know how to synthesize universe level metavariables"),
+        };
+        let msg = MessageData::compose(msg, lean_calls::lean::message::indent_expr(e2));
+        lean_calls::lean::elab::synthetic_m_vars::term_log_error_at(m, info.r#ref(), msg)?;
+        Ok(())
+    })
+}
