@@ -50,6 +50,7 @@ pub fn entry_points() -> Vec<*const ()> {
         l_SleanCore_namePHashMapInsert as *const (),
         l_SleanCore_namePHashMapErase as *const (),
         l_SleanCore_namePHashMapFind as *const (),
+        l_SleanCore_namePHashMapAlter as *const (),
         l_SleanCore_nameSMapInsert as *const (),
         l_SleanCore_nameSMapSwitch as *const (),
         l_SleanCore_nameSMapFind as *const (),
@@ -142,6 +143,25 @@ pub unsafe extern "C" fn l_SleanCore_namePHashMapFind(_alpha: Obj, m: Obj, k: Ob
                 .find(ffi::borrow(&k))
                 .map(|v| ffi::into_raw(v.clone())),
         )
+    }
+}
+
+/// `fun (m : PersistentHashMap Name α) (k : Name) (f : Option α → Option α) => m.alter k f`
+/// through the safe twin (all owned).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanCore_namePHashMapAlter(_alpha: Obj, m: Obj, k: Obj, f: Obj) -> Obj {
+    use lean_containers::PersistentHashMapExt;
+    use lean_obj::{closure::Closure, ffi};
+    use lean_types::OptionApi;
+    type LOption = lean_types::Option<lean_obj::Obj>;
+    // SAFETY: the three arguments are owned Lean values of the declared types.
+    unsafe {
+        let f: Closure = ffi::from_raw(f);
+        let m = ffi::from_raw::<PMap>(m).alter(ffi::from_raw(k), move |o| {
+            let r = f.apply1(LOption::from_option(o).into_obj());
+            LOption::from_obj(r).get().cloned()
+        });
+        ffi::into_raw(m)
     }
 }
 
@@ -267,24 +287,43 @@ pub unsafe extern "C" fn l_SleanCore_pArrayGet(_alpha: Obj, t: Obj, i: Obj) -> O
     }
 }
 
+type RBNodeT = lean_types::lean::data::rb_map::RBNode<Name, lean_obj::Obj>;
+
+/// `RBMap.insert` (`Name.quickCmp`) through the safe twin (lean-containers; all owned).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn l_SleanCore_nameRBMapInsert(t: Obj, k: Obj, v: Obj) -> Obj {
-    unsafe { crate::data::rbmap::insert(crate::name::quick_cmp, t, k, v) }
+    use lean_containers::{RBMapExt, name::quick_cmp};
+    use lean_obj::ffi;
+    // SAFETY: the three arguments are owned Lean values of the declared types.
+    unsafe {
+        ffi::into_raw(ffi::from_raw::<RBNodeT>(t).insert(
+            quick_cmp,
+            ffi::from_raw(k),
+            ffi::from_raw(v),
+        ))
+    }
 }
 
+/// `RBMap.erase` through the safe twin (`t` owned, `k` borrowed).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn l_SleanCore_nameRBMapErase(t: Obj, k: Obj) -> Obj {
-    unsafe { crate::data::rbmap::erase(crate::name::quick_cmp, k, t) }
+    use lean_containers::{RBMapExt, name::quick_cmp};
+    use lean_obj::ffi;
+    // SAFETY: `t` is an owned map, `k` a borrowed name alive for the call.
+    unsafe { ffi::into_raw(ffi::from_raw::<RBNodeT>(t).erase(quick_cmp, ffi::borrow(&k))) }
 }
 
+/// `RBMap.find?` through the safe twin (borrowed).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn l_SleanCore_nameRBMapFind(t: Obj, k: Obj) -> Obj {
+    use lean_containers::{RBMapExt, name::quick_cmp};
+    use lean_obj::ffi;
+    // SAFETY: both arguments are borrowed Lean values of the declared types, alive for the call.
     unsafe {
         option(
-            crate::data::rbmap::find(crate::name::quick_cmp, t, k).map(|v| {
-                lean_inc(v);
-                v
-            }),
+            ffi::borrow::<RBNodeT>(&t)
+                .find(quick_cmp, ffi::borrow(&k))
+                .map(|v| ffi::into_raw(v.clone())),
         )
     }
 }

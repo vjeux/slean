@@ -11,6 +11,7 @@
 //!   (Lean/Data/PersistentArray.lean).
 //! - [`TreeMapExt`], [`TreeSetExt`]: `Std.TreeMap`/`Std.TreeSet` (Std/Data/DTreeMap/Internal), with
 //!   `NameMap`/`NameSet` ordered by [`name::quick_cmp`].
+//! - [`RBMapExt`]: `Lean.RBMap` (Lean/Data/RBMap.lean), on its `RBNode`.
 //! - [`HashMapExt`], [`HashSetExt`]: `Std.HashMap`/`Std.HashSet`
 //!   (Std/Data/DHashMap/Internal/Defs.lean, Std/Data/DHashMap/Internal/AssocList/Basic.lean).
 //!
@@ -26,6 +27,7 @@ pub mod name;
 pub mod persistent_array;
 pub mod phash_map;
 pub mod phash_set;
+pub mod rbmap;
 pub mod smap;
 pub mod tree_map;
 pub mod tree_set;
@@ -36,6 +38,7 @@ pub use key::Key;
 pub use persistent_array::PersistentArrayExt;
 pub use phash_map::PersistentHashMapExt;
 pub use phash_set::PersistentHashSetExt;
+pub use rbmap::RBMapExt;
 pub use smap::SMapExt;
 pub use tree_map::TreeMapExt;
 pub use tree_set::TreeSetExt;

@@ -421,3 +421,97 @@ fn persistent_array_push_get_fold() {
     let b = a.push(Obj::boxed(n));
     assert_eq!((shared.size(), b.size()), (n, n + 1));
 }
+
+/// The red-black invariants: no red node has a red child, every path has the same number of
+/// black nodes; returns that number.
+fn check_red_black(t: &Obj) -> usize {
+    if t.unbox() == Some(0) {
+        return 1;
+    }
+    let c = t.ctor().expect("a node");
+    let red = c.u8(0) == 0;
+    for child in [c.field(0), c.field(3)] {
+        if red && child.unbox().is_none() {
+            assert_ne!(
+                child.ctor().unwrap().u8(0),
+                0,
+                "a red node with a red child"
+            );
+        }
+    }
+    let (l, r) = (check_red_black(c.field(0)), check_red_black(c.field(3)));
+    assert_eq!(l, r, "black heights");
+    l + usize::from(!red)
+}
+
+/// spec 017 FR3: the RBMap twin finds, inserts and erases as an ordered map does and keeps the
+/// red-black invariants.
+#[test]
+fn rbmap_matches_a_model() {
+    use lean_containers::RBMapExt;
+    use lean_types::lean::data::rb_map::RBNode;
+    let mut m = RBNode::<K, LString>::empty();
+    let mut model = BTreeMap::new();
+    for (ins, k, v) in ops(13, 4000, 500) {
+        if ins {
+            m = m.insert(by_value, key(k), val(v));
+            model.insert(k, format!("v{v}"));
+        } else {
+            m = m.erase(by_value, &key(k));
+            model.remove(&k);
+        }
+    }
+    check_red_black(m.obj());
+    for k in 0..500 {
+        assert_eq!(
+            m.find(by_value, &key(k)).map(|v| v.as_str().to_string()),
+            model.get(&k).cloned()
+        );
+    }
+    let got = m.fold(Vec::new(), |mut acc, k, v| {
+        acc.push((k.obj().unbox().unwrap(), v.as_str().to_string()));
+        acc
+    });
+    assert_eq!(got, model.into_iter().collect::<Vec<_>>());
+}
+
+/// spec 017 FR3: `alter` removes, updates and inserts as a map does (its node shapes are checked
+/// against Lean's compiled `PersistentHashMap.alter` by core-selftest).
+#[test]
+fn persistent_hash_map_alter() {
+    let mut m = PersistentHashMap::<K, LString>::empty();
+    let mut model = BTreeMap::new();
+    for (i, (_, k, v)) in ops(17, 3000, 300).into_iter().enumerate() {
+        match i % 4 {
+            0 => {
+                m = m.alter(key(k), |_| None);
+                model.remove(&k);
+            }
+            1 => {
+                m = m.alter(key(k), |o| Some(val(o.map_or(v, |s| s.as_str().len() + v))));
+                let new = model.get(&k).map_or(v, |s: &String| s.len() + v);
+                model.insert(k, format!("v{new}"));
+            }
+            2 => m = m.alter(key(k), |o| o),
+            _ => {
+                let present = model.contains_key(&k);
+                m = m.alter(key(k), |o| match o {
+                    None => Some(val(v)),
+                    Some(_) => None,
+                });
+                if present {
+                    model.remove(&k);
+                } else {
+                    model.insert(k, format!("v{v}"));
+                }
+            }
+        }
+    }
+    for k in 0..300 {
+        assert_eq!(
+            m.find(&key(k)).map(|v| v.as_str().to_string()),
+            model.get(&k).cloned(),
+            "key {k}"
+        );
+    }
+}

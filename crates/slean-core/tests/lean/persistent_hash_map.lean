@@ -16,6 +16,9 @@ opaque SleanCore.namePHashMapErase {α : Type} : PersistentHashMap Name α → @
 @[extern "l_SleanCore_namePHashMapFind"]
 opaque SleanCore.namePHashMapFind {α : Type} : @& PersistentHashMap Name α → @& Name → Option α
 
+@[extern "l_SleanCore_namePHashMapAlter"]
+opaque SleanCore.namePHashMapAlter {α : Type} : PersistentHashMap Name α → Name → (Option α → Option α) → PersistentHashMap Name α
+
 partial def nodeShape : Node Name Nat → String
   | .entries es => "[" ++ String.intercalate "," (es.toList.map fun
       | .entry k v => s!"{k}={v}"
@@ -41,6 +44,7 @@ def keys (seed n : Nat) : Array Name := Id.run do
 def main : IO UInt32 := do
   let mut checked := 0
   let mut erased := 0
+  let mut altered := 0
   let mut bad := 0
   for seed in [0:150] do
     let ks := keys seed (seed * 7 % 400 + 1)
@@ -65,5 +69,20 @@ def main : IO UInt32 := do
     if shape lean != shape rust then
       bad := bad + 1
       if bad ≤ 3 then IO.println s!"seed {seed} after erasures: differs"
-  IO.println s!"persistent_hash_map: {checked} insertions, {erased} erasures, {bad} differences"
+    -- `alter`: removals, updates, insertions of absent keys and no-ops, through collision nodes
+    -- and collapsing children.
+    for h : i in [0:ks.size] do
+      let f : Option Nat → Option Nat := match i % 4 with
+        | 0 => fun _ => none
+        | 1 => fun o => some (o.getD 0 + 1000)
+        | 2 => fun o => o
+        | _ => fun o => match o with | none => some i | some _ => none
+      lean := lean.alter ks[i] f
+      rust := SleanCore.namePHashMapAlter rust ks[i] f
+      altered := altered + 1
+      if i % 7 == 0 || i + 1 == ks.size then
+        if shape lean != shape rust then
+          bad := bad + 1
+          if bad ≤ 3 then IO.println s!"seed {seed} alter {i}: differs"
+  IO.println s!"persistent_hash_map: {checked} insertions, {erased} erasures, {altered} alterations, {bad} differences"
   return if bad == 0 then 0 else 1

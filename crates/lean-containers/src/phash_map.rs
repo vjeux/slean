@@ -215,6 +215,126 @@ fn insert_aux<K: Key>(mut n: Obj, h: u64, depth: usize, k: Obj, v: Obj) -> Obj {
     n
 }
 
+/// `alterAux f n h depth k`: `f` gets the value of `k` (or `none`) and gives its new value (or
+/// `none` to remove it). In a collision node a found key is removed and, when `f` keeps a value,
+/// appended with the new key; a matching entry gets the new key; a child left with one entry is
+/// collapsed into it.
+fn alter_aux<K: Key>(
+    mut n: Obj,
+    h: u64,
+    depth: usize,
+    k: Obj,
+    f: impl FnOnce(Option<Obj>) -> Option<Obj>,
+) -> Obj {
+    if n.tag() == Some(1) {
+        // `keys.finIdxOf? k`: the stored key on the left.
+        let idx = match node(&n) {
+            NodeRef::Collision(ks, _) => (0..ks.len()).find(|&i| key::eq::<K>(at(ks, i), &k)),
+            NodeRef::Entries(_) => unreachable!("a collision node"),
+        };
+        let Some(i) = idx else {
+            return match f(None) {
+                Some(v) => insert_aux::<K>(n, h, depth, k, v),
+                None => n,
+            };
+        };
+        {
+            let mut c = n.make_mut().expect("a collision node");
+            let ks = LArray::<Obj>::from_obj(c.take(0));
+            let mut vs = LArray::<Obj>::from_obj(c.take(1));
+            let old = vs.make_mut().take(i);
+            let mut ks = erase_idx(ks, i);
+            let mut vs = erase_idx(vs, i);
+            if let Some(v) = f(Some(old)) {
+                ks = ks.push(k);
+                vs = vs.push(v);
+            }
+            c.set(0, ks.into_obj());
+            c.set(1, vs.into_obj());
+        }
+        return n;
+    }
+    {
+        let mut c = n.make_mut().expect("an entries node");
+        let mut es = LArray::<Obj>::from_obj(c.take(0));
+        {
+            let mut a = es.make_mut();
+            let j = slot(h);
+            let mut e = a.take(j);
+            enum Kind {
+                Null,
+                Ref,
+                Same,
+                Other,
+            }
+            let kind = match entry_ref_of(&e) {
+                EntryRef::Null => Kind::Null,
+                EntryRef::Ref(_) => Kind::Ref,
+                EntryRef::Entry(k2, _) if key::eq::<K>(&k, k2) => Kind::Same,
+                EntryRef::Entry(..) => Kind::Other,
+            };
+            let e = match kind {
+                Kind::Null => match f(None) {
+                    Some(v) => entry(k, v),
+                    None => null(),
+                },
+                Kind::Same => {
+                    let old = {
+                        let mut r = e.make_mut().expect("an entry");
+                        drop(r.take(0));
+                        r.take(1)
+                    };
+                    match f(Some(old)) {
+                        Some(v) => {
+                            {
+                                let mut r = e.make_mut().expect("an entry");
+                                r.set(0, k);
+                                r.set(1, v);
+                            }
+                            e
+                        }
+                        None => null(),
+                    }
+                }
+                Kind::Other => match f(None) {
+                    Some(v) => {
+                        let (k2, v2) = {
+                            let mut r = e.make_mut().expect("an entry");
+                            (r.take(0), r.take(1))
+                        };
+                        entry_ref(collision(k2, v2, k, v))
+                    }
+                    None => e,
+                },
+                Kind::Ref => {
+                    let child = e.make_mut().expect("a ref entry").take(0);
+                    let child = alter_aux::<K>(child, h >> SHIFT, depth + 1, k, f);
+                    let unary = is_unary(&child).map(|(k, v)| (k.clone(), v.clone()));
+                    match unary {
+                        Some((k, v)) => entry(k, v),
+                        None => {
+                            e.make_mut().expect("a ref entry").set(0, child);
+                            e
+                        }
+                    }
+                }
+            };
+            a.set(j, e);
+        }
+        c.set(0, es.into_obj());
+    }
+    n
+}
+
+pub(crate) fn alter_obj<K: Key>(
+    root: Obj,
+    k: K,
+    f: impl FnOnce(Option<Obj>) -> Option<Obj>,
+) -> Obj {
+    let h = k.key_hash();
+    alter_aux::<K>(root, h, 1, k.into_obj(), f)
+}
+
 /// `isUnaryNode n`: the only pair of a node holding exactly one entry and no child nodes.
 fn is_unary(n: &Obj) -> Option<(&Obj, &Obj)> {
     match node(n) {
@@ -402,6 +522,9 @@ pub trait PersistentHashMapExt<K: Key, V: Value>: Sized {
     fn erase(self, k: &K) -> Self;
     /// `m.foldl f init`, in Lean's order.
     fn foldl<A>(&self, init: A, f: impl FnMut(A, &K, &V) -> A) -> A;
+    /// `m.alter k f`: `f` gets the value of `k` (or `None`) and gives its new value (or `None` to
+    /// remove it).
+    fn alter(self, k: K, f: impl FnOnce(Option<V>) -> Option<V>) -> Self;
 }
 
 impl<K: Key, V: Value> PersistentHashMapExt<K, V> for PersistentHashMap<K, V> {
@@ -428,5 +551,10 @@ impl<K: Key, V: Value> PersistentHashMapExt<K, V> for PersistentHashMap<K, V> {
     }
     fn foldl<A>(&self, init: A, f: impl FnMut(A, &K, &V) -> A) -> A {
         foldl_obj(self.obj(), init, f)
+    }
+    fn alter(self, k: K, f: impl FnOnce(Option<V>) -> Option<V>) -> Self {
+        Self::from_obj(alter_obj(self.into_obj(), k, |o: Option<Obj>| {
+            f(o.map(V::from_obj)).map(V::into_obj)
+        }))
     }
 }
