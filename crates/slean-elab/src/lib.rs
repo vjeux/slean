@@ -42,6 +42,7 @@ pub mod pre_definition {
     pub mod termination_hint;
     pub mod structural {
         pub mod basic;
+        pub mod find_rec_arg;
         pub mod ind_group_info;
     }
 }
