@@ -3906,3 +3906,550 @@ pub mod entries22 {
         super::delab_structure_instance(m)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Signatures (Builtins.lean: delabForallParamsWithSignature, delabForallWithSignature,
+// delabConstWithSignature)
+
+/// `withOptions f x` at `DelabM` (CoreM's `MonadWithOptions`): `withOptionsUnrestricted`, or the
+/// options unchanged (after `reportViolation`'s panic) inside a computation recording its
+/// dependencies.
+pub fn with_options<T>(
+    m: &mut DelabM<'_>,
+    f: impl FnOnce(lean_types::lean::data::options::Options) -> lean_types::lean::data::options::Options,
+    x: impl FnOnce(&mut DelabM<'_>) -> Result<T, Exception>,
+) -> Result<T, Exception> {
+    use lean_types::lean::core_m::ColdApi as _;
+    use slean_core::rt::core_m::CoreOps;
+    let core_ctx = m.inner().inner().ctx();
+    let old = core_ctx.to_cold().options().clone();
+    let options = if core_ctx.is_recording_deps() {
+        lean_calls::lean::core_m::report_violation(old)
+    } else {
+        f(old)
+    };
+    let flags = slean_core::rt::imports::option_flags_of_options(&options);
+    let diag = flags & slean_core::rt::core_m::OPTION_FLAG_DIAG != 0;
+    let env = m.inner().inner().env();
+    if slean_core::rt::imports::kernel_is_diagnostics_enabled(&env) != diag {
+        m.inner_mut()
+            .inner_mut()
+            .modify_env(|env| slean_core::rt::imports::kernel_enable_diag(env, diag));
+    }
+    let (rec_name, rec_default) = slean_core::rt::imports::max_rec_depth_option();
+    let max_rec_depth = slean_core::rt::options::get_nat(&options, &rec_name, rec_default);
+    let core_ctx = m.inner().inner().ctx();
+    let cold = core_ctx
+        .to_cold()
+        .clone()
+        .with_options(options)
+        .with_max_rec_depth(Nat::small(max_rec_depth));
+    let core2 = slean_core::rt::core_m::copy_of(core_ctx)
+        .with_to_cold(cold)
+        .with_option_flags(flags);
+    m.with_inner(
+        |meta| meta.map_inner(|core| core.reborrow_with_ctx(&core2)),
+        x,
+    )
+}
+
+fn set_bool_option(
+    opts: lean_types::lean::data::options::Options,
+    n: Name,
+    v: bool,
+) -> lean_types::lean::data::options::Options {
+    use lean_types::lean::data::kv_map::{DataValue, DataValueApi};
+    lean_calls::lean::data::options::insert(opts, n, DataValue::of_bool(v))
+}
+
+/// `withFreshMacroScope <| MonadQuotation.addMacroScope n` over Core's state and context.
+fn fresh_macro_scoped(
+    core_ctx: &lean_types::lean::core_m::Context,
+    next: &mut Nat,
+    n: Name,
+) -> Name {
+    use lean_types::lean::core_m::ColdApi as _;
+    let fresh = next.clone();
+    *next = fresh.add(&Nat::small(1));
+    lean_calls::init::prelude::lean_add_macro_scope(
+        core_ctx.to_cold().quot_context().clone(),
+        n,
+        fresh,
+    )
+}
+
+fn delab_fresh_macro_scoped(m: &mut DelabM<'_>, n: Name) -> Name {
+    use lean_types::lean::core_m::StateApi as _;
+    let mut next = m
+        .inner()
+        .inner()
+        .with_state(|s| s.next_macro_scope().clone());
+    let r = fresh_macro_scoped(m.inner().inner().ctx(), &mut next, n);
+    m.inner_mut()
+        .inner_mut()
+        .state()
+        .update(|s| s.with_next_macro_scope(next));
+    r
+}
+
+/// `delabForallParamsWithSignature.delabTy`: the delaborated type with `pp.piBinderTypes` on.
+fn delab_ty(m: &mut DelabM<'_>) -> RS {
+    with_options(
+        m,
+        |o| set_bool_option(o, name(&["pp", "piBinderTypes"]), true),
+        crate::delab_basic::delab,
+    )
+}
+
+/// `delabForallParamsWithSignature.shouldGroupWithNext bindingNames e e'`.
+fn sig_should_group_with_next(binding_names: &NameSet, e: &Expr, e2: &Expr) -> bool {
+    use lean_containers::TreeSetExt;
+    let ExprView::ForallE {
+        binder_name: n2,
+        binder_type: d2,
+        binder_info: i2,
+        ..
+    } = e2.view()
+    else {
+        return false;
+    };
+    let ExprView::ForallE {
+        binder_type: d1,
+        binder_info: i1,
+        ..
+    } = e.view()
+    else {
+        return false;
+    };
+    (!lean_calls::lean::expr::is_arrow(e2)
+        || !(lean_calls::init::prelude::has_macro_scopes(n2)
+            || binding_names.contains(
+                |a: &Name, b: &Name| lean_containers::name::quick_cmp(a, b),
+                n2,
+            )))
+        && i1 == i2
+        && lean_calls::lean::expr::eqv(d1, d2)
+        && i2 != BinderInfo::InstImplicit
+}
+
+type SigK<'k> = dyn FnMut(&mut DelabM<'_>, Vec<Syntax>, TSyntax) -> RS + 'k;
+
+type OptionsPerPos = lean_types::lean_std::data::tree_map::basic::TreeMap<
+    Nat,
+    lean_types::lean::data::options::Options,
+>;
+
+/// `delabForallParamsWithSignature.processSpine opts subExpr`: the rest of the type with its
+/// binders renamed apart and `pp.piPreserveNames`/`pp.piBinderNames` set along the spine.
+fn process_spine(
+    m: &mut lean_types::monad::MetaM<'_>,
+    opts: OptionsPerPos,
+    e: Expr,
+    pos: Nat,
+) -> Result<(OptionsPerPos, Expr), Exception> {
+    use lean_types::lean::data::kv_map::{DataValue, DataValueApi};
+    use slean_meta::basic::MetaOps;
+    let ExprView::ForallE {
+        binder_name,
+        binder_type,
+        body,
+        binder_info,
+    } = e.view()
+    else {
+        return Ok((opts, e));
+    };
+    let (n, t, b, bi) = (
+        binder_name.clone(),
+        binder_type.clone(),
+        body.clone(),
+        binder_info,
+    );
+    let used = lean_calls::lean::local_context::uses_user_name(m.lctx(), &n);
+    m.with_local_decl(n.clone(), bi, t.clone(), |m, fvar| {
+        let b1 = lean_calls::lean::expr::instantiate1(&b, &fvar);
+        let (opts, b2) = process_spine(m, opts, b1, pos.mul(&Nat::small(4)).add(&Nat::small(1)))?;
+        let b2 = lean_calls::lean::expr::r_abstract(&b2, &LArray::from_vec(vec![fvar.clone()]));
+        let insert_at = |o: OptionsPerPos, k: Name| {
+            lean_calls::lean::pretty_printer::delaborator::sub_expr::insert_at(
+                o,
+                pos.clone(),
+                k,
+                DataValue::of_bool(true),
+            )
+        };
+        let opts = insert_at(opts, name(&["pp", "piPreserveNames"]));
+        if lean_calls::init::prelude::has_macro_scopes(&n) {
+            Ok((opts, Expr::forall_e(n, t, b2, bi)))
+        } else if !used {
+            let opts = insert_at(opts, name(&["pp", "piBinderNames"]));
+            Ok((opts, Expr::forall_e(n, t, b2, bi)))
+        } else {
+            use lean_types::lean::core_m::StateApi as _;
+            let mut next = m.inner().with_state(|s| s.next_macro_scope().clone());
+            let n2 = fresh_macro_scoped(m.inner().ctx(), &mut next, n);
+            m.inner_mut()
+                .state()
+                .update(|s| s.with_next_macro_scope(next));
+            Ok((opts, Expr::forall_e(n2, t, b2, bi)))
+        }
+    })
+}
+
+/// `delabForallParamsWithSignature.delabParams bindingNames groups`.
+fn delab_params(
+    m: &mut DelabM<'_>,
+    binding_names: NameSet,
+    mut groups: Vec<Syntax>,
+    k: &mut SigK<'_>,
+) -> RS {
+    use crate::delab_basic::{with_binding_body, with_binding_domain};
+    use lean_containers::TreeSetExt;
+    use lean_types::lean::pretty_printer::delaborator::basic::ContextApi as _;
+    use lean_types::lean::sub_expr::{SubExpr, SubExprApi};
+    let e = get_expr(m);
+    if let ExprView::ForallE {
+        binder_name,
+        binder_info: BinderInfo::InstImplicit,
+        ..
+    } = e.view()
+    {
+        if lean_calls::init::prelude::has_macro_scopes(binder_name) {
+            let bn = binder_name.clone();
+            let group = with_binding_domain(m, |m| {
+                let ty = delab_ty(m)?;
+                let info = ref_info(m);
+                Ok(node(
+                    &info,
+                    term_kind("instBinder"),
+                    vec![
+                        atom(&info, "["),
+                        null_node(&info, vec![]),
+                        ty.raw().clone(),
+                        atom(&info, "]"),
+                    ],
+                ))
+            })?;
+            groups.push(group);
+            return with_binding_body(m, bn, move |m| delab_params(m, binding_names, groups, k));
+        }
+    }
+    if let ExprView::ForallE { binder_name, .. } = e.view() {
+        let fresh = !lean_calls::init::prelude::has_macro_scopes(binder_name)
+            && !binding_names.contains(
+                |a: &Name, b: &Name| lean_containers::name::quick_cmp(a, b),
+                binder_name,
+            );
+        if !lean_calls::lean::expr::is_arrow(&e) || fresh {
+            return delab_params_aux(m, binding_names, groups, Vec::new(), k);
+        }
+    }
+    let pos = crate::delab_basic::get_pos(m);
+    let empty: OptionsPerPos = {
+        use lean_containers::TreeMapExt;
+        lean_types::lean_std::data::tree_map::basic::TreeMap::empty()
+    };
+    let (opts2, e2) = process_spine(m.inner_mut(), empty, e, pos)?;
+    let sub = m.ctx().sub_expr().clone();
+    let ctx2 = m
+        .ctx()
+        .clone()
+        .with_options_per_pos(opts2)
+        .with_sub_expr(SubExpr::mk(e2, sub.pos().clone()));
+    m.with_ctx(&ctx2, |m| {
+        let ty = delab_ty(m)?;
+        k(m, groups, ty)
+    })
+}
+
+/// `delabForallParamsWithSignature.delabParamsAux bindingNames groups curIds`.
+fn delab_params_aux(
+    m: &mut DelabM<'_>,
+    binding_names: NameSet,
+    groups: Vec<Syntax>,
+    cur_ids: Vec<Syntax>,
+    k: &mut SigK<'_>,
+) -> RS {
+    use crate::delab_basic::{
+        mk_annotated_ident, with_app_arg, with_app_fn, with_binding_body_prime, with_binding_domain,
+    };
+    use lean_containers::TreeSetExt;
+    let e = get_expr(m);
+    let ExprView::ForallE {
+        binder_name,
+        binder_type,
+        body,
+        binder_info,
+    } = e.view()
+    else {
+        return delab_panic(
+            m,
+            "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabForallParamsWithSignature.delabParamsAux",
+            1592,
+            42,
+        );
+    };
+    let (n, d, e2, i) = (
+        binder_name.clone(),
+        binder_type.clone(),
+        body.clone(),
+        binder_info,
+    );
+    let cmp = |a: &Name, b: &Name| lean_containers::name::quick_cmp(a, b);
+    let n = if binding_names.contains(cmp, &n) {
+        delab_fresh_macro_scoped(m, n)
+    } else {
+        n
+    };
+    let binding_names =
+        lean_calls::lean::data::name_map::basic::name_set_insert(binding_names, n.clone());
+    if sig_should_group_with_next(&binding_names, &e, &e2) {
+        let n2 = n.clone();
+        return with_binding_body_prime(
+            m,
+            n,
+            move |m, fvar| mk_annotated_ident(m, n2, fvar),
+            move |m, stx_n| {
+                let mut ids = cur_ids;
+                ids.push(stx_n.raw().clone());
+                delab_params_aux(m, binding_names, groups, ids, k)
+            },
+        );
+    }
+    // `mkGroup`: the binder type is delaborated outside the binder, the group built inside it
+    enum Group {
+        Implicit(Syntax),
+        StrictImplicit(Syntax),
+        Inst(Syntax),
+        Default(Syntax, Option<Syntax>),
+        Tactic(Syntax, Syntax),
+        Plain(Syntax),
+    }
+    let group = with_binding_domain(m, |m| {
+        Ok(match i {
+            BinderInfo::Implicit => Group::Implicit(delab_ty(m)?.raw().clone()),
+            BinderInfo::StrictImplicit => Group::StrictImplicit(delab_ty(m)?.raw().clone()),
+            BinderInfo::InstImplicit => Group::Inst(delab_ty(m)?.raw().clone()),
+            _ => {
+                if lean_calls::lean::expr::is_opt_param(&d) {
+                    let ty = with_app_fn(m, |m| with_app_arg(m, delab_ty))?;
+                    let val = with_app_arg(m, delab_ty)?;
+                    Group::Default(ty.raw().clone(), Some(val.raw().clone()))
+                } else if let Some(tactic_decl) =
+                    lean_calls::lean::expr::get_auto_param_tactic_q(&d)
+                        .get()
+                        .and_then(|t| match t.view() {
+                            ExprView::Const { decl_name, .. } => Some(decl_name.clone()),
+                            _ => None,
+                        })
+                {
+                    let ty = with_app_fn(m, |m| with_app_arg(m, delab_ty))?;
+                    let env = crate::delab_basic::env(m);
+                    let opts = {
+                        use lean_types::lean::core_m::ColdApi as _;
+                        m.inner().inner().ctx().to_cold().options().clone()
+                    };
+                    let r = eval_syntax_constant(env, &opts, tactic_decl);
+                    let tac = of_except_delab_params_aux(m, r)?;
+                    Group::Tactic(ty.raw().clone(), tac)
+                } else {
+                    Group::Plain(delab_ty(m)?.raw().clone())
+                }
+            }
+        })
+    })?;
+    let n2 = n.clone();
+    with_binding_body_prime(
+        m,
+        n,
+        move |m, fvar| mk_annotated_ident(m, n2, fvar),
+        move |m, stx_n| {
+            let mut ids = cur_ids;
+            ids.push(stx_n.raw().clone());
+            let info = ref_info(m);
+            let names = || null_node(&info, ids.clone());
+            let type_spec = |t: &Syntax| null_node(&info, vec![atom(&info, ":"), t.clone()]);
+            let explicit = |t: &Syntax, default: Syntax| {
+                node(
+                    &info,
+                    term_kind("explicitBinder"),
+                    vec![
+                        atom(&info, "("),
+                        names(),
+                        type_spec(t),
+                        default,
+                        atom(&info, ")"),
+                    ],
+                )
+            };
+            let g = match &group {
+                Group::Implicit(t) => node(
+                    &info,
+                    term_kind("implicitBinder"),
+                    vec![atom(&info, "{"), names(), type_spec(t), atom(&info, "}")],
+                ),
+                Group::StrictImplicit(t) => node(
+                    &info,
+                    term_kind("strictImplicitBinder"),
+                    vec![atom(&info, "⦃"), names(), type_spec(t), atom(&info, "⦄")],
+                ),
+                Group::Inst(t) => node(
+                    &info,
+                    term_kind("instBinder"),
+                    vec![
+                        atom(&info, "["),
+                        null_node(
+                            &info,
+                            vec![
+                                ids.first().cloned().unwrap_or_else(Syntax::missing),
+                                atom(&info, ":"),
+                            ],
+                        ),
+                        t.clone(),
+                        atom(&info, "]"),
+                    ],
+                ),
+                Group::Default(t, Some(v)) => explicit(
+                    t,
+                    null_node(
+                        &info,
+                        vec![node(
+                            &info,
+                            term_kind("binderDefault"),
+                            vec![atom(&info, ":="), v.clone()],
+                        )],
+                    ),
+                ),
+                Group::Default(t, None) | Group::Plain(t) => explicit(t, null_node(&info, vec![])),
+                Group::Tactic(t, tac) => explicit(
+                    t,
+                    null_node(
+                        &info,
+                        vec![node(
+                            &info,
+                            term_kind("binderTactic"),
+                            vec![atom(&info, ":="), atom(&info, "by"), tac.clone()],
+                        )],
+                    ),
+                ),
+            };
+            let mut groups = groups;
+            groups.push(g);
+            delab_params(m, binding_names, groups, k)
+        },
+    )
+}
+
+lean_obj::import! {
+    /// `evalSyntaxConstant env opts constName`: compiled code calls its implementation, the unsafe
+    /// `evalSyntaxConstantUnsafe`.
+    fn eval_syntax_constant(
+        env: lean_types::lean::environment::LeanEnvironment,
+        opts: &lean_types::lean::data::options::Options,
+        const_name: Name,
+    ) -> Obj = "l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_evalSyntaxConstantUnsafe";
+    /// `ofExcept` at `DelabM` for a `String` error, as compiled code specializes it for
+    /// `delabParamsAux`.
+    fn of_except_delab_params_aux_raw(m: &mut DelabM<'_>, x: Obj) -> Result<Syntax, Exception> =
+        "l_Lean_ofExcept___at___00__private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature_delabParamsAux_spec__2"(_, x, m..6);
+}
+
+fn of_except_delab_params_aux(m: &mut DelabM<'_>, x: Obj) -> Result<Syntax, Exception> {
+    of_except_delab_params_aux_raw(m, x)
+}
+
+/// `delabForallParamsWithSignature delabForall`.
+pub fn delab_forall_params_with_signature(m: &mut DelabM<'_>, k: &mut SigK<'_>) -> RS {
+    delab_params(m, empty_name_set(), Vec::new(), k)
+}
+
+/// `delabForallWithSignature`: a `∀` with all its named parameters.
+pub fn delab_forall_with_signature(m: &mut DelabM<'_>) -> RS {
+    let e = get_expr(m);
+    let is_prop = lean_obj::except::try_catch(
+        m,
+        |m| lean_calls::lean::meta::infer_type::is_prop(m.inner_mut(), e),
+        |_, _| Ok(false),
+    )?;
+    delab_forall_params_with_signature(m, &mut |m, groups, ty| {
+        if groups.is_empty() {
+            return Ok(ty);
+        }
+        let info = ref_info(m);
+        if is_prop && opt(m, crate::delab_options::get_pp_foralls)? {
+            return Ok(TSyntax::mk(node(
+                &info,
+                term_kind("forall"),
+                vec![
+                    atom(&info, "∀"),
+                    null_node(&info, groups),
+                    null_node(&info, vec![]),
+                    atom(&info, ","),
+                    ty.raw().clone(),
+                ],
+            )));
+        }
+        let mut acc = ty.raw().clone();
+        for g in groups.into_iter().rev() {
+            acc = node(&info, term_kind("depArrow"), vec![g, atom(&info, "→"), acc]);
+        }
+        Ok(TSyntax::mk(acc))
+    })
+}
+
+/// `delabConstWithSignature universes`: `c.{u} params : type`.
+pub fn delab_const_with_signature(m: &mut DelabM<'_>, universes: bool) -> RS {
+    use crate::delab_basic::descend;
+    let e = get_expr(m);
+    let id_stx = descend(m, e.clone(), 0, |m| {
+        with_options(
+            m,
+            |o| {
+                set_bool_option(
+                    set_bool_option(o, name(&["pp", "universes"]), universes),
+                    name(&["pp", "fullNames"]),
+                    true,
+                )
+            },
+            delab_const,
+        )
+    })?;
+    let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e)?;
+    descend(m, ty, 1, move |m| {
+        delab_forall_params_with_signature(m, &mut |m, groups, ty| {
+            let info = ref_info(m);
+            Ok(TSyntax::mk(node(
+                &info,
+                name(&["Lean", "Parser", "Command", "declSigWithId"]),
+                vec![
+                    id_stx.raw().clone(),
+                    node(
+                        &info,
+                        name(&["Lean", "Parser", "Command", "declSig"]),
+                        vec![
+                            null_node(&info, groups),
+                            node(
+                                &info,
+                                term_kind("typeSpec"),
+                                vec![atom(&info, ":"), ty.raw().clone()],
+                            ),
+                        ],
+                    ),
+                ],
+            )))
+        })
+    })
+}
+
+/// Port entries of the signature delaborators.
+pub mod entries23 {
+    use super::*;
+
+    /// `delabForallWithSignature`.
+    pub fn delab_forall_with_signature(m: &mut DelabM<'_>) -> RS {
+        super::delab_forall_with_signature(m)
+    }
+    /// `delabConstWithSignature`.
+    pub fn delab_const_with_signature(m: &mut DelabM<'_>, universes: bool) -> RS {
+        super::delab_const_with_signature(m, universes)
+    }
+}
