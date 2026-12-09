@@ -196,6 +196,45 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lake_util_opaque = "Lake.Util.Opaque";
+    initializers runtime_initialize_Lake_Util_Opaque, meta_initialize_Lake_Util_Opaque, initialize_Lake_Util_Opaque;
+    imports [
+        Init_Prelude: runtime_initialize_Init_Prelude, initialize_Init_Prelude;
+        Init_Tactics: runtime_initialize_Init_Tactics, initialize_Init_Tactics;
+    ];
+    phases runtime [runtime_initialize_Init_Prelude, runtime_initialize_Init_Tactics] meta [];
+    forward [
+        l_Lake_Opaque_mk___redArg(O) -> O; // Lake.Opaque.mk._redArg def (@& TObject) : TObject
+        l_Lake_Opaque_mk___redArg___boxed(O) -> O; // Lake.Opaque.mk._redArg (boxed)
+        l_Lake_POpaque_castTo___redArg(O) -> O; // Lake.POpaque.castTo._redArg def (@& TObject) : TObject
+        l_Lake_POpaque_castTo___redArg___boxed(O) -> O; // Lake.POpaque.castTo._redArg (boxed)
+        l_Lake_POpaque_cast___redArg(O) -> O; // Lake.POpaque.cast._redArg def (@& TObject) : TObject
+        l_Lake_POpaque_cast___redArg___boxed(O) -> O; // Lake.POpaque.cast._redArg (boxed)
+        l_Lake_POpaque_mk___redArg(O) -> O; // Lake.POpaque.mk._redArg def (@& TObject) : TObject
+        l_Lake_POpaque_mk___redArg___boxed(O) -> O; // Lake.POpaque.mk._redArg (boxed)
+    ];
+    aliases [];
+    globals [l___private_Lake_Util_Opaque_0__Lake_POpaque_nonemptyType];
+    scalar_globals [];
+    port "Lake.POpaque.mk" = crate::util::opaque::popaque_mk {
+        fn l_Lake_POpaque_mk(x0: _ O, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_POpaque_mk___boxed;
+    }
+    port "Lake.Opaque.mk" = crate::util::opaque::opaque_mk {
+        fn l_Lake_Opaque_mk(x0: _ O, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_Opaque_mk___boxed;
+    }
+    port "Lake.POpaque.cast" = crate::util::opaque::cast {
+        fn l_Lake_POpaque_cast(x0: _ O, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_POpaque_cast___boxed;
+    }
+    port "Lake.POpaque.castTo" = crate::util::opaque::cast_to {
+        fn l_Lake_POpaque_castTo(x0: _ O, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_POpaque_castTo___boxed;
+    }
+}
+
+lean_obj::export! {
     module lake_util_string = "Lake.Util.String";
     initializers runtime_initialize_Lake_Util_String, meta_initialize_Lake_Util_String, initialize_Lake_Util_String;
     imports [
@@ -234,5 +273,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lake_config_kinds, lake_config_lang, lake_util_casing, lake_util_date, lake_util_filepath, lake_util_nativelib, lake_util_string];
+    entry_points [lake_config_kinds, lake_config_lang, lake_util_casing, lake_util_date, lake_util_filepath, lake_util_nativelib, lake_util_opaque, lake_util_string];
 }

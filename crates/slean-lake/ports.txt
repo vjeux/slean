@@ -26,3 +26,7 @@ Lake.Date.toString = util::date::to_string_port
 Lake.Date.toJson = util::date::to_json
 Lake.Date.fromJson? = util::date::from_json_q
 Lake.instOrdDate.ord = util::date::ord
+Lake.POpaque.mk = util::opaque::popaque_mk
+Lake.Opaque.mk = util::opaque::opaque_mk
+Lake.POpaque.cast = util::opaque::cast
+Lake.POpaque.castTo = util::opaque::cast_to
