@@ -1,0 +1,882 @@
+//! Port of `Lean.Compiler.LCNF.Simp` (`src/Lean/Compiler/LCNF/Simp.lean`) and of its modules
+//! `Simp/{Config, SimpM, Used, FunDeclInfo, DiscrM, Basic, InlineCandidate, InlineProj,
+//! SimpValue, DefaultAlt, Main}.lean`: the LCNF simplifier. Its context and state are a Rust
+//! struct (spec 019 FR3) except what reaches Lean code: the substitution (normalization,
+//! `Code.internalize`), the binder renaming (`Code.applyRenaming`) and the local-function
+//! occurrence map, whose `toList` order a trace shows, stay Lean hash maps. ConstantFold and
+//! JpCases are called from Lean.
+
+use crate::lcnf::basic::{
+    FKey, alt_code, alt_update_code, code_update_cases, code_update_fun, code_update_jmp,
+    code_update_let, code_update_return, code_update_unreach, map_mono_m, same, size_le,
+};
+use crate::lcnf::bind::{code_bind, fun_decl_eta_expand, is_eta_expand_candidate, mk_new_params};
+use crate::lcnf::compiler_m::{
+    CompilerTrace, NormFVarResult, norm_args_imp, norm_expr_imp, norm_fun_decl, norm_fvar_imp,
+    norm_let_decl, norm_params, rec_depth, throw_error, with_rec_depth,
+};
+use lean_calls::lean::compiler::lcnf::{compiler_m, infer_type, types};
+use lean_containers::hash_map::HashMapExt;
+use lean_containers::key::Key;
+use lean_containers::tree_map::TreeMapExt;
+use lean_obj::{LArray, LString, Nat};
+use lean_types::init::prelude::Name;
+use lean_types::lean::compiler::inline_attrs::InlineAttributeKind;
+use lean_types::lean::compiler::lcnf::basic::{
+    Alt, AltView, Arg, ArgView, Cases, Code, CodeDecl, CodeDeclView, CodeView, Decl, DeclValue,
+    DeclValueView, FunDecl, LetDecl, LetValue, LetValueView, LitValue, Param, Purity,
+};
+use lean_types::lean::compiler::lcnf::simp::fun_decl_info::{
+    FunDeclInfo, FunDeclInfoMap, FunDeclInfoMapApi,
+};
+use lean_types::lean::declaration::{ConstantInfoView, ConstructorVal};
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::{Expr, ExprView, FVarId};
+use lean_types::lean::message::MessageData;
+use lean_types::lean_std::data::hash_map::basic::HashMap;
+use lean_types::lean_std::data::tree_map::basic::TreeMap;
+use lean_types::monad::CompilerM;
+use lean_types::prelude::*;
+use lean_types::{Boxed, List};
+use rustc_hash::{FxHashMap, FxHashSet};
+use slean_core::rt::core_m::CoreOps;
+
+mod main;
+pub use main::decl_simp;
+
+type Res<T> = Result<T, Exception>;
+
+const PURE: u8 = Purity::Pure as u8;
+
+/// `Simp.Config`.
+#[derive(Clone, Copy)]
+struct Config {
+    eta_poly: bool,
+    inline_partial: bool,
+    implemented_by: bool,
+    inline_defs: bool,
+}
+
+/// `Simp.CtorInfo`: a constructor application, or a natural number literal (morally one).
+#[derive(Clone)]
+enum CtorInfo {
+    Ctor {
+        val: ConstructorVal,
+        args: LArray<Arg>,
+    },
+    NatVal(Nat),
+}
+
+fn nat_name(s: &str) -> Name {
+    Name::str(
+        Name::str(Name::anonymous(), LString::new("Nat")),
+        LString::new(s),
+    )
+}
+
+impl CtorInfo {
+    /// `CtorInfo.getName`.
+    fn name(&self) -> Name {
+        match self {
+            CtorInfo::Ctor { val, .. } => val.to_constant_val().name().clone(),
+            CtorInfo::NatVal(n) if n.to_u64() == Some(0) => nat_name("zero"),
+            CtorInfo::NatVal(_) => nat_name("succ"),
+        }
+    }
+}
+
+/// A `Name` keyed by Lean's equality.
+#[derive(Clone)]
+struct NameKey(Name);
+
+impl PartialEq for NameKey {
+    fn eq(&self, o: &Self) -> bool {
+        self.0.key_eq(&o.0)
+    }
+}
+
+impl Eq for NameKey {}
+
+impl std::hash::Hash for NameKey {
+    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
+        self.0.key_hash().hash(h)
+    }
+}
+
+/// An `Expr` keyed by Lean's structural equality and cached hash (`PersistentExprMap`).
+#[derive(Clone)]
+struct ExprKey(Expr);
+
+impl PartialEq for ExprKey {
+    fn eq(&self, o: &Self) -> bool {
+        self.0.key_eq(&o.0)
+    }
+}
+
+impl Eq for ExprKey {}
+
+impl std::hash::Hash for ExprKey {
+    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
+        self.0.key_hash().hash(h)
+    }
+}
+
+/// `InlineCandidateInfo`.
+struct InlineCandidateInfo {
+    params: LArray<Param>,
+    value: Code,
+    f_type: Expr,
+    args: LArray<Arg>,
+    recursive: bool,
+}
+
+/// The simplifier: `Simp.Context`, `Simp.State` and `DiscrM.Context`.
+struct Simp {
+    config: Config,
+    /// `inlineStack`, the innermost last.
+    inline_stack: Vec<Name>,
+    inline_stack_occs: FxHashMap<NameKey, usize>,
+    discr_ctor_map: FxHashMap<FKey, CtorInfo>,
+    ctor_discr_map: FxHashMap<ExprKey, FVarId>,
+    subst: HashMap<FVarId, Arg>,
+    used: FxHashSet<FKey>,
+    /// `Renaming` (`FVarIdMap Name`: a `Std.TreeMap` ordered by `Name.quickCmp` on the names).
+    binder_renaming: TreeMap<FVarId, Name>,
+    fun_decl_info: HashMap<FVarId, Boxed<FunDeclInfo>>,
+    simplified: bool,
+    visited: usize,
+    inline: usize,
+    inline_local: usize,
+}
+
+fn cls(parts: &[&str]) -> Name {
+    parts
+        .iter()
+        .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
+}
+
+fn tracing(m: &CompilerM<'_>, c: &Name) -> bool {
+    slean_core::rt::trace::is_tracing_enabled_for(m.inner(), c)
+}
+
+fn add_trace(m: &mut CompilerM<'_>, c: &Name, msg: MessageData) -> Res<()> {
+    slean_core::rt::trace::add_trace(&mut CompilerTrace(m), c, msg)
+}
+
+/// `Decl.inlineAttr?` matches `some k`.
+fn has_inline_attr(decl: &Decl, k: InlineAttributeKind) -> bool {
+    decl.inline_attr_q()
+        .get()
+        .is_some_and(|b| b.get() as u8 == k as u8)
+}
+
+fn find_let_decl(m: &mut CompilerM<'_>, f: &FVarId) -> Res<Option<LetDecl>> {
+    Ok(compiler_m::find_let_decl_q(m, PURE, f)?.get().cloned())
+}
+
+fn find_fun_decl(m: &mut CompilerM<'_>, f: &FVarId) -> Res<Option<FunDecl>> {
+    Ok(compiler_m::find_fun_decl_q(m, PURE, f)?.get().cloned())
+}
+
+/// `Simp.findFunDecl'?`: `findFunDecl?`, following aliases `let _x.i := _x.j`.
+fn find_fun_decl_follow(m: &mut CompilerM<'_>, f: &FVarId) -> Res<Option<FunDecl>> {
+    let mut f = f.clone();
+    loop {
+        if let Some(d) = find_fun_decl(m, &f)? {
+            return Ok(Some(d));
+        }
+        match compiler_m::find_let_value_q(m, PURE, &f)?.get() {
+            Some(v) => match v.view() {
+                LetValueView::Fvar { fvar_id, args } if args.is_empty() => f = fvar_id.clone(),
+                _ => return Ok(None),
+            },
+            None => return Ok(None),
+        }
+    }
+}
+
+/// `env.find? n` as a constructor.
+fn find_ctor_val(m: &CompilerM<'_>, n: &Name) -> Option<ConstructorVal> {
+    let env = m.inner().env();
+    let c = lean_calls::lean::environment::environment_find_q_(env, n.clone(), false);
+    match c.get()?.view() {
+        ConstantInfoView::CtorInfo { val } => Some(val.clone()),
+        _ => None,
+    }
+}
+
+fn nat(n: &Nat) -> usize {
+    n.to_u64().map_or(usize::MAX, |x| x as usize)
+}
+
+/// `getConfig`'s field, from CompilerM's context.
+fn config_options(
+    m: &CompilerM<'_>,
+) -> lean_types::lean::compiler::lcnf::config_options::ConfigOptions {
+    m.ctx().config().clone()
+}
+
+/// `Code.isReturnOf`.
+fn code_is_return_of(c: &Code, f: &FVarId) -> bool {
+    matches!(c.view(), CodeView::Return { fvar_id } if fvar_id.key_eq(f))
+}
+
+/// `LetDecl`'s derived `BEq`: field by field (the same object is equal to itself).
+fn let_decl_beq(a: &LetDecl, b: &LetDecl) -> bool {
+    same(a, b)
+        || (a.fvar_id().key_eq(b.fvar_id())
+            && a.binder_name().key_eq(b.binder_name())
+            && a.r#type().key_eq(b.r#type())
+            && let_value_beq(a.value(), b.value()))
+}
+
+/// `Arg`'s derived `BEq`.
+fn arg_beq(a: &Arg, b: &Arg) -> bool {
+    match (a.view(), b.view()) {
+        (ArgView::Erased, ArgView::Erased) => true,
+        (ArgView::Fvar { fvar_id: x }, ArgView::Fvar { fvar_id: y }) => x.key_eq(y),
+        (ArgView::Type { expr: x }, ArgView::Type { expr: y }) => x.key_eq(y),
+        _ => false,
+    }
+}
+
+fn args_beq(a: &LArray<Arg>, b: &LArray<Arg>) -> bool {
+    a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| arg_beq(x, y))
+}
+
+/// `List Level`'s `BEq`: element by element (`Level.beq`).
+fn levels_beq(
+    a: &List<lean_types::lean::level::Level>,
+    b: &List<lean_types::lean::level::Level>,
+) -> bool {
+    a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| x.key_eq(y))
+}
+
+/// `LetValue`'s derived `BEq` on pure values.
+fn let_value_beq(a: &LetValue, b: &LetValue) -> bool {
+    if same(a, b) {
+        return true;
+    }
+    match (a.view(), b.view()) {
+        (LetValueView::Erased, LetValueView::Erased) => true,
+        (LetValueView::Lit { value: x }, LetValueView::Lit { value: y }) => {
+            lean_calls::lean::compiler::lcnf::basic::inst_b_eq_lit_value_beq(x, y)
+        }
+        (
+            LetValueView::Proj {
+                type_name: t1,
+                idx: i1,
+                r#struct: s1,
+            },
+            LetValueView::Proj {
+                type_name: t2,
+                idx: i2,
+                r#struct: s2,
+            },
+        ) => t1.key_eq(t2) && i1 == i2 && s1.key_eq(s2),
+        (
+            LetValueView::Const {
+                decl_name: n1,
+                us: u1,
+                args: a1,
+            },
+            LetValueView::Const {
+                decl_name: n2,
+                us: u2,
+                args: a2,
+            },
+        ) => n1.key_eq(n2) && levels_beq(u1, u2) && args_beq(a1, a2),
+        (
+            LetValueView::Fvar {
+                fvar_id: f1,
+                args: a1,
+            },
+            LetValueView::Fvar {
+                fvar_id: f2,
+                args: a2,
+            },
+        ) => f1.key_eq(f2) && args_beq(a1, a2),
+        _ => false,
+    }
+}
+
+impl Simp {
+    fn new(config: Config) -> Simp {
+        Simp {
+            config,
+            inline_stack: Vec::new(),
+            inline_stack_occs: FxHashMap::default(),
+            discr_ctor_map: FxHashMap::default(),
+            ctor_discr_map: FxHashMap::default(),
+            subst: HashMapExt::empty(),
+            used: FxHashSet::default(),
+            binder_renaming: TreeMapExt::empty(),
+            fun_decl_info: HashMapExt::empty(),
+            simplified: false,
+            visited: 0,
+            inline: 0,
+            inline_local: 0,
+        }
+    }
+
+    // --- `MonadFVarSubst SimpM .pure false`: the normalizations read the state's substitution.
+
+    fn norm_fvar(&self, f: &FVarId) -> NormFVarResult {
+        norm_fvar_imp(&self.subst, f, false)
+    }
+
+    fn norm_expr(&self, e: &Expr) -> Expr {
+        norm_expr_imp(&self.subst, e, false)
+    }
+
+    fn norm_args(&self, args: &LArray<Arg>) -> LArray<Arg> {
+        norm_args_imp(&self.subst, args, false)
+    }
+
+    /// `addSubst` (`modifySubst`): in place.
+    fn add_subst(&mut self, f: &FVarId, arg: Arg) {
+        let s = std::mem::replace(&mut self.subst, HashMapExt::empty());
+        self.subst = s.insert(f.clone(), arg);
+    }
+
+    // --- SimpM.lean
+
+    fn mark_simplified(&mut self) {
+        self.simplified = true;
+    }
+
+    /// `FunDeclInfoMap`'s entry of `f`.
+    fn fun_decl_info_of(&self, f: &FVarId) -> Option<FunDeclInfo> {
+        self.fun_decl_info.get(f).map(|b| b.get())
+    }
+
+    fn set_fun_decl_info(&mut self, f: &FVarId, info: FunDeclInfo) {
+        let map = std::mem::replace(&mut self.fun_decl_info, HashMapExt::empty());
+        self.fun_decl_info = map.insert(f.clone(), Boxed::new(info));
+    }
+
+    /// `FunDeclInfoMap.add`.
+    fn add_fun_occ(&mut self, f: &FVarId) {
+        match self.fun_decl_info_of(f) {
+            Some(FunDeclInfo::Once) => self.set_fun_decl_info(f, FunDeclInfo::Many),
+            None => self.set_fun_decl_info(f, FunDeclInfo::Once),
+            _ => {}
+        }
+    }
+
+    /// `FunDeclInfoMap.addHo`.
+    fn add_fun_ho_occ(&mut self, f: &FVarId) {
+        match self.fun_decl_info_of(f) {
+            Some(FunDeclInfo::Once) | None => self.set_fun_decl_info(f, FunDeclInfo::Many),
+            _ => {}
+        }
+    }
+
+    /// `FunDeclInfoMap.update`: counts the local functions' occurrences in `code`.
+    fn update_fun_decl_info(
+        &mut self,
+        m: &mut CompilerM<'_>,
+        code: &Code,
+        must_inline: bool,
+    ) -> Res<()> {
+        let mut c = code;
+        loop {
+            match c.view() {
+                CodeView::Let { decl, k } => {
+                    match decl.value().view() {
+                        LetValueView::Const { args, .. } => {
+                            for a in args.iter() {
+                                self.add_arg_occ(m, a)?;
+                            }
+                        }
+                        LetValueView::Fvar { fvar_id, args } => {
+                            if let Some(fd) = find_fun_decl_follow(m, fvar_id)? {
+                                self.add_fun_occ(fd.fvar_id());
+                                for a in args.iter() {
+                                    self.add_arg_occ(m, a)?;
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
+                    c = k;
+                }
+                CodeView::Fun { decl, k } => {
+                    if must_inline {
+                        self.set_fun_decl_info(decl.fvar_id(), FunDeclInfo::MustInline);
+                    }
+                    self.update_fun_decl_info(m, decl.value(), must_inline)?;
+                    c = k;
+                }
+                CodeView::Jp { decl, k } => {
+                    self.update_fun_decl_info(m, decl.value(), must_inline)?;
+                    c = k;
+                }
+                CodeView::Cases { cases } => {
+                    for alt in cases.alts().iter() {
+                        self.update_fun_decl_info(m, alt_code(alt), must_inline)?;
+                    }
+                    return Ok(());
+                }
+                CodeView::Jmp { fvar_id, args } => {
+                    let fd = compiler_m::get_fun_decl(m, PURE, fvar_id.clone())?;
+                    self.add_fun_occ(fd.fvar_id());
+                    for a in args.iter() {
+                        self.add_arg_occ(m, a)?;
+                    }
+                    return Ok(());
+                }
+                _ => return Ok(()),
+            }
+        }
+    }
+
+    /// `FunDeclInfoMap.update.addArgOcc`.
+    fn add_arg_occ(&mut self, m: &mut CompilerM<'_>, a: &Arg) -> Res<()> {
+        if let ArgView::Fvar { fvar_id } = a.view()
+            && let Some(fd) = find_fun_decl_follow(m, fvar_id)?
+        {
+            self.add_fun_ho_occ(fd.fvar_id());
+        }
+        Ok(())
+    }
+
+    /// `isOnceOrMustInline`.
+    fn is_once_or_must_inline(&self, f: &FVarId) -> bool {
+        matches!(
+            self.fun_decl_info_of(f),
+            Some(FunDeclInfo::Once | FunDeclInfo::MustInline)
+        )
+    }
+
+    /// `isSmall`.
+    fn is_small(m: &CompilerM<'_>, code: &Code) -> bool {
+        size_le(Purity::Pure, code, config_options(m).small_threshold())
+    }
+
+    /// `shouldInlineLocal`.
+    fn should_inline_local(&self, m: &CompilerM<'_>, decl: &FunDecl) -> bool {
+        self.is_once_or_must_inline(decl.fvar_id()) || Self::is_small(m, decl.value())
+    }
+
+    /// `betaReduce`: `(fun params => code) args`, the code internalized under the substitution.
+    fn beta_reduce(
+        &mut self,
+        m: &mut CompilerM<'_>,
+        params: &LArray<Param>,
+        code: &Code,
+        args: &[Arg],
+        must_inline: bool,
+    ) -> Res<Code> {
+        let mut subst: HashMap<FVarId, Arg> = HashMapExt::empty();
+        for (param, arg) in params.iter().zip(args.iter()) {
+            subst = subst.insert(param.fvar_id().clone(), arg.clone());
+        }
+        let code = crate::lcnf::internalize::code_internalize(
+            m,
+            Purity::Pure,
+            code.clone(),
+            lean_obj::Value::into_obj(subst),
+            false,
+        )?;
+        self.update_fun_decl_info(m, &code, must_inline)?;
+        Ok(code)
+    }
+
+    /// `Simp.eraseLetDecl`.
+    fn erase_let_decl(&mut self, m: &mut CompilerM<'_>, decl: &LetDecl) -> Res<()> {
+        compiler_m::erase_let_decl(m, PURE, decl)?;
+        self.mark_simplified();
+        Ok(())
+    }
+
+    /// `Simp.eraseFunDecl`.
+    fn erase_fun_decl(&mut self, m: &mut CompilerM<'_>, decl: &FunDecl) -> Res<()> {
+        compiler_m::erase_fun_decl(m, PURE, decl, true)?;
+        self.mark_simplified();
+        Ok(())
+    }
+
+    /// `Simp.addFVarSubst`: also keeps a user-facing binder name for the replacement.
+    fn add_fvar_subst(&mut self, m: &mut CompilerM<'_>, f: &FVarId, f2: &FVarId) -> Res<()> {
+        self.add_subst(f, Arg::fvar(f2.clone()));
+        let binder_name = compiler_m::get_binder_name(m, f.clone())?;
+        if !lean_calls::lean::data::name::is_internal(&binder_name) {
+            let binder_name2 = compiler_m::get_binder_name(m, f2.clone())?;
+            if lean_calls::lean::data::name::is_internal(&binder_name2) {
+                let r = std::mem::replace(&mut self.binder_renaming, TreeMapExt::empty());
+                self.binder_renaming = r.insert(
+                    |a: &FVarId, b: &FVarId| lean_containers::name::quick_cmp(a.name(), b.name()),
+                    f2.clone(),
+                    binder_name,
+                );
+            }
+        }
+        Ok(())
+    }
+
+    /// `withInlining`: `x` with `declName` pushed on the inline stack (for a `const` value).
+    fn with_inlining<R>(
+        &mut self,
+        m: &mut CompilerM<'_>,
+        value: &LetValue,
+        recursive: bool,
+        x: impl FnOnce(&mut Self, &mut CompilerM<'_>) -> Res<R>,
+    ) -> Res<R> {
+        let LetValueView::Const { decl_name, .. } = value.view() else {
+            return x(self, m);
+        };
+        // `check`.
+        let c = cls(&["Compiler", "simp", "inline"]);
+        if tracing(m, &c) {
+            let msg = lean_calls::lean::message::of_const_name(decl_name.clone(), false);
+            add_trace(m, &c, slean_core::m!(msg))?;
+        }
+        let key = NameKey(decl_name.clone());
+        let num_occs = self.inline_stack_occs.get(&key).copied().unwrap_or(0) + 1;
+        let inline_if_reduce =
+            match lean_calls::lean::compiler::lcnf::phase_ext::get_decl_q(m, decl_name.clone())?
+                .get()
+            {
+                Some(sig) => has_inline_attr(
+                    <Decl as lean_obj::Value>::cast_ref(sig.snd()),
+                    InlineAttributeKind::InlineIfReduce,
+                ),
+                None => false,
+            };
+        let max = nat(config_options(m).max_rec_inline_if_reduce());
+        if recursive && inline_if_reduce && num_occs > max {
+            let msg = slean_core::m!(
+                "function `",
+                lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                "` has been recursively inlined more than #",
+                max,
+                ", consider removing the attribute `[inline_if_reduce]` from this declaration or increasing the limit using `set_option compiler.maxRecInlineIfReduce <num>`"
+            );
+            return throw_error(m, msg);
+        }
+        // `withReader`: restored afterwards.
+        self.inline_stack.push(decl_name.clone());
+        let saved = self.inline_stack_occs.insert(key.clone(), num_occs);
+        let r = x(self, m);
+        self.inline_stack.pop();
+        match saved {
+            Some(v) => self.inline_stack_occs.insert(key, v),
+            None => self.inline_stack_occs.remove(&key),
+        };
+        r
+    }
+
+    /// `withIncRecDepth.throwMaxRecDepth`.
+    fn throw_max_rec_depth<T>(&self, m: &mut CompilerM<'_>) -> Res<T> {
+        let Some((decl_name, stack)) = self.inline_stack.split_last() else {
+            let msg = lean_calls::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE
+                .get()
+                .clone();
+            return throw_error(m, msg.as_str());
+        };
+        let of_const = |n: &Name| lean_calls::lean::message::of_const_name(n.clone(), false);
+        let mut fmt = slean_core::m!(of_const(decl_name), "\n");
+        let mut prev = decl_name.clone();
+        let mut ellipsis = false;
+        for d in stack.iter().rev() {
+            if prev.key_eq(d) {
+                if !ellipsis {
+                    ellipsis = true;
+                    fmt = slean_core::m!(fmt, "...\n");
+                }
+            } else {
+                fmt = slean_core::m!(fmt, slean_core::m!(of_const(d), "\n"));
+                prev = d.clone();
+                ellipsis = false;
+            }
+        }
+        let msg = slean_core::m!(
+            "maximum recursion depth reached in the code generator\nfunction inline stack:\n",
+            fmt
+        );
+        throw_error(m, msg)
+    }
+
+    // --- Used.lean
+
+    fn mark_used_fvar(&mut self, f: &FVarId) {
+        self.used.insert(FKey(f.clone()));
+    }
+
+    fn mark_used_arg(&mut self, a: &Arg) {
+        if let ArgView::Fvar { fvar_id } = a.view() {
+            self.mark_used_fvar(fvar_id);
+        }
+    }
+
+    fn mark_used_let_value(&mut self, e: &LetValue) {
+        match e.view() {
+            LetValueView::Proj { r#struct, .. } => self.mark_used_fvar(r#struct),
+            LetValueView::Const { args, .. } => {
+                for a in args.iter() {
+                    self.mark_used_arg(a);
+                }
+            }
+            LetValueView::Fvar { fvar_id, args } => {
+                self.mark_used_fvar(fvar_id);
+                for a in args.iter() {
+                    self.mark_used_arg(a);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn mark_used_let_decl(&mut self, d: &LetDecl) {
+        self.mark_used_let_value(d.value());
+    }
+
+    fn mark_used_code(&mut self, mut c: &Code) {
+        loop {
+            match c.view() {
+                CodeView::Let { decl, k } => {
+                    self.mark_used_let_decl(decl);
+                    c = k;
+                }
+                CodeView::Jp { decl, k } | CodeView::Fun { decl, k } => {
+                    self.mark_used_fun_decl(decl);
+                    c = k;
+                }
+                CodeView::Return { fvar_id } => return self.mark_used_fvar(fvar_id),
+                CodeView::Jmp { fvar_id, args } => {
+                    self.mark_used_fvar(fvar_id);
+                    for a in args.iter() {
+                        self.mark_used_arg(a);
+                    }
+                    return;
+                }
+                CodeView::Cases { cases } => {
+                    self.mark_used_fvar(cases.discr());
+                    for alt in cases.alts().iter() {
+                        self.mark_used_code(alt_code(alt));
+                    }
+                    return;
+                }
+                _ => return,
+            }
+        }
+    }
+
+    fn mark_used_fun_decl(&mut self, d: &FunDecl) {
+        self.mark_used_code(d.value());
+    }
+
+    fn is_used(&self, f: &FVarId) -> bool {
+        self.used.contains(&FKey(f.clone()))
+    }
+
+    /// `Simp.attachCodeDecls`: the used declarations, last innermost; the others are erased.
+    fn attach_code_decls(
+        &mut self,
+        m: &mut CompilerM<'_>,
+        decls: &[CodeDecl],
+        code: Code,
+    ) -> Res<Code> {
+        let mut code = code;
+        for decl in decls.iter().rev() {
+            let fvar = code_decl_fvar_id(decl);
+            if self.is_used(&fvar) {
+                code = match decl.view() {
+                    CodeDeclView::Let { decl } => {
+                        self.mark_used_let_decl(decl);
+                        Code::r#let(decl.clone(), code)
+                    }
+                    CodeDeclView::Fun { decl } => {
+                        self.mark_used_fun_decl(decl);
+                        Code::fun(decl.clone(), code)
+                    }
+                    CodeDeclView::Jp { decl } => {
+                        self.mark_used_fun_decl(decl);
+                        Code::jp(decl.clone(), code)
+                    }
+                    _ => unreachable!("attachCodeDecls: an impure declaration"),
+                };
+            } else {
+                compiler_m::erase_code_decl(m, PURE, decl)?;
+            }
+        }
+        Ok(code)
+    }
+
+    // --- DiscrM.lean
+
+    /// `findCtor?`.
+    fn find_ctor(&self, m: &mut CompilerM<'_>, f: &FVarId) -> Res<Option<CtorInfo>> {
+        if let Some(info) = self.discr_ctor_map.get(&FKey(f.clone())) {
+            return Ok(Some(info.clone()));
+        }
+        let Some(decl) = find_let_decl(m, f)? else {
+            return Ok(None);
+        };
+        Ok(match decl.value().view() {
+            LetValueView::Lit { value } => match value.view() {
+                lean_types::lean::compiler::lcnf::basic::LitValueView::Nat { val } => {
+                    Some(CtorInfo::NatVal(val.clone()))
+                }
+                _ => None,
+            },
+            LetValueView::Const {
+                decl_name, args, ..
+            } => find_ctor_val(m, decl_name).map(|val| CtorInfo::Ctor {
+                val,
+                args: args.clone(),
+            }),
+            _ => None,
+        })
+    }
+
+    /// `withDiscrCtor`: `x` knowing `discr = ctorName fields` (restored afterwards).
+    fn with_discr_ctor<R>(
+        &mut self,
+        m: &mut CompilerM<'_>,
+        discr: &FVarId,
+        ctor_name: &Name,
+        fields: &LArray<Param>,
+        x: impl FnOnce(&mut Self, &mut CompilerM<'_>) -> Res<R>,
+    ) -> Res<R> {
+        // `updateCtx` (`getConstInfoCtor`: `isCtor?` or "is not a constructor").
+        let Some(ctor_val) = find_ctor_val(m, ctor_name) else {
+            let msg = slean_core::m!(
+                "`",
+                lean_calls::lean::message::of_const_name(ctor_name.clone(), false),
+                "` is not a constructor"
+            );
+            return throw_error(m, msg);
+        };
+        let field_args: Vec<Arg> = fields
+            .iter()
+            .map(|p| Arg::fvar(p.fvar_id().clone()))
+            .collect();
+        let discr_type = compiler_m::get_type(m, discr.clone())?;
+        let ind_info = get_ind_info(m, &discr_type, ctor_val.induct())?;
+        let dkey = FKey(discr.clone());
+        let (saved_info, ekey, saved_discr) = match ind_info {
+            Some((us, params)) => {
+                let ctor_args: LArray<Arg> = params.into_iter().chain(field_args).collect();
+                let ctor = LetValue::r#const(
+                    ctor_val.to_constant_val().name().clone(),
+                    us,
+                    ctor_args.clone(),
+                );
+                let info = CtorInfo::Ctor {
+                    val: ctor_val.clone(),
+                    args: ctor_args,
+                };
+                let saved_info = self.discr_ctor_map.insert(dkey.clone(), info);
+                let ekey = ExprKey(lean_calls::lean::compiler::lcnf::basic::let_value_to_expr(
+                    PURE, ctor,
+                ));
+                let saved_discr = self.ctor_discr_map.insert(ekey.clone(), discr.clone());
+                (saved_info, Some(ekey), saved_discr)
+            }
+            None => {
+                let args: LArray<Arg> =
+                    std::iter::repeat_n(Arg::erased(), nat(ctor_val.num_params()))
+                        .chain(field_args)
+                        .collect();
+                let info = CtorInfo::Ctor {
+                    val: ctor_val.clone(),
+                    args,
+                };
+                (self.discr_ctor_map.insert(dkey.clone(), info), None, None)
+            }
+        };
+        let r = x(self, m);
+        match saved_info {
+            Some(v) => self.discr_ctor_map.insert(dkey, v),
+            None => self.discr_ctor_map.remove(&dkey),
+        };
+        if let Some(ekey) = ekey {
+            match saved_discr {
+                Some(v) => self.ctor_discr_map.insert(ekey, v),
+                None => self.ctor_discr_map.remove(&ekey),
+            };
+        }
+        r
+    }
+
+    /// `simpCtorDiscrCore?`.
+    fn simp_ctor_discr_core(&self, m: &mut CompilerM<'_>, e: &Expr) -> Res<Option<FVarId>> {
+        let Some(discr) = self.ctor_discr_map.get(&ExprKey(e.clone())).cloned() else {
+            return Ok(None);
+        };
+        let discr_type = compiler_m::get_type(m, discr.clone())?;
+        let e_type = infer_type::lcnf_infer_type(m, e.clone())?;
+        if !infer_type::eqv_types(discr_type, e_type) {
+            return Ok(None);
+        }
+        Ok(Some(discr))
+    }
+}
+
+/// `CodeDecl.fvarId`.
+fn code_decl_fvar_id(d: &CodeDecl) -> FVarId {
+    match d.view() {
+        CodeDeclView::Let { decl } => decl.fvar_id().clone(),
+        CodeDeclView::Fun { decl } | CodeDeclView::Jp { decl } => decl.fvar_id().clone(),
+        CodeDeclView::Uset { fvar_id, .. }
+        | CodeDeclView::Oset { fvar_id, .. }
+        | CodeDeclView::Sset { fvar_id, .. }
+        | CodeDeclView::Inc { fvar_id, .. }
+        | CodeDeclView::Dec { fvar_id, .. }
+        | CodeDeclView::Del { fvar_id }
+        | CodeDeclView::SetTag { fvar_id, .. } => fvar_id.clone(),
+    }
+}
+
+/// `getIndInfo?`: the universe levels and parameters of `type`, an application of `ind`.
+fn get_ind_info(
+    m: &mut CompilerM<'_>,
+    ty: &Expr,
+    ind: &Name,
+) -> Res<Option<(List<lean_types::lean::level::Level>, Vec<Arg>)>> {
+    let ty = lean_calls::lean::expr::head_beta(ty.clone());
+    let f = lean_calls::lean::expr::get_app_fn(&ty);
+    let ExprView::Const { decl_name, us } = f.view() else {
+        return Ok(None);
+    };
+    if !decl_name.key_eq(ind) {
+        return Ok(None);
+    }
+    let env = m.inner().env();
+    let Some(info) =
+        lean_calls::lean::environment::environment_find_q_(env, decl_name.clone(), false)
+            .get()
+            .cloned()
+    else {
+        // `getConstInfo`'s unknown-constant error: Lean's own `getIndInfo?` throws it.
+        return Ok(
+            lean_calls::lean::compiler::lcnf::simp::discr_m::get_ind_info_q(
+                m.inner_mut(),
+                ty.clone(),
+                ind,
+            )?
+            .get()
+            .map(|p| (p.fst().clone(), p.snd().iter().cloned().collect())),
+        );
+    };
+    let ConstantInfoView::InductInfo { val } = info.view() else {
+        return Ok(None);
+    };
+    let num_params = nat(val.num_params());
+    let args = lean_calls::lean::expr::get_app_args(ty.clone());
+    if args.len() < num_params {
+        return Ok(None);
+    }
+    let params = args
+        .iter()
+        .take(num_params)
+        .map(|e| match e.view() {
+            ExprView::Fvar { fvar_id } => Arg::fvar(fvar_id.clone()),
+            _ if types::is_erased(e) => Arg::erased(),
+            _ => Arg::r#type(e.clone()),
+        })
+        .collect();
+    Ok(Some((us.clone(), params)))
+}

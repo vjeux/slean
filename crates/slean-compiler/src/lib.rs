@@ -8,6 +8,7 @@
 
 pub mod lcnf {
     pub mod basic;
+    pub mod bind;
     pub mod compiler_m;
     pub mod elim_dead_branches;
     pub mod float_let_in;
@@ -17,6 +18,7 @@ pub mod lcnf {
     pub mod pull_fun_decls;
     pub mod push_proj;
     pub mod reduce_arity;
+    pub mod simp;
     pub mod struct_proj_cases;
 }
 

@@ -1,14 +1,18 @@
 //! Port of `Lean.Compiler.LCNF.CompilerM` (`src/Lean/Compiler/LCNF/CompilerM.lean`): the free
 //! variable substitution's normalizers.
 
-use crate::lcnf::basic::arg_update_type;
+use crate::lcnf::basic::{
+    alt_update_alt, alt_update_code, arg_update_type, code_update_cases, code_update_fun,
+    code_update_jmp, code_update_let, code_update_return, code_update_unreach,
+    let_value_update_args, let_value_update_fvar, let_value_update_proj, map_mono_m,
+};
 use lean_calls::lean::compiler::lcnf::l_ctx;
 use lean_calls::lean::compiler::lcnf::types::ERASED_EXPR;
 use lean_containers::hash_map::HashMapExt;
-use lean_obj::Nat;
+use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
-    Arg, ArgView, Code, FunDecl, LetDecl, Param, Purity,
+    AltView, Arg, ArgView, Code, CodeView, FunDecl, LetDecl, LetValue, LetValueView, Param, Purity,
 };
 use lean_types::lean::compiler::lcnf::compiler_m::Phase;
 use lean_types::lean::compiler::lcnf::l_ctx::LCtx;
@@ -153,6 +157,222 @@ pub(crate) fn norm_arg_imp(s: &FVarSubst, arg: &Arg, translator: bool) -> Arg {
         },
         ArgView::Type { expr } => arg_update_type(arg, norm_expr_imp(s, expr, translator)),
     }
+}
+
+/// `normArgsImp`: `args.mapMono`.
+pub(crate) fn norm_args_imp(s: &FVarSubst, args: &LArray<Arg>, translator: bool) -> LArray<Arg> {
+    match map_mono_m(args, |a| {
+        Ok::<_, std::convert::Infallible>(norm_arg_imp(s, a, translator))
+    }) {
+        Ok(v) => v,
+        Err(e) => match e {},
+    }
+}
+
+/// `normLetValueImp` on a pure value.
+pub(crate) fn norm_let_value_imp(s: &FVarSubst, e: &LetValue, translator: bool) -> LetValue {
+    match e.view() {
+        LetValueView::Erased | LetValueView::Lit { .. } => e.clone(),
+        LetValueView::Proj {
+            r#struct: fvar_id, ..
+        } => match norm_fvar_imp(s, fvar_id, translator) {
+            NormFVarResult::Fvar(f) => let_value_update_proj(e, f),
+            NormFVarResult::Erased => LetValue::erased(),
+        },
+        LetValueView::Const { args, .. } => {
+            let_value_update_args(e, norm_args_imp(s, args, translator))
+        }
+        LetValueView::Fvar { fvar_id, args } => match norm_fvar_imp(s, fvar_id, translator) {
+            NormFVarResult::Fvar(f) => {
+                let_value_update_fvar(e, f, norm_args_imp(s, args, translator))
+            }
+            NormFVarResult::Erased => LetValue::erased(),
+        },
+        _ => unreachable!("normLetValueImp: an impure value in pure code"),
+    }
+}
+
+/// `normParam`: `p.update (← normExpr p.type)`.
+pub(crate) fn norm_param(
+    m: &mut CompilerM<'_>,
+    s: &FVarSubst,
+    p: &Param,
+    translator: bool,
+) -> Result<Param, Exception> {
+    let ty = norm_expr_imp(s, p.r#type(), translator);
+    lean_calls::lean::compiler::lcnf::compiler_m::update_param_imp(
+        m,
+        Purity::Pure as u8,
+        p.clone(),
+        ty,
+    )
+}
+
+/// `normParams`: `ps.mapMonoM normParam`.
+pub(crate) fn norm_params(
+    m: &mut CompilerM<'_>,
+    s: &FVarSubst,
+    ps: &LArray<Param>,
+    translator: bool,
+) -> Result<LArray<Param>, Exception> {
+    map_mono_m(ps, |p| norm_param(m, s, p, translator))
+}
+
+/// `normLetDecl`: `decl.update (← normExpr decl.type) (← normLetValue decl.value)`.
+pub(crate) fn norm_let_decl(
+    m: &mut CompilerM<'_>,
+    s: &FVarSubst,
+    decl: &LetDecl,
+    translator: bool,
+) -> Result<LetDecl, Exception> {
+    let ty = norm_expr_imp(s, decl.r#type(), translator);
+    let value = norm_let_value_imp(s, decl.value(), translator);
+    lean_calls::lean::compiler::lcnf::compiler_m::update_let_decl_imp(
+        m,
+        Purity::Pure as u8,
+        decl.clone(),
+        ty,
+        value,
+    )
+}
+
+/// `normFunDeclImp`.
+pub(crate) fn norm_fun_decl(
+    m: &mut CompilerM<'_>,
+    s: &FVarSubst,
+    decl: &FunDecl,
+    translator: bool,
+) -> Result<FunDecl, Exception> {
+    let ty = norm_expr_imp(s, decl.r#type(), translator);
+    let params = norm_params(m, s, decl.params(), translator)?;
+    let value = norm_code(m, s, decl.value(), translator)?;
+    lean_calls::lean::compiler::lcnf::compiler_m::update_fun_decl_imp(
+        m,
+        Purity::Pure as u8,
+        decl.clone(),
+        ty,
+        params,
+        value,
+    )
+}
+
+/// `normCodeImp` on pure code: a declaration is normalized before its continuation; the spine
+/// is walked with the pending rebuilds on a stack.
+pub(crate) fn norm_code(
+    m: &mut CompilerM<'_>,
+    s: &FVarSubst,
+    code: &Code,
+    translator: bool,
+) -> Result<Code, Exception> {
+    enum Pending {
+        Let(Code, LetDecl),
+        Fun(Code, FunDecl),
+    }
+    let mut pending = Vec::new();
+    let mut c = code.clone();
+    let mut k = loop {
+        let next = match c.view() {
+            CodeView::Let { decl, k } => {
+                pending.push(Pending::Let(
+                    c.clone(),
+                    norm_let_decl(m, s, decl, translator)?,
+                ));
+                k.clone()
+            }
+            CodeView::Fun { decl, k } | CodeView::Jp { decl, k } => {
+                pending.push(Pending::Fun(
+                    c.clone(),
+                    norm_fun_decl(m, s, decl, translator)?,
+                ));
+                k.clone()
+            }
+            CodeView::Return { fvar_id } => match norm_fvar_imp(s, fvar_id, translator) {
+                NormFVarResult::Fvar(f) => break code_update_return(&c, f),
+                NormFVarResult::Erased => break mk_return_erased(m, Purity::Pure)?,
+            },
+            CodeView::Jmp { fvar_id, args } => match norm_fvar_imp(s, fvar_id, translator) {
+                NormFVarResult::Fvar(f) => {
+                    break code_update_jmp(&c, f, norm_args_imp(s, args, translator));
+                }
+                NormFVarResult::Erased => break mk_return_erased(m, Purity::Pure)?,
+            },
+            CodeView::Unreach { r#type } => {
+                break code_update_unreach(&c, norm_expr_imp(s, r#type, translator));
+            }
+            CodeView::Cases { cases } => {
+                let result_type = norm_expr_imp(s, cases.result_type(), translator);
+                match norm_fvar_imp(s, cases.discr(), translator) {
+                    NormFVarResult::Fvar(discr) => {
+                        let alts = map_mono_m(cases.alts(), |alt| match alt.view() {
+                            AltView::Alt { params, code, .. } => {
+                                let params = norm_params(m, s, params, translator)?;
+                                let code = norm_code(m, s, code, translator)?;
+                                Ok(alt_update_alt(alt, params, code))
+                            }
+                            AltView::Default { code } | AltView::CtorAlt { code, .. } => {
+                                Ok(alt_update_code(alt, norm_code(m, s, code, translator)?))
+                            }
+                        })?;
+                        break code_update_cases(&c, result_type, discr, alts);
+                    }
+                    NormFVarResult::Erased => break mk_return_erased(m, Purity::Pure)?,
+                }
+            }
+            _ => unreachable!("normCodeImp: impure code in a pure pass"),
+        };
+        c = next;
+    };
+    while let Some(p) = pending.pop() {
+        k = match p {
+            Pending::Let(node, decl) => code_update_let(&node, decl, k),
+            Pending::Fun(node, decl) => code_update_fun(&node, decl, k),
+        };
+    }
+    Ok(k)
+}
+
+/// `throwError msg` in `CompilerM`: the error at the current reference, with CompilerM's message
+/// context (the generic `AddErrorMessageContext` of a monad with `AddMessageContext`).
+pub(crate) fn throw_error<T>(
+    m: &mut CompilerM<'_>,
+    msg: impl slean_core::rt::message::ToMessageData,
+) -> Result<T, Exception> {
+    let msg = CompilerTrace(m).add_message_context(msg.to_message_data())?;
+    Err(Exception::error(
+        slean_core::rt::core_m::CoreOps::ref_(m.inner()),
+        msg,
+    ))
+}
+
+/// Runs `f` with CoreM's `currRecDepth` set to `depth` (`withRecDepth`, seen from CompilerM):
+/// Lean code called from `f` sees the depth Lean's own recursion would have reached.
+pub(crate) fn with_rec_depth<R>(
+    m: &mut CompilerM<'_>,
+    depth: usize,
+    f: impl FnOnce(&mut CompilerM<'_>) -> R,
+) -> R {
+    let ctx = m
+        .inner()
+        .ctx()
+        .clone()
+        .with_curr_rec_depth(Nat::from_u64(depth as u64));
+    let mut m2 = m.map_inner(|core| core.reborrow_with_ctx(&ctx));
+    f(&mut m2)
+}
+
+/// CoreM's `(currRecDepth, maxRecDepth)`.
+pub(crate) fn rec_depth(m: &CompilerM<'_>) -> (usize, usize) {
+    let ctx = m.inner().ctx();
+    let curr = ctx
+        .curr_rec_depth()
+        .to_u64()
+        .map_or(usize::MAX, |d| d as usize);
+    let max = ctx
+        .to_cold()
+        .max_rec_depth()
+        .to_u64()
+        .map_or(usize::MAX, |d| d as usize);
+    (curr, max)
 }
 
 /// `Nat` + 1, for counters that stay small (`nextIdx`, a name generator's index).

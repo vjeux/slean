@@ -238,6 +238,17 @@ impl<'a, C: Value, S: Value, I: MonadHandle> Layer<'a, C, S, I> {
         f(&mut m)
     }
 
+    /// This handle with the context replaced by `ctx` (`withReader`), as [`Layer::with_ctx`]
+    /// without the closure: for an outer layer over it ([`Layer::map_inner`]), such as a
+    /// `CompilerM` whose `CoreM` runs at a new recursion depth.
+    pub fn reborrow_with_ctx<'b>(&'b mut self, ctx: &'b C) -> Layer<'b, C, S, I::Reborrowed<'b>> {
+        Layer {
+            ctx,
+            st: self.st,
+            inner: self.inner.reborrow(),
+        }
+    }
+
     /// This handle with the context replaced by `ctx`, reborrowed (the value form of
     /// [`Layer::with_ctx`], for building an inner layer of [`Layer::with_inner`]).
     pub fn rebind<'b>(&'b mut self, ctx: &'b C) -> Layer<'b, C, S, I::Reborrowed<'b>> {

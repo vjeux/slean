@@ -499,6 +499,34 @@ pub(crate) fn code_update_return(c: &Code, fvar_id: FVarId) -> Code {
     }
 }
 
+/// `Code.updateUnreach!` (`updateUnreachImp`): `c` itself when the type is the same object.
+pub(crate) fn code_update_unreach(c: &Code, ty: Expr) -> Code {
+    match c.view() {
+        CodeView::Unreach { r#type } if same(r#type, &ty) => c.clone(),
+        CodeView::Unreach { .. } => Code::unreach(ty),
+        _ => unreachable!("Code.updateUnreach!: not an `unreach`"),
+    }
+}
+
+/// `Alt.updateAlt!` (`updateAltImp`): `alt` itself when the parameters and the code are the same
+/// objects.
+pub(crate) fn alt_update_alt(alt: &Alt, params: LArray<Param>, k: Code) -> Alt {
+    match alt.view() {
+        AltView::Alt {
+            ctor_name,
+            params: ps,
+            code,
+        } => {
+            if same(code, &k) && same(ps, &params) {
+                alt.clone()
+            } else {
+                Alt::alt(ctor_name.clone(), params, k)
+            }
+        }
+        _ => unreachable!("Alt.updateAlt!: not an `alt`"),
+    }
+}
+
 /// `Code.updateAlts!` (`updateAltsImp`): a new `Cases.mk` unless `alts` is the array itself.
 pub(crate) fn code_update_alts(c: &Code, alts: LArray<Alt>) -> Code {
     match c.view() {

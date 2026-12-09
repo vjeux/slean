@@ -1073,6 +1073,39 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_compiler_lcnf_simp = "Lean.Compiler.LCNF.Simp";
+    initializers runtime_initialize_Lean_Compiler_LCNF_Simp, meta_initialize_Lean_Compiler_LCNF_Simp, initialize_Lean_Compiler_LCNF_Simp;
+    imports [
+        Lean_Compiler_LCNF_ReduceJpArity: runtime_initialize_Lean_Compiler_LCNF_ReduceJpArity, initialize_Lean_Compiler_LCNF_ReduceJpArity;
+        Lean_Compiler_LCNF_Simp_Basic: runtime_initialize_Lean_Compiler_LCNF_Simp_Basic, initialize_Lean_Compiler_LCNF_Simp_Basic;
+        Lean_Compiler_LCNF_Simp_FunDeclInfo: runtime_initialize_Lean_Compiler_LCNF_Simp_FunDeclInfo, initialize_Lean_Compiler_LCNF_Simp_FunDeclInfo;
+        Lean_Compiler_LCNF_Simp_JpCases: runtime_initialize_Lean_Compiler_LCNF_Simp_JpCases, initialize_Lean_Compiler_LCNF_Simp_JpCases;
+        Lean_Compiler_LCNF_Simp_Config: runtime_initialize_Lean_Compiler_LCNF_Simp_Config, initialize_Lean_Compiler_LCNF_Simp_Config;
+        Lean_Compiler_LCNF_Simp_InlineCandidate: runtime_initialize_Lean_Compiler_LCNF_Simp_InlineCandidate, initialize_Lean_Compiler_LCNF_Simp_InlineCandidate;
+        Lean_Compiler_LCNF_Simp_SimpM: runtime_initialize_Lean_Compiler_LCNF_Simp_SimpM, initialize_Lean_Compiler_LCNF_Simp_SimpM;
+        Lean_Compiler_LCNF_Simp_Main: runtime_initialize_Lean_Compiler_LCNF_Simp_Main, initialize_Lean_Compiler_LCNF_Simp_Main;
+        Lean_Compiler_LCNF_Simp_InlineProj: runtime_initialize_Lean_Compiler_LCNF_Simp_InlineProj, initialize_Lean_Compiler_LCNF_Simp_InlineProj;
+        Lean_Compiler_LCNF_Simp_DefaultAlt: runtime_initialize_Lean_Compiler_LCNF_Simp_DefaultAlt, initialize_Lean_Compiler_LCNF_Simp_DefaultAlt;
+        Lean_Compiler_LCNF_Simp_SimpValue: runtime_initialize_Lean_Compiler_LCNF_Simp_SimpValue, initialize_Lean_Compiler_LCNF_Simp_SimpValue;
+        Lean_Compiler_LCNF_Simp_Used: runtime_initialize_Lean_Compiler_LCNF_Simp_Used, initialize_Lean_Compiler_LCNF_Simp_Used;
+    ];
+    phases runtime [runtime_initialize_Lean_Compiler_LCNF_ReduceJpArity, runtime_initialize_Lean_Compiler_LCNF_Simp_Basic, runtime_initialize_Lean_Compiler_LCNF_Simp_FunDeclInfo, runtime_initialize_Lean_Compiler_LCNF_Simp_JpCases, runtime_initialize_Lean_Compiler_LCNF_Simp_Config, runtime_initialize_Lean_Compiler_LCNF_Simp_InlineCandidate, runtime_initialize_Lean_Compiler_LCNF_Simp_SimpM, runtime_initialize_Lean_Compiler_LCNF_Simp_Main, runtime_initialize_Lean_Compiler_LCNF_Simp_InlineProj, runtime_initialize_Lean_Compiler_LCNF_Simp_DefaultAlt, runtime_initialize_Lean_Compiler_LCNF_Simp_SimpValue, runtime_initialize_Lean_Compiler_LCNF_Simp_Used] meta [];
+    forward [
+        l_Lean_Compiler_LCNF_Decl_simp_x3f(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Decl.simp? def (Object, @& Object, @& TObject, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_Decl_simp_x3f___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Decl.simp? (boxed)
+        l_Lean_Compiler_LCNF_simp(O, O, u8) -> O; // Lean.Compiler.LCNF.simp def (Object, TObject, UInt8) : Object
+        l_Lean_Compiler_LCNF_simp___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.simp (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Compiler.LCNF.Decl.simp" = crate::lcnf::simp::decl_simp {
+        fn l_Lean_Compiler_LCNF_Decl_simp(x0: lean_types::lean::compiler::lcnf::basic::Decl, x1: lean_types::lean::compiler::lcnf::simp::config::Config, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::compiler::lcnf::basic::Decl via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_Decl_simp___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_compiler_lcnf_structprojcases = "Lean.Compiler.LCNF.StructProjCases";
     initializers runtime_initialize_Lean_Compiler_LCNF_StructProjCases, meta_initialize_Lean_Compiler_LCNF_StructProjCases, initialize_Lean_Compiler_LCNF_StructProjCases;
     imports [
@@ -1114,5 +1147,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_compiler_lcnf_basic, lean_compiler_lcnf_elimdeadbranches, lean_compiler_lcnf_floatletin, lean_compiler_lcnf_internalize, lean_compiler_lcnf_phaseext, lean_compiler_lcnf_pullfundecls, lean_compiler_lcnf_pushproj, lean_compiler_lcnf_reducearity, lean_compiler_lcnf_structprojcases];
+    entry_points [lean_compiler_lcnf_basic, lean_compiler_lcnf_elimdeadbranches, lean_compiler_lcnf_floatletin, lean_compiler_lcnf_internalize, lean_compiler_lcnf_phaseext, lean_compiler_lcnf_pullfundecls, lean_compiler_lcnf_pushproj, lean_compiler_lcnf_reducearity, lean_compiler_lcnf_simp, lean_compiler_lcnf_structprojcases];
 }
