@@ -2,6 +2,7 @@
 //! `data` through the compiled constructors), the predicates, the panicking and optional
 //! accessors (a mismatch panics through the original), and the application spine helpers.
 
+use super::closed;
 use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::{Name, NameApi};
@@ -9,7 +10,7 @@ use lean_types::lean::data::kv_map::KVMap;
 use lean_types::lean::expr::{
     BinderInfo, Expr, ExprApi, ExprView, FVarId, Literal, LiteralApi, LiteralView, MVarId,
 };
-use lean_types::lean::level::{Level, LevelApi, LevelView};
+use lean_types::lean::level::{Level, LevelView};
 use lean_types::prelude::*;
 use lean_types::{List, Prod, ProdApi};
 
@@ -17,10 +18,6 @@ type LOption<T> = lean_types::Option<T>;
 
 fn nat(n: u64) -> Nat {
     Nat::from_u64(n)
-}
-fn name(s: &str) -> Name {
-    s.split('.')
-        .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
 }
 fn none<T: Value>() -> LOption<T> {
     LOption::from_option(None)
@@ -97,21 +94,22 @@ pub fn data_has_level_param(c: u64) -> bool {
 
 /// `Expr.ctorName e`.
 pub fn ctor_name(e: &Expr) -> LString {
-    LString::new(match e.view() {
-        ExprView::Bvar { .. } => "bvar",
-        ExprView::Fvar { .. } => "fvar",
-        ExprView::Mvar { .. } => "mvar",
-        ExprView::Sort { .. } => "sort",
-        ExprView::Const { .. } => "const",
-        ExprView::App { .. } => "app",
-        ExprView::Lam { .. } => "lam",
-        ExprView::ForallE { .. } => "forallE",
-        ExprView::LetE { .. } => "letE",
-        ExprView::Lit { .. } => "lit",
-        ExprView::Mdata { .. } => "mdata",
-        ExprView::Proj { .. } => "proj",
+    let s = match e.view() {
+        ExprView::Bvar { .. } => &closed::BVAR,
+        ExprView::Fvar { .. } => &closed::FVAR,
+        ExprView::Mvar { .. } => &closed::MVAR,
+        ExprView::Sort { .. } => &closed::SORT,
+        ExprView::Const { .. } => &closed::CONST,
+        ExprView::App { .. } => &closed::APP,
+        ExprView::Lam { .. } => &closed::LAM,
+        ExprView::ForallE { .. } => &closed::FORALL_E,
+        ExprView::LetE { .. } => &closed::LET_E,
+        ExprView::Lit { .. } => &closed::LIT,
+        ExprView::Mdata { .. } => &closed::MDATA,
+        ExprView::Proj { .. } => &closed::PROJ,
         _ => unreachable!(),
-    })
+    };
+    s.get().clone()
 }
 /// `Expr.hash e`.
 pub fn hash(e: &Expr) -> u64 {
@@ -190,8 +188,8 @@ pub fn mk_const(n: Name, us: List<Level>) -> Expr {
 /// `Literal.type l`: `Nat` or `String`.
 pub fn literal_type(l: &Literal) -> Expr {
     match l.view() {
-        LiteralView::NatVal { .. } => Expr::r#const(name("Nat"), List::nil()),
-        _ => Expr::r#const(name("String"), List::nil()),
+        LiteralView::NatVal { .. } => closed::C_NAT.get().clone(),
+        _ => closed::C_STRING.get().clone(),
     }
 }
 /// `Literal.typeEx` (`lean_lit_type`).
@@ -235,13 +233,13 @@ pub fn mk_forall(x: Name, bi: BinderInfo, t: Expr, b: Expr) -> Expr {
     Expr::forall_e(x, t, b, bi)
 }
 fn unit_binder() -> Name {
-    Name::str(Name::anonymous(), LString::new("_"))
+    closed::UNDERSCORE.get().clone()
 }
 /// `mkSimpleThunkType type`: `Unit → type`.
 pub fn mk_simple_thunk_type(t: Expr) -> Expr {
     Expr::forall_e(
         unit_binder(),
-        Expr::r#const(name("Unit"), List::nil()),
+        closed::C_UNIT.get().clone(),
         t,
         BinderInfo::Default,
     )
@@ -250,7 +248,7 @@ pub fn mk_simple_thunk_type(t: Expr) -> Expr {
 pub fn mk_simple_thunk(t: Expr) -> Expr {
     Expr::lam(
         unit_binder(),
-        Expr::r#const(name("Unit"), List::nil()),
+        closed::C_UNIT.get().clone(),
         t,
         BinderInfo::Default,
     )
@@ -354,16 +352,13 @@ pub fn mk_raw_nat_lit(n: Nat) -> Expr {
 }
 /// `mkInstOfNatNat n`.
 pub fn mk_inst_of_nat_nat(n: Expr) -> Expr {
-    Expr::app(Expr::r#const(name("instOfNatNat"), List::nil()), n)
+    Expr::app(closed::C_INST_OF_NAT_NAT.get().clone(), n)
 }
 /// `mkNatLitCore n`: `OfNat.ofNat Nat n (instOfNatNat n)`.
 pub fn mk_nat_lit_core(n: Expr) -> Expr {
-    let of_nat = Expr::r#const(name("OfNat.ofNat"), List::from_vec(vec![Level::zero()]));
+    let of_nat = closed::C_OF_NAT_OF_NAT_0.get().clone();
     let inst = mk_inst_of_nat_nat(n.clone());
-    apps(
-        of_nat,
-        vec![Expr::r#const(name("Nat"), List::nil()), n, inst],
-    )
+    apps(of_nat, vec![closed::C_NAT.get().clone(), n, inst])
 }
 /// `mkNatLit n`.
 pub fn mk_nat_lit(n: Nat) -> Expr {
@@ -546,7 +541,7 @@ pub fn is_string_lit(e: &Expr) -> bool {
 pub fn is_char_lit(e: &Expr) -> bool {
     match e.view() {
         ExprView::App { r#fn, arg } => {
-            matches!(r#fn.view(), ExprView::Const { decl_name, .. } if *decl_name == name("Char.ofNat"))
+            matches!(r#fn.view(), ExprView::Const { decl_name, .. } if decl_name == closed::CHAR_OF_NAT.get())
                 && is_raw_nat_lit(arg)
         }
         _ => false,
@@ -559,14 +554,14 @@ pub fn is_char_lit(e: &Expr) -> bool {
 pub fn app_fn_bang(e: &Expr) -> Expr {
     match e.view() {
         ExprView::App { r#fn, .. } => r#fn.clone(),
-        _ => orig!(app_fn_bang(e)),
+        _ => lean_calls::lean::expr::app_fn_bang(e),
     }
 }
 /// `Expr.appArg! e`.
 pub fn app_arg_bang(e: &Expr) -> Expr {
     match e.view() {
         ExprView::App { arg, .. } => arg.clone(),
-        _ => orig!(app_arg_bang(e)),
+        _ => lean_calls::lean::expr::app_arg_bang(e),
     }
 }
 fn skip_mdata(mut e: &Expr) -> &Expr {
@@ -579,35 +574,35 @@ fn skip_mdata(mut e: &Expr) -> &Expr {
 pub fn app_fn_bang_prime(e: &Expr) -> Expr {
     match skip_mdata(e).view() {
         ExprView::App { r#fn, .. } => r#fn.clone(),
-        _ => orig!(app_fn_bang_prime(e)),
+        _ => lean_calls::lean::expr::app_fn_bang_prime(e),
     }
 }
 /// `Expr.appArg!' e`: through metadata.
 pub fn app_arg_bang_prime(e: &Expr) -> Expr {
     match skip_mdata(e).view() {
         ExprView::App { arg, .. } => arg.clone(),
-        _ => orig!(app_arg_bang_prime(e)),
+        _ => lean_calls::lean::expr::app_arg_bang_prime(e),
     }
 }
 /// `Expr.sortLevel! e`.
 pub fn sort_level_bang(e: &Expr) -> Level {
     match e.view() {
         ExprView::Sort { u } => u.clone(),
-        _ => orig!(sort_level_bang(e)),
+        _ => lean_calls::lean::expr::sort_level_bang(e),
     }
 }
 /// `Expr.litValue! e`.
 pub fn lit_value_bang(e: &Expr) -> Literal {
     match e.view() {
         ExprView::Lit { a0 } => a0.clone(),
-        _ => orig!(lit_value_bang(e)),
+        _ => lean_calls::lean::expr::lit_value_bang(e),
     }
 }
 /// `Expr.constName! e`.
 pub fn const_name_bang(e: &Expr) -> Name {
     match e.view() {
         ExprView::Const { decl_name, .. } => decl_name.clone(),
-        _ => orig!(const_name_bang(e)),
+        _ => lean_calls::lean::expr::const_name_bang(e),
     }
 }
 /// `Expr.constName? e`.
@@ -628,21 +623,21 @@ pub fn const_name(e: &Expr) -> Name {
 pub fn const_levels_bang(e: &Expr) -> List<Level> {
     match e.view() {
         ExprView::Const { us, .. } => us.clone(),
-        _ => orig!(const_levels_bang(e)),
+        _ => lean_calls::lean::expr::const_levels_bang(e),
     }
 }
 /// `Expr.bvarIdx! e`.
 pub fn bvar_idx_bang(e: &Expr) -> Nat {
     match e.view() {
         ExprView::Bvar { de_bruijn_index } => de_bruijn_index.clone(),
-        _ => orig!(bvar_idx_bang(e)),
+        _ => lean_calls::lean::expr::bvar_idx_bang(e),
     }
 }
 /// `Expr.fvarId! e`.
 pub fn fvar_id_bang(e: &Expr) -> FVarId {
     match e.view() {
         ExprView::Fvar { fvar_id } => fvar_id.clone(),
-        _ => orig!(fvar_id_bang(e)),
+        _ => lean_calls::lean::expr::fvar_id_bang(e),
     }
 }
 /// `Expr.fvarId? e`.
@@ -656,7 +651,7 @@ pub fn fvar_id_q(e: &Expr) -> LOption<FVarId> {
 pub fn mvar_id_bang(e: &Expr) -> MVarId {
     match e.view() {
         ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => orig!(mvar_id_bang(e)),
+        _ => lean_calls::lean::expr::mvar_id_bang(e),
     }
 }
 /// `Expr.bindingName! e`.
@@ -665,7 +660,7 @@ pub fn binding_name_bang(e: &Expr) -> Name {
         ExprView::ForallE { binder_name, .. } | ExprView::Lam { binder_name, .. } => {
             binder_name.clone()
         }
-        _ => orig!(binding_name_bang(e)),
+        _ => lean_calls::lean::expr::binding_name_bang(e),
     }
 }
 /// `Expr.bindingDomain! e`.
@@ -674,21 +669,21 @@ pub fn binding_domain_bang(e: &Expr) -> Expr {
         ExprView::ForallE { binder_type, .. } | ExprView::Lam { binder_type, .. } => {
             binder_type.clone()
         }
-        _ => orig!(binding_domain_bang(e)),
+        _ => lean_calls::lean::expr::binding_domain_bang(e),
     }
 }
 /// `Expr.bindingBody! e`.
 pub fn binding_body_bang(e: &Expr) -> Expr {
     match e.view() {
         ExprView::ForallE { body, .. } | ExprView::Lam { body, .. } => body.clone(),
-        _ => orig!(binding_body_bang(e)),
+        _ => lean_calls::lean::expr::binding_body_bang(e),
     }
 }
 /// `Expr.bindingInfo! e`.
 pub fn binding_info_bang(e: &Expr) -> BinderInfo {
     match e.view() {
         ExprView::ForallE { binder_info, .. } | ExprView::Lam { binder_info, .. } => binder_info,
-        _ => match orig!(binding_info_bang(e)) {
+        _ => match lean_calls::lean::expr::binding_info_bang(e) {
             1 => BinderInfo::Implicit,
             2 => BinderInfo::StrictImplicit,
             3 => BinderInfo::InstImplicit,
@@ -700,35 +695,35 @@ pub fn binding_info_bang(e: &Expr) -> BinderInfo {
 pub fn let_name_bang(e: &Expr) -> Name {
     match e.view() {
         ExprView::LetE { decl_name, .. } => decl_name.clone(),
-        _ => orig!(let_name_bang(e)),
+        _ => lean_calls::lean::expr::let_name_bang(e),
     }
 }
 /// `Expr.letType! e`.
 pub fn let_type_bang(e: &Expr) -> Expr {
     match e.view() {
         ExprView::LetE { r#type, .. } => r#type.clone(),
-        _ => orig!(let_type_bang(e)),
+        _ => lean_calls::lean::expr::let_type_bang(e),
     }
 }
 /// `Expr.letValue! e`.
 pub fn let_value_bang(e: &Expr) -> Expr {
     match e.view() {
         ExprView::LetE { value, .. } => value.clone(),
-        _ => orig!(let_value_bang(e)),
+        _ => lean_calls::lean::expr::let_value_bang(e),
     }
 }
 /// `Expr.letBody! e`.
 pub fn let_body_bang(e: &Expr) -> Expr {
     match e.view() {
         ExprView::LetE { body, .. } => body.clone(),
-        _ => orig!(let_body_bang(e)),
+        _ => lean_calls::lean::expr::let_body_bang(e),
     }
 }
 /// `Expr.letNondep! e`.
 pub fn let_nondep_bang(e: &Expr) -> bool {
     match e.view() {
         ExprView::LetE { nondep, .. } => nondep,
-        _ => orig!(let_nondep_bang(e)),
+        _ => lean_calls::lean::expr::let_nondep_bang(e),
     }
 }
 /// `Expr.consumeMData e`.
@@ -739,21 +734,21 @@ pub fn consume_mdata(e: &Expr) -> Expr {
 pub fn mdata_expr_bang(e: &Expr) -> Expr {
     match e.view() {
         ExprView::Mdata { expr, .. } => expr.clone(),
-        _ => orig!(mdata_expr_bang(e)),
+        _ => lean_calls::lean::expr::mdata_expr_bang(e),
     }
 }
 /// `Expr.projExpr! e`.
 pub fn proj_expr_bang(e: &Expr) -> Expr {
     match e.view() {
         ExprView::Proj { r#struct, .. } => r#struct.clone(),
-        _ => orig!(proj_expr_bang(e)),
+        _ => lean_calls::lean::expr::proj_expr_bang(e),
     }
 }
 /// `Expr.projIdx! e`.
 pub fn proj_idx_bang(e: &Expr) -> Nat {
     match e.view() {
         ExprView::Proj { idx, .. } => idx.clone(),
-        _ => orig!(proj_idx_bang(e)),
+        _ => lean_calls::lean::expr::proj_idx_bang(e),
     }
 }
 /// `Expr.getForallBody e`.

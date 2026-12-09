@@ -2,6 +2,7 @@
 pub mod collect_f_vars;
 pub mod collect_level_params;
 pub mod find_expr;
+pub mod instantiate_level_params;
 pub mod monad_backtrack;
 pub mod occurs_check;
 pub mod path;

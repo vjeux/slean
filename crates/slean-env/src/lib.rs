@@ -5,11 +5,17 @@
 
 #![forbid(unsafe_code)]
 
+pub mod attributes;
+pub mod class;
+pub mod core_m;
 pub mod env_extension;
 pub mod environment;
 pub mod hygiene;
 pub mod internal_exception_id;
+pub mod monad_env;
+pub mod reducibility_attrs;
 pub mod scoped_env_extension;
+pub mod structure;
 
 #[path = "gen/exports.rs"]
 pub mod exports;

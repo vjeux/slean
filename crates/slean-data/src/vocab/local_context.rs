@@ -212,7 +212,7 @@ pub fn value_q(d: &LocalDecl, allow_nondep: bool) -> LOption<Expr> {
 pub fn value(d: &LocalDecl, allow_nondep: bool) -> Expr {
     match d.view() {
         LocalDeclView::Ldecl { value, nondep, .. } if !nondep || allow_nondep => value.clone(),
-        _ => crate::exports::lean_localcontext::originals::value(d, allow_nondep),
+        _ => lean_calls::lean::local_context::value(&d, allow_nondep),
     }
 }
 /// `LocalDecl.hasValue d allowNondep`.
@@ -256,7 +256,7 @@ pub fn set_user_name(d: LocalDecl, n: Name) -> LocalDecl {
 pub fn set_binder_info(d: LocalDecl, bi: BinderInfo) -> LocalDecl {
     match d.view() {
         LocalDeclView::Cdecl { .. } => build(Parts { bi, ..parts(&d) }),
-        _ => crate::exports::lean_localcontext::originals::set_binder_info(d, bi as u8),
+        _ => lean_calls::lean::local_context::local_decl_set_binder_info(d, bi as u8),
     }
 }
 /// `LocalDecl.toExpr d`: its free variable.
@@ -422,7 +422,7 @@ pub fn get_bang(l: LocalContext, fvar_id: FVarId) -> LocalDecl {
 fn get_ref(l: &LocalContext, fvar_id: &FVarId) -> LocalDecl {
     match map(l).find(fvar_id) {
         Some(d) => d.clone(),
-        None => crate::exports::lean_localcontext::originals::get_bang(l.clone(), fvar_id.clone()),
+        None => lean_calls::lean::local_context::get_bang(l.clone(), fvar_id.clone()),
     }
 }
 /// `LocalContext.getFVar! l e`.
@@ -521,7 +521,7 @@ pub fn uses_user_name(l: &LocalContext, n: &Name) -> bool {
 pub fn last_decl(l: &LocalContext) -> LOption<LocalDecl> {
     let n = size(decls(l));
     if n == 0 {
-        return crate::exports::lean_localcontext::originals::last_decl(l);
+        return lean_calls::lean::local_context::last_decl(l);
     }
     at(decls(l), n - 1)
 }
@@ -577,7 +577,7 @@ pub fn num_indices(l: LocalContext) -> Nat {
 pub fn get_at_q(l: &LocalContext, i: &Nat) -> LOption<LocalDecl> {
     match i.to_u64() {
         Some(i) if i < size(decls(l)) => at(decls(l), i),
-        _ => crate::exports::lean_localcontext::originals::get_at_q(l, i),
+        _ => lean_calls::lean::local_context::get_at_q(l, i),
     }
 }
 /// `LocalContext.size l`: the number of declarations.

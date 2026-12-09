@@ -11,6 +11,8 @@ lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
 lean-calls = { path = "../lean-calls" }
 lean-containers = { path = "../lean-containers" }
+# The ported Lean.Data containers (NameTrie) the environment's lookups use.
+slean-data = { path = "../slean-data" }
 # Keyed recording of declaration-keyed lookups (INCREMENTAL.md 11).
 slean-record = { path = "../slean-record", features = ["keyed"] }
 # The swap and check machinery the generated export! entries call.

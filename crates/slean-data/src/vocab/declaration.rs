@@ -1,7 +1,7 @@
 //! Lean/Declaration.lean: reducibility hints, the declaration and constant-info records and
 //! their accessors.
 
-use lean_obj::{LString, Nat};
+use lean_obj::Nat;
 use lean_types::List;
 use lean_types::init::data::ord::basic::Ordering as LOrdering;
 use lean_types::init::prelude::{Name, NameApi};
@@ -17,11 +17,6 @@ use lean_types::lean::expr::Expr;
 use lean_types::prelude::*;
 
 type LOption<T> = lean_types::Option<T>;
-
-fn name(s: &str) -> Name {
-    s.split('.')
-        .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
-}
 
 /// `ReducibilityHints.getHeightEx h` (`lean_reducibility_hints_get_height`).
 pub fn get_height_ex(h: ReducibilityHints) -> u32 {
@@ -125,9 +120,17 @@ pub fn definition_val_bang(d: &Declaration) -> DefinitionVal {
         _ => crate::exports::lean_declaration::originals::definition_val_bang(d),
     }
 }
-fn quot() -> Name {
-    name("Quot")
-}
+/// `[``Quot]` and `[``Quot, ``Quot.mk, ``Quot.lift, ``Quot.ind]`: closed lists (spec 002 FR16).
+static QUOT_TOP: lean_obj::LeanLazy<List<Name>> =
+    lean_obj::LeanLazy::new(|| List::from_vec(vec![super::closed::QUOT.get().clone()]));
+static QUOT_NAMES: lean_obj::LeanLazy<List<Name>> = lean_obj::LeanLazy::new(|| {
+    List::from_vec(
+        ["Quot", "Quot.mk", "Quot.lift", "Quot.ind"]
+            .iter()
+            .map(|s| super::closed::mk_name(s))
+            .collect(),
+    )
+});
 /// `Declaration.getTopLevelNames d`.
 pub fn get_top_level_names(d: Declaration) -> List<Name> {
     let one = |c: &ConstantVal| List::from_vec(vec![c.name().clone()]);
@@ -136,7 +139,7 @@ pub fn get_top_level_names(d: Declaration) -> List<Name> {
         DeclarationView::DefnDecl { val } => one(val.to_constant_val()),
         DeclarationView::ThmDecl { val } => one(val.to_constant_val()),
         DeclarationView::OpaqueDecl { val } => one(val.to_constant_val()),
-        DeclarationView::QuotDecl => List::from_vec(vec![quot()]),
+        DeclarationView::QuotDecl => QUOT_TOP.get().clone(),
         DeclarationView::MutualDefnDecl { defns } => List::from_vec(
             defns
                 .iter()
@@ -153,17 +156,15 @@ pub fn get_top_level_names(d: Declaration) -> List<Name> {
 /// recursor and constructors.
 pub fn get_names(d: Declaration) -> List<Name> {
     match d.view() {
-        DeclarationView::QuotDecl => List::from_vec(
-            ["Quot", "Quot.mk", "Quot.lift", "Quot.ind"]
-                .iter()
-                .map(|s| name(s))
-                .collect(),
-        ),
+        DeclarationView::QuotDecl => QUOT_NAMES.get().clone(),
         DeclarationView::InductDecl { types, .. } => {
             let mut v = Vec::new();
             for t in types.iter() {
                 v.push(t.name().clone());
-                v.push(Name::str(t.name().clone(), LString::new("rec")));
+                v.push(Name::str(
+                    t.name().clone(),
+                    super::closed::REC.get().clone(),
+                ));
                 v.extend(t.ctors().iter().map(|c| c.name().clone()));
             }
             List::from_vec(v)
@@ -371,7 +372,7 @@ pub fn value_bang(c: &ConstantInfo, allow_opaque: bool) -> Expr {
         ConstantInfoView::DefnInfo { val } => val.value().clone(),
         ConstantInfoView::ThmInfo { val } if allow_opaque => val.value().clone(),
         ConstantInfoView::OpaqueInfo { val } if allow_opaque => val.value().clone(),
-        _ => crate::exports::lean_declaration::originals::value_bang(c, allow_opaque),
+        _ => lean_calls::lean::declaration::value_bang(c, allow_opaque),
     }
 }
 /// `ConstantInfo.hints c`: a definition's, else `opaque`.
@@ -405,7 +406,7 @@ pub fn is_theorem(c: &ConstantInfo) -> bool {
 pub fn inductive_val_bang(c: &ConstantInfo) -> InductiveVal {
     match c.view() {
         ConstantInfoView::InductInfo { val } => val.clone(),
-        _ => crate::exports::lean_declaration::originals::inductive_val_bang(c),
+        _ => lean_calls::lean::declaration::inductive_val_bang(c),
     }
 }
 /// `ConstantInfo.all c`: the declarations of its mutual block.
@@ -420,5 +421,5 @@ pub fn all(c: &ConstantInfo) -> List<Name> {
 }
 /// `mkRecName declName`.
 pub fn mk_rec_name(n: Name) -> Name {
-    Name::str(n, LString::new("rec"))
+    Name::str(n, super::closed::REC.get().clone())
 }

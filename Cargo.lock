@@ -1063,6 +1063,7 @@ dependencies = [
  "lean-containers",
  "lean-obj",
  "lean-types",
+ "slean-data",
  "slean-leanobj",
  "slean-record",
  "slean-rt",

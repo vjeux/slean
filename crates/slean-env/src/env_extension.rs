@@ -76,15 +76,19 @@ fn quick_lt(a: &Name, b: &Name) -> bool {
 
 /// `Array.binSearchContains`: whether a sorted array has an element neither less nor greater
 /// than the key.
-fn bin_search<T>(a: &[T], lt_k: impl Fn(&T) -> bool, k_lt: impl Fn(&T) -> bool) -> Option<&T> {
-    // `Array.binSearchAux` over `[0, n - 1]`.
+fn bin_search<T: Value>(
+    a: &LArray<T>,
+    lt_k: impl Fn(&T) -> bool,
+    k_lt: impl Fn(&T) -> bool,
+) -> Option<&T> {
+    // `Array.binSearchAux` over `[0, n - 1]`, read in place (no copy of the entries).
     if a.is_empty() {
         return None;
     }
     let (mut lo, mut hi) = (0usize, a.len() - 1);
     loop {
         let m = (lo + hi) / 2;
-        let x = &a[m];
+        let x = a.get(m)?;
         if lt_k(x) {
             if m + 1 > hi {
                 return None;
@@ -197,8 +201,11 @@ pub fn simple_modify_state(ext: Obj, environment: LeanEnvironment, f: Obj) -> Le
 }
 
 /// A tag extension's state default: `([], {})`.
+/// `TagDeclarationExtension`'s `Inhabited` state, built once (spec 002 FR16).
+static TAG_DEFAULT: lean_obj::LeanLazy<Prod<List<Obj>, Obj>> =
+    lean_obj::LeanLazy::new(|| Prod::new(List::nil(), TreeSet::<Name>::empty().into_obj()));
 fn tag_default() -> Prod<List<Obj>, Obj> {
-    Prod::new(List::nil(), TreeSet::<Name>::empty().into_obj())
+    TAG_DEFAULT.get().clone()
 }
 
 /// `TagDeclarationExtension.tag ext env declName`.
@@ -267,8 +274,12 @@ pub fn is_tagged(ext: &Obj, environment: LeanEnvironment, decl: Name, mode: &Asy
                 m,
                 OLeanLevel::Exported as u8,
             );
-            let names: Vec<&Name> = entries.iter().map(Name::cast_ref).collect();
-            bin_search(&names, |a| quick_lt(a, &decl), |a| quick_lt(&decl, a)).is_some()
+            bin_search(
+                &entries,
+                |a| quick_lt(Name::cast_ref(a), &decl),
+                |a| quick_lt(&decl, Name::cast_ref(a)),
+            )
+            .is_some()
         }
     }
 }
@@ -348,13 +359,11 @@ fn find_imported<'a>(
     entries: &'a LArray<Prod<Name, Obj>>,
     decl: &Name,
 ) -> Option<&'a Prod<Name, Obj>> {
-    let es: Vec<&Prod<Name, Obj>> = entries.iter().collect();
     bin_search(
-        &es,
+        entries,
         |a| quick_lt(a.fst(), decl),
         |a| quick_lt(decl, a.fst()),
     )
-    .copied()
 }
 
 /// `MapDeclarationExtension.find? ext env declName asyncMode level`.

@@ -7,3 +7,4 @@
 #
 # One item per line: `<corpus> <item id>  # why`, for example
 #   lean-tests tests/elab/someTest.lean  # times out at 199,996 heartbeats instead of 200,000
+lean-tests tests/elab/3554.lean  # with every port on, slean reaches maxRecDepth before 100,000 heartbeats (it times out at 60,000 and 80,000 as the reference does): ports allocate less than the compiled originals

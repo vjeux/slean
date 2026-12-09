@@ -2,11 +2,12 @@
 //! `implemented_by` versions), eta reduction, sizes, annotations, and the expression builders
 //! for logic, `Nat` and `Int`.
 
+use super::closed;
 use crate::data::kv_map;
 use lean_calls::lean::expr as calls;
-use lean_obj::{Int, LString, Nat, Value};
+use lean_obj::{Int, LeanLazy, Nat, Value};
 use lean_types::expr_data::ExprDataApi;
-use lean_types::init::prelude::{Name, NameApi, Syntax};
+use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::data::kv_map::{DataValue, DataValueApi, DataValueView};
 use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, Literal, LiteralApi};
 use lean_types::lean::level::{Level, LevelApi};
@@ -17,22 +18,6 @@ type LOption<T> = lean_types::Option<T>;
 
 fn nat(n: u64) -> Nat {
     Nat::from_u64(n)
-}
-fn name(s: &str) -> Name {
-    s.split('.')
-        .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
-}
-fn c(n: &str) -> Expr {
-    Expr::r#const(name(n), List::nil())
-}
-fn cl(n: &str, us: Vec<Level>) -> Expr {
-    Expr::r#const(name(n), List::from_vec(us))
-}
-fn l0() -> Level {
-    Level::zero()
-}
-fn l1() -> Level {
-    Level::succ(Level::zero())
 }
 fn apps(f: Expr, args: Vec<Expr>) -> Expr {
     args.into_iter().fold(f, Expr::app)
@@ -196,28 +181,31 @@ pub fn size_without_sharing(e: &Expr) -> Nat {
 
 // ----- metadata annotations -----
 
-fn set_bool_option(e: Expr, opt: &str, flag: bool) -> Expr {
-    Expr::mdata(kv_map::set_bool(kv_map::empty(), name(opt), flag), e)
+fn set_bool_option(e: Expr, opt: &'static LeanLazy<Name>, flag: bool) -> Expr {
+    Expr::mdata(
+        kv_map::set_bool(kv_map::empty(), opt.get().clone(), flag),
+        e,
+    )
 }
 /// `Expr.setPPExplicit e flag`.
 pub fn set_pp_explicit(e: Expr, flag: bool) -> Expr {
-    set_bool_option(e, "pp.explicit", flag)
+    set_bool_option(e, &closed::PP_EXPLICIT, flag)
 }
 /// `Expr.setPPUniverses e flag`.
 pub fn set_pp_universes(e: Expr, flag: bool) -> Expr {
-    set_bool_option(e, "pp.universes", flag)
+    set_bool_option(e, &closed::PP_UNIVERSES, flag)
 }
 /// `Expr.setPPPiBinderTypes e flag`.
 pub fn set_pp_pi_binder_types(e: Expr, flag: bool) -> Expr {
-    set_bool_option(e, "pp.piBinderTypes", flag)
+    set_bool_option(e, &closed::PP_PI_BINDER_TYPES, flag)
 }
 /// `Expr.setPPFunBinderTypes e flag`.
 pub fn set_pp_fun_binder_types(e: Expr, flag: bool) -> Expr {
-    set_bool_option(e, "pp.funBinderTypes", flag)
+    set_bool_option(e, &closed::PP_FUN_BINDER_TYPES, flag)
 }
 /// `Expr.setPPNumericTypes e flag`.
 pub fn set_pp_numeric_types(e: Expr, flag: bool) -> Expr {
-    set_bool_option(e, "pp.numericTypes", flag)
+    set_bool_option(e, &closed::PP_NUMERIC_TYPES, flag)
 }
 fn spine(e: &Expr) -> (Expr, Vec<Expr>) {
     let mut v = Vec::new();
@@ -282,16 +270,16 @@ pub fn annotation_q(kind: &Name, e: &Expr) -> LOption<Expr> {
 }
 /// `mkInaccessible e`.
 pub fn mk_inaccessible(e: Expr) -> Expr {
-    mk_annotation(name("_inaccessible"), e)
+    mk_annotation(closed::INACCESSIBLE.get().clone(), e)
 }
 /// `inaccessible? e`.
 pub fn inaccessible_q(e: &Expr) -> LOption<Expr> {
-    LOption::from_option(annotation(&name("_inaccessible"), e))
+    LOption::from_option(annotation(closed::INACCESSIBLE.get(), e))
 }
 fn pattern_with_ref(p: &Expr) -> Option<(Syntax, Expr)> {
     match p.view() {
         ExprView::Mdata { data_0, expr } => {
-            match kv_map::find(data_0, &name("_patWithRef")).get() {
+            match kv_map::find(data_0, closed::PAT_WITH_REF.get()).get() {
                 Some(v) => match v.view() {
                     DataValueView::OfSyntax { v } => Some((v.clone(), expr.clone())),
                     _ => None,
@@ -318,7 +306,7 @@ pub fn mk_pattern_with_ref(p: Expr, stx: Syntax) -> Expr {
         Expr::mdata(
             kv_map::insert(
                 kv_map::empty(),
-                name("_patWithRef"),
+                closed::PAT_WITH_REF.get().clone(),
                 DataValue::of_syntax(stx),
             ),
             p,
@@ -328,12 +316,12 @@ pub fn mk_pattern_with_ref(p: Expr, stx: Syntax) -> Expr {
 /// `patternAnnotation? e`.
 pub fn pattern_annotation_q(e: &Expr) -> LOption<Expr> {
     LOption::from_option(
-        annotation(&name("_inaccessible"), e).or_else(|| pattern_with_ref(e).map(|(_, e)| e)),
+        annotation(closed::INACCESSIBLE.get(), e).or_else(|| pattern_with_ref(e).map(|(_, e)| e)),
     )
 }
 /// `mkLHSGoalRaw e`.
 pub fn mk_lhs_goal_raw(e: Expr) -> Expr {
-    mk_annotation(name("_lhsGoal"), e)
+    mk_annotation(closed::LHS_GOAL.get().clone(), e)
 }
 fn of_arity(e: &Expr, n: &Name, k: usize) -> bool {
     match e.view() {
@@ -344,8 +332,8 @@ fn of_arity(e: &Expr, n: &Name, k: usize) -> bool {
 }
 /// `isLHSGoal? e`: the left-hand side of an annotated equation.
 pub fn is_lhs_goal_q(e: &Expr) -> LOption<Expr> {
-    LOption::from_option(annotation(&name("_lhsGoal"), e).and_then(|e| {
-        if of_arity(&e, &name("Eq"), 3) {
+    LOption::from_option(annotation(closed::LHS_GOAL.get(), e).and_then(|e| {
+        if of_arity(&e, closed::EQ.get(), 3) {
             match e.view() {
                 ExprView::App { r#fn, .. } => match r#fn.view() {
                     ExprView::App { arg, .. } => Some(arg.clone()),
@@ -361,23 +349,41 @@ pub fn is_lhs_goal_q(e: &Expr) -> LOption<Expr> {
 
 // ----- builders -----
 
+/// A closed term of these builders (spec 002 FR16).
+type Lazy<T> = LeanLazy<T>;
+fn get(l: &'static Lazy<Expr>) -> Expr {
+    l.get().clone()
+}
+fn levels(us: &[Level]) -> List<Level> {
+    List::from_vec(us.to_vec())
+}
+fn cl(n: &str, us: &[Level]) -> Expr {
+    Expr::r#const(closed::mk_name(n), levels(us))
+}
+fn l0() -> Level {
+    Level::zero()
+}
+fn one() -> Level {
+    closed::LEVEL_ONE.get().clone()
+}
+
 /// `mkNot p`.
 pub fn mk_not(p: Expr) -> Expr {
-    Expr::app(c("Not"), p)
+    Expr::app(get(&closed::C_NOT), p)
 }
 /// `mkOr p q`.
 pub fn mk_or(p: Expr, q: Expr) -> Expr {
-    apps(c("Or"), vec![p, q])
+    apps(get(&closed::C_OR), vec![p, q])
 }
 /// `mkAnd p q`.
 pub fn mk_and(p: Expr, q: Expr) -> Expr {
-    apps(c("And"), vec![p, q])
+    apps(get(&closed::C_AND), vec![p, q])
 }
 /// `mkAndN ps`.
 pub fn mk_and_n(ps: List<Expr>) -> Expr {
     let v: Vec<Expr> = ps.iter().cloned().collect();
     match v.len() {
-        0 => c("True"),
+        0 => get(&closed::C_TRUE),
         _ => {
             let mut it = v.into_iter().rev();
             let last = it.next().unwrap();
@@ -387,175 +393,226 @@ pub fn mk_and_n(ps: List<Expr>) -> Expr {
 }
 /// `mkEM p`.
 pub fn mk_em(p: Expr) -> Expr {
-    Expr::app(c("Classical.em"), p)
+    Expr::app(get(&closed::C_CLASSICAL_EM), p)
 }
 /// `mkIff p q`.
 pub fn mk_iff(p: Expr, q: Expr) -> Expr {
-    apps(c("Iff"), vec![p, q])
+    apps(get(&closed::C_IFF), vec![p, q])
 }
-fn nat_ty() -> Expr {
-    c("Nat")
-}
-fn int_ty() -> Expr {
-    c("Int")
-}
-fn inst_h(cls: &str, ty: Expr, inst: Expr) -> Expr {
-    apps(cl(cls, vec![l0()]), vec![ty, inst])
-}
-fn binop(op: &str, ty: Expr, h_inst: Expr) -> Expr {
+
+// `Nat.mkType`, `Int.mkType` and the instances and operator functions built from them, as the
+// closed constants of Lean/Expr.lean (`natAddFn` and friends).
+// The constants they share, once each (Lean's closed-term cache shares `mkConst ``Eq [1]` between
+// `natEqPred`, `propEq` and `intEqPred`, and so on).
+static C_INST_HADD_0: Lazy<Expr> = Lazy::new(|| cl("instHAdd", &[l0()]));
+static C_INST_HSUB_0: Lazy<Expr> = Lazy::new(|| cl("instHSub", &[l0()]));
+static C_INST_HMUL_0: Lazy<Expr> = Lazy::new(|| cl("instHMul", &[l0()]));
+static C_INST_HDIV_0: Lazy<Expr> = Lazy::new(|| cl("instHDiv", &[l0()]));
+static C_INST_HMOD_0: Lazy<Expr> = Lazy::new(|| cl("instHMod", &[l0()]));
+static C_INST_POW_NAT_0: Lazy<Expr> = Lazy::new(|| cl("instPowNat", &[l0()]));
+static C_INST_HPOW_00: Lazy<Expr> = Lazy::new(|| cl("instHPow", &[l0(), l0()]));
+static C_HADD_000: Lazy<Expr> = Lazy::new(|| cl("HAdd.hAdd", &[l0(), l0(), l0()]));
+static C_HSUB_000: Lazy<Expr> = Lazy::new(|| cl("HSub.hSub", &[l0(), l0(), l0()]));
+static C_HMUL_000: Lazy<Expr> = Lazy::new(|| cl("HMul.hMul", &[l0(), l0(), l0()]));
+static C_HDIV_000: Lazy<Expr> = Lazy::new(|| cl("HDiv.hDiv", &[l0(), l0(), l0()]));
+static C_HMOD_000: Lazy<Expr> = Lazy::new(|| cl("HMod.hMod", &[l0(), l0(), l0()]));
+static C_HPOW_000: Lazy<Expr> = Lazy::new(|| cl("HPow.hPow", &[l0(), l0(), l0()]));
+static C_LE_0: Lazy<Expr> = Lazy::new(|| cl("LE.le", &[l0()]));
+static C_EQ_1: Lazy<Expr> = Lazy::new(|| cl("Eq", &[one()]));
+static NAT_INST_HADD: Lazy<Expr> = Lazy::new(|| {
     apps(
-        cl(op, vec![l0(), l0(), l0()]),
-        vec![ty.clone(), ty.clone(), ty, h_inst],
+        get(&C_INST_HADD_0),
+        vec![get(&closed::C_NAT), cl("instAddNat", &[])],
     )
+});
+static NAT_INST_HSUB: Lazy<Expr> = Lazy::new(|| {
+    apps(
+        get(&C_INST_HSUB_0),
+        vec![get(&closed::C_NAT), cl("instSubNat", &[])],
+    )
+});
+static NAT_INST_HMUL: Lazy<Expr> = Lazy::new(|| {
+    apps(
+        get(&C_INST_HMUL_0),
+        vec![get(&closed::C_NAT), cl("instMulNat", &[])],
+    )
+});
+static NAT_INST_HPOW: Lazy<Expr> = Lazy::new(|| {
+    let pow = apps(
+        get(&C_INST_POW_NAT_0),
+        vec![get(&closed::C_NAT), cl("instNatPowNat", &[])],
+    );
+    apps(
+        get(&C_INST_HPOW_00),
+        vec![get(&closed::C_NAT), get(&closed::C_NAT), pow],
+    )
+});
+fn nat_binop(op: &'static Lazy<Expr>, inst: &'static Lazy<Expr>) -> Expr {
+    let n = get(&closed::C_NAT);
+    apps(get(op), vec![n.clone(), n.clone(), n, get(inst)])
 }
+static NAT_ADD_FN: Lazy<Expr> = Lazy::new(|| nat_binop(&C_HADD_000, &NAT_INST_HADD));
+static NAT_SUB_FN: Lazy<Expr> = Lazy::new(|| nat_binop(&C_HSUB_000, &NAT_INST_HSUB));
+static NAT_MUL_FN: Lazy<Expr> = Lazy::new(|| nat_binop(&C_HMUL_000, &NAT_INST_HMUL));
+static NAT_POW_FN: Lazy<Expr> = Lazy::new(|| nat_binop(&C_HPOW_000, &NAT_INST_HPOW));
+static NAT_LE_PRED: Lazy<Expr> = Lazy::new(|| {
+    apps(
+        get(&C_LE_0),
+        vec![get(&closed::C_NAT), cl("instLENat", &[])],
+    )
+});
+static NAT_EQ_PRED: Lazy<Expr> = Lazy::new(|| Expr::app(get(&C_EQ_1), get(&closed::C_NAT)));
+static PROP_EQ: Lazy<Expr> = Lazy::new(|| Expr::app(get(&C_EQ_1), Expr::sort(l0())));
+
 /// `mkNatSucc a`.
 pub fn mk_nat_succ(a: Expr) -> Expr {
-    Expr::app(c("Nat.succ"), a)
+    Expr::app(get(&closed::C_NAT_SUCC), a)
 }
 /// `mkNatAdd a b`.
 pub fn mk_nat_add(a: Expr, b: Expr) -> Expr {
-    apps(
-        binop(
-            "HAdd.hAdd",
-            nat_ty(),
-            inst_h("instHAdd", nat_ty(), c("instAddNat")),
-        ),
-        vec![a, b],
-    )
+    apps(get(&NAT_ADD_FN), vec![a, b])
 }
 /// `mkNatSub a b`.
 pub fn mk_nat_sub(a: Expr, b: Expr) -> Expr {
-    apps(
-        binop(
-            "HSub.hSub",
-            nat_ty(),
-            inst_h("instHSub", nat_ty(), c("instSubNat")),
-        ),
-        vec![a, b],
-    )
+    apps(get(&NAT_SUB_FN), vec![a, b])
 }
 /// `mkNatMul a b`.
 pub fn mk_nat_mul(a: Expr, b: Expr) -> Expr {
-    apps(
-        binop(
-            "HMul.hMul",
-            nat_ty(),
-            inst_h("instHMul", nat_ty(), c("instMulNat")),
-        ),
-        vec![a, b],
-    )
+    apps(get(&NAT_MUL_FN), vec![a, b])
 }
 /// `mkNatPow a b`.
 pub fn mk_nat_pow(a: Expr, b: Expr) -> Expr {
-    let pow = inst_h("instPowNat", nat_ty(), c("instNatPowNat"));
-    let hpow = apps(
-        cl("instHPow", vec![l0(), l0()]),
-        vec![nat_ty(), nat_ty(), pow],
-    );
-    apps(binop("HPow.hPow", nat_ty(), hpow), vec![a, b])
+    apps(get(&NAT_POW_FN), vec![a, b])
 }
 /// `mkNatLE a b`.
 pub fn mk_nat_le(a: Expr, b: Expr) -> Expr {
-    apps(
-        cl("LE.le", vec![l0()]),
-        vec![nat_ty(), c("instLENat"), a, b],
-    )
+    apps(get(&NAT_LE_PRED), vec![a, b])
 }
 /// `mkNatEq a b`.
 pub fn mk_nat_eq(a: Expr, b: Expr) -> Expr {
-    apps(cl("Eq", vec![l1()]), vec![nat_ty(), a, b])
+    apps(get(&NAT_EQ_PRED), vec![a, b])
 }
 /// `mkPropEq a b`.
 pub fn mk_prop_eq(a: Expr, b: Expr) -> Expr {
-    apps(cl("Eq", vec![l1()]), vec![Expr::sort(l0()), a, b])
+    apps(get(&PROP_EQ), vec![a, b])
 }
-fn int_neg_fn() -> Expr {
+
+fn int_inst_h(cls: &'static Lazy<Expr>, inst: &str) -> Expr {
+    apps(get(cls), vec![get(&closed::C_INT), cl(inst, &[])])
+}
+fn int_binop(op: &'static Lazy<Expr>, h_inst: Expr) -> Expr {
+    let i = get(&closed::C_INT);
+    apps(get(op), vec![i.clone(), i.clone(), i, h_inst])
+}
+static INT_NEG_FN: Lazy<Expr> = Lazy::new(|| {
     apps(
-        cl("Neg.neg", vec![l0()]),
-        vec![int_ty(), c("Int.instNegInt")],
+        cl("Neg.neg", &[l0()]),
+        vec![get(&closed::C_INT), cl("Int.instNegInt", &[])],
     )
-}
-fn int_bin(op: &str, cls: &str, inst: &str) -> Expr {
-    binop(op, int_ty(), inst_h(cls, int_ty(), c(inst)))
-}
+});
+static INT_ADD_FN: Lazy<Expr> =
+    Lazy::new(|| int_binop(&C_HADD_000, int_inst_h(&C_INST_HADD_0, "Int.instAdd")));
+static INT_SUB_FN: Lazy<Expr> =
+    Lazy::new(|| int_binop(&C_HSUB_000, int_inst_h(&C_INST_HSUB_0, "Int.instSub")));
+static INT_MUL_FN: Lazy<Expr> =
+    Lazy::new(|| int_binop(&C_HMUL_000, int_inst_h(&C_INST_HMUL_0, "Int.instMul")));
+static INT_DIV_FN: Lazy<Expr> =
+    Lazy::new(|| int_binop(&C_HDIV_000, int_inst_h(&C_INST_HDIV_0, "Int.instDiv")));
+static INT_MOD_FN: Lazy<Expr> =
+    Lazy::new(|| int_binop(&C_HMOD_000, int_inst_h(&C_INST_HMOD_0, "Int.instMod")));
+static INT_POW_NAT_FN: Lazy<Expr> = Lazy::new(|| {
+    let (i, n) = (get(&closed::C_INT), get(&closed::C_NAT));
+    let pow = apps(
+        get(&C_INST_POW_NAT_0),
+        vec![i.clone(), cl("Int.instNatPow", &[])],
+    );
+    let hpow = apps(get(&C_INST_HPOW_00), vec![i.clone(), n.clone(), pow]);
+    apps(get(&C_HPOW_000), vec![i.clone(), n, i, hpow])
+});
+static INT_NAT_CAST_FN: Lazy<Expr> = Lazy::new(|| {
+    apps(
+        cl("NatCast.natCast", &[l0()]),
+        vec![get(&closed::C_INT), cl("instNatCastInt", &[])],
+    )
+});
+static INT_LE_PRED: Lazy<Expr> = Lazy::new(|| {
+    apps(
+        get(&C_LE_0),
+        vec![get(&closed::C_INT), cl("Int.instLEInt", &[])],
+    )
+});
+static INT_LT_PRED: Lazy<Expr> = Lazy::new(|| {
+    apps(
+        cl("LT.lt", &[l0()]),
+        vec![get(&closed::C_INT), cl("Int.instLTInt", &[])],
+    )
+});
+static INT_EQ_PRED: Lazy<Expr> = Lazy::new(|| Expr::app(get(&C_EQ_1), get(&closed::C_INT)));
+static C_DVD_DVD_0: Lazy<Expr> = Lazy::new(|| cl("Dvd.dvd", &[l0()]));
+static C_INT_INST_DVD: Lazy<Expr> = Lazy::new(|| cl("Int.instDvd", &[]));
+static C_INST_OF_NAT: Lazy<Expr> = Lazy::new(|| cl("instOfNat", &[]));
+
 /// `mkIntNeg a`.
 pub fn mk_int_neg(a: Expr) -> Expr {
-    Expr::app(int_neg_fn(), a)
+    Expr::app(get(&INT_NEG_FN), a)
 }
 /// `mkIntAdd a b`.
 pub fn mk_int_add(a: Expr, b: Expr) -> Expr {
-    apps(int_bin("HAdd.hAdd", "instHAdd", "Int.instAdd"), vec![a, b])
+    apps(get(&INT_ADD_FN), vec![a, b])
 }
 /// `mkIntSub a b`.
 pub fn mk_int_sub(a: Expr, b: Expr) -> Expr {
-    apps(int_bin("HSub.hSub", "instHSub", "Int.instSub"), vec![a, b])
+    apps(get(&INT_SUB_FN), vec![a, b])
 }
 /// `mkIntMul a b`.
 pub fn mk_int_mul(a: Expr, b: Expr) -> Expr {
-    apps(int_bin("HMul.hMul", "instHMul", "Int.instMul"), vec![a, b])
+    apps(get(&INT_MUL_FN), vec![a, b])
 }
 /// `mkIntDiv a b`.
 pub fn mk_int_div(a: Expr, b: Expr) -> Expr {
-    apps(int_bin("HDiv.hDiv", "instHDiv", "Int.instDiv"), vec![a, b])
+    apps(get(&INT_DIV_FN), vec![a, b])
 }
 /// `mkIntMod a b`.
 pub fn mk_int_mod(a: Expr, b: Expr) -> Expr {
-    apps(int_bin("HMod.hMod", "instHMod", "Int.instMod"), vec![a, b])
+    apps(get(&INT_MOD_FN), vec![a, b])
 }
 /// `mkIntNatCast a`.
 pub fn mk_int_nat_cast(a: Expr) -> Expr {
-    Expr::app(
-        apps(
-            cl("NatCast.natCast", vec![l0()]),
-            vec![int_ty(), c("instNatCastInt")],
-        ),
-        a,
-    )
+    Expr::app(get(&INT_NAT_CAST_FN), a)
 }
 /// `mkIntPowNat a b`.
 pub fn mk_int_pow_nat(a: Expr, b: Expr) -> Expr {
-    let pow = inst_h("instPowNat", int_ty(), c("Int.instNatPow"));
-    let hpow = apps(
-        cl("instHPow", vec![l0(), l0()]),
-        vec![int_ty(), nat_ty(), pow],
-    );
-    let f = apps(
-        cl("HPow.hPow", vec![l0(), l0(), l0()]),
-        vec![int_ty(), nat_ty(), int_ty(), hpow],
-    );
-    apps(f, vec![a, b])
+    apps(get(&INT_POW_NAT_FN), vec![a, b])
 }
 /// `mkIntLE a b`.
 pub fn mk_int_le(a: Expr, b: Expr) -> Expr {
-    apps(
-        cl("LE.le", vec![l0()]),
-        vec![int_ty(), c("Int.instLEInt"), a, b],
-    )
+    apps(get(&INT_LE_PRED), vec![a, b])
 }
 /// `mkIntLT a b`.
 pub fn mk_int_lt(a: Expr, b: Expr) -> Expr {
-    apps(
-        cl("LT.lt", vec![l0()]),
-        vec![int_ty(), c("Int.instLTInt"), a, b],
-    )
+    apps(get(&INT_LT_PRED), vec![a, b])
 }
 /// `mkIntEq a b`.
 pub fn mk_int_eq(a: Expr, b: Expr) -> Expr {
-    apps(cl("Eq", vec![l1()]), vec![int_ty(), a, b])
+    apps(get(&INT_EQ_PRED), vec![a, b])
 }
 /// `mkIntDvd a b`.
 pub fn mk_int_dvd(a: Expr, b: Expr) -> Expr {
     apps(
-        cl("Dvd.dvd", vec![l0()]),
-        vec![int_ty(), c("Int.instDvd"), a, b],
+        get(&C_DVD_DVD_0),
+        vec![get(&closed::C_INT), get(&C_INT_INST_DVD), a, b],
     )
 }
 /// `mkIntLit n`: `OfNat.ofNat Int |n| (instOfNat |n|)`, negated when `n < 0`.
 pub fn mk_int_lit(n: &Int) -> Expr {
     let r = Expr::lit(Literal::nat_val(n.nat_abs()));
     let r = apps(
-        cl("OfNat.ofNat", vec![l0()]),
-        vec![int_ty(), r.clone(), Expr::app(c("instOfNat"), r)],
+        get(&closed::C_OF_NAT_OF_NAT_0),
+        vec![
+            get(&closed::C_INT),
+            r.clone(),
+            Expr::app(get(&C_INST_OF_NAT), r),
+        ],
     );
     if *n < Int::from_i64(0) {
         mk_int_neg(r)

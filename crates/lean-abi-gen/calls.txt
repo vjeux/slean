@@ -322,3 +322,5 @@ Lean.Data.Json.Parser
 Lean.PrettyPrinter.Delaborator.Basic
 Lean.Meta.Tactic.Grind.CasesMatch
 Lean.Meta.Match.MatchEqs
+# olean/db: the environment batch (Lean.Environment's instantiate*LevelParams, Lean.CoreM, Lean.MonadEnv callees)
+Lean.Util.InstantiateLevelParams

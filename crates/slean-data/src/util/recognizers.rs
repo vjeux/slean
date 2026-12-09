@@ -1,6 +1,7 @@
 //! Lean/Util/Recognizers.lean: recognizers of applications of known constants, of arrows and of
 //! list, array and `Name` literals.
 
+use crate::vocab::closed;
 use lean_obj::{LString, Nat, Value};
 use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::{Name, NameApi};
@@ -19,10 +20,6 @@ fn some<T: Value>(x: T) -> LOption<T> {
 }
 fn pair<A: Value, B: Value>(a: A, b: B) -> Prod<A, B> {
     Prod::new(a, b)
-}
-fn name(s: &str) -> Name {
-    s.split('.')
-        .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
 }
 
 /// `Expr.isAppOfArity e f n`: `f` applied to exactly `n` arguments.
@@ -108,19 +105,19 @@ pub fn app4_q(e: &Expr, f: &Name) -> LOption<Prod<Expr, Prod<Expr, Prod<Expr, Ex
 }
 /// `Expr.eq? p`.
 pub fn eq_q(p: &Expr) -> LOption<Prod<Expr, Prod<Expr, Expr>>> {
-    app3_q(p, &name("Eq"))
+    app3_q(p, closed::EQ.get())
 }
 /// `Expr.ne? p`.
 pub fn ne_q(p: &Expr) -> LOption<Prod<Expr, Prod<Expr, Expr>>> {
-    app3_q(p, &name("Ne"))
+    app3_q(p, closed::NE.get())
 }
 /// `Expr.iff? p`.
 pub fn iff_q(p: &Expr) -> LOption<Prod<Expr, Expr>> {
-    app2_q(p, &name("Iff"))
+    app2_q(p, closed::IFF.get())
 }
 /// `Expr.eqOrIff? p`: an equation's sides, else an `Iff`'s.
 pub fn eq_or_iff_q(p: &Expr) -> LOption<Prod<Expr, Expr>> {
-    if is_app_of_arity(p, &name("Eq"), 3) {
+    if is_app_of_arity(p, closed::EQ.get(), 3) {
         let [_, l, r]: [Expr; 3] = args(p, 3).try_into().unwrap();
         some(pair(l, r))
     } else {
@@ -129,7 +126,7 @@ pub fn eq_or_iff_q(p: &Expr) -> LOption<Prod<Expr, Expr>> {
 }
 /// `Expr.not? p`.
 pub fn not_q(p: &Expr) -> LOption<Expr> {
-    app1_q(p, &name("Not"))
+    app1_q(p, closed::NOT.get())
 }
 /// `Expr.notNot? p`.
 pub fn not_not_q(p: &Expr) -> LOption<Expr> {
@@ -140,15 +137,15 @@ pub fn not_not_q(p: &Expr) -> LOption<Expr> {
 }
 /// `Expr.and? p`.
 pub fn and_q(p: &Expr) -> LOption<Prod<Expr, Expr>> {
-    app2_q(p, &name("And"))
+    app2_q(p, closed::AND.get())
 }
 /// `Expr.heq? p`.
 pub fn heq_q(p: &Expr) -> LOption<Prod<Expr, Prod<Expr, Prod<Expr, Expr>>>> {
-    app4_q(p, &name("HEq"))
+    app4_q(p, closed::HEQ.get())
 }
 /// `Expr.natAdd? e`.
 pub fn nat_add_q(e: &Expr) -> LOption<Prod<Expr, Expr>> {
-    app2_q(e, &name("Nat.add"))
+    app2_q(e, closed::NAT_ADD.get())
 }
 /// `Expr.arrow? e`: a non-dependent `forall`'s domain and body.
 pub fn arrow_q(e: &Expr) -> LOption<Prod<Expr, Expr>> {
@@ -161,30 +158,30 @@ pub fn arrow_q(e: &Expr) -> LOption<Prod<Expr, Expr>> {
 }
 /// `Expr.isEq e`.
 pub fn is_eq(e: &Expr) -> bool {
-    is_app_of_arity(e, &name("Eq"), 3)
+    is_app_of_arity(e, closed::EQ.get(), 3)
 }
 /// `Expr.isHEq e`.
 pub fn is_heq(e: &Expr) -> bool {
-    is_app_of_arity(e, &name("HEq"), 4)
+    is_app_of_arity(e, closed::HEQ.get(), 4)
 }
 /// `Expr.isIte e`.
 pub fn is_ite(e: &Expr) -> bool {
-    is_app_of_arity(e, &name("ite"), 5)
+    is_app_of_arity(e, closed::ITE.get(), 5)
 }
 /// `Expr.isDIte e`.
 pub fn is_dite(e: &Expr) -> bool {
-    is_app_of_arity(e, &name("dite"), 5)
+    is_app_of_arity(e, closed::DITE.get(), 5)
 }
 /// `Expr.listLit? e`: a list literal's element type and elements (through metadata).
 pub fn list_lit_q(e: Expr) -> LOption<Prod<Expr, List<Expr>>> {
-    let (nil, cons) = (name("List.nil"), name("List.cons"));
+    let (nil, cons) = (closed::LIST_NIL.get(), closed::LIST_CONS.get());
     let mut acc: Vec<Expr> = Vec::new();
     let mut e = e;
     loop {
-        if is_app_of_arity_mdata(&e, &nil, 1) {
+        if is_app_of_arity_mdata(&e, nil, 1) {
             let ty = app(&e, true).1.clone();
             return some(pair(ty, List::from_vec(acc)));
-        } else if is_app_of_arity_mdata(&e, &cons, 3) {
+        } else if is_app_of_arity_mdata(&e, cons, 3) {
             let (f, tail) = app(&e, true);
             acc.push(app(f, true).1.clone());
             e = tail.clone();
@@ -195,7 +192,7 @@ pub fn list_lit_q(e: Expr) -> LOption<Prod<Expr, List<Expr>>> {
 }
 /// `Expr.arrayLit? e`: `List.toArray` of a list literal.
 pub fn array_lit_q(e: &Expr) -> LOption<Prod<Expr, List<Expr>>> {
-    if is_app_of_arity_mdata(e, &name("List.toArray"), 2) {
+    if is_app_of_arity_mdata(e, closed::LIST_TO_ARRAY.get(), 2) {
         list_lit_q(app(e, true).1.clone())
     } else {
         none()
@@ -203,7 +200,7 @@ pub fn array_lit_q(e: &Expr) -> LOption<Prod<Expr, List<Expr>>> {
 }
 /// `Expr.prod? e`.
 pub fn prod_q(e: &Expr) -> LOption<Prod<Expr, Expr>> {
-    app2_q(e, &name("Prod"))
+    app2_q(e, closed::PROD.get())
 }
 
 /// A string literal's value.
@@ -238,7 +235,7 @@ pub fn name_q(e: Expr) -> LOption<Name> {
 fn name_of(e: &Expr) -> Option<Name> {
     let (head, args) = head_args(e);
     let head = head?;
-    let s = |n: &str| name(&format!("Lean.Name.{n}"));
+    let s = |n: &str| closed::mk_name(&format!("Lean.Name.{n}"));
     if args.is_empty() {
         return (head == &s("anonymous")).then(Name::anonymous);
     }

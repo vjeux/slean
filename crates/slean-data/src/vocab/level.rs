@@ -135,7 +135,7 @@ pub fn is_mvar(u: &Level) -> bool {
 pub fn mvar_id_bang(u: &Level) -> LevelMVarId {
     match u.view() {
         LevelView::Mvar { a0 } => a0.clone(),
-        _ => crate::exports::lean_level::originals::mvar_id_bang(u),
+        _ => lean_calls::lean::level::mvar_id_bang(u),
     }
 }
 /// `Level.isNeverZero`: nonzero for every instantiation.

@@ -2,11 +2,12 @@
 //! type annotations, numerals, and the free/meta variable searches. Instantiation and
 //! abstraction are the runtime's (`lean_expr_instantiate*`, `lean_expr_abstract*`).
 
+use super::closed;
 use lean_calls::lean::expr as calls;
 use lean_obj::closure::Closure;
-use lean_obj::{Int, LArray, LString, Nat, Obj, Value};
+use lean_obj::{Int, LArray, Nat, Obj, Value};
 use lean_types::expr_data::ExprDataApi;
-use lean_types::init::prelude::{Name, NameApi};
+use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{
     BinderInfo, Expr, ExprApi, ExprStructEq, ExprView, FVarId, LiteralView, MVarId,
 };
@@ -18,12 +19,9 @@ type LOption<T> = lean_types::Option<T>;
 fn nat(n: u64) -> Nat {
     Nat::from_u64(n)
 }
-fn name(s: &str) -> Name {
-    s.split('.')
-        .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
-}
-fn is_const_of(e: &Expr, n: &str) -> bool {
-    matches!(e.view(), ExprView::Const { decl_name, .. } if *decl_name == name(n))
+type Lazy = lean_obj::LeanLazy<Name>;
+fn is_const_of(e: &Expr, n: &'static Lazy) -> bool {
+    matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == n.get())
 }
 fn app_fn(mut e: &Expr) -> &Expr {
     while let ExprView::App { r#fn, .. } = e.view() {
@@ -31,9 +29,9 @@ fn app_fn(mut e: &Expr) -> &Expr {
     }
     e
 }
-fn of_arity(e: &Expr, n: &str, k: usize) -> bool {
+fn of_arity(e: &Expr, n: &'static Lazy, k: usize) -> bool {
     match e.view() {
-        ExprView::Const { decl_name, .. } => k == 0 && *decl_name == name(n),
+        ExprView::Const { decl_name, .. } => k == 0 && decl_name == n.get(),
         ExprView::App { r#fn, .. } => k > 0 && of_arity(r#fn, n, k - 1),
         _ => false,
     }
@@ -179,17 +177,11 @@ pub fn is_atomic(e: &Expr) -> bool {
 }
 /// `mkDecIsTrue pred proof`.
 pub fn mk_dec_is_true(p: Expr, h: Expr) -> Expr {
-    Expr::app(
-        Expr::app(Expr::r#const(name("Decidable.isTrue"), List::nil()), p),
-        h,
-    )
+    Expr::app(Expr::app(closed::C_DECIDABLE_IS_TRUE.get().clone(), p), h)
 }
 /// `mkDecIsFalse pred proof`.
 pub fn mk_dec_is_false(p: Expr, h: Expr) -> Expr {
-    Expr::app(
-        Expr::app(Expr::r#const(name("Decidable.isFalse"), List::nil()), p),
-        h,
-    )
+    Expr::app(Expr::app(closed::C_DECIDABLE_IS_FALSE.get().clone(), p), h)
 }
 /// `ExprStructEq.beq a b`: `Expr.equal`.
 pub fn expr_struct_eq_beq(a: &ExprStructEq, b: &ExprStructEq) -> bool {
@@ -372,34 +364,39 @@ fn last_arg(e: &Expr) -> Expr {
 }
 /// `Expr.getOptParamDefault? e`.
 pub fn get_opt_param_default_q(e: &Expr) -> LOption<Expr> {
-    LOption::from_option(of_arity(e, "optParam", 2).then(|| last_arg(e)))
+    LOption::from_option(of_arity(e, &closed::OPT_PARAM, 2).then(|| last_arg(e)))
 }
 /// `Expr.getAutoParamTactic? e`.
 pub fn get_auto_param_tactic_q(e: &Expr) -> LOption<Expr> {
-    LOption::from_option(of_arity(e, "autoParam", 2).then(|| last_arg(e)))
+    LOption::from_option(of_arity(e, &closed::AUTO_PARAM, 2).then(|| last_arg(e)))
 }
 /// `Expr.isOutParam e`.
 pub fn is_out_param(e: &Expr) -> bool {
-    of_arity(e, "outParam", 1)
+    of_arity(e, &closed::OUT_PARAM, 1)
 }
 /// `Expr.isSemiOutParam e`.
 pub fn is_semi_out_param(e: &Expr) -> bool {
-    of_arity(e, "semiOutParam", 1)
+    of_arity(e, &closed::SEMI_OUT_PARAM, 1)
 }
 /// `Expr.isOptParam e`.
 pub fn is_opt_param(e: &Expr) -> bool {
-    of_arity(e, "optParam", 2)
+    of_arity(e, &closed::OPT_PARAM, 2)
 }
 /// `Expr.isAutoParam e`.
 pub fn is_auto_param(e: &Expr) -> bool {
-    of_arity(e, "autoParam", 2)
+    of_arity(e, &closed::AUTO_PARAM, 2)
 }
 /// `Expr.isTypeAnnotation e`.
 pub fn is_type_annotation(e: &Expr) -> bool {
     let f = app_fn(e);
-    ["outParam", "semiOutParam", "optParam", "autoParam"]
-        .iter()
-        .any(|n| is_const_of(f, n))
+    [
+        &closed::OUT_PARAM,
+        &closed::SEMI_OUT_PARAM,
+        &closed::OPT_PARAM,
+        &closed::AUTO_PARAM,
+    ]
+    .into_iter()
+    .any(|n| is_const_of(f, n))
 }
 fn consume_type_annotations_u(e: &Expr) -> Expr {
     let mut e = e.clone();
@@ -443,19 +440,19 @@ pub fn cleanup_annotations(e: Expr) -> Expr {
 }
 /// `Expr.isFalse e`.
 pub fn is_false(e: Expr) -> bool {
-    is_const_of(&cleanup_annotations_u(&e), "False")
+    is_const_of(&cleanup_annotations_u(&e), &closed::FALSE)
 }
 /// `Expr.isTrue e`.
 pub fn is_true(e: Expr) -> bool {
-    is_const_of(&cleanup_annotations_u(&e), "True")
+    is_const_of(&cleanup_annotations_u(&e), &closed::TRUE)
 }
 /// `Expr.isBoolFalse e`.
 pub fn is_bool_false(e: Expr) -> bool {
-    is_const_of(&cleanup_annotations_u(&e), "Bool.false")
+    is_const_of(&cleanup_annotations_u(&e), &closed::BOOL_FALSE)
 }
 /// `Expr.isBoolTrue e`.
 pub fn is_bool_true(e: Expr) -> bool {
-    is_const_of(&cleanup_annotations_u(&e), "Bool.true")
+    is_const_of(&cleanup_annotations_u(&e), &closed::BOOL_TRUE)
 }
 /// `Expr.getForallArity e`: through metadata, pending beta reductions and annotations.
 pub fn get_forall_arity(e: Expr) -> Nat {
@@ -484,7 +481,7 @@ pub fn get_forall_arity(e: Expr) -> Nat {
 }
 /// `let_expr head ...args := e`, as it compiles: `cleanupAnnotations` on `e`, then on each function
 /// along the spine (`appFnCleanup`), the head checked last; the arguments, last first.
-fn let_expr(e: &Expr, head: &str, nargs: usize) -> Option<Vec<Expr>> {
+fn let_expr(e: &Expr, head: &'static Lazy, nargs: usize) -> Option<Vec<Expr>> {
     let mut cur = cleanup_annotations_u(e);
     let mut args = Vec::with_capacity(nargs);
     for _ in 0..nargs {
@@ -498,7 +495,7 @@ fn let_expr(e: &Expr, head: &str, nargs: usize) -> Option<Vec<Expr>> {
     is_const_of(&cur, head).then_some(args)
 }
 fn nat_u(e: &Expr) -> Option<Nat> {
-    let args = let_expr(e, "OfNat.ofNat", 3)?;
+    let args = let_expr(e, &closed::OF_NAT_OF_NAT, 3)?;
     let n = &args[1];
     match n.view() {
         ExprView::Lit { a0 } => match a0.view() {
@@ -515,7 +512,7 @@ pub fn nat_q(e: Expr) -> LOption<Nat> {
 /// `Expr.int? e`: a natural numeral, or `Neg.neg _ _ a` of a positive one.
 pub fn int_q(e: Expr) -> LOption<Int> {
     let e = &e;
-    LOption::from_option(match let_expr(e, "Neg.neg", 3) {
+    LOption::from_option(match let_expr(e, &closed::NEG_NEG, 3) {
         Some(args) => match nat_u(&args[0]) {
             Some(n) if !n.is_zero() => Some(n.to_int().neg()),
             _ => None,

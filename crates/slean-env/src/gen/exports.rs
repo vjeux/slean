@@ -4,6 +4,483 @@
 //! and its initializers, so the module swaps whole (spec 016).
 
 lean_obj::export! {
+    module lean_attributes = "Lean.Attributes";
+    initializers runtime_initialize_Lean_Attributes, meta_initialize_Lean_Attributes, initialize_Lean_Attributes;
+    imports [
+        Lean_CoreM: runtime_initialize_Lean_CoreM, initialize_Lean_CoreM;
+        Lean_Compiler_MetaAttr: runtime_initialize_Lean_Compiler_MetaAttr, initialize_Lean_Compiler_MetaAttr;
+    ];
+    phases runtime [runtime_initialize_Lean_CoreM, runtime_initialize_Lean_Compiler_MetaAttr] meta [];
+    forward [
+        l_Lean_AttributeApplicationTime_afterCompilation_elim(O, u8, O, O) -> O; // Lean.AttributeApplicationTime.afterCompilation.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_AttributeApplicationTime_afterCompilation_elim___boxed(O, O, O, O) -> O; // Lean.AttributeApplicationTime.afterCompilation.elim (boxed)
+        l_Lean_AttributeApplicationTime_afterCompilation_elim___redArg(O) -> O; // Lean.AttributeApplicationTime.afterCompilation.elim._redArg def (@& TObject) : TObject
+        l_Lean_AttributeApplicationTime_afterCompilation_elim___redArg___boxed(O) -> O; // Lean.AttributeApplicationTime.afterCompilation.elim._redArg (boxed)
+        l_Lean_AttributeApplicationTime_afterTypeChecking_elim(O, u8, O, O) -> O; // Lean.AttributeApplicationTime.afterTypeChecking.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_AttributeApplicationTime_afterTypeChecking_elim___boxed(O, O, O, O) -> O; // Lean.AttributeApplicationTime.afterTypeChecking.elim (boxed)
+        l_Lean_AttributeApplicationTime_afterTypeChecking_elim___redArg(O) -> O; // Lean.AttributeApplicationTime.afterTypeChecking.elim._redArg def (@& TObject) : TObject
+        l_Lean_AttributeApplicationTime_afterTypeChecking_elim___redArg___boxed(O) -> O; // Lean.AttributeApplicationTime.afterTypeChecking.elim._redArg (boxed)
+        l_Lean_AttributeApplicationTime_beforeElaboration_elim(O, u8, O, O) -> O; // Lean.AttributeApplicationTime.beforeElaboration.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_AttributeApplicationTime_beforeElaboration_elim___boxed(O, O, O, O) -> O; // Lean.AttributeApplicationTime.beforeElaboration.elim (boxed)
+        l_Lean_AttributeApplicationTime_beforeElaboration_elim___redArg(O) -> O; // Lean.AttributeApplicationTime.beforeElaboration.elim._redArg def (@& TObject) : TObject
+        l_Lean_AttributeApplicationTime_beforeElaboration_elim___redArg___boxed(O) -> O; // Lean.AttributeApplicationTime.beforeElaboration.elim._redArg (boxed)
+        l_Lean_AttributeApplicationTime_ctorElim(O, O, u8, O, O) -> O; // Lean.AttributeApplicationTime.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Lean_AttributeApplicationTime_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.AttributeApplicationTime.ctorElim (boxed)
+        l_Lean_AttributeApplicationTime_ctorElim___redArg(O) -> O; // Lean.AttributeApplicationTime.ctorElim._redArg def (@& TObject) : TObject
+        l_Lean_AttributeApplicationTime_ctorElim___redArg___boxed(O) -> O; // Lean.AttributeApplicationTime.ctorElim._redArg (boxed)
+        l_Lean_AttributeKind_ctorElim(O, O, u8, O, O) -> O; // Lean.AttributeKind.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Lean_AttributeKind_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.AttributeKind.ctorElim (boxed)
+        l_Lean_AttributeKind_ctorElim___redArg(O) -> O; // Lean.AttributeKind.ctorElim._redArg def (@& TObject) : TObject
+        l_Lean_AttributeKind_ctorElim___redArg___boxed(O) -> O; // Lean.AttributeKind.ctorElim._redArg (boxed)
+        l_Lean_AttributeKind_global_elim(O, u8, O, O) -> O; // Lean.AttributeKind.global.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_AttributeKind_global_elim___boxed(O, O, O, O) -> O; // Lean.AttributeKind.global.elim (boxed)
+        l_Lean_AttributeKind_global_elim___redArg(O) -> O; // Lean.AttributeKind.global.elim._redArg def (@& TObject) : TObject
+        l_Lean_AttributeKind_global_elim___redArg___boxed(O) -> O; // Lean.AttributeKind.global.elim._redArg (boxed)
+        l_Lean_AttributeKind_local_elim(O, u8, O, O) -> O; // Lean.AttributeKind.local.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_AttributeKind_local_elim___boxed(O, O, O, O) -> O; // Lean.AttributeKind.local.elim (boxed)
+        l_Lean_AttributeKind_local_elim___redArg(O) -> O; // Lean.AttributeKind.local.elim._redArg def (@& TObject) : TObject
+        l_Lean_AttributeKind_local_elim___redArg___boxed(O) -> O; // Lean.AttributeKind.local.elim._redArg (boxed)
+        l_Lean_AttributeKind_scoped_elim(O, u8, O, O) -> O; // Lean.AttributeKind.scoped.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_AttributeKind_scoped_elim___boxed(O, O, O, O) -> O; // Lean.AttributeKind.scoped.elim (boxed)
+        l_Lean_AttributeKind_scoped_elim___redArg(O) -> O; // Lean.AttributeKind.scoped.elim._redArg def (@& TObject) : TObject
+        l_Lean_AttributeKind_scoped_elim___redArg___boxed(O) -> O; // Lean.AttributeKind.scoped.elim._redArg (boxed)
+        l_Lean_Attribute_Builtin_ensureNoArgs(O, O, O) -> O; // Lean.Attribute.Builtin.ensureNoArgs def (TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Attribute_Builtin_ensureNoArgs___boxed(O, O, O, O) -> O; // Lean.Attribute.Builtin.ensureNoArgs (boxed)
+        l_Lean_Attribute_Builtin_getId(O, O, O) -> O; // Lean.Attribute.Builtin.getId def (TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Attribute_Builtin_getId___boxed(O, O, O, O) -> O; // Lean.Attribute.Builtin.getId (boxed)
+        l_Lean_Attribute_Builtin_getId_x3f(O, O, O) -> O; // Lean.Attribute.Builtin.getId? def (TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Attribute_Builtin_getId_x3f___boxed(O, O, O, O) -> O; // Lean.Attribute.Builtin.getId? (boxed)
+        l_Lean_Attribute_Builtin_getIdent(O, O, O) -> O; // Lean.Attribute.Builtin.getIdent def (TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Attribute_Builtin_getIdent___boxed(O, O, O, O) -> O; // Lean.Attribute.Builtin.getIdent (boxed)
+        l_Lean_Attribute_Builtin_getIdent_x3f(O, O, O) -> O; // Lean.Attribute.Builtin.getIdent? def (TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Attribute_Builtin_getIdent_x3f___boxed(O, O, O, O) -> O; // Lean.Attribute.Builtin.getIdent? (boxed)
+        l_Lean_Attribute_Builtin_getPrio(O, O, O) -> O; // Lean.Attribute.Builtin.getPrio def (TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Attribute_Builtin_getPrio___boxed(O, O, O, O) -> O; // Lean.Attribute.Builtin.getPrio (boxed)
+        l_Lean_Attribute_add(O, O, O, u8, O, O) -> O; // Lean.Attribute.add def (TObject, TObject, TObject, UInt8, @& Object, @& TObject, Void) : Object
+        l_Lean_Attribute_add___boxed(O, O, O, O, O, O, O) -> O; // Lean.Attribute.add (boxed)
+        l_Lean_Attribute_erase(O, O, O, O) -> O; // Lean.Attribute.erase def (TObject, TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Attribute_erase___boxed(O, O, O, O, O) -> O; // Lean.Attribute.erase (boxed)
+        l_Lean_EnumAttributes_setValue(O, O, O, O, O) -> O; // Lean.EnumAttributes.setValue def (Erased, Object, Object, TObject, TObject) : Object
+        l_Lean_EnumAttributes_setValue___redArg(O, O, O, O) -> O; // Lean.EnumAttributes.setValue._redArg def (Object, Object, TObject, TObject) : Object
+        l_Lean_ParametricAttribute_setParam(O, O, O, O, O) -> O; // Lean.ParametricAttribute.setParam def (Erased, Object, Object, TObject, TObject) : Object
+        l_Lean_ParametricAttribute_setParamFromExt(O, O, O, O, O, O) -> O; // Lean.ParametricAttribute.setParamFromExt def (Erased, Object, Object, Object, TObject, TObject) : Object
+        l_Lean_ParametricAttribute_setParamFromExt___redArg(O, O, O, O, O) -> O; // Lean.ParametricAttribute.setParamFromExt._redArg def (Object, Object, Object, TObject, TObject) : Object
+        l_Lean_ParametricAttribute_setParam___redArg(O, O, O, O) -> O; // Lean.ParametricAttribute.setParam._redArg def (Object, Object, TObject, TObject) : Object
+        l_Lean_TagAttribute_setTag(O, O, O, O, O, O) -> O; // Lean.TagAttribute.setTag def (Erased, Object, Object, Object, Object, TObject) : TObject
+        l_Lean_TagAttribute_setTag___redArg(O, O, O, O, O) -> O; // Lean.TagAttribute.setTag._redArg def (Object, Object, Object, Object, TObject) : TObject
+        l_Lean_ensureAttrDeclIsMeta(O, O, u8, O, O) -> O; // Lean.ensureAttrDeclIsMeta def (TObject, TObject, UInt8, @& Object, @& TObject, Void) : Object
+        l_Lean_ensureAttrDeclIsMeta___boxed(O, O, O, O, O, O) -> O; // Lean.ensureAttrDeclIsMeta (boxed)
+        l_Lean_ensureAttrDeclIsPublic(O, O, u8, O, O) -> O; // Lean.ensureAttrDeclIsPublic def (TObject, TObject, UInt8, @& Object, @& TObject, Void) : Object
+        l_Lean_ensureAttrDeclIsPublic___boxed(O, O, O, O, O, O) -> O; // Lean.ensureAttrDeclIsPublic (boxed)
+        l_Lean_getAttrParamOptPrio(O, O, O) -> O; // Lean.getAttrParamOptPrio def (TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_getAttrParamOptPrio___boxed(O, O, O, O) -> O; // Lean.getAttrParamOptPrio (boxed)
+        l_Lean_getAttributeImpl(O, O) -> O; // Lean.getAttributeImpl def (Object, TObject) : Object
+        l_Lean_getAttributeNames(O) -> O; // Lean.getAttributeNames def (Object) : TObject
+        l_Lean_getBuiltinAttributeImpl(O) -> O; // Lean.getBuiltinAttributeImpl def (TObject, Void) : Object
+        l_Lean_getBuiltinAttributeImpl___boxed(O, O) -> O; // Lean.getBuiltinAttributeImpl (boxed)
+        l_Lean_getBuiltinAttributeNames() -> O; // Lean.getBuiltinAttributeNames def (Void) : Object
+        l_Lean_getBuiltinAttributeNames___boxed(O) -> O; // Lean.getBuiltinAttributeNames (boxed)
+        l_Lean_getNumBuiltinAttributesImpl___boxed(O) -> O; // Lean.getNumBuiltinAttributesImpl (boxed)
+        l_Lean_instBEqAttributeApplicationTime_beq(u8, u8) -> u8; // Lean.instBEqAttributeApplicationTime.beq def (UInt8, UInt8) : UInt8
+        l_Lean_instBEqAttributeApplicationTime_beq___boxed(O, O) -> O; // Lean.instBEqAttributeApplicationTime.beq (boxed)
+        l_Lean_instBEqAttributeKind_beq(u8, u8) -> u8; // Lean.instBEqAttributeKind.beq def (UInt8, UInt8) : UInt8
+        l_Lean_instBEqAttributeKind_beq___boxed(O, O) -> O; // Lean.instBEqAttributeKind.beq (boxed)
+        l_Lean_instInhabitedEnumAttributes(O) -> O; // Lean.instInhabitedEnumAttributes def (Erased) : Object
+        l_Lean_instInhabitedEnumAttributes___redArg() -> O; // Lean.instInhabitedEnumAttributes._redArg def (Void) : Object
+        l_Lean_instInhabitedEnumAttributes___redArg___boxed(O) -> O; // Lean.instInhabitedEnumAttributes._redArg (boxed)
+        l_Lean_instInhabitedEnumAttributes_default(O) -> O; // Lean.instInhabitedEnumAttributes.default def (Erased) : Object
+        l_Lean_instInhabitedEnumAttributes_default___redArg() -> O; // Lean.instInhabitedEnumAttributes.default._redArg def (Void) : Object
+        l_Lean_instInhabitedEnumAttributes_default___redArg___boxed(O) -> O; // Lean.instInhabitedEnumAttributes.default._redArg (boxed)
+        l_Lean_instInhabitedParametricAttribute(O) -> O; // Lean.instInhabitedParametricAttribute def (Erased) : Object
+        l_Lean_instInhabitedParametricAttribute___redArg() -> O; // Lean.instInhabitedParametricAttribute._redArg def (Void) : Object
+        l_Lean_instInhabitedParametricAttribute___redArg___boxed(O) -> O; // Lean.instInhabitedParametricAttribute._redArg (boxed)
+        l_Lean_instInhabitedParametricAttribute_default(O) -> O; // Lean.instInhabitedParametricAttribute.default def (Erased) : Object
+        l_Lean_instInhabitedParametricAttribute_default___redArg() -> O; // Lean.instInhabitedParametricAttribute.default._redArg def (Void) : Object
+        l_Lean_instInhabitedParametricAttribute_default___redArg___boxed(O) -> O; // Lean.instInhabitedParametricAttribute.default._redArg (boxed)
+        l_Lean_isAttribute(O, O) -> u8; // Lean.isAttribute def (Object, @& TObject) : UInt8
+        l_Lean_isAttribute___boxed(O, O) -> O; // Lean.isAttribute (boxed)
+        l_Lean_isBuiltinAttribute(O) -> O; // Lean.isBuiltinAttribute def (@& TObject, Void) : Object
+        l_Lean_isBuiltinAttribute___boxed(O, O) -> O; // Lean.isBuiltinAttribute (boxed)
+        l_Lean_mkAttributeImplOfConstantUnsafe(O, O, O) -> O; // Lean.mkAttributeImplOfConstantUnsafe def (Object, @& Object, TObject) : Object
+        l_Lean_mkAttributeImplOfConstantUnsafe___boxed(O, O, O) -> O; // Lean.mkAttributeImplOfConstantUnsafe (boxed)
+        l_Lean_mkAttributeImplOfEntry(O) -> O; // Lean.mkAttributeImplOfEntry def (Object, Void) : Object
+        l_Lean_mkAttributeImplOfEntry___boxed(O, O) -> O; // Lean.mkAttributeImplOfEntry (boxed)
+        l_Lean_registerAttributeImplBuilder(O, O) -> O; // Lean.registerAttributeImplBuilder def (TObject, Object, Void) : Object
+        l_Lean_registerAttributeImplBuilder___boxed(O, O, O) -> O; // Lean.registerAttributeImplBuilder (boxed)
+        l_Lean_registerAttributeOfBuilder(O, O, O, O) -> O; // Lean.registerAttributeOfBuilder def (Object, TObject, TObject, TObject, Void) : Object
+        l_Lean_registerAttributeOfBuilder___boxed(O, O, O, O, O) -> O; // Lean.registerAttributeOfBuilder (boxed)
+        l_Lean_registerBuiltinAttribute(O) -> O; // Lean.registerBuiltinAttribute def (Object, Void) : Object
+        l_Lean_registerBuiltinAttribute___boxed(O, O) -> O; // Lean.registerBuiltinAttribute (boxed)
+        l_Lean_registerEnumAttributes(O, O, O, u8, O) -> O; // Lean.registerEnumAttributes def (Erased, TObject, Object, UInt8, TObject, Void) : Object
+        l_Lean_registerEnumAttributes___boxed(O, O, O, O, O, O) -> O; // Lean.registerEnumAttributes (boxed)
+        l_Lean_registerEnumAttributes___redArg(O, O, u8, O) -> O; // Lean.registerEnumAttributes._redArg def (TObject, Object, UInt8, TObject, Void) : Object
+        l_Lean_registerEnumAttributes___redArg___boxed(O, O, O, O, O) -> O; // Lean.registerEnumAttributes._redArg (boxed)
+        l_Lean_registerParametricAttribute(O, O) -> O; // Lean.registerParametricAttribute def (Erased, Object, Void) : Object
+        l_Lean_registerParametricAttributeExt(O, O, u8, O, u8) -> O; // Lean.registerParametricAttributeExt def (Erased, TObject, UInt8, Object, UInt8, Void) : Object
+        l_Lean_registerParametricAttributeExt___boxed(O, O, O, O, O, O) -> O; // Lean.registerParametricAttributeExt (boxed)
+        l_Lean_registerParametricAttributeExt___redArg(O, u8, O, u8) -> O; // Lean.registerParametricAttributeExt._redArg def (TObject, UInt8, Object, UInt8, Void) : Object
+        l_Lean_registerParametricAttributeExt___redArg___boxed(O, O, O, O, O) -> O; // Lean.registerParametricAttributeExt._redArg (boxed)
+        l_Lean_registerParametricAttributeForExt(O, O, O) -> O; // Lean.registerParametricAttributeForExt def (Erased, Object, Object, Void) : Object
+        l_Lean_registerParametricAttributeForExt___boxed(O, O, O, O) -> O; // Lean.registerParametricAttributeForExt (boxed)
+        l_Lean_registerParametricAttributeForExt___redArg(O, O) -> O; // Lean.registerParametricAttributeForExt._redArg def (Object, Object, Void) : Object
+        l_Lean_registerParametricAttributeForExt___redArg___boxed(O, O, O) -> O; // Lean.registerParametricAttributeForExt._redArg (boxed)
+        l_Lean_registerParametricAttribute___boxed(O, O, O) -> O; // Lean.registerParametricAttribute (boxed)
+        l_Lean_registerParametricAttribute___redArg(O) -> O; // Lean.registerParametricAttribute._redArg def (Object, Void) : Object
+        l_Lean_registerParametricAttribute___redArg___boxed(O, O) -> O; // Lean.registerParametricAttribute._redArg (boxed)
+        l_Lean_registerTagAttribute(O, O, O, O, u8, O, u8) -> O; // Lean.registerTagAttribute def (TObject, Object, Object, TObject, UInt8, TObject, UInt8, Void) : Object
+        l_Lean_registerTagAttribute___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.registerTagAttribute (boxed)
+        l_Lean_throwAttrDeclInImportedModule(O, O, O, O, O, O) -> O; // Lean.throwAttrDeclInImportedModule def (Erased, Object, Object, Erased, TObject, TObject) : TObject
+        l_Lean_throwAttrDeclInImportedModule___redArg(O, O, O, O) -> O; // Lean.throwAttrDeclInImportedModule._redArg def (Object, Object, TObject, TObject) : TObject
+        l_Lean_throwAttrDeclNotOfExpectedType(O, O, O, O, O, O, O, O) -> O; // Lean.throwAttrDeclNotOfExpectedType def (Erased, Object, Object, Erased, TObject, TObject, Object, Object) : TObject
+        l_Lean_throwAttrDeclNotOfExpectedType___redArg(O, O, O, O, O, O) -> O; // Lean.throwAttrDeclNotOfExpectedType._redArg def (Object, Object, TObject, TObject, Object, Object) : TObject
+        l_Lean_throwAttrMustBeGlobal(O, O, O, O, O, u8) -> O; // Lean.throwAttrMustBeGlobal def (Erased, Object, Object, Erased, TObject, UInt8) : TObject
+        l_Lean_throwAttrMustBeGlobal___boxed(O, O, O, O, O, O) -> O; // Lean.throwAttrMustBeGlobal (boxed)
+        l_Lean_throwAttrMustBeGlobal___redArg(O, O, O, u8) -> O; // Lean.throwAttrMustBeGlobal._redArg def (Object, Object, TObject, UInt8) : TObject
+        l_Lean_throwAttrMustBeGlobal___redArg___boxed(O, O, O, O) -> O; // Lean.throwAttrMustBeGlobal._redArg (boxed)
+        l_Lean_throwAttrNotInAsyncCtx(O, O, O, O, O, O, O) -> O; // Lean.throwAttrNotInAsyncCtx def (Erased, Object, Object, Erased, TObject, TObject, TObject) : TObject
+        l_Lean_throwAttrNotInAsyncCtx___redArg(O, O, O, O, O) -> O; // Lean.throwAttrNotInAsyncCtx._redArg def (Object, Object, TObject, TObject, TObject) : TObject
+        l_Lean_updateEnvAttributesImpl___boxed(O, O) -> O; // Lean.updateEnvAttributesImpl (boxed)
+        lean_get_num_attributes() -> O; // Lean.getNumBuiltinAttributesImpl def (Void) : Object
+        lean_update_env_attributes(O) -> O; // Lean.updateEnvAttributesImpl def (Object, Void) : Object
+    ];
+    aliases [l_Lean_instBEqAttributeApplicationTime, l_Lean_instBEqAttributeKind, l_Lean_instInhabitedAttributeImpl, l_Lean_instInhabitedAttributeImplCore, l_Lean_instInhabitedAttributeImplCore_default, l_Lean_instInhabitedAttributeImpl_default, l_Lean_instMonadLiftImportMAttrM, l_Lean_instToStringAttributeKind];
+    globals [l_Lean_attributeExtension, l_Lean_attributeImplBuilderTableRef, l_Lean_attributeMapRef, l_Lean_instInhabitedAttributeExtensionState, l_Lean_instInhabitedAttributeExtensionState_default, l_Lean_instInhabitedTagAttribute, l_Lean_instInhabitedTagAttribute_default, l_Lean_AttributeImplCore_ref___autoParam, l_Lean_registerEnumAttributes___auto__1, l_Lean_registerTagAttribute___auto__1];
+    scalar_globals [l_Lean_instInhabitedAttributeApplicationTime: u8, l_Lean_instInhabitedAttributeApplicationTime_default: u8, l_Lean_instInhabitedAttributeKind: u8, l_Lean_instInhabitedAttributeKind_default: u8];
+    port "Lean.TagAttribute.hasTag" = crate::attributes::has_tag {
+        fn l_Lean_TagAttribute_hasTag(x0: &lean_types::lean::attributes::TagAttribute, x1: lean_types::lean::environment::LeanEnvironment, x2: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_TagAttribute_hasTag___boxed;
+    }
+    port "Lean.ParametricAttribute.getParamFromExt?" = crate::attributes::get_param_from_ext_q {
+        fn l_Lean_ParametricAttribute_getParamFromExt_x3f(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: &lean_types::lean::environment::PersistentEnvExtension<lean_types::Prod<lean_types::init::prelude::Name, lean_obj::Obj>, lean_types::Prod<lean_types::init::prelude::Name, lean_obj::Obj>, lean_types::Prod<lean_types::List<lean_types::init::prelude::Name>, lean_obj::Obj>>, x3: bool, x4: lean_types::lean::environment::LeanEnvironment, x5: lean_types::init::prelude::Name) -> lean_types::Option<lean_obj::Obj>;
+        boxed l_Lean_ParametricAttribute_getParamFromExt_x3f___boxed;
+        red_arg l_Lean_ParametricAttribute_getParamFromExt_x3f___redArg(x1, x2 borrowed, x3, x4, x5) boxed l_Lean_ParametricAttribute_getParamFromExt_x3f___redArg___boxed;
+    }
+    port "Lean.ParametricAttribute.getParam?" = crate::attributes::get_param_q {
+        fn l_Lean_ParametricAttribute_getParam_x3f(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: &lean_types::lean::attributes::ParametricAttribute<lean_obj::Obj>, x3: lean_types::lean::environment::LeanEnvironment, x4: lean_types::init::prelude::Name) -> lean_types::Option<lean_obj::Obj>;
+        boxed l_Lean_ParametricAttribute_getParam_x3f___boxed;
+        red_arg l_Lean_ParametricAttribute_getParam_x3f___redArg(x1, x2 borrowed, x3, x4) boxed l_Lean_ParametricAttribute_getParam_x3f___redArg___boxed;
+    }
+    port "Lean.EnumAttributes.getValue" = crate::attributes::get_value {
+        fn l_Lean_EnumAttributes_getValue(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: lean_types::lean::attributes::EnumAttributes<lean_obj::Obj>, x3: lean_types::lean::environment::LeanEnvironment, x4: lean_types::init::prelude::Name) -> lean_types::Option<lean_obj::Obj>;
+        red_arg l_Lean_EnumAttributes_getValue___redArg(x1, x2, x3, x4);
+    }
+}
+
+lean_obj::export! {
+    module lean_class = "Lean.Class";
+    initializers runtime_initialize_Lean_Class, meta_initialize_Lean_Class, initialize_Lean_Class;
+    imports [
+        Lean_Attributes: runtime_initialize_Lean_Attributes, initialize_Lean_Attributes;
+        Lean_Util_CollectLevelParams: runtime_initialize_Lean_Util_CollectLevelParams, initialize_Lean_Util_CollectLevelParams;
+    ];
+    phases runtime [runtime_initialize_Lean_Attributes, runtime_initialize_Lean_Util_CollectLevelParams] meta [];
+    forward [
+        l_Lean_ClassEntry_lt(O, O) -> u8; // Lean.ClassEntry.lt def (@& Object, @& Object) : UInt8
+        l_Lean_ClassEntry_lt___boxed(O, O) -> O; // Lean.ClassEntry.lt (boxed)
+        l_Lean_addClass(O, O) -> O; // Lean.addClass def (Object, TObject) : Object
+    ];
+    aliases [];
+    globals [l_Lean_classExtension, l_Lean_instInhabitedClassState, l_Lean_instInhabitedClassState_default];
+    scalar_globals [];
+    port "Lean.ClassState.addEntry" = crate::class::class_state_add_entry {
+        fn l_Lean_ClassState_addEntry(x0: lean_types::lean::class::ClassState, x1: lean_types::lean::class::ClassEntry) -> lean_types::lean::class::ClassState;
+    }
+    port "Lean.ClassState.switch" = crate::class::class_state_switch {
+        fn l_Lean_ClassState_switch(x0: lean_types::lean::class::ClassState) -> lean_types::lean::class::ClassState;
+    }
+    port "Lean.isClass" = crate::class::is_class {
+        fn l_Lean_isClass(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_isClass___boxed;
+    }
+    port "Lean.getOutParamPositions?" = crate::class::get_out_param_positions_q {
+        fn l_Lean_getOutParamPositions_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> lean_types::Option<lean_obj::LArray<lean_obj::Nat>>;
+        boxed l_Lean_getOutParamPositions_x3f___boxed;
+    }
+    port "Lean.hasOutParams" = crate::class::has_out_params {
+        fn l_Lean_hasOutParams(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_hasOutParams___boxed;
+    }
+    port "Lean.getOutLevelParamPositions?" = crate::class::get_out_level_param_positions_q {
+        fn l_Lean_getOutLevelParamPositions_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> lean_types::Option<lean_obj::LArray<lean_obj::Nat>>;
+        boxed l_Lean_getOutLevelParamPositions_x3f___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_corem = "Lean.CoreM";
+    initializers runtime_initialize_Lean_CoreM, meta_initialize_Lean_CoreM, initialize_Lean_CoreM;
+    imports [
+        Lean_Util_RecDepth: runtime_initialize_Lean_Util_RecDepth, initialize_Lean_Util_RecDepth;
+        Lean_ResolveName: runtime_initialize_Lean_ResolveName, initialize_Lean_ResolveName;
+        Lean_Language_Basic: runtime_initialize_Lean_Language_Basic, initialize_Lean_Language_Basic;
+        Init_While: runtime_initialize_Init_While, initialize_Init_While;
+        Lean_Compiler_NoncomputableAttr: runtime_initialize_Lean_Compiler_NoncomputableAttr, initialize_Lean_Compiler_NoncomputableAttr;
+    ];
+    phases runtime [runtime_initialize_Lean_Util_RecDepth, runtime_initialize_Lean_ResolveName, runtime_initialize_Lean_Language_Basic, runtime_initialize_Init_While, runtime_initialize_Lean_Compiler_NoncomputableAttr] meta [];
+    forward [
+        l_Lean_Core_Context_setOptions(O, O) -> O; // Lean.Core.Context.setOptions def (Object, Object) : Object
+        l_Lean_Core_CoreM_run(O, O, O, O) -> O; // Lean.Core.CoreM.run def (Erased, Object, Object, Object, Void) : Object
+        l_Lean_Core_CoreM_run___boxed(O, O, O, O, O) -> O; // Lean.Core.CoreM.run (boxed)
+        l_Lean_Core_CoreM_run___redArg(O, O, O) -> O; // Lean.Core.CoreM.run._redArg def (Object, Object, Object, Void) : Object
+        l_Lean_Core_CoreM_run___redArg___boxed(O, O, O, O) -> O; // Lean.Core.CoreM.run._redArg (boxed)
+        l_Lean_Core_CoreM_run_x27(O, O, O, O) -> O; // Lean.Core.CoreM.run' def (Erased, Object, Object, Object, Void) : Object
+        l_Lean_Core_CoreM_run_x27___boxed(O, O, O, O, O) -> O; // Lean.Core.CoreM.run' (boxed)
+        l_Lean_Core_CoreM_run_x27___redArg(O, O, O) -> O; // Lean.Core.CoreM.run'._redArg def (Object, Object, Object, Void) : Object
+        l_Lean_Core_CoreM_run_x27___redArg___boxed(O, O, O, O) -> O; // Lean.Core.CoreM.run'._redArg (boxed)
+        l_Lean_Core_CoreM_toIO(O, O, O, O) -> O; // Lean.Core.CoreM.toIO def (Erased, Object, Object, Object, Void) : Object
+        l_Lean_Core_CoreM_toIO___boxed(O, O, O, O, O) -> O; // Lean.Core.CoreM.toIO (boxed)
+        l_Lean_Core_CoreM_toIO___redArg(O, O, O) -> O; // Lean.Core.CoreM.toIO._redArg def (Object, Object, Object, Void) : Object
+        l_Lean_Core_CoreM_toIO___redArg___boxed(O, O, O, O) -> O; // Lean.Core.CoreM.toIO._redArg (boxed)
+        l_Lean_Core_CoreM_toIO_x27(O, O, O, O) -> O; // Lean.Core.CoreM.toIO' def (Erased, Object, Object, Object, Void) : Object
+        l_Lean_Core_CoreM_toIO_x27___boxed(O, O, O, O, O) -> O; // Lean.Core.CoreM.toIO' (boxed)
+        l_Lean_Core_CoreM_toIO_x27___redArg(O, O, O) -> O; // Lean.Core.CoreM.toIO'._redArg def (Object, Object, Object, Void) : Object
+        l_Lean_Core_CoreM_toIO_x27___redArg___boxed(O, O, O, O) -> O; // Lean.Core.CoreM.toIO'._redArg (boxed)
+        l_Lean_Core_SavedState_restore(O, O, O) -> O; // Lean.Core.SavedState.restore def (@& Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_SavedState_restore___boxed(O, O, O, O) -> O; // Lean.Core.SavedState.restore (boxed)
+        l_Lean_Core_SavedState_restore___redArg(O, O) -> O; // Lean.Core.SavedState.restore._redArg def (@& Object, @& TObject, Void) : Object
+        l_Lean_Core_SavedState_restore___redArg___boxed(O, O, O) -> O; // Lean.Core.SavedState.restore._redArg (boxed)
+        l_Lean_Core_checkInterrupted(O, O) -> O; // Lean.Core.checkInterrupted def (@& Object, @& TObject, Void) : Object
+        l_Lean_Core_checkInterrupted___boxed(O, O, O) -> O; // Lean.Core.checkInterrupted (boxed)
+        l_Lean_Core_checkMaxHeartbeats(O, O, O) -> O; // Lean.Core.checkMaxHeartbeats def (Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_checkMaxHeartbeatsCore(O, O, O, O, O) -> O; // Lean.Core.checkMaxHeartbeatsCore def (Object, TObject, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_checkMaxHeartbeatsCore___boxed(O, O, O, O, O, O) -> O; // Lean.Core.checkMaxHeartbeatsCore (boxed)
+        l_Lean_Core_checkMaxHeartbeatsCore___redArg(O, O, O, O) -> O; // Lean.Core.checkMaxHeartbeatsCore._redArg def (Object, TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_Core_checkMaxHeartbeatsCore___redArg___boxed(O, O, O, O, O) -> O; // Lean.Core.checkMaxHeartbeatsCore._redArg (boxed)
+        l_Lean_Core_checkMaxHeartbeats___boxed(O, O, O, O) -> O; // Lean.Core.checkMaxHeartbeats (boxed)
+        l_Lean_Core_checkMaxHeartbeats___redArg(O, O) -> O; // Lean.Core.checkMaxHeartbeats._redArg def (Object, @& Object, Void) : Object
+        l_Lean_Core_checkMaxHeartbeats___redArg___boxed(O, O, O) -> O; // Lean.Core.checkMaxHeartbeats._redArg (boxed)
+        l_Lean_Core_checkSystem(O, O, O) -> O; // Lean.Core.checkSystem def (Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_checkSystem___boxed(O, O, O, O) -> O; // Lean.Core.checkSystem (boxed)
+        l_Lean_Core_getAndEmptyMessageLog(O, O) -> O; // Lean.Core.getAndEmptyMessageLog def (@& Object, @& TObject, Void) : Object
+        l_Lean_Core_getAndEmptyMessageLog___boxed(O, O, O) -> O; // Lean.Core.getAndEmptyMessageLog (boxed)
+        l_Lean_Core_getAndEmptyMessageLog___redArg(O) -> O; // Lean.Core.getAndEmptyMessageLog._redArg def (@& TObject, Void) : Object
+        l_Lean_Core_getAndEmptyMessageLog___redArg___boxed(O, O) -> O; // Lean.Core.getAndEmptyMessageLog._redArg (boxed)
+        l_Lean_Core_getAndEmptySnapshotTasks(O, O) -> O; // Lean.Core.getAndEmptySnapshotTasks def (@& Object, @& TObject, Void) : Object
+        l_Lean_Core_getAndEmptySnapshotTasks___boxed(O, O, O) -> O; // Lean.Core.getAndEmptySnapshotTasks (boxed)
+        l_Lean_Core_getAndEmptySnapshotTasks___redArg(O) -> O; // Lean.Core.getAndEmptySnapshotTasks._redArg def (@& TObject, Void) : Object
+        l_Lean_Core_getAndEmptySnapshotTasks___redArg___boxed(O, O) -> O; // Lean.Core.getAndEmptySnapshotTasks._redArg (boxed)
+        l_Lean_Core_getMessageLog(O, O) -> O; // Lean.Core.getMessageLog def (@& Object, @& TObject, Void) : Object
+        l_Lean_Core_getMessageLog___boxed(O, O, O) -> O; // Lean.Core.getMessageLog (boxed)
+        l_Lean_Core_getMessageLog___redArg(O) -> O; // Lean.Core.getMessageLog._redArg def (@& TObject, Void) : Object
+        l_Lean_Core_getMessageLog___redArg___boxed(O, O) -> O; // Lean.Core.getMessageLog._redArg (boxed)
+        l_Lean_Core_instInhabitedCoreM(O) -> O; // Lean.Core.instInhabitedCoreM def (Erased) : Object
+        l_Lean_Core_instInhabitedCoreM___redArg() -> O; // Lean.Core.instInhabitedCoreM._redArg def (Void) : Object
+        l_Lean_Core_instInhabitedCoreM___redArg___boxed(O) -> O; // Lean.Core.instInhabitedCoreM._redArg (boxed)
+        l_Lean_Core_instInhabitedCoreM___redArg___lam__0___boxed(O, O, O) -> O; // Lean.Core.instInhabitedCoreM._redArg._lam_0 (boxed)
+        l_Lean_Core_instMonadCoreM___lam__0___boxed(O, O, O, O, O) -> O; // Lean.Core.instMonadCoreM._lam_0 (boxed)
+        l_Lean_Core_instMonadCoreM___lam__1___boxed(O, O, O, O, O, O, O) -> O; // Lean.Core.instMonadCoreM._lam_1 (boxed)
+        l_Lean_Core_instMonadOptionsCoreM_checkedOptions(O) -> O; // Lean.Core.instMonadOptionsCoreM.checkedOptions def (@& Object) : Object
+        l_Lean_Core_instMonadOptionsCoreM_checkedOptions___boxed(O) -> O; // Lean.Core.instMonadOptionsCoreM.checkedOptions (boxed)
+        l_Lean_Core_instMonadWithOptionsCoreM_reportViolation(O) -> O; // Lean.Core.instMonadWithOptionsCoreM.reportViolation def (Object) : Object
+        l_Lean_Core_instantiateTypeLevelParams(O, O, O, O) -> O; // Lean.Core.instantiateTypeLevelParams def (Object, TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_instantiateTypeLevelParams___boxed(O, O, O, O, O) -> O; // Lean.Core.instantiateTypeLevelParams (boxed)
+        l_Lean_Core_instantiateTypeLevelParams___redArg(O, O, O) -> O; // Lean.Core.instantiateTypeLevelParams._redArg def (Object, TObject, @& TObject, Void) : Object
+        l_Lean_Core_instantiateTypeLevelParams___redArg___boxed(O, O, O, O) -> O; // Lean.Core.instantiateTypeLevelParams._redArg (boxed)
+        l_Lean_Core_instantiateValueLevelParams(O, O, u8, O, O) -> O; // Lean.Core.instantiateValueLevelParams def (@& Object, TObject, UInt8, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_instantiateValueLevelParams___boxed(O, O, O, O, O, O) -> O; // Lean.Core.instantiateValueLevelParams (boxed)
+        l_Lean_Core_liftIOCore(O, O, O, O) -> O; // Lean.Core.liftIOCore def (Erased, Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_liftIOCore___boxed(O, O, O, O, O) -> O; // Lean.Core.liftIOCore (boxed)
+        l_Lean_Core_liftIOCore___redArg(O, O) -> O; // Lean.Core.liftIOCore._redArg def (Object, @& Object, Void) : Object
+        l_Lean_Core_liftIOCore___redArg___boxed(O, O, O) -> O; // Lean.Core.liftIOCore._redArg (boxed)
+        l_Lean_Core_logSnapshotTask(O, O, O) -> O; // Lean.Core.logSnapshotTask def (Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_logSnapshotTask___boxed(O, O, O, O) -> O; // Lean.Core.logSnapshotTask (boxed)
+        l_Lean_Core_logSnapshotTask___redArg(O, O) -> O; // Lean.Core.logSnapshotTask._redArg def (Object, @& TObject, Void) : Object
+        l_Lean_Core_logSnapshotTask___redArg___boxed(O, O, O) -> O; // Lean.Core.logSnapshotTask._redArg (boxed)
+        l_Lean_Core_mapError(O, O, O, O, O, O) -> O; // Lean.Core.mapError def (Erased, Erased, Object, Object, TObject, Object) : TObject
+        l_Lean_Core_mapError___redArg(O, O, O, O) -> O; // Lean.Core.mapError._redArg def (Object, Object, TObject, Object) : TObject
+        l_Lean_Core_mkFreshUserName(O, O, O) -> O; // Lean.Core.mkFreshUserName def (TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_mkFreshUserName___boxed(O, O, O, O) -> O; // Lean.Core.mkFreshUserName (boxed)
+        l_Lean_Core_mkSnapshot_x3f(O, O, O, O) -> O; // Lean.Core.mkSnapshot? def (Object, Object, Object, Object, Void) : TObject
+        l_Lean_Core_mkSnapshot_x3f___boxed(O, O, O, O, O) -> O; // Lean.Core.mkSnapshot? (boxed)
+        l_Lean_Core_modifyCache(O, O, O) -> O; // Lean.Core.modifyCache def (Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_modifyCache___boxed(O, O, O, O) -> O; // Lean.Core.modifyCache (boxed)
+        l_Lean_Core_modifyCache___redArg(O, O) -> O; // Lean.Core.modifyCache._redArg def (Object, @& TObject, Void) : Object
+        l_Lean_Core_modifyCache___redArg___boxed(O, O, O) -> O; // Lean.Core.modifyCache._redArg (boxed)
+        l_Lean_Core_modifyInstLevelTypeCache(O, O, O) -> O; // Lean.Core.modifyInstLevelTypeCache def (Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_modifyInstLevelTypeCache___boxed(O, O, O, O) -> O; // Lean.Core.modifyInstLevelTypeCache (boxed)
+        l_Lean_Core_modifyInstLevelTypeCache___redArg(O, O) -> O; // Lean.Core.modifyInstLevelTypeCache._redArg def (Object, @& TObject, Void) : Object
+        l_Lean_Core_modifyInstLevelTypeCache___redArg___boxed(O, O, O) -> O; // Lean.Core.modifyInstLevelTypeCache._redArg (boxed)
+        l_Lean_Core_modifyInstLevelValueCache(O, O, O) -> O; // Lean.Core.modifyInstLevelValueCache def (Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_modifyInstLevelValueCache___boxed(O, O, O, O) -> O; // Lean.Core.modifyInstLevelValueCache (boxed)
+        l_Lean_Core_modifyInstLevelValueCache___redArg(O, O) -> O; // Lean.Core.modifyInstLevelValueCache._redArg def (Object, @& TObject, Void) : Object
+        l_Lean_Core_modifyInstLevelValueCache___redArg___boxed(O, O, O) -> O; // Lean.Core.modifyInstLevelValueCache._redArg (boxed)
+        l_Lean_Core_modifyRecordedDeps(O, O, O) -> O; // Lean.Core.modifyRecordedDeps def (Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_modifyRecordedDeps___boxed(O, O, O, O) -> O; // Lean.Core.modifyRecordedDeps (boxed)
+        l_Lean_Core_modifyRecordedDeps___redArg(O, O) -> O; // Lean.Core.modifyRecordedDeps._redArg def (Object, @& TObject, Void) : Object
+        l_Lean_Core_modifyRecordedDeps___redArg___boxed(O, O, O) -> O; // Lean.Core.modifyRecordedDeps._redArg (boxed)
+        l_Lean_Core_prependError(O, O, O, O, O, O) -> O; // Lean.Core.prependError def (Erased, Erased, Object, Object, Object, TObject) : TObject
+        l_Lean_Core_prependError___redArg(O, O, O, O) -> O; // Lean.Core.prependError._redArg def (Object, Object, Object, TObject) : TObject
+        l_Lean_Core_resetMessageLog(O, O) -> O; // Lean.Core.resetMessageLog def (@& Object, @& TObject, Void) : Object
+        l_Lean_Core_resetMessageLog___boxed(O, O, O) -> O; // Lean.Core.resetMessageLog (boxed)
+        l_Lean_Core_resetMessageLog___redArg(O) -> O; // Lean.Core.resetMessageLog._redArg def (@& TObject, Void) : Object
+        l_Lean_Core_resetMessageLog___redArg___boxed(O, O) -> O; // Lean.Core.resetMessageLog._redArg (boxed)
+        l_Lean_Core_saveState(O, O) -> O; // Lean.Core.saveState def (@& Object, @& TObject, Void) : Object
+        l_Lean_Core_saveState___boxed(O, O, O) -> O; // Lean.Core.saveState (boxed)
+        l_Lean_Core_saveState___redArg(O) -> O; // Lean.Core.saveState._redArg def (@& TObject, Void) : Object
+        l_Lean_Core_saveState___redArg___boxed(O, O) -> O; // Lean.Core.saveState._redArg (boxed)
+        l_Lean_Core_setMessageLog(O, O, O) -> O; // Lean.Core.setMessageLog def (Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_setMessageLog___boxed(O, O, O, O) -> O; // Lean.Core.setMessageLog (boxed)
+        l_Lean_Core_setMessageLog___redArg(O, O) -> O; // Lean.Core.setMessageLog._redArg def (Object, @& TObject, Void) : Object
+        l_Lean_Core_setMessageLog___redArg___boxed(O, O, O) -> O; // Lean.Core.setMessageLog._redArg (boxed)
+        l_Lean_Core_throwMaxHeartbeat(O, O, O, O, O) -> O; // Lean.Core.throwMaxHeartbeat def (TObject, TObject, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_throwMaxHeartbeat___boxed(O, O, O, O, O, O) -> O; // Lean.Core.throwMaxHeartbeat (boxed)
+        l_Lean_Core_throwMaxHeartbeat___redArg(O, O, O, O) -> O; // Lean.Core.throwMaxHeartbeat._redArg def (TObject, TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_Core_throwMaxHeartbeat___redArg___boxed(O, O, O, O, O) -> O; // Lean.Core.throwMaxHeartbeat._redArg (boxed)
+        l_Lean_Core_tryCatch(O, O, O, O, O) -> O; // Lean.Core.tryCatch def (Erased, Object, Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_tryCatchRuntimeEx(O, O, O, O, O) -> O; // Lean.Core.tryCatchRuntimeEx def (Erased, Object, Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_tryCatchRuntimeEx___boxed(O, O, O, O, O, O) -> O; // Lean.Core.tryCatchRuntimeEx (boxed)
+        l_Lean_Core_tryCatchRuntimeEx___redArg(O, O, O, O) -> O; // Lean.Core.tryCatchRuntimeEx._redArg def (Object, Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_tryCatchRuntimeEx___redArg___boxed(O, O, O, O, O) -> O; // Lean.Core.tryCatchRuntimeEx._redArg (boxed)
+        l_Lean_Core_tryCatch___boxed(O, O, O, O, O, O) -> O; // Lean.Core.tryCatch (boxed)
+        l_Lean_Core_tryCatch___redArg(O, O, O, O) -> O; // Lean.Core.tryCatch._redArg def (Object, Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_tryCatch___redArg___boxed(O, O, O, O, O) -> O; // Lean.Core.tryCatch._redArg (boxed)
+        l_Lean_Core_withCurrHeartbeats(O, O, O, O, O) -> O; // Lean.Core.withCurrHeartbeats def (Erased, Erased, Object, Object, TObject) : TObject
+        l_Lean_Core_withCurrHeartbeats___redArg(O, O, O) -> O; // Lean.Core.withCurrHeartbeats._redArg def (Object, Object, TObject) : TObject
+        l_Lean_Core_withFreshMacroScope(O, O, O, O) -> O; // Lean.Core.withFreshMacroScope def (Erased, Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_withFreshMacroScope___boxed(O, O, O, O, O) -> O; // Lean.Core.withFreshMacroScope (boxed)
+        l_Lean_Core_withFreshMacroScope___redArg(O, O, O) -> O; // Lean.Core.withFreshMacroScope._redArg def (Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_withFreshMacroScope___redArg___boxed(O, O, O, O) -> O; // Lean.Core.withFreshMacroScope._redArg (boxed)
+        l_Lean_Core_withIncRecDepth(O, O, O, O, O) -> O; // Lean.Core.withIncRecDepth def (Erased, Erased, Object, Object, TObject) : TObject
+        l_Lean_Core_withIncRecDepth___redArg(O, O, O) -> O; // Lean.Core.withIncRecDepth._redArg def (Object, Object, TObject) : TObject
+        l_Lean_Core_withOptionsUnrestricted(O, O, O, O, O) -> O; // Lean.Core.withOptionsUnrestricted def (Erased, Object, Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_withOptionsUnrestricted___boxed(O, O, O, O, O, O) -> O; // Lean.Core.withOptionsUnrestricted (boxed)
+        l_Lean_Core_withOptionsUnrestricted___redArg(O, O, O, O) -> O; // Lean.Core.withOptionsUnrestricted._redArg def (Object, Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_withOptionsUnrestricted___redArg___boxed(O, O, O, O, O) -> O; // Lean.Core.withOptionsUnrestricted._redArg (boxed)
+        l_Lean_Core_withRestoreOrSaveFull(O, O, O, O, O) -> O; // Lean.Core.withRestoreOrSaveFull def (Erased, TObject, Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_withRestoreOrSaveFull___boxed(O, O, O, O, O, O) -> O; // Lean.Core.withRestoreOrSaveFull (boxed)
+        l_Lean_Core_withRestoreOrSaveFull___redArg(O, O, O, O) -> O; // Lean.Core.withRestoreOrSaveFull._redArg def (TObject, Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_withRestoreOrSaveFull___redArg___boxed(O, O, O, O, O) -> O; // Lean.Core.withRestoreOrSaveFull._redArg (boxed)
+        l_Lean_Core_wrapAsync(O, O, O, O, O, O) -> O; // Lean.Core.wrapAsync def (Erased, Erased, Object, TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_wrapAsyncAsSnapshot(O, O, O, O, O, O) -> O; // Lean.Core.wrapAsyncAsSnapshot def (Erased, Object, TObject, Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_wrapAsyncAsSnapshot___boxed(O, O, O, O, O, O, O) -> O; // Lean.Core.wrapAsyncAsSnapshot (boxed)
+        l_Lean_Core_wrapAsyncAsSnapshot___redArg(O, O, O, O, O) -> O; // Lean.Core.wrapAsyncAsSnapshot._redArg def (Object, TObject, Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_wrapAsyncAsSnapshot___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Core.wrapAsyncAsSnapshot._redArg (boxed)
+        l_Lean_Core_wrapAsync___boxed(O, O, O, O, O, O, O) -> O; // Lean.Core.wrapAsync (boxed)
+        l_Lean_Core_wrapAsync___redArg(O, O, O, O) -> O; // Lean.Core.wrapAsync._redArg def (Object, TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_wrapAsync___redArg___boxed(O, O, O, O, O) -> O; // Lean.Core.wrapAsync._redArg (boxed)
+        l_Lean_DeclNameGenerator_mkUniqueName(O, O, O) -> O; // Lean.DeclNameGenerator.mkUniqueName def (Object, Object, TObject) : Object
+        l_Lean_DeclNameGenerator_next(O) -> O; // Lean.DeclNameGenerator.next def (Object) : Object
+        l_Lean_DeclNameGenerator_ofPrefix(O) -> O; // Lean.DeclNameGenerator.ofPrefix def (TObject) : Object
+        l_Lean_ImportM_runCoreM(O, O, O) -> O; // Lean.ImportM.runCoreM def (Erased, Object, @& Object, Void) : Object
+        l_Lean_ImportM_runCoreM___boxed(O, O, O, O) -> O; // Lean.ImportM.runCoreM (boxed)
+        l_Lean_ImportM_runCoreM___redArg(O, O) -> O; // Lean.ImportM.runCoreM._redArg def (Object, @& Object, Void) : Object
+        l_Lean_ImportM_runCoreM___redArg___boxed(O, O, O) -> O; // Lean.ImportM.runCoreM._redArg (boxed)
+        l_Lean_OptionFlags_diag(u16) -> u8; // Lean.OptionFlags.diag def (UInt16) : UInt8
+        l_Lean_OptionFlags_diag___boxed(O) -> O; // Lean.OptionFlags.diag (boxed)
+        l_Lean_OptionFlags_implicitBump(u16) -> u8; // Lean.OptionFlags.implicitBump def (UInt16) : UInt8
+        l_Lean_OptionFlags_implicitBump___boxed(O) -> O; // Lean.OptionFlags.implicitBump (boxed)
+        l_Lean_OptionFlags_lazyProjDelta(u16) -> u8; // Lean.OptionFlags.lazyProjDelta def (UInt16) : UInt8
+        l_Lean_OptionFlags_lazyProjDelta___boxed(O) -> O; // Lean.OptionFlags.lazyProjDelta (boxed)
+        l_Lean_OptionFlags_lazyWhnfCore(u16) -> u8; // Lean.OptionFlags.lazyWhnfCore def (UInt16) : UInt8
+        l_Lean_OptionFlags_lazyWhnfCore___boxed(O) -> O; // Lean.OptionFlags.lazyWhnfCore (boxed)
+        l_Lean_OptionFlags_reducibleClassField(u16) -> u8; // Lean.OptionFlags.reducibleClassField def (UInt16) : UInt8
+        l_Lean_OptionFlags_reducibleClassField___boxed(O) -> O; // Lean.OptionFlags.reducibleClassField (boxed)
+        l_Lean_OptionFlags_respectTransparency(u16) -> u8; // Lean.OptionFlags.respectTransparency def (UInt16) : UInt8
+        l_Lean_OptionFlags_respectTransparencyInstanceSearchTypes(u16) -> u8; // Lean.OptionFlags.respectTransparencyInstanceSearchTypes def (UInt16) : UInt8
+        l_Lean_OptionFlags_respectTransparencyInstanceSearchTypes___boxed(O) -> O; // Lean.OptionFlags.respectTransparencyInstanceSearchTypes (boxed)
+        l_Lean_OptionFlags_respectTransparencyTypes(u16) -> u8; // Lean.OptionFlags.respectTransparencyTypes def (UInt16) : UInt8
+        l_Lean_OptionFlags_respectTransparencyTypes___boxed(O) -> O; // Lean.OptionFlags.respectTransparencyTypes (boxed)
+        l_Lean_OptionFlags_respectTransparency___boxed(O) -> O; // Lean.OptionFlags.respectTransparency (boxed)
+        l_Lean_OptionFlags_smartUnfolding(u16) -> u8; // Lean.OptionFlags.smartUnfolding def (UInt16) : UInt8
+        l_Lean_OptionFlags_smartUnfolding___boxed(O) -> O; // Lean.OptionFlags.smartUnfolding (boxed)
+        l_Lean_OptionFlags_throwOnStuckAfterApp(u16) -> u8; // Lean.OptionFlags.throwOnStuckAfterApp def (UInt16) : UInt8
+        l_Lean_OptionFlags_throwOnStuckAfterApp___boxed(O) -> O; // Lean.OptionFlags.throwOnStuckAfterApp (boxed)
+        l_Lean_catchInternalId(O, O, O, O, O, O, O) -> O; // Lean.catchInternalId def (Erased, Erased, @& Object, Object, TObject, TObject, TObject) : TObject
+        l_Lean_catchInternalId___boxed(O, O, O, O, O, O, O) -> O; // Lean.catchInternalId (boxed)
+        l_Lean_catchInternalId___redArg(O, O, O, O) -> O; // Lean.catchInternalId._redArg def (Object, TObject, TObject, TObject) : TObject
+        l_Lean_catchInternalIds(O, O, O, O, O, O, O) -> O; // Lean.catchInternalIds def (Erased, Erased, @& Object, Object, TObject, TObject, TObject) : TObject
+        l_Lean_catchInternalIds___boxed(O, O, O, O, O, O, O) -> O; // Lean.catchInternalIds (boxed)
+        l_Lean_catchInternalIds___redArg(O, O, O, O) -> O; // Lean.catchInternalIds._redArg def (Object, TObject, TObject, TObject) : TObject
+        l_Lean_compileDecl(O, u8, O, O) -> O; // Lean.compileDecl def (TObject, UInt8, @& Object, @& TObject, Void) : Object
+        l_Lean_compileDecl___boxed(O, O, O, O, O) -> O; // Lean.compileDecl (boxed)
+        l_Lean_compileDecls(O, u8, O, O) -> O; // Lean.compileDecls def (Object, UInt8, @& Object, @& TObject, Void) : Object
+        l_Lean_compileDecls___boxed(O, O, O, O, O) -> O; // Lean.compileDecls (boxed)
+        l_Lean_enableRealizationsForConst(O, O, O) -> O; // Lean.enableRealizationsForConst def (TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_enableRealizationsForConst___boxed(O, O, O, O) -> O; // Lean.enableRealizationsForConst (boxed)
+        l_Lean_getOptionFlags(O, O, O) -> O; // Lean.getOptionFlags def (Erased, Object, TObject) : TObject
+        l_Lean_getOptionFlags___redArg(O, O) -> O; // Lean.getOptionFlags._redArg def (Object, TObject) : TObject
+        l_Lean_getRecordedOption(O, O, O, O, O) -> O; // Lean.getRecordedOption def (Erased, Object, Object, @& Object, @& TObject, Void) : Object
+        l_Lean_getRecordedOption___boxed(O, O, O, O, O, O) -> O; // Lean.getRecordedOption (boxed)
+        l_Lean_getRecordedOption___redArg(O, O, O, O) -> O; // Lean.getRecordedOption._redArg def (Object, Object, @& Object, @& TObject, Void) : Object
+        l_Lean_getRecordedOption___redArg___boxed(O, O, O, O, O) -> O; // Lean.getRecordedOption._redArg (boxed)
+        l_Lean_instBEqOptionFlags_beq(u16, u16) -> u8; // Lean.instBEqOptionFlags.beq def (UInt16, UInt16) : UInt8
+        l_Lean_instBEqOptionFlags_beq___boxed(O, O) -> O; // Lean.instBEqOptionFlags.beq (boxed)
+        l_Lean_instHashableOptionFlags_hash(u16) -> u64; // Lean.instHashableOptionFlags.hash def (UInt16) : UInt64
+        l_Lean_instHashableOptionFlags_hash___boxed(O) -> O; // Lean.instHashableOptionFlags.hash (boxed)
+        l_Lean_instMonadDeclNameGeneratorOfMonadLift(O, O, O, O) -> O; // Lean.instMonadDeclNameGeneratorOfMonadLift def (Erased, Erased, TObject, Object) : Object
+        l_Lean_instMonadDeclNameGeneratorOfMonadLift___redArg(O, O) -> O; // Lean.instMonadDeclNameGeneratorOfMonadLift._redArg def (TObject, Object) : Object
+        l_Lean_instMonadRuntimeExceptionReaderT(O, O, O) -> O; // Lean.instMonadRuntimeExceptionReaderT def (Erased, Erased, TObject) : TObject
+        l_Lean_instMonadRuntimeExceptionReaderT___redArg(O) -> O; // Lean.instMonadRuntimeExceptionReaderT._redArg def (TObject) : TObject
+        l_Lean_instMonadRuntimeExceptionStateRefT_x27(O, O, O, O) -> O; // Lean.instMonadRuntimeExceptionStateRefT' def (Erased, Erased, Erased, TObject) : TObject
+        l_Lean_instMonadRuntimeExceptionStateRefT_x27___redArg(O) -> O; // Lean.instMonadRuntimeExceptionStateRefT'._redArg def (TObject) : TObject
+        l_Lean_isDiagnosticsEnabled(O, O) -> O; // Lean.isDiagnosticsEnabled def (@& Object, @& TObject, Void) : Object
+        l_Lean_isDiagnosticsEnabled___boxed(O, O, O) -> O; // Lean.isDiagnosticsEnabled (boxed)
+        l_Lean_isDiagnosticsEnabled___redArg(O) -> O; // Lean.isDiagnosticsEnabled._redArg def (@& Object, Void) : Object
+        l_Lean_isDiagnosticsEnabled___redArg___boxed(O, O) -> O; // Lean.isDiagnosticsEnabled._redArg (boxed)
+        l_Lean_logMessageKind(O, O, O) -> O; // Lean.logMessageKind def (TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_logMessageKind___boxed(O, O, O, O) -> O; // Lean.logMessageKind (boxed)
+        l_Lean_logMessageKind___redArg(O, O) -> O; // Lean.logMessageKind._redArg def (TObject, @& TObject, Void) : Object
+        l_Lean_logMessageKind___redArg___boxed(O, O, O) -> O; // Lean.logMessageKind._redArg (boxed)
+        l_Lean_mapCoreM(O, O, O, O, O, O) -> O; // Lean.mapCoreM def (Erased, Object, Object, Object, Erased, TObject) : TObject
+        l_Lean_mapCoreM___redArg(O, O, O, O) -> O; // Lean.mapCoreM._redArg def (Object, Object, Object, TObject) : TObject
+        l_Lean_mkArrow(O, O, O, O) -> O; // Lean.mkArrow def (Object, Object, @& Object, @& TObject, Void) : Object
+        l_Lean_mkArrowN(O, O, O, O) -> O; // Lean.mkArrowN def (@& Object, Object, @& Object, @& TObject, Void) : Object
+        l_Lean_mkArrowN___boxed(O, O, O, O, O) -> O; // Lean.mkArrowN (boxed)
+        l_Lean_mkArrow___boxed(O, O, O, O, O) -> O; // Lean.mkArrow (boxed)
+        l_Lean_mkAuxDeclName(O, O, O, O, O) -> O; // Lean.mkAuxDeclName def (Erased, Object, Object, Object, TObject) : TObject
+        l_Lean_mkAuxDeclName___redArg(O, O, O, O) -> O; // Lean.mkAuxDeclName._redArg def (Object, Object, Object, TObject) : TObject
+        l_Lean_recordExtGenAccess(O, O, O, O) -> O; // Lean.recordExtGenAccess def (Erased, Object, @& Object, @& TObject, Void) : Object
+        l_Lean_recordExtGenAccess___boxed(O, O, O, O, O) -> O; // Lean.recordExtGenAccess (boxed)
+        l_Lean_recordExtGenAccess___redArg(O, O, O) -> O; // Lean.recordExtGenAccess._redArg def (Object, @& Object, @& TObject, Void) : Object
+        l_Lean_recordExtGenAccess___redArg___boxed(O, O, O, O) -> O; // Lean.recordExtGenAccess._redArg (boxed)
+        l_Lean_traceBlock(O, O, O, O, O) -> O; // Lean.traceBlock def (Erased, Object, Object, @& Object, @& TObject, Void) : Object
+        l_Lean_traceBlock___boxed(O, O, O, O, O, O) -> O; // Lean.traceBlock (boxed)
+        l_Lean_traceBlock___redArg(O, O, O, O) -> O; // Lean.traceBlock._redArg def (Object, Object, @& Object, @& TObject, Void) : Object
+        l_Lean_traceBlock___redArg___boxed(O, O, O, O, O) -> O; // Lean.traceBlock._redArg (boxed)
+        l_Lean_withAtLeastMaxRecDepth(O, O, O, O, O) -> O; // Lean.withAtLeastMaxRecDepth def (Erased, Erased, TObject, TObject, TObject) : TObject
+        l_Lean_withAtLeastMaxRecDepth___redArg(O, O, O) -> O; // Lean.withAtLeastMaxRecDepth._redArg def (TObject, TObject, TObject) : TObject
+        l_Lean_withDeclNameForAuxNaming(O, O, O, O, O, O, O) -> O; // Lean.withDeclNameForAuxNaming def (Erased, Erased, Object, TObject, Object, TObject, TObject) : TObject
+        l_Lean_withDeclNameForAuxNaming___redArg(O, O, O, O, O) -> O; // Lean.withDeclNameForAuxNaming._redArg def (Object, TObject, Object, TObject, TObject) : TObject
+        l_Lean_withSetOption(O, O, O, O, O, O, O, O) -> O; // Lean.withSetOption def (Erased, Erased, Erased, TObject, Object, Object, TObject, TObject) : TObject
+        l_Lean_withSetOptionByName(O, O, O, O, O, O, O, O) -> O; // Lean.withSetOptionByName def (Erased, Erased, Erased, TObject, Object, TObject, TObject, TObject) : TObject
+        l_Lean_withSetOptionByName___redArg(O, O, O, O, O) -> O; // Lean.withSetOptionByName._redArg def (TObject, Object, TObject, TObject, TObject) : TObject
+        l_Lean_withSetOption___redArg(O, O, O, O, O) -> O; // Lean.withSetOption._redArg def (TObject, Object, Object, TObject, TObject) : TObject
+        l___private_Lean_CoreM_0__Lean_Core_withCurrHeartbeatsImp(O, O, O, O) -> O; // _private.Lean.CoreM.0.Lean.Core.withCurrHeartbeatsImp def (Erased, Object, @& Object, @& TObject, Void) : Object
+        l___private_Lean_CoreM_0__Lean_Core_withCurrHeartbeatsImp___boxed(O, O, O, O, O) -> O; // _private.Lean.CoreM.0.Lean.Core.withCurrHeartbeatsImp (boxed)
+        l___private_Lean_CoreM_0__Lean_mapErrorImp(O, O, O, O, O) -> O; // _private.Lean.CoreM.0.Lean.mapErrorImp def (Erased, Object, Object, @& Object, @& TObject, Void) : Object
+        l___private_Lean_CoreM_0__Lean_mapErrorImp___boxed(O, O, O, O, O, O) -> O; // _private.Lean.CoreM.0.Lean.mapErrorImp (boxed)
+        l___private_Lean_CoreM_0__Lean_recordOptionAccess(O, O, O, O) -> O; // _private.Lean.CoreM.0.Lean.recordOptionAccess def (TObject, @& TObject, @& Object, @& TObject, Void) : Object
+        l___private_Lean_CoreM_0__Lean_recordOptionAccess___boxed(O, O, O, O, O) -> O; // _private.Lean.CoreM.0.Lean.recordOptionAccess (boxed)
+    ];
+    aliases [l_Lean_Core_instMonadDeclNameGeneratorCoreM, l_Lean_Core_instMonadEnvCoreM, l_Lean_Core_instMonadInfoTreeCoreM, l_Lean_Core_instMonadLiftIOCoreM, l_Lean_Core_instMonadLogCoreM, l_Lean_Core_instMonadNameGeneratorCoreM, l_Lean_Core_instMonadOptionsCoreM, l_Lean_Core_instMonadQuotationCoreM, l_Lean_Core_instMonadRecDepthCoreM, l_Lean_Core_instMonadRefCoreM, l_Lean_Core_instMonadResolveNameCoreM, l_Lean_Core_instMonadTraceCoreM, l_Lean_Core_instMonadWithOptionsCoreM, l_Lean_instBEqOptionFlags, l_Lean_instHashableOptionFlags, l_Lean_instInhabitedDeclNameGenerator, l_Lean_instInhabitedDeclNameGenerator_default, l_Lean_instMonadExceptOfExceptionCoreM, l_Lean_instMonadRuntimeExceptionCoreM];
+    globals [l_Lean_Core_debug_moduleNameAtTimeout, l_Lean_Core_instAddMessageContextCoreM, l_Lean_Core_instInhabitedCache, l_Lean_Core_instInhabitedCache_default, l_Lean_Core_instMonadCoreM, l_Lean_Core_stderrAsMessages, l_Lean_Elab_async, l_Lean_Elab_inServer, l_Lean_compileDeclsRef, l_Lean_diagnostics, l_Lean_diagnostics_threshold, l_Lean_instInhabitedRecordedDeps, l_Lean_instInhabitedRecordedDeps_default, l_Lean_internal_cmdlineSnapshots, l_Lean_maxHeartbeats, l_Lean_useDiagnosticMsg, l_Lean_Core_Context_optionFlags__eq___autoParam, l_Lean_Core_mkSnapshot_x3f___auto__1, l_Lean_Core_wrapAsyncAsSnapshot___auto__1];
+    scalar_globals [l_Lean_instInhabitedOptionFlags: u16, l_Lean_instInhabitedOptionFlags_default: u16];
+    port "Lean.DeclNameGenerator.mkChild" = crate::core_m::decl_name_gen_mk_child {
+        fn l_Lean_DeclNameGenerator_mkChild(x0: lean_types::lean::core_m::DeclNameGenerator) -> lean_types::Prod<lean_types::lean::core_m::DeclNameGenerator, lean_types::lean::core_m::DeclNameGenerator>;
+    }
+    port "Lean.Core.getMaxHeartbeats" = crate::core_m::get_max_heartbeats {
+        fn l_Lean_Core_getMaxHeartbeats(x0: &lean_types::lean::data::options::Options) -> lean_obj::Nat;
+        boxed l_Lean_Core_getMaxHeartbeats___boxed;
+    }
+    port "Lean.getDiag" = crate::core_m::get_diag {
+        fn l_Lean_getDiag(x0: &lean_types::lean::data::options::Options) -> bool;
+        boxed l_Lean_getDiag___boxed;
+    }
+    port "Lean.OptionFlags.ofOptions" = crate::core_m::option_flags_of_options {
+        fn l_Lean_OptionFlags_ofOptions(x0: &lean_types::lean::data::options::Options) -> u16;
+        boxed l_Lean_OptionFlags_ofOptions___boxed;
+    }
+    port "Lean.Exception.isMaxHeartbeat" = crate::core_m::is_max_heartbeat {
+        fn l_Lean_Exception_isMaxHeartbeat(x0: lean_types::lean::exception::Exception) -> bool;
+        boxed l_Lean_Exception_isMaxHeartbeat___boxed;
+    }
+    port "Lean.Exception.isRuntime" = crate::core_m::is_runtime {
+        fn l_Lean_Exception_isRuntime(x0: lean_types::lean::exception::Exception) -> bool;
+        boxed l_Lean_Exception_isRuntime___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_envextension = "Lean.EnvExtension";
     initializers runtime_initialize_Lean_EnvExtension, meta_initialize_Lean_EnvExtension, initialize_Lean_EnvExtension;
     imports [
@@ -128,10 +605,6 @@ lean_obj::export! {
         l_Lean_AsyncConstantInfo_ofConstantInfo(O) -> O; // Lean.AsyncConstantInfo.ofConstantInfo def (Object) : Object
         l_Lean_AsyncConstantInfo_toConstantInfo(O) -> O; // Lean.AsyncConstantInfo.toConstantInfo def (Object) : Object
         l_Lean_AsyncConstantInfo_toConstantVal(O) -> O; // Lean.AsyncConstantInfo.toConstantVal def (Object) : Object
-        l_Lean_ConstantInfo_instantiateTypeLevelParams(O, O) -> O; // Lean.ConstantInfo.instantiateTypeLevelParams def (@& Object, TObject) : Object
-        l_Lean_ConstantInfo_instantiateTypeLevelParams___boxed(O, O) -> O; // Lean.ConstantInfo.instantiateTypeLevelParams (boxed)
-        l_Lean_ConstantInfo_instantiateValueLevelParams_x21(O, O, u8) -> O; // Lean.ConstantInfo.instantiateValueLevelParams! def (@& Object, TObject, UInt8) : Object
-        l_Lean_ConstantInfo_instantiateValueLevelParams_x21___boxed(O, O, O) -> O; // Lean.ConstantInfo.instantiateValueLevelParams! (boxed)
         l_Lean_ConstantKind_axiom_elim(O, u8, O, O) -> O; // Lean.ConstantKind.axiom.elim def (Erased, UInt8, Erased, @& TObject) : TObject
         l_Lean_ConstantKind_axiom_elim___boxed(O, O, O, O) -> O; // Lean.ConstantKind.axiom.elim (boxed)
         l_Lean_ConstantKind_axiom_elim___redArg(O) -> O; // Lean.ConstantKind.axiom.elim._redArg def (@& TObject) : TObject
@@ -170,9 +643,6 @@ lean_obj::export! {
         l_Lean_ConstantKind_thm_elim___boxed(O, O, O, O) -> O; // Lean.ConstantKind.thm.elim (boxed)
         l_Lean_ConstantKind_thm_elim___redArg(O) -> O; // Lean.ConstantKind.thm.elim._redArg def (@& TObject) : TObject
         l_Lean_ConstantKind_thm_elim___redArg___boxed(O) -> O; // Lean.ConstantKind.thm.elim._redArg (boxed)
-        l_Lean_ConstantVal_instantiateTypeLevelParams(O, O) -> O; // Lean.ConstantVal.instantiateTypeLevelParams def (Object, TObject) : Object
-        l_Lean_DeclChangeLog_allSince(O, O, O) -> u8; // Lean.DeclChangeLog.allSince def (Object, @& TObject, Object) : UInt8
-        l_Lean_DeclChangeLog_allSince___boxed(O, O, O) -> O; // Lean.DeclChangeLog.allSince (boxed)
         l_Lean_DeclChangeLog_push(O, O) -> O; // Lean.DeclChangeLog.push def (Object, TObject) : Object
         l_Lean_EnvExtension_AsyncMode_async_elim(O, O, O, O) -> O; // Lean.EnvExtension.AsyncMode.async.elim def (Erased, @& TObject, Erased, TObject) : TObject
         l_Lean_EnvExtension_AsyncMode_async_elim___boxed(O, O, O, O) -> O; // Lean.EnvExtension.AsyncMode.async.elim (boxed)
@@ -255,19 +725,11 @@ lean_obj::export! {
         l_Lean_Environment_addDeclCore___boxed(O, O, O, O, O, O) -> O; // Lean.Environment.addDeclCore (boxed)
         l_Lean_Environment_allImportedModuleNames(O) -> O; // Lean.Environment.allImportedModuleNames def (@& Object) : Object
         l_Lean_Environment_allImportedModuleNames___boxed(O) -> O; // Lean.Environment.allImportedModuleNames (boxed)
-        l_Lean_Environment_areRealizationsEnabledForConst(O, O) -> u8; // Lean.Environment.areRealizationsEnabledForConst def (@& Object, @& TObject) : UInt8
-        l_Lean_Environment_areRealizationsEnabledForConst___boxed(O, O) -> O; // Lean.Environment.areRealizationsEnabledForConst (boxed)
         l_Lean_Environment_asyncPrefix_x3f(O) -> O; // Lean.Environment.asyncPrefix? def (Object) : TObject
-        l_Lean_Environment_checkDeclChangeLog(O, O, O) -> u8; // Lean.Environment.checkDeclChangeLog def (Object, @& TObject, TObject) : UInt8
-        l_Lean_Environment_checkDeclChangeLog___boxed(O, O, O) -> O; // Lean.Environment.checkDeclChangeLog (boxed)
         l_Lean_Environment_const2ModIdx(O) -> O; // Lean.Environment.const2ModIdx def (Object) : Object
         l_Lean_Environment_constAddedGen(O, O) -> O; // Lean.Environment.constAddedGen def (@& Object, @& TObject) : TObject
         l_Lean_Environment_constAddedGen___boxed(O, O) -> O; // Lean.Environment.constAddedGen (boxed)
         l_Lean_Environment_constants(O) -> O; // Lean.Environment.constants def (Object) : Object
-        l_Lean_Environment_contains(O, O, u8) -> u8; // Lean.Environment.contains def (Object, TObject, UInt8) : UInt8
-        l_Lean_Environment_containsOnBranch(O, O) -> u8; // Lean.Environment.containsOnBranch def (@& Object, @& TObject) : UInt8
-        l_Lean_Environment_containsOnBranch___boxed(O, O) -> O; // Lean.Environment.containsOnBranch (boxed)
-        l_Lean_Environment_contains___boxed(O, O, O) -> O; // Lean.Environment.contains (boxed)
         l_Lean_Environment_dbgFormatAsyncState(O) -> O; // Lean.Environment.dbgFormatAsyncState def (Object, Void) : Object
         l_Lean_Environment_dbgFormatAsyncState___boxed(O, O) -> O; // Lean.Environment.dbgFormatAsyncState (boxed)
         l_Lean_Environment_dbgFormatCheckedSyncState(O) -> O; // Lean.Environment.dbgFormatCheckedSyncState def (Object, Void) : Object
@@ -293,8 +755,6 @@ lean_obj::export! {
         l_Lean_Environment_getModuleIdxFor_x3f___boxed(O, O) -> O; // Lean.Environment.getModuleIdxFor? (boxed)
         l_Lean_Environment_getModuleIdx_x3f(O, O) -> O; // Lean.Environment.getModuleIdx? def (@& Object, @& TObject) : TObject
         l_Lean_Environment_getModuleIdx_x3f___boxed(O, O) -> O; // Lean.Environment.getModuleIdx? (boxed)
-        l_Lean_Environment_hasExposedBody(O, O) -> u8; // Lean.Environment.hasExposedBody def (Object, TObject) : UInt8
-        l_Lean_Environment_hasExposedBody___boxed(O, O) -> O; // Lean.Environment.hasExposedBody (boxed)
         l_Lean_Environment_hasUnsafe(O, O) -> u8; // Lean.Environment.hasUnsafe def (Object, @& Object) : UInt8
         l_Lean_Environment_hasUnsafe___boxed(O, O) -> O; // Lean.Environment.hasUnsafe (boxed)
         l_Lean_Environment_header(O) -> O; // Lean.Environment.header def (@& Object) : Object
@@ -304,15 +764,10 @@ lean_obj::export! {
         l_Lean_Environment_imports___boxed(O) -> O; // Lean.Environment.imports (boxed)
         l_Lean_Environment_instBEqVisibility_beq(u8, u8) -> u8; // Lean.Environment.instBEqVisibility.beq def (UInt8, UInt8) : UInt8
         l_Lean_Environment_instBEqVisibility_beq___boxed(O, O) -> O; // Lean.Environment.instBEqVisibility.beq (boxed)
-        l_Lean_Environment_isConstructor(O, O) -> u8; // Lean.Environment.isConstructor def (Object, TObject) : UInt8
-        l_Lean_Environment_isConstructor___boxed(O, O) -> O; // Lean.Environment.isConstructor (boxed)
         l_Lean_Environment_isImportedConst(O, O) -> u8; // Lean.Environment.isImportedConst def (@& Object, @& TObject) : UInt8
         l_Lean_Environment_isImportedConst___boxed(O, O) -> O; // Lean.Environment.isImportedConst (boxed)
         l_Lean_Environment_isRealizing(O) -> u8; // Lean.Environment.isRealizing def (@& Object) : UInt8
         l_Lean_Environment_isRealizing___boxed(O) -> O; // Lean.Environment.isRealizing (boxed)
-        l_Lean_Environment_isSafeDefinition(O, O) -> u8; // Lean.Environment.isSafeDefinition def (Object, TObject) : UInt8
-        l_Lean_Environment_isSafeDefinition___boxed(O, O) -> O; // Lean.Environment.isSafeDefinition (boxed)
-        l_Lean_Environment_logDeclChange(O, O) -> O; // Lean.Environment.logDeclChange def (Object, TObject) : Object
         l_Lean_Environment_mainModule(O) -> O; // Lean.Environment.mainModule def (@& Object) : TObject
         l_Lean_Environment_mainModule___boxed(O) -> O; // Lean.Environment.mainModule (boxed)
         l_Lean_Environment_markRecordingStart(O) -> O; // Lean.Environment.markRecordingStart def (Object) : Object
@@ -320,8 +775,6 @@ lean_obj::export! {
         l_Lean_Environment_promiseChecked(O) -> O; // Lean.Environment.promiseChecked def (Object, Void) : Object
         l_Lean_Environment_promiseChecked___boxed(O, O) -> O; // Lean.Environment.promiseChecked (boxed)
         l_Lean_Environment_raiseRecordingConstGen(O, O) -> O; // Lean.Environment.raiseRecordingConstGen def (Object, TObject) : Object
-        l_Lean_Environment_realizationEnvContains(O, O, O) -> u8; // Lean.Environment.realizationEnvContains def (Object, @& TObject, TObject) : UInt8
-        l_Lean_Environment_realizationEnvContains___boxed(O, O, O) -> O; // Lean.Environment.realizationEnvContains (boxed)
         l_Lean_Environment_realizeConst(O, O, O, O) -> O; // Lean.Environment.realizeConst def (Object, TObject, TObject, Object, Void) : Object
         l_Lean_Environment_realizeConst___boxed(O, O, O, O, O) -> O; // Lean.Environment.realizeConst (boxed)
         l_Lean_Environment_realizeValue(O, O, O, O, O, O, O, O) -> O; // Lean.Environment.realizeValue def (Erased, Object, Object, TObject, Object, TObject, TObject, Object, Void) : Object
@@ -350,11 +803,6 @@ lean_obj::export! {
         l_Lean_Kernel_Environment_Diagnostics_isEnabled___boxed(O) -> O; // Lean.Kernel.Environment.Diagnostics.isEnabled (boxed)
         l_Lean_Kernel_Environment_addDeclCore___boxed(O, O, O, O, O) -> O; // Lean.Kernel.Environment.addDeclCore (boxed)
         l_Lean_Kernel_Environment_addDeclWithoutChecking___boxed(O, O) -> O; // Lean.Kernel.Environment.addDeclWithoutChecking (boxed)
-        l_Lean_Kernel_Environment_enableDiag(O, u8) -> O; // Lean.Kernel.Environment.enableDiag def (Object, UInt8) : Object
-        l_Lean_Kernel_Environment_enableDiag___boxed(O, O) -> O; // Lean.Kernel.Environment.enableDiag (boxed)
-        l_Lean_Kernel_Environment_isDiagnosticsEnabled(O) -> u8; // Lean.Kernel.Environment.isDiagnosticsEnabled def (@& Object) : UInt8
-        l_Lean_Kernel_Environment_isDiagnosticsEnabled___boxed(O) -> O; // Lean.Kernel.Environment.isDiagnosticsEnabled (boxed)
-        l_Lean_Kernel_Environment_resetDiag(O) -> O; // Lean.Kernel.Environment.resetDiag def (Object) : Object
         l_Lean_Kernel_Exception_alreadyDeclared_elim(O, O, O, O) -> O; // Lean.Kernel.Exception.alreadyDeclared.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_Kernel_Exception_alreadyDeclared_elim___redArg(O, O) -> O; // Lean.Kernel.Exception.alreadyDeclared.elim._redArg def (TObject, TObject) : TObject
         l_Lean_Kernel_Exception_appTypeMismatch_elim(O, O, O, O) -> O; // Lean.Kernel.Exception.appTypeMismatch.elim def (Erased, TObject, Erased, TObject) : TObject
@@ -434,18 +882,6 @@ lean_obj::export! {
         l_Lean_OLeanLevel_server_elim___redArg___boxed(O) -> O; // Lean.OLeanLevel.server.elim._redArg (boxed)
         l_Lean_PersistentEnvExtension_addEntry___redArg(O, O, O, O, O, O) -> O; // Lean.PersistentEnvExtension.addEntry._redArg def (Object, Object, TObject, @& TObject, TObject, TObject) : Object
         l_Lean_PersistentEnvExtension_addEntry___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.PersistentEnvExtension.addEntry._redArg (boxed)
-        l_Lean_PersistentEnvExtension_getModuleEntries(O, O, O, O, O, O, O, u8) -> O; // Lean.PersistentEnvExtension.getModuleEntries def (Erased, Erased, Erased, TObject, @& Object, @& Object, @& TObject, UInt8) : Object
-        l_Lean_PersistentEnvExtension_getModuleEntries___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.PersistentEnvExtension.getModuleEntries (boxed)
-        l_Lean_PersistentEnvExtension_getModuleEntries___redArg(O, O, O, O, u8) -> O; // Lean.PersistentEnvExtension.getModuleEntries._redArg def (TObject, @& Object, @& Object, @& TObject, UInt8) : Object
-        l_Lean_PersistentEnvExtension_getModuleEntries___redArg___boxed(O, O, O, O, O) -> O; // Lean.PersistentEnvExtension.getModuleEntries._redArg (boxed)
-        l_Lean_PersistentEnvExtension_getModuleIREntries(O, O, O, O, O, O, O) -> O; // Lean.PersistentEnvExtension.getModuleIREntries def (Erased, Erased, Erased, TObject, @& Object, @& Object, @& TObject) : Object
-        l_Lean_PersistentEnvExtension_getModuleIREntries___boxed(O, O, O, O, O, O, O) -> O; // Lean.PersistentEnvExtension.getModuleIREntries (boxed)
-        l_Lean_PersistentEnvExtension_getModuleIREntries___redArg(O, O, O, O) -> O; // Lean.PersistentEnvExtension.getModuleIREntries._redArg def (TObject, @& Object, @& Object, @& TObject) : Object
-        l_Lean_PersistentEnvExtension_getModuleIREntries___redArg___boxed(O, O, O, O) -> O; // Lean.PersistentEnvExtension.getModuleIREntries._redArg (boxed)
-        l_Lean_PersistentEnvExtension_getState(O, O, O, O, O, O, O, O, u8) -> O; // Lean.PersistentEnvExtension.getState def (Erased, Erased, Erased, TObject, @& Object, Object, @& TObject, TObject, UInt8) : TObject
-        l_Lean_PersistentEnvExtension_getState___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.PersistentEnvExtension.getState (boxed)
-        l_Lean_PersistentEnvExtension_getState___redArg(O, O, O, O, O, u8) -> O; // Lean.PersistentEnvExtension.getState._redArg def (TObject, @& Object, Object, @& TObject, TObject, UInt8) : TObject
-        l_Lean_PersistentEnvExtension_getState___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.PersistentEnvExtension.getState._redArg (boxed)
         l_Lean_PersistentEnvExtension_modifyState(O, O, O, O, O, O, O, O, u8, O) -> O; // Lean.PersistentEnvExtension.modifyState def (Erased, Erased, Erased, Object, Object, TObject, @& TObject, TObject, UInt8, TObject) : Object
         l_Lean_PersistentEnvExtension_modifyState___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.PersistentEnvExtension.modifyState (boxed)
         l_Lean_PersistentEnvExtension_modifyState___redArg(O, O, O, O, O, u8, O) -> O; // Lean.PersistentEnvExtension.modifyState._redArg def (Object, Object, TObject, @& TObject, TObject, UInt8, TObject) : Object
@@ -567,9 +1003,7 @@ lean_obj::export! {
         lake_environment_add(O, O) -> O; // _private.Lean.Environment.0.Lean.Environment.lakeAdd def (Object, Object) : Object
         lean_elab_environment_to_kernel_env(O) -> O; // Lean.Environment.toKernelEnv def (Object) : Object
         lean_elab_environment_update_base_after_kernel_add(O, O) -> O; // _private.Lean.Environment.0.Lean.Environment.updateBaseAfterKernelAdd def (Object, Object) : Object
-        lean_environment_add(O, O) -> O; // _private.Lean.Environment.0.Lean.Kernel.Environment.add def (Object, Object) : Object
         lean_environment_find(O, O) -> O; // Lean.Kernel.Environment.find? def (Object, TObject) : TObject
-        lean_environment_mark_quot_init(O) -> O; // _private.Lean.Environment.0.Lean.Kernel.Environment.markQuotInit def (Object) : Object
         lean_environment_quot_init(O) -> u8; // _private.Lean.Environment.0.Lean.Kernel.Environment.isQuotInit def (Object) : UInt8
         lean_kernel_diag_is_enabled(O) -> u8; // Lean.Kernel.Environment.Diagnostics.isEnabled def (Object) : UInt8
         lean_kernel_get_diag(O) -> O; // Lean.Kernel.Environment.getDiagnostics def (Object) : Object
@@ -607,6 +1041,92 @@ lean_obj::export! {
     port "Lean.Environment.findConstVal?" = crate::environment::find_const_val_q {
         fn l_Lean_Environment_findConstVal_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: bool) -> lean_types::Option<lean_types::lean::declaration::ConstantVal>;
         boxed l_Lean_Environment_findConstVal_x3f___boxed;
+    }
+    port "_private.Lean.Environment.0.Lean.Kernel.Environment.markQuotInit" = crate::environment::kernel_mark_quot_init {
+        fn lean_environment_mark_quot_init(x0: lean_types::lean::environment::KernelEnvironment) -> lean_types::lean::environment::KernelEnvironment;
+    }
+    port "_private.Lean.Environment.0.Lean.Kernel.Environment.add" = crate::environment::kernel_add {
+        fn lean_environment_add(x0: lean_types::lean::environment::KernelEnvironment, x1: lean_types::lean::declaration::ConstantInfo) -> lean_types::lean::environment::KernelEnvironment;
+    }
+    port "Lean.Kernel.Environment.enableDiag" = crate::environment::enable_diag {
+        fn l_Lean_Kernel_Environment_enableDiag(x0: lean_types::lean::environment::KernelEnvironment, x1: bool) -> lean_types::lean::environment::KernelEnvironment;
+        boxed l_Lean_Kernel_Environment_enableDiag___boxed;
+    }
+    port "Lean.Kernel.Environment.isDiagnosticsEnabled" = crate::environment::is_diagnostics_enabled {
+        fn l_Lean_Kernel_Environment_isDiagnosticsEnabled(x0: &lean_types::lean::environment::KernelEnvironment) -> bool;
+        boxed l_Lean_Kernel_Environment_isDiagnosticsEnabled___boxed;
+    }
+    port "Lean.Kernel.Environment.resetDiag" = crate::environment::reset_diag {
+        fn l_Lean_Kernel_Environment_resetDiag(x0: lean_types::lean::environment::KernelEnvironment) -> lean_types::lean::environment::KernelEnvironment;
+    }
+    port "_private.Lean.Environment.0.Lean.Environment.findAsyncCore?" = crate::environment::find_async_core_q {
+        fn l___private_Lean_Environment_0__Lean_Environment_findAsyncCore_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: bool) -> lean_types::Option<lean_types::lean::environment::AsyncConstantInfo>;
+        boxed l___private_Lean_Environment_0__Lean_Environment_findAsyncCore_x3f___boxed;
+    }
+    port "Lean.DeclChangeLog.allSince" = crate::environment::decl_change_log_all_since {
+        fn l_Lean_DeclChangeLog_allSince(x0: lean_types::lean::environment::DeclChangeLog, x1: &lean_obj::Nat, x2: lean_obj::Obj) -> bool;
+        boxed l_Lean_DeclChangeLog_allSince___boxed;
+    }
+    port "Lean.Environment.logDeclChange" = crate::environment::log_decl_change {
+        fn l_Lean_Environment_logDeclChange(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::lean::environment::LeanEnvironment;
+    }
+    port "Lean.Environment.checkDeclChangeLog" = crate::environment::check_decl_change_log {
+        fn l_Lean_Environment_checkDeclChangeLog(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_obj::Nat, x2: lean_obj::Nat) -> bool;
+        boxed l_Lean_Environment_checkDeclChangeLog___boxed;
+    }
+    port "Lean.Environment.hasExposedBody" = crate::environment::has_exposed_body {
+        fn l_Lean_Environment_hasExposedBody(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Environment_hasExposedBody___boxed;
+    }
+    port "Lean.Environment.areRealizationsEnabledForConst" = crate::environment::are_realizations_enabled_for_const {
+        fn l_Lean_Environment_areRealizationsEnabledForConst(x0: &lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Environment_areRealizationsEnabledForConst___boxed;
+    }
+    port "Lean.Environment.contains" = crate::environment::contains {
+        fn l_Lean_Environment_contains(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: bool) -> bool;
+        boxed l_Lean_Environment_contains___boxed;
+    }
+    port "Lean.Environment.containsOnBranch" = crate::environment::contains_on_branch {
+        fn l_Lean_Environment_containsOnBranch(x0: &lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Environment_containsOnBranch___boxed;
+    }
+    port "Lean.Environment.realizationEnvContains" = crate::environment::realization_env_contains {
+        fn l_Lean_Environment_realizationEnvContains(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Environment_realizationEnvContains___boxed;
+    }
+    port "Lean.Environment.isConstructor" = crate::environment::is_constructor {
+        fn l_Lean_Environment_isConstructor(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Environment_isConstructor___boxed;
+    }
+    port "Lean.Environment.isSafeDefinition" = crate::environment::is_safe_definition {
+        fn l_Lean_Environment_isSafeDefinition(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Environment_isSafeDefinition___boxed;
+    }
+    port "Lean.ConstantVal.instantiateTypeLevelParams" = crate::environment::constant_val_instantiate_type_level_params {
+        fn l_Lean_ConstantVal_instantiateTypeLevelParams(x0: lean_types::lean::declaration::ConstantVal, x1: lean_types::List<lean_types::lean::level::Level>) -> lean_types::lean::expr::Expr;
+    }
+    port "Lean.ConstantInfo.instantiateTypeLevelParams" = crate::environment::instantiate_type_level_params {
+        fn l_Lean_ConstantInfo_instantiateTypeLevelParams(x0: &lean_types::lean::declaration::ConstantInfo, x1: lean_types::List<lean_types::lean::level::Level>) -> lean_types::lean::expr::Expr;
+        boxed l_Lean_ConstantInfo_instantiateTypeLevelParams___boxed;
+    }
+    port "Lean.ConstantInfo.instantiateValueLevelParams!" = crate::environment::instantiate_value_level_params_bang {
+        fn l_Lean_ConstantInfo_instantiateValueLevelParams_x21(x0: &lean_types::lean::declaration::ConstantInfo, x1: lean_types::List<lean_types::lean::level::Level>, x2: bool) -> lean_types::lean::expr::Expr;
+        boxed l_Lean_ConstantInfo_instantiateValueLevelParams_x21___boxed;
+    }
+    port "Lean.PersistentEnvExtension.getModuleEntries" = crate::environment::get_module_entries {
+        fn l_Lean_PersistentEnvExtension_getModuleEntries(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Inhabited<lean_obj::Obj>, x4: &lean_types::lean::environment::PersistentEnvExtension<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>, x5: &lean_types::lean::environment::LeanEnvironment, x6: &lean_obj::Nat, x7: u8 as lean_types::lean::environment::OLeanLevel) -> lean_obj::LArray<lean_obj::Obj>;
+        boxed l_Lean_PersistentEnvExtension_getModuleEntries___boxed;
+        red_arg l_Lean_PersistentEnvExtension_getModuleEntries___redArg(x3, x4 borrowed, x5 borrowed, x6 borrowed, x7) boxed l_Lean_PersistentEnvExtension_getModuleEntries___redArg___boxed;
+    }
+    port "Lean.PersistentEnvExtension.getModuleIREntries" = crate::environment::get_module_ir_entries {
+        fn l_Lean_PersistentEnvExtension_getModuleIREntries(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Inhabited<lean_obj::Obj>, x4: &lean_types::lean::environment::PersistentEnvExtension<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>, x5: &lean_types::lean::environment::LeanEnvironment, x6: &lean_obj::Nat) -> lean_obj::LArray<lean_obj::Obj>;
+        boxed l_Lean_PersistentEnvExtension_getModuleIREntries___boxed;
+        red_arg l_Lean_PersistentEnvExtension_getModuleIREntries___redArg(x3, x4 borrowed, x5 borrowed, x6 borrowed) boxed l_Lean_PersistentEnvExtension_getModuleIREntries___redArg___boxed;
+    }
+    port "Lean.PersistentEnvExtension.getState" = crate::environment::persistent_get_state {
+        fn l_Lean_PersistentEnvExtension_getState(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Inhabited<lean_obj::Obj>, x4: &lean_types::lean::environment::PersistentEnvExtension<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>, x5: lean_types::lean::environment::LeanEnvironment, x6: &lean_types::lean::environment::AsyncMode, x7: lean_types::init::prelude::Name, x8: bool) -> lean_obj::Obj;
+        boxed l_Lean_PersistentEnvExtension_getState___boxed;
+        red_arg l_Lean_PersistentEnvExtension_getState___redArg(x3, x4 borrowed, x5, x6 borrowed, x7, x8) boxed l_Lean_PersistentEnvExtension_getState___redArg___boxed;
     }
 }
 
@@ -656,6 +1176,217 @@ lean_obj::export! {
     port "Lean.instBEqInternalExceptionId.beq" = crate::internal_exception_id::beq {
         fn l_Lean_instBEqInternalExceptionId_beq(x0: &lean_types::lean::internal_exception_id::InternalExceptionId, x1: &lean_types::lean::internal_exception_id::InternalExceptionId) -> bool;
         boxed l_Lean_instBEqInternalExceptionId_beq___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_monadenv = "Lean.MonadEnv";
+    initializers runtime_initialize_Lean_MonadEnv, meta_initialize_Lean_MonadEnv, initialize_Lean_MonadEnv;
+    imports [
+        Init_Control_Do: runtime_initialize_Init_Control_Do, initialize_Init_Control_Do;
+        Lean_Elab_Exception: runtime_initialize_Lean_Elab_Exception, initialize_Lean_Elab_Exception;
+        Lean_Log: runtime_initialize_Lean_Log, initialize_Lean_Log;
+        Lean_AuxRecursor: runtime_initialize_Lean_AuxRecursor, initialize_Lean_AuxRecursor;
+        Lean_Compiler_Old: runtime_initialize_Lean_Compiler_Old, initialize_Lean_Compiler_Old;
+    ];
+    phases runtime [runtime_initialize_Init_Control_Do, runtime_initialize_Lean_Elab_Exception, runtime_initialize_Lean_Log, runtime_initialize_Lean_AuxRecursor, runtime_initialize_Lean_Compiler_Old] meta [];
+    forward [
+        l_Lean_evalConst(O, O, O, O, O, O, O, u8) -> O; // Lean.evalConst def (Erased, Object, Object, Object, Object, Erased, TObject, UInt8) : TObject
+        l_Lean_evalConstCheck(O, O, O, O, O, O, O, O) -> O; // Lean.evalConstCheck def (Erased, Object, Object, Object, Object, Erased, TObject, TObject) : TObject
+        l_Lean_evalConstCheck___redArg(O, O, O, O, O, O) -> O; // Lean.evalConstCheck._redArg def (Object, Object, Object, Object, TObject, TObject) : TObject
+        l_Lean_evalConst___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.evalConst (boxed)
+        l_Lean_evalConst___redArg(O, O, O, O, O, u8) -> O; // Lean.evalConst._redArg def (Object, Object, Object, Object, TObject, UInt8) : TObject
+        l_Lean_evalConst___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.evalConst._redArg (boxed)
+        l_Lean_findModuleOf_x3f(O, O, O, O, O) -> O; // Lean.findModuleOf? def (Erased, Object, Object, Object, TObject) : TObject
+        l_Lean_findModuleOf_x3f___redArg(O, O, O, O) -> O; // Lean.findModuleOf?._redArg def (Object, Object, Object, TObject) : TObject
+        l_Lean_getConstInfoCtor(O, O, O, O, O) -> O; // Lean.getConstInfoCtor def (Erased, Object, Object, Object, TObject) : TObject
+        l_Lean_getConstInfoCtor___redArg(O, O, O, O) -> O; // Lean.getConstInfoCtor._redArg def (Object, Object, Object, TObject) : TObject
+        l_Lean_getConstInfoDefn(O, O, O, O, O) -> O; // Lean.getConstInfoDefn def (Erased, Object, Object, Object, TObject) : TObject
+        l_Lean_getConstInfoDefn___redArg(O, O, O, O) -> O; // Lean.getConstInfoDefn._redArg def (Object, Object, Object, TObject) : TObject
+        l_Lean_getConstInfoInduct(O, O, O, O, O) -> O; // Lean.getConstInfoInduct def (Erased, Object, Object, Object, TObject) : TObject
+        l_Lean_getConstInfoInduct___redArg(O, O, O, O) -> O; // Lean.getConstInfoInduct._redArg def (Object, Object, Object, TObject) : TObject
+        l_Lean_getConstInfoRec(O, O, O, O, O) -> O; // Lean.getConstInfoRec def (Erased, Object, Object, Object, TObject) : TObject
+        l_Lean_getConstInfoRec___redArg(O, O, O, O) -> O; // Lean.getConstInfoRec._redArg def (Object, Object, Object, TObject) : TObject
+        l_Lean_hasCompileError___boxed(O, O) -> O; // Lean.hasCompileError (boxed)
+        l_Lean_isEnumType(O, O, O, O, O) -> O; // Lean.isEnumType def (Erased, Object, Object, Object, TObject) : TObject
+        l_Lean_isEnumType___redArg(O, O, O, O) -> O; // Lean.isEnumType._redArg def (Object, Object, Object, TObject) : TObject
+        l_Lean_isLargeEliminating(O, O, O, O, O) -> O; // Lean.isLargeEliminating def (Erased, Object, Object, Object, TObject) : TObject
+        l_Lean_isLargeEliminating___redArg(O, O, O, O) -> O; // Lean.isLargeEliminating._redArg def (Object, Object, Object, TObject) : TObject
+        l_Lean_matchConst(O, O, O, O, O, O, O) -> O; // Lean.matchConst def (Erased, Erased, Object, Object, Object, TObject, TObject) : TObject
+        l_Lean_matchConstCtor(O, O, O, O, O, O, O) -> O; // Lean.matchConstCtor def (Erased, Erased, Object, Object, Object, TObject, TObject) : TObject
+        l_Lean_matchConstCtor___redArg(O, O, O, O, O) -> O; // Lean.matchConstCtor._redArg def (Object, Object, Object, TObject, TObject) : TObject
+        l_Lean_matchConstInduct(O, O, O, O, O, O, O) -> O; // Lean.matchConstInduct def (Erased, Erased, Object, Object, Object, TObject, TObject) : TObject
+        l_Lean_matchConstInduct___redArg(O, O, O, O, O) -> O; // Lean.matchConstInduct._redArg def (Object, Object, Object, TObject, TObject) : TObject
+        l_Lean_matchConstNonRecStructure(O, O, O, O, O, O, O, O) -> O; // Lean.matchConstNonRecStructure def (Erased, Erased, Object, Object, Object, Object, TObject, TObject) : TObject
+        l_Lean_matchConstNonRecStructure___redArg(O, O, O, O, O, O) -> O; // Lean.matchConstNonRecStructure._redArg def (Object, Object, Object, Object, TObject, TObject) : TObject
+        l_Lean_matchConstRec(O, O, O, O, O, O, O) -> O; // Lean.matchConstRec def (Erased, Erased, Object, Object, Object, TObject, TObject) : TObject
+        l_Lean_matchConstRec___redArg(O, O, O, O, O) -> O; // Lean.matchConstRec._redArg def (Object, Object, Object, TObject, TObject) : TObject
+        l_Lean_matchConstStructure(O, O, O, O, O, O, O, O) -> O; // Lean.matchConstStructure def (Erased, Erased, Object, Object, Object, Object, TObject, TObject) : TObject
+        l_Lean_matchConstStructure___redArg(O, O, O, O, O, O) -> O; // Lean.matchConstStructure._redArg def (Object, Object, Object, Object, TObject, TObject) : TObject
+        l_Lean_matchConst___redArg(O, O, O, O, O) -> O; // Lean.matchConst._redArg def (Object, Object, Object, TObject, TObject) : TObject
+        l_Lean_withEnv(O, O, O, O, O, O, O) -> O; // Lean.withEnv def (Erased, Erased, Object, TObject, Object, Object, TObject) : TObject
+        l_Lean_withEnv___redArg(O, O, O, O, O) -> O; // Lean.withEnv._redArg def (Object, TObject, Object, Object, TObject) : TObject
+        l_Lean_withoutModifyingEnv(O, O, O, O, O, O) -> O; // Lean.withoutModifyingEnv def (Erased, Object, Object, TObject, Erased, TObject) : TObject
+        l_Lean_withoutModifyingEnv___redArg(O, O, O, O) -> O; // Lean.withoutModifyingEnv._redArg def (Object, Object, TObject, TObject) : TObject
+        l_Lean_withoutModifyingEnv_x27(O, O, O, O, O, O) -> O; // Lean.withoutModifyingEnv' def (Erased, Object, Object, TObject, Erased, TObject) : TObject
+        l_Lean_withoutModifyingEnv_x27___redArg(O, O, O, O) -> O; // Lean.withoutModifyingEnv'._redArg def (Object, Object, TObject, TObject) : TObject
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.isInductiveCore" = crate::monad_env::is_inductive_core {
+        fn l_Lean_isInductiveCore(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_isInductiveCore___boxed;
+    }
+    port "Lean.isRecCore" = crate::monad_env::is_rec_core {
+        fn l_Lean_isRecCore(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_isRecCore___boxed;
+    }
+    port "Lean.isInductiveCore?" = crate::monad_env::is_inductive_core_q {
+        fn l_Lean_isInductiveCore_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::declaration::InductiveVal>;
+    }
+    port "Lean.setEnv" = crate::monad_env::set_env {
+        fn l_Lean_setEnv(x0: _ O, x1: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x2: lean_types::lean::environment::LeanEnvironment) -> lean_obj::Obj;
+        red_arg l_Lean_setEnv___redArg(x1, x2);
+    }
+    port "Lean.isInductive" = crate::monad_env::is_inductive {
+        fn l_Lean_isInductive(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        red_arg l_Lean_isInductive___redArg(x1, x2, x3);
+    }
+    port "Lean.isRec" = crate::monad_env::is_rec {
+        fn l_Lean_isRec(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        red_arg l_Lean_isRec___redArg(x1, x2, x3);
+    }
+    port "Lean.hasConst" = crate::monad_env::has_const {
+        fn l_Lean_hasConst(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::init::prelude::Name, x4: bool) -> lean_obj::Obj;
+        boxed l_Lean_hasConst___boxed;
+        red_arg l_Lean_hasConst___redArg(x1, x2, x3, x4) boxed l_Lean_hasConst___redArg___boxed;
+    }
+    port "Lean.isInductive?" = crate::monad_env::is_inductive_q {
+        fn l_Lean_isInductive_x3f(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        red_arg l_Lean_isInductive_x3f___redArg(x1, x2, x3);
+    }
+    port "Lean.getConstInfo" = crate::monad_env::get_const_info {
+        fn l_Lean_getConstInfo(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::lean::exception::MonadError<lean_obj::Obj>, x4: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        red_arg l_Lean_getConstInfo___redArg(x1, x2, x3, x4);
+    }
+    port "Lean.getConstVal" = crate::monad_env::get_const_val {
+        fn l_Lean_getConstVal(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::lean::exception::MonadError<lean_obj::Obj>, x4: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        red_arg l_Lean_getConstVal___redArg(x1, x2, x3, x4);
+    }
+    port "Lean.getAsyncConstInfo" = crate::monad_env::get_async_const_info {
+        fn l_Lean_getAsyncConstInfo(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::lean::exception::MonadError<lean_obj::Obj>, x4: lean_types::init::prelude::Name, x5: bool) -> lean_obj::Obj;
+        boxed l_Lean_getAsyncConstInfo___boxed;
+        red_arg l_Lean_getAsyncConstInfo___redArg(x1, x2, x3, x4, x5) boxed l_Lean_getAsyncConstInfo___redArg___boxed;
+    }
+    port "Lean.isDefn?" = crate::monad_env::is_defn_q {
+        fn l_Lean_isDefn_x3f(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        red_arg l_Lean_isDefn_x3f___redArg(x1, x2, x3);
+    }
+    port "Lean.isCtor?" = crate::monad_env::is_ctor_q {
+        fn l_Lean_isCtor_x3f(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        red_arg l_Lean_isCtor_x3f___redArg(x1, x2, x3);
+    }
+    port "Lean.isRec?" = crate::monad_env::is_rec_q {
+        fn l_Lean_isRec_x3f(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        red_arg l_Lean_isRec_x3f___redArg(x1, x2, x3);
+    }
+    port "Lean.mkConstWithLevelParams" = crate::monad_env::mk_const_with_level_params {
+        fn l_Lean_mkConstWithLevelParams(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::lean::exception::MonadError<lean_obj::Obj>, x4: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        red_arg l_Lean_mkConstWithLevelParams___redArg(x1, x2, x3, x4);
+    }
+}
+
+lean_obj::export! {
+    module lean_reducibilityattrs = "Lean.ReducibilityAttrs";
+    initializers runtime_initialize_Lean_ReducibilityAttrs, meta_initialize_Lean_ReducibilityAttrs, initialize_Lean_ReducibilityAttrs;
+    imports [
+        Lean_ScopedEnvExtension: runtime_initialize_Lean_ScopedEnvExtension, initialize_Lean_ScopedEnvExtension;
+    ];
+    phases runtime [runtime_initialize_Lean_ScopedEnvExtension] meta [];
+    forward [
+        l_Lean_ReducibilityStatus_ctorElim(O, O, u8, O, O) -> O; // Lean.ReducibilityStatus.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Lean_ReducibilityStatus_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.ReducibilityStatus.ctorElim (boxed)
+        l_Lean_ReducibilityStatus_ctorElim___redArg(O) -> O; // Lean.ReducibilityStatus.ctorElim._redArg def (@& TObject) : TObject
+        l_Lean_ReducibilityStatus_ctorElim___redArg___boxed(O) -> O; // Lean.ReducibilityStatus.ctorElim._redArg (boxed)
+        l_Lean_ReducibilityStatus_implicitReducible_elim(O, u8, O, O) -> O; // Lean.ReducibilityStatus.implicitReducible.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_ReducibilityStatus_implicitReducible_elim___boxed(O, O, O, O) -> O; // Lean.ReducibilityStatus.implicitReducible.elim (boxed)
+        l_Lean_ReducibilityStatus_implicitReducible_elim___redArg(O) -> O; // Lean.ReducibilityStatus.implicitReducible.elim._redArg def (@& TObject) : TObject
+        l_Lean_ReducibilityStatus_implicitReducible_elim___redArg___boxed(O) -> O; // Lean.ReducibilityStatus.implicitReducible.elim._redArg (boxed)
+        l_Lean_ReducibilityStatus_instanceReducible_elim(O, u8, O, O) -> O; // Lean.ReducibilityStatus.instanceReducible.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_ReducibilityStatus_instanceReducible_elim___boxed(O, O, O, O) -> O; // Lean.ReducibilityStatus.instanceReducible.elim (boxed)
+        l_Lean_ReducibilityStatus_instanceReducible_elim___redArg(O) -> O; // Lean.ReducibilityStatus.instanceReducible.elim._redArg def (@& TObject) : TObject
+        l_Lean_ReducibilityStatus_instanceReducible_elim___redArg___boxed(O) -> O; // Lean.ReducibilityStatus.instanceReducible.elim._redArg (boxed)
+        l_Lean_ReducibilityStatus_irreducible_elim(O, u8, O, O) -> O; // Lean.ReducibilityStatus.irreducible.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_ReducibilityStatus_irreducible_elim___boxed(O, O, O, O) -> O; // Lean.ReducibilityStatus.irreducible.elim (boxed)
+        l_Lean_ReducibilityStatus_irreducible_elim___redArg(O) -> O; // Lean.ReducibilityStatus.irreducible.elim._redArg def (@& TObject) : TObject
+        l_Lean_ReducibilityStatus_irreducible_elim___redArg___boxed(O) -> O; // Lean.ReducibilityStatus.irreducible.elim._redArg (boxed)
+        l_Lean_ReducibilityStatus_reducible_elim(O, u8, O, O) -> O; // Lean.ReducibilityStatus.reducible.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_ReducibilityStatus_reducible_elim___boxed(O, O, O, O) -> O; // Lean.ReducibilityStatus.reducible.elim (boxed)
+        l_Lean_ReducibilityStatus_reducible_elim___redArg(O) -> O; // Lean.ReducibilityStatus.reducible.elim._redArg def (@& TObject) : TObject
+        l_Lean_ReducibilityStatus_reducible_elim___redArg___boxed(O) -> O; // Lean.ReducibilityStatus.reducible.elim._redArg (boxed)
+        l_Lean_ReducibilityStatus_semireducible_elim(O, u8, O, O) -> O; // Lean.ReducibilityStatus.semireducible.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_ReducibilityStatus_semireducible_elim___boxed(O, O, O, O) -> O; // Lean.ReducibilityStatus.semireducible.elim (boxed)
+        l_Lean_ReducibilityStatus_semireducible_elim___redArg(O) -> O; // Lean.ReducibilityStatus.semireducible.elim._redArg def (@& TObject) : TObject
+        l_Lean_ReducibilityStatus_semireducible_elim___redArg___boxed(O) -> O; // Lean.ReducibilityStatus.semireducible.elim._redArg (boxed)
+        l_Lean_instBEqReducibilityStatus_beq(u8, u8) -> u8; // Lean.instBEqReducibilityStatus.beq def (UInt8, UInt8) : UInt8
+        l_Lean_instBEqReducibilityStatus_beq___boxed(O, O) -> O; // Lean.instBEqReducibilityStatus.beq (boxed)
+        l_Lean_instReprReducibilityStatus_repr(u8, O) -> O; // Lean.instReprReducibilityStatus.repr def (UInt8, @& TObject) : TObject
+        l_Lean_instReprReducibilityStatus_repr___boxed(O, O) -> O; // Lean.instReprReducibilityStatus.repr (boxed)
+        l___private_Lean_ReducibilityAttrs_0__Lean_setReducibilityStatusCore(O, O, u8, u8, O) -> O; // _private.Lean.ReducibilityAttrs.0.Lean.setReducibilityStatusCore def (Object, TObject, UInt8, UInt8, TObject) : Object
+        l___private_Lean_ReducibilityAttrs_0__Lean_setReducibilityStatusCore___boxed(O, O, O, O, O) -> O; // _private.Lean.ReducibilityAttrs.0.Lean.setReducibilityStatusCore (boxed)
+    ];
+    aliases [l_Lean_instBEqReducibilityStatus, l_Lean_instReprReducibilityStatus];
+    globals [l_Lean_allowUnsafeReducibility, l_Lean_reducibilityCoreExt, l_Lean_reducibilityExtraExt];
+    scalar_globals [l_Lean_instInhabitedReducibilityStatus: u8, l_Lean_instInhabitedReducibilityStatus_default: u8];
+    port "Lean.ReducibilityStatus.toAttrString" = crate::reducibility_attrs::to_attr_string {
+        fn l_Lean_ReducibilityStatus_toAttrString(x0: u8 as lean_types::lean::reducibility_attrs::ReducibilityStatus) -> lean_obj::LString;
+        boxed l_Lean_ReducibilityStatus_toAttrString___boxed;
+    }
+    port "Lean.getReducibilityStatusCore" = crate::reducibility_attrs::get_reducibility_status_core_ex {
+        fn l_Lean_getReducibilityStatusCore(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> u8 as lean_types::lean::reducibility_attrs::ReducibilityStatus;
+        boxed l_Lean_getReducibilityStatusCore___boxed;
+    }
+    port "Lean.isImplicitReducibleCore" = crate::reducibility_attrs::is_implicit_reducible_core {
+        fn l_Lean_isImplicitReducibleCore(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_isImplicitReducibleCore___boxed;
+    }
+    port "Lean.isInstanceReducibleCore" = crate::reducibility_attrs::is_instance_reducible_core {
+        fn l_Lean_isInstanceReducibleCore(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_isInstanceReducibleCore___boxed;
+    }
+    port "Lean.getReducibilityStatus" = crate::reducibility_attrs::get_reducibility_status {
+        fn l_Lean_getReducibilityStatus(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        red_arg l_Lean_getReducibilityStatus___redArg(x1, x2, x3);
+    }
+    port "Lean.isReducible" = crate::reducibility_attrs::is_reducible {
+        fn l_Lean_isReducible(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        red_arg l_Lean_isReducible___redArg(x1, x2, x3);
+    }
+    port "Lean.isIrreducible" = crate::reducibility_attrs::is_irreducible {
+        fn l_Lean_isIrreducible(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        red_arg l_Lean_isIrreducible___redArg(x1, x2, x3);
+    }
+    port "Lean.isImplicitReducible" = crate::reducibility_attrs::is_implicit_reducible {
+        fn l_Lean_isImplicitReducible(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        red_arg l_Lean_isImplicitReducible___redArg(x1, x2, x3);
+    }
+    port "Lean.isInstanceReducible" = crate::reducibility_attrs::is_instance_reducible {
+        fn l_Lean_isInstanceReducible(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        red_arg l_Lean_isInstanceReducible___redArg(x1, x2, x3);
+    }
+    port "Lean.setReducibilityStatus" = crate::reducibility_attrs::set_reducibility_status {
+        fn l_Lean_setReducibilityStatus(x0: _ O, x1: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x2: lean_types::init::prelude::Name, x3: u8 as lean_types::lean::reducibility_attrs::ReducibilityStatus) -> lean_obj::Obj;
+        boxed l_Lean_setReducibilityStatus___boxed;
+        red_arg l_Lean_setReducibilityStatus___redArg(x1, x2, x3) boxed l_Lean_setReducibilityStatus___redArg___boxed;
+    }
+    port "Lean.setReducibleAttribute" = crate::reducibility_attrs::set_reducible_attribute {
+        fn l_Lean_setReducibleAttribute(x0: _ O, x1: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x2: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        red_arg l_Lean_setReducibleAttribute___redArg(x1, x2);
+    }
+    port "Lean.setIrreducibleAttribute" = crate::reducibility_attrs::set_irreducible_attribute {
+        fn l_Lean_setIrreducibleAttribute(x0: _ O, x1: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x2: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        red_arg l_Lean_setIrreducibleAttribute___redArg(x1, x2);
     }
 }
 
@@ -794,5 +1525,130 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_envextension, lean_environment, lean_hygiene, lean_internalexceptionid, lean_scopedenvextension];
+    module lean_structure = "Lean.Structure";
+    initializers runtime_initialize_Lean_Structure, meta_initialize_Lean_Structure, initialize_Lean_Structure;
+    imports [
+        Lean_ProjFns: runtime_initialize_Lean_ProjFns, initialize_Lean_ProjFns;
+        Lean_Exception: runtime_initialize_Lean_Exception, initialize_Lean_Exception;
+        Init_While: runtime_initialize_Init_While, initialize_Init_While;
+        Init_Data_Range_Polymorphic_RangeIterator: runtime_initialize_Init_Data_Range_Polymorphic_RangeIterator, initialize_Init_Data_Range_Polymorphic_RangeIterator;
+        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
+    ];
+    phases runtime [runtime_initialize_Lean_ProjFns, runtime_initialize_Lean_Exception, runtime_initialize_Init_While, runtime_initialize_Init_Data_Range_Polymorphic_RangeIterator, runtime_initialize_Init_Data_Range_Polymorphic_Iterators] meta [];
+    forward [
+        l_Lean_StructureFieldInfo_lt(O, O) -> u8; // Lean.StructureFieldInfo.lt def (@& Object, @& Object) : UInt8
+        l_Lean_StructureFieldInfo_lt___boxed(O, O) -> O; // Lean.StructureFieldInfo.lt (boxed)
+        l_Lean_StructureInfo_lt(O, O) -> u8; // Lean.StructureInfo.lt def (@& Object, @& Object) : UInt8
+        l_Lean_StructureInfo_lt___boxed(O, O) -> O; // Lean.StructureInfo.lt (boxed)
+        l_Lean_computeStructureResolutionOrder(O, O, O, O, u8) -> O; // Lean.computeStructureResolutionOrder def (Erased, Object, Object, TObject, UInt8) : TObject
+        l_Lean_computeStructureResolutionOrder___boxed(O, O, O, O, O) -> O; // Lean.computeStructureResolutionOrder (boxed)
+        l_Lean_computeStructureResolutionOrder___redArg(O, O, O, u8) -> O; // Lean.computeStructureResolutionOrder._redArg def (Object, Object, TObject, UInt8) : TObject
+        l_Lean_computeStructureResolutionOrder___redArg___boxed(O, O, O, O) -> O; // Lean.computeStructureResolutionOrder._redArg (boxed)
+        l_Lean_getAllParentStructures(O, O, O, O) -> O; // Lean.getAllParentStructures def (Erased, Object, Object, TObject) : TObject
+        l_Lean_getAllParentStructures___redArg(O, O, O) -> O; // Lean.getAllParentStructures._redArg def (Object, Object, TObject) : TObject
+        l_Lean_getProjFnInfoForField_x3f(O, O, O) -> O; // Lean.getProjFnInfoForField? def (Object, TObject, TObject) : TObject
+        l_Lean_getStructureResolutionOrder(O, O, O, O) -> O; // Lean.getStructureResolutionOrder def (Erased, Object, Object, TObject) : TObject
+        l_Lean_getStructureResolutionOrder___redArg(O, O, O) -> O; // Lean.getStructureResolutionOrder._redArg def (Object, Object, TObject) : TObject
+        l_Lean_instReprStructureFieldInfo_repr(O, O) -> O; // Lean.instReprStructureFieldInfo.repr def (Object, @& TObject) : TObject
+        l_Lean_instReprStructureFieldInfo_repr___boxed(O, O) -> O; // Lean.instReprStructureFieldInfo.repr (boxed)
+        l_Lean_instReprStructureFieldInfo_repr___redArg(O) -> O; // Lean.instReprStructureFieldInfo.repr._redArg def (Object) : TObject
+        l_Lean_mergeStructureResolutionOrders(O, O, O, O, O, u8) -> O; // Lean.mergeStructureResolutionOrders def (Erased, Object, Object, TObject, Object, UInt8) : TObject
+        l_Lean_mergeStructureResolutionOrders___boxed(O, O, O, O, O, O) -> O; // Lean.mergeStructureResolutionOrders (boxed)
+        l_Lean_mergeStructureResolutionOrders___redArg(O, O, O, O, u8) -> O; // Lean.mergeStructureResolutionOrders._redArg def (Object, Object, TObject, Object, UInt8) : TObject
+        l_Lean_mergeStructureResolutionOrders___redArg___boxed(O, O, O, O, O) -> O; // Lean.mergeStructureResolutionOrders._redArg (boxed)
+        l_Lean_registerStructure(O, O) -> O; // Lean.registerStructure def (Object, Object) : Object
+        l_Lean_setStructureParents(O, O, O, O, O, O) -> O; // Lean.setStructureParents def (Erased, Object, Object, Object, TObject, Object) : TObject
+        l_Lean_setStructureParents___redArg(O, O, O, O, O) -> O; // Lean.setStructureParents._redArg def (Object, Object, Object, TObject, Object) : TObject
+        l___private_Lean_Structure_0__Lean_getStructureResolutionOrder_x3f(O, O) -> O; // _private.Lean.Structure.0.Lean.getStructureResolutionOrder? def (Object, @& TObject) : TObject
+        l___private_Lean_Structure_0__Lean_getStructureResolutionOrder_x3f___boxed(O, O) -> O; // _private.Lean.Structure.0.Lean.getStructureResolutionOrder? (boxed)
+    ];
+    aliases [l_Lean_instInhabitedStructureDescr, l_Lean_instInhabitedStructureDescr_default, l_Lean_instInhabitedStructureFieldInfo, l_Lean_instInhabitedStructureFieldInfo_default, l_Lean_instInhabitedStructureInfo, l_Lean_instInhabitedStructureInfo_default, l_Lean_instInhabitedStructureParentInfo, l_Lean_instInhabitedStructureParentInfo_default, l_Lean_instInhabitedStructureResolutionOrderConflict, l_Lean_instInhabitedStructureResolutionOrderConflict_default, l_Lean_instInhabitedStructureResolutionOrderResult, l_Lean_instInhabitedStructureResolutionOrderResult_default, l_Lean_instReprStructureFieldInfo];
+    globals [l_Lean_instInhabitedStructureResolutionState, l_Lean_instInhabitedStructureResolutionState_default, l_Lean_instInhabitedStructureState_default, l_Lean_structureResolutionExt, l___private_Lean_Structure_0__Lean_instInhabitedStructureState, l___private_Lean_Structure_0__Lean_structureExt];
+    scalar_globals [];
+    port "Lean.StructureInfo.getProjFn?" = crate::structure::get_proj_fn_q {
+        fn l_Lean_StructureInfo_getProjFn_x3f(x0: &lean_types::lean::structure::StructureInfo, x1: &lean_obj::Nat) -> lean_types::Option<lean_types::init::prelude::Name>;
+        boxed l_Lean_StructureInfo_getProjFn_x3f___boxed;
+    }
+    port "Lean.getStructureInfo?" = crate::structure::get_structure_info_q {
+        fn l_Lean_getStructureInfo_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::structure::StructureInfo>;
+    }
+    port "Lean.getStructureInfo" = crate::structure::get_structure_info {
+        fn l_Lean_getStructureInfo(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::lean::structure::StructureInfo;
+    }
+    port "Lean.getStructureCtor" = crate::structure::get_structure_ctor {
+        fn l_Lean_getStructureCtor(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::lean::declaration::ConstructorVal;
+    }
+    port "Lean.getStructureFields" = crate::structure::get_structure_fields {
+        fn l_Lean_getStructureFields(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_obj::LArray<lean_types::init::prelude::Name>;
+    }
+    port "Lean.getFieldInfo?" = crate::structure::get_field_info_q {
+        fn l_Lean_getFieldInfo_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::structure::StructureFieldInfo>;
+    }
+    port "Lean.isSubobjectField?" = crate::structure::is_subobject_field_q {
+        fn l_Lean_isSubobjectField_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name>;
+    }
+    port "Lean.getStructureParentInfo" = crate::structure::get_structure_parent_info {
+        fn l_Lean_getStructureParentInfo(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_obj::LArray<lean_types::lean::structure::StructureParentInfo>;
+    }
+    port "Lean.getStructureSubobjects" = crate::structure::get_structure_subobjects {
+        fn l_Lean_getStructureSubobjects(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_obj::LArray<lean_types::init::prelude::Name>;
+    }
+    port "Lean.findField?" = crate::structure::find_field_q {
+        fn l_Lean_findField_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name>;
+        boxed l_Lean_findField_x3f___boxed;
+    }
+    port "Lean.findParentProjStruct?" = crate::structure::find_parent_proj_struct_q {
+        fn l_Lean_findParentProjStruct_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name>;
+        boxed l_Lean_findParentProjStruct_x3f___boxed;
+    }
+    port "Lean.mkFlatCtorOfStructCtorName" = crate::structure::mk_flat_ctor_of_struct_ctor_name {
+        fn l_Lean_mkFlatCtorOfStructCtorName(x0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.getStructureFieldsFlattened" = crate::structure::get_structure_fields_flattened {
+        fn l_Lean_getStructureFieldsFlattened(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: bool) -> lean_obj::LArray<lean_types::init::prelude::Name>;
+        boxed l_Lean_getStructureFieldsFlattened___boxed;
+    }
+    port "Lean.isStructure" = crate::structure::is_structure {
+        fn l_Lean_isStructure(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_isStructure___boxed;
+    }
+    port "Lean.getProjFnForField?" = crate::structure::get_proj_fn_for_field_q {
+        fn l_Lean_getProjFnForField_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name>;
+    }
+    port "Lean.mkDefaultFnOfProjFn" = crate::structure::mk_default_fn_of_proj_fn {
+        fn l_Lean_mkDefaultFnOfProjFn(x0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.mkInheritedDefaultFnOfProjFn" = crate::structure::mk_inherited_default_fn_of_proj_fn {
+        fn l_Lean_mkInheritedDefaultFnOfProjFn(x0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.mkAutoParamFnOfProjFn" = crate::structure::mk_auto_param_fn_of_proj_fn {
+        fn l_Lean_mkAutoParamFnOfProjFn(x0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.getDefaultFnForField?" = crate::structure::get_default_fn_for_field_q {
+        fn l_Lean_getDefaultFnForField_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name>;
+    }
+    port "Lean.getEffectiveDefaultFnForField?" = crate::structure::get_effective_default_fn_for_field_q {
+        fn l_Lean_getEffectiveDefaultFnForField_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name>;
+    }
+    port "Lean.getAutoParamFnForField?" = crate::structure::get_auto_param_fn_for_field_q {
+        fn l_Lean_getAutoParamFnForField_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name>;
+    }
+    port "Lean.getPathToBaseStructure?" = crate::structure::get_path_to_base_structure_q {
+        fn l_Lean_getPathToBaseStructure_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::List<lean_types::init::prelude::Name>>;
+        boxed l_Lean_getPathToBaseStructure_x3f___boxed;
+    }
+    port "Lean.isNonRecStructure" = crate::structure::is_non_rec_structure {
+        fn l_Lean_isNonRecStructure(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_isNonRecStructure___boxed;
+    }
+    port "Lean.getNonRecStructureCtor?" = crate::structure::get_non_rec_structure_ctor_q {
+        fn l_Lean_getNonRecStructureCtor_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::declaration::ConstructorVal>;
+    }
+    port "Lean.getNonRecStructureNumFields" = crate::structure::get_non_rec_structure_num_fields {
+        fn l_Lean_getNonRecStructureNumFields(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_obj::Nat;
+    }
+}
+
+lean_obj::export! {
+    entry_points [lean_attributes, lean_class, lean_corem, lean_envextension, lean_environment, lean_hygiene, lean_internalexceptionid, lean_monadenv, lean_reducibilityattrs, lean_scopedenvextension, lean_structure];
 }
