@@ -260,3 +260,5 @@ Lean.Elab.Term.mkTermInfo = term::term_elab_m::mk_term_info
 # pending (batch off until the landing gate): Lean.Elab.Command.withScope = command::with_scope
 # pending (batch off until the landing gate): Lean.Elab.Command.getLevelNames = command::get_level_names
 # pending (batch off until the landing gate): Lean.Elab.Command.logSnapshotTask = command::log_snapshot_task
+# pending (batch off until the landing gate): Lean.Elab.Level.elabLevel = level::elab_level
+# pending (batch off until the landing gate): Lean.Elab.Level.mkFreshLevelMVar = level::mk_fresh_level_mvar

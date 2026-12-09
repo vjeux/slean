@@ -25,6 +25,7 @@ pub mod info_tree {
     pub mod types;
     pub mod util;
 }
+pub mod level;
 pub mod language {
     pub mod basic;
 }
