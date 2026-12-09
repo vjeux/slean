@@ -41,7 +41,7 @@ Ten agents push to one branch. These gates keep `main` building and compatible, 
 | FR10 | `ci cargo xtask spec-check`; `spec_check_parses_a_spec`; `spec_check_rejects_what_the_rules_forbid` | CI, unit |
 | FR11 | `a_one_heartbeat_overcharge_on_a_stable_command_is_reported`; `stable_commands_exact_varying_within_range`; `deferred_heartbeat_items_do_not_block`; `oracle heartbeats` | unit, integration |
 | FR12 | `pre_push_refuses_a_staged_index`; `pre_push_refuses_untracked_rust_sources`; `xtask pre-push` | unit, CI |
-| FR13 | `a_push_is_landed_only_when_on_origin_main`; `a_rejected_push_rebases_and_lands`; `the_push_lock_serializes_pushers`; `append_only_files_merge_by_keeping_both_sides`; `a_conflict_in_generated_files_only_is_regenerated`; `a_retry_builds_only_when_the_two_sides_are_related`; `generators_are_selected_by_the_paths_a_push_changes`; `xtask push` | unit |
+| FR13 | `a_push_is_landed_only_when_on_origin_main`; `a_rejected_push_rebases_and_lands`; `the_push_lock_serializes_pushers`; `append_only_files_merge_by_keeping_both_sides`; `a_conflict_in_generated_files_only_is_regenerated`; `a_retry_builds_only_when_the_two_sides_are_related`; `concurrent_pushes_release_their_own_locks`; `generators_are_selected_by_the_paths_a_push_changes`; `xtask push` | unit |
 | FR14 | `the_probe_points_at_the_last_segment`; `decl_sigs_name_an_externs_c_symbol`; `xtask ra` | unit |
 
 ## Decision log

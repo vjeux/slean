@@ -105,14 +105,30 @@ fn base64(bytes: &[u8]) -> String {
     out
 }
 
-/// The lock this process holds, if any: released by the guard, or by the signal handler when a
+/// The locks this process holds, one per checkout (tests push from several at once): (checkout,
+/// remote, auth, lock commit). Each is released by its guard, or by the signal handler when a
 /// signal stops the push (a lock left behind would block every pusher until its lease ends).
-static HELD: std::sync::Mutex<Option<(std::path::PathBuf, String, Vec<String>, String)>> =
-    std::sync::Mutex::new(None);
+type Held = (std::path::PathBuf, String, Vec<String>, String);
+static HELD: std::sync::Mutex<Vec<Held>> = std::sync::Mutex::new(Vec::new());
 
-/// Releases the lock this process holds, if any.
+/// Releases every lock this process holds (the signal handler).
 fn release_held() {
-    if let Some((dir, remote, auth, sha)) = HELD.lock().ok().and_then(|mut h| h.take()) {
+    let held = HELD
+        .lock()
+        .map(|mut h| std::mem::take(&mut *h))
+        .unwrap_or_default();
+    for (dir, remote, auth, sha) in held {
+        release(&dir, &remote, &auth, &sha);
+    }
+}
+
+/// Releases the lock held for checkout `dir`, if any.
+fn release_held_for(dir: &Path) {
+    let held = HELD.lock().ok().and_then(|mut h| {
+        let i = h.iter().position(|e| e.0 == dir)?;
+        Some(h.remove(i))
+    });
+    if let Some((dir, remote, auth, sha)) = held {
         release(&dir, &remote, &auth, &sha);
     }
 }
@@ -273,28 +289,32 @@ pub fn push_until_landed(
     let wait_since = std::time::Instant::now();
     let lock = acquire(dir, remote, auth, &holder, 45 * 60)?;
     let waited = wait_since.elapsed().as_secs_f64();
-    *HELD.lock().unwrap() = Some((dir.to_path_buf(), remote.to_string(), auth.to_vec(), lock));
-    struct Release;
+    HELD.lock()
+        .unwrap()
+        .push((dir.to_path_buf(), remote.to_string(), auth.to_vec(), lock));
+    struct Release(std::path::PathBuf);
     impl Drop for Release {
         fn drop(&mut self) {
-            release_held();
+            release_held_for(&self.0);
         }
     }
-    let _release = Release;
+    let _release = Release(dir.to_path_buf());
     // The lease, renewed every minute while held (a holder killed without releasing frees the
     // lock within LOCK_LEASE_SECS).
     {
         let holder = holder.clone();
+        let ours = dir.to_path_buf();
         std::thread::spawn(move || {
+            let held = |h: &Vec<Held>| h.iter().any(|e| e.0 == ours);
             loop {
                 for _ in 0..LOCK_RENEW_SECS {
                     std::thread::sleep(std::time::Duration::from_secs(1));
-                    if HELD.lock().map_or(true, |h| h.is_none()) {
+                    if !HELD.lock().is_ok_and(|h| held(&h)) {
                         return;
                     }
                 }
                 let Ok(mut h) = HELD.lock() else { return };
-                let Some((dir, remote, auth, sha)) = h.as_mut() else {
+                let Some((dir, remote, auth, sha)) = h.iter_mut().find(|e| e.0 == ours) else {
                     return;
                 };
                 match renew(dir, remote, auth, &holder, sha, LOCK_LEASE_SECS, unix_now()) {
@@ -459,6 +479,95 @@ mod tests {
             Attempt::Failed(_)
         ));
         assert_eq!(base64(b"x-access-token:abc"), "eC1hY2Nlc3MtdG9rZW46YWJj");
+    }
+
+    /// spec 004 FR13: two pushes in one process (tests run in parallel) each release their own
+    /// lock. The held lock used to be one process-wide slot: a push that landed while another
+    /// held its lock released only its own slot's content and the other's lock stayed behind
+    /// (CI at 8d5aff5a: "the push lock is released after the push").
+    #[test]
+    fn concurrent_pushes_release_their_own_locks() {
+        let base = std::env::temp_dir().join(format!("slean-push2-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let run = |dir: &Path, args: &[&str]| {
+            let (ok, out) = git(dir, args).unwrap();
+            assert!(ok, "git {args:?}: {out}");
+        };
+        // Two remotes, each with a pusher (b) holding one commit and a writer (a) that moves main.
+        let repo = |k: &str| -> (std::path::PathBuf, std::path::PathBuf, std::path::PathBuf) {
+            let origin = base.join(format!("origin{k}.git"));
+            run(
+                &base,
+                &[
+                    "init",
+                    "-q",
+                    "--bare",
+                    "-b",
+                    "main",
+                    origin.to_str().unwrap(),
+                ],
+            );
+            let clone = |name: &str| {
+                let d = base.join(format!("{name}{k}"));
+                run(
+                    &base,
+                    &["clone", "-q", origin.to_str().unwrap(), d.to_str().unwrap()],
+                );
+                run(&d, &["config", "user.email", "t@example.com"]);
+                run(&d, &["config", "user.name", "t"]);
+                d
+            };
+            let a = clone("a");
+            std::fs::write(a.join("f"), "1").unwrap();
+            run(&a, &["add", "f"]);
+            run(&a, &["commit", "-q", "-m", "one"]);
+            run(&a, &["push", "-q", "origin", "HEAD:main"]);
+            let b = clone("b");
+            std::fs::write(b.join("g"), "2").unwrap();
+            run(&b, &["add", "g"]);
+            run(&b, &["commit", "-q", "-m", "two"]);
+            (origin, a, b)
+        };
+        let (_, a1, b1) = repo("1");
+        let (_, _, b2) = repo("2");
+        let (tx, rx) = std::sync::mpsc::channel::<()>();
+        // Push 1: its first check moves main, so its retry check runs holding the lock; there it
+        // waits until push 2 has landed.
+        let p1 = {
+            let b1 = b1.clone();
+            std::thread::spawn(move || {
+                push_until_landed(&b1, "origin", 3, &[], &|incoming| {
+                    if incoming.is_none() {
+                        std::fs::write(a1.join("h"), "3").unwrap();
+                        let ok = |args: &[&str]| assert!(git(&a1, args).unwrap().0, "{args:?}");
+                        ok(&["add", "h"]);
+                        ok(&["commit", "-q", "-m", "three"]);
+                        ok(&["push", "-q", "origin", "HEAD:main"]);
+                    } else {
+                        rx.recv().unwrap();
+                    }
+                    Ok(())
+                })
+            })
+        };
+        // Push 2 starts once push 1 holds its lock, lands, then lets push 1 finish.
+        let t0 = std::time::Instant::now();
+        while read_lock(&b1, "origin", &[]).unwrap().is_none() {
+            assert!(t0.elapsed().as_secs() < 60, "push 1 never took its lock");
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        push_until_landed(&b2, "origin", 3, &[], &|_| Ok(())).unwrap();
+        tx.send(()).unwrap();
+        p1.join().unwrap().unwrap();
+        assert!(
+            read_lock(&b1, "origin", &[]).unwrap().is_none(),
+            "push 1's lock is released"
+        );
+        assert!(
+            read_lock(&b2, "origin", &[]).unwrap().is_none(),
+            "push 2's lock is released"
+        );
     }
 
     /// spec 004 FR13: with a local remote that moves under it, the push rebases, retries and
