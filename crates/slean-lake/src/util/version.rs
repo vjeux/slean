@@ -9,12 +9,12 @@
 #![forbid(unsafe_code)]
 
 use lean_obj::{LString, Nat, Obj, Value};
-use lean_types::Option as LOption;
-use lean_types::containers::OptionApi;
+use lean_types::containers::{BoxedApi, OptionApi};
 use lean_types::init::data::ord::basic::Ordering as LeanOrdering;
 use lean_types::init::prelude::{Except, ExceptApi};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io_error::{Error as IoError, ErrorView as IoErrorView};
+use lean_types::{Boxed, Option as LOption};
 use std::cmp::Ordering;
 
 /// `String.Slice.toNat?`: decimal digits with single `_` separators between digits, as the
@@ -492,6 +492,147 @@ pub fn of_dir_q(dir: FilePath) -> Result<LOption<Obj>, IoError> {
     }
 }
 
+// ---- ComparatorOp and VerComparator -------------------------------------------------------------
+//
+// `ComparatorOp`: 0 `lt`, 1 `le`, 2 `gt`, 3 `ge`, 4 `eq`, 5 `ne`. A `VerComparator` holds its
+// `StdVer` and the scalars `op` (byte 0) and `includeSuffixes` (byte 1).
+
+/// `ComparatorOp.parseM`'s trie: the longest operator at byte `p`.
+fn comparator_op_at(s: &str, p: usize) -> Option<(u8, usize)> {
+    const OPS: [(&str, u8); 9] = [
+        ("<=", 1),
+        (">=", 3),
+        ("!=", 5),
+        ("≤", 1),
+        ("≥", 3),
+        ("≠", 5),
+        ("<", 0),
+        (">", 2),
+        ("=", 4),
+    ];
+    OPS.iter()
+        .filter(|(tk, _)| s[p..].starts_with(tk))
+        .max_by_key(|(tk, _)| tk.len())
+        .map(|&(tk, op)| (op, p + tk.len()))
+}
+
+/// `Lake.ComparatorOp.ofString?`: exactly one operator.
+pub fn comparator_op_of_string_q(s: &LString) -> LOption<Boxed<u8>> {
+    let s = s.as_str();
+    LOption::from_option(
+        comparator_op_at(s, 0)
+            .filter(|&(_, p)| p == s.len())
+            .map(|(op, _)| Boxed::new(op)),
+    )
+}
+
+fn comparator_op_str(op: u8) -> &'static str {
+    ["<", "≤", ">", "≥", "=", "≠"][usize::from(op)]
+}
+
+/// `Lake.ComparatorOp.toString`.
+pub fn comparator_op_to_string(op: u8) -> LString {
+    LString::new(comparator_op_str(op))
+}
+
+/// A `VerComparator` object.
+fn ver_comparator(ver: Obj, op: u8, include_suffixes: bool) -> Obj {
+    Obj::new_ctor(0, [ver], 2)
+        .u8(0, op)
+        .u8(1, u8::from(include_suffixes))
+        .finish()
+}
+
+/// `VerComparator.parseM` from byte `p`.
+fn ver_comparator_at(s: &str, p: usize) -> Result<(Obj, usize), String> {
+    let (op, q) = comparator_op_at(s, p).ok_or("expected comparison operator")?;
+    if q == s.len() {
+        return Err(format!(
+            "invalid comparison: expected version after `{}`",
+            &s[p..]
+        ));
+    }
+    let (core, q) = sem_ver_core_at(s, q)?;
+    let core = sem_ver_core(core);
+    // `parseSpecialDescr?`: an empty `-` descriptor means "include suffixes".
+    let b = s.as_bytes();
+    if q < b.len() && b[q] == b'-' {
+        let start = q + 1;
+        let end = s[start..]
+            .char_indices()
+            .find(|(_, c)| matches!(c, ' ' | '\t' | '\r' | '\n'))
+            .map_or(s.len(), |(i, _)| start + i);
+        let descr = &s[start..end];
+        let v = if descr.is_empty() {
+            ver_comparator(of_sem_ver_core(core), op, true)
+        } else {
+            ver_comparator(std_ver(core, LString::new(descr)), op, false)
+        };
+        Ok((v, end))
+    } else {
+        Ok((ver_comparator(of_sem_ver_core(core), op, false), q))
+    }
+}
+
+/// `Lake.VerComparator.parse`.
+pub fn ver_comparator_parse(s: LString) -> Except<LString, Obj> {
+    let s = s.as_str();
+    except(run_ver_parse(s, ver_comparator_at(s, 0)))
+}
+
+/// A comparator's version, operator and `includeSuffixes`.
+fn comparator_fields(c: &Obj) -> (&Obj, u8, bool) {
+    let k = c.ctor().expect("a VerComparator is a structure");
+    (k.field(0), k.u8(0), k.u8(1) != 0)
+}
+
+/// `op` applied to `ord = compare ver selfVer`.
+fn op_holds(op: u8, ord: Ordering) -> bool {
+    match op {
+        0 => ord.is_lt(),
+        1 => ord.is_le(),
+        2 => ord.is_gt(),
+        3 => ord.is_ge(),
+        4 => ord.is_eq(),
+        _ => ord.is_ne(),
+    }
+}
+
+/// `Lake.VerComparator.test self ver`.
+pub fn ver_comparator_test(c: &Obj, ver: &Obj) -> bool {
+    let (self_ver, op, include_suffixes) = comparator_fields(c);
+    // `ver = selfVer` is the derived equality; `<` and `≤` are `StdVer.compare`'s.
+    let full = || match op {
+        4 => inst_decidable_eq_std_ver(ver, self_ver),
+        5 => !inst_decidable_eq_std_ver(ver, self_ver),
+        _ => op_holds(op, std_ver_cmp(ver, self_ver)),
+    };
+    if include_suffixes {
+        return full();
+    }
+    let ((self_core, self_descr), (ver_core, ver_descr)) = (std_fields(self_ver), std_fields(ver));
+    if ver_descr.as_str().is_empty() {
+        full()
+    } else if self_descr.as_str().is_empty() {
+        false
+    } else if core_cmp(self_core, ver_core).is_eq() {
+        op_holds(op, ver_descr.as_bytes().cmp(self_descr.as_bytes()))
+    } else {
+        false
+    }
+}
+
+/// `Lake.VerComparator.toString`: the operator, the version, then `-` when it includes suffixes.
+pub fn ver_comparator_to_string(c: Obj) -> LString {
+    let (ver, op, include_suffixes) = comparator_fields(&c);
+    LString::new(&format!(
+        "{}{}{}",
+        comparator_op_str(op),
+        std_ver_string(ver),
+        if include_suffixes { "-" } else { "" }
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -520,5 +661,10 @@ mod tests {
         assert_eq!(decimal_limbs(b"18446744073709551616"), Some(vec![0, 1]));
         assert_eq!(decimal_limbs(b"1_0"), Some(vec![10]));
         assert!(decimal_limbs(b"_1").is_none() && decimal_limbs(b"").is_none());
+        // ComparatorOp's trie matches the longest operator.
+        assert_eq!(comparator_op_at("<=1.2.3", 0), Some((1, 2)));
+        assert_eq!(comparator_op_at("<1.2.3", 0), Some((0, 1)));
+        assert_eq!(comparator_op_at("≥1", 0), Some((3, 3)));
+        assert_eq!(comparator_op_at("!1", 0), None);
     }
 }
