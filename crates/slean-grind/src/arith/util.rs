@@ -1,719 +1,300 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Util.lean` (Copyright Amazon.com,
-//! Inc. or its affiliates, Apache 2.0): the arithmetic solvers' helpers: numeral and type tests
-//! on expressions, `gcdExt`, resizing `PArray Rat`, the decision-variable collector's state,
-//! the `IntModule` virtual parent and `split`.
+//! Inc. or its affiliates, Apache 2.0): numeral and arithmetic-term recognizers, `gcdExt`,
+//! `PArray Rat` resizing, the `CollectDecVars` monad's operations and `split`.
 //!
-//! The expression tests are the compiled `let_expr`/`match_expr` matchers: `cleanupAnnotations`,
-//! then one `isApp`/`appFnCleanup` step per argument, holding only the arguments the pattern
-//! uses (see [`peel`]), so reference counts, and with them the one cell reuse (`isNatNum?`), are
-//! the compiled module's.
+//! Safe code over lean-types handles and lean-containers, calling compiled Lean through
+//! lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
-use crate::entry::{boxed_obj, boxed_u8};
-use crate::util::ID_MONAD;
-use slean_leanobj::compiled::{O, build, take};
-use slean_leanobj::containers::hash_map;
-use slean_leanobj::statics::{ObjOnce, StaticArray};
-use slean_rt::lean::*;
-use std::ffi::c_void;
+use lean_calls::lean::data::persistent_array::{pop as parray_pop, push as parray_push};
+use lean_calls::lean::expr::f_var_id_set_insert;
+use lean_calls::lean::message::{aquote, of_expr as msg_of_expr};
+use lean_containers::{HashSetExt, PersistentArrayExt, TreeSetExt};
+use lean_obj::closure::Closure;
+use lean_obj::{Int, LArray, Nat, Obj, Value};
+use lean_types::init::data::rat::basic::Rat;
+use lean_types::lean::data::persistent_array::{PersistentArray, PersistentArrayApi};
+use lean_types::lean::expr::{Expr, ExprView, FVarId, LiteralView};
+use lean_types::lean::message::MessageData;
+use lean_types::lean::meta::tactic::grind::arith::util::State;
+use lean_types::lean_std::data::hash_set::basic::HashSet;
+use lean_types::lean_std::data::tree_set::basic::TreeSet;
+use lean_types::prelude::*;
+use lean_types::{Boxed, Option as LOption, Prod};
+use slean_sym::expr_match::safe::{app_of, is_const_of, spine};
+use slean_sym::name;
 
-const MODULE: &str = "Lean.Meta.Tactic.Grind.Arith.Util";
-
-unsafe extern "C" {
-    // `Lean.Expr`, `Lean.Message`, `Lean.Data.PersistentArray`, `Init.Data.Rat`, `Lean.Data.FVarId`
-    // sets, and the kernel's `Expr` equality.
-    fn l_Lean_Expr_cleanupAnnotations(e: O) -> O;
-    fn l_Lean_Expr_isApp(e: O) -> u8;
-    fn l_Lean_Expr_appFnCleanup___redArg(e: O) -> O;
-    fn l_Lean_Expr_isConstOf(e: O, n: O) -> u8;
-    fn l_Lean_MessageData_ofExpr(e: O) -> O;
-    fn l_Lean_aquote(m: O) -> O;
-    fn l_Lean_PersistentArray_pop___redArg(a: O) -> O;
-    fn l_Lean_PersistentArray_push___redArg(a: O, v: O) -> O;
-    fn l_Lean_PersistentArray_forIn___redArg(m: O, a: O, init: O, f: O) -> O;
-    fn l_Rat_ofInt(i: O) -> O;
-    fn l_Lean_FVarIdSet_insert(s: O, x: O) -> O;
-    fn l_Lean_mkConst(n: O, ls: O) -> O;
-    fn lean_expr_eqv(a: O, b: O) -> u8;
+lean_obj::global! {
+    /// `getIntModuleVirtualParent`, the closed term its module's initializer builds.
+    pub static INT_MODULE_VIRTUAL_PARENT: Expr = "l_Lean_Meta_Grind_Arith_getIntModuleVirtualParent";
 }
 
-slean_leanobj::static_name!(OF_NAT = "OfNat.ofNat");
-slean_leanobj::static_name!(INST_OF_NAT_NAT = "instOfNatNat");
-slean_leanobj::static_name!(INST_OF_NAT = "instOfNat");
-slean_leanobj::static_name!(NEG = "Neg.neg");
-slean_leanobj::static_name!(INST_NEG_INT = "Int.instNegInt");
-slean_leanobj::static_name!(NAT = "Nat");
-slean_leanobj::static_name!(INT = "Int");
-slean_leanobj::static_name!(INST_HADD = "instHAdd");
-slean_leanobj::static_name!(INST_ADD_NAT = "instAddNat");
-slean_leanobj::static_name!(INST_LE_NAT = "instLENat");
-slean_leanobj::static_name!(HADD = "HAdd.hAdd");
-slean_leanobj::static_name!(INT_CAST = "IntCast.intCast");
-slean_leanobj::static_name!(NAT_CAST = "NatCast.natCast");
-slean_leanobj::static_name!(HSMUL = "HSMul.hSMul");
-slean_leanobj::static_name!(HPOW = "HPow.hPow");
-slean_leanobj::static_name!(HMOD = "HMod.hMod");
-slean_leanobj::static_name!(HDIV = "HDiv.hDiv");
-slean_leanobj::static_name!(HMUL = "HMul.hMul");
-slean_leanobj::static_name!(HSUB = "HSub.hSub");
-slean_leanobj::static_name!(
-    INT_MODULE_MARKER = "_private.Lean.Meta.Tactic.Grind.Arith.Util.0.Lean.Meta.Grind.Arith.____intModuleMarker____"
-);
+name! {
+    OF_NAT = "OfNat.ofNat",
+    INST_OF_NAT_NAT = "instOfNatNat",
+    INST_OF_NAT = "instOfNat",
+    NEG_NEG = "Neg.neg",
+    INT_INST_NEG_INT = "Int.instNegInt",
+    NAT = "Nat",
+    INT = "Int",
+    INST_HADD = "instHAdd",
+    INST_ADD_NAT = "instAddNat",
+    INST_LE_NAT = "instLENat",
+    HADD = "HAdd.hAdd",
+    HSUB = "HSub.hSub",
+    HMUL = "HMul.hMul",
+    HDIV = "HDiv.hDiv",
+    HMOD = "HMod.hMod",
+    HPOW = "HPow.hPow",
+    HSMUL = "HSMul.hSMul",
+    NAT_CAST = "NatCast.natCast",
+    INT_CAST = "IntCast.intCast",
+}
 
-/// The compiled matcher's walk down an application spine: `e.cleanupAnnotations` (owned), then for
-/// each of the `N` arguments, last first, `isApp` and `appFnCleanup`, taking a reference to the
-/// argument first when `keep[i]` (`i = 0` is the last argument). Returns the head (owned) and the
-/// kept arguments (owned; null elsewhere), or `None`, everything released, when a step is not an
-/// application.
-unsafe fn peel<const N: usize>(e: O, keep: [bool; N]) -> Option<(O, [O; N])> {
-    unsafe {
-        let mut args = [std::ptr::null_mut(); N];
-        let mut f = l_Lean_Expr_cleanupAnnotations(e);
-        for i in 0..N {
-            if l_Lean_Expr_isApp(f) == 0 {
-                lean_dec_ref(f);
-                release(&args);
-                return None;
-            }
-            if keep[i] {
-                let a = lean_ctor_get(f, 1);
-                lean_inc_ref(a);
-                args[i] = a;
-            }
-            f = l_Lean_Expr_appFnCleanup___redArg(f);
-        }
-        Some((f, args))
+/// `let_expr OfNat.ofNat _ _ inst := e`, then `let_expr c .. := inst` with `n` arguments.
+fn of_nat_inst(e: &Expr) -> Option<Expr> {
+    let (head, args) = spine(e);
+    match app_of(&head, &args, OF_NAT.get(), 3) {
+        Some([_, _, inst]) => Some(inst.clone()),
+        _ => None,
     }
 }
 
-unsafe fn release(args: &[O]) {
-    for &a in args.iter().rev() {
-        if !a.is_null() {
-            unsafe { lean_dec_ref(a) };
-        }
-    }
+/// `isNatNum e`: `e` is `@OfNat.ofNat _ _ (instOfNatNat _)`.
+pub fn is_nat_num(e: Expr) -> bool {
+    nat_num(&e)
 }
 
-/// `isConstOf head n`, consuming `head`.
-unsafe fn head_is(head: O, n: O) -> bool {
-    unsafe {
-        let r = l_Lean_Expr_isConstOf(head, n) != 0;
-        lean_dec_ref(head);
-        r
-    }
-}
-
-/// `let_expr C _ … _ := e` for a constant `C` with `N` arguments: the kept arguments when `e` is
-/// such an application, everything released otherwise.
-unsafe fn match_app<const N: usize>(e: O, c: O, keep: [bool; N]) -> Option<[O; N]> {
-    unsafe {
-        let (head, args) = peel(e, keep)?;
-        if head_is(head, c) {
-            Some(args)
-        } else {
-            release(&args);
-            None
-        }
-    }
-}
-
-/// `isNatNum e`: `OfNat.ofNat _ _ (instOfNatNat _)` (`e` owned).
-unsafe fn is_nat_num(e: O) -> bool {
-    unsafe {
-        let Some([inst, _, _]) = match_app(e, OF_NAT.get(), [true, false, false]) else {
-            return false;
-        };
-        match_app(inst, INST_OF_NAT_NAT.get(), [false]).is_some()
-    }
-}
-
-/// `isNonnegIntNum e`: `OfNat.ofNat _ _ (instOfNat _)` (`e` owned).
-unsafe fn is_nonneg_int_num(e: O) -> bool {
-    unsafe {
-        let Some([inst, _, _]) = match_app(e, OF_NAT.get(), [true, false, false]) else {
-            return false;
-        };
-        match_app(inst, INST_OF_NAT.get(), [false]).is_some()
-    }
-}
-
-/// `isIntNum e`: `Neg.neg _ Int.instNegInt e'` with `e'` a nonnegative numeral, or a nonnegative
-/// numeral (`e` owned).
-unsafe fn is_int_num(e: O) -> bool {
-    unsafe {
-        lean_inc_ref(e);
-        let Some([arg, inst, _]) = match_app(e, NEG.get(), [true, true, false]) else {
-            return is_nonneg_int_num(e);
-        };
-        lean_dec_ref(e);
-        let inst = l_Lean_Expr_cleanupAnnotations(inst);
-        if !head_is(inst, INST_NEG_INT.get()) {
-            lean_dec_ref(arg);
-            return false;
-        }
-        is_nonneg_int_num(arg)
-    }
-}
-
-/// `isNum e` (`e` owned).
-unsafe fn is_num(e: O) -> bool {
-    unsafe {
-        lean_inc_ref(e);
-        if is_nat_num(e) {
-            lean_dec_ref(e);
-            return true;
-        }
-        is_int_num(e)
-    }
-}
-
-/// `isInstAddNat e`: `instHAdd Nat instAddNat` (`e` owned).
-unsafe fn is_inst_add_nat(e: O) -> bool {
-    unsafe {
-        let Some([b, a]) = match_app(e, INST_HADD.get(), [true, true]) else {
-            return false;
-        };
-        let nat = l_Lean_Expr_isConstOf(a, NAT.get()) != 0;
-        lean_dec_ref(a);
-        if !nat {
-            lean_dec_ref(b);
-            return false;
-        }
-        head_is(b, INST_ADD_NAT.get())
-    }
-}
-
-/// `isNatAdd? e`: `some (a, b)` for `@HAdd.hAdd Nat Nat Nat (instHAdd Nat instAddNat) a b` (`e`
-/// owned).
-unsafe fn is_nat_add_opt(e: O) -> O {
-    unsafe {
-        let Some([b, a, i, _, _, _]) =
-            match_app(e, HADD.get(), [true, true, true, false, false, false])
-        else {
-            return lean_box(0);
-        };
-        if !is_inst_add_nat(i) {
-            lean_dec_ref(a);
-            lean_dec_ref(b);
-            return lean_box(0);
-        }
-        let pair = build(None, 0, &[a, b]);
-        build(None, 1, &[pair])
-    }
-}
-
-/// `isNatAdd e` (`e` owned).
-unsafe fn is_nat_add(e: O) -> bool {
-    unsafe {
-        let Some([_, _, i, _, _, _]) =
-            match_app(e, HADD.get(), [false, false, true, false, false, false])
-        else {
-            return false;
-        };
-        is_inst_add_nat(i)
-    }
-}
-
-/// `isNatNum? e`: `some k` for `OfNat.ofNat _ _ (instOfNatNat (.lit (.natVal k)))` (`e` owned).
-/// The literal's cell becomes the `some` when it is exclusive, as compiled.
-unsafe fn is_nat_num_opt(e: O) -> O {
-    unsafe {
-        let Some([inst, _, _]) = match_app(e, OF_NAT.get(), [true, false, false]) else {
-            return lean_box(0);
-        };
-        let Some([k]) = match_app(inst, INST_OF_NAT_NAT.get(), [true]) else {
-            return lean_box(0);
-        };
-        if lean_obj_tag(k) != 9 {
-            lean_dec_ref(k);
-            return lean_box(0);
-        }
-        let lit = lean_ctor_get(k, 0);
-        lean_inc_ref(lit);
-        lean_dec_ref(k);
-        if lean_obj_tag(lit) != 0 {
-            lean_dec_ref(lit);
-            return lean_box(0);
-        }
-        let (cell, [n]) = take::<1>(lit);
-        build(cell, 1, &[n])
-    }
-}
-
-/// `isArithTerm e`: an application of one of the arithmetic operations, numerals or casts (`e`
-/// owned).
-unsafe fn is_arith_term(e: O) -> bool {
-    unsafe {
-        let Some((head, _)) = peel(e, [false; 3]) else {
-            return false;
-        };
-        for c in [INT_CAST.get(), NAT_CAST.get(), OF_NAT.get(), NEG.get()] {
-            if l_Lean_Expr_isConstOf(head, c) != 0 {
-                lean_dec_ref(head);
-                return true;
-            }
-        }
-        let Some((head, _)) = peel_cleaned(head, [false; 3]) else {
-            return false;
-        };
-        let r = [
-            HSMUL.get(),
-            HPOW.get(),
-            HMOD.get(),
-            HDIV.get(),
-            HMUL.get(),
-            HSUB.get(),
-            HADD.get(),
-        ]
-        .into_iter()
-        .any(|c| l_Lean_Expr_isConstOf(head, c) != 0);
-        lean_dec_ref(head);
-        r
-    }
-}
-
-/// [`peel`] continuing from a head that `appFnCleanup` already cleaned (no `cleanupAnnotations`
-/// first), as the compiled `match_expr` continues with its longer patterns.
-unsafe fn peel_cleaned<const N: usize>(mut f: O, keep: [bool; N]) -> Option<(O, [O; N])> {
-    unsafe {
-        let mut args = [std::ptr::null_mut(); N];
-        for i in 0..N {
-            if l_Lean_Expr_isApp(f) == 0 {
-                lean_dec_ref(f);
-                release(&args);
-                return None;
-            }
-            if keep[i] {
-                let a = lean_ctor_get(f, 1);
-                lean_inc_ref(a);
-                args[i] = a;
-            }
-            f = l_Lean_Expr_appFnCleanup___redArg(f);
-        }
-        Some((f, args))
-    }
-}
-
-/// `quoteIfArithTerm e` (`e` owned).
-unsafe fn quote_if_arith_term(e: O) -> O {
-    unsafe {
-        lean_inc_ref(e);
-        if !is_arith_term(e) {
-            return l_Lean_MessageData_ofExpr(e);
-        }
-        l_Lean_aquote(l_Lean_MessageData_ofExpr(e))
-    }
-}
-
-static INT_ZERO: ObjOnce = ObjOnce::new();
-unsafe extern "C-unwind" fn int_zero() -> O {
-    unsafe { lean_nat_to_int(lean_unsigned_to_nat(0)) }
-}
-
-/// `gcdExt a b` (both borrowed): `(g, α, β)` with `g = gcd a b ≥ 0` and `g = α * a + β * b`.
-unsafe fn gcd_ext(a: O, b: O) -> O {
-    unsafe {
-        let zero = INT_ZERO.get(int_zero);
-        if lean_int_dec_eq(b, zero) != 0 {
-            let g = lean_nat_to_int(lean_nat_abs(a));
-            let alpha = if lean_int_dec_eq(a, zero) != 0 {
-                zero
-            } else {
-                lean_int_ediv(a, g)
-            };
-            let rest = build(None, 0, &[alpha, zero]);
-            return build(None, 0, &[g, rest]);
-        }
-        let r = lean_int_emod(a, b);
-        let t = gcd_ext(b, r);
-        lean_dec(r);
-        let (t_cell, [g, rest]) = take::<2>(t);
-        let (rest_cell, [alpha, beta]) = take::<2>(rest);
-        let q = lean_int_ediv(a, b);
-        let qb = lean_int_mul(q, beta);
-        lean_dec(q);
-        let beta2 = lean_int_sub(alpha, qb);
-        lean_dec(qb);
-        lean_dec(alpha);
-        let rest = build(rest_cell, 0, &[beta, beta2]);
-        build(t_cell, 0, &[g, rest])
-    }
-}
-
-/// `shrink a sz` (`a` owned, `sz` borrowed): pops until `a.size ≤ sz`.
-unsafe fn shrink(mut a: O, sz: O) -> O {
-    unsafe {
-        while lean_nat_dec_lt(sz, lean_ctor_get(a, 2)) != 0 {
-            a = l_Lean_PersistentArray_pop___redArg(a);
-        }
-        a
-    }
-}
-
-static RAT_ZERO: ObjOnce = ObjOnce::new();
-unsafe extern "C-unwind" fn rat_zero() -> O {
-    unsafe { l_Rat_ofInt(lean_nat_to_int(lean_unsigned_to_nat(0))) }
-}
-
-/// `resize a sz` (`a` owned, `sz` borrowed): pops, or pushes zeros, until `a.size = sz`.
-unsafe fn resize(mut a: O, sz: O) -> O {
-    unsafe {
-        if lean_nat_dec_lt(sz, lean_ctor_get(a, 2)) != 0 {
-            return shrink(a, sz);
-        }
-        while lean_nat_dec_lt(lean_ctor_get(a, 2), sz) != 0 {
-            a = l_Lean_PersistentArray_push___redArg(a, RAT_ZERO.get(rat_zero));
-        }
-        a
-    }
-}
-
-/// `CollectDecVars.alreadyVisited c` on the state `s` (`c` borrowed, `s` owned): whether `c`'s
-/// address is in `visited`, adding it if not; `(b, s')`.
-unsafe fn already_visited(c: O, s: O) -> O {
-    unsafe {
-        let visited = lean_ctor_get(s, 0);
-        let addr = (c as usize as u64) >> 2;
-        let found = hash_map::contains_u64(visited, addr);
-        if found {
-            return build(None, 0, &[lean_box(1), s]);
-        }
-        let (cell, [visited, decvars]) = take::<2>(s);
-        let visited = hash_map::insert_if_new_u64(visited, addr, lean_box(0));
-        let s = build(cell, 0, &[visited, decvars]);
-        build(None, 0, &[lean_box(0), s])
-    }
-}
-
-/// `CollectDecVars.markAsFound fvarId` on the state `s` (both owned): `((), s')`.
-unsafe fn mark_as_found(fvar_id: O, s: O) -> O {
-    unsafe {
-        let (cell, [visited, found]) = take::<2>(s);
-        let found = l_Lean_FVarIdSet_insert(found, fvar_id);
-        let s = build(cell, 0, &[visited, found]);
-        build(None, 0, &[lean_box(0), s])
-    }
-}
-
-// `CollectDecVarsM.run`'s initial state: `{ visited := {}, found := {} }` (an empty `HashSet` of 16
-// buckets and the empty `RBTree`, `box 1`).
-static RUN_BUCKETS: ObjOnce = ObjOnce::new();
-static RUN_VISITED: ObjOnce = ObjOnce::new();
-static RUN_STATE: ObjOnce = ObjOnce::new();
-unsafe extern "C-unwind" fn run_buckets() -> O {
-    unsafe { lean_mk_array(lean_unsigned_to_nat(16), lean_box(0)) }
-}
-unsafe extern "C-unwind" fn run_visited() -> O {
-    unsafe {
-        let b = RUN_BUCKETS.get(run_buckets);
-        build(None, 0, &[lean_unsigned_to_nat(0), b])
-    }
-}
-unsafe extern "C-unwind" fn run_state() -> O {
-    unsafe {
-        let v = RUN_VISITED.get(run_visited);
-        build(None, 0, &[v, lean_box(1)])
-    }
-}
-
-/// `CollectDecVarsM.run x decVars` (both owned): the `found` set after running `x`.
-unsafe fn run(x: O, dec_vars: O) -> O {
-    unsafe {
-        let r = lean_apply_2(x, dec_vars, RUN_STATE.get(run_state));
-        let s = lean_ctor_get(r, 1);
-        lean_inc(s);
-        lean_dec_ref(r);
-        let found = lean_ctor_get(s, 1);
-        lean_inc(found);
-        lean_dec(s);
-        found
-    }
-}
-
-static VIRTUAL_PARENT: ObjOnce = ObjOnce::new();
-unsafe extern "C-unwind" fn virtual_parent() -> O {
-    unsafe { l_Lean_mkConst(INT_MODULE_MARKER.get(), lean_box(0)) }
-}
-
-/// `getIntModuleVirtualParent`, set by the initializer.
-#[unsafe(no_mangle)]
-pub static mut l_Lean_Meta_Grind_Arith_getIntModuleVirtualParent: O = std::ptr::null_mut();
-
-/// `isIntModuleVirtualParent parent?` (borrowed).
-unsafe fn is_int_module_virtual_parent(p: O) -> bool {
-    unsafe {
-        !lean_is_scalar(p)
-            && lean_expr_eqv(
-                lean_ctor_get(p, 0),
-                l_Lean_Meta_Grind_Arith_getIntModuleVirtualParent,
-            ) != 0
-    }
-}
-
-// `split`'s closed terms: the empty `PArray` and the initial `(cs', todo)`.
-static EMPTY_TODO: StaticArray<0> = StaticArray::new([]);
-static SPLIT_ROOT: ObjOnce = ObjOnce::new();
-static SPLIT_EMPTY: ObjOnce = ObjOnce::new();
-static SPLIT_INIT: ObjOnce = ObjOnce::new();
-unsafe extern "C-unwind" fn split_root() -> O {
-    unsafe {
-        let a = lean_mk_empty_array_with_capacity(lean_unsigned_to_nat(32));
-        build(None, 0, &[a])
-    }
-}
-unsafe extern "C-unwind" fn split_empty() -> O {
-    unsafe {
-        let tail = lean_mk_empty_array_with_capacity(lean_unsigned_to_nat(32));
-        let root = SPLIT_ROOT.get(split_root);
-        let p = lean_alloc_ctor(0, 4, std::mem::size_of::<usize>() as u32);
-        lean_ctor_set(p, 0, root);
-        lean_ctor_set(p, 1, tail);
-        lean_ctor_set(p, 2, lean_unsigned_to_nat(0));
-        lean_ctor_set(p, 3, lean_unsigned_to_nat(0));
-        lean_ctor_set_usize(p, 4, 5);
-        p
-    }
-}
-unsafe extern "C-unwind" fn split_init() -> O {
-    unsafe {
-        let cs = SPLIT_EMPTY.get(split_empty);
-        build(None, 0, &[cs, EMPTY_TODO.get()])
-    }
-}
-
-/// `split`'s loop body (`getCoeff`, `zero` fixed; `c`, `s` owned): `c` goes to `cs'` when its
-/// coefficient is zero, else `(b, c)` to `todo`; `ForInStep.yield`.
-unsafe extern "C" fn split_step(get_coeff: O, zero: O, c: O, s: O) -> O {
-    unsafe {
-        let (cell, [cs, todo]) = take::<2>(s);
-        lean_inc(c);
-        let b = lean_apply_1(get_coeff, c);
-        let z = lean_nat_to_int(zero);
-        let is_zero = lean_int_dec_eq(b, z) != 0;
-        lean_dec(z);
-        if !is_zero {
-            let entry = build(cell, 0, &[b, c]);
-            let todo = lean_array_push(todo, entry);
-            let s = build(None, 0, &[cs, todo]);
-            return build(None, 1, &[s]);
-        }
-        lean_dec(b);
-        let cs = l_Lean_PersistentArray_push___redArg(cs, c);
-        let s = build(cell, 0, &[cs, todo]);
-        build(None, 1, &[s])
-    }
-}
-
-/// `split cs getCoeff` (`cs` borrowed, `getCoeff` owned).
-unsafe fn split(cs: O, get_coeff: O) -> O {
-    unsafe {
-        let f = lean_alloc_closure(split_step as *mut c_void, 4, 2);
-        lean_closure_set(f, 0, get_coeff);
-        lean_closure_set(f, 1, lean_unsigned_to_nat(0));
-        let r = l_Lean_PersistentArray_forIn___redArg(
-            ID_MONAD.get(),
-            cs,
-            SPLIT_INIT.get(split_init),
-            f,
-        );
-        let (cell, [a, b]) = take::<2>(r);
-        build(cell, 0, &[a, b])
-    }
-}
-
-slean_leanobj::entry!(MODULE, "Lean.Meta.Grind.Arith.isNatNum",
-    fn l_Lean_Meta_Grind_Arith_isNatNum(e: O) -> u8, owned [e], u8::from(is_nat_num(e)));
-slean_leanobj::entry!(MODULE, "Lean.Meta.Grind.Arith.isNonnegIntNum",
-    fn l_Lean_Meta_Grind_Arith_isNonnegIntNum(e: O) -> u8, owned [e], u8::from(is_nonneg_int_num(e)));
-slean_leanobj::entry!(MODULE, "Lean.Meta.Grind.Arith.isIntNum",
-    fn l_Lean_Meta_Grind_Arith_isIntNum(e: O) -> u8, owned [e], u8::from(is_int_num(e)));
-slean_leanobj::entry!(MODULE, "Lean.Meta.Grind.Arith.isNum",
-    fn l_Lean_Meta_Grind_Arith_isNum(e: O) -> u8, owned [e], u8::from(is_num(e)));
-slean_leanobj::entry!(MODULE, "Lean.Meta.Grind.Arith.isNatType",
-    fn l_Lean_Meta_Grind_Arith_isNatType(e: O) -> u8, owned [], l_Lean_Expr_isConstOf(e, NAT.get()));
-slean_leanobj::entry!(MODULE, "Lean.Meta.Grind.Arith.isIntType",
-    fn l_Lean_Meta_Grind_Arith_isIntType(e: O) -> u8, owned [], l_Lean_Expr_isConstOf(e, INT.get()));
-slean_leanobj::entry!(MODULE, "Lean.Meta.Grind.Arith.isInstAddNat",
-    fn l_Lean_Meta_Grind_Arith_isInstAddNat(e: O) -> u8, owned [e], u8::from(is_inst_add_nat(e)));
-slean_leanobj::entry!(MODULE, "Lean.Meta.Grind.Arith.isInstLENat",
-    fn l_Lean_Meta_Grind_Arith_isInstLENat(e: O) -> u8, owned [], l_Lean_Expr_isConstOf(e, INST_LE_NAT.get()));
-slean_leanobj::entry!(MODULE, "Lean.Meta.Grind.Arith.isNatAdd?",
-    fn l_Lean_Meta_Grind_Arith_isNatAdd_x3f(e: O) -> O, owned [e], is_nat_add_opt(e));
-slean_leanobj::entry!(MODULE, "Lean.Meta.Grind.Arith.isNatAdd",
-    fn l_Lean_Meta_Grind_Arith_isNatAdd(e: O) -> u8, owned [e], u8::from(is_nat_add(e)));
-slean_leanobj::entry!(MODULE, "Lean.Meta.Grind.Arith.isNatNum?",
-    fn l_Lean_Meta_Grind_Arith_isNatNum_x3f(e: O) -> O, owned [e], is_nat_num_opt(e));
-slean_leanobj::entry!(MODULE, "Lean.Meta.Grind.Arith.isArithTerm",
-    fn l_Lean_Meta_Grind_Arith_isArithTerm(e: O) -> u8, owned [e], u8::from(is_arith_term(e)));
-slean_leanobj::entry!(MODULE, "Lean.Meta.Grind.Arith.quoteIfArithTerm",
-    fn l_Lean_Meta_Grind_Arith_quoteIfArithTerm(e: O) -> O, owned [e], quote_if_arith_term(e));
-slean_leanobj::entry!(MODULE, "Lean.Meta.Grind.Arith.gcdExt",
-    fn l_Lean_Meta_Grind_Arith_gcdExt(a: O, b: O) -> O, owned [], gcd_ext(a, b));
-boxed_obj!(l_Lean_Meta_Grind_Arith_gcdExt___boxed, l_Lean_Meta_Grind_Arith_gcdExt, (a, b), dec: [b, a]);
-slean_leanobj::entry!(MODULE, "Lean.Meta.Grind.Arith.shrink",
-    fn l_Lean_Meta_Grind_Arith_shrink(a: O, sz: O) -> O, owned [a], shrink(a, sz));
-boxed_obj!(l_Lean_Meta_Grind_Arith_shrink___boxed, l_Lean_Meta_Grind_Arith_shrink, (a, sz), dec: [sz]);
-slean_leanobj::entry!(MODULE, "Lean.Meta.Grind.Arith.resize",
-    fn l_Lean_Meta_Grind_Arith_resize(a: O, sz: O) -> O, owned [a], resize(a, sz));
-boxed_obj!(l_Lean_Meta_Grind_Arith_resize___boxed, l_Lean_Meta_Grind_Arith_resize, (a, sz), dec: [sz]);
-slean_leanobj::entry!(MODULE, "Lean.Meta.Grind.Arith.CollectDecVars.alreadyVisited._redArg",
-    fn l_Lean_Meta_Grind_Arith_CollectDecVars_alreadyVisited___redArg(c: O, s: O) -> O, owned [s],
-    already_visited(c, s));
-boxed_obj!(
-    l_Lean_Meta_Grind_Arith_CollectDecVars_alreadyVisited___redArg___boxed,
-    l_Lean_Meta_Grind_Arith_CollectDecVars_alreadyVisited___redArg,
-    (c, s),
-    dec: [c]
-);
-slean_leanobj::entry!(MODULE, "Lean.Meta.Grind.Arith.CollectDecVars.alreadyVisited",
-    fn l_Lean_Meta_Grind_Arith_CollectDecVars_alreadyVisited(alpha: O, c: O, decvars: O, s: O) -> O,
-    owned [s], already_visited(c, s));
-boxed_obj!(
-    l_Lean_Meta_Grind_Arith_CollectDecVars_alreadyVisited___boxed,
-    l_Lean_Meta_Grind_Arith_CollectDecVars_alreadyVisited,
-    (alpha, c, decvars, s),
-    dec: [decvars, c]
-);
-slean_leanobj::entry!(MODULE, "Lean.Meta.Grind.Arith.CollectDecVars.markAsFound._redArg",
-    fn l_Lean_Meta_Grind_Arith_CollectDecVars_markAsFound___redArg(fvar_id: O, s: O) -> O,
-    owned [fvar_id, s], mark_as_found(fvar_id, s));
-slean_leanobj::entry!(MODULE, "Lean.Meta.Grind.Arith.CollectDecVars.markAsFound",
-    fn l_Lean_Meta_Grind_Arith_CollectDecVars_markAsFound(fvar_id: O, decvars: O, s: O) -> O,
-    owned [fvar_id, s], mark_as_found(fvar_id, s));
-boxed_obj!(
-    l_Lean_Meta_Grind_Arith_CollectDecVars_markAsFound___boxed,
-    l_Lean_Meta_Grind_Arith_CollectDecVars_markAsFound,
-    (fvar_id, decvars, s),
-    dec: [decvars]
-);
-slean_leanobj::entry!(MODULE, "Lean.Meta.Grind.Arith.CollectDecVars.CollectDecVarsM.run",
-    fn l_Lean_Meta_Grind_Arith_CollectDecVars_CollectDecVarsM_run(x: O, dec_vars: O) -> O,
-    owned [x, dec_vars], run(x, dec_vars));
-slean_leanobj::entry!(MODULE, "Lean.Meta.Grind.Arith.isIntModuleVirtualParent",
-    fn l_Lean_Meta_Grind_Arith_isIntModuleVirtualParent(p: O) -> u8, owned [],
-    u8::from(is_int_module_virtual_parent(p)));
-boxed_u8!(
-    l_Lean_Meta_Grind_Arith_isIntModuleVirtualParent___boxed,
-    l_Lean_Meta_Grind_Arith_isIntModuleVirtualParent,
-    (p),
-    dec: [p]
-);
-slean_leanobj::entry!(MODULE, "Lean.Meta.Grind.Arith.split._redArg",
-    fn l_Lean_Meta_Grind_Arith_split___redArg(cs: O, get_coeff: O) -> O, owned [get_coeff],
-    split(cs, get_coeff));
-boxed_obj!(l_Lean_Meta_Grind_Arith_split___redArg___boxed, l_Lean_Meta_Grind_Arith_split___redArg, (cs, get_coeff), dec: [cs]);
-slean_leanobj::entry!(MODULE, "Lean.Meta.Grind.Arith.split",
-    fn l_Lean_Meta_Grind_Arith_split(alpha: O, cs: O, get_coeff: O) -> O, owned [get_coeff],
-    split(cs, get_coeff));
-boxed_obj!(l_Lean_Meta_Grind_Arith_split___boxed, l_Lean_Meta_Grind_Arith_split, (alpha, cs, get_coeff), dec: [cs]);
-
-/// The `_boxed` forms of the `UInt8` tests that consume their argument (nothing to release).
-macro_rules! owned_u8_boxed {
-    ($($boxed:ident = $name:ident;)*) => {$(
-        #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $boxed(e: O) -> O {
-            unsafe { lean_box(usize::from($name(e))) }
-        }
-    )*};
-}
-owned_u8_boxed! {
-    l_Lean_Meta_Grind_Arith_isNatNum___boxed = l_Lean_Meta_Grind_Arith_isNatNum;
-    l_Lean_Meta_Grind_Arith_isNonnegIntNum___boxed = l_Lean_Meta_Grind_Arith_isNonnegIntNum;
-    l_Lean_Meta_Grind_Arith_isIntNum___boxed = l_Lean_Meta_Grind_Arith_isIntNum;
-    l_Lean_Meta_Grind_Arith_isNum___boxed = l_Lean_Meta_Grind_Arith_isNum;
-    l_Lean_Meta_Grind_Arith_isInstAddNat___boxed = l_Lean_Meta_Grind_Arith_isInstAddNat;
-    l_Lean_Meta_Grind_Arith_isNatAdd___boxed = l_Lean_Meta_Grind_Arith_isNatAdd;
-    l_Lean_Meta_Grind_Arith_isArithTerm___boxed = l_Lean_Meta_Grind_Arith_isArithTerm;
-}
-boxed_u8!(l_Lean_Meta_Grind_Arith_isNatType___boxed, l_Lean_Meta_Grind_Arith_isNatType, (e), dec: [e]);
-boxed_u8!(l_Lean_Meta_Grind_Arith_isIntType___boxed, l_Lean_Meta_Grind_Arith_isIntType, (e), dec: [e]);
-boxed_u8!(l_Lean_Meta_Grind_Arith_isInstLENat___boxed, l_Lean_Meta_Grind_Arith_isInstLENat, (e), dec: [e]);
-
-/// `____intModuleMarker____ : Bool := true` (private), which compiled code reads by name: defined
-/// here and set by the port's initializer, as Lean's initializer sets it.
-#[unsafe(no_mangle)]
-pub static mut l___private_Lean_Meta_Tactic_Grind_Arith_Util_0__Lean_Meta_Grind_Arith_________intModuleMarker________: u8 = 0;
-
-slean_leanobj::module_init! {
-    module: MODULE,
-    names: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Util, meta_initialize_Lean_Meta_Tactic_Grind_Arith_Util, initialize_Lean_Meta_Tactic_Grind_Arith_Util;
-    imports: [
-        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic,
-        Lean_Meta_SynthInstance: runtime_initialize_Lean_Meta_SynthInstance, initialize_Lean_Meta_SynthInstance,
-    ];
-    globals: [l_Lean_Meta_Grind_Arith_getIntModuleVirtualParent];
-    scalar_globals: [l___private_Lean_Meta_Tactic_Grind_Arith_Util_0__Lean_Meta_Grind_Arith_________intModuleMarker________: u8];
-    aliases: [];
-    once_aliases: [
-        INT_ZERO = "l_Lean_Meta_Grind_Arith_gcdExt___closed__0",
-        RAT_ZERO = "l___private_Lean_Meta_Tactic_Grind_Arith_Util_0__Lean_Meta_Grind_Arith_resize_go___closed__0",
-        RUN_BUCKETS = "l_Lean_Meta_Grind_Arith_CollectDecVars_CollectDecVarsM_run___closed__0",
-        RUN_VISITED = "l_Lean_Meta_Grind_Arith_CollectDecVars_CollectDecVarsM_run___closed__1",
-        RUN_STATE = "l_Lean_Meta_Grind_Arith_CollectDecVars_CollectDecVarsM_run___closed__2",
-        VIRTUAL_PARENT = "l_Lean_Meta_Grind_Arith_getIntModuleVirtualParent___closed__21",
-        SPLIT_ROOT = "l_Lean_Meta_Grind_Arith_split___redArg___closed__10",
-        SPLIT_EMPTY = "l_Lean_Meta_Grind_Arith_split___redArg___closed__11",
-        SPLIT_INIT = "l_Lean_Meta_Grind_Arith_split___redArg___closed__13",
-    ];
-    runtime: |_| {
-        unsafe {
-            let p = VIRTUAL_PARENT.get(virtual_parent);
-            l_Lean_Meta_Grind_Arith_getIntModuleVirtualParent = p;
-            l___private_Lean_Meta_Tactic_Grind_Arith_Util_0__Lean_Meta_Grind_Arith_________intModuleMarker________ = 1;
-        }
-        None
+fn nat_num(e: &Expr) -> bool {
+    let Some(inst) = of_nat_inst(e) else {
+        return false;
     };
-    meta: |_| None;
+    let (head, args) = spine(&inst);
+    app_of(&head, &args, INST_OF_NAT_NAT.get(), 1).is_some()
 }
 
-/// Every entry point, referenced from the binary so the linker keeps them.
-pub fn entry_points() -> Vec<*const ()> {
-    vec![
-        l_Lean_Meta_Grind_Arith_isNatNum as *const (),
-        l_Lean_Meta_Grind_Arith_isNatNum___boxed as *const (),
-        l_Lean_Meta_Grind_Arith_isNonnegIntNum as *const (),
-        l_Lean_Meta_Grind_Arith_isNonnegIntNum___boxed as *const (),
-        l_Lean_Meta_Grind_Arith_isIntNum as *const (),
-        l_Lean_Meta_Grind_Arith_isIntNum___boxed as *const (),
-        l_Lean_Meta_Grind_Arith_isNum as *const (),
-        l_Lean_Meta_Grind_Arith_isNum___boxed as *const (),
-        l_Lean_Meta_Grind_Arith_isNatType as *const (),
-        l_Lean_Meta_Grind_Arith_isNatType___boxed as *const (),
-        l_Lean_Meta_Grind_Arith_isIntType as *const (),
-        l_Lean_Meta_Grind_Arith_isIntType___boxed as *const (),
-        l_Lean_Meta_Grind_Arith_isInstAddNat as *const (),
-        l_Lean_Meta_Grind_Arith_isInstAddNat___boxed as *const (),
-        l_Lean_Meta_Grind_Arith_isInstLENat as *const (),
-        l_Lean_Meta_Grind_Arith_isInstLENat___boxed as *const (),
-        l_Lean_Meta_Grind_Arith_isNatAdd_x3f as *const (),
-        l_Lean_Meta_Grind_Arith_isNatAdd as *const (),
-        l_Lean_Meta_Grind_Arith_isNatAdd___boxed as *const (),
-        l_Lean_Meta_Grind_Arith_isNatNum_x3f as *const (),
-        l_Lean_Meta_Grind_Arith_isArithTerm as *const (),
-        l_Lean_Meta_Grind_Arith_isArithTerm___boxed as *const (),
-        l_Lean_Meta_Grind_Arith_quoteIfArithTerm as *const (),
-        l_Lean_Meta_Grind_Arith_gcdExt as *const (),
-        l_Lean_Meta_Grind_Arith_gcdExt___boxed as *const (),
-        l_Lean_Meta_Grind_Arith_shrink as *const (),
-        l_Lean_Meta_Grind_Arith_shrink___boxed as *const (),
-        l_Lean_Meta_Grind_Arith_resize as *const (),
-        l_Lean_Meta_Grind_Arith_resize___boxed as *const (),
-        l_Lean_Meta_Grind_Arith_CollectDecVars_alreadyVisited___redArg as *const (),
-        l_Lean_Meta_Grind_Arith_CollectDecVars_alreadyVisited___redArg___boxed as *const (),
-        l_Lean_Meta_Grind_Arith_CollectDecVars_alreadyVisited as *const (),
-        l_Lean_Meta_Grind_Arith_CollectDecVars_alreadyVisited___boxed as *const (),
-        l_Lean_Meta_Grind_Arith_CollectDecVars_markAsFound___redArg as *const (),
-        l_Lean_Meta_Grind_Arith_CollectDecVars_markAsFound as *const (),
-        l_Lean_Meta_Grind_Arith_CollectDecVars_markAsFound___boxed as *const (),
-        l_Lean_Meta_Grind_Arith_CollectDecVars_CollectDecVarsM_run as *const (),
-        l_Lean_Meta_Grind_Arith_isIntModuleVirtualParent as *const (),
-        l_Lean_Meta_Grind_Arith_isIntModuleVirtualParent___boxed as *const (),
-        l_Lean_Meta_Grind_Arith_split___redArg as *const (),
-        l_Lean_Meta_Grind_Arith_split___redArg___boxed as *const (),
-        l_Lean_Meta_Grind_Arith_split as *const (),
-        l_Lean_Meta_Grind_Arith_split___boxed as *const (),
-        &raw const l_Lean_Meta_Grind_Arith_getIntModuleVirtualParent as *const (),
-        runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Util as *const (),
-        meta_initialize_Lean_Meta_Tactic_Grind_Arith_Util as *const (),
-        initialize_Lean_Meta_Tactic_Grind_Arith_Util as *const (),
-    ]
+/// `isNonnegIntNum e`: `e` is `@OfNat.ofNat _ _ (instOfNat _)`.
+pub fn is_nonneg_int_num(e: Expr) -> bool {
+    nonneg_int_num(&e)
+}
+
+fn nonneg_int_num(e: &Expr) -> bool {
+    let Some(inst) = of_nat_inst(e) else {
+        return false;
+    };
+    let (head, args) = spine(&inst);
+    app_of(&head, &args, INST_OF_NAT.get(), 1).is_some()
+}
+
+/// `isIntNum e`: a nonnegative `Int` numeral, or one negated with `Int.instNegInt`.
+pub fn is_int_num(e: Expr) -> bool {
+    int_num(&e)
+}
+
+fn int_num(e: &Expr) -> bool {
+    let (head, args) = spine(e);
+    match app_of(&head, &args, NEG_NEG.get(), 3) {
+        Some([_, inst, a]) => {
+            let (h, xs) = spine(inst);
+            app_of(&h, &xs, INT_INST_NEG_INT.get(), 0).is_some() && nonneg_int_num(a)
+        }
+        _ => nonneg_int_num(e),
+    }
+}
+
+/// `isNum e`: `isNatNum e || isIntNum e`.
+pub fn is_num(e: Expr) -> bool {
+    nat_num(&e) || int_num(&e)
+}
+
+/// `isNatType e`: `e.isConstOf ``Nat`.
+pub fn is_nat_type(e: &Expr) -> bool {
+    is_const_of(e, NAT.get())
+}
+
+/// `isIntType e`: `e.isConstOf ``Int`.
+pub fn is_int_type(e: &Expr) -> bool {
+    is_const_of(e, INT.get())
+}
+
+/// `isInstAddNat e`: `e` is `@instHAdd Nat instAddNat`.
+pub fn is_inst_add_nat(e: Expr) -> bool {
+    inst_add_nat(&e)
+}
+
+fn inst_add_nat(e: &Expr) -> bool {
+    let (head, args) = spine(e);
+    match app_of(&head, &args, INST_HADD.get(), 2) {
+        Some([a, b]) => is_nat_type(a) && is_const_of(b, INST_ADD_NAT.get()),
+        _ => false,
+    }
+}
+
+/// `isInstLENat e`: `e.isConstOf ``instLENat`.
+pub fn is_inst_le_nat(e: &Expr) -> bool {
+    is_const_of(e, INST_LE_NAT.get())
+}
+
+/// `isNatAdd? e`: `some (a, b)` when `e` is `@HAdd.hAdd Nat Nat Nat (instHAdd Nat instAddNat) a b`.
+pub fn is_nat_add_q(e: Expr) -> LOption<Prod<Expr, Expr>> {
+    let (head, args) = spine(&e);
+    match app_of(&head, &args, HADD.get(), 6) {
+        Some([_, _, _, i, a, b]) if inst_add_nat(i) => {
+            LOption::some(Prod::new(a.clone(), b.clone()))
+        }
+        _ => LOption::none(),
+    }
+}
+
+/// `isNatAdd e`: `e` is `@HAdd.hAdd _ _ _ (instHAdd Nat instAddNat) _ _`.
+pub fn is_nat_add(e: Expr) -> bool {
+    let (head, args) = spine(&e);
+    matches!(app_of(&head, &args, HADD.get(), 6), Some([_, _, _, i, _, _]) if inst_add_nat(i))
+}
+
+/// `isNatNum? e`: `some k` when `e` is `@OfNat.ofNat Nat _ (instOfNatNat k)` with `k` a literal.
+pub fn is_nat_num_q(e: Expr) -> LOption<Nat> {
+    let Some(inst) = of_nat_inst(&e) else {
+        return LOption::none();
+    };
+    let (head, args) = spine(&inst);
+    let Some([k]) = app_of(&head, &args, INST_OF_NAT_NAT.get(), 1) else {
+        return LOption::none();
+    };
+    match k.view() {
+        ExprView::Lit { a0 } => match a0.view() {
+            LiteralView::NatVal { val } => LOption::some(val.clone()),
+            _ => LOption::none(),
+        },
+        _ => LOption::none(),
+    }
+}
+
+/// `isArithTerm e`: `e` is an application of an arithmetic operation, a numeral or a cast.
+pub fn is_arith_term(e: Expr) -> bool {
+    arith_term(&e)
+}
+
+fn arith_term(e: &Expr) -> bool {
+    let (head, args) = spine(e);
+    let six = [
+        HADD.get(),
+        HSUB.get(),
+        HMUL.get(),
+        HDIV.get(),
+        HMOD.get(),
+        HPOW.get(),
+        HSMUL.get(),
+    ];
+    six.into_iter()
+        .any(|c| app_of(&head, &args, c, 6).is_some())
+        || [NEG_NEG.get(), OF_NAT.get(), NAT_CAST.get(), INT_CAST.get()]
+            .into_iter()
+            .any(|c| app_of(&head, &args, c, 3).is_some())
+}
+
+/// `quoteIfArithTerm e`: `e` as a message, in `「…」` when it is an arithmetic term.
+pub fn quote_if_arith_term(e: Expr) -> MessageData {
+    if arith_term(&e) {
+        aquote(msg_of_expr(e))
+    } else {
+        msg_of_expr(e)
+    }
+}
+
+/// `gcdExt a b`: `(g, α, β)` with `g = gcd a b ≥ 0` and `g = α * a + β * b`.
+pub fn gcd_ext(a: &Int, b: &Int) -> Prod<Int, Prod<Int, Int>> {
+    let (g, alpha, beta) = gcd_ext_aux(a, b);
+    Prod::new(g, Prod::new(alpha, beta))
+}
+
+fn gcd_ext_aux(a: &Int, b: &Int) -> (Int, Int, Int) {
+    let zero = Int::from_i64(0);
+    if *b == zero {
+        let g = Int::of_nat(&a.nat_abs());
+        let alpha = if *a == zero { zero.clone() } else { a.ediv(&g) };
+        return (g, alpha, zero);
+    }
+    let (g, alpha, beta) = gcd_ext_aux(b, &a.emod(b));
+    let beta2 = alpha.sub(&a.ediv(b).mul(&beta));
+    (g, beta, beta2)
+}
+
+type RatArray = PersistentArray<Rat>;
+
+/// `shrink a sz`: `a` popped down to `sz` elements.
+pub fn shrink(a: Obj, sz: &Nat) -> Obj {
+    shrink_to(RatArray::from_obj(a), sz).into_obj()
+}
+
+fn shrink_to(mut a: RatArray, sz: &Nat) -> RatArray {
+    while PersistentArrayApi::size(&a) > sz {
+        a = parray_pop(a);
+    }
+    a
+}
+
+/// `resize a sz`: `a` popped, or extended with zeros, to `sz` elements.
+pub fn resize(a: Obj, sz: &Nat) -> Obj {
+    let mut a = RatArray::from_obj(a);
+    if PersistentArrayApi::size(&a) > sz {
+        return shrink_to(a, sz).into_obj();
+    }
+    while PersistentArrayApi::size(&a) < sz {
+        a = parray_push(a, Rat::mk(Int::from_i64(0), Nat::small(1)));
+    }
+    a.into_obj()
+}
+
+/// `CollectDecVars.alreadyVisited c`: whether `c`'s address (`>>> 2`) is in `visited`, adding it
+/// if not.
+pub fn already_visited(c: &Obj, _dec_vars: &TreeSet<FVarId>, s: State) -> Obj {
+    let addr = Boxed::<u64>::new((c.addr() as u64) >> 2);
+    if s.visited().contains(&addr) {
+        return Prod::new(Boxed::<bool>::new(true), s).into_obj();
+    }
+    let visited = s.visited().clone().insert(addr);
+    let s = s.with_visited(visited);
+    Prod::new(Boxed::<bool>::new(false), s).into_obj()
+}
+
+/// `CollectDecVars.markAsFound fvarId`: `fvarId` added to `found`.
+pub fn mark_as_found(fvar_id: FVarId, _dec_vars: &TreeSet<FVarId>, s: State) -> Obj {
+    let found = f_var_id_set_insert(s.found().clone(), fvar_id);
+    let s = s.with_found(found);
+    Prod::new(Obj::boxed(0), s).into_obj()
+}
+
+/// `CollectDecVarsM.run x decVars`: `x`'s `found` set, from the empty state.
+pub fn collect_dec_vars_run(x: Obj, dec_vars: TreeSet<FVarId>) -> TreeSet<FVarId> {
+    let s0 = State::mk(HashSet::<Boxed<u64>>::empty(), TreeSet::<FVarId>::empty());
+    let r = Closure::from_obj(x).apply2(dec_vars.into_obj(), s0.into_obj());
+    let r = Prod::<Obj, State>::from_obj(r);
+    r.snd().found().clone()
+}
+
+/// `isIntModuleVirtualParent parent?`: `parent?` is `getIntModuleVirtualParent`.
+pub fn is_int_module_virtual_parent(parent: &LOption<Expr>) -> bool {
+    parent
+        .get()
+        .is_some_and(|p| p == INT_MODULE_VIRTUAL_PARENT.get())
+}
+
+/// `split cs getCoeff`: the elements with a zero coefficient, and the others with theirs.
+pub fn split(cs: &Obj, get_coeff: Obj) -> Prod<Obj, LArray<Prod<Int, Obj>>> {
+    let get_coeff = Closure::from_obj(get_coeff);
+    let zero = Int::from_i64(0);
+    let cs = PersistentArray::<Obj>::cast_ref(cs);
+    let (kept, todo) = cs.foldl(
+        (PersistentArray::<Obj>::empty(), Vec::new()),
+        |(kept, mut todo), c| {
+            let b = Int::from_obj(get_coeff.apply1(c.clone()));
+            if b == zero {
+                (kept.push(c.clone()), todo)
+            } else {
+                todo.push(Prod::new(b, c.clone()));
+                (kept, todo)
+            }
+        },
+    );
+    Prod::new(kept.into_obj(), LArray::from_vec(todo))
 }

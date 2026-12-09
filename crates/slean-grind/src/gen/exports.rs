@@ -193,6 +193,104 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_meta_tactic_grind_arith_util = "Lean.Meta.Tactic.Grind.Arith.Util";
+    initializers runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Util, meta_initialize_Lean_Meta_Tactic_Grind_Arith_Util, initialize_Lean_Meta_Tactic_Grind_Arith_Util;
+    imports [
+        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
+        Lean_Meta_SynthInstance: runtime_initialize_Lean_Meta_SynthInstance, initialize_Lean_Meta_SynthInstance;
+    ];
+    phases runtime [runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Lean_Meta_SynthInstance] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [l_Lean_Meta_Grind_Arith_getIntModuleVirtualParent];
+    scalar_globals [l___private_Lean_Meta_Tactic_Grind_Arith_Util_0__Lean_Meta_Grind_Arith_________intModuleMarker________: u8];
+    port "Lean.Meta.Grind.Arith.isNatNum" = crate::arith::util::is_nat_num {
+        fn l_Lean_Meta_Grind_Arith_isNatNum(x0: lean_types::lean::expr::Expr) -> bool;
+        boxed l_Lean_Meta_Grind_Arith_isNatNum___boxed;
+    }
+    port "Lean.Meta.Grind.Arith.isNonnegIntNum" = crate::arith::util::is_nonneg_int_num {
+        fn l_Lean_Meta_Grind_Arith_isNonnegIntNum(x0: lean_types::lean::expr::Expr) -> bool;
+        boxed l_Lean_Meta_Grind_Arith_isNonnegIntNum___boxed;
+    }
+    port "Lean.Meta.Grind.Arith.isIntNum" = crate::arith::util::is_int_num {
+        fn l_Lean_Meta_Grind_Arith_isIntNum(x0: lean_types::lean::expr::Expr) -> bool;
+        boxed l_Lean_Meta_Grind_Arith_isIntNum___boxed;
+    }
+    port "Lean.Meta.Grind.Arith.isNum" = crate::arith::util::is_num {
+        fn l_Lean_Meta_Grind_Arith_isNum(x0: lean_types::lean::expr::Expr) -> bool;
+        boxed l_Lean_Meta_Grind_Arith_isNum___boxed;
+    }
+    port "Lean.Meta.Grind.Arith.isNatType" = crate::arith::util::is_nat_type {
+        fn l_Lean_Meta_Grind_Arith_isNatType(x0: &lean_types::lean::expr::Expr) -> bool;
+        boxed l_Lean_Meta_Grind_Arith_isNatType___boxed;
+    }
+    port "Lean.Meta.Grind.Arith.isIntType" = crate::arith::util::is_int_type {
+        fn l_Lean_Meta_Grind_Arith_isIntType(x0: &lean_types::lean::expr::Expr) -> bool;
+        boxed l_Lean_Meta_Grind_Arith_isIntType___boxed;
+    }
+    port "Lean.Meta.Grind.Arith.isInstAddNat" = crate::arith::util::is_inst_add_nat {
+        fn l_Lean_Meta_Grind_Arith_isInstAddNat(x0: lean_types::lean::expr::Expr) -> bool;
+        boxed l_Lean_Meta_Grind_Arith_isInstAddNat___boxed;
+    }
+    port "Lean.Meta.Grind.Arith.isInstLENat" = crate::arith::util::is_inst_le_nat {
+        fn l_Lean_Meta_Grind_Arith_isInstLENat(x0: &lean_types::lean::expr::Expr) -> bool;
+        boxed l_Lean_Meta_Grind_Arith_isInstLENat___boxed;
+    }
+    port "Lean.Meta.Grind.Arith.isNatAdd?" = crate::arith::util::is_nat_add_q {
+        fn l_Lean_Meta_Grind_Arith_isNatAdd_x3f(x0: lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>>;
+    }
+    port "Lean.Meta.Grind.Arith.isNatAdd" = crate::arith::util::is_nat_add {
+        fn l_Lean_Meta_Grind_Arith_isNatAdd(x0: lean_types::lean::expr::Expr) -> bool;
+        boxed l_Lean_Meta_Grind_Arith_isNatAdd___boxed;
+    }
+    port "Lean.Meta.Grind.Arith.isNatNum?" = crate::arith::util::is_nat_num_q {
+        fn l_Lean_Meta_Grind_Arith_isNatNum_x3f(x0: lean_types::lean::expr::Expr) -> lean_types::Option<lean_obj::Nat>;
+    }
+    port "Lean.Meta.Grind.Arith.isArithTerm" = crate::arith::util::is_arith_term {
+        fn l_Lean_Meta_Grind_Arith_isArithTerm(x0: lean_types::lean::expr::Expr) -> bool;
+        boxed l_Lean_Meta_Grind_Arith_isArithTerm___boxed;
+    }
+    port "Lean.Meta.Grind.Arith.quoteIfArithTerm" = crate::arith::util::quote_if_arith_term {
+        fn l_Lean_Meta_Grind_Arith_quoteIfArithTerm(x0: lean_types::lean::expr::Expr) -> lean_types::lean::message::MessageData;
+    }
+    port "Lean.Meta.Grind.Arith.gcdExt" = crate::arith::util::gcd_ext {
+        fn l_Lean_Meta_Grind_Arith_gcdExt(x0: &lean_obj::Int, x1: &lean_obj::Int) -> lean_types::Prod<lean_obj::Int, lean_types::Prod<lean_obj::Int, lean_obj::Int>>;
+        boxed l_Lean_Meta_Grind_Arith_gcdExt___boxed;
+    }
+    port "Lean.Meta.Grind.Arith.shrink" = crate::arith::util::shrink {
+        fn l_Lean_Meta_Grind_Arith_shrink(x0: lean_obj::Obj, x1: &lean_obj::Nat) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_Arith_shrink___boxed;
+    }
+    port "Lean.Meta.Grind.Arith.resize" = crate::arith::util::resize {
+        fn l_Lean_Meta_Grind_Arith_resize(x0: lean_obj::Obj, x1: &lean_obj::Nat) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_Arith_resize___boxed;
+    }
+    port "Lean.Meta.Grind.Arith.CollectDecVars.alreadyVisited" = crate::arith::util::already_visited {
+        fn l_Lean_Meta_Grind_Arith_CollectDecVars_alreadyVisited(x0: _ O, x1: &lean_obj::Obj, x2: &lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>, x3: lean_types::lean::meta::tactic::grind::arith::util::State) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_Arith_CollectDecVars_alreadyVisited___boxed;
+        red_arg l_Lean_Meta_Grind_Arith_CollectDecVars_alreadyVisited___redArg(x1 borrowed, x3) boxed l_Lean_Meta_Grind_Arith_CollectDecVars_alreadyVisited___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.Arith.CollectDecVars.markAsFound" = crate::arith::util::mark_as_found {
+        fn l_Lean_Meta_Grind_Arith_CollectDecVars_markAsFound(x0: lean_types::lean::expr::FVarId, x1: &lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>, x2: lean_types::lean::meta::tactic::grind::arith::util::State) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_Arith_CollectDecVars_markAsFound___boxed;
+        red_arg l_Lean_Meta_Grind_Arith_CollectDecVars_markAsFound___redArg(x0, x2);
+    }
+    port "Lean.Meta.Grind.Arith.CollectDecVars.CollectDecVarsM.run" = crate::arith::util::collect_dec_vars_run {
+        fn l_Lean_Meta_Grind_Arith_CollectDecVars_CollectDecVarsM_run(x0: lean_obj::Obj, x1: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>;
+    }
+    port "Lean.Meta.Grind.Arith.isIntModuleVirtualParent" = crate::arith::util::is_int_module_virtual_parent {
+        fn l_Lean_Meta_Grind_Arith_isIntModuleVirtualParent(x0: &lean_types::Option<lean_types::lean::expr::Expr>) -> bool;
+        boxed l_Lean_Meta_Grind_Arith_isIntModuleVirtualParent___boxed;
+    }
+    port "Lean.Meta.Grind.Arith.split" = crate::arith::util::split {
+        fn l_Lean_Meta_Grind_Arith_split(x0: _ O, x1: &lean_obj::Obj, x2: lean_obj::Obj) -> lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::Prod<lean_obj::Int, lean_obj::Obj>>>;
+        boxed l_Lean_Meta_Grind_Arith_split___boxed;
+        red_arg l_Lean_Meta_Grind_Arith_split___redArg(x1 borrowed, x2) boxed l_Lean_Meta_Grind_Arith_split___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_meta_tactic_grind_castlike = "Lean.Meta.Tactic.Grind.CastLike";
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_CastLike, meta_initialize_Lean_Meta_Tactic_Grind_CastLike, initialize_Lean_Meta_Tactic_Grind_CastLike;
     imports [
@@ -293,5 +391,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_meta_tactic_grind_ac_toexpr, lean_meta_tactic_grind_ac_varrename, lean_meta_tactic_grind_arith_commring_ringid, lean_meta_tactic_grind_arith_cutsat_varrename, lean_meta_tactic_grind_arith_isrelevant, lean_meta_tactic_grind_arith_linear_toexpr, lean_meta_tactic_grind_arith_linear_varrename, lean_meta_tactic_grind_castlike, lean_meta_tactic_grind_ematchtheoremptr, lean_meta_tactic_grind_order_structid, lean_meta_tactic_grind_varrename];
+    entry_points [lean_meta_tactic_grind_ac_toexpr, lean_meta_tactic_grind_ac_varrename, lean_meta_tactic_grind_arith_commring_ringid, lean_meta_tactic_grind_arith_cutsat_varrename, lean_meta_tactic_grind_arith_isrelevant, lean_meta_tactic_grind_arith_linear_toexpr, lean_meta_tactic_grind_arith_linear_varrename, lean_meta_tactic_grind_arith_util, lean_meta_tactic_grind_castlike, lean_meta_tactic_grind_ematchtheoremptr, lean_meta_tactic_grind_order_structid, lean_meta_tactic_grind_varrename];
 }

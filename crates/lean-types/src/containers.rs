@@ -290,6 +290,17 @@ pub trait BoxedApi<T: BoxedScalar>: Sized {
     fn get(&self) -> T;
 }
 
+/// `instance : Hashable UInt64 where hash n := n` (Init/Data/Hashable.lean) and `UInt64.decEq`: hash
+/// sets of `UInt64` (grind's `CollectDecVars.State.visited`).
+impl lean_obj::HashEq for kinds::Boxed<u64> {
+    fn lean_hash(o: &Obj) -> u64 {
+        <Self as Kind>::view(o)
+    }
+    fn lean_beq(a: &Obj, b: &Obj) -> bool {
+        <Self as Kind>::view(a) == <Self as Kind>::view(b)
+    }
+}
+
 impl<T: BoxedScalar> BoxedApi<T> for Boxed<T> {
     fn new(v: T) -> Self {
         if !T::BIG {

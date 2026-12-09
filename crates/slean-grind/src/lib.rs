@@ -32,7 +32,6 @@ pub fn entry_points() -> Vec<*const ()> {
 
     v.extend(ac::seq::entry_points());
     v.extend(theorems::entry_points());
-    v.extend(arith::util::entry_points());
     v.extend(arith::main::entry_points());
     v
 }
