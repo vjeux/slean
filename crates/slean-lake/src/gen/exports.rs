@@ -71,6 +71,180 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lake_build_trace = "Lake.Build.Trace";
+    initializers runtime_initialize_Lake_Build_Trace, meta_initialize_Lake_Build_Trace, initialize_Lake_Build_Trace;
+    imports [
+        Lean_Data_Json: runtime_initialize_Lean_Data_Json, initialize_Lean_Data_Json;
+        Init_Data_Nat_Fold: runtime_initialize_Init_Data_Nat_Fold, initialize_Init_Data_Nat_Fold;
+        Lake_Util_String: runtime_initialize_Lake_Util_String, initialize_Lake_Util_String;
+        Init_Data_String_Search: runtime_initialize_Init_Data_String_Search, initialize_Init_Data_String_Search;
+        Init_Data_String_Extra: runtime_initialize_Init_Data_String_Extra, initialize_Init_Data_String_Extra;
+        Init_Data_Option_Coe: runtime_initialize_Init_Data_Option_Coe, initialize_Init_Data_Option_Coe;
+    ];
+    phases runtime [runtime_initialize_Lean_Data_Json, runtime_initialize_Init_Data_Nat_Fold, runtime_initialize_Lake_Util_String, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_Data_String_Extra, runtime_initialize_Init_Data_Option_Coe] meta [runtime_initialize_Init_Data_Nat_Fold];
+    forward [
+        l_Lake_BuildTrace_checkAgainstHash(O, O, O, u64, O) -> u8; // Lake.BuildTrace.checkAgainstHash def (Erased, Object, TObject, UInt64, @& Object, Void) : UInt8
+        l_Lake_BuildTrace_checkAgainstHash___boxed(O, O, O, O, O, O) -> O; // Lake.BuildTrace.checkAgainstHash (boxed)
+        l_Lake_BuildTrace_checkAgainstHash___redArg(O, O, u64, O) -> u8; // Lake.BuildTrace.checkAgainstHash._redArg def (Object, TObject, UInt64, @& Object, Void) : UInt8
+        l_Lake_BuildTrace_checkAgainstHash___redArg___boxed(O, O, O, O, O) -> O; // Lake.BuildTrace.checkAgainstHash._redArg (boxed)
+        l_Lake_BuildTrace_checkAgainstTime(O, O, O, O) -> u8; // Lake.BuildTrace.checkAgainstTime def (Erased, Object, TObject, @& Object, Void) : UInt8
+        l_Lake_BuildTrace_checkAgainstTime___boxed(O, O, O, O, O) -> O; // Lake.BuildTrace.checkAgainstTime (boxed)
+        l_Lake_BuildTrace_checkAgainstTime___redArg(O, O, O) -> u8; // Lake.BuildTrace.checkAgainstTime._redArg def (Object, TObject, @& Object, Void) : UInt8
+        l_Lake_BuildTrace_checkAgainstTime___redArg___boxed(O, O, O, O) -> O; // Lake.BuildTrace.checkAgainstTime._redArg (boxed)
+        l_Lake_BuildTrace_compute(O, O, O, O, O, O, O) -> O; // Lake.BuildTrace.compute def (Erased, Erased, Object, TObject, Object, Object, TObject, Void) : Object
+        l_Lake_BuildTrace_compute___boxed(O, O, O, O, O, O, O, O) -> O; // Lake.BuildTrace.compute (boxed)
+        l_Lake_BuildTrace_compute___redArg(O, O, O, O, O) -> O; // Lake.BuildTrace.compute._redArg def (Object, TObject, Object, Object, TObject, Void) : Object
+        l_Lake_BuildTrace_compute___redArg___boxed(O, O, O, O, O, O) -> O; // Lake.BuildTrace.compute._redArg (boxed)
+        l_Lake_BuildTrace_instComputeTraceIOOfToStringOfComputeHashOfMonadLiftTOfGetMTime(O, O, O, O, O, O) -> O; // Lake.BuildTrace.instComputeTraceIOOfToStringOfComputeHashOfMonadLiftTOfGetMTime def (Erased, Erased, Object, TObject, Object, Object) : Object
+        l_Lake_BuildTrace_instComputeTraceIOOfToStringOfComputeHashOfMonadLiftTOfGetMTime___redArg(O, O, O, O) -> O; // Lake.BuildTrace.instComputeTraceIOOfToStringOfComputeHashOfMonadLiftTOfGetMTime._redArg def (Object, TObject, Object, Object) : Object
+        l_Lake_Hash_instHashable___lam__0___boxed(O) -> O; // Lake.Hash.instHashable._lam_0 (boxed)
+        l_Lake_Hash_ofByteArray(O) -> u64; // Lake.Hash.ofByteArray def (@& Object) : UInt64
+        l_Lake_Hash_ofByteArray___boxed(O) -> O; // Lake.Hash.ofByteArray (boxed)
+        l_Lake_Hash_ofHashable(O, O, O) -> u64; // Lake.Hash.ofHashable def (Erased, Object, TObject) : UInt64
+        l_Lake_Hash_ofHashable___boxed(O, O, O) -> O; // Lake.Hash.ofHashable (boxed)
+        l_Lake_Hash_ofHashable___redArg(O, O) -> u64; // Lake.Hash.ofHashable._redArg def (Object, TObject) : UInt64
+        l_Lake_Hash_ofHashable___redArg___boxed(O, O) -> O; // Lake.Hash.ofHashable._redArg (boxed)
+        l_Lake_MTime_checkUpToDate(O, O, O, O) -> u8; // Lake.MTime.checkUpToDate def (Erased, Object, TObject, @& Object, Void) : UInt8
+        l_Lake_MTime_checkUpToDate___boxed(O, O, O, O, O) -> O; // Lake.MTime.checkUpToDate (boxed)
+        l_Lake_MTime_checkUpToDate___redArg(O, O, O) -> u8; // Lake.MTime.checkUpToDate._redArg def (Object, TObject, @& Object, Void) : UInt8
+        l_Lake_MTime_checkUpToDate___redArg___boxed(O, O, O, O) -> O; // Lake.MTime.checkUpToDate._redArg (boxed)
+        l_Lake_computeArrayHash(O, O, O, O, O) -> O; // Lake.computeArrayHash def (Erased, Erased, TObject, Object, Object) : TObject
+        l_Lake_computeArrayHash___redArg(O, O, O) -> O; // Lake.computeArrayHash._redArg def (TObject, Object, Object) : TObject
+        l_Lake_computeArrayTrace(O, O, O, O, O, O, O, O, O, O) -> O; // Lake.computeArrayTrace def (Erased, Erased, Erased, TObject, TObject, TObject, Erased, TObject, Object, Object) : TObject
+        l_Lake_computeArrayTrace___redArg(O, O, O, O, O, O) -> O; // Lake.computeArrayTrace._redArg def (TObject, TObject, TObject, TObject, Object, Object) : TObject
+        l_Lake_computeBinFileHash(O) -> O; // Lake.computeBinFileHash def (@& Object, Void) : Object
+        l_Lake_computeBinFileHash___boxed(O, O) -> O; // Lake.computeBinFileHash (boxed)
+        l_Lake_computeFileHash(O, u8) -> O; // Lake.computeFileHash def (@& Object, UInt8, Void) : Object
+        l_Lake_computeFileHash___boxed(O, O, O) -> O; // Lake.computeFileHash (boxed)
+        l_Lake_computeHash(O, O, O, O, O, O) -> O; // Lake.computeHash def (Erased, Erased, Erased, TObject, TObject, TObject) : TObject
+        l_Lake_computeHash___redArg(O, O, O) -> O; // Lake.computeHash._redArg def (TObject, TObject, TObject) : TObject
+        l_Lake_computeListTrace(O, O, O, O, O, O, O, O, O, O) -> O; // Lake.computeListTrace def (Erased, Erased, Erased, TObject, TObject, TObject, Erased, TObject, Object, TObject) : TObject
+        l_Lake_computeListTrace___redArg(O, O, O, O, O, O) -> O; // Lake.computeListTrace._redArg def (TObject, TObject, TObject, TObject, Object, TObject) : TObject
+        l_Lake_computeTextFileHash(O) -> O; // Lake.computeTextFileHash def (@& Object, Void) : Object
+        l_Lake_computeTextFileHash___boxed(O, O) -> O; // Lake.computeTextFileHash (boxed)
+        l_Lake_computeTrace(O, O, O, O, O, O, O) -> O; // Lake.computeTrace def (Erased, Erased, Erased, Erased, TObject, TObject, TObject) : TObject
+        l_Lake_computeTrace___redArg(O, O, O) -> O; // Lake.computeTrace._redArg def (TObject, TObject, TObject) : TObject
+        l_Lake_getFileMTime(O) -> O; // Lake.getFileMTime def (@& Object, Void) : Object
+        l_Lake_getFileMTime___boxed(O, O) -> O; // Lake.getFileMTime (boxed)
+        l_Lake_inhabitedOfNilTrace(O, O) -> O; // Lake.inhabitedOfNilTrace def (Erased, @& TObject) : TObject
+        l_Lake_inhabitedOfNilTrace___boxed(O, O) -> O; // Lake.inhabitedOfNilTrace (boxed)
+        l_Lake_inhabitedOfNilTrace___redArg(O) -> O; // Lake.inhabitedOfNilTrace._redArg def (@& TObject) : TObject
+        l_Lake_inhabitedOfNilTrace___redArg___boxed(O) -> O; // Lake.inhabitedOfNilTrace._redArg (boxed)
+        l_Lake_instComputeHashArrayOfMonad(O, O, O, O) -> O; // Lake.instComputeHashArrayOfMonad def (Erased, Erased, TObject, Object) : TObject
+        l_Lake_instComputeHashArrayOfMonad___redArg(O, O) -> O; // Lake.instComputeHashArrayOfMonad._redArg def (TObject, Object) : TObject
+        l_Lake_instComputeHashIdOfHashable(O, O) -> O; // Lake.instComputeHashIdOfHashable def (Erased, Object) : Object
+        l_Lake_instComputeHashIdOfHashable___redArg(O) -> O; // Lake.instComputeHashIdOfHashable._redArg def (Object) : Object
+        l_Lake_instComputeTraceArrayOfMonad(O, O, O, O, O, O, O) -> O; // Lake.instComputeTraceArrayOfMonad def (Erased, Erased, Erased, TObject, TObject, TObject, Object) : TObject
+        l_Lake_instComputeTraceArrayOfMonad___redArg(O, O, O, O) -> O; // Lake.instComputeTraceArrayOfMonad._redArg def (TObject, TObject, TObject, Object) : TObject
+        l_Lake_instComputeTraceHashOfComputeHash(O, O, O) -> O; // Lake.instComputeTraceHashOfComputeHash def (Erased, Erased, @& TObject) : TObject
+        l_Lake_instComputeTraceHashOfComputeHash___boxed(O, O, O) -> O; // Lake.instComputeTraceHashOfComputeHash (boxed)
+        l_Lake_instComputeTraceHashOfComputeHash___redArg(O) -> O; // Lake.instComputeTraceHashOfComputeHash._redArg def (@& TObject) : TObject
+        l_Lake_instComputeTraceHashOfComputeHash___redArg___boxed(O) -> O; // Lake.instComputeTraceHashOfComputeHash._redArg (boxed)
+        l_Lake_instComputeTraceListOfMonad(O, O, O, O, O, O, O) -> O; // Lake.instComputeTraceListOfMonad def (Erased, Erased, Erased, TObject, TObject, TObject, Object) : TObject
+        l_Lake_instComputeTraceListOfMonad___redArg(O, O, O, O) -> O; // Lake.instComputeTraceListOfMonad._redArg def (TObject, TObject, TObject, Object) : TObject
+        l_Lake_instDecidableEqHash(u64, u64) -> u8; // Lake.instDecidableEqHash def (UInt64, UInt64) : UInt8
+        l_Lake_instDecidableEqHash___boxed(O, O) -> O; // Lake.instDecidableEqHash (boxed)
+        l_Lake_instDecidableEqHash_decEq(u64, u64) -> u8; // Lake.instDecidableEqHash.decEq def (UInt64, UInt64) : UInt8
+        l_Lake_instDecidableEqHash_decEq___boxed(O, O) -> O; // Lake.instDecidableEqHash.decEq (boxed)
+        l_Lake_instReprBuildTrace_repr(O, O) -> O; // Lake.instReprBuildTrace.repr def (Object, @& TObject) : TObject
+        l_Lake_instReprBuildTrace_repr___boxed(O, O) -> O; // Lake.instReprBuildTrace.repr (boxed)
+        l_Lake_instReprBuildTrace_repr___redArg(O) -> O; // Lake.instReprBuildTrace.repr._redArg def (Object) : TObject
+        l_Lake_instReprHash_repr(u64, O) -> O; // Lake.instReprHash.repr def (UInt64, @& TObject) : TObject
+        l_Lake_instReprHash_repr___boxed(O, O) -> O; // Lake.instReprHash.repr (boxed)
+        l_Lake_instReprHash_repr___redArg(u64) -> O; // Lake.instReprHash.repr._redArg def (UInt64) : TObject
+        l_Lake_instReprHash_repr___redArg___boxed(O) -> O; // Lake.instReprHash.repr._redArg (boxed)
+        l_Lake_mixTraceArray(O, O, O, O) -> O; // Lake.mixTraceArray def (Erased, TObject, TObject, Object) : TObject
+        l_Lake_mixTraceArray___redArg(O, O, O) -> O; // Lake.mixTraceArray._redArg def (TObject, TObject, Object) : TObject
+        l_Lake_mixTraceList(O, O, O, O) -> O; // Lake.mixTraceList def (Erased, TObject, TObject, TObject) : TObject
+        l_Lake_mixTraceList___redArg(O, O, O) -> O; // Lake.mixTraceList._redArg def (TObject, TObject, TObject) : TObject
+        l_Lake_pureHash(O, O, O) -> u64; // Lake.pureHash def (Erased, Object, TObject) : UInt64
+        l_Lake_pureHash___boxed(O, O, O) -> O; // Lake.pureHash (boxed)
+        l_Lake_pureHash___redArg(O, O) -> u64; // Lake.pureHash._redArg def (Object, TObject) : UInt64
+        l_Lake_pureHash___redArg___boxed(O, O) -> O; // Lake.pureHash._redArg (boxed)
+    ];
+    aliases [l_Lake_BuildTrace_instCoeHash, l_Lake_BuildTrace_instCoeMTime, l_Lake_BuildTrace_instMixTrace, l_Lake_Hash_instFromJson, l_Lake_Hash_instHashable, l_Lake_Hash_instMixTrace, l_Lake_Hash_instToJson, l_Lake_Hash_instToString, l_Lake_MTime_instBEq, l_Lake_MTime_instMax, l_Lake_MTime_instMin, l_Lake_MTime_instMixTrace, l_Lake_MTime_instOrd, l_Lake_MTime_instRepr, l_Lake_instCheckExistsFilePath, l_Lake_instCoeTextFilePathFilePath, l_Lake_instComputeHashFilePathIO, l_Lake_instComputeHashTextFilePathIO, l_Lake_instGetMTimeFilePath, l_Lake_instGetMTimeTextFilePath, l_Lake_instReprBuildTrace, l_Lake_instReprHash, l_Lake_instToStringTextFilePath];
+    globals [l_Lake_BuildTrace_instNilTrace, l_Lake_MTime_instLE, l_Lake_MTime_instLT, l_Lake_MTime_instNilTrace, l_Lake_MTime_instOfNat];
+    scalar_globals [l_Lake_Hash_instNilTrace: u64, l_Lake_Hash_nil: u64];
+    port "Lake.Hash.ofHex" = crate::build::trace::of_hex_port {
+        fn l_Lake_Hash_ofHex(x0: &lean_obj::LString) -> u64;
+        boxed l_Lake_Hash_ofHex___boxed;
+    }
+    port "Lake.Hash.ofHex?" = crate::build::trace::of_hex_q {
+        fn l_Lake_Hash_ofHex_x3f(x0: &lean_obj::LString) -> lean_types::Option<lean_types::Boxed<u64>>;
+        boxed l_Lake_Hash_ofHex_x3f___boxed;
+    }
+    port "Lake.Hash.ofNat" = crate::build::trace::of_nat {
+        fn l_Lake_Hash_ofNat(x0: &lean_obj::Nat) -> u64;
+        boxed l_Lake_Hash_ofNat___boxed;
+    }
+    port "Lake.Hash.mix" = crate::build::trace::hash_mix {
+        fn l_Lake_Hash_mix(x0: u64, x1: u64) -> u64;
+        boxed l_Lake_Hash_mix___boxed;
+    }
+    port "Lake.Hash.ofDecimal?" = crate::build::trace::of_decimal_q {
+        fn l_Lake_Hash_ofDecimal_x3f(x0: lean_obj::LString) -> lean_types::Option<lean_types::Boxed<u64>>;
+    }
+    port "Lake.Hash.ofString?" = crate::build::trace::of_string_q {
+        fn l_Lake_Hash_ofString_x3f(x0: &lean_obj::LString) -> lean_types::Option<lean_types::Boxed<u64>>;
+        boxed l_Lake_Hash_ofString_x3f___boxed;
+    }
+    port "Lake.Hash.hex" = crate::build::trace::hex {
+        fn l_Lake_Hash_hex(x0: u64) -> lean_obj::LString;
+        boxed l_Lake_Hash_hex___boxed;
+    }
+    port "Lake.Hash.toString" = crate::build::trace::to_string_port {
+        fn l_Lake_Hash_toString(x0: u64) -> lean_obj::LString;
+        boxed l_Lake_Hash_toString___boxed;
+    }
+    port "Lake.Hash.ofString" = crate::build::trace::of_string {
+        fn l_Lake_Hash_ofString(x0: &lean_obj::LString) -> u64;
+        boxed l_Lake_Hash_ofString___boxed;
+    }
+    port "Lake.Hash.ofText" = crate::build::trace::of_text {
+        fn l_Lake_Hash_ofText(x0: &lean_obj::LString) -> u64;
+        boxed l_Lake_Hash_ofText___boxed;
+    }
+    port "Lake.Hash.ofBool" = crate::build::trace::of_bool {
+        fn l_Lake_Hash_ofBool(x0: bool) -> u64;
+        boxed l_Lake_Hash_ofBool___boxed;
+    }
+    port "Lake.Hash.toJson" = crate::build::trace::to_json {
+        fn l_Lake_Hash_toJson(x0: u64) -> lean_types::lean::data::json::basic::Json;
+        boxed l_Lake_Hash_toJson___boxed;
+    }
+    port "Lake.Hash.fromJson?" = crate::build::trace::from_json_q {
+        fn l_Lake_Hash_fromJson_x3f(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<u64>>;
+    }
+    port "Lake.Hash.ofJsonNumber?" = crate::build::trace::of_json_number_q {
+        fn l_Lake_Hash_ofJsonNumber_x3f(x0: &lean_types::lean::data::json::basic::JsonNumber) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<u64>>;
+        boxed l_Lake_Hash_ofJsonNumber_x3f___boxed;
+    }
+    port "Lake.Hash.load?" = crate::build::trace::load_q {
+        fn l_Lake_Hash_load_x3f(x0: &lean_types::init::system::file_path::FilePath, x1: void) -> lean_types::Option<lean_types::Boxed<u64>>;
+        boxed l_Lake_Hash_load_x3f___boxed;
+    }
+    port "Lake.BuildTrace.withCaption" = crate::build::trace::with_caption {
+        fn l_Lake_BuildTrace_withCaption(x0: lean_obj::LString, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.BuildTrace.withoutInputs" = crate::build::trace::without_inputs {
+        fn l_Lake_BuildTrace_withoutInputs(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.BuildTrace.ofHash" = crate::build::trace::of_hash {
+        fn l_Lake_BuildTrace_ofHash(x0: u64, x1: lean_obj::LString) -> lean_obj::Obj;
+        boxed l_Lake_BuildTrace_ofHash___boxed;
+    }
+    port "Lake.BuildTrace.ofMTime" = crate::build::trace::of_m_time {
+        fn l_Lake_BuildTrace_ofMTime(x0: lean_types::init::system::io::SystemTime, x1: lean_obj::LString) -> lean_obj::Obj;
+    }
+    port "Lake.BuildTrace.nil" = crate::build::trace::build_trace_nil {
+        fn l_Lake_BuildTrace_nil(x0: lean_obj::LString) -> lean_obj::Obj;
+    }
+    port "Lake.BuildTrace.mix" = crate::build::trace::build_trace_mix {
+        fn l_Lake_BuildTrace_mix(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+}
+
+lean_obj::export! {
     module lake_config_kinds = "Lake.Config.Kinds";
     initializers runtime_initialize_Lake_Config_Kinds, meta_initialize_Lake_Config_Kinds, initialize_Lake_Config_Kinds;
     imports [
@@ -340,5 +514,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lake_build_key, lake_config_kinds, lake_config_lang, lake_util_casing, lake_util_date, lake_util_filepath, lake_util_nativelib, lake_util_opaque, lake_util_string];
+    entry_points [lake_build_key, lake_build_trace, lake_config_kinds, lake_config_lang, lake_util_casing, lake_util_date, lake_util_filepath, lake_util_nativelib, lake_util_opaque, lake_util_string];
 }
