@@ -2,6 +2,8 @@
 pub mod comm_ring;
 pub mod eq_cnstr;
 pub mod le_cnstr;
+pub mod mbtc;
+pub mod model;
 pub mod nat;
 pub mod norm;
 pub mod proof;

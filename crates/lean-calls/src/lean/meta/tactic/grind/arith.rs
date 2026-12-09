@@ -2,4 +2,5 @@
 pub mod comm_ring;
 pub mod cutsat;
 pub mod linear;
+pub mod model_util;
 pub mod util;

@@ -4,6 +4,7 @@ pub mod dvd_cnstr;
 pub mod eq_cnstr;
 pub mod inv;
 pub mod le_cnstr;
+pub mod model;
 pub mod nat;
 pub mod norm;
 pub mod proof;

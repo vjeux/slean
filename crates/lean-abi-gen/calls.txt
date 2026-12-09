@@ -262,3 +262,6 @@ Lean.Data.Json.FromToJson
 Lean.Compiler.FFI
 Lean.Meta.Tactic.Grind.Cases
 Lean.Elab.Level
+Lean.Meta.Tactic.Grind.Arith.ModelUtil
+Lean.Meta.Tactic.Grind.Arith.Cutsat.Model
+Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC
