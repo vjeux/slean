@@ -1160,6 +1160,7 @@ name = "slean-kernel"
 version = "0.0.0"
 dependencies = [
  "hashbrown 0.17.2",
+ "libc",
  "num-bigint",
  "num-integer",
  "num-traits",

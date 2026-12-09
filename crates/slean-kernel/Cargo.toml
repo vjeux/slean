@@ -19,3 +19,6 @@ num-bigint = "0.5"
 num-traits = "0.2"
 num-integer = "0.1"
 slean-term = { path = "../slean-term" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"

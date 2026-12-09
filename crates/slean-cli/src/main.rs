@@ -397,6 +397,13 @@ fn announce_checks() {
 #[global_allocator]
 static GLOBAL: slean_rt::alloc::RustAlloc = slean_rt::alloc::RustAlloc;
 
+/// Without a Lean runtime linked (the build `cargo xtask kbench-build` benchmarks), the
+/// system allocator with transparent huge pages asked for on large blocks: checking a large
+/// export reads gigabytes at random, and with 4 KB pages most reads also miss the TLB.
+#[cfg(all(not(slean_linked), not(feature = "slean-runtime")))]
+#[global_allocator]
+static GLOBAL: slean_kernel::alloc::HugePageAlloc = slean_kernel::alloc::HugePageAlloc;
+
 #[cfg(all(slean_linked, not(feature = "slean-runtime")))]
 mod lean_alloc {
     use std::alloc::{GlobalAlloc, Layout};

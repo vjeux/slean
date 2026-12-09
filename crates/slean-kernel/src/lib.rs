@@ -18,6 +18,7 @@
 #![warn(missing_docs)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
+pub mod alloc;
 mod decl;
 pub mod env;
 mod expr;
