@@ -27,6 +27,7 @@ mod port_reach;
 mod port_skeleton;
 mod porting;
 mod prepush;
+mod push;
 mod record_added;
 mod rt;
 mod scoreboard;
@@ -60,6 +61,7 @@ fn usage() -> String {
         perf::USAGE,
         porting::USAGE,
         prepush::USAGE,
+        push::USAGE,
         images_aot_check::USAGE,
         grammar_gen::USAGE,
         batch_check::USAGE,
@@ -117,6 +119,7 @@ fn main() {
         Some("perf") => perf::run(args),
         Some("porting") => porting::run(args),
         Some("pre-push") => prepush::run(args),
+        Some("push") => push::run(args),
         Some("images-aot-check") => images_aot_check::run(args),
         Some("grammar-gen") => grammar_gen::run(args),
         Some("batch-check") => batch_check::run(args),
