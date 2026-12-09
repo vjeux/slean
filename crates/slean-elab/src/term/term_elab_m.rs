@@ -899,3 +899,151 @@ pub(crate) fn with_inc_rec_depth<T>(
     let core = CoreContextApi::with_curr_rec_depth(core, next);
     with_core_ctx(m, &core, x)
 }
+
+/// `withoutAutoBoundImplicit k`: `k` with auto-bound implicits off.
+pub fn without_auto_bound_implicit(m: &mut TermM<'_>, k: Obj) -> TermResult<Obj> {
+    with_reader(
+        m,
+        |c| c.with_auto_bound_implicit_context(LOption::none()),
+        &k,
+    )
+}
+
+/// `withAutoBoundImplicitForbiddenPred p x`: `x` with names satisfying `p` also forbidden as
+/// auto-bound implicits.
+pub fn with_auto_bound_implicit_forbidden_pred(
+    m: &mut TermM<'_>,
+    p: Obj,
+    x: Obj,
+) -> TermResult<Obj> {
+    with_reader(
+        m,
+        |c| {
+            let old = c.auto_bound_implicit_forbidden().clone();
+            let pred = Closure::from_fn(1, move |args| {
+                let n = args[0].clone();
+                let yes = |f: &Obj, n: Obj| Closure::cast_ref(f).apply1(n).unbox() == Some(1);
+                Obj::boxed((yes(&p, n.clone()) || yes(&old, n)) as usize)
+            });
+            c.with_auto_bound_implicit_forbidden(pred.into_obj())
+        },
+        &x,
+    )
+}
+
+/// `LVal.getRef`: the syntax of a field access.
+pub fn lval_get_ref(lval: &lean_types::lean::elab::term::term_elab_m::LVal) -> Syntax {
+    use lean_types::lean::elab::term::term_elab_m::LValView;
+    match lval.view() {
+        LValView::FieldIdx { r#ref, .. } | LValView::FieldName { r#ref, .. } => r#ref.clone(),
+        _ => unreachable!(),
+    }
+}
+
+/// `LVal.isFieldName`.
+pub fn lval_is_field_name(lval: &lean_types::lean::elab::term::term_elab_m::LVal) -> bool {
+    use lean_types::lean::elab::term::term_elab_m::LValView;
+    matches!(lval.view(), LValView::FieldName { .. })
+}
+
+/// `Context.autoBoundImplicit`: whether auto-bound implicits are on.
+pub fn context_auto_bound_implicit(ctx: &TermContext) -> bool {
+    use lean_types::lean::elab::auto_bound::AutoBoundImplicitContextApi as _;
+    ctx.auto_bound_implicit_context()
+        .get()
+        .is_some_and(|c| c.auto_implicit_enabled())
+}
+
+/// `extraMsgToMsg extraErrorMsg?`: the extra message on its own line, or nothing.
+pub fn extra_msg_to_msg(extra_error_msg_q: &LOption<MessageData>) -> MessageData {
+    match extra_error_msg_q.get() {
+        Some(msg) => MessageData::compose(
+            lean_calls::lean::message::string_to_message_data(LString::new("\n")),
+            msg.clone(),
+        ),
+        None => lean_calls::lean::message::NIL.get().clone(),
+    }
+}
+
+/// `observing x`: `x`'s value or error with the state it reached, the state itself rolled back
+/// (info trees included); a postponement rolls back and rethrows.
+pub fn observing(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
+    Ok(observing_r(m, |m| run(m, &x))?.into_obj())
+}
+
+pub(crate) fn observing_r<T: Value>(
+    m: &mut TermM<'_>,
+    x: impl FnOnce(&mut TermM<'_>) -> TermResult<T>,
+) -> TermResult<
+    lean_types::init::prelude::Result<
+        Exception,
+        lean_types::lean::elab::term::term_elab_m::TermSavedState,
+        T,
+    >,
+> {
+    use lean_calls::lean::elab::term::term_elab_m::{restore, save_state};
+    use lean_types::init::prelude::{Result as EResult, ResultApi};
+    use lean_types::lean::exception::ExceptionView;
+    let s = save_state(m)?;
+    match x(m) {
+        Ok(e) => {
+            let s_new = save_state(m)?;
+            restore(m, s, true)?;
+            Ok(EResult::ok(e, s_new))
+        }
+        Err(ex) => {
+            if lean_calls::lean::exception::is_interrupt(&ex)
+                || lean_calls::lean::core_m::is_runtime(ex.clone())
+            {
+                return Err(ex);
+            }
+            match ex.view() {
+                ExceptionView::Error { .. } => {
+                    let s_new = save_state(m)?;
+                    restore(m, s, true)?;
+                    Ok(EResult::error(ex, s_new))
+                }
+                _ => {
+                    if crate::exception::is_postpone_exception(&ex) {
+                        restore(m, s, true)?;
+                    }
+                    Err(ex)
+                }
+            }
+        }
+    }
+}
+
+/// `applyResult result`: the state `observing` captured, then its value or error.
+pub fn apply_result(m: &mut TermM<'_>, result: Obj) -> TermResult<Obj> {
+    apply_result_r(m, lean_types::init::prelude::Result::from_obj(result))
+}
+
+pub(crate) fn apply_result_r<T: Value>(
+    m: &mut TermM<'_>,
+    result: lean_types::init::prelude::Result<
+        Exception,
+        lean_types::lean::elab::term::term_elab_m::TermSavedState,
+        T,
+    >,
+) -> TermResult<T> {
+    use lean_calls::lean::elab::term::term_elab_m::restore;
+    use lean_types::init::prelude::ResultView;
+    match result.view() {
+        ResultView::Ok { a0, a1 } => {
+            restore(m, a1.clone(), true)?;
+            Ok(a0.clone())
+        }
+        ResultView::Error { a0, a1 } => {
+            restore(m, a1.clone(), true)?;
+            Err(a0.clone())
+        }
+        _ => unreachable!(),
+    }
+}
+
+/// `commitIfDidNotPostpone x`: `x`, keeping its state changes unless it postponed.
+pub fn commit_if_did_not_postpone(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
+    let r = observing(m, x)?;
+    apply_result(m, r)
+}
