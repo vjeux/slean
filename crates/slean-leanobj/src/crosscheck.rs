@@ -562,6 +562,10 @@ unsafe fn digest(
             h = digest(v, o, memo, budget)?;
         } else if tag == LeanTask {
             h = mix(h, PENDING_TASK);
+        } else if tag == LeanPromise {
+            // A promise (an `IO.CancelToken`'s, a snapshot's) is resolved by timing, like a task
+            // that runs: each run makes its own, so its address would differ (spec 002 FR11).
+            h = mix(h, PENDING_TASK);
         } else if tag == LeanScalarArray {
             let elem = lean_sarray_elem_size(new) as usize;
             let n = lean_sarray_size(new);
@@ -754,6 +758,9 @@ unsafe fn walk(
             // A task still running (each run starts its own, e.g. the `checked` branch an
             // environment update maps over): its value is not there yet, and waiting could block
             // on a promise this thread resolves later. Compared by kind only.
+            out.push(PENDING_TASK);
+        } else if tag == LeanPromise {
+            // A promise, resolved by timing like a running task (see `digest`).
             out.push(PENDING_TASK);
         } else if tag == LeanScalarArray {
             // `ByteArray`, `FloatArray`, ... (each run may create its own) by value.
@@ -1214,6 +1221,14 @@ mod structural_tests {
             lean_dec(p1);
             lean_dec(p2);
             lean_dec(pending);
+            // spec 002 FR11: promises (an `IO.CancelToken`'s: each run makes its own) digest as
+            // running, not by address.
+            let pr1 = slean_rt::task::lean_io_promise_new();
+            let pr2 = slean_rt::task::lean_io_promise_new();
+            assert_eq!(d(pr1), d(pr2));
+            assert_eq!(serialize(pr1), serialize(pr2));
+            lean_dec(pr1);
+            lean_dec(pr2);
         }
     }
 }
