@@ -4,6 +4,68 @@
 //! and its initializers, so the module swaps whole (spec 016).
 
 lean_obj::export! {
+    module lake_config_kinds = "Lake.Config.Kinds";
+    initializers runtime_initialize_Lake_Config_Kinds, meta_initialize_Lake_Config_Kinds, initialize_Lake_Config_Kinds;
+    imports [
+        Init_Prelude: runtime_initialize_Init_Prelude, initialize_Init_Prelude;
+    ];
+    phases runtime [runtime_initialize_Init_Prelude] meta [];
+    forward [
+    ];
+    aliases [l_Lake_ExternLib_configKind, l_Lake_ExternLib_facetKind, l_Lake_ExternLib_keyword, l_Lake_InputDir_configKind, l_Lake_InputDir_facetKind, l_Lake_InputDir_keyword, l_Lake_InputFile_configKind, l_Lake_InputFile_facetKind, l_Lake_InputFile_keyword, l_Lake_LeanExe_configKind, l_Lake_LeanExe_facetKind, l_Lake_LeanExe_keyword, l_Lake_LeanLib_configKind, l_Lake_LeanLib_facetKind, l_Lake_LeanLib_keyword, l_Lake_Module_facetKind, l_Lake_Module_keyword, l_Lake_Package_facetKind, l_Lake_Package_keyword];
+    globals [];
+    scalar_globals [];
+    port "_private.Lake.Config.Kinds.0.Lake.facetKindForNamespace" = crate::config::kinds::facet_kind_for_namespace {
+        fn l___private_Lake_Config_Kinds_0__Lake_facetKindForNamespace(x0: &lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
+        boxed l___private_Lake_Config_Kinds_0__Lake_facetKindForNamespace___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lake_config_lang = "Lake.Config.Lang";
+    initializers runtime_initialize_Lake_Config_Lang, meta_initialize_Lake_Config_Lang, initialize_Lake_Config_Lang;
+    imports [
+        Init_Data_ToString_Basic: runtime_initialize_Init_Data_ToString_Basic, initialize_Init_Data_ToString_Basic;
+    ];
+    phases runtime [runtime_initialize_Init_Data_ToString_Basic] meta [];
+    forward [
+        l_Lake_ConfigLang_ctorElim(O, O, u8, O, O) -> O; // Lake.ConfigLang.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Lake_ConfigLang_ctorElim___boxed(O, O, O, O, O) -> O; // Lake.ConfigLang.ctorElim (boxed)
+        l_Lake_ConfigLang_ctorElim___redArg(O) -> O; // Lake.ConfigLang.ctorElim._redArg def (@& TObject) : TObject
+        l_Lake_ConfigLang_ctorElim___redArg___boxed(O) -> O; // Lake.ConfigLang.ctorElim._redArg (boxed)
+        l_Lake_ConfigLang_lean_elim(O, u8, O, O) -> O; // Lake.ConfigLang.lean.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lake_ConfigLang_lean_elim___boxed(O, O, O, O) -> O; // Lake.ConfigLang.lean.elim (boxed)
+        l_Lake_ConfigLang_lean_elim___redArg(O) -> O; // Lake.ConfigLang.lean.elim._redArg def (@& TObject) : TObject
+        l_Lake_ConfigLang_lean_elim___redArg___boxed(O) -> O; // Lake.ConfigLang.lean.elim._redArg (boxed)
+        l_Lake_ConfigLang_toml_elim(O, u8, O, O) -> O; // Lake.ConfigLang.toml.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lake_ConfigLang_toml_elim___boxed(O, O, O, O) -> O; // Lake.ConfigLang.toml.elim (boxed)
+        l_Lake_ConfigLang_toml_elim___redArg(O) -> O; // Lake.ConfigLang.toml.elim._redArg def (@& TObject) : TObject
+        l_Lake_ConfigLang_toml_elim___redArg___boxed(O) -> O; // Lake.ConfigLang.toml.elim._redArg (boxed)
+        l_Lake_instReprConfigLang_repr(u8, O) -> O; // Lake.instReprConfigLang.repr def (UInt8, @& TObject) : TObject
+        l_Lake_instReprConfigLang_repr___boxed(O, O) -> O; // Lake.instReprConfigLang.repr (boxed)
+    ];
+    aliases [l_Lake_instReprConfigLang, l_Lake_instToStringConfigLang];
+    globals [];
+    scalar_globals [l_Lake_ConfigLang_default: u8, l_Lake_instInhabitedConfigLang: u8];
+    port "Lake.ConfigLang.ofString?" = crate::config::lang::of_string_q {
+        fn l_Lake_ConfigLang_ofString_x3f(x0: &lean_obj::LString) -> lean_types::Option<lean_obj::Obj>;
+        boxed l_Lake_ConfigLang_ofString_x3f___boxed;
+    }
+    port "Lake.ConfigLang.fileExtension" = crate::config::lang::file_extension {
+        fn l_Lake_ConfigLang_fileExtension(x0: u8) -> lean_obj::LString;
+        boxed l_Lake_ConfigLang_fileExtension___boxed;
+    }
+    port "Lake.ConfigLang.ofNat" = crate::config::lang::of_nat {
+        fn l_Lake_ConfigLang_ofNat(x0: &lean_obj::Nat) -> u8;
+        boxed l_Lake_ConfigLang_ofNat___boxed;
+    }
+    port "Lake.instDecidableEqConfigLang" = crate::config::lang::dec_eq {
+        fn l_Lake_instDecidableEqConfigLang(x0: u8, x1: u8) -> bool;
+        boxed l_Lake_instDecidableEqConfigLang___boxed;
+    }
+}
+
+lean_obj::export! {
     module lake_util_casing = "Lake.Util.Casing";
     initializers runtime_initialize_Lake_Util_Casing, meta_initialize_Lake_Util_Casing, initialize_Lake_Util_Casing;
     imports [
@@ -123,5 +185,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lake_util_casing, lake_util_filepath, lake_util_nativelib, lake_util_string];
+    entry_points [lake_config_kinds, lake_config_lang, lake_util_casing, lake_util_filepath, lake_util_nativelib, lake_util_string];
 }
