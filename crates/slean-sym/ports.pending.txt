@@ -1,0 +1,15 @@
+# Ports written but switched off until their batch's landing gate (spec 004 FR3): the switch-on
+# commit moves these lines into ports.txt. AlphaShareCommon replaces the unsafe hand-written
+# alpha_share_common.rs, which that commit deletes.
+Lean.Meta.Sym.isGrindGadget = alpha_share_common_safe::is_grind_gadget
+Lean.Meta.Sym.isUnfoldReducibleCandidate = alpha_share_common_safe::is_unfold_reducible_candidate
+Lean.Meta.Sym.shareCommonAlpha = alpha_share_common_safe::share_common_alpha
+Lean.Meta.Sym.shareCommonAlphaInc = alpha_share_common_safe::share_common_alpha_inc
+_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.shareCommonAlphaInc.go = alpha_share_common_safe::share_common_alpha_inc_go
+_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.alphaHash = alpha_share_common_safe::alpha_hash
+_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.alphaEq = alpha_share_common_safe::alpha_eq
+_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.hashChild = alpha_share_common_safe::hash_child
+_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.go = alpha_share_common_safe::go
+_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.save = alpha_share_common_safe::save
+_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.saveInc = alpha_share_common_safe::save_inc
+_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.isReducible = alpha_share_common_safe::is_reducible

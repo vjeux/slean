@@ -134,3 +134,4 @@ Lean.Meta.CtorRecognizer
 Lean.Meta.Offset
 Lean.Meta.KAbstract
 Lean.Meta.Sym.Arith.Types
+Lean.ProjFns

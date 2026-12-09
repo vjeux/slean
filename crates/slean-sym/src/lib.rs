@@ -10,6 +10,7 @@
 pub mod exports;
 
 pub mod alpha_share_common;
+pub mod alpha_share_common_safe;
 pub mod arith;
 pub mod eta;
 pub mod expr_match;
