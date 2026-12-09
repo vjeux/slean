@@ -7,6 +7,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod auto_bound;
 pub mod config;
 pub mod error_utils;
 pub mod exception;
